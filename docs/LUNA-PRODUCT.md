@@ -13,6 +13,8 @@ customer guard still live in `docs/LUNA-AGENT.md`, `docs/DIRECTION.md` and `CLAU
 **Live vs being built.** A line marked **live** is on `main` and in the app today. A line marked **being built** is the direction —
 do not write it into `docs/PAGES.md` as if a person can press it, and do not describe it as live in a handoff.
 
+**Jarvis / Projects (30 November 2026 — being built, doc-locked):** Rowland locked the next Luna shape in **`docs/LUNA-JARVIS-HANDOFF.md`** (Projects drawer, project world, standing KPI watch, Claude-class orchestration). **Not shipped** until he says **go** per slice. Until slice **J0**, this page’s **Workspaces** wording stays **live** law.
+
 ## 1. She acts, not just answers
 
 Luna is graded as an agent (`docs/LUNA-AGENT.md`): jobs finished alone, work done without being asked. Conversation is how a person

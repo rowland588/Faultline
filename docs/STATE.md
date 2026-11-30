@@ -1,4 +1,20 @@
-# Faultline — current state, 27 November 2026
+# Faultline — current state, 30 November 2026
+
+## HANDOFF — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+
+**For ChatGPT or any new agent — read first:** **`docs/LUNA-JARVIS-HANDOFF.md`**. Jarvis product law is **locked in documents only**; **not shipped** on screen until Rowland says **go** per slice (J0, J1, …).
+
+| | Truth |
+|---|---|
+| **Locked 30 Nov** | Jarvis **enhances** live Luna; **Projects** drawer (Claude parity); optional customer on project; project world + standing KPI watch; agent competency = orchestrate + monitor + client outputs |
+| **Live today** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
+| **Do not** | Rename shipped UI to Projects, add `lunaProject` metadata, or promise dashboard until go’d slice merges |
+| **Docs** | `docs/LUNA-JARVIS/*.md` — locked decisions, build plan, scenarios, audit log |
+| **Reference story** | Lower cost per pack: intake → tools → *Are we improving?* → client HTML |
+
+Rowland (30 Nov): client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
+
+---
 
 **Loss Engine v3 · Phase 1 manual path · 27 November (live).** Rowland GO: deterministic **`runLossEngine`** (`src/lib/lossEngine/`, spec `knowledge/specs/faultline-loss-engine-v3.md`, §2.2 vitest) + manual UI merged **#90** + **#91** → **`main` at `10652f7c`**: Line Settings **Line economics** (`LineEconomicsGuide`, `lossEngineEconomics` version stub), line **Performance** tab → CSV import → confirm mapping → immediate loss report (`LinePerformancePanel`, labour · contribution · scrap kept apart). Proof: `runLossEngine.test.ts`, `importShiftCsv.test.ts`, `scripts/acceptance/loss-engine-import.mjs`, `loss-engine-v32-shift.csv`. Build plan: Project store `internal/loss-engine-build-plan.md`. **Vercel production READY** — `/version.json` **`10652f7c`** **`built` 22:14 UTC** (22:14 Europe/London). **Next:** Luna Phase 3 attach pipeline (PR **#92**, on a branch until merged), cloud jsonb sync migration.
 

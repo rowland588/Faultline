@@ -1,0 +1,73 @@
+# Luna Jarvis — handoff for another AI (30 November 2026)
+
+**Rowland:** continue Jarvis / Projects work from here. **Read this page first**, then the locked decisions.
+
+## Pickup order
+
+1. **`AGENTS.md`** — ten mistakes, git, gate.
+2. **`CLAUDE.md`** — repo law (read whole before code).
+3. **`docs/STATE.md`** — **§ HANDOFF Jarvis (30 Nov)** at the top + what is live.
+4. **`docs/LUNA-PRODUCT.md`** — **live** Luna shell today (still says **Workspaces**).
+5. **`docs/LUNA-AGENT.md`** — ladder G1–G7; measure jobs finished alone.
+6. **This folder:** `docs/LUNA-JARVIS/` — vision **locked**, **not shipped**.
+
+## Live vs locked (do not confuse)
+
+| | Live on `main` today | Locked vision (30 Nov) — **no code until go** |
+|---|---|---|
+| Luna folders | Flat **`lunaFolder`**, drawer **Workspaces** / New workspace | **Projects** (Claude parity), optional customer **on project only** |
+| Engagement | Faultline `#/projects` methods; no Luna project record | **Project = own world**: chats, files, tool set, dashboard, KPI watch |
+| Outputs | **Artifacts** (global HTML) + live dashboard tracking | **Project-scoped** HTML/PDF; global Artifacts only for ad-hoc |
+| Intelligence | Rung 2–3: capabilities, keep-up, jobs, workbook looks | Jarvis loop, standing **“Are we improving?”**, auto dashboard from tools used |
+
+**Enhancement invariant:** Jarvis **extends** live Luna. No rip-out. Existing acceptance must pass unless a slice explicitly extends it.
+
+## Locked product law (Rowland 30 Nov)
+
+Full text: [`LUNA-JARVIS/locked-decisions-30-nov-2026.md`](LUNA-JARVIS/locked-decisions-30-nov-2026.md).
+
+Summary:
+
+- Luna = agentic control panel; Faultline = deck (tools, lines, papers).
+- Drawer: **Chats · Projects · Artifacts** (no Code); drop “workspace” on screen.
+- Luna free without a customer; optional customer only on a project.
+- Voice founding loop; figures from code only; confirms on writes.
+- **Standing KPI watch:** *track these KPIs* / *are we improving?* — baseline, monitor, refresh dashboard/HTML as data arrives.
+
+## Reference stories (Rowland’s words)
+
+| Doc | Use |
+|---|---|
+| [`scenario-cost-per-pack-30-nov-2026.md`](LUNA-JARVIS/scenario-cost-per-pack-30-nov-2026.md) | Client week: goal → data → tools → proof pack |
+| [`competency-and-deliverables-30-nov-2026.md`](LUNA-JARVIS/competency-and-deliverables-30-nov-2026.md) | Claude-agent bar + deliverable menu |
+| [`standing-kpi-tracking-30-nov-2026.md`](LUNA-JARVIS/standing-kpi-tracking-30-nov-2026.md) | Monitor while information keeps landing |
+
+## Build plan and audit
+
+| Doc | Use |
+|---|---|
+| [`system-build-plan.md`](LUNA-JARVIS/system-build-plan.md) | Slices **J0–J12**; open questions Q1–Q12 |
+| [`plan-audit-execution-log.md`](LUNA-JARVIS/plan-audit-execution-log.md) | Four audit rounds, 32 findings |
+| [`claude-drawer-parity-30-nov-2026.md`](LUNA-JARVIS/claude-drawer-parity-30-nov-2026.md) | Drawer UX law |
+| [`project-loop-29-nov-2026.md`](LUNA-JARVIS/project-loop-29-nov-2026.md) | Voice founding script |
+| [`control-panel-architecture-29-nov-2026.md`](LUNA-JARVIS/control-panel-architecture-29-nov-2026.md) | Two planes (partially superseded by locked Projects law) |
+| [`ui-star-trek-moments-29-nov-2026.md`](LUNA-JARVIS/ui-star-trek-moments-29-nov-2026.md) | Motion — presentation only |
+
+## Go rule
+
+**Nothing new on `main` until Rowland says go per slice** (e.g. *go J0* = merge law into `LUNA-PRODUCT.md` / `DIRECTION.md`; *go J1* = Projects drawer). Docs in this folder may land on `main` without go; **behaviour** may not.
+
+## Open decisions (need Rowland)
+
+From build plan: **Q1** first slice scope, **Q2** branding, **Q4–Q5** default method / T-75, **Q6–Q7** dashboard surface, **Q9–Q12** archive, routing. Do not guess.
+
+## Adjacent live work (not Jarvis)
+
+- **Loss Engine v3** on line Performance (`10652f7c`); Luna attach **PR #92** branch.
+- **T-75** — adapt line recovery for Loss Engine pack (queued in Project tracker; scope in Context `loss-engine-via-line-recovery-scope.md`).
+
+## Done means live
+
+Gate green → merge `main` → Vercel READY. Say **on a branch, not live** when true.
+
+*Copied from Cursor Project Context 30 Nov 2026. Same content also lives in agent store for this Project.*
