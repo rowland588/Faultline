@@ -123,7 +123,7 @@ export async function createProject(
       if (!folder || folder.deletedAt || !facts?.lunaFolder || facts.projectArchivedAt || facts.faultlineProjectId) throw new Error('This project cannot start another method.');
       if (facts.client && lines.some(l => l.clientName?.trim().toLowerCase() !== facts.client?.trim().toLowerCase())) throw new Error('Choose lines for the project customer.');
       p.name = folder.name;
-      await tx.objectStore('studies').put({ ...folder, updatedAt: p.updatedAt, facts: { ...facts, faultlineProjectId: p.id } });
+      await tx.objectStore('studies').put({ ...folder, updatedAt: p.updatedAt, facts: { ...facts, faultlineProjectId: p.id } as LunaFolderFacts });
     }
     await tx.objectStore('projects').add(p);
     for (const [i, line] of lines.entries()) {
@@ -305,7 +305,7 @@ async function setProjectArchived(id: ID, archivedAt?: number) {
   for (const folder of records) {
     const f = folder.facts as LunaFolderFacts;
     if (!folder.deletedAt && f.lunaFolder && f.faultlineProjectId === id) {
-      await tx.objectStore('studies').put({ ...folder, updatedAt: at, facts: { ...f, projectArchivedAt: archivedAt } });
+      await tx.objectStore('studies').put({ ...folder, updatedAt: at, facts: { ...f, projectArchivedAt: archivedAt } as LunaFolderFacts });
     }
   }
   await tx.done;

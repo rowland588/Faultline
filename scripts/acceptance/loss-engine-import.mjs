@@ -115,4 +115,20 @@ await page.getByText('Visit observations', { exact: true }).click();
 await page.getByLabel('What did you observe?').fill('Operators reported a late changeover');
 await page.getByRole('button', { name: 'Save observation' }).click();
 await page.getByText(/· Operators reported a late changeover/).waitFor();
+await page.getByText('Manage project', { exact: true }).click();
+await page.getByRole('button', { name: 'Archive project', exact: true }).click();
+await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+const archiveState = async () => page.evaluate(async ({recovery, folderId, lineId}) => {
+  const db = await import('/src/db.ts');
+  return { method: !!(await db.getProject(recovery))?.archivedAt, conversation: !!(await db.getStudy(folderId))?.facts.projectArchivedAt,
+    line: (await db.getWorkspace(lineId))?.name };
+}, {recovery,folderId,lineId:L});
+await page.getByRole('button', { name: 'Restore project', exact: true }).waitFor();
+const archived = await archiveState();
+ok(archived.method && archived.conversation && archived.line === 'Loss Engine line', 'Archive covers the whole project and preserves the production line');
+await page.getByRole('button', { name: 'Restore project', exact: true }).click();
+await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+await page.getByRole('button', { name: 'Archive project', exact: true }).waitFor();
+const restored = await archiveState();
+ok(!restored.method && !restored.conversation, 'Restore brings the complete project back');
 await t.finish('Loss Engine import and recovery report');
