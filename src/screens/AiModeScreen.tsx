@@ -127,7 +127,7 @@ import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../col
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow, clientScope } from '../lib/activeClient';
 import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
-import { presentWholePack, asksWhichLoss, LOSS_MEASURES, LOSS_MEASURE_QUESTION, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
+import { presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
@@ -1245,24 +1245,27 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
           }
         }
+        const discovery = asksWhichLoss(request);
         let offerGraph = false;
         try {
           /* not drawn unasked: offered — and "yes please" is then answered by the app itself (answeredInCode) */
-          if (!end.stopped) offerGraph = (await drawWhatWasAsked(ctx(), cid, rid, steps, request)).offer;
+          if (!discovery && !end.stopped) offerGraph = (await drawWhatWasAsked(ctx(), cid, rid, steps, request)).offer;
         } catch (e) { console.warn('the chart could not be drawn by itself', e); }
         /* WHO IS IN THE ROOM (PEOPLE IN THE ROOM, tools/colleague/colleagueAssist): the reply said it changed — kept on this
            conversation and told back with every turn */
         if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room } })); }
         /* the job as it stood when she finished — kept on the answer when this turn planned or moved it */
-        const jobNow = currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job;
+        const savedConversation = (await getStudy(cid)) as ToolStudy;
+        const lossChoices = discovery && !end.stopped ? recordedLossChoices([...steps.values()], outputsOfConversation(savedConversation).results) : [];
+        const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
-          const suggestions = offerGraph
+          const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
-          return { ...rest, ...(jobKept ? { job: jobKept } : {}), text: presentLead(end.reply || 'Done.', offeringPresent), ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
+          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: presentLead(end.reply || 'Done.', offeringPresent), ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
         let dashboardSaid = '';
         if (!end.stopped && !stopAsk.current && writing?.html) {
@@ -1372,10 +1375,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
     const room = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy).room;
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
-    const clarifyLoss = asksWhichLoss(text);
-    const immediate = clarifyLoss ? LOSS_MEASURE_QUESTION : hello;
+    const immediate = hello;
     if (immediate) {
-      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, ...(clarifyLoss ? { suggestions: [...LOSS_MEASURES] } : {}), byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);
       if (spokenNow && voiceOn.current) {
         vMove({ type: 'reply-words' }); setSaying(immediate);
@@ -2154,7 +2156,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             </li>
           )}
           {turns.map(t => t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}
         </ol>
 
@@ -2270,7 +2272,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
           thread={<ol className="ai-turns" aria-label="The conversation">{turns.map(t => t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
@@ -2411,7 +2413,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>
         {!!t.suggestions?.length && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, t.text === LOSS_MEASURE_QUESTION ? LOSS_MEASURES.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>
@@ -2505,7 +2507,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         )}
         {!t.answering && !!t.suggestions?.length && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, t.text === LOSS_MEASURE_QUESTION ? LOSS_MEASURES.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>

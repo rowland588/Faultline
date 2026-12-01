@@ -35,15 +35,31 @@ export function presentForm(said: string): PresentForm | undefined {
 export function dataAsk(said: string): boolean {
   const s = command(said);
   if (!s) return false;
-  return /\b(?:top\s+\w+|losses?|last\s+week|this\s+week|week\s+before|compared(?:\s+to|\s+with)?|versus|vs\.?|what\s+happened)\b/i.test(s);
+  return /\b(?:top\s+\w+|loss(?:es)?|last\s+week|this\s+week|week\s+before|compared(?:\s+to|\s+with)?|versus|vs\.?|what\s+happened)\b/i.test(s);
 }
 
-export const LOSS_MEASURES = ['Lost time', 'Downtime', 'Lost output', 'OEE loss', 'Cost'] as const;
-export const LOSS_MEASURE_QUESTION = 'Which loss should I investigate — lost production time, recorded downtime (DT), lost output, OEE loss or cost? I can also compare them separately.';
-
-/** A direct, unqualified site-loss request. More specific investigations go to the model with their context. */
+/** Discover first when the user has not already named a measure. */
 export function asksWhichLoss(said: string) {
-  return /^(?:(?:please|luna)[, ]+)*(?:(?:what (?:are|were)(?: (?:my|our|the))?|show (?:me|us)(?: the)?|rank(?: the)?|find(?: the)?) )?(?:top|largest|biggest|main) losses(?: (?:at|in|for|across|on) (?:the |our |my |this )?(?:current )?(?:site|plant|factory|line))?(?: please)?$/i.test(command(said).replace(/[?,]+$/g, '').trim());
+  const question = command(said);
+  return !presentForm(question) && /\bloss(?:es)?\b/i.test(question)
+    && /\b(?:what|which|show|find|rank|see|top|main|biggest|largest)\b/i.test(question)
+    && !/\b(?:downtime|dt|time|output|oee|availability|performance|quality|scrap|waste|costs?|minutes?|investigate|why)\b/i.test(question);
+}
+
+export function recordedLossChoices(steps: readonly Used[], results: readonly DataResult[]) {
+  const ids = new Set(steps.filter(s => s.status === 'done' && s.name === 'query_data')
+    .flatMap(s => s.refs.filter(r => r.kind === 'result').map(r => r.id)));
+  const measured = results.filter(r => ids.has(r.id) && r.result.rowsMatched > 0 &&
+    r.result.groups.some(g => g.values.some(v => typeof v === 'number' && v !== 0)));
+  return measured.flatMap(r => {
+    const groups = r.result.groups.filter(g => g.values.some(v => typeof v === 'number' && v !== 0));
+    const labels = measured.length === 1 && r.result.groupBy.length === 1
+      ? [...new Set(groups.map(g => g.key.join(' ').trim()).filter(Boolean))].slice(0, 3) : [];
+    return (labels.length ? labels : [r.title]).map(label => ({
+      label: measured.length > 1 ? r.title + ' · ' + r.source.name : label,
+      prompt: 'Investigate the loss in ' + r.title + (labels.length ? ' for ' + label : '') + ' using saved result ' + r.id + '.',
+    }));
+  });
 }
 
 export function presentWholePack(said: string): boolean {
@@ -53,7 +69,7 @@ export function presentWholePack(said: string): boolean {
 
 /** Form still open: start the work and ask how they would like it. Named form: do that, do not ask again. */
 export function presentOffer(said: string): boolean {
-  return !asksWhichLoss(said) && (dataAsk(said) || LOSS_MEASURES.some(m => m.toLowerCase() === command(said).toLowerCase())) && !presentForm(said);
+  return !asksWhichLoss(said) && dataAsk(said) && !presentForm(said);
 }
 
 const DREW = new Set(['make_chart', 'refine_chart', 'build_report']);

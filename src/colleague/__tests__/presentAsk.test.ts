@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
+import { recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
 import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 import { graphAsked } from '../autoChart';
@@ -40,6 +40,14 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(fastChatKind('top losses')).toBeNull();
     expect(fastChatKind('Hello Luna')).toBe('hello');
     expect(fastChatKind("Hello, I'm Sarah")).toBe('hello');
+  });
+
+  it('offers measured contributors only from successful queries on this turn', () => {
+    const r = result(3);
+    r.result.groups[1].values[0] = 0;
+    expect(recordedLossChoices([step('R1')], [r, { ...r, id: 'unrelated' }]).map(c => c.label)).toEqual(['k0', 'k2']);
+    expect(recordedLossChoices([], [r])).toEqual([]);
+    expect(recordedLossChoices([step('R1')], [result(0)])).toEqual([]);
   });
 
   it('offers graphs when the form is open', () => {

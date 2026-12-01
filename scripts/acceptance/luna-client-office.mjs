@@ -67,17 +67,22 @@ ok(!/\d/.test(hello.replace(/\d{1,2}:\d{2}/g, '').replace(/I'm Luna/g, '')), '1 
 ok((await page.locator('.ai-turn.is-colleague .ai-sug').count()) === 0, '1 hello — no Faultline chips');
 
 const beforeLoss = asks.length;
+plan = [
+  calls(['discover', 'query_data', { source: `stops:${L2}`, title: 'Recorded downtime', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }], order: { by: 0, desc: true } }]),
+  then('Here are the losses I can see at Hull. Jam accounted for 33 minutes, Film for 25, and Label for 12. Which should I investigate?'),
+];
 await send('What are the top losses in the current site?');
 await answered(2);
-ok(asks.length === beforeLoss && /Which loss should I investigate/.test(await t.words('.ai-turn.is-colleague:last-of-type')), 'ambiguous site losses ask for the measure before any query');
+const discovery = page.locator('.ai-turn.is-colleague').last();
+ok(asks.length > beforeLoss && (await discovery.locator('.ai-sug').allTextContents()).join('|') === 'Jam|Film|Label', 'discovery offers only the losses present in the queried site records');
 plan = [
   calls(['detail', 'query_data', { source: `stops:${L2}`, title: 'Loss events by reason and day', groupBy: ['category', 'day'], measures: [{ op: 'sum', column: 'minutes' }] }]),
   calls(['q', 'query_data', { source: `stops:${L2}`, title: 'Top losses', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }], order: { by: 0, desc: true }, limit: 5 }]),
   then('Jam led the minutes at Hull. Of the 33 minutes recorded against jams, 25 fell on 17 November. The stop records show when the time was lost. They do not establish the mechanical cause.'),
 ];
-await send('Downtime');
+await discovery.getByRole('button', {name:'Jam', exact:true}).click();
 await answered(3);
-ok(asks.filter(a => a.turns?.at(-1)?.text === 'Downtime').length >= 1, '2 top losses — went to the gateway');
+ok(asks.filter(a => a.turns?.at(-1)?.text?.includes('for Jam using saved result')).length >= 1, '2 top losses — went to the gateway');
 ok((await page.locator('[data-step="query_data"]').count()) >= 1, '2 top losses — she started work');
 const offer = await t.words('.ai-turn.is-colleague:last-of-type');
 ok(/Jam led the minutes[\s\S]*Would you like/i.test(offer), `2 top losses — organic offer: "${offer.slice(0, 120)}"`);
