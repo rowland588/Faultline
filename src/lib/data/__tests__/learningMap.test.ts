@@ -66,3 +66,25 @@ describe('5S training HTML', () => {
     expect(readingHtml).toMatch(/Takashi Osada/);
   });
 });
+
+describe('capacity training HTML', () => {
+  it('teaches a constrained line with calculated rates and a queue decision map', async () => {
+    const request = writingRequest('Design a training document for spotting capacity bottlenecks');
+    const draft = request && libraryDocument(request);
+    expect(draft?.title).toBe('Spotting capacity bottlenecks');
+    const report: ConvReport = {
+      id: 'capacity', title: draft!.title, form: 'report', purpose: 'training', at: 1, updated: 1, version: 1,
+      sections: draft!.sections.map((s, i) => ({ ...s, id: 'S' + i })),
+    };
+    const html = await reportHtml({ report, results: new Map(), charts: new Map(), printed: '1 December 2026' }).text();
+    expect(html).toContain('sealer sets the modelled limit of 45 packs/min');
+    expect(html).toContain('50 packs/min, where the labeller takes over');
+    expect(html).toContain('data-guide-figure="learning-map"');
+    expect(html).toContain('Apply the label');
+    expect(html).toContain('Repeat with another product or shift');
+  });
+  it('leaves customer-specific and customised briefs available for source-grounded authoring', () => {
+    const request = writingRequest('Design a training document for spotting capacity bottlenecks on our filling line');
+    expect(request && libraryDocument(request)).toBeUndefined();
+  });
+});
