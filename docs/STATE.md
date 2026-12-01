@@ -5,19 +5,17 @@ Jarvis authorised on 1 December. Luna is the product brand. Choosing a method us
 
 PR #94 includes confirmed project visit notes from conversation, read-only and archive controls in Project overview, and opening chosen tools with Luna available. Release status must be checked against production version.json.
 
-## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
-
 **1 December · intelligence and media development.** A general request for training on spotting capacity bottlenecks builds a visual lesson from the existing line-capacity model. Tailored briefs continue through the current Claude authoring path. Desktop and phone HTML rendering was checked with fictional data. Provider research, clip costs and the OEE video acceptance criteria are in [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md). Grok account integration is pending.
 
-## HANDOFF — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
 
-**For ChatGPT or any new agent — read first:** **`docs/LUNA-JARVIS-HANDOFF.md`**. Jarvis product law is **locked in documents only**; **not shipped** on screen until Rowland says **go** per slice (J0, J1, …).
+On 30 November the Jarvis vision was documentation only. Rowland authorised implementation on 1 December. The current release branch and production status are recorded above. Read `docs/LUNA-JARVIS-HANDOFF.md` for the decisions.
 
 | | Truth |
 |---|---|
 | **Locked 30 Nov** | Jarvis **enhances** live Luna; **Projects** drawer (Claude parity); optional customer on project; project world + standing KPI watch; agent competency = orchestrate + monitor + client outputs |
-| **Live today** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
-| **Do not** | Rename shipped UI to Projects, add `lunaProject` metadata, or promise dashboard until go’d slice merges |
+| **Live on 30 November** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
+| **Then pending** | Projects navigation, project metadata and dashboard release |
 | **Docs** | `docs/LUNA-JARVIS/*.md` — locked decisions, build plan, scenarios, audit log |
 | **Reference story** | Lower cost per pack: intake → tools → *Are we improving?* → client HTML |
 
