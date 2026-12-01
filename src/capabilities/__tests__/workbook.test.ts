@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CapCtx } from '../types';
+import type { CapCtx, ColleagueWorkbook } from '../types';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbc-'));
 const file = join(dir, 'Plant 2 downtime.xlsx');
@@ -113,6 +113,21 @@ describe('a workbook asked in the conversation', () => {
     expect(elsewhere.ok).toBe(false); if (!elsewhere.ok) expect(elsewhere.why).toMatch(/“x\.xlsx” was read on another device and its file was not kept for your other devices.*Attach it here once/);
     await none.wbc.settleWorkbooks(none.ctx, new Set());
   }, 60_000);
+
+  it('keeps a live multi-file read and recovers an abandoned read independently', async () => {
+    const { ctx, wbc } = await seed(false);
+    const db = await import('../../db');
+    const states = async () => ((await db.getStudy('conv'))?.facts as { workbooks?: ColleagueWorkbook[] }).workbooks?.map(w => w.status);
+    await wbc.withWorkbookRead('active', async () => {
+      for (const id of ['active', 'abandoned']) {
+        await wbc.noteWorkbook(ctx, { id, name: id, bytes: 1, at: NOW, status: 'reading' });
+      }
+      await wbc.settleWorkbooks(ctx, new Set());
+      expect(await states()).toEqual(['reading', 'interrupted']);
+    });
+    await wbc.settleWorkbooks(ctx, new Set());
+    expect(await states()).toEqual(['interrupted', 'interrupted']);
+  });
 
   /* 16 November — Rowland: "upload on laptop must be viable to phone user and other way round" (lib/workbook/carry) */
   it('read on another device from the file kept with its record: every figure the same; a file not arrived said in words', async () => {

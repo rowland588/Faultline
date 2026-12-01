@@ -6,7 +6,7 @@ import { canReviewCustomers } from './ownerReview';
  *   query_workbook    a question as filters, groups and measures — worked by Faultline's code over every row, with the cells it came from
  *   workbook_rows     the source rows behind a finding, each cell with its reference
  * The model reasons and explains; every figure is the code's. The summary of each workbook is kept on the conversation; its cells are not. */
-import { patchStudy } from '../db';
+import { getStudy, patchStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
 import { workbooks } from '../lib/workbook/client';
 import { type Query, type QueryResult, type Filter, type Measure } from '../lib/workbook/query';
@@ -27,13 +27,49 @@ export async function noteWorkbook(ctx: CapCtx, w: ColleagueWorkbook): Promise<v
   if (!c.ok) return;
   await patchStudy(c.s.id, s => ({ facts: { ...s.facts, ownerSource: undefined, workbooks: [...workbooksOf(s).filter(x => x.id !== w.id), w] } as ToolStudy['facts'] }));
 }
-/** A read that was under way when the page was left can never finish: said so, never left looking as if it were still reading. */
+const activeReads = new Map<string, number>();
+const checkingReads = new Set<string>();
+const readLockName = (id: string) => 'luna-workbook-read:' + id;
+
+/** Hold the file lock before publishing "reading", until the final status is durable. */
+export async function withWorkbookRead<T>(id: string, read: () => Promise<T>): Promise<T> {
+  activeReads.set(id, (activeReads.get(id) ?? 0) + 1);
+  try {
+    const locks = globalThis.navigator?.locks;
+    return await (locks ? locks.request(readLockName(id), read) : read());
+  } finally {
+    const remaining = (activeReads.get(id) ?? 1) - 1;
+    if (remaining) activeReads.set(id, remaining);
+    else activeReads.delete(id);
+  }
+}
+
+/** A closed tab releases its lock. Opening the same chat elsewhere must leave a live read alone. */
 export async function settleWorkbooks(ctx: CapCtx, running: ReadonlySet<string>): Promise<void> {
   const c = await conversation(ctx);
   if (!c.ok) return;
-  const stale = workbooksOf(c.s).filter(w => w.status === 'reading' && !running.has(w.id));
-  if (!stale.length) return;
-  await patchStudy(c.s.id, s => ({ facts: { ...s.facts, workbooks: workbooksOf(s).map(w => (w.status === 'reading' && !running.has(w.id) ? { ...w, status: 'interrupted' as const, why: 'The read stopped when the page was left — attach the workbook again to read it.' } : w)) } as ToolStudy['facts'] }));
+  for (const candidate of workbooksOf(c.s)) {
+    const { id, at } = candidate;
+    if (candidate.status !== 'reading' || running.has(id) || activeReads.has(id)) continue;
+    const key = JSON.stringify([c.s.id, id, at]);
+    if (checkingReads.has(key)) continue;
+    const interrupt = async () => {
+      const latest = await getStudy(c.s.id);
+      if (!latest || !workbooksOf(latest).some(w => w.id === id && w.at === at && w.status === 'reading')) return;
+      await patchStudy(c.s.id, s => ({ facts: { ...s.facts, workbooks: workbooksOf(s).map(w =>
+        w.id === id && w.at === at && w.status === 'reading' && !activeReads.has(id) && !running.has(id)
+          ? { ...w, status: 'interrupted' as const, why: 'The read stopped when the page was left — attach the workbook again to read it.' }
+          : w) } as ToolStudy['facts'] }));
+    };
+    const locks = globalThis.navigator?.locks;
+    checkingReads.add(key);
+    try {
+      if (locks) await locks.request(readLockName(id), interrupt);
+      else await interrupt();
+    } finally {
+      checkingReads.delete(key);
+    }
+  }
 }
 
 const n = (x: number): string => x.toLocaleString('en-GB', { maximumFractionDigits: 2 });

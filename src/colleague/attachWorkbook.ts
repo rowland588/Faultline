@@ -8,7 +8,7 @@
 import { patchStudy } from '../db';
 import { workbookReceipt } from './workbookReceipt';
 import { uid } from '../lib/ids';
-import { noteWorkbook } from '../capabilities/workbook';
+import { noteWorkbook, withWorkbookRead } from '../capabilities/workbook';
 import { workbooks, workbookId, type Progress } from '../lib/workbook/client';
 import type { CapCtx, ColleagueWorkbook } from '../capabilities/types';
 import { registerFile } from '../capabilities/data';
@@ -80,6 +80,10 @@ export function inDateOrder<T extends { name: string; p: WorkbookProfile }>(rs: 
 /** Read on the device, noted, registered, kept for the other devices and its reading said as a step — the first look comes after. */
 async function readInto(c: CapCtx & { conversationId: string }, file: File, o: Opts): Promise<Read> {
   const id = workbookId(file);
+  return withWorkbookRead(id, () => readLocked(c, file, o, id));
+}
+
+async function readLocked(c: CapCtx & { conversationId: string }, file: File, o: Opts, id: string): Promise<Read> {
   const cid = c.conversationId;
   const base: ColleagueWorkbook = { id, name: file.name, bytes: file.size, at: Date.now(), status: 'reading' };
   await noteWorkbook(c, base);
