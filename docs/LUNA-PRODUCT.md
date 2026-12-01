@@ -1,5 +1,8 @@
 # Luna’s product shape — 26 November 2026
 
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
+
 **Subject before illustration.** A training guide explains what the method achieves, its essential practices, how to apply it, its limits and what would demonstrate improvement. Place each visual where it teaches a decision. A request about a particular workplace requires relevant, accessible material. Method knowledge, an unrelated file or a generated picture cannot establish a local condition. Identify the basis in the saved work and distinguish a worked example from measured site performance.
 
 **Teach visually.** Show what people need to see to carry out a task. Use a before-and-after illustration for a physical standard, a sequence for a process, and a labelled comparison for genuine alternatives. Use measured charts only when the source supplies measurements. Keep illustrations, captions and source words available offline.

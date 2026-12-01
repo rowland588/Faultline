@@ -134,7 +134,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     `Current Luna project: ${folderTitle(folder)}.`,
     `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For a request to archive or delete, offer the real management control at /ai?folder=${encodeURIComponent(folder.id)}&projectView=manage. Never remove records from conversation.`,
     engagement?.goal ? `Project goal: ${engagement.goal}` : '',
-    engagement?.faultlineProjectId ? `Linked Faultline project: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'No Faultline project is linked.',
+    engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'This project has no method yet.',
     ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
     engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
   ].filter(Boolean).join('\n') : undefined;

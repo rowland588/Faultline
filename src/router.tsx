@@ -177,7 +177,6 @@ export function Router() {
   useEffect(() => {
     if (!lunaTitle) return;
     document.title = 'Luna';
-    return () => { if (document.title === 'Luna') document.title = 'Faultline'; };
   }, [lunaTitle]);
 
   // A build with no backend can't offer accounts. Say so — never fall through to

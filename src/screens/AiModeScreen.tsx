@@ -130,8 +130,9 @@ import { PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../col
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
+import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
-import { customerOfFolder, folderIdOf, isLunaFolder } from '../colleague/lunaFolder';
+import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
 import { sayReceipt, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
@@ -171,9 +172,16 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [all, setAll] = useState<ToolStudy[] | null>(null);
   const [folders, setFolders] = useState<ToolStudy[] | null>(null);
   const load = useCallback(async () => {
-    const studies = await listAllStudies();
+    const [studies, methods] = await Promise.all([listAllStudies(), allProjects()]);
     setAll(studies.filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt));
-    setFolders(studies.filter(isLunaFolder).sort((a, b) => b.updatedAt - a.updatedAt));
+    const folders = studies.filter(isLunaFolder);
+    const represented = new Set(folders.map(f => (f.facts as LunaFolderFacts).faultlineProjectId ?? f.id));
+    for (const method of methods) {
+      if (represented.has(method.id)) continue;
+      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId });
+      folders.push({ ...folder, facts: { ...folder.facts, faultlineProjectId: method.id, projectArchivedAt: method.archivedAt } as LunaFolderFacts });
+    }
+    setFolders(folders.sort((a, b) => b.updatedAt - a.updatedAt));
   }, []);
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
@@ -265,6 +273,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const openFolder = (id?: string) => {
+    if (id && projects.some(p => p.id === id)) void ensureProjectFolder(id);
     setOverviewId(undefined);
     setViewFolder(id);
     if (shownRef.current && slotRef.current === 'page') {
@@ -275,7 +284,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -2226,7 +2235,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <SheetRow label="How AI Mode is used" onClick={() => { setSettingsSheet(false); nav('/ai/usage'); }} />
         <SheetRow label="Conversation mode" hint="full screen — speak only" onClick={() => { setSettingsSheet(false); enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }); }} />
         <SheetRow label="Before you walk the floor" onClick={() => { setSettingsSheet(false); void runCheck(); }} />
-        <SheetRow label="Back to Faultline" onClick={() => { setSettingsSheet(false); nav(manualHref); }} />
+        <SheetRow label="Factory tools" onClick={() => { setSettingsSheet(false); nav(manualHref); }} />
       </Sheet>
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}

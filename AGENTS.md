@@ -3,7 +3,7 @@
 This file is deliberately short. The rules are in **`CLAUDE.md`** (read it whole; it is not Claude-specific, it is the
 repo's law, in Rowland's words); the state is in **`docs/STATE.md`**; the product is in **`docs/DIRECTION.md`**.
 
-**Picking the work up from another agent?** **Jarvis / Projects (30 Nov):** read **`docs/LUNA-JARVIS-HANDOFF.md`** first — vision is doc-locked, not live until Rowland go’s a slice. Otherwise read the newest entries in `docs/STATE.md`. To establish what is live, compare the commit on `origin/main` with the `id` in [production version.json](https://faultline.opexelevate.co.uk/version.json). Check GitHub for open pull requests before starting new work.
+**Picking the work up from another agent?** **Jarvis / Projects (30 Nov):** read **`docs/LUNA-JARVIS-HANDOFF.md`** first — Rowland authorised the full Jarvis build on 1 December. Luna is the product and Faultline is its integrated operational toolset. Read the current STATE entry for release status. Otherwise read the newest entries in `docs/STATE.md`. To establish what is live, compare the commit on `origin/main` with the `id` in [production version.json](https://faultline.opexelevate.co.uk/version.json). Check GitHub for open pull requests before starting new work.
 
 The 22 November handoff covers **Luna, the AI colleague linked to the business’s data** — see
 `docs/LUNA-PRODUCT.md` (24 November: she **acts**; **workspaces** not projects; **Artifacts** the home of what she makes; feminine

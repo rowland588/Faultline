@@ -68,7 +68,7 @@ ok((await page.getByLabel('Your name', { exact: true }).isVisible()) && (await t
   ok((await page.locator('[data-acct-update]').count()) === 0, 'update: Update is inside the shut App & sync fold');
   await page.locator('.sheet .acct [data-fold="acct-app"] .fold-h').click(); await page.waitForTimeout(400);
   const up = await t.words('[data-acct-update]');
-  ok(/^Update Faultline Build \d{4}-\d\d-\d\d/.test(up), `update: Update Faultline, with the build this device is on — "${up}"`);
+  ok(/^Update Luna Build \d{4}-\d\d-\d\d/.test(up), `update: Update Luna, with the build this device is on — "${up}"`);
   const solid = await page.locator('.sheet').evaluate(e => getComputedStyle(e).backgroundColor);
   ok(solid === 'rgb(255, 255, 255)' && (await t.wide()) <= 1, `update: the sheet is solid (${solid}), nothing off the side`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);

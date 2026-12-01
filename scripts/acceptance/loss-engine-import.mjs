@@ -83,7 +83,7 @@ const { recovery, folderId } = await page.evaluate(async id => {
   const started = await runCall(ctx, call, { confirmed: true });
   if (!started.ok) throw Error(started.why);
   const folder = await db.getStudy(found.data.folderId);
-  if (folder.facts.faultlineProjectId !== started.data.id) throw Error('Project link missing');
+  if (folder.id !== started.data.id || folder.facts.faultlineProjectId !== started.data.id) throw Error('Project link missing');
   return { recovery: started.data.id, folderId: folder.id };
 }, L);
 await t.go(`#/project/${recovery}/recovery`);

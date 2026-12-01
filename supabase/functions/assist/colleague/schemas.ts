@@ -388,7 +388,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
-      linkToLuna: { type: 'boolean', description: 'When asked to found a Faultline engagement inside the current Luna project, link the records after confirmation.' },
+      linkToLuna: { type: 'boolean', description: 'When adding a method to the current Luna project, use its existing project identity after confirmation.' },
       program: { type: 'string', enum: ['line-recovery'], description: 'For an underperforming line or requested recovery, use line-recovery with DMAIC. Recovery starts with Loss Engine.' },
       lineIds: { type: 'array', items: { type: 'string', maxLength: 80 }, minItems: 1, maxItems: 8, description: 'The lines it is on' },
     }, ['name', 'method', 'lineIds']),

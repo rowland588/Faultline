@@ -1,6 +1,9 @@
 
 
-The approved Jarvis direction gives Luna named projects and keeps Faultline as the system for manual methods and recorded calculations.
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
+
+A project can start as a conversation and acquire a method when the work calls for one. Its method tools, observations and customer report use the same project identity.
 
 **Owner archive access · 25 November 2026.** Rowland may deliberately open or name an archived customer's workbook, refer to it in further analysis and look up that customer's named contacts. Authenticate the Faultline owner on the server. Keep archives out of routine suggestions and schedules. Reading a file leaves its customer archived.
 

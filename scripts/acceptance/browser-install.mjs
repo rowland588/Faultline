@@ -4,7 +4,7 @@ import { devices } from 'playwright';
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp();
-const install = page => page.getByRole('button', { name: 'Install Faultline', exact: true });
+const install = page => page.getByRole('button', { name: 'Install Luna', exact: true });
 try {
   for (const [device, instruction] of [['Pixel 7', 'Add to Home screen'], ['iPhone 13', 'Share']]) {
     const ctx = await t.browser.newContext({ ...devices[device], serviceWorkers: 'block' });

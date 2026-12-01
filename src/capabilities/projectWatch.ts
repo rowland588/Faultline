@@ -23,7 +23,7 @@ async function scopedProject(ctx: CapCtx) {
   if (facts.projectArchivedAt || (customer && (ac.archived.has(customerKey(customer)) || (ac.client && customerKey(ac.client) !== customerKey(customer))))) {
     return { ok: false as const, why: 'This project is outside the current customer scope.' };
   }
-  if (!facts.faultlineProjectId) return { ok: false as const, why: 'Link the Faultline project in Project overview first.' };
+  if (!facts.faultlineProjectId) return { ok: false as const, why: 'Add a method in Project overview first.' };
   const [project, records] = await Promise.all([getProject(facts.faultlineProjectId), listStudies(facts.faultlineProjectId)]);
   if (!project || project.archivedAt) return { ok: false as const, why: 'The linked project is unavailable.' };
   const lines = await Promise.all([...new Set(records.flatMap(s => s.workspaceId ? [s.workspaceId] : []))].map(getWorkspace));

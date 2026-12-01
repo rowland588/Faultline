@@ -7,12 +7,12 @@
  *   add_photo_to_problem — a picture on the problem's media, the same blob key (as snag/quick sendSnags carries pictures: nothing copied) */
 import { folderIdOf, customerOfFolder, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
 import { customerKey } from '../lib/customers';
-import { getStudy, patchStudy, createProject, ensureProjects, getBlob, getProject, getSnag, getWorkspace, patchSnag, addSnag, setSnagsStatus } from '../db';
+import { getStudy, createProject, ensureProjects, getBlob, getProject, getSnag, getWorkspace, patchSnag, addSnag, setSnagsStatus } from '../db';
 import type { Snag, SnagStatus } from '../snag/types';
 import { dueFromInput } from '../snag/types';
 import { machineOntoLine } from '../lib/lines';
 import { methodByKey, METHODS, type MethodKey } from '../lib/methods';
-import { modelOfMethod, putProjectOnLines } from '../lib/newProject';
+import { modelOfMethod } from '../lib/newProject';
 import { uid } from '../lib/ids';
 import { COLORS } from '../lib/useProjects';
 import { isoDay, niceDay } from '../lib/weeks';
@@ -143,22 +143,25 @@ export const startProject: Capability = {
     lineIds: { kind: 'strings', label: 'the lines', required: true, min: 1, max: 8 },
   }),
   allowed: (ctx: CapCtx) => mayStartProjects(ctx),
-  async preview(_ctx, input: StartIn) {
+  async preview(ctx, input: StartIn) {
     const [lines, twins] = await Promise.all([Promise.all(input.lineIds.map(id => getWorkspace(id))), alikeProjects(input.name, input.lineIds)]);
+    const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const id = chat && folderIdOf(chat);
+    const folder = id && input.linkToLuna !== false ? await getStudy(id) : undefined;
     const twin = twins.length ? ` Already on these lines: ${twins.slice(0, 3).map(p => `“${p.name}”`).join(', ')} — say if the work belongs in ${twins.length === 1 ? 'that one' : 'one of those'} instead.` : '';
-    return `Start a ${input.program === 'line-recovery' ? 'Loss Engine first line recovery · ' : ''}${methodByKey(input.method)?.name ?? input.method} project called “${input.name}” on ${lines.map((w, i) => w?.name ?? `an unknown line (${input.lineIds[i]})`).join(' and ')}.${input.linkToLuna ? ' Link it to this chat’s Luna project.' : ''}${twin}`;
+    return `Start a ${input.program === 'line-recovery' ? 'Loss Engine first line recovery · ' : ''}${methodByKey(input.method)?.name ?? input.method} project called “${folder?.name ?? input.name}” on ${lines.map((w, i) => w?.name ?? `an unknown line (${input.lineIds[i]})`).join(' and ')}.${folder ? ' Add this method to the current project.' : ''}${twin}`;
   },
   async run(ctx, input: StartIn): Promise<CapResult> {
     const lines = await Promise.all(input.lineIds.map(id => getWorkspace(id)));
     if (input.program === 'line-recovery' && input.method !== 'dmaic') return { ok: false, why: 'Line Recovery uses DMAIC. Choose DMAIC to start the programme.' };
     const missing = input.lineIds.filter((_, i) => !lines[i]);
     if (missing.length) return { ok: false, why: `There is no line with the id ${missing.join(', ')} on this device — find each line by name first.` };
-    const chat = input.linkToLuna && ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const chat = input.linkToLuna !== false && ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
     const folderId = chat && !chat.deletedAt ? folderIdOf(chat) : undefined;
     const folder = folderId ? await getStudy(folderId) : undefined;
-    if (input.linkToLuna) {
+    if (folderId || input.linkToLuna) {
       if (!folder || folder.deletedAt || !isLunaFolder(folder)) return { ok: false, why: 'Start or open the Luna project before linking this work.' };
-      if ((folder.facts as LunaFolderFacts).faultlineProjectId) return { ok: false, why: 'This Luna project already has a Faultline project linked.' };
+      if ((folder.facts as LunaFolderFacts).faultlineProjectId) return { ok: false, why: 'This project already has a method. Open its overview to continue.' };
       const client = customerKey(customerOfFolder(folder));
       if (client && lines.some(l => customerKey(l?.clientName ?? '') !== client)) return { ok: false, why: 'Choose lines belonging to this project’s customer.' };
     }
@@ -167,10 +170,9 @@ export const startProject: Capability = {
     if (twin) return { ok: false, why: `“${twin.name}” is already a project on ${lines.length === 1 ? lines[0]?.name : 'these lines'} — nothing was started. Use that one, or give the new one a different name.` };
     /* New project's own steps: the next colour of the palette, the plan model the method needs, then the lines picked */
     const all = await ensureProjects();
-    const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method, input.program);
+    const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method, input.program, { lineIds: input.lineIds, engagementId: folder?.id });
     const picked = lines.filter((w): w is NonNullable<typeof w> => !!w);
-    await putProjectOnLines(p.id, picked);
-    if (folder) await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: p.id } }));
+
     return { ok: true, says: `Started “${p.name}”, a ${methodByKey(input.method)?.name ?? input.method} project on ${picked.map(w => w.name).join(' and ')}.`, data: { id: p.id }, refs: [projectRef(p), ...picked.map(lineRef)] };
   },
 };

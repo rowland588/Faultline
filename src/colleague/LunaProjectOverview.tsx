@@ -7,6 +7,11 @@ import { filesInHand } from './filesInHand';
 import { saysOf } from './knows';
 import { onDataChange } from '../db';
 import { useEffect, useState } from 'react';
+import { useAccess, useCanStartProjects } from '../cloud/access';
+import { useFactoryLines } from '../lib/useFactoryLines';
+import { METHODS, type MethodKey } from '../lib/methods';
+import { modelOfMethod } from '../lib/newProject';
+import { archiveProject, restoreProject, createProject } from '../db';
 import { uid } from '../lib/ids';
 import { patchStudy } from '../db';
 import { useProjects } from '../lib/useProjects';
@@ -42,7 +47,7 @@ function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
   };
   const href = '#/project/' + encodeURIComponent(id);
   return <section aria-label="Project dashboard">
-    <a href={href}>{data?.projectName ?? 'Open Faultline project'}</a>
+    <a href={href}>{data?.projectName ?? 'Open project tools'}</a>
     {data && <>
       <p>{data.report.dash.says}</p>
       {selected.length > 0 && <div className="luna-project-tools" aria-label="Selected tools">{selected.map(key => {
@@ -79,6 +84,7 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
   const available = projects.filter(p => scope.ready && scope.project(p.id) &&
     (!customer || (scope.projectClients(p.id).length > 0 && scope.projectClients(p.id).every(c => customerKey(c) === customer))));
   const id = (folder.facts as LunaFolderFacts).faultlineProjectId;
+  const access = useAccess(id ?? '');
   const [error, setError] = useState('');
   const [library, setLibrary] = useState<{ id: string; name: string; headline?: string }[]>([]);
   useEffect(() => {
@@ -111,15 +117,25 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
   };
   const archive = async () => {
     try {
-      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, projectArchivedAt: facts.projectArchivedAt ? undefined : Date.now() } }));
+      if (id) { if (!access.remove) return; await (facts.projectArchivedAt ? restoreProject(id) : archiveProject(id)); }
+      else await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, projectArchivedAt: facts.projectArchivedAt ? undefined : Date.now() } }));
       setConfirmArchive(false); setError('');
     } catch { setError('Could not update the project. Try again.'); }
   };
-  const bind = async (value: string) => {
+  const factory = useFactoryLines();
+  const mayStart = useCanStartProjects();
+  const [method, setMethod] = useState<MethodKey | 'line-recovery'>('line-recovery');
+  const [line, setLine] = useState('');
+  const beginMethod = async () => {
     setError('');
     try {
-      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: value || undefined, shiftWatch: undefined, toolIds: undefined } }));
-    } catch { setError('Could not save the project link. Try again.'); }
+      if (!mayStart || !line || saving) return;
+      setSaving(true);
+      const key = method === 'line-recovery' ? 'dmaic' : method;
+      await createProject(folder.name, '#167a82', undefined, undefined, modelOfMethod(key), key,
+        method === 'line-recovery' ? 'line-recovery' : undefined, { engagementId: folder.id, lineIds: [line] });
+    } catch { setError('Could not start the method. Check the selected line and try again.'); }
+    finally { setSaving(false); }
   };
   if (!scope.ready) return <p role="status">Opening project…</p>;
   if (customer && (scope.archived.some(c => customerKey(c.name) === customer) || (scope.filtering && customerKey(scope.client) !== customer))) {
@@ -134,12 +150,15 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
       }}><label>Project goal<textarea value={goal} maxLength={800} onChange={e => setGoal(e.target.value)} /></label>
         <button type="submit">Save goal</button><button type="button" onClick={() => setGoal(null)}>Cancel</button></form>}
     {id && available.some(p => p.id === id) && <ProjectFindings id={id} folder={folder} />}
-    <details><summary>{id ? 'Project link' : 'Link Faultline project'}</summary>
-      <label>Faultline project <select value={id ?? ''} onChange={e => void bind(e.target.value)}>
-        <option value="">Unlinked</option>{id && !available.some(p => p.id === id) && <option value={id}>Unavailable project</option>}
-        {available.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+    {!id && mayStart && !facts.projectArchivedAt && <details><summary>Add a method</summary>
+      <label>Method <select value={method} onChange={e => setMethod(e.target.value as typeof method)}>
+        <option value="line-recovery">Line Recovery · DMAIC</option>{METHODS.map(m => <option key={m.key} value={m.key}>{m.name}</option>)}
       </select></label>
-    </details>
+      <label>Production line <select value={line} onChange={e => setLine(e.target.value)}>
+        <option value="">Choose a line</option>{factory.filter(l => scope.line(l.id) && (!customer || customerKey(l.clientName ?? '') === customer)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </select></label>
+      <button type="button" disabled={!line || saving} onClick={() => void beginMethod()}>Start method</button>
+    </details>}
     {!!library.length && <details><summary>What the files show</summary>{library.map(f =>
       <p key={f.id}><strong>{f.name}</strong>{f.headline && <> · {f.headline}</>}</p>)}</details>}
     <details><summary>Visit observations</summary>
@@ -148,12 +167,12 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
         <textarea maxLength={3000} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button type="submit" disabled={saving || !note.trim()}>Save observation</button></form>
     </details>
-    <details open={window.location.hash.includes('projectView=manage') || undefined}><summary>Manage project</summary>
+    {(!id || access.remove) && <details open={window.location.hash.includes('projectView=manage') || undefined}><summary>Manage project</summary>
       {confirmArchive ? <section aria-label="Confirm project change"><p>{facts.projectArchivedAt ? 'Restore' : 'Archive'} {folder.name} in Luna?</p>
         <button type="button" onClick={() => void archive()}>Confirm</button>
         <button type="button" onClick={() => setConfirmArchive(false)}>Cancel</button></section>
         : <button type="button" onClick={() => setConfirmArchive(true)}>{facts.projectArchivedAt ? 'Restore project' : 'Archive project'}</button>}
-    </details>
+    </details>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

@@ -1,5 +1,8 @@
 # Luna Jarvis — handoff for another AI (30 November 2026)
 
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
+
 **Rowland:** continue Jarvis / Projects work from here. **Read this page first**, then the locked decisions.
 
 ## Pickup order

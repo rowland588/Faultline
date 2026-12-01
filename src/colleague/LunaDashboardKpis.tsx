@@ -11,15 +11,16 @@ export function LunaDashboardKpis({ projectId, watch }: { projectId: string; wat
   const watchKey = JSON.stringify(watch);
   useEffect(() => {
     const baseline: DashboardWatch = JSON.parse(watchKey);
-    let closed = false, running = false, timer: number | undefined;
+    const inFlight = new Set<string>();
+    let closed = false, timer: number | undefined;
     const read = async () => {
-      if (closed || running || document.hidden) return;
-      running = true;
+      if (closed || inFlight.has(projectId) || document.hidden) return;
+      inFlight.add(projectId);
       try {
         const result = await readProjectDashboard({ now: Date.now(), userId }, projectId, baseline);
         if (!closed) { setReading(result); setError(false); }
       } catch { if (!closed) setError(true); }
-      finally { running = false; }
+      finally { inFlight.delete(projectId); }
     };
     const queue = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void read(), 500); };
     void read();

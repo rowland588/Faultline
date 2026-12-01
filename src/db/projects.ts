@@ -1,3 +1,4 @@
+import { newLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
 import type { PaceLineRow } from './rows';
 /* Projects, and the quarterly numbers that hang off them.
  *
@@ -78,6 +79,7 @@ export async function ensureProjects(): Promise<Project[]> {
 const byProjectOrder = (a: Project, b: Project) => a.name.localeCompare(b.name);
 
 export interface ProjectStart {
+  engagementId?: string;
   lineIds?: readonly string[];
   handover?: string;
 }
@@ -98,7 +100,7 @@ export async function createProject(
   start: ProjectStart = {},
 ): Promise<Project> {
   const p: Project = {
-    id: uid(), name: name.trim() || 'New project', color, workspaceIds: [],
+    id: start.engagementId ?? uid(), name: name.trim() || 'New project', color, workspaceIds: [],
     lead, leadEmail,
     leverTree: model === 'tree' || undefined,
     commissioning: model === 'commissioning' || method === 'stage-gate' || undefined,
@@ -108,13 +110,21 @@ export async function createProject(
     createdAt: now(), updatedAt: now(),
   };
   const db = await getDB();
-  const tx = db.transaction(['projects', 'pace_ppm', 'workspaces'], 'readwrite');
+  const tx = db.transaction(['projects', 'pace_ppm', 'workspaces', 'studies'], 'readwrite');
   try {
     const ids = [...new Set(start.lineIds)];
     const rows = await Promise.all(ids.map(id => tx.objectStore('workspaces').get(id)));
     if (rows.some(line => !line || line.archived)) throw new Error('A selected line is no longer available. Choose the lines again.');
     const lines = rows.filter((line): line is NonNullable<typeof line> => !!line);
     if (new Set(lines.map(clientOfFactoryLine)).size > 1) throw new Error('Choose lines belonging to the same customer.');
+    if (start.engagementId) {
+      const folder = await tx.objectStore('studies').get(start.engagementId);
+      const facts = folder?.facts as LunaFolderFacts | undefined;
+      if (!folder || folder.deletedAt || !facts?.lunaFolder || facts.projectArchivedAt || facts.faultlineProjectId) throw new Error('This project cannot start another method.');
+      if (facts.client && lines.some(l => l.clientName?.trim().toLowerCase() !== facts.client?.trim().toLowerCase())) throw new Error('Choose lines for the project customer.');
+      p.name = folder.name;
+      await tx.objectStore('studies').put({ ...folder, updatedAt: p.updatedAt, facts: { ...facts, faultlineProjectId: p.id } });
+    }
     await tx.objectStore('projects').add(p);
     for (const [i, line] of lines.entries()) {
       await tx.objectStore('pace_ppm').add({
@@ -271,21 +281,39 @@ export async function releaseInstallationToLine(projectId: ID, workspaceId?: ID)
   }
 }
 
-export async function archiveProject(id: ID): Promise<void> {
+/** Open the conversation and library for an existing method project with the same stable ID. */
+export async function ensureProjectFolder(id: string, client?: string) {
   const db = await getDB();
-  const p = await db.get('projects', id);
-  if (!p) return;
-  await db.put('projects', { ...p, archivedAt: now(), updatedAt: now() });
+  const tx = db.transaction(['projects', 'studies'], 'readwrite');
+  const project = await tx.objectStore('projects').get(id);
+  if (project && !project.deletedAt && !await tx.objectStore('studies').get(id)) {
+    const folder = newLunaFolder({ id, at: project.createdAt, name: project.name, ownerId: project.ownerId, client });
+    await tx.objectStore('studies').add({ ...folder, facts: { ...folder.facts, faultlineProjectId: id, projectArchivedAt: project.archivedAt } as LunaFolderFacts });
+    await tx.done; signalWrite(); return;
+  }
+  await tx.done;
+}
+
+async function setProjectArchived(id: ID, archivedAt?: number) {
+  const db = await getDB();
+  const tx = db.transaction(['projects', 'studies'], 'readwrite');
+  const project = await tx.objectStore('projects').get(id);
+  if (!project || project.deletedAt) { await tx.done; return; }
+  const at = now();
+  await tx.objectStore('projects').put({ ...project, archivedAt, updatedAt: at });
+  const records = await tx.objectStore('studies').getAll();
+  for (const folder of records) {
+    const f = folder.facts as LunaFolderFacts;
+    if (!folder.deletedAt && f.lunaFolder && f.faultlineProjectId === id) {
+      await tx.objectStore('studies').put({ ...folder, updatedAt: at, facts: { ...f, projectArchivedAt: archivedAt } });
+    }
+  }
+  await tx.done;
   signalWrite();
 }
 
-export async function restoreProject(id: ID): Promise<void> {
-  const db = await getDB();
-  const p = await db.get('projects', id);
-  if (!p) return;
-  await db.put('projects', { ...p, archivedAt: undefined, updatedAt: now() });
-  signalWrite();
-}
+export const archiveProject = (id: ID) => setProjectArchived(id, now());
+export const restoreProject = (id: ID) => setProjectArchived(id);
 
 /** Everything a project owns, by the index each store keeps on projectId.
  *
