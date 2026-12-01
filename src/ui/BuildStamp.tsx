@@ -12,7 +12,7 @@ export function UpdateRow() {
   const check = async () => {
     if (busy) return;
     setBusy(true); setMessage('Checking for a newer version…');
-    try { const result = await updateNow(); setMessage(result === 'current' ? 'Faultline is up to date.' : 'Update installed. Reloading…'); }
+    try { const result = await updateNow(); setMessage(result === 'current' ? 'Luna is up to date.' : 'Update installed. Reloading…'); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not check for updates. Please try again.'); }
     finally { setBusy(false); }
   };

@@ -48,7 +48,7 @@ try {
     await page.locator('[data-acct-update]').waitFor();
   };
   const check = async () => { await openAccount(); await page.locator('[data-acct-update] button').click(); };
-  await check(); await page.getByRole('status').filter({ hasText: 'Faultline is up to date.' }).waitFor(); console.log('PASS same build says up to date');
+  await check(); await page.getByRole('status').filter({ hasText: 'Luna is up to date.' }).waitFor(); console.log('PASS same build says up to date');
   await ctx.setOffline(true); await check(); await page.getByRole('status').filter({ hasText: 'You are offline.' }).waitFor();
   if (!await page.locator('[data-acct-update]').innerText().then(x => x.includes('update-A'))) throw new Error('Offline attempt replaced the running build');
   console.log('PASS offline update explains failure and retains installed build');
