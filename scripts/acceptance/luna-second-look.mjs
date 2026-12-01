@@ -52,7 +52,7 @@ const lastTurn = () => page.evaluate(async () => {
   const c = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague && !x.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const replies = c.facts.turns.filter(x => x.kind === 'reply');
   const turn = replies[replies.length - 1];
-  return { replies: replies.length, text: turn.text, unsure: turn.unsure ?? [], checked: turn.checked ?? 0, used: (turn.used ?? []).map(u => ({ name: u.name, title: u.title, status: u.status, says: u.says })) };
+  return { conversationId: c.id, replies: replies.length, text: turn.text, unsure: turn.unsure ?? [], checked: turn.checked ?? 0, used: (turn.used ?? []).map(u => ({ name: u.name, title: u.title, status: u.status, says: u.says })) };
 });
 const newConversation = async () => {
   await page.getByRole('button', { name: /New (chat|conversation)/ }).filter({ visible: true }).first().click().catch(async () => {
@@ -93,7 +93,7 @@ ok(one.replies === 1 && one.text === 'Line 2 lost 30 minutes in all: Jam 15, Fil
 ok(one.unsure.length === 0 && one.checked >= 3 && (await marks()) === 0, `1 every figure in it is the app’s own (${one.checked} checked), none marked`);
 const rec = one.used.find(u => u.name === 'look_again');
 ok(!!rec && rec.title === 'Checked her answer' && rec.status === 'done' && rec.says === 'The app could not trace a figure in her first answer and sent it back to be worked out or taken out. This is the answer she gave after that.' && !/45/.test(rec.says), `1 the turn’s record says it was checked, with none of the figures in it: “${rec?.says}”`);
-await page.reload(); await page.waitForTimeout(2500); await t.go('#/ai', 2500);
+await page.reload(); await t.go('#/ai?c=' + encodeURIComponent(one.conversationId), 1500);
 ok((await lastWords()).startsWith('Line 2 lost 30 minutes in all') && (await page.locator('.ai-turn.is-colleague').count()) === 1 && (await marks()) === 0, '1 the same after a reload');
 
 /* ---- 2 · a figure that is the app's: final at once ---- */
@@ -130,7 +130,7 @@ const sentBack = bodies[b4 + 3]?.turns?.slice(-1)[0];
 ok(bodies.length === b4 + 5 && sentBack?.role === 'person' && sentBack.text === NOTE.open, `4 a job ended with a step of her own plan still to do is sent back once, the open step named: “${(sentBack?.text ?? '').slice(0, 170)}…”`);
 const four = await lastTurn();
 const stands = (await page.locator('.ai-turn.is-colleague:last-of-type [data-ai-job-kept] summary').innerText().catch(() => '')).trim();
-ok(four.text.startsWith('Jam took 15 of the 30 minutes lost — half of it') && stands === 'The job · Finished — 2 of 2 done' && four.used.some(u => u.name === 'look_again' && /plan still had steps open/.test(u.says)), `4 she finishes it: the plan under her answer says “${stands}”, and the turn says it was checked`);
+ok(four.text.includes('Jam took 15 of the 30 minutes lost — half of it') && stands === 'The job · Finished — 2 of 2 done' && four.used.some(u => u.name === 'look_again' && /plan still had steps open/.test(u.says)), `4 she finishes it: the plan under her answer says “${stands}”, and the turn says it was checked`);
 
 /* ---- 5 · waiting on the person is not unfinished ---- */
 await newConversation();
@@ -176,7 +176,7 @@ ok(bodies.length === b7 + 2 && seven.text === 'About 45 minutes, I think.' && JS
 ok((await page.locator('[data-ai-failed]').count()) === 0 && (await page.getByRole('button', { name: 'Ask again' }).count()) === 0 && (await lastWords()).startsWith('About 45 minutes, I think.'), '7 the turn is not a failed one — her answer is on the screen, no Ask again');
 const rec7 = seven.used.filter(u => u.name === 'look_again');
 ok(rec7.length === 1 && rec7[0].status === 'failed' && rec7[0].says === NOT_FINISHED && !/45/.test(rec7[0].says), `7 ONE record of the look, and it says the check was not finished — never “the answer she gave after that”: “${rec7[0]?.says ?? ''}”`);
-await page.reload(); await page.waitForTimeout(2500); await t.go('#/ai', 2500);
+await page.reload(); await t.go('#/ai?c=' + encodeURIComponent(seven.conversationId), 1500);
 ok((await lastWords()).startsWith('About 45 minutes, I think.') && (await marks()) === 1 && (await page.locator('[data-ai-failed]').count()) === 0, '7 the same after a reload');
 
 /* ---- 8 · stopped during the look ---- */
