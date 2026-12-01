@@ -16,6 +16,13 @@ describe('loss narrative figures', () => {
     expect(pool.some(n => Math.abs(n - 577.92) < 0.02)).toBe(true);
   });
 
+  it('reports actual production above target and preserves uncertainty for a legacy report', () => {
+    const above = runLossEngine({ ...FIXTURE_V32_INPUT, goodPacks: 17_000 });
+    expect(immediateLossSays(above).lines.join(' ')).toContain('made 17,000');
+    expect(narrativeFigurePool(above)).toContain(17_000);
+    expect(immediateLossSays({ ...above, goodPacks: undefined }).lines.join(' ')).not.toContain('made 16,000');
+  });
+
   it('every number in the fixed narrative is in the pool', () => {
     const text = [said.headline, ...said.lines].join(' ');
     for (const n of numbersIn(text)) {

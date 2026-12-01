@@ -135,7 +135,7 @@ export function LinePerformancePanel({ workspace, wsId, may, projectId }: { proj
         <div className="card" data-le-report data-status={said.status}>
           <h3 data-le-report-headline>{said.headline}</h3>
           <dl className="le-tiles">
-            <div><dt>Σ</dt><dd data-le-sigma>{report.sigmaMinutes.toFixed(3)} min</dd></div>
+            <div><dt>Shift length</dt><dd data-le-sigma>{report.sigmaMinutes.toFixed(3)} min</dd></div>
             <div><dt>OEE</dt><dd data-le-oee>{report.oee.toFixed(7)}</dd></div>
             <div><dt>Idle labour</dt><dd data-le-labour>{formatPence(report.money.idleLabourPence)}</dd></div>
             <div><dt>Contribution</dt><dd data-le-contribution>{report.money.contributionPence !== undefined ? formatPence(report.money.contributionPence) : '—'}</dd></div>

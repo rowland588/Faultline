@@ -91,7 +91,11 @@ await page.getByRole('heading', { name: 'Start with Loss Engine' }).waitFor();
 await page.locator('[data-le-file]').setInputFiles({ name: 'recovery-shift.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 await page.locator('[data-le-confirm-map]').click();
 await page.locator('[data-le-report]').waitFor();
-await page.getByRole('link', { name: 'DMAIC report with shift losses' }).click();
+await page.getByRole('button', { name: 'Customer report' }).click();
+await page.getByText(/Idle labour £577.92/).first().waitFor();
+const customerPdf = await t.pdfText(() => page.getByRole('button', { name: 'Download', exact: true }).click(), 'recovery-shift');
+ok(['recovery-shift.csv', '£577.92', '£714.36', '£56.61', '400 available minutes'].every(term => customerPdf.includes(term)), 'default customer PDF includes the imported shift and its original calculation basis');
+await t.go(`#/project/${recovery}/method-report`);
 await page.getByText('Shift losses', { exact: true }).first().waitFor();
 ok((await page.locator('body').innerText()).includes('£577.92'), 'project report reconciles to the saved recovery shift');
 

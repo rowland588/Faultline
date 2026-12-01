@@ -55,7 +55,7 @@ export function methodStandardView(items: readonly Note[], method: MethodKey, id
 export function studyPhase(method: ProjectMethod, study: ToolStudy, notes: readonly Note[], matches: (id: string, study: ToolStudy) => boolean): string {
   const placed = methodPhaseOf(notes, method.key, 'study', study.id);
   if (placed) return method.sections.find(section => section.name === placed)?.name ?? 'Project evidence';
-  if (method.key === 'dmaic') return 'Project evidence';
+  if (method.key === 'dmaic') return study.facts.recoveryLoss ? 'Measure' : 'Project evidence';
   const possible = method.sections.filter(section => section.tools.some(id => matches(id, study)));
   return possible.length === 1 ? possible[0].name : 'Project evidence';
 }

@@ -46,7 +46,7 @@ In Luna, ask for an illustrated presentation or media package. Open **Put on scr
 
 ## Saved tools inside a project, 25 November 2026
 
-A project phase lists its saved work. Each row opens the individual run, including its original tool mode. The project control on a saved run returns to its owning phase and line. The Line Recovery page shows the selected line’s saved work under each DMAIC phase. Its customer report records the phases, findings, linked actions and outcomes. Project evidence whose phase was never saved stays available for review.
+A project phase lists its saved work. Each row opens the individual run, including its original tool mode. The project control on a saved run returns to its owning phase and line. The Line Recovery page shows the selected line’s saved work under each DMAIC phase. The Customer report button opens the full report, including imported shift losses under Measure. Its customer report records the phases, findings, linked actions and outcomes. Project evidence whose phase was never saved stays available for review.
 
 
 ## Luna graphics detail and voice routes — 25 November

@@ -49,6 +49,8 @@ export interface LossEngineMoney {
 }
 
 export interface LossEngineReport {
+  /** Older saved reports predate the actual count. */
+  goodPacks?: number;
   sigmaMinutes: number;
   /** Present when §2.1 structure was supplied. */
   availableMinutes?: number;

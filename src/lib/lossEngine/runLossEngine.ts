@@ -69,6 +69,7 @@ export function runLossEngine(input: LossEngineInput): LossEngineReport {
 
   return {
     sigmaMinutes,
+    goodPacks,
     ...(waterfall ? { availableMinutes } : {}),
     effectiveMinutes,
     oee,

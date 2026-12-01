@@ -1,3 +1,5 @@
+import { immediateLossSays } from './lossEngine/reportSays';
+import { runLossEngine } from './lossEngine';
 import { preloadTalkPictures, talkStudyBlocks } from './report/talkPaper';
 /* A STUDY ON PAPER — one study, or every one a list shows (docs/AUDIT.md,
  * bar 3). Rowland, 13 October: "I find that I'm always asking for reports, or
@@ -795,6 +797,12 @@ export function studyBlocks(p: StudiesPaper, item: StudyPaperItem, i: number, d:
 }
 function studyBlocksCore(p: StudiesPaper, { s, where }: StudyPaperItem, i: number, d: Density = 'comfortable'): Block[] {
   const out: Block[] = [];
+  const loss = s.facts.recoveryLoss;
+  if (loss) {
+    const summary = immediateLossSays(runLossEngine(loss.input));
+    return [label('Loss Engine'), text({ text: [where, loss.fileName].filter(Boolean).join(' · ') }),
+      ...summary.lines.map(line => text({ text: line, size: SIZE.small }))];
+  }
   const e = studyEvidence(s, [], p.standards, p.ctx);
   out.push(text({ text: e.title, size: SIZE.h2, style: 'bold', before: i ? gap(d, 'l') : 0, after: 2 }));
   out.push(text({ text: where, size: 8, colour: MUTED, after: 1 }));

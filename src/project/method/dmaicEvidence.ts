@@ -1,3 +1,5 @@
+import { runLossEngine } from '../../lib/lossEngine';
+import { immediateLossSays } from '../../lib/lossEngine/reportSays';
 import { methodPhaseOf, methodStandardView, type EvidenceKind } from '../../lib/methodPlacement';
 import type { ToolStudy } from '../../lib/study';
 import { studyHref, studyLine, studyTitle, TOOL_NAME, type StudyContext } from '../../lib/studyLinks';
@@ -16,7 +18,7 @@ export function dmaicEvidence(projectId: string, rows: readonly {testId?: string
   const notes = rows.filter(row => row.projectId === projectId && !row.deletedAt);
   const records: DmaicRecord[] = [];
   function add(kind: EvidenceKind, id: string, label: string, value: string, at: number, dateLabel: string, href: string, workspace?: string, study?: ToolStudy) {
-    const saved = methodPhaseOf(notes, 'dmaic', kind, id);
+    const saved = methodPhaseOf(notes, 'dmaic', kind, id) ?? (study?.facts.recoveryLoss ? 'Measure' : undefined);
     const phase = PHASES.find(p => p.name === saved)?.name ?? OTHER_DMAIC_EVIDENCE;
     const date = Number.isFinite(at) && at > 0 ? dateLabel + ' ' + niceDay(isoDay(at), { year: true }) : 'Date unrecorded';
     const line = workspace && ctx.workspaces?.find(w => w.id === workspace)?.name;
@@ -29,14 +31,16 @@ export function dmaicEvidence(projectId: string, rows: readonly {testId?: string
   for (const study of ownStudies) {
     if (!TOOL_NAME[study.tool] || study.tool === 'story') continue;
     let value: string;
-    if (study.tool === 'talk') {
+    if (study.facts.recoveryLoss) {
+      value = immediateLossSays(runLossEngine(study.facts.recoveryLoss.input)).lines.join(' ');
+    } else if (study.tool === 'talk') {
       const docs = savedTalkReports(study);
       if (!docs.length) continue;
       value = docs.map(report => report.doc.title).join(' · ');
     } else {
       value = studyLine(study, studyContext).text;
     }
-    add('study', study.id, studyTitle(study), value, study.startedAt || study.createdAt, study.startedAt ? 'Started' : 'Saved', studyHref(study), study.workspaceId, study);
+    add('study', study.id, study.facts.recoveryLoss ? `Loss Engine · ${study.facts.recoveryLoss.fileName}` : studyTitle(study), value, study.startedAt || study.createdAt, study.startedAt ? 'Started' : 'Saved', studyHref(study), study.workspaceId, study);
   }
   for (const standard of ownStandards) {
     const value = [standard.capacity && capacitySays(standard.capacity).text, standard.note?.trim()].filter(Boolean).join(' · ');
