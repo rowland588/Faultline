@@ -1156,11 +1156,18 @@ const artifactRef = (a: { id: string; title: string }): CapRef => ({
   kind: 'artifact', id: a.id, label: a.title, href: `/ai?work=artifact:${encodeURIComponent(a.id)}`,
 });
 
-export async function artifactsInHand(ctx: CapCtx): Promise<StandingArtifact[]> {
+export async function artifactsInHand(ctx: CapCtx, openFolder?: string): Promise<StandingArtifact[]> {
   const [s, chat] = await Promise.all([handScope(), chatScopeOf(ctx)]);
+  let projectId = chat?.folderId;
+  if (!ctx.conversationId && openFolder) {
+    const folder = await getStudy(openFolder);
+    const facts = folder?.facts as { lunaFolder?: boolean; projectArchivedAt?: number; client?: string } | undefined;
+    if (!facts?.lunaFolder || facts.projectArchivedAt || (facts.client && (archivedKeys(s.archived).has(customerKey(facts.client)) || (s.filtering && customerKey(facts.client) !== customerKey(s.client))))) return [];
+    projectId = openFolder;
+  }
   const gone = archivedKeys(s.archived);
   return (await standingArtifacts()).filter(a => {
-    if ((a.folderId ?? '') !== (chat?.folderId ?? '')) return false;
+    if ((a.folderId ?? '') !== (projectId ?? '')) return false;
     const whose = a.client ?? '';
     if (!whose) return !s.filtering || s.clients.length <= 1;
     if (gone.has(customerKey(whose))) return false;
