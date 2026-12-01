@@ -19489,4 +19489,4 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .door .door-globe { width: clamp(84px, 12vw, 168px); height: auto; aspect-ratio: 1; margin: 18px 0; }
 .door .door-name, .wordmark .wordmark-name { font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; letter-spacing: -.05em; }
 .door .door-lede { margin: 0; max-width: 30ch; }
-.door-maker { font-size: .875rem; font-weight: 550; }
+.door-maker { font-size: var(--t-detail); font-weight: 550; }

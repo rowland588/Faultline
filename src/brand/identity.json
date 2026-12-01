@@ -9,17 +9,17 @@
     "lineStrong": "#aec5d7",
     "soft": "#f1f7fb",
     "hover": "#e4f1f8",
-    "accent": "#146b80",
-    "accentSoft": "#e2f3f5",
-    "action": "#205787",
-    "actionHover": "#183f65",
-    "highlight": "#cde8f5",
+    "accent": "#0b6b7d",
+    "accentSoft": "#d9eff1",
+    "action": "#1b3f7a",
+    "actionHover": "#13294b",
+    "highlight": "#a6e3ea",
     "highlightInk": "#13294b",
-    "railBg": "#f5f9fc",
+    "railBg": "#eef6fb",
     "railInk": "#13294b",
     "railMuted": "#486079",
-    "markInk": "#23587e",
-    "markAccent": "#4999af"
+    "markInk": "#1b3f7a",
+    "markAccent": "#4c9be0"
   },
   "note": "Luna uses the conversation globe, dawn navy and sea blue. The install and share marks are generated from globe.svg."
 }
