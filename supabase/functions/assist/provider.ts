@@ -1,0 +1,43 @@
+import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
+import OpenAI from "npm:openai@6.16.0";
+import { grokMessage, grokRequest, type GrokResponse, type ModelRequest } from "./grokProtocol.ts";
+
+const provider = Deno.env.get("LUNA_PROVIDER") || "claude";
+export const providerKey = provider === "claude" ? Deno.env.get("ANTHROPIC_API_KEY") : provider === "grok" ? Deno.env.get("XAI_API_KEY") : undefined;
+export const modelSetting = (name: string) => provider === "grok" && name === "ASSIST_COLLEAGUE_TOOLS" ? "all" : Deno.env.get(name);
+
+export function modelClient(apiKey: string, maxRetries?: number) {
+  if (provider === "claude") return new Anthropic({ apiKey, maxRetries });
+  if (provider !== "grok") throw new Error("Unknown LUNA provider");
+  const model = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
+  const api = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1", maxRetries: 0, timeout: 110000 });
+  type Params = Parameters<Anthropic["beta"]["messages"]["create"]>[0];
+  const params = (request: Params) => grokRequest(request as unknown as ModelRequest, model) as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming;
+  return { beta: { messages: {
+    async create(request: Params) {
+      const response = await api.responses.create(params(request));
+      return grokMessage(response as unknown as GrokResponse);
+    },
+    stream(request: Params) {
+      let onText: ((delta: string) => void) | undefined;
+      let onEvent: ((event: unknown) => void) | undefined;
+      return {
+        on(event: string, fn: ((delta: string) => void) | ((event: unknown) => void)) {
+          if (event === "text") onText = fn;
+          if (event === "streamEvent") onEvent = fn as (event: unknown) => void;
+        },
+        async finalMessage() {
+          const events = await api.responses.create({ ...params(request), stream: true });
+          for await (const event of events) {
+            if (event.type === "response.output_text.delta") onText?.(event.delta);
+            if (event.type === "response.content_part.added" && event.part.type === "output_text") onEvent?.({ type: "content_block_start", content_block: { type: "text" } });
+            if (event.type === "response.completed" || event.type === "response.incomplete") return grokMessage(event.response as unknown as GrokResponse);
+            if (event.type === "error" || event.type === "response.failed") throw new Error("Grok could not finish the response");
+          }
+          throw new Error("Grok disconnected before the response finished");
+        },
+      };
+    },
+  } } };
+}
+export type ModelClient = ReturnType<typeof modelClient>;
