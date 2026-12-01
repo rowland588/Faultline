@@ -1397,7 +1397,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         const latest = (await getStudy(cid)) as ToolStudy | undefined;
         const src = lastAttachedSource(factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
         const cap = capabilityByName('make_procedure_from_source');
-        if (src && cap?.kind === 'local') {
+        const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
+        const last = reports[reports.length - 1];
+        if (src && cap?.kind === 'local' && (docIntent.kind === 'from-upload' || !last)) {
           const call = { id: uid(), name: 'make_procedure_from_source', input: { sourceId: src.id, as, name: formatTitle(as, src.name) } } as CapCall;
           const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
           if (!r.ok) { await replyDoc(r.why); return true; }
@@ -1408,9 +1410,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           if (docIntent.kind === 'from-upload' && docIntent.export === 'html') speakDoc(await exportDocument(cid, {}));
           return true;
         }
-        const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
-        const last = reports[reports.length - 1];
-        if (last) {
+        if (last && docIntent.kind !== 'from-upload') {
           const title = as === 'presentation' ? last.title : formatTitle(as, last.title.replace(/\s+—\s+(SOP|work instruction|training|slides)$/i, ''));
           const call = { id: uid(), name: 'build_report', input: { reportId: last.id, title, form: as === 'presentation' ? 'presentation' : 'report' } } as CapCall;
           const reportCap = capabilityByName('build_report');

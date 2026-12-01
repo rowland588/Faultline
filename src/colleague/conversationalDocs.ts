@@ -60,10 +60,16 @@ export function conversationalDoc(words: string): ConversationalDoc | undefined 
   if (!input) return undefined;
   /* Conversation acts (remind / make a report / one-off send) stay theirs — not an SOP offer. */
   if (conversationAct(input, '2000-01-01')) return undefined;
+  if (/^write (?:this|that|it) up as (?:a |the )?(?:line )?(?:walk|talk) report$/i.test(input)) return undefined;
   const chip = CHIP[input.toLowerCase()];
   if (chip) return chip;
   /* A graph → HTML dashboard, or “make it more visual”, is already answered later in code. */
   if (/\bdashboards?\b/i.test(input) || visualRevision(input)) return undefined;
+  // These transform an existing analytical output using its saved chart or report ID.
+  if (/\b(?:graph|chart|result|figure)s?\b.*\binto (?:a |the )?report\b/i.test(input)) return undefined;
+  if (/^(?:make|turn|convert) (?:it|this|that)(?: into)? (?:a |an )?(?:slide deck|presentation)(?: instead)?$/i.test(input)) {
+    return { kind: 'follow-up', format: 'presentation', export: 'slides' };
+  }
   const writing = writingRequest(input);
   const fromFile = /\b(?:from|using|based on|of)\s+(?:the\s+)?(?:(?:attached|uploaded)\s+)?(?:file|document|pdf|upload|one i (?:just )?uploaded)\b/i.test(input)
     || /\b(?:document|file|pdf|one)\s+i\s+just\s+uploaded\b/i.test(input)

@@ -35,6 +35,7 @@ export function writingRequest(words: string, previousReply?: string) {
   const input = (answer && !/^(?:make|build|create|write|draft)\b/i.test(requested)
     ? (formats.test(requested) ? 'write ' : 'write a report on ') + requested : requested).replace(/\b(?:trainining|trainning|trianing)\b/gi, 'training').replace(/(?:,?\s+please|\s+for me)$/i, '');
   const start = /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\s+(?:(?:me|us)\s+)?/i.exec(input);
+  if (/^write (?:this|that|it) up as (?:a |the )?(?:line )?(?:walk|talk) report$/i.test(input)) return undefined;
   // Operational reports are generated from the saved record by make_report.
   if (start && /^(?:(?:the|this|that|my|our|a)\s+)?(?:project|line|area|client|study)\s+report$/i.test(input.slice(start[0].length))) return undefined;
   if (!start || !formats.test(input) || /\bdashboards?\b/i.test(input)) return undefined;
