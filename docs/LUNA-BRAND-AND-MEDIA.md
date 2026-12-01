@@ -10,3 +10,21 @@ Grok through the xAI API is the intended provider. The current Claude integratio
 - **“Design a training document for spotting capacity bottlenecks.”** Deliver a reusable visual guide. Trace flow across stations, compare effective rates on the same basis, illustrate how a queue can mislead, then ask the learner to identify and verify the constraint. Label worked examples. Site-specific conclusions need authorised site evidence.
 
 For both jobs, show progress while media is rendering, preserve the commissioned work across navigation, and open the finished output from its project or conversation. Verify playback or document rendering on desktop and phone. Identify failed renders and allow a retry without duplicating paid requests. Review a real generated example of each job before describing either as available through Grok.
+
+## Provider integration brief · 1 December 2026
+
+LUNA owns the data permissions, approved actions, calculation, evidence and saved artifact. Claude can already author a tailored lesson through the existing gateway. A standard capacity lesson can run from coded method knowledge and the capacity calculator. Choose the model only for the parts that need interpretation, original illustration or speech.
+
+| Job | Proposed use of xAI | What LUNA must own |
+| --- | --- | --- |
+| Explain or act | Responses with schema-constrained output and function calls | Validate arguments and scope. Use current confirmation cards and run tools under the signed-in user. Maintain the existing refusal, interruption and result checks. |
+| Illustrate a procedure | Generate a still, or edit an authorised reference to preserve layout | Mark teaching examples, obtain permission before sending site material, keep measured labels and arrows as editable overlays. |
+| Make an OEE video | Produce a timed storyboard, render selected scenes, assemble the final lesson with captions | Calculate every example, review the storyboard before the paid render, persist each request ID, poll and store finished clips durably. Resume an accepted render after interruption. |
+| Talk through a lesson | Bidirectional voice WebSocket with ephemeral client tokens | Make barge-in and stop work during playback, retain text and caption access and confirm consequential actions. |
+| Review many assets | Batch supported, non-interactive text tasks such as reviewing transcripts | Reserve interactive calls for people waiting. Keep stable instructions at the front to improve automatic prefix caching and track actual billed usage per job. |
+
+The video API produces short clips asynchronously. The documented 1.5 model supports clips up to 15 seconds. Use lite for simple motion, and the full model for reference-guided visual continuity or pinned frames. One minute assembled from four 15-second clips at the published base rates would cost $1.20 on lite or $4.80 on full for video generation alone. Actual cost depends on the model, resolution, retries and other assets. Confirm the account's access and current rate before enabling a paid job. For teaching OEE, animate the figures locally and spend render budget where motion teaches something a chart cannot, such as the difference between a stopped line and a running line producing rejects.
+
+First provider comparison: give Claude and Grok the same fictional shift and teaching brief. Score arithmetic, action permissions, clarity, visual legibility on phone, cost and latency separately. A video passes only when it plays after reopening and its labels, narration and captions agree with LUNA's computed figures. No xAI inference or media generation has been tested with Rowland’s account.
+
+Official API references: [video modes and limits](https://docs.grok.com/developers/model-capabilities/video/overview), [image generation](https://docs.grok.com/developers/model-capabilities/images/generation), [function calling](https://docs.grok.com/developers/tools/function-calling), [structured outputs](https://docs.grok.com/developers/model-capabilities/text/structured-outputs), [voice](https://docs.grok.com/developers/model-capabilities/audio/speech-to-speech), [prompt caching](https://docs.grok.com/developers/advanced-api-usage/prompt-caching), [batch support](https://docs.grok.com/developers/advanced-api-usage/batch-api), [pricing](https://docs.grok.com/developers/pricing).

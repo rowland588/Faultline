@@ -1,3 +1,4 @@
+import { analyse, blankStation, lineIfRaised } from '../tools/linebalance/capacity';
 import { uid } from '../lib/ids';
 import { runCall } from '../capabilities/registry';
 import type { CapCtx } from '../capabilities/types';
@@ -79,6 +80,36 @@ function readable(s: string) {
   return s.replace(/(\S)\n(?=[a-zA-Z(])/g, '$1 ').replace(/\*\*|\x60/g, '').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').trim();
 }
 
+/** A fictional exercise worked by the same capacity model as the line tool. */
+function capacityLesson(): DocumentDraft {
+  const stations = [
+    { name: 'Filler', rate: 60, runningPct: 90 },
+    { name: 'Sealer', rate: 75, runningPct: 60 },
+    { name: 'Labeller', rate: 50, runningPct: 100 },
+  ].map((example, index) => ({
+    ...blankStation(example.name, 'machine', index === 0),
+    unit: 'packs', contains: 1, ...example,
+  }));
+  const result = analyse({ stations });
+  const limit = result.limit;
+  if (!limit || !result.next) throw new Error('The training example needs two comparable station rates.');
+  const proposed = 60;
+  const after = lineIfRaised(result, limit.index, proposed);
+  return {
+    title: 'Spotting capacity bottlenecks',
+    sections: [
+      section('Which station limits output?', 'Practise distinguishing a slow station from a station losing running time. This fictional serial packing line makes one product with one pack through each station and no rejects. All running shares refer to the same planned period and count only each station’s own losses.'),
+      { kind: 'process', heading: 'Follow one pack', text: 'Fill the pack\nSeal the pack\nApply the label' },
+      section('Compare effective rates', ['| Station | Running packs/min | Own running share | Effective packs/min |', '| --- | --- | --- | --- |',
+        ...result.ok.map(row => `| ${row.station.name} | ${row.running} | ${row.station.runningPct}% | ${row.effective} |`)].join('\n')),
+      section('Try it before reading the answer', `Which station would you investigate first? If its effective rate reached ${proposed} packs/min, what would limit output next? Explain why buying a faster labeller first could disappoint.`),
+      section('Check your decision', `The ${limit.station.name.toLowerCase()} sets the modelled limit of ${limit.effective} packs/min. Its running speed looks high until you include its own stops. The proposed change would bring line capacity to ${after} packs/min, where the ${result.next.station.name.toLowerCase()} takes over. This is a capacity estimate. Confirm any gain by counting good packs out.`),
+      section('What does the queue tell you?', '| Observation | Change to try | Check |\n| --- | --- | --- |\n| Buffer grows during normal running | Time the station and log its own stops | Does the queue persist across comparable runs? |\n| Queue appears only after a restart | Trace when upstream releases accumulated packs | Does the queue clear without changing station speed? |'),
+      section('Verify on the floor', 'Agree the product, staffing, unit and observation window with the operator. Separate blocked and starved time from the station’s own losses. Count good packs leaving the line before and after an agreed trial. Repeat with another product or shift before generalising.'),
+    ],
+  };
+}
+
 /** A request with extra constraints goes to Claude unchanged. Exact library topics can be taught without a model call. */
 export function libraryDocument(request: NonNullable<ReturnType<typeof writingRequest>>): DocumentDraft | undefined {
   const topic = normal(request.subject).replace(/^(?:an?|the) /,'');
@@ -99,6 +130,8 @@ export function libraryDocument(request: NonNullable<ReturnType<typeof writingRe
   };
   const subject = topicKey(request.subject);
   if (!subject || /^(?:this|that|it|six s|6s)$/.test(subject)) return;
+  if (/training|lesson|guide|handout|manual/i.test(request.kind) &&
+      /^(?:(?:spotting|identifying|finding) )?capacity bottlenecks?$/.test(subject)) return capacityLesson();
   const direct = find(subject);
   const { names, matches } = !direct.matches.length && /^(?:visual|illustrated) /.test(subject)
     ? find(subject.replace(/^(?:visual|illustrated) /, '')) : direct;
