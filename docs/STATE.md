@@ -7,6 +7,8 @@ PR #94 includes confirmed project visit notes from conversation, read-only and a
 
 **1 December · intelligence and media development.** A general request for training on spotting capacity bottlenecks builds a visual lesson from the existing line-capacity model. Tailored briefs continue through the current Claude authoring path. Desktop and phone HTML rendering was checked with fictional data. Provider research, clip costs and the OEE video acceptance criteria are in [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md). Grok account integration is pending.
 
+**Knowledge-based authoring · 1 December.** A topic alone is a complete brief for a general lesson or presentation. The release branch produced an animated HTML presentation and a ten-slide PowerPoint from “Make me a presentation explaining the Theory of Constraints” in the fixture browser, without an attachment. That example uses the method catalogue. A separate topic exercised model-authored content with a simulated gateway. For questions about a particular line, machine or incident, use the relevant observations and records. For current public information, retrieve the sources, identify what they support and link them in the output. Live internet research remains unverified.
+
 ## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
 
 On 30 November the Jarvis vision was documentation only. Rowland authorised implementation on 1 December. The current release branch and production status are recorded above. Read `docs/LUNA-JARVIS-HANDOFF.md` for the decisions.
