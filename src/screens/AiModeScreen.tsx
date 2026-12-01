@@ -36,7 +36,8 @@ import type { ActionSource } from '../lib/actionSources';
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice } from '../colleague/lunaPanel';
-import { isEnvRoute, onChats, onShowInEnvironment, openEverything } from '../colleague/environment';
+import { openSearch } from '../ui/JumpTo';
+import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
 import { conversationFocus, drawWhatWasAsked, earlierResults, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
@@ -289,7 +290,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -1948,7 +1949,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     else if (asking && (words.trim() || saying.trim())) setHallGlass((words.trim() || saying.trim()));
   }, [hall, hallReply, saying, asking, words]);
   const title = facts ? conversationTitle(facts, 'Luna') : start?.title ?? 'Luna';
-  const manualHref = cur?.scope.lineId ? `/lines/${encodeURIComponent(cur.scope.lineId)}` : cur?.scope.projectId ? `/project/${encodeURIComponent(cur.scope.projectId)}` : '/';
 
   const keepOk = keep === 'held' || keep === 'away';
   const buttonOk = button === 'ready';
@@ -2043,9 +2043,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
   const slimMenuItems: MoreItem[] = [
     { label: 'Settings', hint: 'voice, how you work, how AI Mode is used', run: () => setSettingsSheet(true) },
-    { label: 'Everything', hint: 'every page, line, project and record', run: () => openEverything() },
+    { label: 'Search records', hint: 'find a line, machine or saved result', run: openSearch },
     { label: 'Recent work', hint: 'lines and places you opened lately', run: () => setRecentSheet(true) },
-    { label: 'Turn AI Mode off', hint: 'Manual Mode is unchanged', run: () => setAiMode(false) },
   ];
   const galleryTurn = work?.kind === 'visuals' ? turns.find(t => t.id === work.id) : undefined;
   const savedArtifact = work?.kind === 'artifact' ? (standingArt ?? outs.artifacts.find(a => a.id === work.id)) : undefined;
@@ -2252,7 +2251,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <SheetRow label="How AI Mode is used" onClick={() => { setSettingsSheet(false); nav('/ai/usage'); }} />
         <SheetRow label="Conversation mode" hint="full screen — speak only" onClick={() => { setSettingsSheet(false); enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }); }} />
         <SheetRow label="Before you walk the floor" onClick={() => { setSettingsSheet(false); void runCheck(); }} />
-        <SheetRow label="Open factory" onClick={() => { setSettingsSheet(false); nav(manualHref); }} />
       </Sheet>
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}

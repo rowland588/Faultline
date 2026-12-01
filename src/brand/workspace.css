@@ -3,7 +3,7 @@
    the selected rail item and links; corners 4px (controls) and 6px (cards); at most a 0 1px 2px shadow; nothing tilted, no offset
    shadows; lime only on the logo tile. It replaces Pop (17 November). */
 :root,.vm,.vm-bar{
-  --font:"Inter Variable","Segoe UI",-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --font:"Geist Variable","Segoe UI",-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
   --display:var(--font);--brand-word-size:64px;
   --bg:var(--fl-canvas);--canvas:var(--fl-canvas);--paper:var(--fl-paper);
   --surface:var(--fl-paper);--surface-2:var(--fl-soft);

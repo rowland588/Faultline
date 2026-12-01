@@ -43,13 +43,10 @@ const open = async (w, h) => {
 const { ctx, page } = await open(1360, 900);
 
 /* 1 — the name and the sentence */
-ok(flat(await page.locator('.door-name').innerText()) === 'LUNA', '1 Luna is the product name on the sign-in page');
-ok(flat(await page.locator('.door-line').innerText()) === 'The Operational Improvement System', '1 the descriptor is clear without an extra pitch');
-/* the split F on its lime tile since 19 November (minimal v2, as the installed icons draw it): the tile and the F's four pieces */
-ok(await page.locator('.door-top .logo-mark rect').count() === 5 && (await page.locator('.door-top .logo-mark rect').first().getAttribute('fill'))?.toLowerCase() === '#d8eb77' && await page.locator('.door-trace').count() === 0, '1 the shared split-F mark on its lime tile, without a duplicate decorative trace');
-const lede = flat(await page.locator('.door-lede').innerText());
-ok(lede === 'Understand what’s happening on your lines. Find the next improvement.', '1 one short purpose statement', lede);
-ok(flat(await page.locator('.door-parent').innerText()) === 'An Opex Elevate product', '1 the parent brand');
+ok(flat(await page.locator('.door-name').innerText()) === 'Luna', 'the sign-in names Luna');
+ok(await page.locator('.door-hero .luna-globe[data-globe-size="stage"]').isVisible(), 'the conversation globe is the sign-in identity');
+ok(await page.locator('.door-name').evaluate(e => getComputedStyle(e).fontFamily.includes('Geist')), 'Luna uses her own wordmark typography');
+ok(flat(await page.locator('.door-maker').innerText()) === 'Opex Elevate', 'the maker is identified');
 const all = flat(await page.locator('.door').innerText());
 ok(!/Performance \(6M\)|Programs and tests on the line|project[- ]management/i.test(all), '1 none of the old words, and never "project management"');
 
