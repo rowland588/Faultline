@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+
+Deno.test('the background and streaming clients carry tool results through the xAI SDK', async () => {
+  const previous = Deno.env.get('LUNA_PROVIDER');
+  const fetcher = globalThis.fetch;
+  Deno.env.set('LUNA_PROVIDER', 'grok');
+  try {
+    const response = {model: 'grok-4.7', status:'completed', output:[{type:'message',content:[{type:'output_text',text:'Ready'}]}],
+      usage:{input_tokens:10,output_tokens:1}};
+    globalThis.fetch = async (input, init) => {
+      const req = new Request(input, init);
+      assert.equal(req.url, 'https://api.x.ai/v1/responses');
+      assert.equal(req.headers.get('authorization'), 'Bearer fixture');
+      const payload = await req.json();
+      assert.equal(payload.input[1].call_id, 'saved');
+      assert.equal(payload.input[1].output, 'Done');
+      if (!payload.stream) return Response.json(response);
+      const events = [{type:'response.output_text.delta',delta:'Ready'}, {type:'response.completed',response}];
+      return new Response(events.map(e => 'data: '+JSON.stringify(e)+'\n\n').join(''), {headers:{'Content-Type':'text/event-stream'}});
+    };
+    const {modelClient} = await import('./provider.ts');
+    const client = modelClient('fixture');
+    const params = {model:'claude-placeholder',system:'Use the job records',max_tokens:80,messages:[
+      {role:'assistant' as const,content:[{type:'tool_use' as const,name:'plan_job',id:'saved',input:{}}]},
+      {role:'user' as const,content:[{type:'tool_result' as const,tool_use_id:'saved',content:'Done'}]},
+    ]};
+    const message = await client.beta.messages.create(params);
+    assert.ok('stop_reason' in message);
+    assert.equal(message.stop_reason, 'end_turn');
+    const stream = client.beta.messages.stream(params);
+    const deltas: string[] = [];
+    stream.on('text',(text:string)=>deltas.push(text));
+    assert.equal((await stream.finalMessage()).stop_reason, 'end_turn');
+    assert.deepEqual(deltas,['Ready']);
+  } finally {
+    globalThis.fetch = fetcher;
+    if (previous === undefined) Deno.env.delete('LUNA_PROVIDER'); else Deno.env.set('LUNA_PROVIDER',previous);
+  }
+});

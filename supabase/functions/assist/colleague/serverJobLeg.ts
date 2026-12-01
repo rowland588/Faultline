@@ -1,6 +1,6 @@
 /* One gateway go for a parked server job (24 November 2026, docs/LUNA-G6-SERVER.md) — same colleague answer as AI Mode,
  * allowance debited to the owner, job row updated. Invoked with x-keepup-key from colleague-job cron, or the owner's JWT. */
-import type Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
+import { modelSetting, type ModelClient } from "../provider.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { allowance, costMicros, lunaDailyAllowance, usageParts, type Usage } from "../video/gatewayUsage.ts";
 import {
@@ -19,7 +19,7 @@ import { monthLeft } from "../budget.ts";
 import { lunaClaudeRequest, lunaModelSettings } from "./colleagueRequest.ts";
 import { CAPABILITY_SCHEMAS } from "./schemas.ts";
 
-const LUNA = lunaModelSettings(name => Deno.env.get(name), "high");
+const LUNA = lunaModelSettings(modelSetting, "high");
 const COLLEAGUE_LIMIT = lunaDailyAllowance(name => Deno.env.get(name));
 const SERVER_JOB_ROUNDS = 6;
 
@@ -143,7 +143,7 @@ function afterLeg(snap: Snap, leg: Record<string, unknown>, legsSoFar: number, m
   return { snapshot: next, status: "running", legs: legsSoFar + 1, continueRound: true };
 }
 
-async function oneColleagueAnswer(client: Anthropic, admin: SupabaseClient, userId: string, first: ColleagueAsk): Promise<Record<string, unknown>> {
+async function oneColleagueAnswer(client: ModelClient, admin: SupabaseClient, userId: string, first: ColleagueAsk): Promise<Record<string, unknown>> {
   const month = await monthLeft(admin);
   if (!month.ok) return { ok: false, why: month.why };
   const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -211,7 +211,7 @@ function askFromSnap(job: JobRow, snap: Snap): ReturnType<typeof readColleagueAs
 }
 
 export async function runServerJobLeg(
-  client: Anthropic,
+  client: ModelClient,
   admin: SupabaseClient,
   jobId: string,
 ): Promise<Response> {
