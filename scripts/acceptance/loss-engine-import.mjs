@@ -105,6 +105,11 @@ await t.go(`#/ai?folder=${folderId}`);
 await page.getByRole('button', { name: 'Project overview' }).click();
 await page.getByLabel('Track shift OEE').selectOption({ index: 1 });
 await page.getByText(/Baseline 62.79%/).waitFor();
+const kpi = await page.evaluate(async () => {
+  const { runCall } = await import('/src/capabilities/registry.ts');
+  return runCall({ now: Date.now(), conversationId: 'recovery-browser-chat' }, { id: 'read-watch', name: 'project_kpi', input: {} }, { confirmed: false });
+});
+ok(kpi.ok && kpi.says.includes('62.79%'), 'the conversational KPI reader reconciles with the dashboard');
 ok(await page.getByText(/Latest saved shift 62.79%/).count() === 1, '6 Luna reads the same OEE and keeps the source filename');
 await page.getByText('Visit observations', { exact: true }).click();
 await page.getByLabel('What did you observe?').fill('Operators reported a late changeover');

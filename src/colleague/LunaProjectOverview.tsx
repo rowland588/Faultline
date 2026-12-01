@@ -17,6 +17,7 @@ import { customerOfFolder, type LunaFolderFacts } from './lunaFolder';
 
 function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
   const [retry, setRetry] = useState(0);
+  const [watchError, setWatchError] = useState('');
   const data = useMethodReport(id, retry);
   if (data === undefined) return <p role="status">Reading project evidence…</p>;
   if (data instanceof Error) return <button type="button" onClick={() => setRetry(n => n + 1)}>Retry project overview</button>;
@@ -24,7 +25,8 @@ function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
   const shifts = data?.paper.studies.filter(s => !s.deletedAt && s.workspaceId && s.facts.recoveryLoss) ?? [];
   const comparison = watch ? shiftComparison(shifts, watch) : undefined;
   const saveWatch = async (shiftWatch?: ShiftWatch) => {
-    await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, shiftWatch } }));
+    try { await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, shiftWatch } })); setWatchError(''); }
+    catch { setWatchError('Could not save OEE tracking. Try again.'); }
   };
   const href = '#/project/' + encodeURIComponent(id);
   return <section aria-label="Project dashboard">
@@ -44,6 +46,7 @@ function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
         void saveWatch(run?.workspaceId ? { baselineId: run.id, lineId: run.workspaceId } : undefined);
       }}><option value="">Choose baseline shift</option>{shifts.map(s => <option key={s.id} value={s.id}>{s.facts.recoveryLoss?.fileName}</option>)}</select></label>}
       {comparison && <p>Baseline {comparison.baseline.value.toFixed(2)}% ({comparison.baseline.source}) · Latest saved shift {comparison.latest.value.toFixed(2)}% ({comparison.latest.source})</p>}
+      {watchError && <p role="alert">{watchError}</p>}
       {watch && !comparison && <p>The baseline shift is unavailable.</p>}
       {data.report.dash.findings.length ? <ul>{data.report.dash.findings.map(f =>
         <li key={f.id}><a href={'#' + f.href}>{f.title}</a><p>{f.says}</p></li>)}</ul> : <p>Project tool findings appear here when recorded.</p>}

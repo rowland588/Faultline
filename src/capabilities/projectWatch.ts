@@ -1,4 +1,4 @@
-import { getStudy, listStudies, patchStudy } from '../db';
+import { getProject, getWorkspace, getStudy, listStudies, patchStudy } from '../db';
 import { customerKey } from '../lib/customers';
 import { activeClientNow } from '../lib/activeClient';
 import { customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
@@ -21,7 +21,15 @@ async function scopedProject(ctx: CapCtx) {
     return { ok: false as const, why: 'This project is outside the current customer scope.' };
   }
   if (!facts.faultlineProjectId) return { ok: false as const, why: 'Link the Faultline project in Project overview first.' };
-  const studies = await listStudies(facts.faultlineProjectId);
+  const [project, records] = await Promise.all([getProject(facts.faultlineProjectId), listStudies(facts.faultlineProjectId)]);
+  if (!project || project.archivedAt) return { ok: false as const, why: 'The linked project is unavailable.' };
+  const lines = await Promise.all([...new Set(records.flatMap(s => s.workspaceId ? [s.workspaceId] : []))].map(getWorkspace));
+  const inScope = new Set(lines.filter(l => {
+    if (!l || l.deletedAt) return false;
+    const key = customerKey(l.clientName ?? '');
+    return !ac.archived.has(key) && (!customer || key === customerKey(customer)) && (!ac.client || key === customerKey(ac.client));
+  }).map(l => l?.id));
+  const studies = records.filter(s => s.workspaceId && inScope.has(s.workspaceId));
   return { ok: true as const, folder, facts, id: facts.faultlineProjectId, studies };
 }
 
@@ -29,6 +37,7 @@ export const projectKpi: Capability = {
   name: 'project_kpi', title: 'Read project shift performance', kind: 'read',
   validate: raw => checkObject(raw, {}), allowed: anyone,
   async run(ctx) {
+    if (!ctx.conversationId) return { ok: true, says: 'Open the Luna project to see its tracked KPIs.', refs: [] };
     const p = await scopedProject(ctx);
     if (!p.ok) return p;
     const comparison = p.facts.shiftWatch && shiftComparison(p.studies, p.facts.shiftWatch);
