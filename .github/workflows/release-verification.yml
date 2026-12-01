@@ -43,7 +43,7 @@ jobs:
       shard-index: ${{ matrix.shard }}
       shard-count: 6
   sync:
-    needs: verify
+    needs: core
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: sync
