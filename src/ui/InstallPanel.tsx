@@ -9,7 +9,7 @@ function InstallInstructions() {
   if (/Android/.test(ua))
     return <>Open this page in a regular Chrome tab. Tap <b>⋮</b>, then <b>Install app</b> or <b>Add to Home screen → Install</b>.</>;
   if (/Edg\//.test(ua))
-    return <>Open the Edge menu <b>…</b>, find <b>Apps</b> and choose <b>Install Faultline</b> or <b>Install this site as an app</b>.</>;
+    return <>Open the Edge menu <b>…</b>, find <b>Apps</b> and choose <b>Install Luna</b> or <b>Install this site as an app</b>.</>;
   if (/Chrome\//.test(ua))
     return <>In Chrome, open <b>⋮ → Cast, save and share → Install page as app</b>.</>;
   if (/Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua))
@@ -32,7 +32,7 @@ export function InstallPanel({ landing = false }: { landing?: boolean }) {
   return <>
     <button type="button" className={landing ? 'door-link install-app' : 'sheet-row'} onClick={install}
       disabled={state === 'prompting'} aria-expanded={state === 'browser' ? showHelp : undefined} aria-controls={showHelp ? helpId : undefined}>
-      <span><Icon name="download" size="1em" /> Install Faultline</span>
+      <span><Icon name="download" size="1em" /> Install Luna</span>
     </button>
     {showHelp && <p id={helpId} className="install-instructions" role="status"><InstallInstructions /></p>}
   </>;

@@ -1,4 +1,4 @@
-/* Faultline's identity: one palette and drawing for CSS, app icons, sharing and report stamps.
+/* Luna's identity: one palette and drawing for CSS, app icons, sharing and report stamps.
    Minimal v2 (19 November): lime is the logo tile only; the mark keeps its own ink and olive (markInk, markAccent). */
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ const og = `<style>
 body{margin:0}.frame{box-sizing:border-box;width:1200px;height:630px;padding:84px;background:${p.ink};font-family:Inter,sans-serif;color:${p.paper};display:flex;flex-direction:column;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:30px}.brand svg{width:100px;height:100px}h1{font-size:100px;font-weight:750;letter-spacing:-.055em;margin:0;line-height:1.1}
 p{font-size:32px;color:#c8c8c8;margin:24px 0 0;line-height:1.4}.rule{width:80px;height:4px;background:${p.paper};margin-bottom:30px}.foot{font-size:22px;color:#c8c8c8}
-</style><div class="frame"><div><div class="brand">${tile()}<h1>Faultline</h1></div><p>The Operational Improvement System</p></div><div><div class="rule"></div><div class="foot">With Luna, your AI colleague · By Opex Elevate</div></div></div>`;
+</style><div class="frame"><div><div class="brand">${tile()}<h1>LUNA</h1></div><p>The Operational Improvement System</p></div><div><div class="rule"></div><div class="foot">By Opex Elevate</div></div></div>`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
 try {
   const shot = async (html, w, h, file) => {
