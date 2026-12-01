@@ -52,11 +52,10 @@ export async function loadMethodReport(projectId: string): Promise<LoadedReport 
     printed: niceDay(today, { year: true }),
   }, METHOD_REPORT[method.key]);
   if (project.programKey === 'line-recovery') {
-    const shifts = studies.filter(s => !s.deletedAt && s.facts.recoveryLoss);
+    const shifts = studies.flatMap(s => !s.deletedAt && s.facts.recoveryLoss ? [{ lineId: s.workspaceId, loss: s.facts.recoveryLoss }] : []);
     if (shifts.length) report.sections.unshift({
-      id: 'loss-engine', title: 'Shift losses', items: shifts.map(s => {
-        const loss = s.facts.recoveryLoss!;
-        const line = ctx.workspaces?.find(w => w.id === s.workspaceId)?.name;
+      id: 'loss-engine', title: 'Shift losses', items: shifts.map(({ lineId, loss }) => {
+        const line = ctx.workspaces?.find(w => w.id === lineId)?.name;
         return { kind: 'bullets', items: [{ text: [line, loss.fileName].filter(Boolean).join(' · ') },
           ...immediateLossSays(runLossEngine(loss.input)).lines.map(text => ({ text }))] };
       }),

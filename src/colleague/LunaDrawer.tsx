@@ -26,7 +26,6 @@ import {
   chatsInFolder, chatsNotInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
   standingOfNamed,
 } from './lunaFolder';
-import { LunaProjectOverview } from './LunaProjectOverview';
 import { applyMoveIntoWorkspace } from './moveIntoWorkspace';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -35,12 +34,13 @@ const fileWhere = (s: InHand): string => {
   return !o ? 'Uploaded' : o.kind === 'link' ? 'From a link' : 'SharePoint or OneDrive';
 };
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifact, onOpenFolder, onGone, exit = false }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onArtifact, onOpenFolder, onGone, exit = false }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
   /** The Luna work folder the drawer is showing — undefined is the root. */
   viewFolder?: string;
+  onOverview: (folder: ToolStudy) => void;
   onPick: (id?: string) => void;
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
@@ -106,7 +106,10 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
   const inHand = (customer: string): boolean => standingOfNamed(customer, ac, customerKey).in;
   const chats = (all ?? []).filter(s => inHand(customerOfChat(s, cs.lineClient)));
   const listedChats = chats.filter(s => (s.facts as { archivedChat?: boolean }).archivedChat !== true);
-  const projects = (folders ?? []).filter(s => inHand(customerOfFolder(s)));
+  const projects = (folders ?? []).filter(s => !s.deletedAt && !ac.archived.has(customerKey(customerOfFolder(s))));
+  const archivedProjects = projects.filter(s => (s.facts as { projectArchivedAt?: number }).projectArchivedAt);
+  const currentProjects = projects.filter(s => !archivedProjects.includes(s));
+  const moveTargets = currentProjects.filter(s => inHand(customerOfFolder(s)));
   const open = viewFolder ? projects.find(p => p.id === viewFolder) : undefined;
   const projectChats = open ? chatsInFolder(listedChats, open.id) : [];
   const looseChats = chatsNotInFolder(listedChats);
@@ -202,7 +205,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
             <button type="button" role="menuitem" onClick={() => { setMenu(null); onPick(s.id); }}>Open</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setNaming({ id: s.id, text: title }); }}>Rename</button>
             <label className="ai-conv-move">Move to project<select aria-label={`Move “${title}” to project`} value={folderIdOf(s) ?? ''} onChange={e => void moveChat(s, e.target.value)}>
-              <option value="">No project</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
+              <option value="">No project</option>{moveTargets.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
             </select></label>
             <button type="button" role="menuitem" className="is-danger" data-conv-delete={s.id} onClick={() => void remove(s, title)}>Delete</button>
           </div>
@@ -219,7 +222,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
       <button type="button" className="ai-conv-more" aria-label={`Options for file “${s.facts.name}”`} aria-expanded={menu === s.id} onClick={() => setMenu(m => m === s.id ? null : s.id)}>⋯</button>
       {menu === s.id && <div className="ai-conv-menu" role="menu" aria-label={`Options for file “${s.facts.name}”`}>
         <label className="ai-conv-move">Move to project<select aria-label={`Move file “${s.facts.name}” to project`} value={s.facts.folderId ?? ''} onChange={e => void moveFile(s, e.target.value)}>
-          <option value="">No project</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
+          <option value="">No project</option>{moveTargets.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
         </select></label>
       </div>}
     </li>
@@ -248,7 +251,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
           <>
             <button type="button" className="ai-drawer-back" data-luna-folder-back onClick={() => onOpenFolder()}>‹ Projects</button>
             <p className="ai-drawer-h" data-luna-folder-name>{folderTitle(open)}</p>
-            <LunaProjectOverview key={open.id} folder={open} />
+            <button type="button" className="btn" onClick={() => onOverview(open)}>Project overview</button>
             {artifactSection}
             <section className="ai-drawer-sec" data-luna-chats aria-label="Chats">
               <p className="ai-list-h">Chats</p>
@@ -277,7 +280,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
                 <p className="sub ai-list-none">None yet — create a project for related chats and files.</p>
               ) : (
                 <ul className="ai-convs">
-                  {projects.map(p => (
+                  {currentProjects.map(p => (
                     <li key={p.id} className="ai-conv-row">
                       <button type="button" className={'ai-conv' + (p.id === viewFolder ? ' is-on' : '')} data-luna-project={folderTitle(p)} onClick={() => onOpenFolder(p.id)}>
                         <b>{folderTitle(p)}</b>
@@ -287,6 +290,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
                   ))}
                 </ul>
               )}
+              {!!archivedProjects.length && <details><summary>Archived projects</summary>{archivedProjects.map(p =>
+                <button type="button" className="ai-conv" key={p.id} onClick={() => onOverview(p)}>{folderTitle(p)}</button>)}</details>}
               {newProject !== null ? (
                 <form className="ai-conv-name" data-luna-new-project-form onSubmit={e => { e.preventDefault(); void startProject(newProject); }}>
                   <input autoFocus aria-label="The project's name" placeholder="Name this project" value={newProject} maxLength={80} onChange={e => setNewProject(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setNewProject(null); }} />

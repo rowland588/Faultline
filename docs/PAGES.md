@@ -1,6 +1,6 @@
 # Faultline — page contracts
 
-Luna’s drawer groups Chats, Projects and Artifacts. New project accepts a title and optional customer.
+Luna’s drawer groups Chats, Projects and Artifacts. New project accepts a title and optional customer. Project overview opens the linked method tools, findings, report, shift OEE and visit observations. In Line Recovery, import and confirm shift production data in Loss Engine before the DMAIC work.
 
 
 The general 5S guide opens with its learning objective and two visual paths from an observed loss to a tested change. Detail and examples expand inside each lesson. Request an illustrated 5S exercise to practise a fictional kit inspection and reveal its handover decision. The method includes a timed trial comparison and a workshop on a shared task chosen by the learners. Authored guides render supplied control standards, abnormal signals, responses and comparable measured values.

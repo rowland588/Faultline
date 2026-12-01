@@ -1,6 +1,6 @@
 # Faultline — current state, 30 November 2026
 
-Jarvis authorised on 1 December. Project records, drawer ordering and explicit optional customer are in development on luna/jarvis-projects. Every Line Recovery starts with Loss Engine (Rowland, 1 December). The branch embeds shift import in recovery, keeps the calculated shift with its project and line, and reads it into the DMAIC report. Luna projects can link a Faultline project and read its findings and customer report. Later slices remain outstanding.
+Jarvis authorised on 1 December. Project records, drawer ordering and explicit optional customer are in development on luna/jarvis-projects. Every Line Recovery starts with Loss Engine (Rowland, 1 December). The branch embeds shift import in recovery, keeps the calculated shift with its project and line, and reads it into the DMAIC report. Luna projects can link a Faultline project and read its findings and customer report. The overview includes method tools by phase, visit observations, a reversible archive and same-line OEE tracking against a chosen shift. The fixture in scripts/acceptance/loss-engine-import.mjs exercises founding through the capability gateway, the confirmation boundary, manual import, report and dashboard. Broader KPI sources, full output ownership and spoken lifecycle are still under review.
 
 
 ## HANDOFF — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)

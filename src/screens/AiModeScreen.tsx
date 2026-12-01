@@ -130,6 +130,7 @@ import { PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../col
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
+import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
 import { customerOfFolder, folderIdOf, isLunaFolder } from '../colleague/lunaFolder';
 import { sayReceipt, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
@@ -179,6 +180,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
   const [open, setOpen] = useState<{ key: string; id?: string }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
   const folderQ = route.query.get('folder') ?? '';
+  const [overviewId, setOverviewId] = useState<string>();
   const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
   const [listSheet, setListSheet] = useState(false);
   /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it
@@ -250,6 +252,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   }
 
   const pick = (id?: string) => {
+    setOverviewId(undefined);
     const chat = id ? all?.find(s => s.id === id) : undefined;
     if (chat) setViewFolder(folderIdOf(chat));
     setOpen({ key: uid(), ...(id ? { id } : {}) });
@@ -260,6 +263,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const openFolder = (id?: string) => {
+    setOverviewId(undefined);
     setViewFolder(id);
     if (shownRef.current && slotRef.current === 'page') {
       const href = open.id
@@ -268,7 +272,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
     }
   };
-  const list = <LunaDrawer all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
+  const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
+  const list = <LunaDrawer onOverview={folder => { setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -290,11 +295,16 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     <LunaPlace.Provider value={slot}>
     <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' ? ' is-list' : '')} data-ai data-ai-slot={slot}>
       <aside className="ai-list" aria-label="Chats">{listSheet ? null : list}</aside>
+      {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
+        <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
+        <LunaProjectOverview key={overview.id} folder={overview} /></main>}
+      <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
         <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
       }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} />
+      </div>
       <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
     </div>
     </LunaPlace.Provider>

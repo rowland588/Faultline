@@ -1,4 +1,9 @@
+import { shiftComparison, type ShiftWatch } from './projectShiftWatch';
+import './lunaProject.css';
+import { howTool, openable } from '../project/method/methodTools';
+import { methodToolHref } from '../lib/methodPlacement';
 import { useState } from 'react';
+import { uid } from '../lib/ids';
 import { patchStudy } from '../db';
 import { useProjects } from '../lib/useProjects';
 import { useClientScope } from '../lib/activeClient';
@@ -7,16 +12,36 @@ import type { ToolStudy } from '../lib/study';
 import { useMethodReport } from '../project/method/reportData';
 import { customerOfFolder, type LunaFolderFacts } from './lunaFolder';
 
-function ProjectFindings({ id }: { id: string }) {
+function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
   const [retry, setRetry] = useState(0);
   const data = useMethodReport(id, retry);
   if (data === undefined) return <p role="status">Reading project evidence…</p>;
   if (data instanceof Error) return <button type="button" onClick={() => setRetry(n => n + 1)}>Retry project overview</button>;
+  const watch = (folder.facts as LunaFolderFacts).shiftWatch;
+  const shifts = data?.paper.studies.filter(s => !s.deletedAt && s.workspaceId && s.facts.recoveryLoss) ?? [];
+  const comparison = watch ? shiftComparison(shifts, watch) : undefined;
+  const saveWatch = async (shiftWatch?: ShiftWatch) => {
+    await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, shiftWatch } }));
+  };
   const href = '#/project/' + encodeURIComponent(id);
   return <section aria-label="Project dashboard">
     <a href={href}>{data?.projectName ?? 'Open Faultline project'}</a>
     {data && <>
       <p>{data.report.dash.says}</p>
+      <details><summary>Project tools</summary>{data.method.sections.map(phase => {
+        const cards = phase.tools.flatMap(key => {
+          const match = howTool(key), tool = openable(match);
+          if (!tool || match.how === 'unknown') return [];
+          return [<a key={key} href={'#' + methodToolHref(tool.to, id, { method: data.method.key, section: phase.name }, false)}>{match.entry.name}</a>];
+        });
+        return cards.length ? <section key={phase.name}><h3>{phase.name}</h3><div className="luna-project-tools">{cards}</div></section> : null;
+      })}</details>
+      {shifts.length > 0 && <label>Track shift OEE <select value={watch?.baselineId ?? ''} onChange={e => {
+        const run = shifts.find(s => s.id === e.target.value);
+        void saveWatch(run?.workspaceId ? { baselineId: run.id, lineId: run.workspaceId } : undefined);
+      }}><option value="">Choose baseline shift</option>{shifts.map(s => <option key={s.id} value={s.id}>{s.facts.recoveryLoss?.fileName}</option>)}</select></label>}
+      {comparison && <p>Baseline {comparison.baseline.value.toFixed(2)}% ({comparison.baseline.source}) · Latest saved shift {comparison.latest.value.toFixed(2)}% ({comparison.latest.source})</p>}
+      {watch && !comparison && <p>The baseline shift is unavailable.</p>}
       {data.report.dash.findings.length ? <ul>{data.report.dash.findings.map(f =>
         <li key={f.id}><a href={'#' + f.href}>{f.title}</a><p>{f.says}</p></li>)}</ul> : <p>Project tool findings appear here when recorded.</p>}
       <a href={href + '/method-report'}>Open customer report</a>
@@ -32,19 +57,52 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
     (!customer || (scope.projectClients(p.id).length > 0 && scope.projectClients(p.id).every(c => customerKey(c) === customer))));
   const id = (folder.facts as LunaFolderFacts).faultlineProjectId;
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const facts = folder.facts as LunaFolderFacts;
+  const saveNote = async () => {
+    const text = note.trim();
+    if (!text || saving) return;
+    const entry = { id: uid(), at: Date.now(), text };
+    setSaving(true);
+    try {
+      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, visitNotes: [...((cur.facts as LunaFolderFacts).visitNotes ?? []), entry] } }));
+      setNote(''); setError('');
+    } catch { setError('Could not save the observation. Your text is still here.'); }
+    finally { setSaving(false); }
+  };
+  const archive = async () => {
+    try {
+      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, projectArchivedAt: facts.projectArchivedAt ? undefined : Date.now() } }));
+      setConfirmArchive(false); setError('');
+    } catch { setError('Could not update the project. Try again.'); }
+  };
   const bind = async (value: string) => {
     setError('');
     try {
-      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: value || undefined } }));
+      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: value || undefined, shiftWatch: undefined } }));
     } catch { setError('Could not save the project link. Try again.'); }
   };
   return <section className="ai-drawer-sec">
-    {id && available.some(p => p.id === id) && <ProjectFindings id={id} />}
+    {id && available.some(p => p.id === id) && <ProjectFindings id={id} folder={folder} />}
     <details><summary>{id ? 'Project link' : 'Link Faultline project'}</summary>
       <label>Faultline project <select value={id ?? ''} onChange={e => void bind(e.target.value)}>
         <option value="">Unlinked</option>{id && !available.some(p => p.id === id) && <option value={id}>Unavailable project</option>}
         {available.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
+    </details>
+    <details><summary>Visit observations</summary>
+      {(facts.visitNotes ?? []).map(n => <p key={n.id}><time>{new Date(n.at).toLocaleDateString()}</time> · {n.text}</p>)}
+      <form onSubmit={e => { e.preventDefault(); void saveNote(); }}><label>What did you observe?
+        <textarea maxLength={3000} value={note} onChange={e => setNote(e.target.value)} /></label>
+        <button type="submit" disabled={saving || !note.trim()}>Save observation</button></form>
+    </details>
+    <details><summary>Manage project</summary>
+      {confirmArchive ? <section aria-label="Confirm project change"><p>{facts.projectArchivedAt ? 'Restore' : 'Archive'} {folder.name} in Luna?</p>
+        <button type="button" onClick={() => void archive()}>Confirm</button>
+        <button type="button" onClick={() => setConfirmArchive(false)}>Cancel</button></section>
+        : <button type="button" onClick={() => setConfirmArchive(true)}>{facts.projectArchivedAt ? 'Restore project' : 'Archive project'}</button>}
     </details>
     {error && <p role="alert">{error}</p>}
   </section>;

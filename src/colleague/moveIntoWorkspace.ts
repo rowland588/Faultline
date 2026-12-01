@@ -34,7 +34,7 @@ export async function applyMoveIntoWorkspace(o: MoveIntoWorkspace): Promise<Move
   const byLine = new Map(lines.map(w => [w.id, w.clientName?.trim() ?? '']));
   const lineClient = (id?: string) => (id ? byLine.get(id) ?? '' : '');
   const inHand = (customer: string) => standingOfNamed(customer, ac, customerKey).in;
-  const folders = lunaFoldersOf(studies).filter(f => inHand(customerOfFolder(f)));
+  const folders = lunaFoldersOf(studies).filter(f => !(f.facts as { projectArchivedAt?: number }).projectArchivedAt && inHand(customerOfFolder(f)));
 
   if (o.sourceId) return moveFile(o, { studies, sources, folders, ac, lineClient });
   if (!o.conversationId) return { ok: false, why: 'This needs a conversation to keep it in, and there is none open.' };
@@ -122,7 +122,7 @@ async function resolveTarget(o: MoveIntoWorkspace, d: {
   if (o.out) return { ok: true, kind: 'target' };
   if (o.folderId) {
     const folder = d.studies.find(s => s.id === o.folderId && isLunaFolder(s) && !s.deletedAt);
-    if (!folder || !standingOfNamed(customerOfFolder(folder), d.ac, customerKey).in) {
+    if (!folder || (folder.facts as { projectArchivedAt?: number }).projectArchivedAt || !standingOfNamed(customerOfFolder(folder), d.ac, customerKey).in) {
       return { ok: false, why: 'That workspace is not available for this customer.' };
     }
     return { ok: true, kind: 'target', folder };

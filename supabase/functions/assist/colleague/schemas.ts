@@ -235,6 +235,16 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'project_kpi', kind: 'read',
+    description: 'Are we improving? Read this project’s tracked shift OEE, baseline and latest source, or return available baseline shift IDs.',
+    input_schema: obj({}),
+  },
+  {
+    name: 'track_project_oee', kind: 'write',
+    description: 'Track OEE against a baseline shift from project_kpi. Future shifts on the same line refresh the comparison.',
+    input_schema: obj({ baselineId: str('Saved baseline shift id from project_kpi', 80) }, ['baselineId']),
+  },
+  {
     name: 'start_luna_project',
     kind: 'local',
     description: 'Start a named Luna project for this conversation and its sources. Ask for its title if missing. For a method engagement, proceed to start_project with linkToLuna after establishing the lines and method.',

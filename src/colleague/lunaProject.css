@@ -1,0 +1,12 @@
+.luna-project-chat-content { display: contents; }
+.luna-project-chat-hidden { display: none; }
+.luna-project-home { min-width: 0; overflow: auto; padding: clamp(1rem, 4vw, 3rem); flex: 1; }
+.luna-project-home header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.luna-project-home .ai-drawer-sec { max-width: 65rem; margin-inline: auto; }
+.luna-project-home details, .luna-project-home label { display: block; margin-block: 1rem; }
+.luna-project-tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+.luna-project-tools a { border: 1px solid currentColor; border-radius: .5rem; padding: .5rem .75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .luna-project-home, .luna-project-tools a { animation: luna-project-arrive 220ms ease-out both; }
+  @keyframes luna-project-arrive { from { opacity: 0; transform: translateY(.4rem); } }
+}
