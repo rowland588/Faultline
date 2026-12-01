@@ -47,7 +47,7 @@ import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
 import { niceDay, todayISO } from '../lib/weeks';
-import { nav, navReplace, useRoute, type Route } from '../state/useRoute';
+import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
 import { Icon, type IconName } from '../ui/Icon';
@@ -437,6 +437,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   jobWorking.current = jobOpen(cur?.job);
   const showWork = useCallback((r: WorkRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean }) => {
     if (!r) return;
+    // The audience is watching the live report. Background outputs update it in place.
+    if (o?.made && parseRoute(window.location.hash).name === 'aiPresent') return;
     /* a page of the app is the app’s own page in the main view — never a framed overlay over Luna (24 November) */
     if (r.kind === 'page' && r.href) { openAsWork(r.href); return; }
     if (!hall && panelRef.current && deskWide()) {
