@@ -6,7 +6,7 @@ import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FOR
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { artifactRef, dashboardFromChat, dashboardRequest, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
-import { getStandingArtifact, htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
+import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
 import {LocationControl} from '../ui/LocationPicker';
@@ -117,7 +117,7 @@ import type { ColleagueWorkbook } from '../capabilities/types';
 import { FactoryDocSheet, FactoryDraftBox, type DocPicked } from '../colleague/AiFactory';
 import { photoSaid, placeSaid, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { VideoRecorder, videoCaptureSupported } from '../tools/video/VideoRecorder';
-import { allSources, outputsOfConversation, ownerFor } from '../capabilities/data';
+import { allSources, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
 import { keepWorkbookFile } from '../lib/workbook/carry';
 
 import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
@@ -299,7 +299,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
         <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
         <LunaProjectOverview key={overview.id} folder={overview} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
@@ -1967,11 +1967,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => {
     if (work?.kind !== 'artifact') { setStandingArt(undefined); return; }
     let live = true;
-    const load = () => { void getStandingArtifact(work.id).then(a => { if (live) setStandingArt(a); }); };
+    const load = () => { void artifactsInHand(ctx()).then(all => { if (live) setStandingArt(all.find(a => a.id === work.id)); }).catch(() => { if (live) setStandingArt(undefined); }); };
     load();
     const off = onDataChange(load);
     return () => { live = false; off(); };
-  }, [work]);
+  }, [work, ctx, id]);
   const outs: Outs = useMemo(() => {
     const o = outputsOfConversation({ facts: (facts ?? {}) } as ToolStudy);
     const fromChat = htmlArtifactsOf({ facts: facts ?? {} });

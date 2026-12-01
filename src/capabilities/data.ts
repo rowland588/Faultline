@@ -1156,10 +1156,11 @@ const artifactRef = (a: { id: string; title: string }): CapRef => ({
   kind: 'artifact', id: a.id, label: a.title, href: `/ai?work=artifact:${encodeURIComponent(a.id)}`,
 });
 
-async function artifactsInHand(): Promise<StandingArtifact[]> {
-  const s = await handScope();
+export async function artifactsInHand(ctx: CapCtx): Promise<StandingArtifact[]> {
+  const [s, chat] = await Promise.all([handScope(), chatScopeOf(ctx)]);
   const gone = archivedKeys(s.archived);
   return (await standingArtifacts()).filter(a => {
+    if ((a.folderId ?? '') !== (chat?.folderId ?? '')) return false;
     const whose = a.client ?? '';
     if (!whose) return !s.filtering || s.clients.length <= 1;
     if (gone.has(customerKey(whose))) return false;
@@ -1173,9 +1174,9 @@ export const listArtifacts: Capability = {
   name: 'list_artifacts', title: 'Artifacts', kind: 'read',
   validate: raw => checkObject(raw ?? {}, { words: { kind: 'string', label: 'words in its title', max: 120 } }),
   allowed: anyone,
-  async run(_ctx, input: { words?: string }): Promise<CapResult> {
+  async run(ctx, input: { words?: string }): Promise<CapResult> {
     const words = (input.words ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    const listed = (await artifactsInHand()).filter(a => !words.length || words.some(w => a.title.toLowerCase().includes(w)));
+    const listed = (await artifactsInHand(ctx)).filter(a => !words.length || words.some(w => a.title.toLowerCase().includes(w)));
     const said = listed.length
       ? `Artifacts (newest first): ${listed.slice(0, 12).map(a => {
           const when = new Date(a.at).toISOString().slice(0, 10);
@@ -1197,8 +1198,8 @@ export const openArtifact: Capability = {
   name: 'open_artifact', title: 'Open an artifact', kind: 'local',
   validate: raw => checkObject(raw ?? {}, { artifactId: { kind: 'string', label: 'the artifact', max: 80 }, words: { kind: 'string', label: 'words in its title', max: 120 } }),
   allowed: anyone,
-  async run(_ctx, input: { artifactId?: string; words?: string }): Promise<CapResult> {
-    const listed = await artifactsInHand();
+  async run(ctx, input: { artifactId?: string; words?: string }): Promise<CapResult> {
+    const listed = await artifactsInHand(ctx);
     let hit = input.artifactId ? listed.find(a => a.id === input.artifactId) : undefined;
     if (!hit && input.artifactId) {
       const named = await getStandingArtifact(input.artifactId);

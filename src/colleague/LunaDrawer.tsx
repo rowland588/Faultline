@@ -10,7 +10,7 @@ import { deleteStudy, getStudy, onDataChange, patchStudy, putStudy } from '../db
 import { StandingJobsPanel } from '../ui/StandingJobsPanel';
 import { niceDay, todayISO } from '../lib/weeks';
 import { newestFiles } from '../lib/data/sources';
-import { candidatesForRequest, rememberOwnerSource } from '../capabilities/data';
+import { outputsOfConversation, candidatesForRequest, rememberOwnerSource } from '../capabilities/data';
 import { offerUndo } from '../ui/Undo';
 import { Icon } from '../ui/Icon';
 import type { ToolStudy } from '../lib/study';
@@ -253,6 +253,10 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             <p className="ai-drawer-h" data-luna-folder-name>{folderTitle(open)}</p>
             <button type="button" className="btn" onClick={() => onOverview(open)}>Project overview</button>
             {artifactSection}
+            {projectChats.some(c => outputsOfConversation(c).reports.length > 0) && <details className="ai-drawer-sec"><summary>Reports and presentations</summary>
+              {projectChats.flatMap(c => outputsOfConversation(c).reports.map(r => <a key={c.id + r.id} className="ai-conv"
+                href={`#/ai?c=${encodeURIComponent(c.id)}&work=convreport:${encodeURIComponent(r.id)}`} onClick={() => onPick(c.id)}>{r.title}</a>))}
+            </details>}
             <section className="ai-drawer-sec" data-luna-chats aria-label="Chats">
               <p className="ai-list-h">Chats</p>
               {all === null ? <p className="sub ai-list-none">Reading…</p> : projectChats.length === 0 ? (

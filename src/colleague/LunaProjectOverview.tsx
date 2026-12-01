@@ -2,7 +2,10 @@ import { shiftComparison, type ShiftWatch } from './projectShiftWatch';
 import './lunaProject.css';
 import { howTool, openable } from '../project/method/methodTools';
 import { methodToolHref } from '../lib/methodPlacement';
-import { useState } from 'react';
+import { filesInHand } from './filesInHand';
+import { saysOf } from './knows';
+import { onDataChange } from '../db';
+import { useEffect, useState } from 'react';
 import { uid } from '../lib/ids';
 import { patchStudy } from '../db';
 import { useProjects } from '../lib/useProjects';
@@ -57,6 +60,19 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
     (!customer || (scope.projectClients(p.id).length > 0 && scope.projectClients(p.id).every(c => customerKey(c) === customer))));
   const id = (folder.facts as LunaFolderFacts).faultlineProjectId;
   const [error, setError] = useState('');
+  const [library, setLibrary] = useState<{ id: string; name: string; headline?: string }[]>([]);
+  useEffect(() => {
+    let generation = 0;
+    const load = () => {
+      const request = ++generation;
+      void filesInHand().then(files => {
+        if (request === generation) setLibrary(files.filter(f => (f.facts.projectId ?? f.facts.folderId) === folder.id)
+          .map(f => ({ id: f.id, name: f.facts.fileName, headline: saysOf(f) })));
+      }).catch(() => { if (request === generation) setLibrary([]); });
+    };
+    load(); const off = onDataChange(load);
+    return () => { generation++; off(); };
+  }, [folder.id]);
   const [note, setNote] = useState('');
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -92,6 +108,8 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
         {available.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
     </details>
+    {!!library.length && <details><summary>What the files show</summary>{library.map(f =>
+      <p key={f.id}><strong>{f.name}</strong>{f.headline && <> · {f.headline}</>}</p>)}</details>}
     <details><summary>Visit observations</summary>
       {(facts.visitNotes ?? []).map(n => <p key={n.id}><time>{new Date(n.at).toLocaleDateString()}</time> · {n.text}</p>)}
       <form onSubmit={e => { e.preventDefault(); void saveNote(); }}><label>What did you observe?
