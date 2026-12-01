@@ -4,6 +4,12 @@ Decision from Rowland on 1 December 2026. LUNA is the name people should see thr
 
 Grok through the xAI API is the intended provider. The current Claude integration remains active. Rowland has not yet supplied an xAI API account for this integration. Verify account access, supported endpoints, tool calling, media limits, cost and output quality before switching production or offering generated video in the interface.
 
+## Planned domain
+
+Rowland intends to move Luna to `luna.opexelevate.co.uk`. The current production address is `faultline.opexelevate.co.uk`. The branding release uses the current address. Schedule the domain move separately.
+
+At cutover, verify the Vercel domain and TLS, the Supabase sign-in and recovery redirects, Microsoft connector redirects and share links on both addresses. Verify the installed app and deep links on an existing device. IndexedDB, device-only workbooks, service workers and notification subscriptions belong to their browser origin. Keep the old origin accessible while the owner transfers or exports local-only work and verifies it at the new address. A redirect alone cannot transfer those records.
+
 ## Two jobs LUNA should be able to finish
 
 - **“Make me an educational video on OEE.”** Deliver a playable, captioned video. Show how availability, performance and quality affect one clearly labelled example shift. Use the app’s calculations for figures. Check that narration, captions and visuals agree and that the learner can apply the calculation to a new example.
