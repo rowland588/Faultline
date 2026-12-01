@@ -5,7 +5,7 @@ Deno.test('the background and streaming clients carry tool results through the x
   const fetcher = globalThis.fetch;
   Deno.env.set('LUNA_PROVIDER', 'grok');
   try {
-    const response = {model: 'grok-4.7', status:'completed', output:[{type:'message',content:[{type:'output_text',text:'Ready'}]}],
+    const response = {model: 'grok-4.7', status:'completed', output:[{type:'message',content:[{type:'output_text',text:'Ready',annotations:[{type:'url_citation',url:'https://example.org/fixture'}]}]}],
       usage:{input_tokens:10,output_tokens:1}};
     globalThis.fetch = async (input, init) => {
       const req = new Request(input, init);
@@ -14,13 +14,15 @@ Deno.test('the background and streaming clients carry tool results through the x
       const payload = await req.json();
       assert.equal(payload.input[1].call_id, 'saved');
       assert.equal(payload.input[1].output, 'Done');
+      assert.deepEqual(payload.tools, [{type:'web_search'}]);
+      assert.equal(payload.max_turns, 3);
       if (!payload.stream) return Response.json(response);
       const events = [{type:'response.output_text.delta',delta:'Ready'}, {type:'response.completed',response}];
       return new Response(events.map(e => 'data: '+JSON.stringify(e)+'\n\n').join(''), {headers:{'Content-Type':'text/event-stream'}});
     };
     const {modelClient} = await import('./provider.ts');
     const client = modelClient('fixture');
-    const params = {model:'claude-placeholder',system:'Use the job records',max_tokens:80,messages:[
+    const params = {model:'claude-placeholder',system:'Use the job records',max_tokens:80,tools:[{type:'web_search_20250305' as const,name:'web_search' as const,max_uses:3}],messages:[
       {role:'assistant' as const,content:[{type:'tool_use' as const,name:'plan_job',id:'saved',input:{}}]},
       {role:'user' as const,content:[{type:'tool_result' as const,tool_use_id:'saved',content:'Done'}]},
     ]};
@@ -30,7 +32,10 @@ Deno.test('the background and streaming clients carry tool results through the x
     const stream = client.beta.messages.stream(params);
     const deltas: string[] = [];
     stream.on('text',(text:string)=>deltas.push(text));
-    assert.equal((await stream.finalMessage()).stop_reason, 'end_turn');
+    const final = await stream.finalMessage();
+    assert.equal(final.stop_reason, 'end_turn');
+    assert.deepEqual(final.content, message.content);
+    assert.match(JSON.stringify(final.content), /https:\/\/example\.org\/fixture/);
     assert.deepEqual(deltas,['Ready']);
   } finally {
     globalThis.fetch = fetcher;
