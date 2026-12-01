@@ -1,9 +1,9 @@
 import { learningMapSvg, lessonReading } from './learningMap';
-/* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Faultline paper is poured
+/* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Luna paper is poured
  * (lib/report/flow: blocks that measure themselves), or laid out as 16:9 slides (pptxgenjs, as the Story's deck). Each chart is the
  * conversation's own drawing (lib/data/chartSvg) made a picture; each table is the result's own groups; each finding carries its kind in
  * words and the figures it rests on; a figure no result holds is printed with CHECK THIS beside it; a recommendation is printed as one.
- * The last page — or slide — says what every figure rests on: the source, the question, how many rows, worked by Faultline's code.
+ * The last page — or slide — says what every figure rests on: the source, the question, how many rows, worked by Luna's code.
  * Browser only (it draws pictures). */
 import { comparisonTable, guideAside, guideFigure, guideSectionFigure, type GuideFigure } from './guideFigures';
 import { stationSvg } from './presentationMedia';
@@ -116,7 +116,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   };
   const guide = guideFigure(i.report);
   if (guide) await addGuideFigure(guide);
-  else if (i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Faultline’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
+  else if (i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Luna’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
   for (const s of i.report.sections) {
     out.push(heading(s.heading || SECTION_WORD[s.kind], kindSaid(s), { size: 12.5 }));
     const inset = guideSectionFigure(i.report,s);
@@ -194,7 +194,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const density = await flow.chooseDensity(base, () => out);
   await flow.pour({ ...base, density, dry: false }, out, () => doc.addPage('a4', 'portrait'));
   const pages = doc.getNumberOfPages();
-  for (let p = 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title} — made with Luna in Faultline · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
+  for (let p = 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title} — made with Luna · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
   kit.stampBrand(doc);
   return doc.output('blob') as Blob;
 }
@@ -218,7 +218,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
       sl.addShape(pptx.ShapeType.line, { x: M, y: 1.02, w: W - 2 * M, h: 0, line: { color: HEX(LINE), width: 0.75 } });
     }
     sl.addText(`${i.report.title} · ${n}`, { x: W - M - 5, y: H - 0.38, w: 5, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED), align: 'right' });
-    sl.addText('Made with Luna in Faultline', { x: M, y: H - 0.38, w: 4, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED) });
+    sl.addText('Made with Luna', { x: M, y: H - 0.38, w: 4, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED) });
     return sl;
   };
   { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText([i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.9, w: W - 2 * M, h: 0.4, fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }

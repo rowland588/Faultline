@@ -16,7 +16,7 @@ export interface LinkOrigin { kind: 'link'; privateMicrosoft?: boolean; url: str
 
 export class LinkError extends Error { code: string; constructor(why: string, code = 'link') { super(why); this.code = code; } }
 
-/** THE SAMPLE LINK — a made-up month of a food factory's plan and actual, kept on Faultline's own site, so the whole path (a link → the cloud fetches it → Luna reads
+/** THE SAMPLE LINK — a made-up month of a food factory's plan and actual, kept on Luna's own site, so the whole path (a link → the cloud fetches it → Luna reads
  *  it on the device) can be tried with no account anywhere. Every name and figure in it is invented. */
 export const SAMPLE_LINK = `https://${PRODUCT.domain}/sample/Plan-and-actual-October.xlsx`;
 
@@ -32,10 +32,10 @@ export async function fetchLink(url: string, requireMicrosoft = false): Promise<
   const kind = linkKind(link);
   if (!kind) throw new LinkError('That is not a web link — paste the whole link, starting https://', 'address');
   const config = cloudConfig;
-  if (!supabase || !config) throw new LinkError('This device is not connected to Faultline’s cloud, which fetches the file.', 'cloud');
+  if (!supabase || !config) throw new LinkError('This device is not connected to Luna’s cloud, which fetches the file.', 'cloud');
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new LinkError('Sign in to Faultline first.', 'auth');
+  if (!token) throw new LinkError('Sign in to Luna first.', 'auth');
   const request = async (microsoftAccess?: string) => {
     let res: Response;
     try {

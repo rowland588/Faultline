@@ -2,7 +2,7 @@
  *
  * Under any tool's own blocks, only when it has some: each part's attachments under that part's name (a workstation's, a station's), the whole
  * record's first. A photo is printed whole with its caption. A video cannot be printed, so it is printed as what it is: its first frame, its name, and
- * a LINK — a real link in the PDF that opens the video in Faultline (the study's page with ?media=…; the reader signs in as they do for the record).
+ * a LINK — a real link in the PDF that opens the video in Luna (the study's page with ?media=…; the reader signs in as they do for the record).
  * A link is printed as its address, also clickable. Pictures are read before the paper is poured (preloadAttachPictures) and kept for the sitting. */
 import type { ToolStudy } from '../study';
 import { attachName, attachmentsOf, hostOf, paperUrl, type Attachment } from '../attachments';
@@ -79,7 +79,7 @@ function oneBlocks(s: ToolStudy, a: Attachment): Block[] {
   if (a.kind === 'video') {
     const poster = pics.get(a.id);
     return [...(poster ? [photo(`Video — first frame`, poster)] : []),
-      addressBlock('VIDEO', name, url, 'Opens in Faultline — sign in to watch it. The paper cannot play it.')];
+      addressBlock('VIDEO', name, url, 'Opens in Luna — sign in to watch it. The paper cannot play it.')];
   }
   return [addressBlock('LINK', name, url, hostOf(url))];
 }

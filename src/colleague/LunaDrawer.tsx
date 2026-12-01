@@ -1,6 +1,6 @@
 /* LUNA'S HAMBURGER DRAWER (24 November — ChatGPT Android ☰). New chat at the foot, Chats, Workspaces (Luna work
  * folders — not Faultline 6M/PDCA), Library, Artifacts and Schedules. A folder is started from Luna: its chats and its document
- * library. Back to Faultline at the foot, out of the way. */
+ * library. Open factory workspace at the foot, out of the way. */
 import { useEffect, useMemo, useState } from 'react';
 import { useProfile } from '../cloud/admin';
 import { useSession } from '../cloud/session';
@@ -44,7 +44,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
   onGone: (id: string) => void;
-  /** Env only: Back to Faultline at the foot, never in the thin bar. */
+  /** Env only: Open factory workspace at the foot, never in the thin bar. */
   exit?: boolean;
 }) {
   const cs = useClientScope();
@@ -128,7 +128,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
     const hasArtifacts = htmlArtifactsOf(s).length > 0 || standing.some(a => a.conversationId === s.id);
     if (!window.confirm(hasArtifacts
       ? `Delete the conversation “${title}”? Its saved HTML stays in Artifacts.`
-      : `Delete the conversation “${title}”? What was said in it goes with it — any separate Faultline records stay where they are.`)) return;
+      : `Delete the conversation “${title}”? What was said in it goes with it — any linked project records stay where they are.`)) return;
     await liftHtmlArtifactsFromChat(s.id);
     const undo = await deleteStudy(s.id);
     onGone(s.id);
@@ -323,7 +323,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
       {notice && <p className="sub ai-drawer-notice" role="status">{notice}</p>}
       <div className="ai-drawer-foot">
         <button type="button" className="btn ai-new" data-ai-new onClick={() => onPick()}><Icon name="plus" size="1.05em" />New chat</button>
-        {exit && <a className="nv-env-exit ai-drawer-exit" href="#/room" data-env-lines aria-label="Back to Faultline — Manual Mode"><span className="nv-env-factory-l">Back to Faultline</span></a>}
+        {exit && <a className="nv-env-exit ai-drawer-exit" href="#/room" data-env-lines aria-label="Open factory workspace — Manual Mode"><span className="nv-env-factory-l">Open factory workspace</span></a>}
       </div>
     </div>
   );

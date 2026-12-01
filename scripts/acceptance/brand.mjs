@@ -47,8 +47,8 @@ const dir = mkdtempSync(join(tmpdir(), 'brand-'));
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 300000 }), linePaper(page, 'everything')]);
 const file = join(dir, 'package.pdf'); await dl.saveAs(file);
 const pkg = t.norm(execFileSync('pdftotext', ['-raw', '-l', '2', file, '-'], { encoding: 'utf8' }));
-ok(/For Northfield Foods/.test(pkg) && /Prepared by Rowland Glew, Streamline Synergy/.test(pkg) && /Operational improvement for food manufacturers · rowland@streamlinesynergy\.co\.uk/.test(pkg) && /Made with Faultline/.test(pkg),
-  '3 the package\'s cover: For Northfield Foods · Prepared by Rowland Glew, Streamline Synergy · the strapline and contact · Made with Faultline');
+ok(/For Northfield Foods/.test(pkg) && /Prepared by Rowland Glew, Streamline Synergy/.test(pkg) && /Operational improvement for food manufacturers · rowland@streamlinesynergy\.co\.uk/.test(pkg) && /Made with Luna/.test(pkg),
+  '3 the package\'s cover: For Northfield Foods · Prepared by Rowland Glew, Streamline Synergy · the strapline and contact · Made with Luna');
 
 /* ---- 4 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 }); await t.go('#/story', 2500);
@@ -68,7 +68,7 @@ ok((await page.getByLabel('Your name', { exact: true }).isVisible()) && (await t
   ok((await page.locator('[data-acct-update]').count()) === 0, 'update: Update is inside the shut App & sync fold');
   await page.locator('.sheet .acct [data-fold="acct-app"] .fold-h').click(); await page.waitForTimeout(400);
   const up = await t.words('[data-acct-update]');
-  ok(/^Update Faultline Build \d{4}-\d\d-\d\d/.test(up), `update: Update Faultline, with the build this device is on — "${up}"`);
+  ok(/^Update Luna Build \d{4}-\d\d-\d\d/.test(up), `update: Update Luna, with the build this device is on — "${up}"`);
   const solid = await page.locator('.sheet').evaluate(e => getComputedStyle(e).backgroundColor);
   ok(solid === 'rgb(255, 255, 255)' && (await t.wide()) <= 1, `update: the sheet is solid (${solid}), nothing off the side`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
