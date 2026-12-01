@@ -31,6 +31,8 @@ const firstProject = page.url().match(/\/project\/([^/]+)\/recovery/)?.[1];
 if (!firstProject) throw new Error('First recovery did not open');
 await page.getByRole('button', { name: 'Customer report' }).click();
 await page.getByRole('heading', { name: 'Customer report' }).waitFor({ timeout: 15000 });
+ok(await page.getByRole('button', { name: 'Full report' }).getAttribute('aria-pressed') === 'true', 'the customer report opens on the full recovery paper');
+await page.getByRole('button', { name: 'Status — 1 page' }).click();
 ok((await page.locator('.cr-status').innerText()).includes('Line 7'), 'the customer preview contains the first line');
 ok((await page.locator('.cr-status').innerText()).includes('performance cannot be judged'), 'the report does not claim an unmeasured line meets target');
 const [customerPdf] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download' }).click()]);
@@ -60,6 +62,8 @@ const methods = await page.evaluate(async ids => Promise.all(ids.map(id => impor
 ok(methods.every(method => method === 'dmaic'), 'both recoveries are saved as DMAIC projects');
 await page.getByRole('button', { name: 'Customer report' }).click();
 await page.getByRole('heading', { name: 'Customer report' }).waitFor({ timeout: 15000 });
+ok(await page.getByRole('button', { name: 'Full report' }).getAttribute('aria-pressed') === 'true', 'the customer report opens on the full recovery paper');
+await page.getByRole('button', { name: 'Status — 1 page' }).click();
 ok(!((await page.locator('.cr-status').innerText()).includes('Line 7')), 'the second recovery report excludes Line 7');
 
 await t.go('#/projects', 850);
