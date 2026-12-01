@@ -231,7 +231,7 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
     ...(f.sheets ? { sheets: f.sheets } : {}), ...(f.notRead?.length ? { notRead: f.notRead } : {}), ...(whose ? { client: whose } : {}),
     ...(before?.facts.departmentId ? { departmentId: before.facts.departmentId } : {}), ...(before?.facts.machine ? { machine: before.facts.machine } : {}),
     ...(conversationId ? { conversationId } : {}),
-    ...(folderId ? { folderId } : {}),
+    ...(folderId ? { folderId, projectId: folderId } : {}),
     ...(f.origin ? { origin: f.origin } : {}),
   };
   const s: ToolStudy = { id: uid(), tool: 'source', name: facts.name, ...(lineId ? { workspaceId: lineId } : {}), ...(projectId ? { projectId } : {}), facts: { source: facts } as unknown as ToolStudy['facts'], uses: [], startedAt: t, createdAt: t, updatedAt: t };

@@ -1,3 +1,5 @@
+import { runLossEngine } from '../../lib/lossEngine';
+import { immediateLossSays } from '../../lib/lossEngine/reportSays';
 import { matchesMethodTool } from './methodTools';
 /* THE PROJECT REPORT'S DATA, READ ONCE (docs/METHODS.md §17) — what the page, the paper and the method page's Report ▾ all
  * build the report from: the project, what the team wrote, the studies it used (and the context their sentences and papers read),
@@ -49,6 +51,17 @@ export async function loadMethodReport(projectId: string): Promise<LoadedReport 
     line: lineNames.join(' · '),
     printed: niceDay(today, { year: true }),
   }, METHOD_REPORT[method.key]);
+  if (project.programKey === 'line-recovery') {
+    const shifts = studies.filter(s => !s.deletedAt && s.facts.recoveryLoss);
+    if (shifts.length) report.sections.unshift({
+      id: 'loss-engine', title: 'Shift losses', items: shifts.map(s => {
+        const loss = s.facts.recoveryLoss!;
+        const line = ctx.workspaces?.find(w => w.id === s.workspaceId)?.name;
+        return { kind: 'bullets', items: [{ text: [line, loss.fileName].filter(Boolean).join(' · ') },
+          ...immediateLossSays(runLossEngine(loss.input)).lines.map(text => ({ text }))] };
+      }),
+    });
+  }
   return { answers, items, projectName: project.name, method, report, paper: { studies, standards, ctx }, today };
 }
 

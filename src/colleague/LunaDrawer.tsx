@@ -1,4 +1,4 @@
-/* LUNA'S HAMBURGER DRAWER (24 November — ChatGPT Android ☰). New chat at the foot, Chats, Workspaces (Luna work
+/* LUNA'S HAMBURGER DRAWER (24 November — ChatGPT Android ☰). New chat at the foot, Chats, Projects (Luna work
  * folders — not Faultline 6M/PDCA), Library, Artifacts and Schedules. A folder is started from Luna: its chats and its document
  * library. Back to Faultline at the foot, out of the way. */
 import { useEffect, useMemo, useState } from 'react';
@@ -17,7 +17,7 @@ import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, isConversation, newConversation } from './conversation';
 import { filesInHand } from './filesInHand';
 import type { InHand } from './keepUp';
-import { activeClientNow, useClientScope } from '../lib/activeClient';
+import { useClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
 import { uid } from '../lib/ids';
 import { deleteHtmlArtifact, downloadableArtifact, htmlArtifactsOf, liftHtmlArtifactsFromChat, renameHtmlArtifact, standingArtifacts, type StandingArtifact } from './htmlArtifacts';
@@ -26,6 +26,7 @@ import {
   chatsInFolder, chatsNotInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
   standingOfNamed,
 } from './lunaFolder';
+import { LunaProjectOverview } from './LunaProjectOverview';
 import { applyMoveIntoWorkspace } from './moveIntoWorkspace';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -79,6 +80,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
   const [menu, setMenu] = useState<string | null>(null);
   const [naming, setNaming] = useState<{ id: string; text: string } | null>(null);
   const [newProject, setNewProject] = useState<string | null>(null);
+  const [projectClient, setProjectClient] = useState('');
   const [files, setFiles] = useState<InHand[] | null>(null);
   const [standing, setStanding] = useState<StandingArtifact[]>([]);
   const [notice, setNotice] = useState('');
@@ -113,7 +115,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
     const customer = a.client || customerOfChat(chats.find(c => c.id === a.conversationId) ?? { facts: {} }, cs.lineClient) || (home ? customerOfFolder(home) : '');
     if (!(customer ? inHand(customer) : cs.clients.length <= 1)) return false;
     if (open) return a.folderId === open.id || chatsInFolder(chats, open.id).some(c => c.id === a.conversationId);
-    return true;
+    return !a.folderId && !home;
   });
   /* a project's library is that project's files; at the root, only files not in a project — never another project's */
   const library = (files ?? []).filter(s => (open ? s.facts.folderId === open.id : !s.facts.folderId));
@@ -150,9 +152,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
     const name = text.trim().slice(0, 80);
     setNewProject(null);
     if (!name) return;
-    const acNow = await activeClientNow();
-    const client = acNow.client || (acNow.clients.length === 1 ? acNow.clients[0] : '');
-    const s = newLunaFolder({ id: uid(), at: Date.now(), name, ...(client ? { client } : {}) });
+    const s = newLunaFolder({ id: uid(), at: Date.now(), name, client: projectClient, ownerId: userId });
     await putStudy(s);
     onOpenFolder(s.id);
   };
@@ -201,8 +201,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
           <div className="ai-conv-menu" role="menu" aria-label={`Options for “${title}”`} onKeyDown={e => { if (e.key === 'Escape') setMenu(null); }}>
             <button type="button" role="menuitem" onClick={() => { setMenu(null); onPick(s.id); }}>Open</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setNaming({ id: s.id, text: title }); }}>Rename</button>
-            <label className="ai-conv-move">Move to workspace<select aria-label={`Move “${title}” to workspace`} value={folderIdOf(s) ?? ''} onChange={e => void moveChat(s, e.target.value)}>
-              <option value="">No workspace</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
+            <label className="ai-conv-move">Move to project<select aria-label={`Move “${title}” to project`} value={folderIdOf(s) ?? ''} onChange={e => void moveChat(s, e.target.value)}>
+              <option value="">No project</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
             </select></label>
             <button type="button" role="menuitem" className="is-danger" data-conv-delete={s.id} onClick={() => void remove(s, title)}>Delete</button>
           </div>
@@ -218,8 +218,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
       </button>
       <button type="button" className="ai-conv-more" aria-label={`Options for file “${s.facts.name}”`} aria-expanded={menu === s.id} onClick={() => setMenu(m => m === s.id ? null : s.id)}>⋯</button>
       {menu === s.id && <div className="ai-conv-menu" role="menu" aria-label={`Options for file “${s.facts.name}”`}>
-        <label className="ai-conv-move">Move to workspace<select aria-label={`Move file “${s.facts.name}” to workspace`} value={s.facts.folderId ?? ''} onChange={e => void moveFile(s, e.target.value)}>
-          <option value="">No workspace</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
+        <label className="ai-conv-move">Move to project<select aria-label={`Move file “${s.facts.name}” to project`} value={s.facts.folderId ?? ''} onChange={e => void moveFile(s, e.target.value)}>
+          <option value="">No project</option>{projects.map(p => <option key={p.id} value={p.id}>{folderTitle(p)}</option>)}
         </select></label>
       </div>}
     </li>
@@ -246,13 +246,14 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
       <div className="ai-drawer-body">
         {open ? (
           <>
-            <button type="button" className="ai-drawer-back" data-luna-folder-back onClick={() => onOpenFolder()}>‹ Workspaces</button>
+            <button type="button" className="ai-drawer-back" data-luna-folder-back onClick={() => onOpenFolder()}>‹ Projects</button>
             <p className="ai-drawer-h" data-luna-folder-name>{folderTitle(open)}</p>
+            <LunaProjectOverview key={open.id} folder={open} />
             {artifactSection}
             <section className="ai-drawer-sec" data-luna-chats aria-label="Chats">
               <p className="ai-list-h">Chats</p>
               {all === null ? <p className="sub ai-list-none">Reading…</p> : projectChats.length === 0 ? (
-                <p className="sub ai-list-none">None yet — start a chat in this workspace.</p>
+                <p className="sub ai-list-none">None yet — start a chat in this project.</p>
               ) : <ul className="ai-convs">{projectChats.map(chatRow)}</ul>}
             </section>
             <section className="ai-drawer-sec" data-luna-library aria-label="Library">
@@ -264,11 +265,16 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
           </>
         ) : (
           <>
-            {artifactSection}
-            <section className="ai-drawer-sec" data-luna-projects aria-label="Workspaces">
-              <p className="ai-list-h">Workspaces</p>
+            <section className="ai-drawer-sec" data-luna-chats aria-label="Chats">
+              <p className="ai-list-h">Chats</p>
+              {all === null ? <p className="sub ai-list-none">Reading…</p> : looseChats.length === 0 ? <p className="sub ai-list-none">None yet — what you ask is kept here.</p> : (
+                <ul className="ai-convs">{looseChats.map(chatRow)}</ul>
+              )}
+            </section>
+            <section className="ai-drawer-sec" data-luna-projects aria-label="Projects">
+              <p className="ai-list-h">Projects</p>
               {folders === null && all === null ? <p className="sub ai-list-none">Reading…</p> : projects.length === 0 && newProject === null ? (
-                <p className="sub ai-list-none">None yet — a work folder for chats and files.</p>
+                <p className="sub ai-list-none">None yet — create a project for related chats and files.</p>
               ) : (
                 <ul className="ai-convs">
                   {projects.map(p => (
@@ -283,14 +289,21 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
               )}
               {newProject !== null ? (
                 <form className="ai-conv-name" data-luna-new-project-form onSubmit={e => { e.preventDefault(); void startProject(newProject); }}>
-                  <input autoFocus aria-label="The workspace's name" placeholder="Name this workspace" value={newProject} maxLength={80} onChange={e => setNewProject(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setNewProject(null); }} />
+                  <input autoFocus aria-label="The project's name" placeholder="Name this project" value={newProject} maxLength={80} onChange={e => setNewProject(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setNewProject(null); }} />
+                  {cs.clients.length > 0 && <label>Customer (optional)
+                    <select value={projectClient} onChange={e => setProjectClient(e.target.value)}>
+                      <option value="">Personal project</option>
+                      {cs.clients.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                  </label>}
                   <button type="submit" className="btn btn-primary">Start</button>
                   <button type="button" className="btn" onClick={() => setNewProject(null)}>Cancel</button>
                 </form>
               ) : (
-                <button type="button" className="btn ai-drawer-add" data-luna-new-project onClick={() => setNewProject('')}><Icon name="plus" size="1.05em" />New workspace</button>
+                <button type="button" className="btn ai-drawer-add" data-luna-new-project onClick={() => { setProjectClient(''); setNewProject(''); }}><Icon name="plus" size="1.05em" />New project</button>
               )}
             </section>
+            {artifactSection}
             <section className="ai-drawer-sec" data-luna-library aria-label="Library">
               <p className="ai-list-h">Library</p>
               {files === null ? <p className="sub ai-list-none">Reading…</p> : library.length === 0 ? (
@@ -310,12 +323,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onPick, onArtifac
                   </li>)}</ul> : <p>No saved files for {customer}.</p>)}
               </details>}
             </section>
-            <section className="ai-drawer-sec" data-luna-chats aria-label="Chats">
-              <p className="ai-list-h">Chats</p>
-              {all === null ? <p className="sub ai-list-none">Reading…</p> : looseChats.length === 0 ? <p className="sub ai-list-none">None yet — what you ask is kept here.</p> : (
-                <ul className="ai-convs">{looseChats.map(chatRow)}</ul>
-              )}
-            </section>
+
             <section className="ai-drawer-sec" data-luna-schedules aria-label="Schedules"><details><summary className="ai-list-h">Schedules</summary><StandingJobsPanel home /></details></section>
           </>
         )}

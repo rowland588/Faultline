@@ -13,7 +13,7 @@ import type { ToolStudy } from '../lib/study';
 import type { Source } from '../lib/data/sources';
 import { currentThread, factsOfConversation, isConversation, type ColleagueFacts } from './conversation';
 
-export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; named?: string; client?: string };
+export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; lunaProject?: true; faultlineProjectId?: string; named?: string; client?: string };
 export type ChatScope = { conversationId: string; folderId?: string };
 
 /** A talk study that is a Luna work folder — never a Faultline project, never a conversation. */
@@ -22,11 +22,12 @@ export const isLunaFolder = (s: Pick<ToolStudy, 'tool' | 'facts'>): boolean =>
 
 export const folderTitle = (s: Pick<ToolStudy, 'name' | 'facts'>): string => {
   const named = typeof (s.facts as { named?: unknown }).named === 'string' ? (s.facts as { named: string }).named.trim() : '';
-  return named || s.name.trim() || 'Workspace';
+  return named || s.name.trim() || 'Project';
 };
 
 export const folderIdOf = (s: Pick<ToolStudy, 'facts'>): string | undefined => {
-  const id = (factsOfConversation(s) as { folderId?: unknown }).folderId;
+  const facts = factsOfConversation(s);
+  const id = facts.projectId ?? facts.folderId;
   return typeof id === 'string' && id.trim() ? id.trim() : undefined;
 };
 
@@ -53,8 +54,8 @@ export function standingOfNamed(customer: string, ac: { client: string; archived
 }
 
 export function newLunaFolder(o: { id: string; at: number; name: string; client?: string; ownerId?: string }): ToolStudy {
-  const name = o.name.trim().slice(0, 80) || 'Workspace';
-  const facts: LunaFolderFacts = { lunaFolder: true, named: name, ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
+  const name = o.name.trim().slice(0, 80) || 'Project';
+  const facts: LunaFolderFacts = { lunaFolder: true, lunaProject: true, named: name, ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
   return {
     id: o.id, tool: 'talk', name, ...(o.ownerId ? { ownerId: o.ownerId } : {}),
     facts, uses: [], startedAt: o.at, createdAt: o.at, updatedAt: o.at,
@@ -73,7 +74,7 @@ export const lunaFoldersOf = (studies: readonly ToolStudy[]): ToolStudy[] =>
 /** A file this chat may use: attached in it, or in its project's library. Never another chat's, never another project's. */
 export function fileInScope(s: Pick<Source, 'facts'>, scope: ChatScope): boolean {
   if (s.facts.conversationId === scope.conversationId) return true;
-  return !!scope.folderId && s.facts.folderId === scope.folderId;
+  return !!scope.folderId && (s.facts.projectId ?? s.facts.folderId) === scope.folderId;
 }
 
 export const filesInScope = <T extends Pick<Source, 'facts'>>(list: readonly T[], scope: ChatScope): T[] =>

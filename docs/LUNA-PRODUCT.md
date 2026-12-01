@@ -45,25 +45,11 @@ Artifacts contains saved HTML as **independent records**. The original Excel fil
 
 **Release check.** A fixture begins as an uploaded Excel file. The person accepts tracking and supplies its original URL. A revised workbook changes the night-shift total while the dashboard is open. The check also covers customer isolation, a source outage, the downloaded live HTML and stopping tracking. It uses the production calculation code and performs no model calls. The full gate runs it, and pull requests affecting dashboards run it separately. See [the browser check](../scripts/acceptance/luna-live-dashboard.mjs).
 
-## 3. Workspaces, not projects
+## 3. Luna Projects
 
-**On Luna’s screen the word is workspace** — a named folder of **data and chats**. Never “project”. Never a Faultline method
-(6M, PDCA, DMAIC, catalogue tools).
+A project groups related conversations and their shared library. Give it any name. A customer is optional and is chosen on the project. Existing workspace records keep their IDs, files and conversations. Loose chats keep their own attachments. The drawer opens with Chats, Projects and Artifacts. Project outputs belong with the project.
 
-How it is meant to work:
-
-1. An Excel upload or a live connector **starts in the chat**.
-2. The person can ask her to file it into a named workspace — in their own words.
-3. That **workspace owns** the uploads, live connectors, and chats moved into it.
-4. A chat **in** a workspace talks **only about that workspace’s data**. A chat not in a workspace sees only itself.
-5. Nothing from another workspace or another chat leaks in. The customer guard still holds.
-
-**Live now** (`colleague/lunaFolder`, `move_into_workspace`, proved by `luna-projects.mjs`): the machinery is those work
-folders — isolation, library, customer stamp. The drawer says **Workspaces** / **New workspace**. An upload or connector
-starts in the chat; she files the chat and its files into a named folder (`move_into_workspace`) from the intent — put
-this with Night shift, file this under packing — not a magic phrase (without a name she asks once). Chat and file menus
-use the same move, with customer checks. A chat in a workspace talks only about that workspace’s data. Archived customers
-are never included. Keep-up re-reads stay in that workspace.
+The approved Jarvis build adds a link to a Faultline method project, confirmed operations, a tool set and a dashboard drawn from recorded results. See the [build plan](LUNA-JARVIS/system-build-plan.md) and STATE for delivery status.
 
 A chat already keeps everything that happened in it (messages, uploads, graphs, papers, attachments).
 

@@ -59,10 +59,10 @@ export async function applyMoveIntoWorkspace(o: MoveIntoWorkspace): Promise<Move
     return { ok: false, why: 'An attached file belongs to another customer. Move cannot continue.' };
   }
   const folderId = folder?.id;
-  await patchStudy(chat.id, cur => ({ facts: { ...cur.facts, folderId: folderId || undefined, client: from || to || undefined } }));
+  await patchStudy(chat.id, cur => ({ facts: { ...cur.facts, folderId: folderId || undefined, projectId: folderId || undefined, client: from || to || undefined } }));
   await Promise.all(attached.map(f => patchStudy(f.id, cur => {
     const src = sourceFacts(cur);
-    return { facts: { ...cur.facts, source: { ...src, folderId: folderId || undefined, client: src.client || from || to || undefined } } };
+    return { facts: { ...cur.facts, source: { ...src, folderId: folderId || undefined, projectId: folderId || undefined, client: src.client || from || to || undefined } } };
   })));
   return {
     ok: true,
@@ -99,7 +99,7 @@ async function moveFile(o: MoveIntoWorkspace, d: {
   if (owner && folderIdOf(owner) !== (folderId || undefined)) return { ok: false, why: 'Move its chat first, so its files stay with it.' };
   await patchStudy(file.id, cur => {
     const src = sourceFacts(cur);
-    return { facts: { ...cur.facts, source: { ...src, folderId: folderId || undefined, client: src.client || from || to || undefined } } };
+    return { facts: { ...cur.facts, source: { ...src, folderId: folderId || undefined, projectId: folderId || undefined, client: src.client || from || to || undefined } } };
   });
   return {
     ok: true,

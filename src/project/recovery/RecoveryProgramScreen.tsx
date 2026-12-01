@@ -12,6 +12,7 @@ import { PageHeader } from '../../ui/parts';
 import { methodPhaseOf } from '../../lib/methodPlacement';
 import { dashboardOf, useProjectEvidence } from '../method/useDashboard';
 import { recoverySteps } from './plan';
+import { LinePerformancePanel } from '../../line/performance/LinePerformancePanel';
 import { RecoveryStatement } from './RecoveryStatement';
 import { PHASES } from '../method/shapes/dmaicModel';
 import { otherLinesAtSite } from './siteLines';
@@ -85,6 +86,8 @@ export function RecoveryProgramScreen({ projectId }: { projectId: string }) {
       <span className="sub"><a href={`#/project/${projectId}/setup`}>Change lines</a> · <a href="#/room">Shared control room</a>{factoryLines.length > 1 && selected && <> · <a href={`#/pace-report?project=${encodeURIComponent(projectId)}&line=${encodeURIComponent(selected.id)}`}>Report for {selected.name}</a></>}</span>
       {nextAtSite && <button type="button" className="linkish recovery-next" onClick={() => nav(`/projects?new=1&program=line-recovery&line=${encodeURIComponent(nextAtSite.id)}&site=${encodeURIComponent(nextAtSite.siteName ?? '')}&client=${encodeURIComponent(nextAtSite.clientName ?? '')}`)}>Start another line recovery at {current?.siteName} ›</button>}
     </div>
+    {current && lineId && <LinePerformancePanel key={lineId} workspace={current} wsId={lineId} may={can.edit} projectId={projectId} />}
+    {project.method === 'dmaic' && evidence?.studies.some(s => !s.deletedAt && s.facts.recoveryLoss) && <a href={`#/project/${encodeURIComponent(projectId)}/method-report`}>DMAIC report with shift losses</a>}
     {project.method && project.method !== 'dmaic' && <p className="sub">This recovery began with {methodByKey(project.method)?.name ?? project.method}. <a href={`#/project/${projectId}/method`}>Open that method and its saved work</a></p>}
     {!project.method && can.agree && <button type="button" className="btn btn-sm" onClick={() => void patchProject(projectId, { method: 'dmaic' })}>Use DMAIC for this recovery</button>}
     <div className="recovery-phases">

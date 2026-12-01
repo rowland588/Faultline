@@ -28,3 +28,14 @@ export const moveIntoWorkspace: Capability = {
     return { ok: true, says: r.says, data: { ...(r.folderId ? { folderId: r.folderId } : {}), ...(r.created ? { created: true } : {}) }, refs: [] };
   },
 };
+
+export const startLunaProject: Capability = {
+  name: 'start_luna_project', title: 'Start a Luna project', kind: 'local',
+  validate: raw => checkObject(raw, { name: { kind: 'string', label: 'project title', required: true, max: 80 } }),
+  allowed: anyone,
+  async run(ctx, input: { name: string }): Promise<CapResult> {
+    const result = await applyMoveIntoWorkspace({ name: input.name, now: ctx.now, conversationId: ctx.conversationId, ownerId: ctx.userId });
+    if (!result.ok) return result;
+    return { ok: true, says: result.says, data: { folderId: result.folderId }, refs: [] };
+  },
+};

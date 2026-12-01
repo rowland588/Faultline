@@ -60,7 +60,7 @@ export type ColleagueTurn = TalkTurn & { sourceBrief?: import('./documentGroundi
 /** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
 export type SessionFocus = { reportId: string; version: number };
 
-export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; /** A Luna work folder this chat is in (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */ folderId?: string; /** The customer this chat or folder is for — the customer in hand when it was started. */ client?: string; /** A Luna work folder (not a conversation). */ lunaFolder?: boolean; /** An independent Artifacts record (not a conversation) — chat is only the birthplace. */ lunaArtifact?: boolean; /** Report on screen in Present mode (M1). */ sessionFocus?: SessionFocus; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
+export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; /** A Luna work folder this chat is in (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */ folderId?: string; projectId?: string; /** The customer this chat or folder is for — the customer in hand when it was started. */ client?: string; /** A Luna work folder (not a conversation). */ lunaFolder?: boolean; /** An independent Artifacts record (not a conversation) — chat is only the birthplace. */ lunaArtifact?: boolean; /** Report on screen in Present mode (M1). */ sessionFocus?: SessionFocus; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
 
 import { placeSaid, type WalkStop } from '../lib/walk';
 
@@ -323,7 +323,7 @@ export function conversationTitle(f: ColleagueFacts, fallback: string): string {
  *  it was opened from a line or a project. `folderId` puts it in a Luna work folder (colleague/lunaFolder). */
 export function newConversation(o: { id: string; at: number; name: string; ownerId?: string; thread?: { id: string; title: string; scope: ThreadScope }; folderId?: string; client?: string }): ToolStudy {
   const threads: Thread[] = o.thread ? [{ id: o.thread.id, title: o.thread.title, status: 'current', scope: o.thread.scope, notes: [], refs: [], at: o.at }] : [];
-  const facts: ColleagueFacts = { colleague: true, turns: [], threads, actions: [], ...(o.folderId ? { folderId: o.folderId } : {}), ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
+  const facts: ColleagueFacts = { colleague: true, turns: [], threads, actions: [], ...(o.folderId ? { folderId: o.folderId, projectId: o.folderId } : {}), ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
   return { id: o.id, tool: 'talk', name: o.name, ...(o.ownerId ? { ownerId: o.ownerId } : {}), facts, uses: [], startedAt: o.at, createdAt: o.at, updatedAt: o.at } as ToolStudy;
 }
 

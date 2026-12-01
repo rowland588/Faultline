@@ -463,7 +463,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     let client = ac.client || (ac.clients.length === 1 ? ac.clients[0] : '');
     if (folderId) {
       const folder = await getStudy(folderId);
-      if (folder && isLunaFolder(folder)) client = customerOfFolder(folder) || client;
+      if (folder && isLunaFolder(folder)) client = customerOfFolder(folder);
     }
     const s = newConversation({
       id: uid(), at: t, name: `AI Mode — ${niceDay(todayISO())}`,

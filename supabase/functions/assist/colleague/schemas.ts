@@ -235,6 +235,12 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'start_luna_project',
+    kind: 'local',
+    description: 'Start a named Luna project for this conversation and its sources. Ask for its title if missing. For a method engagement, proceed to start_project with linkToLuna after establishing the lines and method.',
+    input_schema: obj({ name: str('Project title', 80) }, ['name']),
+  },
+  {
     name: 'move_into_workspace',
     kind: 'local',
     description: 'Move this chat and its files into a Luna workspace — a named folder of this customer\'s data, never a Faultline project. Use it when they want the chat filed with a named piece of work (put this with Night shift, file this under packing, keep this in a workspace). Creates or matches this customer\'s folder and stamps the chat and its attached files. name is the workspace\'s name; folderId is an existing one; out moves them out. Without a name, ask once. Never another customer\'s, never an archived customer\'s. Take the intent, not a magic phrase. The drawer uses the same move.',
@@ -362,6 +368,8 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
+      linkToLuna: { type: 'boolean', description: 'When asked to found a Faultline engagement inside the current Luna project, link the records after confirmation.' },
+      program: { type: 'string', enum: ['line-recovery'], description: 'For an underperforming line or requested recovery, use line-recovery with DMAIC. Recovery starts with Loss Engine.' },
       lineIds: { type: 'array', items: { type: 'string', maxLength: 80 }, minItems: 1, maxItems: 8, description: 'The lines it is on' },
     }, ['name', 'method', 'lineIds']),
   },
