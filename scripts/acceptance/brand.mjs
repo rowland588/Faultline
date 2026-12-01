@@ -22,7 +22,10 @@ await page.evaluate(async id => { const db = await import('/src/db.ts'); const w
 
 /* ---- 1 · said once ---- */
 await t.go('#/story', 3000);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 await page.locator('.sheet-row', { hasText: 'Your brand' }).click(); await page.waitForTimeout(600);
 const name = page.getByLabel('Your name', { exact: true }), biz = page.getByLabel('Your business', { exact: true });
 ok((await name.inputValue()) === 'Rowland Glew' && (await biz.inputValue()) === 'Streamline Synergy', '1 the sheet offers Rowland Glew · Streamline Synergy');
@@ -32,7 +35,10 @@ await page.locator('input[aria-label="Choose a logo"]').setInputFiles('public/to
 ok((await page.locator('.brand-logo').count()) === 1, '1 a logo chosen is shown');
 await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(1500);
 await page.reload(); await page.waitForTimeout(2500);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 ok(/Rowland Glew · Streamline Synergy/.test(await page.locator('.sheet-row', { hasText: 'Your brand' }).innerText()), '1 kept after a reload — the row says Rowland Glew · Streamline Synergy');
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 
@@ -52,7 +58,10 @@ ok(/For Northfield Foods/.test(pkg) && /Prepared by Rowland Glew, Streamline Syn
 
 /* ---- 4 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 }); await t.go('#/story', 2500);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 await page.locator('.sheet-row', { hasText: 'Your brand' }).click(); await page.waitForTimeout(600);
 ok((await page.getByLabel('Your name', { exact: true }).isVisible()) && (await t.wide()) <= 1, '4 the phone: the sheet fits, nothing off the side');
 

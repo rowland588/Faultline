@@ -18,7 +18,7 @@ await t.seed();
 const WHO = 'Ilapak UK';
 
 /* ---- 1 · asked once ---- */
-await t.go('#/', 3000);
+await t.go('#/room', 3000);
 const bell = page.locator('.nv-bell');
 ok((await bell.count()) === 1 && (await page.locator('.nv-bell-n').count()) === 0, '1 the bell in the top bar, no count before a name is said');
 await bell.click(); await page.waitForTimeout(1500);

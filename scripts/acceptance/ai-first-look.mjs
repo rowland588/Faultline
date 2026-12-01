@@ -18,6 +18,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
+import { basename } from 'node:path';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbl-'));
@@ -52,8 +54,8 @@ await page.locator('input[aria-label="Choose a factory document"]').setInputFile
 await page.waitForSelector('.ai-turn.is-colleague [data-ai-code]', { timeout: 60000 }).catch(() => undefined);
 await page.waitForTimeout(600);
 const turn = page.locator('.ai-turn.is-colleague').last();
-const said = t.norm(await turn.innerText());
-ok((await turn.locator('[data-ai-code]').count()) === 1 && /no AI used/.test(said), '1 Luna’s turn appears when the workbook is read, marked as done in the app');
+const said = t.norm(await savedWorkbookReading(page, basename(file)));
+ok((await turn.innerText()).includes('What would you like to do with it?'), '1 the file is acknowledged once and the next step is open');
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
 
 /* ---- 2 · what it says is the generator's own totals ---- */
@@ -77,22 +79,20 @@ has(`“Wrong line flag” marks ${exp.wrongRows.toLocaleString('en-GB')} rows o
 has(`None of the ${exp.logMinutes.toLocaleString('en-GB')} of “Minutes” on “Downtime log” has a reason: every row’s “Reason” is “Unclassified”.`, 'time lost with no reason at all said plainly');
 
 /* ---- 3 · the next questions; one tapped goes to Luna ---- */
-const chips = await turn.locator('.ai-sug').allInnerTexts();
-ok(chips.length >= 2 && chips[0] === 'Make this a pack' && chips[1] === 'Why did “Direct P&L £ (fav +)” move from September to October?', `3 the pack offered first (13 November), then the next questions in the columns’ own words: ${chips.join(' | ')}`);
-await turn.locator('.ai-sug').nth(1).click();
-ok((await page.locator('.ai-box').inputValue()) === chips[1], '3 a tap puts the question in the box, to send or change');
+ok(await turn.locator('.ai-sug').count() === 0, '3 the attachment receipt has no unsolicited follow-ups');
+await page.locator('.ai-box').fill('Why did “Direct P&L £ (fav +)” move from September to October?');
 await page.getByRole('button', { name: 'Send', exact: true }).click();
 await page.waitForFunction(() => document.querySelectorAll('.ai-turn.is-colleague').length >= 2 && !document.querySelector('.ai-thinking'), null, { timeout: 15000 }).catch(() => undefined);
 await page.waitForTimeout(500);
 ok(asks.length === 1, `3 the question goes to Luna (${asks.length} request)`);
-ok(JSON.stringify(asks[0] ?? {}).includes('I have led with'), '3 Luna is sent the first look with it');
+ok(asks[0]?.focus?.includes('“Direct P&L £ (fav +)” comes to £202,928 over 10,176 rows of “Hourly archive”'), '3 Luna receives the saved figure and its source behind the quiet receipt');
 
 /* ---- 3b · a trend asked for is drawn by the app itself, though Luna answered in words only (colleague/autoChart) ---- */
 trend = 1;
 await page.locator('.ai-box').fill('Show me the Lates trend month by month');
 await page.getByRole('button', { name: 'Send', exact: true }).click();
 await page.waitForFunction(() => [...document.querySelectorAll('.ai-turn.is-colleague')].some(e => (e.textContent ?? '').includes('Lates held up')), null, { timeout: 20000 }).catch(() => undefined);
-await page.waitForTimeout(800);
+await page.locator('.ai-turn.is-colleague').last().locator('svg').first().waitFor({ timeout: 10000 }).catch(() => undefined);
 const last = page.locator('.ai-turn.is-colleague').last();
 ok(trend === 3 && asks.length === 3, `3b the trend took two requests and no third for the chart (${asks.length - 1})`);
 ok((await last.locator('svg').count()) >= 1 && /line chart|Chart C/i.test(t.norm(await last.innerText()) + (await last.innerHTML())), '3b a chart is on Luna’s turn, drawn by the app');
