@@ -245,6 +245,11 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({}),
   },
   {
+    name: 'track_project_dashboard', kind: 'write',
+    description: 'Monitor a project live HTML dashboard’s workbook or tool KPIs. Saves its code-generated figures as baselines. Use project_kpi for latest readings.',
+    input_schema: obj({ artifactId: str('Live dashboard artifact ID', 80) }, ['artifactId']),
+  },
+  {
     name: 'track_project_oee', kind: 'write',
     description: 'Track OEE against a baseline shift from project_kpi. Future shifts on the same line refresh the comparison.',
     input_schema: obj({ baselineId: str('Saved baseline shift id from project_kpi', 80) }, ['baselineId']),
@@ -253,7 +258,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     name: 'start_luna_project',
     kind: 'local',
     description: 'Start a named Luna project for this conversation and its sources. Ask for its title if missing. For a method engagement, proceed to start_project with linkToLuna after establishing the lines and method.',
-    input_schema: obj({ name: str('Project title', 80) }, ['name']),
+    input_schema: obj({ name: str('Project title', 80), goal: str('The agreed improvement goal', 800) }, ['name']),
   },
   {
     name: 'move_into_workspace',

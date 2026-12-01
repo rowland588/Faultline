@@ -7,6 +7,7 @@ import { customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from
 import { shiftComparison } from '../colleague/projectShiftWatch';
 import { anyone, mayEdit } from './access';
 import { checkObject, ID } from './check';
+import { accessibleProject, readProjectDashboard, trackProjectDashboard } from '../colleague/projectDashboardWatch';
 import { conversation } from './draftStore';
 import type { CapCtx, Capability } from './types';
 
@@ -40,17 +41,29 @@ export const projectKpi: Capability = {
   validate: raw => checkObject(raw, {}), allowed: anyone,
   async run(ctx) {
     if (!ctx.conversationId) return { ok: true, says: 'Open the Luna project to see its tracked KPIs.', refs: [] };
+    const chat = await conversation(ctx);
+    if (!chat.ok) return chat;
+    const folder = await accessibleProject(folderIdOf(chat.s));
+    if (!folder) return { ok: false, why: 'Open a project in the current customer scope.' };
+    const facts = folder.facts as LunaFolderFacts;
+    const readings = await Promise.all((facts.dashboardWatches ?? []).map(async w => {
+      try { return await readProjectDashboard(ctx, folder.id, w); }
+      catch { return { title: w.title, error: 'Current source unavailable.' }; }
+    }));
+    if (!facts.faultlineProjectId && readings.length) {
+      return { ok: true, says: 'The linked dashboard readings are compared to their saved baselines.', data: { readings }, refs: [] };
+    }
     const p = await scopedProject(ctx);
     if (!p.ok) return p;
     const comparison = p.facts.shiftWatch && shiftComparison(p.studies, p.facts.shiftWatch);
     if (!comparison) {
       const runs = p.studies.filter(s => !s.deletedAt && s.workspaceId && s.facts.recoveryLoss)
         .map(s => ({ id: s.id, file: s.facts.recoveryLoss?.fileName, lineId: s.workspaceId }));
-      return { ok: true, says: runs.length ? 'Choose the shift to use as the OEE baseline.' : 'No saved recovery shift is available.', data: { runs }, refs: [] };
+      return { ok: true, says: runs.length ? 'Choose the shift to use as the OEE baseline.' : 'No saved recovery shift is available.', data: { runs, readings }, refs: [] };
     }
     const { baseline, latest } = comparison;
     return { ok: true, says: `Baseline OEE ${baseline.value.toFixed(2)}% (${baseline.source}). Latest saved shift ${latest.value.toFixed(2)}% (${latest.source}).`,
-      data: comparison, refs: [] };
+      data: { ...comparison, readings }, refs: [] };
   },
 };
 
@@ -90,5 +103,17 @@ export const composeProjectTools: Capability = {
     if (toolIds.some(id => !available.has(id) || !openable(howTool(id)))) return { ok: false, why: 'Choose available catalogue tools from the linked method.' };
     await patchStudy(p.folder.id, cur => ({ facts: { ...cur.facts, toolIds } }));
     return { ok: true, says: 'The tool set is saved in Project overview.', refs: [] };
+  },
+};
+
+export const watchDashboard: Capability = {
+  name: 'track_project_dashboard', title: 'Track dashboard KPIs in the project', kind: 'write',
+  validate: raw => checkObject(raw, { artifactId: ID('the live project dashboard', true) }),
+  allowed: async ctx => ctx.level === 'client' ? { ok: false, why: 'This project is read only.' } : { ok: true },
+  async preview() { return 'Keep the current figures as baselines and compare future readings from the linked sources?'; },
+  async run(ctx, input: { artifactId: string }) {
+    try { await trackProjectDashboard(ctx, input.artifactId); }
+    catch (error) { return { ok: false, why: error instanceof Error ? error.message : 'Could not start tracking.' }; }
+    return { ok: true, says: 'The dashboard baselines are saved in this project.', refs: [] };
   },
 };

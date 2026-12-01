@@ -338,6 +338,10 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               </details>}
             </section>
 
+            {listedChats.some(c => folderIdOf(c)) && <details className="ai-drawer-sec"><summary>Recent project chats</summary>
+              {listedChats.filter(c => currentProjects.some(p => p.id === folderIdOf(c))).slice(0, 5).map(c =>
+                <button key={c.id} className="ai-conv" type="button" onClick={() => onPick(c.id)}>{conversationTitle(factsOfConversation(c), c.name)}</button>)}
+            </details>}
             <section className="ai-drawer-sec" data-luna-schedules aria-label="Schedules"><details><summary className="ai-list-h">Schedules</summary><StandingJobsPanel home /></details></section>
           </>
         )}

@@ -1,5 +1,6 @@
 import { shiftComparison, type ShiftWatch } from './projectShiftWatch';
 import './lunaProject.css';
+import { LunaDashboardKpis } from './LunaDashboardKpis';
 import { howTool, openable } from '../project/method/methodTools';
 import { methodToolHref } from '../lib/methodPlacement';
 import { filesInHand } from './filesInHand';
@@ -92,6 +93,7 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
     load(); const off = onDataChange(load);
     return () => { generation++; off(); };
   }, [folder.id]);
+  const [goal, setGoal] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -124,6 +126,13 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
     return <p>This project belongs to {customerOfFolder(folder)}. Open it from Projects to switch customer.</p>;
   }
   return <section className="ai-drawer-sec">
+    {facts.dashboardWatches?.map(w => <LunaDashboardKpis key={w.artifactId} projectId={folder.id} watch={w} />)}
+    {goal === null ? <section><p>{facts.goal}</p><button type="button" className="linkish" onClick={() => setGoal(facts.goal ?? '')}>{facts.goal ? 'Edit goal' : 'Set project goal'}</button></section>
+      : <form onSubmit={e => {
+        e.preventDefault();
+        void patchStudy(folder.id, cur => ({ facts: { ...cur.facts, goal: goal.trim() } })).then(() => setGoal(null)).catch(() => setError('Could not save the goal.'));
+      }}><label>Project goal<textarea value={goal} maxLength={800} onChange={e => setGoal(e.target.value)} /></label>
+        <button type="submit">Save goal</button><button type="button" onClick={() => setGoal(null)}>Cancel</button></form>}
     {id && available.some(p => p.id === id) && <ProjectFindings id={id} folder={folder} />}
     <details><summary>{id ? 'Project link' : 'Link Faultline project'}</summary>
       <label>Faultline project <select value={id ?? ''} onChange={e => void bind(e.target.value)}>
@@ -139,7 +148,7 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
         <textarea maxLength={3000} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button type="submit" disabled={saving || !note.trim()}>Save observation</button></form>
     </details>
-    <details><summary>Manage project</summary>
+    <details open={window.location.hash.includes('projectView=manage') || undefined}><summary>Manage project</summary>
       {confirmArchive ? <section aria-label="Confirm project change"><p>{facts.projectArchivedAt ? 'Restore' : 'Archive'} {folder.name} in Luna?</p>
         <button type="button" onClick={() => void archive()}>Confirm</button>
         <button type="button" onClick={() => setConfirmArchive(false)}>Cancel</button></section>

@@ -1,4 +1,5 @@
 /* MOVE INTO A WORKSPACE — local: this chat and its files, this customer's workspace only (27 November). */
+import { patchStudy } from '../db';
 import { checkObject, ID } from './check';
 import { anyone } from './access';
 import type { CapResult, Capability } from './types';
@@ -31,11 +32,13 @@ export const moveIntoWorkspace: Capability = {
 
 export const startLunaProject: Capability = {
   name: 'start_luna_project', title: 'Start a Luna project', kind: 'local',
-  validate: raw => checkObject(raw, { name: { kind: 'string', label: 'project title', required: true, max: 80 } }),
+  validate: raw => checkObject(raw, { name: { kind: 'string', label: 'project title', required: true, max: 80 }, goal: { kind: 'string', label: 'project goal', max: 800 } }),
   allowed: anyone,
-  async run(ctx, input: { name: string }): Promise<CapResult> {
+  async run(ctx, input: { name: string; goal?: string }): Promise<CapResult> {
     const result = await applyMoveIntoWorkspace({ name: input.name, now: ctx.now, conversationId: ctx.conversationId, ownerId: ctx.userId });
     if (!result.ok) return result;
-    return { ok: true, says: result.says, data: { folderId: result.folderId }, refs: [] };
+    if (result.created && result.folderId && input.goal) await patchStudy(result.folderId, cur => ({ facts: { ...cur.facts, goal: input.goal } }));
+    const href = result.folderId ? '/ai?folder=' + encodeURIComponent(result.folderId) + '&projectView=overview' : undefined;
+    return { ok: true, says: result.says, data: { folderId: result.folderId }, refs: href ? [{ kind: 'page', id: href, href, label: 'Project overview' }] : [] };
   },
 };

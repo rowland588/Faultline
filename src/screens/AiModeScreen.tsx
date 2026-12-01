@@ -180,7 +180,9 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
   const [open, setOpen] = useState<{ key: string; id?: string }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
   const folderQ = route.query.get('folder') ?? '';
-  const [overviewId, setOverviewId] = useState<string>();
+  const projectView = route.query.get('projectView');
+  const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
+  useEffect(() => { if (projectView && folderQ) setOverviewId(folderQ); }, [projectView, folderQ]);
   const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
   const [listSheet, setListSheet] = useState(false);
   /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it

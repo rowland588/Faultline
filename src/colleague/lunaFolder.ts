@@ -13,7 +13,7 @@ import type { ToolStudy } from '../lib/study';
 import type { Source } from '../lib/data/sources';
 import { currentThread, factsOfConversation, isConversation, type ColleagueFacts } from './conversation';
 
-export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; lunaProject?: true; faultlineProjectId?: string; toolIds?: string[]; projectArchivedAt?: number; visitNotes?: { id: string; at: number; text: string }[]; shiftWatch?: import('./projectShiftWatch').ShiftWatch; named?: string; client?: string };
+export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; lunaProject?: true; faultlineProjectId?: string; dashboardWatches?: import('./projectDashboardWatch').DashboardWatch[]; goal?: string; toolIds?: string[]; projectArchivedAt?: number; visitNotes?: { id: string; at: number; text: string }[]; shiftWatch?: import('./projectShiftWatch').ShiftWatch; named?: string; client?: string };
 export type ChatScope = { conversationId: string; folderId?: string };
 
 /** A talk study that is a Luna work folder — never a Faultline project, never a conversation. */
