@@ -51,7 +51,7 @@ import { LunaChanged } from '../colleague/LunaChanged';
 import { CaseBar } from '../colleague/CaseFile';
 import { deskWide, lunaPanel, setLunaPanel, useLunaPanel } from '../colleague/lunaPanel';
 import { useAiMode } from '../colleague/aiMode';
-import { isEnvRoute, openEverything } from '../colleague/environment';
+import { isEnvRoute } from '../colleague/environment';
 /* Luna's home says when the cloud refused work or a file is too big, as the Story and the Lines page do — it is the first page now, and
    trouble with the backup must never be silent (found by the two-device sync, 12 November). Nothing is drawn when all is well. */
 import { CloudPanel } from '../cloud/CloudPanel';
@@ -176,7 +176,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   const panel = useLunaPanel();
   const aiOn = useAiMode();
   /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): at the front of Faultline, with AI Mode on, Luna is the page — no menu, no tabs, a thin
-     bar (☰ chats drawer, Settings, you); Factory tools in the drawer foot; Everything is in Settings, not the first screen */
+     bar (☰ chats drawer, Settings, you); Factory tools can be opened from a project or record search */
   const env = isEnvRoute(route, aiOn);
   // The briefing shares Luna’s navigation but its main area contains the briefing, so replies need a panel.
   const lunaHere = aiOn && panel !== 'closed' && (!env || route.name === 'today');
@@ -529,9 +529,6 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
       {more && (
         <Sheet open onClose={() => setMore(false)} title="Menu">
           <div className="nv-sheet">
-            {/* EVERYTHING on a phone lives here (20 November — one header on Luna's page): its button left her top bar, which now holds
-                her one menu; this More wears the same icon, so the screen shows that icon once */}
-            <SheetRow icon="grip" label="Everything" hint="every page, line, project and record" onClick={() => { setMore(false); openEverything(); }} />
             <SheetRow label="Search lines, machines and records" onClick={() => { setMore(false); openSearch(); }} />
             <RailList groups={menu} go={go} />
           </div>

@@ -9,8 +9,8 @@ import type { Used } from './conversation';
 
 export type PresentForm = 'graphs' | 'table' | 'report';
 
-export const PRESENT_ASK = "No problem — I'll get on it now. How would you like it? Graphs, or another way?";
-export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report'] as const;
+export const PRESENT_ASK = "Would you like the graphs, a written report or the whole presentation pack?";
+export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report', 'All formats'] as const;
 
 const command = (s: string) => s.trim()
   .replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '')
@@ -35,12 +35,41 @@ export function presentForm(said: string): PresentForm | undefined {
 export function dataAsk(said: string): boolean {
   const s = command(said);
   if (!s) return false;
-  return /\b(?:top\s+\w+|losses?|last\s+week|this\s+week|week\s+before|compared(?:\s+to|\s+with)?|versus|vs\.?|what\s+happened)\b/i.test(s);
+  return /\b(?:top\s+\w+|loss(?:es)?|last\s+week|this\s+week|week\s+before|compared(?:\s+to|\s+with)?|versus|vs\.?|what\s+happened)\b/i.test(s);
+}
+
+/** Discover first when the user has not already named a measure. */
+export function asksWhichLoss(said: string) {
+  const question = command(said);
+  return !presentForm(question) && /\bloss(?:es)?\b/i.test(question)
+    && /\b(?:what|which|show|find|rank|see|top|main|biggest|largest)\b/i.test(question)
+    && !/\b(?:downtime|dt|time|output|oee|availability|performance|quality|scrap|waste|costs?|minutes?|investigate|why)\b/i.test(question);
+}
+
+export function recordedLossChoices(steps: readonly Used[], results: readonly DataResult[]) {
+  const ids = new Set(steps.filter(s => s.status === 'done' && s.name === 'query_data')
+    .flatMap(s => s.refs.filter(r => r.kind === 'result').map(r => r.id)));
+  const measured = results.filter(r => ids.has(r.id) && r.result.rowsMatched > 0 &&
+    r.result.groups.some(g => g.values.some(v => typeof v === 'number' && v !== 0)));
+  return measured.flatMap(r => {
+    const groups = r.result.groups.filter(g => g.values.some(v => typeof v === 'number' && v !== 0));
+    const labels = measured.length === 1 && r.result.groupBy.length === 1
+      ? [...new Set(groups.map(g => g.key.join(' ').trim()).filter(Boolean))].slice(0, 3) : [];
+    return (labels.length ? labels : [r.title]).map(label => ({
+      label: measured.length > 1 ? r.title + ' · ' + r.source.name : label,
+      prompt: 'Investigate the loss in ' + r.title + (labels.length ? ' for ' + label : '') + ' using saved result ' + r.id + '.',
+    }));
+  });
+}
+
+export function presentWholePack(said: string): boolean {
+  const words = command(said).toLowerCase().replace(/,? please$/, '').trim();
+  return /^(?:present (?:all|everything|the (?:whole )?(?:pack|presentation))|show (?:me |us )?(?:the whole pack|(?:it all|all of it|everything) (?:as|in) (?:a |one )?(?:structured |board )?presentation))$/.test(words);
 }
 
 /** Form still open: start the work and ask how they would like it. Named form: do that, do not ask again. */
 export function presentOffer(said: string): boolean {
-  return dataAsk(said) && !presentForm(said);
+  return !asksWhichLoss(said) && dataAsk(said) && !presentForm(said);
 }
 
 const DREW = new Set(['make_chart', 'refine_chart', 'build_report']);
@@ -56,10 +85,10 @@ export function presentWorth(steps: readonly Used[], results: ReadonlyMap<string
 /** The organic lead, then her words — never a figure of its own. */
 export function presentLead(reply: string, offering: boolean): string {
   if (!offering) return reply;
-  if (/how would you like it|graphs, or another way/i.test(reply)) return reply;
+  if (reply.includes(PRESENT_ASK)) return reply;
   const body = reply.trim();
   if (!body || body === 'Done.') return PRESENT_ASK;
-  return `${PRESENT_ASK}\n\n${body}`;
+  return `${body}\n\n${PRESENT_ASK}`;
 }
 
 export function presentOffered(suggestions: readonly string[] | undefined): boolean {

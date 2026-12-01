@@ -19483,3 +19483,15 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 @media(min-width:1100px) { .lc:has(> .ai-work.is-open) { padding-right:48%; }.lc > .ai-work.is-open { left:52%; } }
 @keyframes luna-file-arrival { from { opacity:.5; transform:translateY(5px); background:var(--accent-soft); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:no-preference) { [data-html-artifact][data-arrived=true] { animation:luna-file-arrival .55s ease-out; } }
+
+/* The signed-out front door uses the same globe as Luna's conversation stage. */
+.door .door-hero { display: grid; justify-items: center; align-content: center; text-align: center; gap: 12px; }
+.door .door-globe { width: clamp(84px, 12vw, 168px); height: auto; aspect-ratio: 1; margin: 18px 0; }
+.door .door-name, .wordmark .wordmark-name { font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; letter-spacing: -.05em; }
+.door .door-lede { margin: 0; max-width: 30ch; }
+.door-maker { font-size: var(--t-detail); font-weight: 550; }
+
+.ai-pack-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:var(--space-2); margin-block:var(--space-3); }
+.ai-pack-cards .btn { min-height:44px; white-space:normal; }
+.ai-pack-cards .btn[aria-pressed="true"] { background:var(--accent-soft); color:var(--ink); border-color:var(--accent); }
+.ai-pack-preview { margin-block:var(--space-3); }

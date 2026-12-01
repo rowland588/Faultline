@@ -39,13 +39,13 @@ jobs:
       # Ubuntu's older Poppler joins words in these embedded-font PDFs; use the same
       # generation as the review workspace so text assertions inspect the actual words.
       - uses: mamba-org/setup-micromamba@v2
-        if: inputs.phase != 'core'
+        if: inputs.phase != 'core' && inputs.phase != 'sync'
         with:
           environment-name: pdf-tools
           create-args: poppler=25.07.0
           cache-environment: true
       - name: Use pinned PDF inspection tools
-        if: inputs.phase != 'core'
+        if: inputs.phase != 'core' && inputs.phase != 'sync'
         shell: bash -el {0}
         run: |
           pdf_bin=$(command -v pdftotext)

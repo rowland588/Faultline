@@ -762,7 +762,7 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
 }
 
 /* ── build_report ── */
-interface ReportIn { reportId?: string; title?: string; form?: 'report' | 'presentation'; op?: 'add' | 'replace' | 'remove' | 'move'; sectionId?: string; after?: string; section?: Partial<ReportSection>; sections?: Partial<ReportSection>[] }
+interface ReportIn { delivery?: 'pack'; reportId?: string; title?: string; form?: 'report' | 'presentation'; op?: 'add' | 'replace' | 'remove' | 'move'; sectionId?: string; after?: string; section?: Partial<ReportSection>; sections?: Partial<ReportSection>[] }
 /* A WHOLE REPORT IN ONE STEP (22 November 2026 — the audit of 21 November, limit 5: "one report section a call … a find-out-why-and-
    report job takes eight to ten rounds where four would do"). `sections` is the report's sections in order, each added exactly as
    `op: add` adds one — the same check of every figure against the results it rests on, the same marks — so a four-section report is
@@ -798,6 +798,7 @@ export const buildReport: Capability = {
     const c = checkObject(raw && typeof raw === 'object' ? rest : raw, {
       reportId: { kind: 'string', label: 'the report (none: a new one)', max: 40 }, title: { kind: 'string', label: 'its title', max: 140 },
       form: { kind: 'enum', label: 'report or presentation', values: ['report', 'presentation'] },
+      delivery: { kind: 'enum', label: 'all output formats together', values: ['pack'] },
       op: { kind: 'enum', label: 'what to do to a section', values: ['add', 'replace', 'remove', 'move'] },
       sectionId: { kind: 'string', label: 'the section', max: 40 }, after: { kind: 'string', label: 'after which section (start for first)', max: 40 },
       section: { kind: 'object', label: 'the section', fields: SECTION_FIELDS },
@@ -838,6 +839,16 @@ export const buildReport: Capability = {
       const t = applyReportOp(r, { op: 'add', section: { ...(section as ReportSection) } }, res, ch, () => `S${uid().slice(0, 5)}`, ctx.now);
       if (!t.ok) return { ok: false, why: `Section ${i + 1} (“${section.heading ?? ''}”): ${t.why} Nothing was added — give the sections again with that one put right.` };
       r = t.r; said.push(t.says);
+    }
+    if (input.delivery === 'pack' || r.delivery === 'pack') {
+      const chartResults = new Set(r.sections.flatMap(section => {
+        const chart = section.kind === 'chart' && section.chartId ? ch.get(section.chartId) : undefined;
+        return chart ? [chartNow(chart).resultId] : [];
+      }));
+      if (!chartResults.size) return { ok: false, why: 'The pack needs a chart from the saved analysis. Make the chart, then include it in the pack.' };
+      if (!r.sections.some(s => s.kind === 'finding' && s.evidence?.some(id => chartResults.has(id)))) return { ok: false, why: 'Include a written finding linked to the result shown on its chart, so the brief and presentation share the evidence.' };
+      if (r.sections.some(s => s.unbacked?.length)) return { ok: false, why: 'The pack contains an unsupported figure. Check its evidence and rebuild before presenting it.' };
+      r = { ...r, form: 'presentation', delivery: 'pack' };
     }
     const final = { ...r, ...(ctx.documentBasis ? {sourceNote:ctx.documentBasis} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
     await writeOutputs(c.s.id, x => ({ reports: [...x.reports.filter(y => y.id !== final.id), final] }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
+import { recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
 import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 import { graphAsked } from '../autoChart';
@@ -42,14 +42,22 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(fastChatKind("Hello, I'm Sarah")).toBe('hello');
   });
 
+  it('offers measured contributors only from successful queries on this turn', () => {
+    const r = result(3);
+    r.result.groups[1].values[0] = 0;
+    expect(recordedLossChoices([step('R1')], [r, { ...r, id: 'unrelated' }]).map(c => c.label)).toEqual(['k0', 'k2']);
+    expect(recordedLossChoices([], [r])).toEqual([]);
+    expect(recordedLossChoices([step('R1')], [result(0)])).toEqual([]);
+  });
+
   it('offers graphs when the form is open', () => {
     expect(dataAsk('show me top losses')).toBe(true);
     expect(dataAsk('what happened last week compared to the week before')).toBe(true);
     expect(presentForm('show me top losses')).toBeUndefined();
-    expect(presentOffer('show me top losses')).toBe(true);
+    expect(presentOffer('show me top losses')).toBe(false);
     expect(presentOffer('what happened last week compared to the week before')).toBe(true);
-    expect(PRESENT_CHIPS).toEqual(['Graphs', 'A table', 'A report']);
-    expect(presentLead('Jam led.', true)).toBe(`${PRESENT_ASK}\n\nJam led.`);
+    expect(PRESENT_CHIPS).toEqual(['Graphs', 'A table', 'A report', 'All formats']);
+    expect(presentLead('Jam led.', true)).toBe(`Jam led.\n\n${PRESENT_ASK}`);
     expect(presentLead('', true)).toBe(PRESENT_ASK);
     expect(presentWorth([step('R1')], new Map([['R1', result(2)]]))).toBe(true);
     expect(presentOffered([...PRESENT_CHIPS])).toBe(true);

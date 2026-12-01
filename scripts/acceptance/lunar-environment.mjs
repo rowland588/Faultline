@@ -71,11 +71,14 @@ ok(menuItems.length <= 4 && !menuItems.some(x => /Speak replies|Conversation —
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 /* ---- 2 · the two names */
 ok((await t.words('.ai-empty-g')) === 'Luna', '2 the page names Luna — orb, name, compose; the bar does not repeat her');
-ok(/Open factory/.test(await t.words('[data-env-lines]')), '2 Open factory is in the drawer foot, out of the way');
+ok(await page.locator('[data-env-lines]').count() === 0, 'no factory mode switch in the drawer');
 
 /* ---- 3 · Everything — from Settings, not the first screen */
 await page.locator('.nv-top [data-luna-menu] .part-menu-b').click(); await page.waitForTimeout(300);
-await page.locator('.part-menu-list [role=menuitem]', { hasText: /^Everything/ }).click(); await page.waitForTimeout(600);
+ok(await page.getByRole('menuitem', { name: /Everything|Turn AI Mode off/ }).count() === 0, 'Luna menu excludes legacy navigation');
+await page.keyboard.press('Escape');
+await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
+await page.locator('[data-everything]').waitFor();
 const places = await page.locator('[data-everything-place]').count();
 /* Testing left Everything on 18 November — it is each line's Programs (docs/WORKSPACES.md, "Testing belongs to its line"); Data connections
    joined it on 20 November (the business's own systems Luna reads — Rowland: "Where is the connector … for Luna"); Customers on 21
@@ -102,9 +105,7 @@ const DEST = [
 ];
 const openEverything = async () => {
   if (await page.locator('[data-everything]').count()) return;
-  const envMenu = page.locator('.nv-top [data-luna-menu] .part-menu-b');
-  if (await envMenu.count()) { await envMenu.click(); await page.waitForTimeout(300); await page.locator('.part-menu-list [role=menuitem]', { hasText: /^Everything/ }).click(); }
-  else await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
+  await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
   await page.locator('[data-everything]').waitFor({ timeout: 8000 });
 };
 const pageTitle = async () => (await page.locator('.nv-main h1, .nv-main .pace-title').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
@@ -235,7 +236,7 @@ const chatsCol = await page.evaluate(() => {
 });
 ok(chatsCol.col && chatsCol.left != null && chatsCol.left < 20 && chatsCol.right != null && chatsCol.right < chatsCol.vw * 0.95 && chatsCol.top != null && chatsCol.top < 90 && chatsCol.h > chatsCol.vh * 0.7,
   `8 ☰ opens a left drawer, not a bottom sheet (left ${chatsCol.left}, right ${chatsCol.right} of ${chatsCol.vw}, top ${chatsCol.top}, h ${chatsCol.h} of ${chatsCol.vh})`);
-ok(/Open factory/.test(await t.words('[data-env-drawer="left"] [data-env-lines]')), '8 Open factory is in the drawer foot');
+ok(await page.locator('[data-env-lines]').count() === 0, 'no factory mode switch in the drawer');
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 const phoneEmpty = await page.evaluate(() => {
   const strip = document.querySelector('.ai-strip');
@@ -250,7 +251,10 @@ ok(!phoneEmpty.stripVis, '8 empty phone: no Now on strip above the conversation'
 ok(phoneEmpty.footGap <= 120, `8 empty phone: compose docked to the viewport foot (${phoneEmpty.footGap}px gap)`);
 ok(!phoneEmpty.floorVis, '8 empty phone: no screen-kept-on / headset floor line');
 await page.locator('.nv-luna-b').click(); await page.waitForTimeout(400);
-await page.locator('.part-menu-list [role=menuitem]', { hasText: /^Everything/ }).click(); await page.waitForTimeout(600);
+ok(await page.getByRole('menuitem', { name: /Everything|Turn AI Mode off/ }).count() === 0, 'Luna menu excludes legacy navigation');
+await page.keyboard.press('Escape');
+await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
+await page.locator('[data-everything]').waitFor();
 ok((await page.locator('.evy').count()) === 1, '8 Everything opens from Settings on a phone (no factory bar)');
 const over = await page.$$eval('.evy *', els => els.filter(e => e.getBoundingClientRect().right > window.innerWidth + 1).length);
 ok(over === 0, `8 Everything fits the phone (${over} past the edge)`);
@@ -266,16 +270,11 @@ ok(errs.length === 0, `no page errors (${errs.slice(0, 2).join(' | ')})`);
   await page.locator('.nv-mark').click(); await page.waitForTimeout(2200);
   ok((await page.locator('.nv-top.is-env').count()) === 1 && (await page.locator('[data-env-back]').count()) === 1 && (await t.wide()) <= 1, 'the way out: on Luna’s page from a tool — Back, on a phone, nothing off the side');
   await page.locator('.nv-top [data-ai-chats]').click(); await page.waitForTimeout(400);
-  ok(/Open factory/.test(await t.words('[data-env-lines]')), 'the way out: ☰ opens Open factory in the drawer');
-  const tall = await page.locator('[data-env-lines]').first().evaluate(e => e.getBoundingClientRect().height);
-  ok(tall >= 43.5, `the way out: Faultline a thumb’s height (${tall})`);
+  ok(await page.locator('[data-env-lines]').count() === 0, 'drawer stays in Luna');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   await page.locator('[data-env-back]').click(); await page.waitForTimeout(1500);
   ok(/\/lines\/.*view=tools/.test(await page.evaluate(() => location.hash)), 'the way out: Back returns to the line’s Tools');
-  await page.locator('.nv-mark').click(); await page.waitForTimeout(1800);
-  await page.locator('.nv-top [data-ai-chats]').click(); await page.waitForTimeout(400);
-  await page.locator('[data-env-lines]').click(); await page.waitForTimeout(1500);
-  ok((await page.evaluate(() => location.hash)) === '#/room' && (await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.nv-bar:visible').count()) === 1, 'the way out: Faultline opens the board of lines, Manual Mode back');
+
 }
 
 /* ---- her box stays on the screen (13 November — Rowland's phone: "Back up at the top, I can't even see where I type"): a notice above

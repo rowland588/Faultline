@@ -34,7 +34,7 @@ const fileWhere = (s: InHand): string => {
   return !o ? 'Uploaded' : o.kind === 'link' ? 'From a link' : 'SharePoint or OneDrive';
 };
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onArtifact, onOpenFolder, onGone, exit = false }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -45,8 +45,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
   onGone: (id: string) => void;
-  /** Env only: Open factory at the foot, never in the thin bar. */
-  exit?: boolean;
 }) {
   const cs = useClientScope();
   const { profile } = useProfile();
@@ -349,7 +347,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       {notice && <p className="sub ai-drawer-notice" role="status">{notice}</p>}
       <div className="ai-drawer-foot">
         <button type="button" className="btn ai-new" data-ai-new onClick={() => onPick()}><Icon name="plus" size="1.05em" />New chat</button>
-        {exit && <a className="nv-env-exit ai-drawer-exit" href="#/room" data-env-lines aria-label="Open factory — Manual Mode"><span className="nv-env-factory-l">Open factory</span></a>}
       </div>
     </div>
   );

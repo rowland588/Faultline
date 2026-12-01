@@ -265,15 +265,15 @@ export function wash(hex: string, amount: number): [number, number, number] {
   return [m(r), m(g), m(b)];
 }
 
-/* ---------------------------- the Faultline mark ---------------------------- */
-
-/** The split F from the shared identity, drawn in vector at any print size. */
+/** A vector globe stays legible on printed customer reports. */
 export function drawMark(d: Doc, x: number, y: number, size: number): void {
-  const k = size / 32;
-  for (const p of identity.mark) {
-    d.setFillColor(identity.palette[p.fill as keyof typeof identity.palette]);
-    d.rect(x + p.x * k, y + p.y * k, p.w * k, p.h * k, 'F');
-  }
+  const cx = x + size / 2, cy = y + size / 2, r = size * .38;
+  d.setFillColor(identity.palette.markInk);
+  d.circle(cx, cy, r, 'F');
+  d.setDrawColor(identity.palette.highlight);
+  d.setLineWidth(size / 32);
+  d.ellipse(cx, cy, r * .48, r);
+  d.ellipse(cx, cy, r, r * .36);
 }
 
 /** The mark and the name, top right of every page, in the margin above the
