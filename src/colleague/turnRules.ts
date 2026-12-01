@@ -132,7 +132,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   const projectVisible = folder && !engagement?.projectArchivedAt && (!client || (!ac.archived.has(customerKey(client)) && (!ac.client || customerKey(client) === customerKey(ac.client))));
   const projectPicture = projectVisible ? [
     `Current Luna project: ${folderTitle(folder)}.`,
-    `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For a request to archive or delete, offer the real management control at /ai?folder=${encodeURIComponent(folder.id)}&projectView=manage. Never remove records from conversation.`,
+    `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For delete or archive use archive_luna_project on its own confirmation card. To bring the work back use restore_luna_project.`,
     engagement?.goal ? `Project goal: ${engagement.goal}` : '',
     engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'This project has no method yet.',
     ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),

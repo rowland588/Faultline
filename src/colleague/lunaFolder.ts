@@ -1,9 +1,6 @@
-/* A LUNA WORK FOLDER — started from Luna (24 November 2026).
- *
- * Product word on screen is **workspace** (`docs/LUNA-PRODUCT.md`). Rowland: keep Luna as simple as ChatGPT/Claude. In a chat, everything that was in that chat
- * is available in that chat (messages, uploads, graphs, papers she made, attachments). A folder owns its chats and its
- * document library. Chats in the folder can use that library. Nothing from another chat or folder leaks in. These are
- * Luna work folders, never Faultline 6M/PDCA/catalogue tools.
+/* A Luna project keeps its chats and document library together. Historical workspace records
+ * use the same storage format. When a project has an operational method, faultlineProjectId
+ * identifies its method record. Chats can read files from their own project library.
  *
  * Stored as a talk study marked `facts.lunaFolder` (no new table — conversations are already talk studies marked
  * `facts.colleague`). A conversation in a folder keeps `facts.folderId`. A file in a chat keeps `facts.source.conversationId`;
@@ -16,7 +13,7 @@ import { currentThread, factsOfConversation, isConversation, type ColleagueFacts
 export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; lunaProject?: true; faultlineProjectId?: string; dashboardWatches?: import('./projectDashboardWatch').DashboardWatch[]; goal?: string; toolIds?: string[]; projectArchivedAt?: number; visitNotes?: { id: string; at: number; text: string }[]; shiftWatch?: import('./projectShiftWatch').ShiftWatch; named?: string; client?: string };
 export type ChatScope = { conversationId: string; folderId?: string };
 
-/** A talk study that is a Luna work folder — never a Faultline project, never a conversation. */
+/** The project container, distinguished from the conversations stored inside it. */
 export const isLunaFolder = (s: Pick<ToolStudy, 'tool' | 'facts'>): boolean =>
   s.tool === 'talk' && (s.facts as { lunaFolder?: unknown }).lunaFolder === true;
 

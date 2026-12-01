@@ -4,6 +4,7 @@
 import { find, lineState, listProblems, overdueActions, projectState, storyState, toolRecords } from './reads';
 import { listCalculators, runCalculator, saveCalculation } from './calculators';
 import { openPage, parkFocus, recordObservation, remindMe, setFocus, startTimer } from './locals';
+import { archiveLunaProject, restoreLunaProject } from './lunaProjectLifecycle';
 import { composeProjectTools, projectKpi, watchDashboard, watchProjectOee } from './projectWatch';
 import { moveIntoWorkspace, startLunaProject } from './lunaWorkspace';
 import { recall, rememberPreference } from './memory';
@@ -42,7 +43,7 @@ import { readOutOfHand } from './hand';
 export const CAPABILITIES: readonly Capability[] = [
   find, lineState, listProblems, overdueActions, projectState, storyState, listCalculators, runCalculator, toolRecords, toolCatalogue, draftState,
   recall,
-  setFocus, parkFocus, recordObservation, startTimer, remindMe, composeProjectTools, projectKpi, watchDashboard, watchProjectOee, moveIntoWorkspace, startLunaProject, openPage, startDraft, resumeDocument, fillDraftCap, adaptDraftCap, createSheet,
+  setFocus, parkFocus, recordObservation, startTimer, remindMe, archiveLunaProject, restoreLunaProject, composeProjectTools, projectKpi, watchDashboard, watchProjectOee, moveIntoWorkspace, startLunaProject, openPage, startDraft, resumeDocument, fillDraftCap, adaptDraftCap, createSheet,
   raiseProblem, updateProblem, startProject, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,
   /* the factory knowledge (docs/FACTORY-KNOWLEDGE.md F2) */
   factoryMapCap, resolveCap,

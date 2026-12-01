@@ -234,6 +234,16 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'archive_luna_project', kind: 'write',
+    description: 'When the person says delete or archive a project, archive the whole project after confirmation. Reversible. Omit name for the current project.',
+    input_schema: obj({ name: str('Exact project name if another project was specified', 120) }),
+  },
+  {
+    name: 'restore_luna_project', kind: 'write',
+    description: 'Restore an archived project and all its work after confirmation.',
+    input_schema: obj({ name: str('Exact project name, or omit for current project', 120) }),
+  },
+  {
     name: 'compose_project_tools', kind: 'write',
     description: 'Save the agreed tool set to the linked Luna project. Use available catalogue IDs for its method.',
     input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
