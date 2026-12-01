@@ -1,3 +1,4 @@
+import { uid } from '../lib/ids';
 import { getProject, getWorkspace, getStudy, listStudies, patchStudy } from '../db';
 import { methodByKey, methodOfProject } from '../lib/methods';
 import { howTool, openable } from '../project/method/methodTools';
@@ -106,10 +107,44 @@ export const composeProjectTools: Capability = {
   },
 };
 
+async function editableChatProject(ctx: CapCtx) {
+  const chat = await conversation(ctx);
+  if (!chat.ok) return chat;
+  const folder = await accessibleProject(folderIdOf(chat.s));
+  if (!folder) return { ok: false as const, why: 'Open a chat in an active project.' };
+  const methodId = (folder.facts as LunaFolderFacts).faultlineProjectId;
+  if (!methodId && folder.ownerId && folder.ownerId !== ctx.userId && !ctx.isSuper) {
+    return { ok: false as const, why: 'This project belongs to another person.' };
+  }
+  const permission = await mayEdit(ctx, methodId);
+  return permission.ok ? { ok: true as const, folder } : permission;
+}
+
+export const saveProjectObservation: Capability = {
+  name: 'save_project_observation', title: 'Save a visit observation', kind: 'write',
+  validate: raw => checkObject(raw, { text: { kind: 'string', label: 'what was observed or reported', required: true, max: 3000 } }),
+  allowed: async ctx => { const p = await editableChatProject(ctx); return p.ok ? { ok: true } : p; },
+  async preview(ctx, input: { text: string }) {
+    const p = await editableChatProject(ctx);
+    return p.ok ? `Save this visit observation in “${p.folder.name}”? ${input.text}` : p.why;
+  },
+  async run(ctx, input: { text: string }) {
+    const p = await editableChatProject(ctx);
+    if (!p.ok) return p;
+    const note = { id: uid(), at: ctx.now, text: input.text };
+    await patchStudy(p.folder.id, cur => {
+      const facts = cur.facts as LunaFolderFacts;
+      if (facts.projectArchivedAt) throw new Error('This project was archived.');
+      return { facts: { ...facts, visitNotes: [...(facts.visitNotes ?? []), note] } };
+    });
+    return { ok: true, says: `Visit observation saved in “${p.folder.name}”.`, refs: [] };
+  },
+};
+
 export const watchDashboard: Capability = {
   name: 'track_project_dashboard', title: 'Track dashboard KPIs in the project', kind: 'write',
   validate: raw => checkObject(raw, { artifactId: ID('the live project dashboard', true) }),
-  allowed: async ctx => ctx.level === 'client' ? { ok: false, why: 'This project is read only.' } : { ok: true },
+  allowed: async ctx => { const p = await editableChatProject(ctx); return p.ok ? { ok: true } : p; },
   async preview() { return 'Keep the current figures as baselines and compare future readings from the linked sources?'; },
   async run(ctx, input: { artifactId: string }) {
     try { await trackProjectDashboard(ctx, input.artifactId); }

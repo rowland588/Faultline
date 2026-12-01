@@ -122,7 +122,7 @@ function pagesOf(pdf) {
 const textOf = pdf => execFileSync('pdftotext', ['-raw', pdf, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   .split('\f').map(page => {
     const lines = page.split('\n').filter(l => l.trim() && l.trim() !== '•');
-    if (['Faultline', 'LUNA'].includes(lines.at(-1)?.trim() ?? '')) lines.pop(); // the stamp's word (Luna since 11 November)
+    if (/^(?:Faultline|Luna)$/i.test(lines.at(-1)?.trim() ?? '')) lines.pop(); // the stamp's word (Luna since 11 November)
     if (/\b\d+ of \d+$/.test(lines.at(-1)?.trim() ?? '')) lines.pop();
     /* A numbered answer under Why is drawn before its number, so one broken
        over a page leaves its number at the page's end, after its first lines. */
@@ -634,9 +634,9 @@ for (const size of SIXM_SIZES) {
       /* what a loss count reads: the lines' stops and cost models, as the report reads them */
       const ctx = { observations: loaded.data.observations, workspaces: loaded.data.workspaces };
       const views = viewsOf(loaded, pid, lineId, Date.now());
-      const todos = (await listPaceTodos(pid)).filter(t => !lineId || !t.lineId || t.lineId === lineId);
       const lines = loaded.data.lines.filter(l => !lineId || l.id === lineId);
       const ws = new Set(lines.map(l => l.workspaceId).filter(Boolean));
+      const todos = (await listPaceTodos(pid)).filter(t => !lineId || (t.lineId ? t.lineId === lineId : ws.has(t.workspaceId)));
       const out = [];
       let from = '';
       const add = (...xs) => { for (const x of xs) { const v = typeof x === 'number' ? String(x) : x; if (v && san(v)) out.push([v, san(v), from]); } };
@@ -739,9 +739,10 @@ for (const size of SIXM_SIZES) {
       for (const t of J.journeyTiles(j, today)) add('journey: the tiles', t.k.toUpperCase(), t.v, t.of);
       for (const d of j.days) { add('journey: the days', d.label); for (const l of d.lines) add('journey: the days', l.text, l.detail); }
       add('journey: the closing line', J.journeyClosing(j, project.name, today).text);
-      return { week: [w.text, san(w.text), 'this week and next'], journey: out };
+      return { week: [w.text, san(w.text), 'this week and next'], journey: out, lines: (await db.loadPaceLines(pid)).length };
     }, { pid: job.projectId });
-    must.push(journeyMust.week);
+    const includeProjectWeek = !lineId || journeyMust.lines === 1;
+    if (includeProjectWeek) must.push(journeyMust.week);
     journeyMustOf = journeyMust.journey;
     const heads = await page.evaluate(async ({ pid, lineId }) => {
       const { loadProblems, viewsOf } = await import('/src/lib/useProblems.ts');
@@ -800,7 +801,7 @@ for (const size of SIXM_SIZES) {
     const sFile = `${OUT}/6m-${size}-${lineId ? 'line' : 'client'}-status.pdf`;
     try {
       await download(page, `#/pace-report?project=${job.projectId}${lineId ? `&line=${lineId}` : ''}`, sFile, [['Status — 1 page'], ['Download']]);
-      const rs = check(sFile, [...sMust, journeyMust.week]);
+      const rs = check(sFile, includeProjectWeek ? [...sMust, journeyMust.week] : sMust);
       if (rs.pages !== 1) rs.faults.push(`the status is ${rs.pages} pages — it is one page, always`);
       rows.push({ size: `6m-${size}`, report: sLabel, pages: rs.pages, faults: rs.faults, said: rs.said });
     } catch (e) {

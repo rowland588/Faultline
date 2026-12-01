@@ -156,4 +156,58 @@ const spoken = await page.evaluate(async () => {
 ok(spoken.preview.ok && spoken.preview.says.includes('restore it later') && !spoken.cancelled.ok && spoken.before.every(v => !v), 'Delete request previews reversible archive and cancellation leaves project active');
 ok(spoken.archived.ok && spoken.during.every(Boolean) && !spoken.denied.ok, 'Confirmed conversational archive covers chat and method, and a read-only member cannot restore');
 ok(spoken.restored.ok && spoken.after.every(v => !v), 'Confirmed conversational restore brings both back');
+const evidence = await page.evaluate(async ({ projectId, lineId }) => {
+  const db = await import('/src/db.ts');
+  const { runCall } = await import('/src/capabilities/registry.ts');
+  const ctx = { now: Date.now(), conversationId: 'recovery-browser-chat', level: 'owner' };
+  const id = crypto.randomUUID(), photo = crypto.randomUUID();
+  await db.addSnag({ id, workspaceId: lineId, projectId, problem: 'Infeed guide moves', status: 'open', raisedAt: ctx.now, updatedAt: ctx.now });
+  const canvas = document.createElement('canvas');
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+  await db.putBlob(photo, blob);
+  const call = { id: 'visit-photo', name: 'add_photo_to_problem', input: { problemId: id, photoKey: photo } };
+  const declined = await runCall(ctx, call, { confirmed: false });
+  const before = (await db.getSnag(id)).media?.length ?? 0;
+  const attempts = await Promise.all([runCall(ctx, call, { confirmed: true }), runCall(ctx, call, { confirmed: true })]);
+  const problem = await db.getSnag(id);
+  return !declined.ok && !before && attempts.filter(a => a.ok).length === 1 && problem.media.length === 1
+    && problem.media[0].blobKey === photo && attempts.some(a => a.ok && a.refs.some(r => r.href.includes(id)));
+}, { projectId: recovery, lineId: L });
+ok(evidence, 'photo evidence is confirmed on the named problem, linked back to it and survives a duplicate request once');
+const noteResult = await page.evaluate(async () => {
+  const { runCall } = await import('/src/capabilities/registry.ts');
+  const ctx = { now: Date.now(), conversationId: 'recovery-browser-chat', level: 'owner' };
+  const call = { id: 'visit-note', name: 'save_project_observation', input: { text: 'Operator reported a delay at the infeed' } };
+  const cancelled = await runCall(ctx, call, { confirmed: false });
+  const refused = await runCall({ ...ctx, level: 'client' }, call, { confirmed: true });
+  const saved = await runCall(ctx, call, { confirmed: true });
+  return !cancelled.ok && !refused.ok && saved.ok;
+});
+ok(noteResult, 'project observation requires confirmation and edit access');
+await page.getByText(/Operator reported a delay at the infeed/).waitFor();
+await page.evaluate(() => localStorage.setItem('faultline.access.force', 'client'));
+await page.reload();
+await page.getByRole('button', { name: 'Project overview' }).click();
+await page.getByText('Visit observations', { exact: true }).click();
+await page.getByText(/Operator reported a delay at the infeed/).waitFor();
+const overviewPdf = await t.pdfText(() => page.getByRole('button', { name: 'Download overview' }).click(), 'project-overview');
+ok(['Recovery visit', '62.79%', 'recovery-shift.csv', 'Operator reported a delay at the infeed'].every(word => overviewPdf.includes(word)), 'project overview PDF reconciles shift readings and labels site observations');
+ok(await page.getByText('Manage project', { exact: true }).count() === 0
+  && await page.getByRole('button', { name: 'Save observation' }).count() === 0
+  && await page.getByText('Choose project tools', { exact: true }).count() === 0,
+  'read-only project overview shows the evidence without editing or archive controls');
+await page.evaluate(() => localStorage.setItem('faultline.access.force', 'owner'));
+await page.reload();
+await page.getByRole('button', { name: 'Project overview' }).click();
+await page.getByText('Choose project tools', { exact: true }).click();
+await page.locator('.luna-project-tools input[type=checkbox]').first().check();
+const cards = page.getByLabel('Selected tools');
+await cards.locator('.luna-tool-card').first().click();
+if (await cards.locator('details[open]').count()) {
+  await cards.locator('details[open] button').last().click();
+}
+await page.waitForURL(url => !url.hash.startsWith('#/ai'));
+const launched = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+ok(launched.get('project') === recovery && launched.get('method') === 'dmaic' && !!launched.get('phase'),
+  'a selected tool opens its real page with this project and the chosen DMAIC phase');
 await t.finish('Loss Engine import and recovery report');

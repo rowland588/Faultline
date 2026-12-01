@@ -198,7 +198,12 @@ export const addPhotoToProblem: Capability = {
     if (!blob) return { ok: false, why: 'That photo is not on this device any more — take it again.' };
     /* the same blob key, nothing copied — as a problem's pictures travel (snag/quick sendSnags) */
     const ref = { id: uid(), kind: 'photo' as const, blobKey: input.photoKey, mime: blob.type || 'image/jpeg', capturedAt: ctx.now };
-    await patchSnag(s.id, cur => ({ media: [...(cur.media ?? []), ref], updatedAt: Date.now() }));
+    const saved = await patchSnag(s.id, cur => {
+      if (cur.deletedAt || cur.media?.some(m => m.blobKey === input.photoKey)) return {};
+      return { media: [...(cur.media ?? []), ref] };
+    });
+    if (!saved || saved.deletedAt) return notFound('problem');
+    if (!saved.media?.some(m => m.id === ref.id)) return { ok: false, why: 'That photo is already on the problem.' };
     return { ok: true, says: `The photo is on “${s.problem}”.`, refs: [problemRef(s)] };
   },
 };

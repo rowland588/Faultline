@@ -313,7 +313,13 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       <aside className="ai-list" aria-label="Chats">{listSheet ? null : list}</aside>
       {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
         <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
-        <LunaProjectOverview key={overview.id} folder={overview} /></main>}
+        <LunaProjectOverview key={overview.id} folder={overview} openTool={href => {
+          const chat = all?.find(s => s.id === open.id && folderIdOf(s) === overview.id)
+            ?? all?.find(s => folderIdOf(s) === overview.id && !(s.facts as { archivedChat?: boolean }).archivedChat);
+          setViewFolder(overview.id);
+          pick(chat?.id);
+          openAsWork(href);
+        }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
         <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));

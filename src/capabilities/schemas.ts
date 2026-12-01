@@ -234,6 +234,11 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'save_project_observation', kind: 'write',
+    description: 'When asked to save something seen or reported on a visit to the current project, offer to record the person’s words in Project overview. An observation is distinct from a measurement or a confirmed cause.',
+    input_schema: obj({ text: str('What was observed or reported', 3000) }, ['text']),
+  },
+  {
     name: 'archive_luna_project', kind: 'write',
     description: 'When the person says delete or archive a project, archive the whole project after confirmation. Reversible. Omit name for the current project.',
     input_schema: obj({ name: str('Exact project name if another project was specified', 120) }),
