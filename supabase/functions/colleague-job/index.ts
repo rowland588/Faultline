@@ -50,7 +50,7 @@ async function pushDone(id: string): Promise<void> {
   if (pushed > 0) await db.from("luna_server_jobs").update({ pushed_at: new Date().toISOString() }).eq("id", id);
 }
 
-Deno.serve(async (req: Request) => {
+async function handleJob(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
 
@@ -97,4 +97,11 @@ Deno.serve(async (req: Request) => {
   for (const id of done) await pushDone(id);
 
   return Response.json({ picked: rows?.length ?? 0, ran, done: done.length, now: Date.now() });
+}
+
+Deno.serve(async req => {
+  const response = await handleJob(req);
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
 });
