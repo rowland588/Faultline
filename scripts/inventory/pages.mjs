@@ -27,7 +27,7 @@ export const PAGES = (sd, cap) => [
     { what: 'Luna product shell — no factory menu or scope tabs', sel: '.nv.is-env', n: 1 },
     { what: 'Sunrise product look on the document', sel: 'html[data-luna-product="on"]', n: 1, desk: true },
     { what: '☰ in one click — ChatGPT hamburger', sel: '.nv-top [data-ai-chats]', n: 1 },
-    { what: 'the way out — Factory tools in the drawer foot (desk rail; on a phone, ☰ first)', sel: '[data-env-lines]', text: /^Factory tools$/, desk: true },
+    { what: 'the way out — Open factory workspace in the drawer foot (desk rail; on a phone, ☰ first)', sel: '[data-env-lines]', text: /^Open factory workspace$/, desk: true },
     { what: 'conversations sidebar (desk — ChatGPT left rail, 24 November)', sel: '.ai.is-list .ai-list', desk: true },
     { what: 'Projects — Luna engagements', sel: '[data-luna-projects]', text: /Projects/, desk: true },
     { what: 'New project — start a Luna data folder from Luna', sel: '[data-luna-new-project]', text: /New project/, desk: true },

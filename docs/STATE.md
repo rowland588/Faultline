@@ -7,6 +7,10 @@ PR #94 includes confirmed project visit notes from conversation, read-only and a
 
 ## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
 
+**1 December · intelligence and media development.** A general request for training on spotting capacity bottlenecks builds a visual lesson from the existing line-capacity model. Tailored briefs continue through the current Claude authoring path. Desktop and phone HTML rendering was checked with fictional data. Provider research, clip costs and the OEE video acceptance criteria are in [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md). Grok account integration is pending.
+
+## HANDOFF — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+
 **For ChatGPT or any new agent — read first:** **`docs/LUNA-JARVIS-HANDOFF.md`**. Jarvis product law is **locked in documents only**; **not shipped** on screen until Rowland says **go** per slice (J0, J1, …).
 
 | | Truth |

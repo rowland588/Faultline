@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Faultline — local-first PWA. The service worker precaches the app shell so it
+// Luna — local-first PWA. The service worker precaches the app shell so it
 // launches with no network (data already lives in IndexedDB); autoUpdate keeps
 // installed floor tablets current. The manifest makes it installable.
 /* Stamped into the bundle at build time and shown on Home. A deployed PWA can
@@ -49,8 +49,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['mark.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
       manifest: {
-        name: 'Luna',
-        short_name: 'Luna',
+        name: 'LUNA',
+        short_name: 'LUNA',
         description: 'The operational improvement system for production lines, by Opex Elevate: identify opportunities, diagnose problems, apply a method, organise the delivery and verify the result. Works offline on the floor.',
         start_url: '/',
         scope: '/',

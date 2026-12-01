@@ -19,7 +19,7 @@ export function LunaConversationScreen() {
         <h1 className="pace-title">AI Mode is off</h1>
         <p className="pace-lede">Conversation mode needs Luna. Turn AI Mode on to talk full screen.</p>
         <button type="button" className="btn btn-primary" onClick={() => setAiMode(true)}><Icon name="spark" size="1.05em" />Turn AI Mode on</button>
-        <button type="button" className="btn" onClick={() => nav('/')}>Factory tools</button>
+        <button type="button" className="btn" onClick={() => nav('/')}>Open Luna</button>
       </div>
     );
   }
