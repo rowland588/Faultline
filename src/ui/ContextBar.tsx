@@ -84,6 +84,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       {back && <button type="button" className="nv-back" onClick={() => goBack('/room')} aria-label="Back — to the page you were on" title="Back to the page you were on" data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
+      <JumpTo showButton={false} />
       <AccountMenu />
       {open && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
     </header>

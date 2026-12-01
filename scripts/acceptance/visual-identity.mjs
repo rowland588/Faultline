@@ -66,6 +66,7 @@ for(const width of [360,820,1440]) {
   await p.screenshot({path:`${out}/luna-${width}.png`,fullPage:true});
   const calc=await p.evaluate(async()=> (await import('/src/tools/calc/registry.ts')).CALCS[0].key);
   await t.go(`#/calc/${calc}`);
+  await p.getByRole('button',{name:'New calculation',exact:true}).first().waitFor();
   ok(await p.getByRole('button',{name:'New calculation',exact:true}).count()===1,`an empty calculator has one create action at ${width}px`);
   await t.go(`#/talk/${sd.talkId}?doc=seedt-8`);await p.getByRole('button',{name:'Download PDF',exact:true}).waitFor();
   await p.screenshot({path:`${out}/report-${width}.png`,fullPage:true});
