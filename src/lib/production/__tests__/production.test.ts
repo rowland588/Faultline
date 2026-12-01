@@ -89,10 +89,16 @@ describe('through the capability, on a fake IndexedDB', () => {
     const lines = await import('../../lines');
     const reg = await import('../../../capabilities/registry');
     const w = await lines.addLineToFactory('Line 2');
-    await db.updateWorkspace({ ...w, crew: 4, labourRatePerHour: 15, marginPerPack: 0.35 });
+    await db.updateWorkspace({ ...w, clientName: 'North', siteName: 'Hull', crew: 4, labourRatePerHour: 15, marginPerPack: 0.35 });
     await prod.putConnection({ ...conn, workspaceId: w.id });
     const sent = [{ id: 'D-1', day: '2026-11-10', shift: 'Days', target: 45000, output: 38000, rejects: 400, downtime_minutes: 50, downtime_reason: 'Film break' }];
     const first = await prod.upsertProduction(mapRows(sent, { id: 'c1', workspaceId: w.id }, NOW).records);
+    const other = await lines.addLineToFactory('Neighbour');
+    await db.updateWorkspace({ ...other, clientName: 'South', siteName: 'Hull' });
+    await prod.upsertProduction(mapRows(sent, { id: 'other', workspaceId: other.id }, NOW).records);
+    const scoped = await reg.runCall({ now: NOW }, { id: 'site', name: 'production_gap', input: { site: 'Hull', customer: 'North' } }, { confirmed: false });
+    expect(scoped.ok && scoped.data).toMatchObject({ site: 'Hull', scopedLines: [w.id] });
+    expect(scoped.ok && scoped.says).not.toContain('Neighbour');
     const again = await prod.upsertProduction(mapRows(sent, { id: 'c1', workspaceId: w.id }, NOW + 60_000).records);
     expect(first).toEqual({ added: 1, replaced: 0 });
     expect(again).toEqual({ added: 0, replaced: 1 });

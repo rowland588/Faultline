@@ -475,7 +475,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     name: 'production_gap',
     kind: 'read',
     description: 'Why a line or the business missed target — from the production data the business\'s OWN system (its MES or ERP) sent through a data connection: delivered against target by line, day and shift, the shortfalls largest first, the downtime by the system\'s own reasons, and the gap in units and in money through the app\'s cost model (the units short at the line\'s contribution a pack; the downtime\'s idle labour, kept apart) — every figure worked by the app\'s code, each missing input named. Say the figures are system data (how known: system) from the named connection, never measured and never what a person said; never mix them with reported or estimated figures. "Yesterday" is passed as its date (from = to). With no day it reads the latest day the system sent. Finer questions: query_data on source production:<line id> or production:all.',
-    input_schema: obj({ lineId: str('The line; none = every line', 80), from: str('First day, YYYY-MM-DD', 10), to: str('Last day, YYYY-MM-DD', 10) }),
+    input_schema: obj({ lineId: str('The line; none = every line', 80), site: str('Named site for a site-level question. Never substitute all sites.', 120), customer: str('Customer owning this site', 120), from: str('First day, YYYY-MM-DD', 10), to: str('Last day, YYYY-MM-DD', 10) }),
   },
   {
     name: 'map_dataset',
@@ -771,6 +771,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
     input_schema: obj({
       reportId: str('The report (none: a new one)', 40), title: str('Its title', 140), form: { type: 'string', enum: ['report', 'presentation'] },
+      delivery: { type: 'string', enum: ['pack'], description: 'Use when the person asks for all formats together. Include a chart from the saved result and a finding linked to the same result.' },
       op: { type: 'string', enum: ['add', 'replace', 'remove', 'move'] }, sectionId: str('The section', 40), after: str('After which section — its id, or start', 40),
       section: REPORT_SECTION,
       sections: { type: 'array', maxItems: 8, items: { type: 'object' }, description: 'All its sections together, in order — each as section is' },

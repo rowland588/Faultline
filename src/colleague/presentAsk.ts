@@ -9,8 +9,8 @@ import type { Used } from './conversation';
 
 export type PresentForm = 'graphs' | 'table' | 'report';
 
-export const PRESENT_ASK = "No problem — I'll get on it now. How would you like it? Graphs, or another way?";
-export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report'] as const;
+export const PRESENT_ASK = "Would you like the graphs, a written report or the whole presentation pack?";
+export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report', 'All formats'] as const;
 
 const command = (s: string) => s.trim()
   .replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '')
@@ -38,9 +38,22 @@ export function dataAsk(said: string): boolean {
   return /\b(?:top\s+\w+|losses?|last\s+week|this\s+week|week\s+before|compared(?:\s+to|\s+with)?|versus|vs\.?|what\s+happened)\b/i.test(s);
 }
 
+export const LOSS_MEASURES = ['Lost time', 'Downtime', 'Lost output', 'OEE loss', 'Cost'] as const;
+export const LOSS_MEASURE_QUESTION = 'Which loss should I investigate — lost production time, recorded downtime (DT), lost output, OEE loss or cost? I can also compare them separately.';
+
+/** A direct, unqualified site-loss request. More specific investigations go to the model with their context. */
+export function asksWhichLoss(said: string) {
+  return /^(?:(?:please|luna)[, ]+)*(?:(?:what (?:are|were)(?: (?:my|our|the))?|show (?:me|us)(?: the)?|rank(?: the)?|find(?: the)?) )?(?:top|largest|biggest|main) losses(?: (?:at|in|for|across|on) (?:the |our |my |this )?(?:current )?(?:site|plant|factory|line))?(?: please)?$/i.test(command(said).replace(/[?,]+$/g, '').trim());
+}
+
+export function presentWholePack(said: string): boolean {
+  const words = command(said).toLowerCase().replace(/,? please$/, '').trim();
+  return /^(?:present (?:all|everything|the (?:whole )?(?:pack|presentation))|show (?:me |us )?(?:the whole pack|(?:it all|all of it|everything) (?:as|in) (?:a |one )?(?:structured |board )?presentation))$/.test(words);
+}
+
 /** Form still open: start the work and ask how they would like it. Named form: do that, do not ask again. */
 export function presentOffer(said: string): boolean {
-  return dataAsk(said) && !presentForm(said);
+  return !asksWhichLoss(said) && (dataAsk(said) || LOSS_MEASURES.some(m => m.toLowerCase() === command(said).toLowerCase())) && !presentForm(said);
 }
 
 const DREW = new Set(['make_chart', 'refine_chart', 'build_report']);
@@ -56,10 +69,10 @@ export function presentWorth(steps: readonly Used[], results: ReadonlyMap<string
 /** The organic lead, then her words — never a figure of its own. */
 export function presentLead(reply: string, offering: boolean): string {
   if (!offering) return reply;
-  if (/how would you like it|graphs, or another way/i.test(reply)) return reply;
+  if (reply.includes(PRESENT_ASK)) return reply;
   const body = reply.trim();
   if (!body || body === 'Done.') return PRESENT_ASK;
-  return `${PRESENT_ASK}\n\n${body}`;
+  return `${body}\n\n${PRESENT_ASK}`;
 }
 
 export function presentOffered(suggestions: readonly string[] | undefined): boolean {

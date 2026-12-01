@@ -32,7 +32,7 @@ const then = reply => () => ({ ok: true, reply });
 const L2 = await page.evaluate(async () => {
   const [{ addLineToFactory }, d] = await Promise.all([import('/src/lib/lines.ts'), import('/src/db.ts')]);
   const w = await addLineToFactory('Line 2');
-  await d.updateWorkspace({ ...w, clientName: 'Acme Foods' });
+  await d.updateWorkspace({ ...w, clientName: 'Acme Foods', siteName: 'Hull' });
   const rows = [
     [Date.UTC(2026, 10, 10, 8), 'Film', 20],
     [Date.UTC(2026, 10, 11, 8), 'Jam', 8],
@@ -66,31 +66,43 @@ ok(/good to (meet|see) you/i.test(hello) && /I'm Luna/i.test(hello), `1 hello �
 ok(!/\d/.test(hello.replace(/\d{1,2}:\d{2}/g, '').replace(/I'm Luna/g, '')), '1 hello — no figure');
 ok((await page.locator('.ai-turn.is-colleague .ai-sug').count()) === 0, '1 hello — no Faultline chips');
 
-plan = [
-  calls(['q', 'query_data', { source: `stops:${L2}`, title: 'Top losses', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }], order: { by: 0, desc: true }, limit: 5 }]),
-  then('Jam led the minutes.'),
-];
-await send('show me top losses');
+const beforeLoss = asks.length;
+await send('What are the top losses in the current site?');
 await answered(2);
-ok(asks.filter(a => a.turns?.at(-1)?.text === 'show me top losses').length >= 1, '2 top losses — went to the gateway');
+ok(asks.length === beforeLoss && /Which loss should I investigate/.test(await t.words('.ai-turn.is-colleague:last-of-type')), 'ambiguous site losses ask for the measure before any query');
+plan = [
+  calls(['detail', 'query_data', { source: `stops:${L2}`, title: 'Loss events by reason and day', groupBy: ['category', 'day'], measures: [{ op: 'sum', column: 'minutes' }] }]),
+  calls(['q', 'query_data', { source: `stops:${L2}`, title: 'Top losses', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }], order: { by: 0, desc: true }, limit: 5 }]),
+  then('Jam led the minutes at Hull. Of the 33 minutes recorded against jams, 25 fell on 17 November. The stop records show when the time was lost. They do not establish the mechanical cause.'),
+];
+await send('Downtime');
+await answered(3);
+ok(asks.filter(a => a.turns?.at(-1)?.text === 'Downtime').length >= 1, '2 top losses — went to the gateway');
 ok((await page.locator('[data-step="query_data"]').count()) >= 1, '2 top losses — she started work');
 const offer = await t.words('.ai-turn.is-colleague:last-of-type');
-ok(/No problem — I'll get on it now/i.test(offer) && /How would you like it/i.test(offer), `2 top losses — organic offer: "${offer.slice(0, 120)}"`);
+ok(/Jam led the minutes[\s\S]*Would you like/i.test(offer), `2 top losses — organic offer: "${offer.slice(0, 120)}"`);
 const chips = await page.locator('.ai-turn.is-colleague:last-of-type .ai-sug').allInnerTexts();
 ok(chips.includes('Graphs') && chips.includes('A table') && chips.includes('A report'), `2 top losses — graphs chips: ${chips.join(' | ')}`);
 ok((await page.locator('[data-chart]').count()) === 0, '2 top losses — no graph until they choose');
 const o1 = await page.evaluate(async () => {
   const d = await import('/src/db.ts');
   const s = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  return s?.facts?.results?.[0]?.result?.groups?.map(g => [g.key[0], g.values[0]]) ?? [];
+  return s?.facts?.results?.find(r => r.title === 'Top losses')?.result?.groups?.map(g => [g.key[0], g.values[0]]) ?? [];
 });
 ok(JSON.stringify(o1) === JSON.stringify([['Jam', 33], ['Film', 25], ['Label', 12]]), `2 top losses — app figures, never invented: ${JSON.stringify(o1)}`);
 
+ok(chips.includes('All formats'), 'the complete pack is offered after the evidence');
+const detail = await page.evaluate(async () => {
+  const { listAllStudies } = await import('/src/db.ts');
+  const saved = (await listAllStudies()).flatMap(s => s.facts?.results ?? []).find(r => r.title === 'Loss events by reason and day');
+  return saved?.result.groups.filter(g => g.key[0] === 'Jam').map(g => g.values[0]).sort((a,b) => a-b);
+});
+ok(JSON.stringify(detail) === '[8,25]', 'the drill-down ties the ranked 33 minutes back to the individual days');
 const beforeGraph = asks.length;
 await page.locator('.ai-sug', { hasText: 'Graphs' }).click();
 await page.waitForFunction(() => /graphs?/i.test((document.querySelector('.ai-box')?.value ?? '')), { timeout: 4000 }).catch(() => undefined);
 await page.getByRole('button', { name: 'Send', exact: true }).click();
-await answered(3);
+await answered(4);
 ok(asks.length === beforeGraph, '3 Graphs — drawn in the app, no gateway');
 ok((await page.locator('[data-chart]').count()) >= 1, '3 Graphs — a chart from the app’s result');
 const alt = await page.locator('[data-chart] img').last().getAttribute('alt') ?? '';
@@ -101,10 +113,43 @@ plan = [
   then('Last week was heavier.'),
 ];
 await send('what happened last week compared to the week before as a graph');
-await answered(4);
-ok((await page.locator('[data-step="query_data"]').count()) >= 2, '4 last week — she started work');
+await answered(5);
+const weeklyResult = await page.evaluate(async () => {
+  const { listAllStudies } = await import('/src/db.ts');
+  return (await listAllStudies()).some(s => s.facts?.colleague && s.facts?.results?.some(r => r.title === 'Minutes by week'));
+});
+ok(weeklyResult, '4 the new question saves a new weekly result');
 const weekReply = await t.words('.ai-turn.is-colleague:last-of-type');
 ok(!/How would you like it/i.test(weekReply), '4 last week — they named graphs, so she did not ask again');
 ok((await page.locator('[data-chart]').count()) >= 2, '4 last week — a graph from the app’s result');
 
-await t.finish('Client-office Luna: meeting hello, then top losses offers graphs, choosing graphs draws the app’s figures.');
+const stored = await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const chat = (await db.listAllStudies()).find(s => s.facts?.colleague && s.facts?.results?.some(r => r.title === 'Top losses'));
+  const result = chat.facts.results.find(r => r.title === 'Top losses');
+  return { id: chat.id, result: result.id, chart: chat.facts.charts.find(c => c.versions.at(-1).resultId === result.id).id };
+});
+plan = [calls(['pack', 'build_report', { title: 'Packing line downtime', form: 'presentation', delivery: 'pack', sections: [
+  { kind: 'finding', heading: 'Jams led the recorded downtime', text: 'Jams accounted for 33 minutes. Film accounted for 25 minutes.', evidence: [stored.result] },
+  { kind: 'chart', heading: 'Recorded downtime by cause', chartId: stored.chart },
+  { kind: 'recommendation', heading: 'Where to investigate', text: 'Observe the next bagger jam to establish its cause.', by: 'luna' },
+]}]), then('The pack is ready.')];
+await send('All of it please Luna, use the ranked downtime results');
+const pack = page.locator('[data-analysis-pack]').last();
+await pack.waitFor();
+for (const name of ['Charts', 'Written brief', 'Animated walkthrough', 'Board presentation']) {
+  await pack.getByRole('button', {name, exact:true}).click();
+  ok(await pack.getByRole('region', {name, exact:true}).isVisible(), name + ' opens its view');
+}
+await pack.getByRole('button', {name:'Present all'}).click();
+await page.locator('[data-luna-present]').waitFor();
+ok(true, 'Present all opens the structured pack');
+await t.go('#/ai?c=' + encodeURIComponent(stored.id));
+await page.reload();
+await page.locator('[data-analysis-pack]').first().waitFor();
+ok(true, 'the pack survives reopening the conversation');
+const beforePresent = asks.length;
+await send('Luna, show me it all in a structured presentation');
+await page.locator('[data-luna-present]').waitFor();
+ok(asks.length === beforePresent, 'the conversation reopens the existing presentation without rebuilding its figures');
+await t.finish('Site losses: choose the measure, investigate the evidence, then reopen the complete presentation pack.');

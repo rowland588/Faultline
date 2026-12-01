@@ -158,10 +158,10 @@ export function ReportCard({ documentView = false, report, version, latest, resu
   const [said, setSaid] = useState('');
   if (!latest) return <p className="sub ai-out-line" data-report-step={report.id}>{report.form === 'presentation' ? 'Presentation' : 'Report'} “{report.title}” — version {version} made here; the newest is further down.</p>;
   const printed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const make = async (as: 'pdf' | 'pptx' | 'html') => {
+  const make = async (as: 'pdf' | 'pptx' | 'html', output = report) => {
     setBusy(as); setSaid('');
     try {
-      const input = { report, results, charts, printed, ...(by ? { by } : {}) };
+      const input = { report: output, results, charts, printed, ...(by ? { by } : {}) };
       const blob = as === 'html' ? (await import('../lib/data/reportHtml')).reportHtml(input) : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
       await deliverBlob(blob, `${safe(report.title)}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
@@ -173,6 +173,7 @@ export function ReportCard({ documentView = false, report, version, latest, resu
       } else setSaid(as === 'pdf' ? 'The PDF is made — kept under Saved copies too.' : 'The slides are made.');
     } catch (e) { setSaid(e instanceof Error ? e.message : 'It could not be made.'); } finally { setBusy(''); }
   };
+  if (report.delivery === 'pack' && !documentView) return <AnalysisPack report={report} charts={charts} results={results} onPresent={onPresent} download={make} busy={busy} status={said} />;
   const hero = documentView && guideFigure(report);
   const opening = !documentView && textDocument(report) ? report.sections[0] : undefined;
   const later = opening ? report.sections.slice(1) : [];
@@ -230,6 +231,39 @@ export function ReportCard({ documentView = false, report, version, latest, resu
  * results, charts and reports as the cards above — never a second copy, nothing worked out here. */
 
 /** A result as its table: each group a row, each measure a column, its total, what could not be used. */
+function AnalysisPack({ report, charts, results, onPresent, download, busy, status }: {
+  report: ConvReport; charts: ReadonlyMap<string, Chart>; results: ReadonlyMap<string, DataResult>;
+  onPresent?: () => void; download: (as: 'pdf' | 'pptx' | 'html', output?: ConvReport) => Promise<void>; busy: string; status: string;
+}) {
+  const [view, setView] = useState<'Charts' | 'Written brief' | 'Animated walkthrough' | 'Board presentation'>();
+  const [scene, setScene] = useState(0);
+  const cards = ['Charts', 'Written brief', 'Animated walkthrough', 'Board presentation'] as const;
+  const count = report.sections.length;
+  const selected = Math.min(scene, count - 1);
+  const sections = report.sections.filter(s => view === 'Charts' ? s.kind === 'chart' : s.kind !== 'chart' && s.kind !== 'table');
+  const brief = { ...report, sections: report.sections.filter(s => s.kind !== 'chart' && s.kind !== 'table') };
+  const downloads = {
+    'Written brief': { format: 'pdf', label: 'Download PDF handout', output: brief },
+    'Animated walkthrough': { format: 'html', label: 'Download animated HTML', output: report },
+    'Board presentation': { format: 'pptx', label: 'Download PowerPoint', output: report },
+  } as const;
+  const file = view && view !== 'Charts' ? downloads[view] : undefined;
+  return <section className="ai-out ai-report" data-report={report.id} data-report-version={report.version} data-analysis-pack>
+    <h3>{report.title}</h3>
+    {report.sourceNote && <p className="sub">{report.sourceNote}</p>}
+    <div className="ai-pack-cards">{cards.map(card => <button type="button" key={card} className="btn" aria-pressed={view === card} onClick={() => { setView(view === card ? undefined : card); setScene(0); }}>{card}</button>)}</div>
+    {view && <section className="ai-pack-preview" aria-label={view}>
+      {view === 'Animated walkthrough' ? <>
+        <ReportPresentBody key={selected} report={report} results={results} charts={charts} sectionIndex={selected} animated />
+        <div className="ai-out-acts"><button className="btn" disabled={selected <= 0} onClick={() => setScene(selected - 1)}>Previous</button><span>{selected + 1} of {count}</span><button className="btn" disabled={selected >= count - 1} onClick={() => setScene(selected + 1)}>Next</button></div>
+      </> : <ReportPresentBody report={view === 'Board presentation' ? report : { ...report, sections }} results={results} charts={charts} />}
+      {file && <button className="btn btn-sm" disabled={!!busy} onClick={() => void download(file.format, file.output)}>{file.label}</button>}
+    </section>}
+    {onPresent && <button className="btn btn-primary" data-report-present onClick={onPresent}>Present all</button>}
+    {status && <p role="status">{status}</p>}
+  </section>;
+}
+
 export function ResultTable({ result }: { result: DataResult }) {
   const r = result.result;
   /* a derived figure is drawn as what it is — a share as a percentage, a rate with enough figures to read (lib/workbook/derive) */

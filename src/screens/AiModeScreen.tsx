@@ -127,7 +127,7 @@ import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../col
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow, clientScope } from '../lib/activeClient';
 import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
-import { PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
+import { presentWholePack, asksWhichLoss, LOSS_MEASURES, LOSS_MEASURE_QUESTION, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
@@ -1356,19 +1356,31 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string): Promise<boolean> => {
     if (waits.current.size) return false;
+    if (presentWholePack(text)) {
+      const conversation = await getStudy(cid);
+      const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
+      if (pack) {
+        await setSessionFocus(patchStudy, cid, { reportId: pack.id, version: pack.version });
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: 'Opening “' + pack.title + '”.', byCode: true });
+        nav('/ai/present?c=' + encodeURIComponent(cid) + '&reportId=' + encodeURIComponent(pack.id));
+        return true;
+      }
+    }
     const actFirst = conversationAct(text, todayISO());
     const docIntent = actFirst ? undefined : conversationalDoc(text);
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
     const room = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy).room;
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
-    if (hello) {
-      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: hello, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
-      if (hall) setHallGlass(hello);
+    const clarifyLoss = asksWhichLoss(text);
+    const immediate = clarifyLoss ? LOSS_MEASURE_QUESTION : hello;
+    if (immediate) {
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, ...(clarifyLoss ? { suggestions: [...LOSS_MEASURES] } : {}), byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
+      if (hall) setHallGlass(immediate);
       if (spokenNow && voiceOn.current) {
-        vMove({ type: 'reply-words' }); setSaying(hello);
-        speak(hello, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-      } else if (voiceRef.current.speakOn) speak(hello, reopen);
+        vMove({ type: 'reply-words' }); setSaying(immediate);
+        speak(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(immediate, reopen);
       return true;
     }
     if (docIntent) {
@@ -2399,7 +2411,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>
         {!!t.suggestions?.length && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {t.suggestions.slice(0, t.text === LOSS_MEASURE_QUESTION ? LOSS_MEASURES.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>
@@ -2493,7 +2505,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         )}
         {!t.answering && !!t.suggestions?.length && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {t.suggestions.slice(0, t.text === LOSS_MEASURE_QUESTION ? LOSS_MEASURES.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>

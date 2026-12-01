@@ -46,10 +46,10 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(dataAsk('show me top losses')).toBe(true);
     expect(dataAsk('what happened last week compared to the week before')).toBe(true);
     expect(presentForm('show me top losses')).toBeUndefined();
-    expect(presentOffer('show me top losses')).toBe(true);
+    expect(presentOffer('show me top losses')).toBe(false);
     expect(presentOffer('what happened last week compared to the week before')).toBe(true);
-    expect(PRESENT_CHIPS).toEqual(['Graphs', 'A table', 'A report']);
-    expect(presentLead('Jam led.', true)).toBe(`${PRESENT_ASK}\n\nJam led.`);
+    expect(PRESENT_CHIPS).toEqual(['Graphs', 'A table', 'A report', 'All formats']);
+    expect(presentLead('Jam led.', true)).toBe(`Jam led.\n\n${PRESENT_ASK}`);
     expect(presentLead('', true)).toBe(PRESENT_ASK);
     expect(presentWorth([step('R1')], new Map([['R1', result(2)]]))).toBe(true);
     expect(presentOffered([...PRESENT_CHIPS])).toBe(true);
