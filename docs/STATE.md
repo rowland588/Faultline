@@ -1,9 +1,9 @@
-# Faultline — current state, 30 November 2026
+# Luna — current state, 1 December 2026
 
 Jarvis authorised on 1 December. Luna is the product brand. Choosing a method uses the existing project identity and atomically saves the method with its lines. Previous method projects are surfaced in the same project list. Project records, drawer ordering and explicit optional customer are in development on luna/jarvis-projects. Every Line Recovery starts with Loss Engine (Rowland, 1 December). The branch embeds shift import in recovery, keeps the calculated shift with its project and line, and reads it into the DMAIC report. The Luna project owns its method, findings and customer report. Its default customer PDF includes saved Loss Engine shifts under Measure, with the source filename, time basis and separate monetary effects. The overview includes method tools by phase, visit observations, a reversible archive and same-line OEE tracking against a chosen shift. The fixture in scripts/acceptance/loss-engine-import.mjs exercises founding through the capability gateway, the confirmation boundary, manual import, report and dashboard. Project conversations can found a recovery, request a method tool set on a confirmation card and ask for OEE against the saved baseline. HTML and report navigation is project-scoped. Live workbook/dashboard KPIs can be tracked in project overview. The Excel fixture retains its baseline and reads the revised source. Voice can open project management. Rowland decided that “delete this project” archives the whole project and is reversible. Voice archive and restore have dedicated confirmation cards.
 
 
-The project-workflows follow-up adds confirmed project visit notes from conversation, read-only and archive controls in Project overview, and opening chosen tools with Luna available. Release status must be checked against production version.json.
+PR #94 includes confirmed project visit notes from conversation, read-only and archive controls in Project overview, and opening chosen tools with Luna available. Release status must be checked against production version.json.
 
 ## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
 
@@ -17,7 +17,7 @@ The project-workflows follow-up adds confirmed project visit notes from conversa
 | **Docs** | `docs/LUNA-JARVIS/*.md` — locked decisions, build plan, scenarios, audit log |
 | **Reference story** | Lower cost per pack: intake → tools → *Are we improving?* → client HTML |
 
-Rowland (30 Nov): client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
+Historical note from 30 November: client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
 
 ---
 

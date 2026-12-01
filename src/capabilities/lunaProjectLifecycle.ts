@@ -1,7 +1,8 @@
-import { archiveProject, getStudy, listAllStudies, patchStudy, restoreProject } from '../db';
+import { allProjects, archiveProject, getStudy, listAllStudies, patchStudy, restoreProject } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
-import { customerOfFolder, folderIdOf, folderTitle, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
+import { customerOfFolder, folderIdOf, folderTitle, isLunaFolder, newLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
+import { handScope } from './hand';
 import { levelOn, mayStartProjects } from './access';
 import { checkObject } from './check';
 import type { Capability, CapCtx } from './types';
@@ -10,7 +11,21 @@ async function target(ctx: CapCtx, name?: string) {
   const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
   const id = chat && folderIdOf(chat);
   const scope = await activeClientNow();
-  const rows = (await listAllStudies()).filter(s => {
+  const stored = (await listAllStudies()).filter(isLunaFolder);
+  // A method project created before the Luna drawer can be named before its first chat.
+  const candidates = [...stored];
+  if (name) {
+    const [methods, hand] = await Promise.all([allProjects(), handScope()]);
+    const represented = new Set(stored.map(s => (s.facts as LunaFolderFacts).faultlineProjectId ?? s.id));
+    for (const method of methods) {
+      if (represented.has(method.id) || method.name.toLowerCase() !== name.trim().toLowerCase() || !hand.project(method.id)) continue;
+      const clients = hand.projectClients(method.id);
+      if (scope.client && clients.some(c => customerKey(c) !== customerKey(scope.client))) continue;
+      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId, client: clients.length === 1 ? clients[0] : undefined });
+      candidates.push({ ...folder, facts: { ...folder.facts, faultlineProjectId: method.id, projectArchivedAt: method.archivedAt } as LunaFolderFacts });
+    }
+  }
+  const rows = candidates.filter(s => {
     if (!isLunaFolder(s) || s.deletedAt) return false;
     const client = customerKey(customerOfFolder(s));
     if (client && (scope.archived.has(client) || (scope.client && customerKey(scope.client) !== client))) return false;

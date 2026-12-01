@@ -131,10 +131,11 @@ export const saveProjectObservation: Capability = {
   async run(ctx, input: { text: string }) {
     const p = await editableChatProject(ctx);
     if (!p.ok) return p;
-    const note = { id: uid(), at: ctx.now, text: input.text };
+    const note = { id: ctx.callId && ctx.conversationId ? ctx.conversationId + ':' + ctx.callId : uid(), at: ctx.now, text: input.text };
     await patchStudy(p.folder.id, cur => {
       const facts = cur.facts as LunaFolderFacts;
       if (facts.projectArchivedAt) throw new Error('This project was archived.');
+      if (facts.visitNotes?.some(n => n.id === note.id)) return {};
       return { facts: { ...facts, visitNotes: [...(facts.visitNotes ?? []), note] } };
     });
     return { ok: true, says: `Visit observation saved in “${p.folder.name}”.`, refs: [] };

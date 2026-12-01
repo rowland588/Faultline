@@ -200,7 +200,7 @@ await page.evaluate(() => localStorage.setItem('faultline.access.force', 'owner'
 await page.reload();
 await page.getByRole('button', { name: 'Project overview' }).click();
 await page.getByText('Choose project tools', { exact: true }).click();
-await page.locator('.luna-project-tools input[type=checkbox]').first().check();
+await page.locator('.luna-project-tools input[type=checkbox]').first().click();
 const cards = page.getByLabel('Selected tools');
 await cards.locator('.luna-tool-card').first().click();
 if (await cards.locator('details[open]').count()) {
@@ -210,4 +210,27 @@ await page.waitForURL(url => !url.hash.startsWith('#/ai'));
 const launched = new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
 ok(launched.get('project') === recovery && launched.get('method') === 'dmaic' && !!launched.get('phase'),
   'a selected tool opens its real page with this project and the chosen DMAIC phase');
+const founding = await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const { runCall } = await import('/src/capabilities/registry.ts');
+  const { setActiveClient } = await import('/src/lib/activeClient.ts');
+  const { newConversation } = await import('/src/colleague/conversation.ts');
+  const { addLineToFactory } = await import('/src/lib/lines.ts');
+  const client = 'North Works';
+  const line = await addLineToFactory('Founding fixture line');
+  await db.updateWorkspace({ ...line, clientName: client });
+  setActiveClient(client);
+  async function start(customer) {
+    const at = Date.now(), id = crypto.randomUUID();
+    await db.putStudy(newConversation({ id, at, name: 'Fixture chat' }));
+    const result = await runCall({ now: at, conversationId: id, level: 'owner' }, {
+      id: 'start', name: 'start_luna_project', input: { name: 'Packing review', ...(customer ? {customer} : {}) }
+    }, { confirmed: false });
+    if (!result.ok) throw Error(result.why);
+    return db.getStudy(result.data.folderId);
+  }
+  const personal = await start(), named = await start(client);
+  return !personal.facts.client && named.facts.client === client && personal.id !== named.id;
+});
+ok(founding, 'a clean conversation can start a personal or named customer project even with a factory selected');
 await t.finish('Loss Engine import and recovery report');

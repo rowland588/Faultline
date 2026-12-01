@@ -272,7 +272,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     name: 'start_luna_project',
     kind: 'local',
     description: 'Start a named Luna project for this conversation and its sources. Ask for its title if missing. For a method engagement, proceed to start_project with linkToLuna after establishing the lines and method.',
-    input_schema: obj({ name: str('Project title', 80), goal: str('The agreed improvement goal', 800) }, ['name']),
+    input_schema: obj({ name: str('Project title', 80), goal: str('The agreed improvement goal', 800), customer: str('Customer only when named or already attached to the work. Otherwise personal.', 120) }, ['name']),
   },
   {
     name: 'move_into_workspace',

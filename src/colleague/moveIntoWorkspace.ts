@@ -16,6 +16,8 @@ export const ASK_WORKSPACE_NAME = 'What shall I call the workspace?';
 export type MoveIntoWorkspace = {
   conversationId?: string;
   sourceId?: string;
+  /** A new project can be personal, independent of the active factory filter. */
+  project?: { customer?: string };
   folderId?: string;
   name?: string;
   out?: boolean;
@@ -48,13 +50,22 @@ export async function applyMoveIntoWorkspace(o: MoveIntoWorkspace): Promise<Move
       : 'This chat belongs to another customer.' };
   }
 
-  const target = await resolveTarget(o, { folders, from, ac, studies });
+  const attached = sources.filter(f => f.facts.conversationId === chat.id);
+  let targetClient = from;
+  if (o.project) {
+    const owners = [from, ...attached.map(f => f.facts.client || lineClient(f.lineId))].filter(Boolean);
+    targetClient = o.project.customer?.trim() || owners[0] || '';
+    if (owners.some(c => customerKey(c) !== customerKey(targetClient))) {
+      return { ok: false, why: 'Choose the customer that owns this chat and its files.' };
+    }
+    if (targetClient && !inHand(targetClient)) return { ok: false, why: 'Open the customer that owns this project first.' };
+  }
+  const target = await resolveTarget(o, { folders, from: targetClient, ac, studies });
   if (!target.ok) return target;
   if (target.kind === 'ask') return { ok: true, says: ASK_WORKSPACE_NAME };
   const folder = target.folder;
   const to = folder ? customerOfFolder(folder) : from;
   if (from && to && customerKey(from) !== customerKey(to)) return { ok: false, why: 'This chat belongs to another customer.' };
-  const attached = sources.filter(f => f.facts.conversationId === chat.id);
   if (folder && attached.some(f => f.facts.client && (!to || customerKey(f.facts.client) !== customerKey(to)))) {
     return { ok: false, why: 'An attached file belongs to another customer. Move cannot continue.' };
   }
@@ -133,11 +144,12 @@ async function resolveTarget(o: MoveIntoWorkspace, d: {
   const match = d.folders.find(f => {
     if (folderTitle(f).trim().toLowerCase() !== want) return false;
     const c = customerOfFolder(f);
+    if (o.project && customerKey(c) !== customerKey(d.from)) return false;
     if (d.from && c && customerKey(c) !== customerKey(d.from)) return false;
     return true;
   });
   if (match) return { ok: true, kind: 'target', folder: match };
-  const client = d.from.trim() || d.ac.client || (d.ac.clients.length === 1 ? d.ac.clients[0] : '');
+  const client = o.project ? d.from : d.from.trim() || d.ac.client || (d.ac.clients.length === 1 ? d.ac.clients[0] : '');
   if (client) {
     const stand = standingOfNamed(client, d.ac, customerKey);
     if (!stand.in) {

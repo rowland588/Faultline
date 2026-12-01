@@ -474,7 +474,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => onShowInEnvironment(w => { if (shownNow.current && !panelRef.current) showWork({ kind: 'page', id: w.href, label: w.label, href: w.href }); }), [showWork]);
   const ctx = useCallback((): CapCtx => ({
     now: Date.now(), ...(saidAt.current ? { saidAt: saidAt.current } : {}), ...(email ? { email } : {}), ...(me ? { me } : {}), ...(sid.current ? { conversationId: sid.current } : {}),
-    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level } : {}),
+    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level, levelProjectId: projectHere } : {}),
   }), [email, me, session?.user.id, projectHere, access.level]);
 
   const nameOf = useCallback((kind:'line'|'project'|'problem'|'story',x:string)=>{
