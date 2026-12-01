@@ -8,7 +8,7 @@ import { lunaWorkModelTier, type LunaModelTier } from './modelTier';
 
 export function lunaModelSettings(get: (name: string) => string | undefined, defaultEffort: 'low' | 'high' = 'low') {
   return {
-    webSearch: (get('LUNA_PROVIDER') || 'claude') === 'claude' && get('LUNA_WEB_SEARCH') !== 'off',
+    webSearch: get('LUNA_WEB_SEARCH') !== 'off',
     work: get('ASSIST_COLLEAGUE_MODEL') || 'claude-opus-5-5',
     read: get('ASSIST_COLLEAGUE_READ_MODEL') || 'claude-sonnet-5-5',
     social: get('ASSIST_COLLEAGUE_SOCIAL_MODEL') || 'claude-haiku-5-5',

@@ -43,7 +43,7 @@ export function costMicros(model: string, u: Usage): number {
   if (/^grok-4\.7(?:$|-)/.test(model)) {
     const p = usageParts(u);
     const tier = p.fresh + p.read >= 200000 ? 2 : 1;
-    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out));
+    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out)) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 5_000;
   }
   const [inP, outP] = PRICES[model] ?? [10, 50];
   const p = usageParts(u);

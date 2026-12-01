@@ -2,11 +2,12 @@
 type Block = {
   type: string; text?: string; id?: string; name?: string; input?: unknown;
   tool_use_id?: string; content?: string; is_error?: boolean;
+  citations?: { type: 'web_search_result_location'; url: string }[];
   source?: { type: string; media_type: string; data: string };
 };
 export type ModelRequest = {
   system: string | { text: string }[]; messages: { role: string; content: string | Block[] }[];
-  max_tokens: number; tools?: { name: string; description?: string; input_schema?: object }[];
+  max_tokens: number; tools?: { name: string; type?: string; max_uses?: number; description?: string; input_schema?: object }[];
   output_config?: { format?: { schema: object } };
 };
 export function grokRequest(request: ModelRequest, model: string) {
@@ -15,7 +16,11 @@ export function grokRequest(request: ModelRequest, model: string) {
     if (typeof message.content === 'string') { input.push(message); continue; }
     for (const block of message.content) {
       switch (block.type) {
-        case 'text': input.push({ role: message.role, content: block.text }); break;
+        case 'text': {
+          const links = block.citations?.map(citation => citation.url) ?? [];
+          input.push({ role: message.role, content: [block.text, ...links].filter(Boolean).join('\n') });
+          break;
+        }
         case 'image': {
           const image = block.source;
           if (!image || image.type !== 'base64' || !image.media_type.startsWith('image/')) throw new Error('Unsupported LUNA image');
@@ -30,15 +35,17 @@ export function grokRequest(request: ModelRequest, model: string) {
       }
     }
   }
-  const tools = request.tools?.filter(t => t.input_schema).map(t => ({
+  const search = request.tools?.find(t => t.type === 'web_search_20250305' && t.name === 'web_search');
+  const functions = request.tools?.filter(t => t.input_schema).map(t => ({
     type: 'function', name: t.name, description: t.description, parameters: t.input_schema, strict: false,
   }));
-  return { model, store: false, instructions: typeof request.system === 'string' ? request.system : request.system.map(s => s.text).join('\n\n'),
+  const tools = [...(functions ?? []), ...(search ? [{ type: 'web_search' as const }] : [])];
+  return { model, ...(search ? { max_turns: search.max_uses ?? 3 } : {}), store: false, instructions: typeof request.system === 'string' ? request.system : request.system.map(s => s.text).join('\n\n'),
     input, max_output_tokens: request.max_tokens, ...(tools?.length ? { tools } : {}),
     ...(request.output_config?.format ? { text: { format: { type: 'json_schema', name: 'luna_output', schema: request.output_config.format.schema, strict: true } } } : {}) };
 }
 
-type Output = { type: string; call_id?: string; name?: string; arguments?: string; content?: { type: string; text?: string }[] };
+type Output = { type: string; status?: string; call_id?: string; name?: string; arguments?: string; content?: { type: string; text?: string; annotations?: { type: string; url?: string }[] }[] };
 export type GrokResponse = { status: string; model: string; output: Output[]; incomplete_details?: { reason?: string } | null;
   usage?: { input_tokens: number; output_tokens: number; input_tokens_details?: { cached_tokens?: number }; cost_in_usd_ticks?: number } };
 export function grokMessage(response: GrokResponse) {
@@ -49,7 +56,11 @@ export function grokMessage(response: GrokResponse) {
     if (item.type === 'message') {
       for (const part of item.content ?? []) {
         if (part.type === 'refusal') ended = 'refusal';
-        if (part.type === 'output_text') content.push({ type: 'text', text: part.text });
+        if (part.type === 'output_text') {
+          const citations = (part.annotations ?? []).flatMap(a => a.type === 'url_citation' && a.url && /^https?:\/\//i.test(a.url)
+            ? [{ type: 'web_search_result_location' as const, url: a.url }] : []);
+          content.push({ type: 'text', text: part.text, ...(citations.length ? { citations } : {}) });
+        }
       }
     } else if (item.type === 'function_call' && response.status === 'completed') {
       if (!item.name || !item.call_id) throw new Error('Incomplete Grok function call');
@@ -63,6 +74,7 @@ export function grokMessage(response: GrokResponse) {
   const cached = usage.input_tokens_details?.cached_tokens ?? 0;
   return { model: response.model, stop_reason: ended, content, usage: {
     input_tokens: usage.input_tokens - cached, cache_read_input_tokens: cached, output_tokens: usage.output_tokens,
+    server_tool_use: { web_search_requests: response.output.filter(item => item.type === 'web_search_call' && item.status === 'completed').length },
     provider_cost_micros: usage.cost_in_usd_ticks == null ? undefined : Math.ceil(usage.cost_in_usd_ticks / 10000),
   } };
 }
