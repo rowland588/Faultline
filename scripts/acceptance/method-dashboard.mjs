@@ -51,6 +51,13 @@ ok(d.findings.length === 0 && (await words('.mdash-col[aria-label="What the tool
 ok(p.next === norm(d.next), `1 what to do next: ${d.next}`);
 
 /* ---- 2 a tool's finding, in its own words, in its section ---- */
+await page.evaluate(async projectId => {
+  const db = await import('/src/db.ts');
+  const { placementNote } = await import('/src/lib/methodPlacement.ts');
+  const study = (await db.listAllStudies()).find(s => s.projectId === projectId && s.tool === 'capability');
+  if (!study) throw new Error('Missing fixture capability study');
+  await db.putTestItem(placementNote({ projectId, method: 'dmaic', section: 'Measure' }, 'study', study.id, Date.now()));
+}, DM);
 await go(`#/project/${DM}`, 2200);
 d = await truth(DM); p = await onPage();
 ok(d.findings.length >= 1 && JSON.stringify(p.finds) === JSON.stringify(d.findings.map(f => norm(f.says))), `2 the tools’ findings equal the module’s (${d.findings.length}): ${d.findings.map(f => f.section + ' · ' + f.tool).join('; ')}`);

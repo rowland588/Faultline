@@ -94,7 +94,7 @@ await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.sta
 await page.reload(); await page.waitForTimeout(2500);
 secs = await read();
 const second = model.sections[1]?.name;
-ok(secs.every(s => !s.open) && /All written/.test(secs.find(s => s.name === first.name)?.says ?? '') && await page.getByRole('button', { name: `Work on ${second}` }).count() === 1, `6 ${first.name} all written — Work on ${second} is offered and phases stay short`);
+ok(secs.every(s => !s.open) && /([1-9]\d*) of \1 questions written/.test(secs.find(s => s.name === first.name)?.says ?? '') && await page.getByRole('button', { name: `Work on ${second}` }).count() === 1, `6 ${first.name} all written — Work on ${second} is offered and phases stay short`);
 
 /* ---- 5 the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 });

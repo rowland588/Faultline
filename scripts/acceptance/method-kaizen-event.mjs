@@ -105,10 +105,10 @@ await fillBox(sheet('Is the gain still holding?'), 'Last six changeovers: 25, 24
 const said = await page.locator('.kz-tools').first().innerText();
 await go(`#/project/${KE}`, 1800);
 const smed = page.locator('.kz-tool', { hasText: /SMED|changeover/i }).first();
-ok((await smed.count()) === 1 && /1 in this project/.test(await smed.innerText()), `5 the SMED study the project holds is said under the week (“${(await smed.innerText()).replace(/\s+/g, ' ').slice(0, 90)}”)`);
-ok(/None used in this project yet/.test(await page.locator('.kz-start .kz-tool').first().innerText()), '5 a baseline tool not used is said so — nothing required');
+ok((await smed.count()) === 1 && /1 in this phase/.test(await smed.innerText()), `5 the SMED study the project holds is said under the week (“${(await smed.innerText()).replace(/\s+/g, ' ').slice(0, 90)}”)`);
+ok(/No saved run in this phase/.test(await page.locator('.kz-start .kz-tool').first().innerText()), '5 a baseline tool not used is said so — nothing required');
 await smed.getByRole('button', { name: /^Open/ }).click(); await page.waitForTimeout(1200);
-ok(page.url().includes(KE) && /changeover|smed/i.test(page.url()), `5 Open lands in the project’s tool (${page.url().split('#')[1]})`);
+ok(await page.evaluate(async projectId => { const id = location.hash.split('/').pop()?.split('?')[0]; return !!id && (await (await import('/src/db.ts')).getStudy(id))?.projectId === projectId; }, KE) && /changeover|smed/i.test(page.url()), `5 Open lands in the project’s tool (${page.url().split('#')[1]})`);
 await go(`#/project/${KE}`, 1800);
 await page.locator('.kz-check .kz-tool').first().waitFor({ timeout: 10000 }).catch(() => undefined);
 ok((await page.locator('.kz-check .kz-tool').count()) >= 1, '5 the check offers the tools that answer it (Actions, the control chart)');

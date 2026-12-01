@@ -32,13 +32,18 @@ let biggestPost = 0;
 page.on('request', r => { const b = r.postDataBuffer(); if (b && b.length > biggestPost) biggestPost = b.length; });
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body?.task === 'budget') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false, why: 'fixture' }) });
   asks.push(body);
   const next = plan.shift();
   return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify(next ? next(body) : { ok: false, why: 'nothing planned' }) });
 });
 let turns = 0;
 const answered = async n => { await page.waitForFunction(k => [...document.querySelectorAll('.ai-turn.is-colleague')].filter(e => !e.querySelector('[data-ai-code]')).length >= k && !document.querySelector('.ai-thinking'), n, { timeout: 120000 }).catch(() => undefined); await page.waitForTimeout(300); };
-const round = async (words, rounds) => { plan = rounds; await page.locator('.ai-box').fill(words); await page.getByRole('button', { name: 'Send', exact: true }).click(); turns += 1; await answered(turns); };
+const round = async (words, rounds) => { plan = rounds; await page.locator('.ai-box').fill(words); await page.getByRole('button', { name: 'Send', exact: true }).click(); turns += 1;
+  const deadline = Date.now() + 120000;
+  while (plan.length && Date.now() < deadline) await page.waitForTimeout(100);
+  if (plan.length) throw new Error('Missing workbook round for ' + words);
+  await answered(turns); };
 const result = id => asks.flatMap(a => a?.pending?.results ?? []).filter(r => r.id === id).at(-1);
 const calls = (...cs) => () => ({ ok: true, reply: '', calls: cs.map(([id, name, input]) => ({ id, name, input })), assistant: { v: 1 } });
 const then = words => () => ({ ok: true, reply: words });
@@ -54,9 +59,9 @@ const wipeCells = () => page.evaluate(async () => { const r = await navigator.st
 /* ---- 1 · ATTACHED ---- */
 await t.go('#/ai', 2500);
 await page.locator('input[aria-label="Choose a factory document"]').setInputFiles(f);
-await page.waitForFunction(() => document.querySelector('[data-workbook]')?.getAttribute('data-workbook') === 'read', null, { timeout: 120000 });
-const said = await t.words('[data-workbook]');
-ok(/^Read “Cellox downtime\.xlsx” on this device in [\d.]+ s: .* It is kept for your other devices too — ask about it here or on your phone\./.test(said), `1 read, and said kept for the other devices: "${said.slice(0, 160)}"`);
+const receipt = page.locator('[data-workbook-receipt]').filter({ hasText: 'Cellox downtime.xlsx' });
+await receipt.waitFor({ timeout: 120000 });
+ok((await receipt.innerText()).includes('Cellox downtime.xlsx is ready.'), '1 the file has one ready receipt');
 const kept = await page.evaluate(async () => {
   const db = await import('/src/db.ts');
   const src = (await db.listAllStudies()).find(s => s.tool === 'source' && s.facts.source?.kind === 'workbook');
