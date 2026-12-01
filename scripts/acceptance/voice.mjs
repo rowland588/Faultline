@@ -317,7 +317,11 @@ await page.waitForFunction(() => window.__spoken.some(w => /worries you most/i.t
 await say('the filler that worries you most'); await page.waitForTimeout(2800);
 ok(asks.length === n5 + 1, `B4b her last words arriving after she stopped: nothing sent (${asks.length - n5 - 1} sent)`);
 plan = [() => ({ ok: true, reply: 'The wrapper then.' })];
-await say('the wrapper'); await page.waitForTimeout(2800);
+await Promise.all([
+  page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/functions/v1/assist'), { timeout: 8000 }),
+  say('the wrapper'),
+]);
+await page.waitForFunction(() => window.__spoken.includes('The wrapper then.'), null, { timeout: 8000 });
 const answerSent = asks.at(-1)?.turns?.at(-1)?.text ?? '';
 ok(asks.length === n5 + 2 && /^the wrapper\.?$/i.test(answerSent.trim()), `B4b the person's short answer just after is theirs, nothing of hers joined to it ("${answerSent}")`);
 await waitState('listening', 6000);

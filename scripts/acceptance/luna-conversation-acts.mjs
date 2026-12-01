@@ -103,8 +103,11 @@ ok(asks.length > beforeSched, '5 schedule — Luna was asked, not a keyword rout
 ok((await sched.getAttribute('data-card-status')) === 'waiting', '5 a confirm card for the schedule');
 ok(/every day at 07:00/i.test(await sched.innerText()), '5 the card names the rhythm in London');
 ok(/not rebuilt from a later workbook|Finish Resend setup/i.test(await sched.innerText()), '5 honest: frozen report or Resend still to set up — not Outlook');
+const scheduleIds = () => page.evaluate(async () => (await (await import('/src/db.ts')).listStandingJobs()).map(job => job.id).sort());
+const beforeDecline = await scheduleIds();
 await sched.getByRole('button', { name: 'Not now' }).click();
-await answered(5, 15000);
+await page.locator('.ai-turn.is-colleague').last().getByText(/no schedule was added/i).first().waitFor({ timeout: 15000 });
+ok(JSON.stringify(await scheduleIds()) === JSON.stringify(beforeDecline), '5 declining keeps the same saved schedules');
 ok(/no schedule was added/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()), '5 Not now — no schedule');
 
 await page.evaluate(async () => {

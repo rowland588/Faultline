@@ -114,6 +114,8 @@ const fold = await page.locator('[data-template-fold]').evaluateAll(es => es.map
 ok(TPL.every(n => fold.includes(n)) && /3 templates of your own/.test(await t.words('[data-fold="tools-templates"] .fold-s')), `2 the Tools page’s My templates fold: ${fold.join(', ')}`);
 await page.locator('[data-fold="tools-templates"] .fold-toggle').click();
 await page.locator('.acct-btn').click(); await page.waitForTimeout(400);
+const yours = page.locator('[data-fold="acct-yours"] .fold-toggle');
+if (await yours.getAttribute('aria-expanded') === 'false') await yours.click();
 await page.locator('.sheet .sheet-row', { hasText: 'My templates' }).click(); await page.waitForTimeout(1500);
 const rows = async () => page.locator('[data-template]').evaluateAll(es => es.map(e => e.getAttribute('data-template')));
 ok(page.url().endsWith('#/templates?workspace=tools') && (await rows()).length === 3 && (await t.words('.part-head h1')) === 'My templates',
