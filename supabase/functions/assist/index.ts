@@ -72,6 +72,7 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
+import { modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
@@ -86,7 +87,7 @@ import { CAPABILITY_SCHEMAS } from "./colleague/schemas.ts";
 import { FACTORY_READ_ALLOWANCE_WORDS, FACTORY_READ_OFF, FACTORY_READ_SCHEMA, FACTORY_READ_SYSTEM, checkFactoryRead, factoryReadUser, readFactoryAsk } from "./colleague/factoryRead.ts";
 import { TALK_ALLOWANCE_WORDS, asksForDocument, checkTalkAnswer, partialAnswer, readAsk, talkMessages, talkRulesText, talkSchemaFor, talkSystemFor, unsureFigures, workedSums, type TalkAnswer, type TalkAsk } from "./talk/talkAssist.ts";
 
-const KEY = Deno.env.get("ANTHROPIC_API_KEY");
+const KEY = providerKey;
 /* THE MODEL FOR EACH TASK (9 November — Rowland: "we want quality output but lowest cost"): the cheapest model that holds
    the quality each task needs, every one a setting of its own so it can be raised or lowered without a deploy of code.
    Prices ($ per million tokens in / out, video/gatewayUsage PRICES): Opus 5.5 4 / 20 · Sonnet 5.5 2 / 10 · Haiku 5.5 0.10 / 0.50.
@@ -96,7 +97,7 @@ const SONNET = "claude-sonnet-5-5", HAIKU = "claude-haiku-5-5";
 /* naming the work in a few frames of a video study: short labels — Haiku */
 const MODEL = Deno.env.get("ASSIST_MODEL") ?? HAIKU;
 /* AI Mode's colleague: picks capabilities, asks before writing — the most judgement, Opus until Sonnet is proved on it */
-const LUNA = lunaModelSettings(name => Deno.env.get(name));
+const LUNA = lunaModelSettings(modelSetting);
 /* the Story's chapter: business writing from the records' words — Sonnet */
 const STORY_MODEL = Deno.env.get("ASSIST_STORY_MODEL") ?? SONNET;
 /* a brief photographed or scanned: its words typed out exactly — Sonnet; split into asks, each quote checked in code — Haiku */
@@ -181,7 +182,7 @@ type Talked =
    `onText`, the answer is streamed and its words so far handed on as they
    come; the finished answer is checked the same. */
 type TalkMsg = { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
-async function answerTalk(client: Anthropic, ask: TalkAsk, onText?: (soFar: string) => void): Promise<Talked> {
+async function answerTalk(client: ModelClient, ask: TalkAsk, onText?: (soFar: string) => void): Promise<Talked> {
   const t0 = Date.now();
   try {
     const params = {
@@ -225,7 +226,7 @@ async function answerTalk(client: Anthropic, ask: TalkAsk, onText?: (soFar: stri
    whether a document is being written ahead of it) as it grows, then the
    finished answer exactly as the plain response gives it. `done` keeps the
    allowance's record once the answer is in. */
-function streamTalk(client: Anthropic, ask: TalkAsk, done: (r: Talked) => Promise<void>, extra: Record<string, unknown> = {}): Response {
+function streamTalk(client: ModelClient, ask: TalkAsk, done: (r: Talked) => Promise<void>, extra: Record<string, unknown> = {}): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream({
     async start(ctrl) {
@@ -272,7 +273,7 @@ type ColleagueOut = Record<string, unknown>;
    of the refused round are not the answer). The finished answer is the same object either way, checked the same. */
 type ColleagueSay = (e: { delta: string } | { restart: true }) => void;
 type ColleagueMsg = { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
-async function colleagueAnswer(client: Anthropic, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay): Promise<ColleagueOut> {
+async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay): Promise<ColleagueOut> {
   /* WHAT EACH REQUEST COST, IN ITS PARTS (12 November, supabase/ASSIST_USAGE_DETAIL.sql — Rowland: "measure model used, input
      tokens, output tokens, cached input tokens, cost per request, cost per conversation … usage by customer"). The row keeps the
      cache reads and writes apart, the conversation, the customer in hand, whether it was spoken, the round and how long it took.
@@ -367,14 +368,14 @@ async function colleagueAnswer(client: Anthropic, admin: Admin, userId: string, 
 }
 
 /* the colleague's answer whole, as JSON — the plain path, unchanged */
-async function answerColleague(client: Anthropic, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Promise<Response> {
+async function answerColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Promise<Response> {
   return json(await colleagueAnswer(client, admin, userId, first, usageTask));
 }
 
 /* THE COLLEAGUE'S ANSWER AS IT IS WRITTEN — server-sent events: `{ delta }` the words as they come (a few at a time, never more
    often than every 60 ms), `{ restart: true }` when a round is asked again here, then ONE final event holding exactly the object
    the plain path returns. The allowance, the audit, the schemas' refusal and the figures' check are the same code. */
-function streamColleague(client: Anthropic, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Response {
+function streamColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream({
     async start(ctrl) {
@@ -396,7 +397,7 @@ function streamColleague(client: Anthropic, admin: Admin, userId: string, first:
 }
 
 /* THE STORY'S BRIEF — read from its pages, or asked what it asks for; each answer held to its schema and read again */
-async function answerBrief(client: Anthropic, admin: Admin, userId: string, task: string, body: Record<string, unknown>): Promise<Response> {
+async function answerBrief(client: ModelClient, admin: Admin, userId: string, task: string, body: Record<string, unknown>): Promise<Response> {
   const read = task === "brief-read" ? readBriefPages(body) : null;
   const brief = task === "brief-asks" ? readBrief(body) : null;
   const briefModel = read ? BRIEF_READ_MODEL : BRIEF_ASKS_MODEL;
@@ -431,7 +432,7 @@ async function answerBrief(client: Anthropic, admin: Admin, userId: string, task
 
 /* A FACTORY DOCUMENT — its words or its pages, read for the sites, areas, lines and machines it names; every item's quote checked
    against the words (the document's, or the transcription the answer carries when it came from pages); nothing is written */
-async function answerFactoryRead(client: Anthropic, admin: Admin, userId: string, body: Record<string, unknown>): Promise<Response> {
+async function answerFactoryRead(client: ModelClient, admin: Admin, userId: string, body: Record<string, unknown>): Promise<Response> {
   const read = readFactoryAsk(body);
   if (!read.ok) return json({ ok: false, why: read.why }, 400);
   try {
@@ -495,7 +496,7 @@ Deno.serve(async (req) => {
       const left = allowance(rows ?? [], Date.now(), CHECK_LIMIT, COLLEAGUE_ALLOWANCE_WORDS);
       if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
       /* the check asks as the app does — streamed when the app's ask is */
-      const examClient = new Anthropic({ apiKey: KEY, maxRetries: 0 });
+      const examClient = modelClient(KEY, 0);
       if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check");
       return answerColleague(examClient, admin, who, read.ask, "colleague-check");
     }
@@ -504,8 +505,8 @@ Deno.serve(async (req) => {
     if (!read.ok) return json({ ok: false, why: read.why, rules: await rulesPrint() }, 400);
     const rules = await rulesPrint();
     /* the check asks as the app does — streamed when the app's ask is */
-    if (body.stream === true) return streamTalk(new Anthropic({ apiKey: KEY }), read.ask, async () => undefined, { rules, effort: asksForDocument(read.ask.turns) || read.ask.set ? TALK_EFFORT : TALK_CHAT_EFFORT });
-    return json({ ...(await answerTalk(new Anthropic({ apiKey: KEY }), read.ask)), rules, effort: asksForDocument(read.ask.turns) || read.ask.set ? TALK_EFFORT : TALK_CHAT_EFFORT });
+    if (body.stream === true) return streamTalk(modelClient(KEY), read.ask, async () => undefined, { rules, effort: asksForDocument(read.ask.turns) || read.ask.set ? TALK_EFFORT : TALK_CHAT_EFFORT });
+    return json({ ...(await answerTalk(modelClient(KEY), read.ask)), rules, effort: asksForDocument(read.ask.turns) || read.ask.set ? TALK_EFFORT : TALK_CHAT_EFFORT });
   }
 
   let body: Record<string, unknown> = {};
@@ -545,7 +546,7 @@ Deno.serve(async (req) => {
   const { data: rows, error: noTable } = await admin.from("assist_usage").select("at, cost_micros").eq("user_id", user.id).in("task", BRIEF_TASKS.includes(task) ? BRIEF_TASKS : task === "colleague" ? ["colleague", "colleague-server"] : [task]).gte("at", since);
   /* no allowance to keep, no assistant: it never runs without its cost control (supabase/ASSIST_USAGE.sql) */
   if (noTable) return json({ off: true, why: task === "colleague" ? COLLEAGUE_OFF : BRIEF_TASKS.includes(task) ? BRIEF_OFF : task === "factory-read" ? FACTORY_READ_OFF : task === "talk" ? "Line Talk's allowance is not set up yet, so it cannot answer — everything you say, type and photograph is kept." : "The allowance for naming the work is not set up yet — name it as you review until it is." });
-  const client = new Anthropic({ apiKey: KEY });
+  const client = modelClient(KEY);
 
   /* AI MODE'S COLLEAGUE */
   if (task === "colleague") {

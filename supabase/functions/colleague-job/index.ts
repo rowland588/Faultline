@@ -3,9 +3,9 @@
  * Called every fifteen minutes by pg_cron (supabase/LUNA_G6_JOBS.sql), and immediately when the device hands a job over
  * (owner JWT + jobId). Picks queued/running rows within the overnight deadline and max_legs, runs one go of gateway
  * rounds each (plan_job / job_step on the server). Reads that need the device wait; writes never auto-approve. */
+import { modelClient, providerKey } from "../assist/provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
 import webpush from "npm:web-push@3.6.7";
 import { runServerJobLeg } from "../assist/colleague/serverJobLeg.ts";
 
@@ -13,7 +13,7 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const db = createClient(url, service, { auth: { persistSession: false } });
-const KEY = Deno.env.get("ANTHROPIC_API_KEY");
+const KEY = providerKey;
 const MOST = 2;
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-keepup-key" };
@@ -50,7 +50,7 @@ async function pushDone(id: string): Promise<void> {
   if (pushed > 0) await db.from("luna_server_jobs").update({ pushed_at: new Date().toISOString() }).eq("id", id);
 }
 
-Deno.serve(async (req: Request) => {
+async function handleJob(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
 
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
   let body: { jobId?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
-  const client = new Anthropic({ apiKey: KEY });
+  const client = modelClient(KEY);
 
   if (body.jobId) {
     if ("userId" in gate) {
@@ -97,4 +97,11 @@ Deno.serve(async (req: Request) => {
   for (const id of done) await pushDone(id);
 
   return Response.json({ picked: rows?.length ?? 0, ran, done: done.length, now: Date.now() });
-}, { headers: CORS });
+}
+
+Deno.serve(async req => {
+  const response = await handleJob(req);
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
+});

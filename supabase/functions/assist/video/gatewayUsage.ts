@@ -15,6 +15,7 @@ export const PRICES: Record<string, [number, number]> = {
 };
 
 export interface Usage {
+  provider_cost_micros?: number;
   input_tokens?: number;
   output_tokens?: number;
   cache_read_input_tokens?: number | null;
@@ -38,6 +39,12 @@ export function usageParts(u: Usage): { fresh: number; read: number; write5m: nu
  *  quarter more for five minutes and double for an hour, as the API bills them. An unknown model is priced as the dearest,
  *  so a budget never runs over by a mistake. */
 export function costMicros(model: string, u: Usage): number {
+  if (u.provider_cost_micros != null && Number.isFinite(u.provider_cost_micros) && u.provider_cost_micros >= 0) return Math.ceil(u.provider_cost_micros);
+  if (/^grok-4\.7(?:$|-)/.test(model)) {
+    const p = usageParts(u);
+    const tier = p.fresh + p.read >= 200000 ? 2 : 1;
+    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out));
+  }
   const [inP, outP] = PRICES[model] ?? [10, 50];
   const p = usageParts(u);
   const dollars = (p.fresh * inP + p.read * inP * (CACHE_READ[model] ?? 0.1) + p.write5m * inP * 1.25 + p.write1h * inP * 2 + p.out * outP) / 1_000_000;

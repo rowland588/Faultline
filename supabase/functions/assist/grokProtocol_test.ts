@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { grokMessage, grokRequest } from './grokProtocol.ts';
+
+Deno.test('a saved tool call keeps its identity when Grok takes the next turn', () => {
+  const request = grokRequest({
+    system: [{text: 'Only authorised project records.'}], max_tokens: 240,
+    messages: [
+      {role: 'assistant', content: [{type: 'tool_use', id: 'call-7', name: 'read_project', input: {id: 'p'}}]},
+      {role: 'user', content: [{type: 'tool_result', tool_use_id: 'call-7', content: 'Saved project'}]},
+    ],
+    tools: [{name: 'read_project', input_schema: {type: 'object'}}],
+  }, 'grok-4.7');
+  assert.equal(request.store, false);
+  assert.equal(request.instructions, 'Only authorised project records.');
+  assert.deepEqual(request.input.map(item => item.call_id), ['call-7', 'call-7']);
+  assert.equal(request.tools?.[0].name, 'read_project');
+});
+
+Deno.test('only complete calls are handed to the action runner', () => {
+  const result = {model: 'grok-4.7', output: [{type: 'function_call', name: 'read_project', call_id: 'abc', arguments: '{"id":"p"}'}],
+    usage: {input_tokens: 20, input_tokens_details: {cached_tokens: 8}, output_tokens: 4, cost_in_usd_ticks: 12001}};
+  const message = grokMessage({...result, status: 'completed'});
+  assert.deepEqual(message.content, [{type: 'tool_use', id: 'abc', name: 'read_project', input: {id:'p'}}]);
+  assert.equal(message.usage.input_tokens, 12);
+  assert.equal(message.usage.provider_cost_micros, 2);
+  const cut = grokMessage({...result, status: 'incomplete', incomplete_details: {reason: 'max_output_tokens'}});
+  assert.equal(cut.stop_reason, 'max_tokens');
+  assert.deepEqual(cut.content, []);
+  assert.throws(() => grokMessage({...result, status: 'failed'}));
+});
