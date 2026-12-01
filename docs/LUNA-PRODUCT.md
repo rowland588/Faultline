@@ -2,6 +2,8 @@
 
 **Subject before illustration.** A training guide explains what the method achieves, its essential practices, how to apply it, its limits and what would demonstrate improvement. Place each visual where it teaches a decision. A request about a particular workplace requires relevant, accessible material. Method knowledge, an unrelated file or a generated picture cannot establish a local condition. Identify the basis in the saved work and distinguish a worked example from measured site performance.
 
+**1 December 2026 product direction.** The entire app will carry the LUNA brand. Grok through the xAI API is the planned provider for conversation and generated media. The live gateway continues to use Claude. See [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md) for the customer experience and the checks before switching.
+
 **Teach visually.** Show what people need to see to carry out a task. Use a before-and-after illustration for a physical standard, a sequence for a process, and a labelled comparison for genuine alternatives. Use measured charts only when the source supplies measurements. Keep illustrations, captions and source words available offline.
 
 **Documents from operational knowledge.** A person can commission a guide, briefing or work instruction before connecting a business or uploading a workbook. A draft belongs to its conversation. An explicit HTML request saves that document to Artifacts. Data tracking belongs to source-backed dashboards. Creating guidance from general knowledge must never imply that Luna has observed conditions at a particular site.
