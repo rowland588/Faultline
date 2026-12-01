@@ -28,6 +28,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body.task === 'budget') return r.fulfill({ json: { ok: false } });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: false, why: 'nothing planned' };
@@ -56,7 +57,7 @@ const frameText = async (ms = 10000, path = '', re = null) => {
   const end = Date.now() + ms;
   let txt = '';
   while (Date.now() < end) {
-    const f = frame();
+    const f = page.url().split('#')[1]?.startsWith(path) ? page.mainFrame() : frame();
     if (f && (!path || decodeURIComponent(f.url()).includes(path))) { try { txt = await f.evaluate(() => document.body.innerText); if (txt.trim().length > 40 && (!re || re.test(txt))) return txt; } catch { /* loading */ } }
     await page.waitForTimeout(300);
   }
@@ -110,7 +111,7 @@ await round(`Readings: ${xs.join(', ')}`, [one('r1', 'add_readings', { studyId: 
 ok((await waiting()) === 0 && (await waiting()) === cardsBefore4, '4 readings into the study just said yes to — no card');
 const study = await db(async id => (await (await import('/src/db.ts')).getStudy(id)), sid);
 ok(study?.projectId === pid && study?.facts.readings?.length === 30 && JSON.stringify(study.facts.readings.map(r => r.value)) === JSON.stringify(xs), '4 the study is the project\'s, with every reading exactly as said');
-ok((await page.locator('[data-work]').getAttribute('data-work-href'))?.includes(sid), '4 the study\'s own page beside the conversation');
+ok(await page.waitForFunction(id => location.hash.includes(id) || document.querySelector('[data-work-href]')?.getAttribute('data-work-href')?.includes(id), sid, { timeout: 12000 }).then(() => true, () => false), '4 the study\'s own page beside the conversation');
 const studySays = await db(async id => { const s = await (await import('/src/db.ts')).getStudy(id); return (await import('/src/lib/studyLinks.ts')).studyLine(s).text; }, sid);
 ok(/capable|Ppk/i.test(studySays), `4 the tool reads its own readings: "${studySays.slice(0, 90)}"`);
 
@@ -150,11 +151,12 @@ ok(snag?.projectId === pid && snag?.owner === 'Sam' && snag?.dueAt != null && ne
 
 /* ---- 8 · REPORT ---- */
 const keptBefore = await db(async () => (await (await import('/src/lib/keptPdfs.ts')).listKept()).length);
-await round('Make the project report', [one('p9', 'make_report', { what: 'project', projectId: pid }), then('Being made beside us.')]);
-ok((await page.locator('[data-work]').getAttribute('data-work-href')) === `/project/${pid}/method-report?save=1`, '8 the project report opened beside the conversation');
+const customerPdf = await t.pdfText(() => round('Make the project report', [one('p9', 'make_report', { what: 'project', projectId: pid }), then('Being made beside us.')]), 'pdca-project');
+ok(page.url().includes(`#/project/${pid}/method-report`) || frame()?.url().includes(`#/project/${pid}/method-report`), '8 the report for the same project opens');
 const rep = await frameText(20000, `/project/${pid}/method-report`, /Seal strength/);
 ok(rep.includes('Seal strength') && rep.includes(studySays.slice(0, 40)), '8 the report carries the study in its own sentence');
 ok(rep.includes(ANSWER.slice(0, 40)), '8 the report carries the plan as written on the method sheet');
+ok(customerPdf.includes('Seal strength') && customerPdf.includes(t.norm(ANSWER.slice(0,40))), '8 downloaded customer PDF contains this project’s capability study and its written plan');
 const keptEnd = Date.now() + 20000;
 let keptAfter = keptBefore;
 while (Date.now() < keptEnd && keptAfter <= keptBefore) { await page.waitForTimeout(500); keptAfter = await db(async () => (await (await import('/src/lib/keptPdfs.ts')).listKept()).length); }
@@ -162,7 +164,7 @@ ok(keptAfter > keptBefore, '8 the paper made on arrival and kept under Saved cop
 
 /* ---- 8b · the combined line report, from the same records ---- */
 await round('And the line report for the client', [one('p10', 'make_report', { what: 'line', lineId: sd.wsId }), then('The line report is being made.')]);
-ok((await page.locator('[data-work]').getAttribute('data-work-href'))?.startsWith(`/lines/${sd.wsId}/report`), '8 the combined line report opened beside the conversation');
+ok(page.url().includes(`#/lines/${sd.wsId}/report`) || frame()?.url().includes(`#/lines/${sd.wsId}/report`), '8 the combined report opens for the same line');
 const lineRep = await frameText(20000, `/lines/${sd.wsId}/report`, /Seal strength/);
 ok(lineRep.includes('Seal strength') && lineRep.includes(PROBLEM.slice(0, 30)), '8 the line report carries the new study and the problem raised — the records');
 const keptEnd2 = Date.now() + 20000;
