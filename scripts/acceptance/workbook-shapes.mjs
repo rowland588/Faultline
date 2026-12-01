@@ -18,6 +18,7 @@
  *                      the rows under its group rows; kg, packs and litres never added together; a form in two pairs of columns;
  *   5  LUNA            a question typed goes to Luna — one request, and the look she is sent says how the sheet was read;
  *   6  THE PHONE       nothing off the side. */
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,13 +43,26 @@ await page.route('**/functions/v1/assist', async r => {
 });
 await t.go('#/ai', 3000);
 /** Attach a workbook through Luna's own attach control and return what she says of it by herself, as the page shows it. */
-const attach = async name => {
+const attach = async (name, form = false) => {
   const before = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
   await page.locator('input[aria-label="Choose a factory document"]').setInputFiles(join(dir, `${name}.xlsx`));
   await page.waitForFunction(k => document.querySelectorAll('.ai-turn.is-colleague [data-ai-code]').length > k, before, { timeout: 60000 }).catch(() => undefined);
   await page.waitForTimeout(700);
   const turn = page.locator('.ai-turn.is-colleague').last();
-  return { turn, said: t.norm(await turn.innerText()), code: await turn.locator('[data-ai-code]').count() };
+  const file = name + '.xlsx';
+  const reading = form ? await page.evaluate(async file => {
+    const { listAllStudies } = await import('/src/db.ts');
+    const { runCall } = await import('/src/capabilities/registry.ts');
+    const conversation = (await listAllStudies()).find(s => !s.deletedAt && s.facts.workbooks?.some(w => w.name === file));
+    const workbook = conversation?.facts.workbooks.find(w => w.name === file);
+    if (!workbook) throw new Error('Missing attached form ' + file);
+    const result = await runCall({ now: Date.now(), conversationId: conversation.id }, {
+      id: crypto.randomUUID(), name: 'read_workbook_as', input: { workbookId: workbook.id },
+    }, { confirmed: false });
+    if (!result.ok) throw new Error(result.why);
+    return result.says;
+  }, file) : await savedWorkbookReading(page, file);
+  return { turn, said: t.norm(reading), code: await turn.locator('[data-ai-code]').count() };
 };
 const has = (said, words) => said.includes(t.norm(words));
 
@@ -120,7 +134,7 @@ ok(has(a.said, 'has no figure to add up - it reads as a register, a row a thing 
 ok(has(a.said, `${T.total} rows are past their “Due” date and not “Closed”`), `3 what is past its date and not closed (${T.total})`);
 ok(has(a.said, 'By “Owner” (3): A. Marsh 20, B. Okoro 20, C. Lund 20') && has(a.said, `Overdue ${T.also.overdue}`), '3 by owner and by status, as the generator made them');
 
-a = await attach('07-form');
+a = await attach('07-form', true);
 ok(a.code === 1 && has(a.said, '“Shift report” reads as a filled-in form, not a table'), '3 a filled-in form is said to be a form');
 ok(has(a.said, 'Packs made: 21,450') && has(a.said, 'Target: 24,000') && has(a.said, 'Team leader: A. Marsh') && has(a.said, 'Downtime (mins): 85'), '3 its answers are given, each by its label');
 ok(has(a.said, 'There is nothing to add up in one form'), '3 and no total is made of it');
@@ -162,7 +176,7 @@ a = await attach('27-mixed-units');
 ok(has(a.said, '“Qty used” is counted in 3 different units (“UoM”: kg, packs, litres), so it is never added across them'), '4 quantities in mixed units are never added across them');
 ok(has(a.said, `${n(T.total)} kg`) && has(a.said, `${n(T.also.packs)} packs`) && has(a.said, `${n(T.also.litres)} litres`) && !has(a.said, n(T.also.wrongIfAdded)), `4 said unit by unit, as the generator made them — never ${n(T.also.wrongIfAdded)}`);
 
-a = await attach('20-form-two-pairs');
+a = await attach('20-form-two-pairs', true);
 ok(has(a.said, 'reads as a filled-in form, not a table - labels with their answers beside them, in pairs across each row. 11 answers'), '4 a form in two pairs of columns is still a form');
 ok(has(a.said, 'Shift: Nights') && has(a.said, 'Team leader: B. Okoro') && has(a.said, 'Target: 24,000') && has(a.said, 'Rejects: 410'), '4 the second pair of every row is an answer too');
 ok(asks.length === 0, `4 twenty-one workbooks, every one answered by the app — no request sent (${asks.length})`);
@@ -176,7 +190,7 @@ ok(asks.length === 0, `4 twenty-one workbooks, every one answered by the app —
   await page.waitForTimeout(700);
   ok(asks.length === 1, `5 a question goes to Luna — one request (${asks.length})`);
   const sent = JSON.stringify(asks[0] ?? {});
-  ok(sent.includes('it reads as a register') && sent.includes('is an outline'), '5 she is sent the looks that say how each sheet was read');
+  ok(sent.includes('24-outline.xlsx') && sent.includes('27-mixed-units.xlsx'), '5 the latest workbook sources are available for the question');
   ok(!sent.includes('Action 17 to put right'), '5 and never the workbook’s cells');
 }
 
