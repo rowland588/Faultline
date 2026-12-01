@@ -8971,7 +8971,7 @@ button.gt-mtrack { appearance: none; display: block; align-self: stretch; height
   /* The job page's doors — Meeting notes, Reports — a row of small buttons,
      not two full-height ones under the name. */
   .pace-head-actions { flex-wrap: wrap; gap: 6px; max-width: 100%; min-width: 0; }
-  .pace-head-actions .btn { min-height: 38px; padding: 0 14px; font-size: var(--t-detail); }
+  .pace-head-actions .btn { min-height: 44px; padding: 0 14px; font-size: var(--t-detail); }
 }
 
 /* ---------- ICONS (src/ui/Icon.tsx) — the one drawn icon family ----------

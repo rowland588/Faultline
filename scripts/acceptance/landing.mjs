@@ -43,7 +43,7 @@ const open = async (w, h) => {
 const { ctx, page } = await open(1360, 900);
 
 /* 1 — the name and the sentence */
-ok(flat(await page.locator('.door-name').innerText()) === 'Luna', '1 Luna is the product name on the sign-in page');
+ok(flat(await page.locator('.door-name').innerText()) === 'LUNA', '1 Luna is the product name on the sign-in page');
 ok(flat(await page.locator('.door-line').innerText()) === 'The Operational Improvement System', '1 the descriptor is clear without an extra pitch');
 /* the split F on its lime tile since 19 November (minimal v2, as the installed icons draw it): the tile and the F's four pieces */
 ok(await page.locator('.door-top .logo-mark rect').count() === 5 && (await page.locator('.door-top .logo-mark rect').first().getAttribute('fill'))?.toLowerCase() === '#d8eb77' && await page.locator('.door-trace').count() === 0, '1 the shared split-F mark on its lime tile, without a duplicate decorative trace');

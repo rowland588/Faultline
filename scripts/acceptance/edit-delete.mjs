@@ -143,7 +143,7 @@ for (const [id, to] of [[sd.lineMapId, 'Line 7, run released to pallet away'], [
   const s = await study(sd.samplingId);
   await go(`#/sampling/${sd.samplingId}`);
   await more(page, 'Delete'); await page.waitForTimeout(1200);
-  ok(!(await study(sd.samplingId)) && page.url().endsWith(`#/sampling?line=${s.workspaceId}`) && /Its \d+ taps go with it/.test(asked), `A5 deleted from its page: on ${page.url().split('#')[1]}, "${asked.split('\n')[2] ?? ''}"`);
+  ok(!(await study(sd.samplingId)) && page.url().endsWith(`#/sampling?line=${s.workspaceId}&project=${s.projectId}`) && /Its \d+ taps go with it/.test(asked), `A5 deleted from its page: on ${page.url().split('#')[1]}, "${asked.split('\n')[2] ?? ''}"`);
   await undo();
   ok(!!(await study(sd.samplingId)) && /Packing hall, days/.test(await txt()), 'A5 Undo: back on its line\'s list');
 }
