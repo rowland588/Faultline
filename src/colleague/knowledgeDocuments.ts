@@ -13,11 +13,13 @@ import { saveHtmlArtifact } from './htmlArtifacts';
 import { factsOfConversation, turnsOfConversation } from './conversation';
 
 type Section = Pick<ReportSection, 'heading' | 'text' | 'kind'>;
-export interface DocumentDraft { title: string; sections: Section[] }
+export interface DocumentDraft { form?: 'presentation'; title: string; sections: Section[] }
 const section = (heading: string, text: string): Section => ({ kind: 'text', heading, text });
 const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
-const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|document|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|induction plan|work instruction|standard operating procedure|SOP)\b/i;
+const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|document|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|slide deck|presentation|slides|induction plan|work instruction|standard operating procedure|SOP)\b/i;
+
+export const presentationKind = (kind: string) => /^(?:slide deck|slides|presentation)$/i.test(kind);
 
 export function documentPurpose(kind:string): 'training' | undefined {
   return /training|course|lesson|workshop|induction|toolbox talk/i.test(kind) ? 'training' : undefined;
@@ -33,11 +35,13 @@ export function writingRequest(words: string, previousReply?: string) {
   const input = (answer && !/^(?:make|build|create|write|draft)\b/i.test(requested)
     ? (formats.test(requested) ? 'write ' : 'write a report on ') + requested : requested).replace(/\b(?:trainining|trainning|trianing)\b/gi, 'training').replace(/(?:,?\s+please|\s+for me)$/i, '');
   const start = /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\s+(?:(?:me|us)\s+)?/i.exec(input);
+  // Operational reports are generated from the saved record by make_report.
+  if (start && /^(?:(?:the|this|that|my|our|a)\s+)?(?:project|line|area|client|study)\s+report$/i.test(input.slice(start[0].length))) return undefined;
   if (!start || !formats.test(input) || /\bdashboards?\b/i.test(input)) return undefined;
   const html = /\bhtml\b/i.test(input) && !/\b(?:without|skip|no)\s+(?:the\s+)?html\b/i.test(input);
   const brief = input.slice(start[0].length).replace(/\s*(?:,?\s+and\s+(?:then\s+)?|,\s*)(?:turn|convert|export|save|put|make)\b[^.?!]*\bhtml\b.*$/i, '').trim();
   const kind = formats.exec(brief)?.[0] ?? 'document';
-  const subject = brief.replace(/\b(?:in|as)\s+(?:(?:an?|the)\s+)?html\b|\bhtml\b/gi, '').replace(kind, ' ').replace(/^(?:an?|the)\s+/i, '').trim().replace(/^(?:on|about|for|in)\s+/i, '').trim();
+  const subject = brief.replace(/\b(?:in|as)\s+(?:(?:an?|the)\s+)?html\b|\bhtml\b/gi, '').replace(kind, ' ').replace(/^(?:an?|the)\s+/i, '').trim().replace(/^(?:to explain|explaining|on|about|for|in)\s+/i, '').trim();
   if (!subject || /^(?:this|that|it|up)$/i.test(subject)) return undefined;
   return { brief, kind, subject, html };
 }
@@ -120,6 +124,21 @@ export function libraryDocument(request: NonNullable<ReturnType<typeof writingRe
       section('Apply the decision','Identify which position differs from the agreed standard. Explain who should respond and how the next shift would know the kit is ready. Then identify a different task where the same idea would help.'),
     ],
   };
+  if (presentationKind(request.kind)) {
+    if (!/^(?:the )?theory of constraints$|^toc$/.test(topic)) return;
+    const minutesRecovered = 40 * 0.2;
+    const extraPacks = minutesRecovered * 120;
+    return { form: 'presentation', title: 'Theory of Constraints', sections: [
+      section('Which improvement changes the whole line?', 'Imagine that demand exceeds output and an order is due today. The filler is busy, the capper has a queue and the labeller sometimes waits. Where would one more productive minute increase good packs shipped? Follow the flow and test your answer.'),
+      { kind: 'process', heading: 'Follow a pack through the line', text: 'Filler releases filled packs\nCapper seals each pack at the limiting rate\nLabeller labels the sealed packs\nDispatch counts good packs shipped' },
+      section('Identify the constraint', 'Compare effective good-output rates on the same product and shift. Watch where work builds up and where equipment waits. A queue is a clue. Verify the candidate by checking whether recovering time there increases finished output. Demand, staffing or a release policy can also set the limit.'),
+      { kind: 'process', heading: 'Five focusing steps', text: 'Identify what limits the goal\nExploit its existing capacity\nSubordinate other work to its pace\nElevate capacity if the limit persists\nIdentify the new constraint and revisit old rules' },
+      section('Choose where to spend a maintenance hour', 'Fictional shift. The capper sets the pace at 120 good packs per minute. It lost 40 minutes. The labeller lost 30 minutes while a buffer kept the capper running. Which repair increases output if demand and downstream capacity are available?'),
+      section('Test the two choices', '| Change | Potential extra good packs |\n|---|---|\n| Recover 20% of capper downtime | ' + minutesRecovered + ' minutes × 120 = ' + extraPacks + ' packs |\n| Recover all 30 labeller minutes | 0 extra packs while the capper remains limiting |'),
+      section('Verify the gain on the next shift', 'Check good packs shipped, product mix, demand and buffer levels. If the capper runs faster and a queue now grows at the labeller, repeat the focusing steps there. What old release rule would you change?'),
+      section('Further reading', 'Eliyahu M. Goldratt, What Is This Thing Called Theory of Constraints? (1990). Luna’s manufacturing method library supplies the five focusing steps and the fictional downtime example.'),
+    ] };
+  }
   if (!/training|guide|handout|manual|document|report|briefing|lesson/i.test(request.kind)) return;
   const topicKey = (s: string) => normal(s).replace(/^(?:an?|the)\s+/, '');
   const records = methodRecords();
@@ -194,7 +213,7 @@ export function writingFromReply(text: string, title: string): DocumentDraft | u
 }
 
 export async function writeDocumentDraft(ctx: CapCtx, draft: DocumentDraft) {
-  const call = { id: uid(), name: 'build_report', input: { title: draft.title, sections: draft.sections } };
+  const call = { id: uid(), name: 'build_report', input: { title: draft.title, sections: draft.sections, ...(draft.form ? { form: draft.form } : {}) } };
   const result = await runCall(ctx, call, { confirmed: false });
   if (!result.ok || !result.show) throw new Error(result.ok ? 'The document was not saved.' : result.why);
   const step: Step = { call, title: 'Write the document', kind: 'local', status: 'done', says: result.says, refs: result.refs };

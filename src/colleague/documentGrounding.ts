@@ -27,7 +27,9 @@ export function requestedPhotoLabels(words: string) {
 }
 
 export function siteSubject(words: string) {
-  const m = object.exec(words);
+  // A named audience supplies the readers. Only the subject of the brief needs evidence.
+  const subjectWords = words.replace(/\b(?:for|to|teach|train)\s+(?:my|our|this|that)\s+(?:(?:production|factory|shift|maintenance|packing)\s+)?(?:teams?|operators?|staff|supervisors?)\b/gi, ' ');
+  const m = object.exec(subjectWords);
   if (m) return m[1].toLowerCase();
   if (namesFile(words) && /\b(?:using|use|based on|from|about)\b/i.test(words)) return 'named file';
   if (/\b(?:in|from|using|based on|shown in) (?:the |my |our )?(?:attached|uploaded|pictured|photographed)\b|\b(?:workbench|workstation|machine|line) (?:in|from) (?:the|my|our) (?:photo|file|picture)\b/i.test(words)) return 'subject in the source';

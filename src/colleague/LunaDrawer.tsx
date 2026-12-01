@@ -1,6 +1,6 @@
 /* LUNA'S HAMBURGER DRAWER (24 November — ChatGPT Android ☰). New chat at the foot, Chats, Projects (Luna work
  * folders — not Faultline 6M/PDCA), Library, Artifacts and Schedules. A folder is started from Luna: its chats and its document
- * library. Open factory workspace at the foot, out of the way. */
+ * library. Open factory at the foot, out of the way. */
 import { useEffect, useMemo, useState } from 'react';
 import { useProfile } from '../cloud/admin';
 import { useSession } from '../cloud/session';
@@ -45,7 +45,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
   onGone: (id: string) => void;
-  /** Env only: Open factory workspace at the foot, never in the thin bar. */
+  /** Env only: Open factory at the foot, never in the thin bar. */
   exit?: boolean;
 }) {
   const cs = useClientScope();
@@ -349,7 +349,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       {notice && <p className="sub ai-drawer-notice" role="status">{notice}</p>}
       <div className="ai-drawer-foot">
         <button type="button" className="btn ai-new" data-ai-new onClick={() => onPick()}><Icon name="plus" size="1.05em" />New chat</button>
-        {exit && <a className="nv-env-exit ai-drawer-exit" href="#/room" data-env-lines aria-label="Open factory workspace — Manual Mode"><span className="nv-env-factory-l">Open factory workspace</span></a>}
+        {exit && <a className="nv-env-exit ai-drawer-exit" href="#/room" data-env-lines aria-label="Open factory — Manual Mode"><span className="nv-env-factory-l">Open factory</span></a>}
       </div>
     </div>
   );

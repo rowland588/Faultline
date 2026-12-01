@@ -10,6 +10,12 @@ Rowland intends to move Luna to `luna.opexelevate.co.uk`. The current production
 
 At cutover, verify the Vercel domain and TLS, the Supabase sign-in and recovery redirects, Microsoft connector redirects and share links on both addresses. Verify the installed app and deep links on an existing device. IndexedDB, device-only workbooks, service workers and notification subscriptions belong to their browser origin. Keep the old origin accessible while the owner transfers or exports local-only work and verifies it at the new address. A redirect alone cannot transfer those records.
 
+## Creating from a topic
+
+A topic and a requested output can be the whole brief. Luna can teach an established method from general knowledge and the manufacturing library. “Make me a presentation explaining the Theory of Constraints” should open a usable deck immediately, including an explicitly fictional worked example. “For our team” identifies the audience. “Find the constraint on our line” requires facts about the line.
+
+Use original authoring for a different topic, audience or purpose. Presentations can be presented in the app and exported to PowerPoint or animated HTML. When current external facts are needed, the intended research flow is to retrieve appropriate public sources, show their dates and cite what was actually used. Generic model knowledge and a library reference are different from a fresh web lookup.
+
 ## Two jobs LUNA should be able to finish
 
 - **“Make me an educational video on OEE.”** Deliver a playable, captioned video. Show how availability, performance and quality affect one clearly labelled example shift. Use the app’s calculations for figures. Check that narration, captions and visuals agree and that the learner can apply the calculation to a new example.
