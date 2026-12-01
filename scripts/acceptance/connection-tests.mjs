@@ -27,7 +27,7 @@ try {
   await page.getByRole('button',{name:'Sign in and open file'}).waitFor();
   assert.equal(await box.inputValue(),own);
   assert.equal(await t.wide(),0);
-  assert.equal(await page.title(),'Faultline');
+  assert.equal(await page.title(),'Luna');
   await page.evaluate(()=>localStorage.setItem('faultline.ms.session.fileLink',JSON.stringify({access:'demo-token',expiresAt:Date.now()+600000})));
   await page.reload();
   await box.fill(own);
@@ -39,7 +39,7 @@ try {
   await page.setViewportSize({width:1536,height:880});
   await t.go('#/factory/data?link=1',0);
   await page.locator('[data-link-page] [data-link-url]').waitFor();
-  assert.equal(await page.title(),'Faultline');
+  assert.equal(await page.title(),'Luna');
   assert.equal(await t.wide(),0);
   console.log('PASS private URL sign-in handoff on phone, workbook in Luna with three worksheets and private origin, desktop link page and return title');
 } finally { await t.browser.close(); }

@@ -124,12 +124,14 @@ import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from 
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow } from '../lib/activeClient';
+import { activeClientNow, clientScope } from '../lib/activeClient';
 import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
+import { allPaceLines } from '../db/pace';
+import { listWorkspaces as readFactoryLines } from '../db/workspaces';
 import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
 import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
@@ -172,13 +174,15 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [all, setAll] = useState<ToolStudy[] | null>(null);
   const [folders, setFolders] = useState<ToolStudy[] | null>(null);
   const load = useCallback(async () => {
-    const [studies, methods] = await Promise.all([listAllStudies(), allProjects()]);
+    const [studies, methods, factory, placement] = await Promise.all([listAllStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
+    const customers = clientScope(factory, placement, '');
     setAll(studies.filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt));
     const folders = studies.filter(isLunaFolder);
     const represented = new Set(folders.map(f => (f.facts as LunaFolderFacts).faultlineProjectId ?? f.id));
     for (const method of methods) {
       if (represented.has(method.id)) continue;
-      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId });
+      const names = customers.projectClients(method.id);
+      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId, client: names.length === 1 ? names[0] : undefined });
       folders.push({ ...folder, facts: { ...folder.facts, faultlineProjectId: method.id, projectArchivedAt: method.archivedAt } as LunaFolderFacts });
     }
     setFolders(folders.sort((a, b) => b.updatedAt - a.updatedAt));
@@ -273,7 +277,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const openFolder = (id?: string) => {
-    if (id && projects.some(p => p.id === id)) void ensureProjectFolder(id);
+    const folder = folders?.find(f => f.id === id);
+    if (folder && (folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder));
     setOverviewId(undefined);
     setViewFolder(id);
     if (shownRef.current && slotRef.current === 'page') {
@@ -284,7 +289,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
