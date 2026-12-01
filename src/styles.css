@@ -18959,6 +18959,7 @@ body:has([data-luna-shown] .ai-type) .pdfr { bottom: auto; top: calc(var(--nv-to
    screen-minus-bar tall; now the main area is that tall and she takes what the notice leaves. The notice itself is one quiet line here. */
 .nv.is-env .nv-main { display: flex; flex-direction: column; height: calc(100vh - var(--nv-top)); height: calc(100dvh - var(--nv-top)); overflow: hidden; }
 .nv.is-env .nv-main > *:not(.luna-slot-page) { flex: none; }
+.nv.is-env .nv-main:has(.today) { overflow-y: auto; }
 .nv.is-env .nv-main .ai[data-ai-slot="page"] { height: auto; flex: 1 1 0; min-height: 0; }
 
 /* LUNA PRODUCT ON A PHONE, EMPTY (24 November — ChatGPT-simple): one column, hero scrolls or centres, compose docked — only .ai-turns scrolls */

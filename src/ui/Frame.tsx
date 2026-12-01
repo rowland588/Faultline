@@ -178,7 +178,8 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): at the front of Faultline, with AI Mode on, Luna is the page — no menu, no tabs, a thin
      bar (☰ chats drawer, Settings, you); Factory tools in the drawer foot; Everything is in Settings, not the first screen */
   const env = isEnvRoute(route, aiOn);
-  const lunaHere = aiOn && panel !== 'closed' && !env;
+  // The briefing shares Luna’s navigation but its main area contains the briefing, so replies need a panel.
+  const lunaHere = aiOn && panel !== 'closed' && (!env || route.name === 'today');
   /* on a phone, going to another page while Luna fills the screen brings the page to the front, Luna a bar at the foot — the person
      went there to see it (the floor: one thing at a time) */
   const pageHash = useHash();
