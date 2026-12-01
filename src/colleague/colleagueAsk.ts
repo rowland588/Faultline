@@ -361,8 +361,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
      for that round was a second wait on the same picture. Hold this answer's first work focus and reuse it
      unless a step moved the subject (set_focus and kin rewrite the threads focusText reports). */
   const FOCUS_AGAIN = new Set(['set_focus', 'park_focus', 'update_context', 'record_observation', 'plan_job', 'job_step']);
-  let heldFocus: string | undefined;
-  const checkedEnd = async (reply: string) => checkFigures(reply, held, [...said, fastStart ? '' : (heldFocus ?? ''), prefs]);
+  let heldFocus: Promise<string> | undefined;
+  const checkedEnd = async (reply: string) => checkFigures(reply, held, [...said, fastStart ? '' : ((await heldFocus) ?? ''), prefs]);
   const now = deps.now ?? (() => Date.now());
   const t0 = now();
   let firstAt: number | undefined;
@@ -420,8 +420,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       total += 1;
       /* remaining fast chat must not wait on files, Today or what-stands-now — a hello never reaches here.
          A pending work round reuses this answer's first focus unless the subject moved. */
-      const focus = (!pending && fastStart) ? '' : (heldFocus ?? await ask.focus());
-      if (!fastStart) heldFocus = focus;
+      const focus = fastStart ? (pending ? await ask.focus() : '') : await (heldFocus ??= Promise.resolve(ask.focus()));
       const body: ColleagueBody = {
         task: 'colleague', turns, ...(ask.images?.length ? { images: ask.images } : {}),
         focus: stopping ? `${focus}\n${STOP_NOTE}` : focus, ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
