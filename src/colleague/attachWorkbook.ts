@@ -20,6 +20,7 @@ import { WHO, appendAction, appendTurn } from './conversation';
 import type { FileOrigin } from '../lib/data/sources';
 import type { WorkbookProfile } from '../lib/workbook/read';
 import { readXlsx } from '../lib/xlsxRead';
+import { fromBlob, zipIndex } from '../lib/workbook/zip';
 import { csvRows, downtimeTable } from '../capabilities/intel/pareto';
 import { keepImport } from '../capabilities/intel/caps';
 
@@ -131,8 +132,15 @@ async function prepareLook(c: CapCtx & { conversationId: string }, r: Read): Pro
 export { attachLossShift } from './lossPipeline';
 
 export async function importDowntime(ctx: Omit<CapCtx, 'conversationId'>, conversation: () => Promise<string>, file: File, o: { lineId?: string; client?: string } = {}): Promise<{ took: false } | { took: true; ok: boolean; says: string }> {
-  if (!/\.(csv|xlsx|xls|tsv|txt)$/i.test(file.name)) return { took: false };
-  const sheets = /\.xlsx?$/i.test(file.name) ? readXlsx(await file.arrayBuffer()).map(x => x.rows) : [csvRows(await file.text())];
+  if (!/\.(csv|xlsx|xlsm|tsv|txt)$/i.test(file.name)) return { took: false };
+  const excel = /\.xls[xm]$/i.test(file.name);
+  if (excel) {
+    // The complete workbook is already processed in a worker. The optional Pareto
+    // shortcut uses a DOM and must fit its memory budget after decompression.
+    const entries = await zipIndex(fromBlob(file));
+    if (entries.reduce((bytes, entry) => bytes + entry.size, 0) > 8 * 1024 * 1024) return { took: false };
+  }
+  const sheets = excel ? readXlsx(await file.arrayBuffer()).map(x => x.rows) : [csvRows(await file.text())];
   const table = sheets.map(rows => downtimeTable(rows)).find(t => t && t.rows.length);
   if (!table) return { took: false };
   const cid = await conversation();
