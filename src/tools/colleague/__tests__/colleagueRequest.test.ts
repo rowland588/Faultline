@@ -52,8 +52,7 @@ describe('Claude request cost and capability routing', () => {
     const ask = input('Review the line data.');
     const user = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults);
     const exam = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults, true);
-    expect(JSON.stringify(user.params.tools)).toContain('web_search_20250305');
-    expect(user.params.tools).toContainEqual({ type: 'web_search_20250305', name: 'web_search', max_uses: 3 });
+    expect('tools' in user.params && user.params.tools).toContainEqual({ type: 'web_search_20250305', name: 'web_search', max_uses: 3 });
     expect(JSON.stringify(exam.params)).not.toContain('web_search_20250305');
 
     expect(JSON.stringify(exam.params.messages)).toContain('"cache_control":{"type":"ephemeral"}');
@@ -71,10 +70,10 @@ describe('Claude request cost and capability routing', () => {
   it('offers research on a named unfamiliar concept and falls back honestly if browsing is disabled', () => {
     const unknown = input('Is the Velorin seven-drum theorem an established manufacturing method?');
     const live = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, defaults);
-    expect(JSON.stringify(live.params.tools)).toContain('web_search_20250305');
+    expect(JSON.stringify(live.params)).toContain('web_search_20250305');
     expect(JSON.stringify(live.params.system)).toContain('ask for its spelling or context');
     const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
-    expect(JSON.stringify(blocked.params.tools)).not.toContain('web_search_20250305');
+    expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
     expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');
     expect(searchUnavailable(Object.assign(new Error('Web search is not enabled for the organization'), { status: 400 }))).toBe(true);
     expect(searchUnavailable(Object.assign(new Error('Rate limit reached'), { status: 429 }))).toBe(false);

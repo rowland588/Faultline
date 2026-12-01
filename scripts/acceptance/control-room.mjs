@@ -241,6 +241,13 @@ await page.setViewportSize({ width: 390, height: 844 });
 await board();
 await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
 await shot('11-phone');
+const summary = page.locator('[data-fold="factory-summary"]');
+ok(!(await summary.locator('.fq-cards').isVisible()), '11a the summary starts folded on the phone');
+await summary.locator('.fold-toggle').click();
+await page.locator('.fac-home').evaluate(el => {
+  for (let parent = el.parentElement; parent; parent = parent.parentElement) parent.scrollTop = 0;
+  window.scrollTo(0, 0);
+});
 const pos = await page.evaluate(() => {
   const r = s => document.querySelector(s)?.getBoundingClientRect();
   const says = r('.jb-says'), fac = r('.fac-home'), needs = r('.fq-recs'), fab = r('.nv-bar .nv-bi.is-plus'), tiles = r('.jb-stats'), cards = r('.fq-cards');
