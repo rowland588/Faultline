@@ -231,7 +231,7 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
     ...(f.sheets ? { sheets: f.sheets } : {}), ...(f.notRead?.length ? { notRead: f.notRead } : {}), ...(whose ? { client: whose } : {}),
     ...(before?.facts.departmentId ? { departmentId: before.facts.departmentId } : {}), ...(before?.facts.machine ? { machine: before.facts.machine } : {}),
     ...(conversationId ? { conversationId } : {}),
-    ...(folderId ? { folderId } : {}),
+    ...(folderId ? { folderId, projectId: folderId } : {}),
     ...(f.origin ? { origin: f.origin } : {}),
   };
   const s: ToolStudy = { id: uid(), tool: 'source', name: facts.name, ...(lineId ? { workspaceId: lineId } : {}), ...(projectId ? { projectId } : {}), facts: { source: facts } as unknown as ToolStudy['facts'], uses: [], startedAt: t, createdAt: t, updatedAt: t };
@@ -1156,10 +1156,18 @@ const artifactRef = (a: { id: string; title: string }): CapRef => ({
   kind: 'artifact', id: a.id, label: a.title, href: `/ai?work=artifact:${encodeURIComponent(a.id)}`,
 });
 
-async function artifactsInHand(): Promise<StandingArtifact[]> {
-  const s = await handScope();
+export async function artifactsInHand(ctx: CapCtx, openFolder?: string): Promise<StandingArtifact[]> {
+  const [s, chat] = await Promise.all([handScope(), chatScopeOf(ctx)]);
+  let projectId = chat?.folderId;
+  if (!ctx.conversationId && openFolder) {
+    const folder = await getStudy(openFolder);
+    const facts = folder?.facts as { lunaFolder?: boolean; projectArchivedAt?: number; client?: string } | undefined;
+    if (!facts?.lunaFolder || facts.projectArchivedAt || (facts.client && (archivedKeys(s.archived).has(customerKey(facts.client)) || (s.filtering && customerKey(facts.client) !== customerKey(s.client))))) return [];
+    projectId = openFolder;
+  }
   const gone = archivedKeys(s.archived);
   return (await standingArtifacts()).filter(a => {
+    if ((a.folderId ?? '') !== (projectId ?? '')) return false;
     const whose = a.client ?? '';
     if (!whose) return !s.filtering || s.clients.length <= 1;
     if (gone.has(customerKey(whose))) return false;
@@ -1173,9 +1181,9 @@ export const listArtifacts: Capability = {
   name: 'list_artifacts', title: 'Artifacts', kind: 'read',
   validate: raw => checkObject(raw ?? {}, { words: { kind: 'string', label: 'words in its title', max: 120 } }),
   allowed: anyone,
-  async run(_ctx, input: { words?: string }): Promise<CapResult> {
+  async run(ctx, input: { words?: string }): Promise<CapResult> {
     const words = (input.words ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    const listed = (await artifactsInHand()).filter(a => !words.length || words.some(w => a.title.toLowerCase().includes(w)));
+    const listed = (await artifactsInHand(ctx)).filter(a => !words.length || words.some(w => a.title.toLowerCase().includes(w)));
     const said = listed.length
       ? `Artifacts (newest first): ${listed.slice(0, 12).map(a => {
           const when = new Date(a.at).toISOString().slice(0, 10);
@@ -1197,8 +1205,8 @@ export const openArtifact: Capability = {
   name: 'open_artifact', title: 'Open an artifact', kind: 'local',
   validate: raw => checkObject(raw ?? {}, { artifactId: { kind: 'string', label: 'the artifact', max: 80 }, words: { kind: 'string', label: 'words in its title', max: 120 } }),
   allowed: anyone,
-  async run(_ctx, input: { artifactId?: string; words?: string }): Promise<CapResult> {
-    const listed = await artifactsInHand();
+  async run(ctx, input: { artifactId?: string; words?: string }): Promise<CapResult> {
+    const listed = await artifactsInHand(ctx);
     let hit = input.artifactId ? listed.find(a => a.id === input.artifactId) : undefined;
     if (!hit && input.artifactId) {
       const named = await getStandingArtifact(input.artifactId);

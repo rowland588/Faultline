@@ -27,7 +27,7 @@ let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const errs = [];
 const open = async (w, h) => {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
@@ -43,7 +43,7 @@ const open = async (w, h) => {
 const { ctx, page } = await open(1360, 900);
 
 /* 1 — the name and the sentence */
-ok(flat(await page.locator('.door-name').innerText()) === 'Faultline', '1 the name — Faultline (13 November: the product is Faultline again, Luna the colleague within it)');
+ok(flat(await page.locator('.door-name').innerText()) === 'LUNA', '1 Luna is the product name on the sign-in page');
 ok(flat(await page.locator('.door-line').innerText()) === 'The Operational Improvement System', '1 the descriptor is clear without an extra pitch');
 /* the split F on its lime tile since 19 November (minimal v2, as the installed icons draw it): the tile and the F's four pieces */
 ok(await page.locator('.door-top .logo-mark rect').count() === 5 && (await page.locator('.door-top .logo-mark rect').first().getAttribute('fill'))?.toLowerCase() === '#d8eb77' && await page.locator('.door-trace').count() === 0, '1 the shared split-F mark on its lime tile, without a duplicate decorative trace');
@@ -121,7 +121,7 @@ for (const path of ['/', '/how-it-works.html']) {
     const g = parsed[0]?.['@graph'] ?? [];
     const app = g.find(n => n['@type'] === 'SoftwareApplication');
     const org = g.find(n => n['@type'] === 'Organization');
-    ok(app?.name === 'Faultline' && org?.name === 'Opex Elevate', '7 the product is Faultline and its parent Opex Elevate', JSON.stringify([app?.name, org?.name]));
+    ok(app?.name === 'Luna' && org?.name === 'Opex Elevate', '7 the product is Luna and its parent Opex Elevate', JSON.stringify([app?.name, org?.name]));
     ok(/operational improvement system/i.test(app?.description ?? '') && /Luna/.test(app?.description ?? '') && !/control room for change|am I in control/i.test(app?.description ?? ''), '7 the description says the lifecycle, none of the old words', app?.description);
   }
 }

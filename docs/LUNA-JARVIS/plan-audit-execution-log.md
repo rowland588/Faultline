@@ -1,5 +1,20 @@
 # Luna Jarvis build plan — audit execution log
 
+## Execution record · 1 December 2026
+
+Rowland authorised the complete J0–J12 build. Luna owns the project and its operational methods. Every Line Recovery starts with Loss Engine. Deleting a project by request archives it reversibly.
+
+| Slices | Implemented path | Verification |
+| --- | --- | --- |
+| J0–J2, J5 | One project identity, drawer navigation, optional customer, project library and independently saved HTML | Project and drawer browser fixtures, desk and phone. Legacy projects remain addressable. |
+| J3–J4 | Conversation can establish a project, add a confirmed method and compose its tools. Selected tools open the real page with method and phase. | Project fixture reads back the IDs and exercises a tool launch. |
+| J6–J8 | Method findings, OEE and linked workbook baselines, current readings, overview PDF and full recovery paper | Downloaded PDFs compared with saved fixture shifts. Excel fixture updates its source and checks baseline retention. |
+| J9–J11 | Confirm photo evidence on a named problem, record a project visit observation, archive and restore the project | Fixture browser checks writes, duplicate photo requests, refusal for a read-only member and both archive transitions. Physical microphone and camera hardware require device evidence. |
+| J12 | Found project → add method → import shift → inspect performance → download PDFs → archive/restore | Integrated in the existing loss-engine-import acceptance story. GitHub release verification and deployed versions determine release status. |
+
+The gate exercises the rest of the app too. Keep imported data, observations and results distinct in all reports. The project overview includes dated site observations and the latest readings with their baseline. The full recovery report carries line findings, actions and measured shift evidence.
+
+
 **29 November 2026 · Four execution rounds with evidence.** Audited plan: [luna-jarvis-system-build-plan.md](system-build-plan.md). No application code changed.
 
 ---

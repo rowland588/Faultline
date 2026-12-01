@@ -18,6 +18,7 @@
  *   8  LUNA            said another way it goes to Luna — one request, the look sent, never a cell;
  *   9  THE PHONE       nothing off the side, the offered follow-ups a thumb's height. */
 import { execFileSync } from 'node:child_process';
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -74,7 +75,9 @@ const fresh = async () => {
 /* ---- 1 · unaided ---- */
 let m = E.march;
 await read(await attach(F('march')));
-ok(/no AI used/.test(said), '1 the first look appears by itself, marked done in the app');
+ok(said.includes('What would you like to do with it?'), 'march has one upload receipt');
+said = t.norm(await savedWorkbookReading(page, 'shift-report-march.xlsx'));
+
 has(`I have taken “Packs” as the figure that matters: ${n0(m.unaided.packs)} over ${m.rows} rows`, '1 unaided, the packs lead and every row is counted — the generator’s unaided total');
 hasNot('Read the way you told me', '1 nothing has been told');
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
@@ -120,6 +123,8 @@ ok(asks.length === 0, `3 no request was sent for the pack (${asks.length})`);
 await fresh();
 m = E.april;
 await read(await attach(F('april')));
+ok(said.includes('What would you like to do with it?'), 'april has one upload receipt');
+said = t.norm(await savedWorkbookReading(page, 'shift-report-april.xlsx'));
 has(`Read the way you told me (${today}, on “shift-report-march.xlsx”): “Standing” read as time lost; “Score” averaged, never added; “Crew” never added up; rows where “Type” is “Trial” left out.`, '4 April is read the way March was — and it says so, with the day and the file');
 has(`That reads ${m.told.rows} of ${m.rows} rows; the ${m.told.out} left out carry ${n0(m.told.standingOut)} of “Standing”.`, '4 April’s own trial rows');
 has(`I have taken “Standing” as the figure that matters: ${n0(m.told.standing)} over ${m.told.rows} rows`, '4 right first time — the generator’s figure as the site reads it');
@@ -148,6 +153,8 @@ ok(asks.length === 0, `6 no request was sent (${asks.length})`);
 await fresh();
 m = E.may;
 await read(await attach(F('may')));
+ok(said.includes('What would you like to do with it?'), 'may has one upload receipt');
+said = t.norm(await savedWorkbookReading(page, 'shift-report-may.xlsx'));
 has(`I have taken “Packs” as the figure that matters: ${n0(m.unaided.packs)} over ${m.rows} rows`, '7 May is read from nothing');
 hasNot('Read the way you told me', '7 a forgotten reading is never applied');
 ok(asks.length === 0, `7 no request was sent (${asks.length})`);
@@ -156,7 +163,7 @@ ok(asks.length === 0, `7 no request was sent (${asks.length})`);
 await say('The trial runs should not count, and the score is out of a hundred so adding it means nothing — can you sort that out and tell me which line stands the most?');
 ok(asks.length === 1, `8 said another way it goes to Luna — one request (${asks.length})`);
 const sent = JSON.stringify(asks[0] ?? {});
-ok(sent.includes('I have taken “Packs” as the figure that matters'), '8 she is sent the look');
+ok(sent.includes('shift-report-may.xlsx') && sent.includes(n0(m.unaided.packs)), '8 she is sent the look');
 ok(!sent.includes('"Trial","Production"') && !/\b20\d{3},\d{2},\d{2,3},[4-7]\b/.test(sent), '8 and never the workbook’s cells');
 
 /* ---- 9 · the phone ---- */

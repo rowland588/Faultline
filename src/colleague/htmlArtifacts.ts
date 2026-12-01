@@ -31,7 +31,7 @@ const clientOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
   (s.facts as { client?: string }).client;
 
 const folderOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
-  (s.facts as { folderId?: string }).folderId;
+  (s.facts as { projectId?: string }).projectId ?? (s.facts as { folderId?: string }).folderId;
 
 function metricValue(v: number | string | null | undefined, i: number, result: DataResult['result']): string {
   if (v == null) return 'not recorded';
@@ -66,6 +66,7 @@ function asStanding(s: ToolStudy, a: HtmlArtifact, conversationId: string): Stan
 
 export async function standingArtifacts(): Promise<StandingArtifact[]> {
   const all = await listAllStudies();
+  const byId = new Map(all.map(s => [s.id, s]));
   const out: StandingArtifact[] = [];
   const seen = new Set<string>();
   for (const s of all) {
@@ -73,7 +74,10 @@ export async function standingArtifacts(): Promise<StandingArtifact[]> {
     for (const a of htmlArtifactsOf(s)) {
       if (seen.has(a.id)) continue;
       seen.add(a.id);
-      out.push(asStanding(s, a, birthplaceOf(s)));
+      const birth = birthplaceOf(s);
+      const artifact = asStanding(s, a, birth);
+      const project = artifact.folderId ?? (birth ? folderOf(byId.get(birth) ?? { facts: {} }) : undefined);
+      out.push(project ? { ...artifact, folderId: project } : artifact);
     }
   }
   for (const s of all) {
@@ -108,7 +112,7 @@ async function writeStanding(artifact: HtmlArtifact, extra: { conversationId?: s
       lunaArtifact: true,
       ...(conversationId ? { conversationId } : {}),
       ...(client ? { client } : {}),
-      ...(folderId ? { folderId } : {}),
+      ...(folderId ? { folderId, projectId: folderId } : {}),
       htmlArtifacts: [artifact],
     } as ToolStudy['facts'],
     uses: keep?.uses ?? [],

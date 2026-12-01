@@ -16,6 +16,8 @@ const src = (id: string, o: { conversationId?: string; folderId?: string; client
 describe('a Luna Project is a work folder, not a Faultline project', () => {
   it('is a talk study marked lunaFolder, never a conversation', () => {
     const p = newLunaFolder({ id: 'p', at: 10, name: 'Line 7 downtime', client: 'Acme Foods' });
+    expect(p.facts).toMatchObject({ lunaProject: true });
+    expect(isLunaFolder({ tool: 'talk', facts: { ...p.facts, lunaFolder: true } as typeof p.facts })).toBe(true);
     expect(isLunaFolder(p)).toBe(true);
     expect(isConversation(p)).toBe(false);
     expect(folderTitle(p)).toBe('Line 7 downtime');

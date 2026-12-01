@@ -17,6 +17,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
+import { basename } from 'node:path';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbm-'));
@@ -57,9 +59,10 @@ const say = async words => {
 
 /* ---- 1 · the rows the reports leave out ---- */
 let turn = await attach(file);
-let said = t.norm(await turn.innerText());
+ok(/What would you like to do with it/.test(await turn.innerText()), '1 the attachment has one short receipt');
+let said = t.norm(await savedWorkbookReading(page, basename(file)));
 const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 130)}"`);
-ok(/no AI used/.test(said), '1 the first look appears by itself, marked done in the app');
+
 has('18 formulas on “Report” — of the 22 that add up “Production” under a condition — take only the rows where “Rework flag” is 0', '1 the rule is read from the report’s own formulas');
 has(`I have read it the same way: ${n(E.rows - E.flagRows)} of ${n(E.rows)} rows`, '1 the rows kept, as the generator counted them');
 has(`The ${E.flagRows} left out carry ${money(E.opFlagged)} of “Op var £”; with them it is ${money(E.opAll)}`, '1 what the rows left out carry, and the total with them');
@@ -84,10 +87,7 @@ has('not that either is right', '3 agreeing is not claimed to be right');
 has('“Trend” shows 30 error cells — the workbook’s own checks (“Health”) say that is intended', '3 the errors it says are on purpose are not warned about as wrong');
 ok(!said.includes('may be wrong or out of date'), '3 …and the old warning is gone');
 ok(asks.length === 0, `1–3 NOTHING was sent to the AI service (${asks.length} requests)`);
-const chips = await turn.locator('.ai-sug').allInnerTexts();
-ok(chips.includes('Show “Op var £” week by week'), `2 week by week is offered: ${chips.join(' | ')}`);
-
-/* ---- 4 · every row, and back ---- */
+ok(await turn.locator('.ai-sug').count() === 0, 'upload keeps the next step open for the person');
 turn = await say('Read every row');
 said = t.norm(await turn.innerText());
 ok(/no AI used/.test(said), '4 “Read every row” is answered by the app');

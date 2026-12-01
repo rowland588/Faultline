@@ -85,7 +85,7 @@ const cidNow = () => page.evaluate(async () => { const all = (await (await impor
 const listed = async () => {
   await t.go('#/ai', 2500);
   await openLunaContext(page); await openLunaFolds(page, ['luna-files']);
-  return page.locator('[data-luna-file]').evaluateAll(es => es.map(e => `${e.getAttribute('data-luna-file')} | ${e.querySelector('[data-luna-file-where]')?.textContent?.replace(/\s+/g, ' ').replace(/ · read .*/, '') ?? ''}`));
+  return page.locator('[data-luna-files] [data-luna-file]').evaluateAll(es => es.map(e => `${e.getAttribute('data-luna-file')} | ${e.querySelector('[data-luna-file-where]')?.textContent?.replace(/\s+/g, ' ').replace(/ · read .*/, '') ?? ''}`));
 };
 const customers = fn => page.evaluate(async ([f, a]) => { const c = await import('/src/lib/customers.ts'); const r = await c[f](...a); return { ok: !!r.ok, why: r.why ?? '' }; }, fn);
 const choose = client => page.evaluate(async c => { (await import('/src/lib/activeClient.ts')).setActiveClient(c); }, client);

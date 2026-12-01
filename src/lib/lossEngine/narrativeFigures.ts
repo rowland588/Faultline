@@ -3,14 +3,15 @@ import { penceToPounds } from './money';
 
 /** Numbers Luna may quote from a loss report — every £ as pounds and pence, minutes as worked. */
 export function narrativeFigurePool(r: LossEngineReport): number[] {
-  const madePacks = r.expectedPacks - r.shortPacks;
+  const madePacks = r.goodPacks ?? (r.shortPacks > 0 ? r.expectedPacks - r.shortPacks : undefined);
   const out: number[] = [
     r.sigmaMinutes,
     r.effectiveMinutes,
     r.oee,
     r.expectedPacks,
     r.shortPacks,
-    madePacks,
+    ...(madePacks === undefined ? [] : [madePacks]),
+    ...(r.availableMinutes === undefined ? [] : [r.availableMinutes]),
     100 * r.oee,
     ...Object.values(r.families),
     ...r.ledger.map(l => l.minutes),

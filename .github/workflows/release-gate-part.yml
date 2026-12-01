@@ -103,14 +103,17 @@ jobs:
         if: always()
         run: |
           cat "$RUNNER_TEMP/release-gate/summary.txt" 2>/dev/null || true
-          for log in "$RUNNER_TEMP/release-gate/"*.log; do
-            if grep -Eq '^FAIL|^MISSING|Error:|TimeoutError|NOT accepted|acceptance check.*failed' "$log"; then
-              echo "::group::$(basename "$log")"
-              grep -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
-              tail -n 100 "$log"
-              echo '::endgroup::'
-            fi
-          done
+          while IFS= read -r line; do
+            [[ "$line" == FAIL\ * ]] || continue
+            name=${line#FAIL }
+            name=${name% (*}
+            log="$RUNNER_TEMP/release-gate/$(tr ' /' '__' <<< "$name").log"
+            [ -f "$log" ] || continue
+            echo "::group::$(basename "$log")"
+            grep -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
+            tail -n 100 "$log"
+            echo '::endgroup::'
+          done < "$RUNNER_TEMP/release-gate/summary.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

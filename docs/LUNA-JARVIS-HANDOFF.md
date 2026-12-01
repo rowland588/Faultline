@@ -1,4 +1,12 @@
-# Luna Jarvis — handoff for another AI (30 November 2026)
+# Luna Jarvis — release handoff (1 December 2026)
+
+Rowland has authorised J0–J12. Every Line Recovery starts with Loss Engine. Follow PR #94 and its release verification for shipping status.
+
+When someone says “delete this project”, Luna offers to archive the whole project. Confirming archives it. Restoring brings back the same project and its records.
+
+
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
 
 **Rowland:** continue Jarvis / Projects work from here. **Read this page first**, then the locked decisions.
 
@@ -6,14 +14,14 @@
 
 1. **`AGENTS.md`** — ten mistakes, git, gate.
 2. **`CLAUDE.md`** — repo law (read whole before code).
-3. **`docs/STATE.md`** — **§ HANDOFF Jarvis (30 Nov)** at the top + what is live.
+3. **`docs/STATE.md`** — current release status at the top.
 4. **`docs/LUNA-PRODUCT.md`** — **live** Luna shell today (still says **Workspaces**).
 5. **`docs/LUNA-AGENT.md`** — ladder G1–G7; measure jobs finished alone.
 6. **This folder:** `docs/LUNA-JARVIS/` — vision **locked**, **not shipped**.
 
-## Live vs locked (do not confuse)
+## Production baseline and design decision on 30 November
 
-| | Live on `main` today | Locked vision (30 Nov) — **no code until go** |
+| | On `main` on 30 November | Authorised target |
 |---|---|---|
 | Luna folders | Flat **`lunaFolder`**, drawer **Workspaces** / New workspace | **Projects** (Claude parity), optional customer **on project only** |
 | Engagement | Faultline `#/projects` methods; no Luna project record | **Project = own world**: chats, files, tool set, dashboard, KPI watch |
@@ -55,7 +63,7 @@ Summary:
 
 ## Go rule
 
-**Nothing new on `main` until Rowland says go per slice** (e.g. *go J0* = merge law into `LUNA-PRODUCT.md` / `DIRECTION.md`; *go J1* = Projects drawer). Docs in this folder may land on `main` without go; **behaviour** may not.
+The 1 December authorisation covers all slices. Release after the acceptance flows pass and verify the deployed revision.
 
 ## Open decisions (need Rowland)
 

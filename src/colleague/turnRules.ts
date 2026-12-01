@@ -26,6 +26,8 @@ import type { FigureSource } from './figureCheck';
 import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, turnsOfConversation, type Thread, type Used } from './conversation';
 import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
+import { customerOfFolder, folderTitle, isLunaFolder, type LunaFolderFacts } from './lunaFolder';
+import { customerKey } from '../lib/customers';
 import { filesKnown } from './knows';
 import { jobOpen } from './job';
 import { jobWriteMayAuto } from './jobWrites';
@@ -94,6 +96,7 @@ type FocusOpts = NonNullable<Parameters<typeof focusText>[1]>;
 export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> = {}, ctx?: CapCtx): Promise<string> {
   const f = factsOfConversation((await getStudy(cid)) as ToolStudy);
   const wf = f as WalkFacts;
+  const projectId = f.projectId ?? f.folderId;
   /* THIS CHAT'S FILES (24 November): attached here, and when the chat is in a Luna work folder, that folder's library —
      never another chat's, never another project's, never an archived customer's (capabilities/data sourcesForChat).
      Each with what it SAYS, the headline its first look left (colleague/knows): a question it answers needs no file attached. */
@@ -103,11 +106,11 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   const picked = (f as { ownerSource?: { id: string; userId: string } }).ownerSource;
   const [visible, nb, ac, studies, standing, connectionHealth] = await Promise.all([
     sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }),
-    notebookFor(f.threads ?? []),
+    projectId ? undefined : notebookFor(f.threads ?? []),
     activeClientNow(),
     listAllStudies(),
-    pictureNow().catch(e => { console.warn('what stands now could not be read', e); return undefined; }),
-    connectionHealthNow().catch(() => undefined),
+    projectId ? undefined : pictureNow().catch(e => { console.warn('what stands now could not be read', e); return undefined; }),
+    projectId ? undefined : connectionHealthNow().catch(() => undefined),
   ]);
   const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
   const knownFiles = filesKnown(newestFiles(visible), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
@@ -116,14 +119,26 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   /* THE VISIT IN HAND (C6, lib/visits) — the customer and the visit always said, so a new business with no line is still in hand */
   const vv = await import('../lib/visits');
   const v = vv.visitInHand(vv.visitsOf(studies), vv.storedVisit());
-  const visit = v ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
+  const visit = v && !projectId ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
   /* WHO SHE IS TALKING TO (colleague/person): the person and their practice (Your brand), their capacity — independent, or a member
      of one business in the role its administrator gave — and the business in hand. For depth and manner only. */
   const role = forcedOrgRole() ?? myOrgRole();
   const person = personSaid({ name: greetName() || undefined, practice: readBrand()?.business, ...(role ? { role: roleName(role), roleIs: ORG_ROLES.find(r => r.role === role)?.who } : {}), own: role === 'admin' || role === undefined, clients: ac.clients, client: ac.client || (ac.clients.length === 1 ? ac.clients[0] : '') });
   /* WHAT STANDS NOW (G3b, colleague/picture): the customer in hand's lines and Today's briefing, in the pages' own words — read at
      most once a change of the records; a picture that cannot be read is left out, never made up */
-  const picture = [standing, connectionHealth].filter(Boolean).join('\n') || undefined;
+  const folder = projectId ? studies.find(s => s.id === projectId && !s.deletedAt && isLunaFolder(s)) : undefined;
+  const client = folder && customerOfFolder(folder);
+  const engagement = folder?.facts as LunaFolderFacts | undefined;
+  const projectVisible = folder && !engagement?.projectArchivedAt && (!client || (!ac.archived.has(customerKey(client)) && (!ac.client || customerKey(client) === customerKey(ac.client))));
+  const projectPicture = projectVisible ? [
+    `Current Luna project: ${folderTitle(folder)}.`,
+    `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For delete or archive use archive_luna_project on its own confirmation card. To bring the work back use restore_luna_project.`,
+    engagement?.goal ? `Project goal: ${engagement.goal}` : '',
+    engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'This project has no method yet.',
+    ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
+    engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
+  ].filter(Boolean).join('\n') : undefined;
+  const picture = [projectPicture, standing, connectionHealth].filter(Boolean).join('\n') || undefined;
   const o = outputsOfConversation({ facts: f } as ToolStudy);
   const sf = f.sessionFocus;
   const onScreen = sf ? o.reports.find(r => r.id === sf.reportId) : undefined;
@@ -131,7 +146,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     reportId: sf.reportId, version: sf.version, title: onScreen.title, form: onScreen.form,
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
-  return focusText(f.threads ?? [], { ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  return focusText(f.threads ?? [], { ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */

@@ -33,6 +33,8 @@ export interface CapCtx {
   /** The level the screen already knows for this person (cloud/access useAccess), which wins when given — e.g. the AI screen
    *  open on a project they were invited to as a client. */
   level?: Access;
+  /** Project for which the screen resolved level. */
+  levelProjectId?: string;
   /** When the person's latest words were heard (their turn's time) — a live measurement stamps an event at the moment it was said,
    *  not when the reply came back (docs/AI-OPERATING.md §4). */
   saidAt?: number;

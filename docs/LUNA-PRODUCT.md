@@ -1,5 +1,8 @@
 # Luna’s product shape — 26 November 2026
 
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
+
 **Subject before illustration.** A training guide explains what the method achieves, its essential practices, how to apply it, its limits and what would demonstrate improvement. Place each visual where it teaches a decision. A request about a particular workplace requires relevant, accessible material. Method knowledge, an unrelated file or a generated picture cannot establish a local condition. Identify the basis in the saved work and distinguish a worked example from measured site performance.
 
 **1 December 2026 product direction.** The entire app will carry the LUNA brand. Grok through the xAI API is the planned provider for conversation and generated media. The live gateway continues to use Claude. See [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md) for the customer experience and the checks before switching.
@@ -47,25 +50,11 @@ Artifacts contains saved HTML as **independent records**. The original Excel fil
 
 **Release check.** A fixture begins as an uploaded Excel file. The person accepts tracking and supplies its original URL. A revised workbook changes the night-shift total while the dashboard is open. The check also covers customer isolation, a source outage, the downloaded live HTML and stopping tracking. It uses the production calculation code and performs no model calls. The full gate runs it, and pull requests affecting dashboards run it separately. See [the browser check](../scripts/acceptance/luna-live-dashboard.mjs).
 
-## 3. Workspaces, not projects
+## 3. Luna Projects
 
-**On Luna’s screen the word is workspace** — a named folder of **data and chats**. Never “project”. Never a Faultline method
-(6M, PDCA, DMAIC, catalogue tools).
+A project groups related conversations and their shared library. Give it any name. A customer is optional and is chosen on the project. Existing workspace records keep their IDs, files and conversations. Loose chats keep their own attachments. The drawer opens with Chats, Projects and Artifacts. Project outputs belong with the project.
 
-How it is meant to work:
-
-1. An Excel upload or a live connector **starts in the chat**.
-2. The person can ask her to file it into a named workspace — in their own words.
-3. That **workspace owns** the uploads, live connectors, and chats moved into it.
-4. A chat **in** a workspace talks **only about that workspace’s data**. A chat not in a workspace sees only itself.
-5. Nothing from another workspace or another chat leaks in. The customer guard still holds.
-
-**Live now** (`colleague/lunaFolder`, `move_into_workspace`, proved by `luna-projects.mjs`): the machinery is those work
-folders — isolation, library, customer stamp. The drawer says **Workspaces** / **New workspace**. An upload or connector
-starts in the chat; she files the chat and its files into a named folder (`move_into_workspace`) from the intent — put
-this with Night shift, file this under packing — not a magic phrase (without a name she asks once). Chat and file menus
-use the same move, with customer checks. A chat in a workspace talks only about that workspace’s data. Archived customers
-are never included. Keep-up re-reads stay in that workspace.
+The approved Jarvis build adds a link to a Faultline method project, confirmed operations, a tool set and a dashboard drawn from recorded results. See the [build plan](LUNA-JARVIS/system-build-plan.md) and STATE for delivery status.
 
 A chat already keeps everything that happened in it (messages, uploads, graphs, papers, attachments).
 

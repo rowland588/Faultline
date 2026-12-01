@@ -6,9 +6,9 @@ const t = await openApp(); const { page: p, ok } = t;
 const shots = process.env.UI_REVIEW_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 await t.seed();
-await t.go('#/');
+await t.go('#/room');
 ok(JSON.stringify((await p.locator('.nv-rail .nv-ri .nv-ri-l').allInnerTexts()).map(s=>s.trim())) === JSON.stringify(['Factory','Tools','Actions','Projects','Luna']), 'five distinct workspaces, including delivery through Actions; no duplicate Today or Testing destinations in the sidebar');
-ok(await p.locator('.nv-rail').count() === 1 && await p.locator('.nv-rail .nv-ri').filter({ hasText: /^Tools$/ }).count() === 1, 'Luna keeps direct access to the app workspaces');
+ok(await p.locator('.nv-rail').count() === 1 && await p.locator('.nv-rail .nv-ri').filter({ hasText: /^Tools$/ }).count() === 1, 'the factory keeps direct access to the app workspaces');
 const record = await p.evaluate(async () => {
   const db = await import('/src/db.ts');
   const s = (await db.listAllStudies()).find(s => s.tool === 'capability' && s.projectId && !s.deletedAt);
@@ -108,8 +108,8 @@ for (const width of [360, 820, 1440]) {
     ok(await p.locator('.nv-sheet .nv-ri').filter({hasText:/^Today$/}).count() === 0 && await p.locator('.nv-sheet .nv-ri').filter({hasText:/^Testing$/}).count() === 0, `More has no duplicate Testing or Today at ${width}px`);
     await p.keyboard.press('Escape'); await p.locator('.nv-sheet').waitFor({state:'hidden'});
     await t.go('#/');
-    const box = await p.locator('.ai-compose').boundingBox(), bar = await p.locator('.nv-bar').boundingBox();
-    ok(!!box && !!bar && box.y + box.height <= bar.y + 1, `Luna's composer does not cover navigation at ${width}px`);
+    const box = await p.locator('.ai-compose').boundingBox(), menu = await p.locator('.nv-luna-chats:visible').boundingBox();
+    ok(!!box && !!menu && menu.y + menu.height <= box.y && box.y + box.height <= 1001, `Luna's composer does not cover navigation at ${width}px`);
   }
 }
 await t.finish('Workspaces stay separate; records and evidence remain connected explicitly.');

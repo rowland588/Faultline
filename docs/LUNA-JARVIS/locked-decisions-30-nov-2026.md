@@ -1,6 +1,12 @@
 # Jarvis / Luna Projects — locked decisions (30 Nov 2026)
 
-**Rowland:** *“Lock it in.”* Product law for build slices until he changes it. **No code on `main` until written go per slice** (J0/J1…).
+**1 December 2026.** When someone says “delete this project”, Luna offers to archive the whole project. Confirming archives it. Restoring brings back the same project and its records.
+
+
+**1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
+
+
+**Rowland:** *“Lock it in.”* Product law for build slices until he changes it. Rowland approved the full build on 1 December. The release gate applies to deployment.
 
 ## Core product
 
@@ -28,13 +34,13 @@
 13. **Engagement loop** — tool set + dashboard primary; manual tools on the line; Luna infers dashboard from **tools actually used** + existing tool reports.
 14. **Standing KPI watch** — at any time the person can say *track these KPIs* / *are we improving?*; Luna binds metrics to sources, **monitors** as files and tools update (keep-up), refreshes dashboard/overview from code; baseline vs latest always traceable. See [standing KPI tracking](standing-kpi-tracking-30-nov-2026.md).
 
-## Not locked (still need go / answers)
+## Historical questions from 30 November
 
-- Q1 go scope (J1 vs full track)
-- Q2 branding (`product.ts`)
-- Q4–Q5 default method / T-75 A vs B
+- Q1 resolved on 1 December: full J0–J12 track.
+- Q2 resolved on 1 December: Luna is the product.
+- Q4–Q5 resolved for Line Recovery: use DMAIC and begin with Loss Engine.
 - Q6–Q7 dashboard surface / overview format
-- Q9–Q12 archive/delete, entry routing
+- Project deletion resolved on 1 December: reversible archive of the whole project.
 
 ## Plan documents
 

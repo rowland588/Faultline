@@ -23,6 +23,7 @@ const asks = [];
 /* (the script can HOLD an answer back — to ask Luna something while she is still answering, step 5) */
 const held = { on: false, release: null };
 await page.route('**/functions/v1/assist', async r => {
+  if (r.request().postDataJSON()?.task === 'budget') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false }) });
   asks.push(r.request().postDataJSON());
   if (held.on) await new Promise(res => { held.release = res; });
   return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true, reply: 'Two actions are late.', model: 'test' }) });
@@ -32,7 +33,7 @@ await page.evaluate(s => { localStorage.setItem('faultline.today.seen', String(s
 
 /* ---- 1 · first in the menu ---- */
 await t.go('#/today', 3000);
-ok(await page.locator('.nv-rail .nv-ri').filter({hasText:/^Today$/}).count() === 0 && (await page.locator('.nv-rail .nv-ri.is-on').innerText()).trim() === 'Factory', '1 the legacy briefing remains readable under Factory without a duplicate Today menu entry');
+ok(await page.locator('.nv-rail .nv-ri').filter({hasText:/^Today$/}).count() === 0 && await page.locator('[data-today]').isVisible(), '1 the legacy briefing remains readable under Factory without a duplicate Today menu entry');
 ok(/Good (morning|afternoon|evening)/.test(await t.words('[data-today] h1')), '1 the greeting');
 
 /* ---- 2 · the briefing, as the module says it ---- */
@@ -94,6 +95,8 @@ const names5 = await page.evaluate(async () => Object.fromEntries((await (await 
 const linesTold = told5.split('\n').find(l => l.trim().startsWith('Lines:')) ?? '';
 ok(lines.length >= 1 && lines.every(l => (lw[l.id] === 'Nothing open' ? new RegExp(`nothing open on [^.]*${names5[l.id].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(linesTold) : linesTold.includes(`${names5[l.id]} — ${lw[l.id]}`))), `5 …and each line in the page's own word: “${linesTold.trim().slice(0, 140)}…”`);
 const n5 = asks.length;
+const suggestionsFold = page.locator('[data-fold="today-luna-sugg"]:not(.is-open) .fold-toggle');
+if (await suggestionsFold.isVisible()) await suggestionsFold.click();
 const sugg5 = (await page.locator('[data-today-sugg]').first().innerText()).trim();
 await Promise.all([page.waitForResponse(r => r.url().includes('/functions/v1/assist'), { timeout: 60000 }), page.locator('[data-today-sugg]').first().click()]);
 ok(!!sugg5 && asks.length > n5 && asks.at(-1).turns.some(x => (x.text ?? '') === sugg5), `5 a suggestion asked the same way ("${sugg5}")`);

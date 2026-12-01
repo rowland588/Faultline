@@ -10,7 +10,7 @@ const read = (k: string): string | null => { try { return localStorage.getItem(`
 
 /** This person's level on a project — or, with no project, on the line's own records. */
 export async function levelOn(ctx: CapCtx, projectId?: string): Promise<Access> {
-  if (ctx.level) return ctx.level;
+  if (ctx.level && (!ctx.levelProjectId || !projectId || ctx.levelProjectId === projectId)) return ctx.level;
   if (!projectId) return 'owner';
   const p = await getProject(projectId);
   const email = (ctx.email ?? '').toLowerCase();

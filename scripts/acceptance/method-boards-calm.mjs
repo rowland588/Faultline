@@ -94,7 +94,7 @@ for (const [vw, vh, tag, ix] of [[1360, 900, 'desk', 0], [390, 844, 'phone', 1]]
     }
     /* ---- 4 no card inside a card ---- */
     if (tag === 'desk') {
-      const boxed = await page.locator('.pmethod > section:not(.pmethod-sec):not(.mdash)').evaluate(b => [...b.querySelectorAll('div, section, article, li, p, label, ol, ul, dl')].filter(e => {
+      const boxed = await page.locator(`[data-fold="method-review-${key}"] > .fold-b > :first-child`).evaluate(b => [...b.querySelectorAll('div, section, article, li, p, label, ol, ul, dl')].filter(e => {
         if (e.closest('button, .chip, .btn, input, textarea, .lm-mark, [data-luna-draft]')) return false;
         const cs = getComputedStyle(e);
         const filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(cs.borderTopLeftRadius) > 0;

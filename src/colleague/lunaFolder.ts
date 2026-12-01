@@ -1,9 +1,6 @@
-/* A LUNA WORK FOLDER — started from Luna (24 November 2026).
- *
- * Product word on screen is **workspace** (`docs/LUNA-PRODUCT.md`). Rowland: keep Luna as simple as ChatGPT/Claude. In a chat, everything that was in that chat
- * is available in that chat (messages, uploads, graphs, papers she made, attachments). A folder owns its chats and its
- * document library. Chats in the folder can use that library. Nothing from another chat or folder leaks in. These are
- * Luna work folders, never Faultline 6M/PDCA/catalogue tools.
+/* A Luna project keeps its chats and document library together. Historical workspace records
+ * use the same storage format. When a project has an operational method, faultlineProjectId
+ * identifies its method record. Chats can read files from their own project library.
  *
  * Stored as a talk study marked `facts.lunaFolder` (no new table — conversations are already talk studies marked
  * `facts.colleague`). A conversation in a folder keeps `facts.folderId`. A file in a chat keeps `facts.source.conversationId`;
@@ -13,20 +10,21 @@ import type { ToolStudy } from '../lib/study';
 import type { Source } from '../lib/data/sources';
 import { currentThread, factsOfConversation, isConversation, type ColleagueFacts } from './conversation';
 
-export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; named?: string; client?: string };
+export type LunaFolderFacts = ColleagueFacts & { lunaFolder: true; lunaProject?: true; faultlineProjectId?: string; dashboardWatches?: import('./projectDashboardWatch').DashboardWatch[]; goal?: string; toolIds?: string[]; projectArchivedAt?: number; visitNotes?: { id: string; at: number; text: string }[]; shiftWatch?: import('./projectShiftWatch').ShiftWatch; named?: string; client?: string };
 export type ChatScope = { conversationId: string; folderId?: string };
 
-/** A talk study that is a Luna work folder — never a Faultline project, never a conversation. */
+/** The project container, distinguished from the conversations stored inside it. */
 export const isLunaFolder = (s: Pick<ToolStudy, 'tool' | 'facts'>): boolean =>
   s.tool === 'talk' && (s.facts as { lunaFolder?: unknown }).lunaFolder === true;
 
 export const folderTitle = (s: Pick<ToolStudy, 'name' | 'facts'>): string => {
   const named = typeof (s.facts as { named?: unknown }).named === 'string' ? (s.facts as { named: string }).named.trim() : '';
-  return named || s.name.trim() || 'Workspace';
+  return named || s.name.trim() || 'Project';
 };
 
 export const folderIdOf = (s: Pick<ToolStudy, 'facts'>): string | undefined => {
-  const id = (factsOfConversation(s) as { folderId?: unknown }).folderId;
+  const facts = factsOfConversation(s);
+  const id = facts.projectId ?? facts.folderId;
   return typeof id === 'string' && id.trim() ? id.trim() : undefined;
 };
 
@@ -53,8 +51,8 @@ export function standingOfNamed(customer: string, ac: { client: string; archived
 }
 
 export function newLunaFolder(o: { id: string; at: number; name: string; client?: string; ownerId?: string }): ToolStudy {
-  const name = o.name.trim().slice(0, 80) || 'Workspace';
-  const facts: LunaFolderFacts = { lunaFolder: true, named: name, ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
+  const name = o.name.trim().slice(0, 80) || 'Project';
+  const facts: LunaFolderFacts = { lunaFolder: true, lunaProject: true, named: name, ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
   return {
     id: o.id, tool: 'talk', name, ...(o.ownerId ? { ownerId: o.ownerId } : {}),
     facts, uses: [], startedAt: o.at, createdAt: o.at, updatedAt: o.at,
@@ -73,7 +71,7 @@ export const lunaFoldersOf = (studies: readonly ToolStudy[]): ToolStudy[] =>
 /** A file this chat may use: attached in it, or in its project's library. Never another chat's, never another project's. */
 export function fileInScope(s: Pick<Source, 'facts'>, scope: ChatScope): boolean {
   if (s.facts.conversationId === scope.conversationId) return true;
-  return !!scope.folderId && s.facts.folderId === scope.folderId;
+  return !!scope.folderId && (s.facts.projectId ?? s.facts.folderId) === scope.folderId;
 }
 
 export const filesInScope = <T extends Pick<Source, 'facts'>>(list: readonly T[], scope: ChatScope): T[] =>

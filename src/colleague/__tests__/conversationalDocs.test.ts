@@ -5,6 +5,14 @@ import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 
 describe('conversationalDoc', () => {
+  it('routes saved project reports to the operational reporting tool', () => {
+    expect(writingRequest('Make the project report')).toBeUndefined();
+    expect(writingRequest('Write that up as a walk report')).toBeUndefined();
+    expect(conversationalDoc('Write that up as a walk report')).toBeUndefined();
+    expect(conversationalDoc('Put that graph into a report')).toBeUndefined();
+    expect(conversationalDoc('Make it a presentation instead')).toEqual({ kind: 'follow-up', format: 'presentation', export: 'slides' });
+    expect(writingRequest('Write a training guide on project reporting')?.subject).toMatch(/project reporting/i);
+  });
   it('turns the last chat upload into an SOP, work instruction, training or slides', () => {
     expect(conversationalDoc('the document I just uploaded — turn it into an SOP')).toEqual({ kind: 'from-upload', format: 'sop' });
     expect(conversationalDoc('Turn this into a work instruction')).toEqual({ kind: 'from-upload', format: 'instruction' });

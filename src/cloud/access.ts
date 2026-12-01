@@ -21,7 +21,7 @@ const read = (k: string): string | null => { try { return localStorage.getItem(K
 const write = (k: string, v: string): void => { try { localStorage.setItem(KEY + k, v); } catch { /* fine */ } };
 
 /** What I may do on this project. */
-export function useAccess(projectId: string): Can {
+export function useAccess(projectId: string, recordOwnerId?: string): Can {
   const { session } = useSession();
   const { profile } = useProfile();
   const { project } = useProject(projectId);
@@ -53,7 +53,7 @@ export function useAccess(projectId: string): Can {
   const forced = import.meta.env.DEV ? read('force') : null;
   const level: Access = accessOf({
     signedIn: !!supabase && !!session, myId: session?.user.id, myEmail: email,
-    isSuper: !!profile?.is_super, ownerId: project?.ownerId, mine, orgRole: myOrgRole(),
+    isSuper: !!profile?.is_super, ownerId: project?.ownerId ?? recordOwnerId, mine, orgRole: myOrgRole(),
   });
   return can(forced === 'team' || forced === 'client' || forced === 'owner' ? forced : isOrgRole(forced) ? accessOfRole(forced) : level);
 }

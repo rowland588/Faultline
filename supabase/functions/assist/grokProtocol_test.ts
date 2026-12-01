@@ -13,7 +13,7 @@ Deno.test('a saved tool call keeps its identity when Grok takes the next turn', 
   assert.equal(request.store, false);
   assert.equal(request.instructions, 'Only authorised project records.');
   assert.deepEqual(request.input.map(item => item.call_id), ['call-7', 'call-7']);
-  assert.equal(request.tools?.[0].name, 'read_project');
+  assert.deepEqual(request.tools?.[0], { type: 'function', name: 'read_project', parameters: {type: 'object'}, strict: false, description: undefined });
 });
 
 Deno.test('only complete calls are handed to the action runner', () => {
@@ -27,4 +27,21 @@ Deno.test('only complete calls are handed to the action runner', () => {
   assert.equal(cut.stop_reason, 'max_tokens');
   assert.deepEqual(cut.content, []);
   assert.throws(() => grokMessage({...result, status: 'failed'}));
+});
+
+Deno.test('Grok searches through its own service and carries citations into later authoring rounds', () => {
+  const tool = { type: 'web_search_20250305', name: 'web_search', max_uses: 3 };
+  const params = { system: 'Use public sources', messages: [], max_tokens: 200, tools: [tool] };
+  const request = grokRequest(params, 'grok-4.7');
+  assert.deepEqual(request.tools, [{ type: 'web_search' }]);
+  assert.equal(request.max_turns, 3);
+  const url = 'https://example.org/research';
+  const result = grokMessage({ model: 'grok-4.7', status: 'completed', usage: { input_tokens: 20, output_tokens: 5 }, output: [
+    { type: 'web_search_call', status: 'completed' }, { type: 'web_search_call', status: 'failed' },
+    { type: 'message', content: [{ type: 'output_text', text: 'The published result.', annotations: [{type: 'url_citation', url}] }] },
+  ] });
+  assert.equal(result.usage.server_tool_use.web_search_requests, 1);
+  assert.deepEqual(result.content[0].citations, [{ type: 'web_search_result_location', url }]);
+  const next = grokRequest({ ...params, messages: [{ role: 'assistant', content: result.content }] }, 'grok-4.7');
+  assert.ok(String(next.input[0].content).includes(url));
 });

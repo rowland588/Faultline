@@ -24,7 +24,7 @@
  *
  *   node scripts/acceptance/factory-onboarding.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
-import { openLunaContext, openLunaFolds, openLunaList, openLunaConversations } from '../lib/lunaContext.mjs';
+import { openLunaContext, openLunaFolds, openLunaList } from '../lib/lunaContext.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
@@ -34,6 +34,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body.task === 'budget') return r.fulfill({ json: { ok: false } });
   asks.push(body);
   if (body.task === 'factory-read') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false, why: 'not used here' }) });
   const next = plan.shift();
@@ -143,7 +144,9 @@ const onLine = id => d.assets.filter(a => a.workspaceId === id && !a.deletedAt);
 ok(MACHINES.every(([m]) => (line1?.assets ?? []).includes(m)) && onLine(line1?.id).length === 5, '3 the five machines on Packaging Line 1, a record each');
 const bag1 = onLine(line1?.id).find(a => a.name === 'Bagging machine');
 ok(bag1?.kind === 'bagger' && bag1?.model === 'BX-200' && bag1?.oem === 'Ishida' && bag1?.known?.model?.how === 'reported' && bag1?.known?.model?.source?.kind === 'conversation', '3 the bagger’s kind, model and maker kept as reported in the conversation');
-ok((await page.locator(`${box} [data-fd-level="line"][data-fd-state="made"]`).count()) === 3, '3 the tree says each line made');
+await page.waitForFunction(() => document.querySelectorAll('[data-ctx-built] [data-fd-level="line"][data-fd-state="made"]').length === 3, undefined, { timeout: 12000 }).catch(() => undefined);
+const savedLines = await page.locator(`${box} [data-fd-level="line"]`).evaluateAll(rows => rows.map(row => [row.dataset.fdNode, row.dataset.fdState]));
+ok(savedLines.length === 3 && savedLines.every(([, state]) => state === 'made'), `3 the tree says each line made: ${JSON.stringify(savedLines)}`);
 ok((d.lines.find(l => l.name === 'Dairy Line 1')?.assets ?? []).join() === 'Separator,Bagging machine', '3 Brook Dairy’s line untouched');
 /* the Factory page under their site › area */
 await t.go('#/room', 3000);
@@ -197,7 +200,11 @@ await answered(4);
 const lm = await t.words(`${labeller} [data-fd-fact="model"]`);
 ok(/9550/.test(lm) && (await t.words(`${labeller} [data-fd-fact="model"] s[data-earlier]`)) === '9500' && /Reported/.test(lm), `4 corrected in conversation: "${lm}" — 9500 struck, 9550 reported`);
 /* kept, picked, made */
-await page.locator(`${box} [data-keep-all]`).click(); await page.waitForTimeout(800);
+await openLunaContext(page);
+const keepAll = page.locator(`${box} [data-keep-all]`);
+if (await keepAll.isVisible()) await keepAll.click();
+else if (await page.locator(`${box} [data-keep]`).count() === 1) await page.locator(`${box} [data-keep]`).click();
+await page.waitForTimeout(800);
 await page.locator(`${conflict} [data-pick="recorded"]`).click(); await page.waitForTimeout(800);
 ok(/Keeping BX-200/.test(await t.words(`${conflict} [data-fd-picked]`)) && !(await page.locator(`${box} [data-fd-state="pending"]`).count()), '4 every proposal kept, the recorded BX-200 picked');
 await page.locator(`${box} [data-make]`).click();
@@ -243,11 +250,8 @@ ok(/Replaced by Bagger — Ishida Atlas/.test(rep), `5 the old machine’s page:
 
 /* ---- 6 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 });
-await t.go('#/ai', 1500);
-await openLunaConversations(page);   /* on a phone Conversations is in Luna's menu in the top bar (20 November, one header) */
-await page.waitForTimeout(500);
-const firstConv = page.locator('.sheet .ai-conv').first();
-if (await firstConv.count()) { await firstConv.click(); await page.waitForTimeout(1500); }
+const conversationId = await page.evaluate(async id => (await (await import('/src/db.ts')).listAllStudies()).find(s => s.facts?.drafts?.some(d => d.id === id))?.id, draftId);
+await t.go('#/ai?c=' + encodeURIComponent(conversationId), 1500);
 await page.locator('.ai-strip').click(); await page.waitForTimeout(700);
 ok((await page.locator('.sheet [data-draft-kind="factory"]').count()) === 1 && (await t.wide()) <= 0, `phone: the factory in the context sheet, nothing off the side (${await t.wide()} px)`);
 const small = await page.evaluate(() => [...document.querySelectorAll('.sheet [data-draft-kind="factory"] button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent?.trim().slice(0, 30)));

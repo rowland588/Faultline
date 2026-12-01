@@ -33,6 +33,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body?.task === 'budget') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false }) });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: false, why: 'nothing planned' };
@@ -132,9 +133,10 @@ ok((await obsOf()).length === before, '4 the line’s stops unchanged by the fil
 await round('Can you link the bag fix to wait for the film order?', [calls(['t1', 'tool_intel', { tool: 'actions' }], ['h1', 'hand_over', { tool: 'actions', op: 'depend', lineId: line }]), then('That one is yours on the Gantt — I’ve opened it.')]);
 const t1 = result('t1'), h1 = result('h1');
 ok(t1?.ok && /Link what waits for what: with you on the page \(dragging things on the page\)/.test(t1.says), '5 tool_intel says the level of each operation — linking is with the person on the page');
-await page.waitForFunction(() => /view=actions/.test(document.querySelector('[data-work] iframe')?.getAttribute('src') ?? ''), null, { timeout: 8000 }).catch(() => undefined);
-const pane = await page.evaluate(() => document.querySelector('[data-work] iframe')?.getAttribute('src') ?? '');
-ok(h1?.ok && /I can’t do this part/.test(h1.says) && pane.includes(`/lines/${line}`) && pane.includes('view=actions'), `5 hand_over opens the line’s Actions beside the conversation and says the AI cannot do it (${pane.slice(0, 60)})`);
+await page.waitForURL('**/#/lines/' + line + '?view=actions');
+ok(h1?.ok && /I can’t do this part/.test(h1.says) && await page.locator('[data-luna-full]').isVisible(), '5 handover opens this line’s Actions and keeps the conversation available');
+await page.locator('[data-luna-full]').click();
+await openLunaContext(page);
 await page.waitForSelector('[data-ctx-await]', { timeout: 8000 }).catch(() => undefined);
 const aw = await t.words('[data-ctx-await]');
 ok(/over to you/i.test(aw) && /drag a bar’s end onto the one it waits for/.test(aw) && /I can’t do this part on the screen/.test(aw), `5 Over to you in the panel: "${aw.slice(0, 90)}"`);

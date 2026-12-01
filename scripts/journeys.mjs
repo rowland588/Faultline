@@ -170,7 +170,7 @@ async function J1(D, J) {
   if (!(await D.page.locator('main [data-fold="line-more"].is-open').count())) await press(D, J, 'More about this line', D.page.locator('main [data-fold="line-more"] .fold-toggle'));
   await press(D, J, 'Projects on this line: Line 7 pace', D.page.locator('main').getByText('Line 7 pace', { exact: true })); await orient(D, J, 'Line 7 pace');
   /* This fixture is the legacy 6M project. Its Fishbone is a project page; standalone 6M tools have their own part views. */
-  await nav(D, J, 'Fishbone'); await orient(D, J, 'Line 7 pace');
+  await press(D, J, 'Open the fishbone', D.page.getByRole('button', { name: /^Open the fishbone/ })); await orient(D, J, 'Line 7 pace');
   await nav(D, J, 'Line 7'); await orient(D, J, 'Line 7');
   /* Each saved use is now a direct door, replacing the expandable latest-tool card. */
   await press(D, J, 'Saved use: Line capacity — Maris Piper 2kg', D.page.locator('main .line-use-open').filter({ hasText: 'Line capacity' }).filter({ hasText: 'Maris Piper 2kg' })); await orient(D, J, 'Line 7');

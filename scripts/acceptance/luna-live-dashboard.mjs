@@ -15,7 +15,9 @@ try {
   await page.evaluate(async id => {
     const {putStudy} = await import('/src/db.ts');
     const {newConversation} = await import('/src/colleague/conversation.ts');
-    await putStudy(newConversation({id,at:Date.now(),name:'Daily packing'}));
+    const {newLunaFolder} = await import('/src/colleague/lunaFolder.ts');
+    await putStudy(newLunaFolder({id:'kpi-project',at:Date.now(),name:'Packing KPI'}));
+    await putStudy(newConversation({id,at:Date.now(),name:'Daily packing',folderId:'kpi-project'}));
   },cid);
   let remoteBytes;
   let offline = false;
@@ -82,6 +84,16 @@ try {
   await ask('https://example.invalid/tracking/Packing.xlsx');
   await page.getByRole('button',{name:'Download live HTML'}).waitFor();
   ok(!await offer.count(),'A conversational Yes enables tracking and clears the choice');
+  const artifactId = await preview.getAttribute('data-artifact-preview');
+  const baseline = await page.evaluate(async ({cid, artifactId}) => {
+    const {runCall} = await import('/src/capabilities/registry.ts');
+    const ctx = {now:Date.now(),conversationId:cid};
+    const saved = await runCall(ctx,{id:'track',name:'track_project_dashboard',input:{artifactId}},{confirmed:true});
+    if (!saved.ok) throw Error(saved.why);
+    const r = await runCall(ctx,{id:'baseline',name:'project_kpi',input:{}},{confirmed:false});
+    if (!r.ok) throw Error(r.why);
+    return r.data.readings[0].metrics[0].baseline;
+  }, {cid,artifactId});
   await register('foreign',false);
   await page.getByRole('button',{name:'Refresh now'}).click();
   await page.getByText(/Live · Checked/).waitFor();
@@ -97,6 +109,13 @@ try {
   await ask('Turn that graph into an HTML dashboard');
   await page.getByText(/already tracking its source in Artifacts/).waitFor();
   ok(await awaitValue(later.expected),'Requesting the dashboard again opens the live figures without quoting the old graph');
+  const latest = await page.evaluate(async cid => {
+    const {runCall} = await import('/src/capabilities/registry.ts');
+    const r = await runCall({now:Date.now(),conversationId:cid},{id:'latest',name:'project_kpi',input:{}},{confirmed:false});
+    if (!r.ok) throw Error(r.why);
+    return r.data.readings[0].metrics[0];
+  },cid);
+  ok(latest.baseline === baseline && latest.latest !== baseline, 'Project KPI keeps its original baseline when the linked workbook changes');
   offline=true;
   await page.getByRole('button',{name:'Refresh now'}).click();
   await page.getByText(/Showing the last saved data/).waitFor();

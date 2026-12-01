@@ -27,6 +27,7 @@
  *      and path, NO request to the gateway
  *
  *   node scripts/acceptance/microsoft-files.mjs   (SMOKE_BASE, as smoke) */
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -149,7 +150,7 @@ await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague
 await page.waitForTimeout(800);
 ok((await page.locator('[data-ms-picker]').count()) === 0, '4 the picker closes once the file is downloaded');
 const look = (await page.locator('.ai-turn.is-colleague').last().innerText()).replace(/\s+/g, ' ');
-ok((await page.locator('.ai-turn.is-colleague [data-ai-code]').count()) > before && /Done in the app/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()) || /Done/.test(look), `4 the first look is Luna’s turn worked in code (${look.slice(0, 120)}…)`);
+ok((await page.locator('[data-workbook-receipt]').filter({ hasText: 'Shift report September.xlsx' }).count()) === 1 && look.includes('What would you like to do with it?'), '4 the downloaded file has a quiet receipt');
 ok(asks.length === 0, `4 no request to the gateway (${asks.length})`);
 const src = await page.evaluate(async () => {
   const db = await import('/src/db.ts');
@@ -201,7 +202,8 @@ await row2.locator('[data-luna-file-read]').click();
 await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague [data-ai-code]').length > n, before9, { timeout: 60000 }).catch(() => undefined);
 await page.waitForTimeout(800);
 const again = (await page.locator('.ai-turn.is-colleague').last().innerText()).replace(/\s+/g, ' ');
-ok((await page.locator('.ai-turn.is-colleague [data-ai-code]').count()) > before9 && /Since “Shift report September\.xlsx”|since/i.test(again), `9 Read it: downloaded and read again, compared with the first (${again.slice(0, 140)}…)`);
+const updatedReading = await savedWorkbookReading(page, 'Shift report September.xlsx');
+ok(again.includes('is ready') && /Since “Shift report September.xlsx”/i.test(updatedReading), '9 newer version acknowledged and compared with the first reading');
 const kept9 = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).filter(x => x.tool === 'source' && x.facts?.source?.origin?.itemId === 'W1').map(x => x.facts.source.origin.eTag));
 ok(kept9.includes('"{W1},2"'), `9 the newer version kept with its own version (${kept9.join(', ')})`);
 ok(asks.length === 0, `9 still no request to the gateway (${asks.length})`);
@@ -219,13 +221,14 @@ ok(/2 workbooks ticked/.test(await t.words('[data-ms-ticked]')), `10 "${await t.
 const before10 = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
 const turns10 = await page.locator('.ai-turn.is-colleague').count();
 await page.locator('[data-ms-read-ticked]').click();
-await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague [data-ai-code]').length >= n + 3, before10, { timeout: 90000 }).catch(() => undefined);
+await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague [data-ai-code]').length > n, before10, { timeout: 90000 }).catch(() => undefined);
 await page.waitForTimeout(900);
 const said10 = (await page.locator('.ai-turn.is-colleague').allInnerTexts()).slice(turns10).map(x => t.norm(x));
-const looks10 = said10.filter(x => /The one worth analysing|I have taken/.test(x));
-ok(looks10.map(x => (/shift-report-(march|april)\.xlsx/.exec(x) ?? [])[1]).join(' ') === 'march april', `10 read in the order of their own dates: ${looks10.map(x => (/shift-report-(march|april)/.exec(x) ?? [])[1]).join(', ')}`);
-ok((looks10[1] ?? '').includes(t.norm('Since “shift-report-march.xlsx”')), '10 April says what changed since March');
-ok(said10.some(x => /I read the 2 workbooks in the order of their own dates/.test(x)), '10 the closing line says the order');
+const looks10 = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies())
+  .flatMap(s => s.facts.looks ?? []).filter(l => /^shift-report-(march|april)\.xlsx$/.test(l.name)).sort((a,b) => a.at - b.at));
+ok(looks10.map(l => l.name).join(' ') === 'shift-report-march.xlsx shift-report-april.xlsx', '10 both monthly analyses kept in date order');
+ok(looks10[1]?.parts.some(p => p.text.includes('Since “shift-report-march.xlsx”')), '10 April compared against the March workbook');
+ok(said10.length === 1 && said10[0].includes('2 workbooks are ready'), '10 one receipt covers both workbooks');
 const origins10 = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).filter(x => x.tool === 'source' && /shift-report-(march|april)/.test(x.facts?.source?.fileName ?? '')).map(x => `${x.facts.source.origin?.itemId} ${x.facts.source.origin?.path}`).sort());
 ok(origins10.join(' | ') === 'M-april My files › Reports › Monthly › shift-report-april.xlsx | M-march My files › Reports › Monthly › shift-report-march.xlsx', `10 each in the register with its own origin and path (${origins10.join(' | ')})`);
 ok(asks.length === 0, `10 no request to the gateway (${asks.length})`);

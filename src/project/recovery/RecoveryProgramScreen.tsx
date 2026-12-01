@@ -12,6 +12,7 @@ import { PageHeader } from '../../ui/parts';
 import { methodPhaseOf } from '../../lib/methodPlacement';
 import { dashboardOf, useProjectEvidence } from '../method/useDashboard';
 import { recoverySteps } from './plan';
+import { LinePerformancePanel } from '../../line/performance/LinePerformancePanel';
 import { RecoveryStatement } from './RecoveryStatement';
 import { PHASES } from '../method/shapes/dmaicModel';
 import { otherLinesAtSite } from './siteLines';
@@ -62,6 +63,8 @@ export function RecoveryProgramScreen({ projectId }: { projectId: string }) {
         hasLine: !!source.workspaceId, phase: methodPhaseOf(evidence.owed, 'dmaic', record.kind, record.id) }];
     }).sort((a, b) => b.at - a.at);
   }, [evidence, lineId, project?.method]);
+  const savedShifts = (evidence?.studies ?? []).filter(s => !s.deletedAt && s.workspaceId === lineId && s.facts.recoveryLoss)
+    .sort((a, b) => b.createdAt - a.createdAt);
   const ready = !!evidence && !loading && !linesLoading;
   useEffect(() => {
     if (ready && phaseName) target.current?.scrollIntoView({ block: 'start' });
@@ -72,7 +75,7 @@ export function RecoveryProgramScreen({ projectId }: { projectId: string }) {
   const steps = recoverySteps(projectId, lineId, project.method);
   return <div className="wrap recovery-program">
     <PageHeader eyebrow={`LINE RECOVERY · ${project.name.toUpperCase()}`} title="DMAIC"
-      {...(selected ? { primary: { label: 'Customer report', run: () => nav(`/pace-report?project=${encodeURIComponent(projectId)}`) } } : {})} />
+      {...(selected ? { primary: { label: 'Customer report', run: () => nav(`/pace-report?project=${encodeURIComponent(projectId)}&doc=full`) } } : {})} />
     <div className="recovery-context">
       {factoryLines.length === 1 ? <strong>{selected?.name}</strong> : factoryLines.length > 1 ? <label><span className="field-label">Work on a line</span>
         <select className="text-input" value={lineId ?? ''} onChange={e => {
@@ -85,6 +88,10 @@ export function RecoveryProgramScreen({ projectId }: { projectId: string }) {
       <span className="sub"><a href={`#/project/${projectId}/setup`}>Change lines</a> · <a href="#/room">Shared control room</a>{factoryLines.length > 1 && selected && <> · <a href={`#/pace-report?project=${encodeURIComponent(projectId)}&line=${encodeURIComponent(selected.id)}`}>Report for {selected.name}</a></>}</span>
       {nextAtSite && <button type="button" className="linkish recovery-next" onClick={() => nav(`/projects?new=1&program=line-recovery&line=${encodeURIComponent(nextAtSite.id)}&site=${encodeURIComponent(nextAtSite.siteName ?? '')}&client=${encodeURIComponent(nextAtSite.clientName ?? '')}`)}>Start another line recovery at {current?.siteName} ›</button>}
     </div>
+    {current && lineId && <section aria-label="Recovery shift baseline" key={lineId}>
+      {!!savedShifts.length && <p>Latest saved shift · <a href={`#/project/${encodeURIComponent(projectId)}/method-report`}>{savedShifts[0].facts.recoveryLoss?.fileName}</a></p>}
+      <LinePerformancePanel workspace={current} wsId={lineId} may={can.edit} projectId={projectId} />
+    </section>}
     {project.method && project.method !== 'dmaic' && <p className="sub">This recovery began with {methodByKey(project.method)?.name ?? project.method}. <a href={`#/project/${projectId}/method`}>Open that method and its saved work</a></p>}
     {!project.method && can.agree && <button type="button" className="btn btn-sm" onClick={() => void patchProject(projectId, { method: 'dmaic' })}>Use DMAIC for this recovery</button>}
     <div className="recovery-phases">

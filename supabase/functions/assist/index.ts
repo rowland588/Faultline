@@ -82,7 +82,7 @@ import { STORY_SCHEMA, STORY_SYSTEM, checkStoryAnswer, readStoryAsk, storyUser, 
 import { BRIEF_ALLOWANCE_WORDS, BRIEF_ASKS_SCHEMA, BRIEF_ASKS_SYSTEM, BRIEF_OFF, BRIEF_READ_SCHEMA, BRIEF_READ_SYSTEM, briefAsksUser, briefReadUser, checkAsks, checkBriefText, readBrief, readBriefPages } from "./story/briefAssist.ts";
 import { COLLEAGUE_ALLOWANCE_WORDS, COLLEAGUE_LIMITS, COLLEAGUE_OFF, checkCalls, colleagueRulesText, colleagueReply, cutOffReply, nextCarry, readColleagueAsk, unsureColleague, type ColleagueAsk, type ColleagueBlock, type ColleagueRefusal } from "./colleague/colleagueAssist.ts";
 import { monthLeft, MONTHLY_MICROS } from "./budget.ts";
-import { lunaClaudeRequest, lunaModelSettings } from "./colleague/colleagueRequest.ts";
+import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from "./colleague/colleagueRequest.ts";
 import { CAPABILITY_SCHEMAS } from "./colleague/schemas.ts";
 import { FACTORY_READ_ALLOWANCE_WORDS, FACTORY_READ_OFF, FACTORY_READ_SCHEMA, FACTORY_READ_SYSTEM, checkFactoryRead, factoryReadUser, readFactoryAsk } from "./colleague/factoryRead.ts";
 import { TALK_ALLOWANCE_WORDS, asksForDocument, checkTalkAnswer, partialAnswer, readAsk, talkMessages, talkRulesText, talkSchemaFor, talkSystemFor, unsureFigures, workedSums, type TalkAnswer, type TalkAsk } from "./talk/talkAssist.ts";
@@ -304,25 +304,32 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
   }
   let ask = first;
   let answerFast = false;
+  let settings = LUNA;
   try {
     for (let tries = 0; tries < 3; tries++) {
-      const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, LUNA, usageTask === "colleague-check");
+      const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, settings, usageTask === "colleague-check");
       const { params } = request;
       if (request.fast && !ask.pending) answerFast = true;
       const asked = Date.now();
       let msg: ColleagueMsg;
-      if (say) {
-        if (tries > 0) say({ restart: true });
-        const stream = client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0]);
-        /* text blocks are joined with a blank line, as colleagueReply joins them */
-        let blocks = 0;
-        stream.on("streamEvent", (raw: unknown) => {
-          const ev = raw as { type?: string; content_block?: { type?: string } } | null;
-          if (ev?.type === "content_block_start" && ev.content_block?.type === "text" && blocks++ > 0) say({ delta: "\n\n" });
-        });
-        stream.on("text", (delta: string) => { if (delta) say({ delta }); });
-        msg = await stream.finalMessage() as unknown as ColleagueMsg;
-      } else msg = await client.beta.messages.create(params as unknown as Parameters<typeof client.beta.messages.create>[0]) as unknown as ColleagueMsg;
+      try {
+        if (say) {
+          if (tries > 0) say({ restart: true });
+          const stream = client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0]);
+          /* text blocks are joined with a blank line, as colleagueReply joins them */
+          let blocks = 0;
+          stream.on("streamEvent", (raw: unknown) => {
+            const ev = raw as { type?: string; content_block?: { type?: string } } | null;
+            if (ev?.type === "content_block_start" && ev.content_block?.type === "text" && blocks++ > 0) say({ delta: "\n\n" });
+          });
+          stream.on("text", (delta: string) => { if (delta) say({ delta }); });
+          msg = await stream.finalMessage() as unknown as ColleagueMsg;
+        } else msg = await client.beta.messages.create(params as unknown as Parameters<typeof client.beta.messages.create>[0]) as unknown as ColleagueMsg;
+      } catch (error) {
+        if (!settings.webSearch || !searchUnavailable(error) || tries === 2) throw error;
+        settings = { ...settings, webSearch: false };
+        continue;
+      }
       const model = msg.model ?? request.model;
       const content = (Array.isArray(msg.content) ? msg.content : []) as ColleagueBlock[];
       await keep(model, msg.usage ?? {}, msg.stop_reason !== "refusal", Date.now() - asked, msg.stop_reason, request);

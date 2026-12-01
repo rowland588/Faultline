@@ -234,6 +234,47 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'save_project_observation', kind: 'write',
+    description: 'When asked to save something seen or reported on a visit to the current project, offer to record the person’s words in Project overview. An observation is distinct from a measurement or a confirmed cause.',
+    input_schema: obj({ text: str('What was observed or reported', 3000) }, ['text']),
+  },
+  {
+    name: 'archive_luna_project', kind: 'write',
+    description: 'When the person says delete or archive a project, archive the whole project after confirmation. Reversible. Omit name for the current project.',
+    input_schema: obj({ name: str('Exact project name if another project was specified', 120) }),
+  },
+  {
+    name: 'restore_luna_project', kind: 'write',
+    description: 'Restore an archived project and all its work after confirmation.',
+    input_schema: obj({ name: str('Exact project name, or omit for current project', 120) }),
+  },
+  {
+    name: 'compose_project_tools', kind: 'write',
+    description: 'Save the agreed tool set to the linked Luna project. Use available catalogue IDs for its method.',
+    input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
+  },
+  {
+    name: 'project_kpi', kind: 'read',
+    description: 'Are we improving? Read this project’s tracked shift OEE, baseline and latest source, or return available baseline shift IDs.',
+    input_schema: obj({}),
+  },
+  {
+    name: 'track_project_dashboard', kind: 'write',
+    description: 'Monitor a project live HTML dashboard’s workbook or tool KPIs. Saves its code-generated figures as baselines. Use project_kpi for latest readings.',
+    input_schema: obj({ artifactId: str('Live dashboard artifact ID', 80) }, ['artifactId']),
+  },
+  {
+    name: 'track_project_oee', kind: 'write',
+    description: 'Track OEE against a baseline shift from project_kpi. Future shifts on the same line refresh the comparison.',
+    input_schema: obj({ baselineId: str('Saved baseline shift id from project_kpi', 80) }, ['baselineId']),
+  },
+  {
+    name: 'start_luna_project',
+    kind: 'local',
+    description: 'Start a named Luna project for this conversation and its sources. Ask for its title if missing. For a method engagement, proceed to start_project with linkToLuna after establishing the lines and method.',
+    input_schema: obj({ name: str('Project title', 80), goal: str('The agreed improvement goal', 800), customer: str('Customer only when named or already attached to the work. Otherwise personal.', 120) }, ['name']),
+  },
+  {
     name: 'move_into_workspace',
     kind: 'local',
     description: 'Move this chat and its files into a Luna workspace — a named folder of this customer\'s data, never a Faultline project. Use it when they want the chat filed with a named piece of work (put this with Night shift, file this under packing, keep this in a workspace). Creates or matches this customer\'s folder and stamps the chat and its attached files. name is the workspace\'s name; folderId is an existing one; out moves them out. Without a name, ask once. Never another customer\'s, never an archived customer\'s. Take the intent, not a magic phrase. The drawer uses the same move.',
@@ -361,6 +402,8 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
+      linkToLuna: { type: 'boolean', description: 'When adding a method to the current Luna project, use its existing project identity after confirmation.' },
+      program: { type: 'string', enum: ['line-recovery'], description: 'For an underperforming line or requested recovery, use line-recovery with DMAIC. Recovery starts with Loss Engine.' },
       lineIds: { type: 'array', items: { type: 'string', maxLength: 80 }, minItems: 1, maxItems: 8, description: 'The lines it is on' },
     }, ['name', 'method', 'lineIds']),
   },

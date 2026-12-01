@@ -1,12 +1,12 @@
 import type { ReportSection } from '../lib/data/outputs';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { textDocument } from '../lib/data/outputs';
-import { documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
+import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { artifactRef, dashboardFromChat, dashboardRequest, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
-import { getStandingArtifact, htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
+import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
 import {LocationControl} from '../ui/LocationPicker';
@@ -47,7 +47,7 @@ import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
 import { niceDay, todayISO } from '../lib/weeks';
-import { nav, navReplace, useRoute, type Route } from '../state/useRoute';
+import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
 import { Icon, type IconName } from '../ui/Icon';
@@ -117,20 +117,24 @@ import type { ColleagueWorkbook } from '../capabilities/types';
 import { FactoryDocSheet, FactoryDraftBox, type DocPicked } from '../colleague/AiFactory';
 import { photoSaid, placeSaid, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { VideoRecorder, videoCaptureSupported } from '../tools/video/VideoRecorder';
-import { allSources, outputsOfConversation, ownerFor } from '../capabilities/data';
+import { allSources, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
 import { keepWorkbookFile } from '../lib/workbook/carry';
 
 import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow } from '../lib/activeClient';
+import { activeClientNow, clientScope } from '../lib/activeClient';
 import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
-import { customerOfFolder, folderIdOf, isLunaFolder } from '../colleague/lunaFolder';
+import { allPaceLines } from '../db/pace';
+import { listWorkspaces as readFactoryLines } from '../db/workspaces';
+import { allProjects, ensureProjectFolder } from '../db/projects';
+import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
+import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
 import { sayReceipt, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
@@ -170,15 +174,27 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [all, setAll] = useState<ToolStudy[] | null>(null);
   const [folders, setFolders] = useState<ToolStudy[] | null>(null);
   const load = useCallback(async () => {
-    const studies = await listAllStudies();
+    const [studies, methods, factory, placement] = await Promise.all([listAllStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
+    const customers = clientScope(factory, placement, '');
     setAll(studies.filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt));
-    setFolders(studies.filter(isLunaFolder).sort((a, b) => b.updatedAt - a.updatedAt));
+    const folders = studies.filter(isLunaFolder);
+    const represented = new Set(folders.map(f => (f.facts as LunaFolderFacts).faultlineProjectId ?? f.id));
+    for (const method of methods) {
+      if (represented.has(method.id)) continue;
+      const names = customers.projectClients(method.id);
+      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId, client: names.length === 1 ? names[0] : undefined });
+      folders.push({ ...folder, facts: { ...folder.facts, faultlineProjectId: method.id, projectArchivedAt: method.archivedAt } as LunaFolderFacts });
+    }
+    setFolders(folders.sort((a, b) => b.updatedAt - a.updatedAt));
   }, []);
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
   const [open, setOpen] = useState<{ key: string; id?: string }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
   const folderQ = route.query.get('folder') ?? '';
+  const projectView = route.query.get('projectView');
+  const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
+  useEffect(() => { if (projectView && folderQ) setOverviewId(folderQ); }, [projectView, folderQ]);
   const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
   const [listSheet, setListSheet] = useState(false);
   /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it
@@ -250,6 +266,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   }
 
   const pick = (id?: string) => {
+    setOverviewId(undefined);
     const chat = id ? all?.find(s => s.id === id) : undefined;
     if (chat) setViewFolder(folderIdOf(chat));
     setOpen({ key: uid(), ...(id ? { id } : {}) });
@@ -260,6 +277,9 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const openFolder = (id?: string) => {
+    const folder = folders?.find(f => f.id === id);
+    if (folder && (folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder));
+    setOverviewId(undefined);
     setViewFolder(id);
     if (shownRef.current && slotRef.current === 'page') {
       const href = open.id
@@ -268,7 +288,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
     }
   };
-  const list = <LunaDrawer all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { if (cid) pick(cid); const q = new URLSearchParams(); if (cid) q.set('c', cid); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
+  const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} exit={slot === 'page'} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -290,11 +311,22 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     <LunaPlace.Provider value={slot}>
     <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' ? ' is-list' : '')} data-ai data-ai-slot={slot}>
       <aside className="ai-list" aria-label="Chats">{listSheet ? null : list}</aside>
-        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+      {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
+        <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
+        <LunaProjectOverview key={overview.id} folder={overview} openTool={href => {
+          const chat = all?.find(s => s.id === open.id && folderIdOf(s) === overview.id)
+            ?? all?.find(s => folderIdOf(s) === overview.id && !(s.facts as { archivedChat?: boolean }).archivedChat);
+          setViewFolder(overview.id);
+          pick(chat?.id);
+          openAsWork(href);
+        }} /></main>}
+      <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
+        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
       }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} />
+      </div>
       <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
     </div>
     </LunaPlace.Provider>
@@ -405,6 +437,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   jobWorking.current = jobOpen(cur?.job);
   const showWork = useCallback((r: WorkRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean }) => {
     if (!r) return;
+    // The audience is watching the live report. Background outputs update it in place.
+    if (o?.made && parseRoute(window.location.hash).name === 'aiPresent') return;
     /* a page of the app is the app’s own page in the main view — never a framed overlay over Luna (24 November) */
     if (r.kind === 'page' && r.href) { openAsWork(r.href); return; }
     if (!hall && panelRef.current && deskWide()) {
@@ -442,7 +476,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => onShowInEnvironment(w => { if (shownNow.current && !panelRef.current) showWork({ kind: 'page', id: w.href, label: w.label, href: w.href }); }), [showWork]);
   const ctx = useCallback((): CapCtx => ({
     now: Date.now(), ...(saidAt.current ? { saidAt: saidAt.current } : {}), ...(email ? { email } : {}), ...(me ? { me } : {}), ...(sid.current ? { conversationId: sid.current } : {}),
-    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level } : {}),
+    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level, levelProjectId: projectHere } : {}),
   }), [email, me, session?.user.id, projectHere, access.level]);
 
   const nameOf = useCallback((kind:'line'|'project'|'problem'|'story',x:string)=>{
@@ -463,7 +497,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     let client = ac.client || (ac.clients.length === 1 ? ac.clients[0] : '');
     if (folderId) {
       const folder = await getStudy(folderId);
-      if (folder && isLunaFolder(folder)) client = customerOfFolder(folder) || client;
+      if (folder && isLunaFolder(folder)) client = customerOfFolder(folder);
     }
     const s = newConversation({
       id: uid(), at: t, name: `AI Mode — ${niceDay(todayISO())}`,
@@ -1121,7 +1155,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [preferencesText(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', preferencesText()].filter(Boolean).join('\n') : preferencesText,
+        preferences: dashboardAsked(request) ? () => [preferencesText(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', preferencesText()].filter(Boolean).join('\n') : preferencesText,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1138,6 +1172,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
               const gap = trainingDraftGap(request, data?.sections ?? (data?.section ? [data.section] : []));
               if (gap) return {ok:false,why:gap};
             }
+          }
+          if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
+            call = { ...call, input: { ...(call.input as Record<string, unknown>), form: 'presentation' } };
           }
           let r = await runCall({...ctx(), ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
           if (r.ok && file && file.kind === 'record' && call.name === 'read_record') {
@@ -1200,6 +1237,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
            nothing — the app draws it from that result through make_chart itself, shown on this turn; no second answer is asked for */
         if (writing && !end.stopped && !stopAsk.current && ![...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'))) {
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
+          if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           if (draft && !trainingDraftGap(request,draft.sections)) {
             const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:documentPurpose(writing.kind), documentBasis:basis() || 'General operational guidance.' }, draft);
             await recordStep(cid, rid, steps, written.step);
@@ -1361,7 +1399,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         const latest = (await getStudy(cid)) as ToolStudy | undefined;
         const src = lastAttachedSource(factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
         const cap = capabilityByName('make_procedure_from_source');
-        if (src && cap?.kind === 'local') {
+        const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
+        const last = reports[reports.length - 1];
+        if (src && cap?.kind === 'local' && (docIntent.kind === 'from-upload' || !last)) {
           const call = { id: uid(), name: 'make_procedure_from_source', input: { sourceId: src.id, as, name: formatTitle(as, src.name) } } as CapCall;
           const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
           if (!r.ok) { await replyDoc(r.why); return true; }
@@ -1372,9 +1412,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           if (docIntent.kind === 'from-upload' && docIntent.export === 'html') speakDoc(await exportDocument(cid, {}));
           return true;
         }
-        const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
-        const last = reports[reports.length - 1];
-        if (last) {
+        if (last && docIntent.kind !== 'from-upload') {
           const title = as === 'presentation' ? last.title : formatTitle(as, last.title.replace(/\s+—\s+(SOP|work instruction|training|slides)$/i, ''));
           const call = { id: uid(), name: 'build_report', input: { reportId: last.id, title, form: as === 'presentation' ? 'presentation' : 'report' } } as CapCall;
           const reportCap = capabilityByName('build_report');
@@ -1957,11 +1995,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => {
     if (work?.kind !== 'artifact') { setStandingArt(undefined); return; }
     let live = true;
-    const load = () => { void getStandingArtifact(work.id).then(a => { if (live) setStandingArt(a); }); };
+    const load = () => { void artifactsInHand(ctx(), folderId).then(all => { if (live) setStandingArt(all.find(a => a.id === work.id)); }).catch(() => { if (live) setStandingArt(undefined); }); };
     load();
     const off = onDataChange(load);
     return () => { live = false; off(); };
-  }, [work]);
+  }, [work, ctx, id, folderId]);
   const outs: Outs = useMemo(() => {
     const o = outputsOfConversation({ facts: (facts ?? {}) } as ToolStudy);
     const fromChat = htmlArtifactsOf({ facts: facts ?? {} });
@@ -2214,7 +2252,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <SheetRow label="How AI Mode is used" onClick={() => { setSettingsSheet(false); nav('/ai/usage'); }} />
         <SheetRow label="Conversation mode" hint="full screen — speak only" onClick={() => { setSettingsSheet(false); enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }); }} />
         <SheetRow label="Before you walk the floor" onClick={() => { setSettingsSheet(false); void runCheck(); }} />
-        <SheetRow label="Open factory workspace" onClick={() => { setSettingsSheet(false); nav(manualHref); }} />
+        <SheetRow label="Open factory" onClick={() => { setSettingsSheet(false); nav(manualHref); }} />
       </Sheet>
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
@@ -2268,7 +2306,9 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
   }
   /* a figure to check marked where it stands — the words kept, the mark saying why */
   const marked = (t: string, k: string | number) => (check?.length ? markFigures(t, check).map((x, j) => (x.check ? <mark key={`${k}-${j}`} className="ai-fig-check" data-ai-fig-check title="Not in Faultline’s working or what you said — check this">{x.text}</mark> : x.text)) : t);
-  const bold = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
+  const bold = (t: string) => /^https?:\/\/[^\s<>]+$/i.test(t)
+    ? <a href={t} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere' }}>{t}</a>
+    : t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
   return (
     <div className="ai-words" {...(growing ? { 'data-ai-growing': '', 'data-ai-unchecked': '' } : {})}>
       {parts.filter(p => !('para' in p) || p.para).map((p, i) => ('list' in p

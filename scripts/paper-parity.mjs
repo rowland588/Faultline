@@ -80,6 +80,8 @@ const MONTHS = 'Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February
 /** The words of a paper, the day and the time it was made taken out. */
 export function wordsOf(pdf) {
   return execFileSync('pdftotext', ['-raw', pdf, '-'], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] })
+    // The trailing brand word on each page changed when the product became Luna.
+    .replace(/^(?:Faultline|LUNA|Luna)(?=\r?\n(?:\f|$))/gm, '<brand>')
     .replace(/\b\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?\b/g, '<day>')
     .replace(new RegExp(`\\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? `, 'g'), '')
     .replace(new RegExp(`\\b\\d{1,2} (${MONTHS})( \\d{4})?\\b`, 'g'), '<day>')

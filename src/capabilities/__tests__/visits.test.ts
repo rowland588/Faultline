@@ -156,8 +156,8 @@ describe('the customers themselves — listed, archived and continued by Luna, e
     expect(client2.ok).toBe(false);
   });
 
-  it('it is the one thing she may put away: nothing else of hers archives, removes or deletes', async () => {
+  it('only customers and projects have reversible archive commands', async () => {
     const { reg } = await seed();
-    expect(reg.CAPABILITIES.map(c => c.name).filter(n => /delete|remove|archive/.test(n))).toEqual(['archive_customer']);
+    expect(reg.CAPABILITIES.map(c => c.name).filter(n => /delete|remove|archive/.test(n)).sort()).toEqual(['archive_customer', 'archive_luna_project']);
   });
 });

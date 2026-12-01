@@ -1231,6 +1231,7 @@ export interface Tap { id: string; at: number; who: string; activity: string; by
 /** What people put in, by tool. Every list is keyed by `id`, so two phones
  *  adding to one study both keep what they added (docs/BUILD.md, 2b). */
 export interface StudyFacts {
+  recoveryLoss?: { fileName: string; input: import('./lossEngine/types').LossEngineInput };
   /** The catalogue mode chosen at launch. It preselects setup until the user agrees the actual design. */
   methodEntry?: string;
   /** Luna HTML files — independent Artifacts records, or leftover copies on a conversation until lifted. Deleted items retain a tombstone for cloud sync. */

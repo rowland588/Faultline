@@ -5,6 +5,10 @@ import type { ColleagueTurn } from '../conversation';
 const call = (name: string,input: unknown) => ({id:'fixture',name,input});
 
 describe('material for a workplace-specific guide', () => {
+  it('distinguishes a named audience from an observed workplace', () => {
+    expect(authorBrief('Make a presentation explaining Theory of Constraints for our team', []).site).toBeUndefined();
+    expect(authorBrief('Make a presentation for our team about this packing line', []).site?.subject).toBe('line');
+  });
   it('distinguishes a subject from its intended readers and an illustration', () => {
     expect(authorBrief('Write a guide on this workbench',[]).site?.subject).toBe('workbench');
     expect(authorBrief('Make a guide for our shift leaders on changeover',[]).site).toBeUndefined();

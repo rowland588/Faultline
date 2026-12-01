@@ -299,7 +299,7 @@ for (const [name, hash] of ROUTES) {
     // Remove one rendered line per matching control. Another use on the page still fails.
     if (['#/', '#/ai'].includes(location.hash.split('?')[0])) {
       const drawer = document.querySelector('[data-luna-drawer] [data-luna-projects]');
-      for (const [selector, label] of [['.ai-list-h', 'Workspaces'], ['[data-luna-new-project]', 'New workspace']]) {
+      for (const [selector, label] of [['.ai-list-h', 'Projects'], ['[data-luna-new-project]', 'New project']]) {
         const control = drawer?.querySelector(selector);
         if (control?.checkVisibility() && control.textContent.trim() === label) {
           said = said.replace(new RegExp('^' + label + '$', 'im'), '');

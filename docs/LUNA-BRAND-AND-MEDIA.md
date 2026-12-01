@@ -4,6 +4,18 @@ Decision from Rowland on 1 December 2026. LUNA is the name people should see thr
 
 Grok through the xAI API is the intended provider. The current Claude integration remains active. Rowland has not yet supplied an xAI API account for this integration. Verify account access, supported endpoints, tool calling, media limits, cost and output quality before switching production or offering generated video in the interface.
 
+## Planned domain
+
+Rowland intends to move Luna to `luna.opexelevate.co.uk`. The current production address is `faultline.opexelevate.co.uk`. The branding release uses the current address. Schedule the domain move separately.
+
+At cutover, verify the Vercel domain and TLS, the Supabase sign-in and recovery redirects, Microsoft connector redirects and share links on both addresses. Verify the installed app and deep links on an existing device. IndexedDB, device-only workbooks, service workers and notification subscriptions belong to their browser origin. Keep the old origin accessible while the owner transfers or exports local-only work and verifies it at the new address. A redirect alone cannot transfer those records.
+
+## Creating from a topic
+
+A topic and a requested output can be the whole brief. Luna can teach an established method from general knowledge and the manufacturing library. “Make me a presentation explaining the Theory of Constraints” should open a usable deck immediately, including an explicitly fictional worked example. “For our team” identifies the audience. “Find the constraint on our line” requires facts about the line.
+
+Use original authoring for a different topic, audience or purpose. Presentations can be presented in the app and exported to PowerPoint or animated HTML. When current external facts are needed, the intended research flow is to retrieve appropriate public sources, show their dates and cite what was actually used. Generic model knowledge and a library reference are different from a fresh web lookup.
+
 ## Two jobs LUNA should be able to finish
 
 - **“Make me an educational video on OEE.”** Deliver a playable, captioned video. Show how availability, performance and quality affect one clearly labelled example shift. Use the app’s calculations for figures. Check that narration, captions and visuals agree and that the learner can apply the calculation to a new example.
@@ -36,3 +48,9 @@ Luna stores conversations, projects, confirmed actions and parked work in the ap
 Production defaults to Claude using the existing server secret `ANTHROPIC_API_KEY`. To commission Grok, configure `XAI_API_KEY` and `LUNA_PROVIDER=grok` in a staging Supabase project first. The default model is `grok-4.7`. Run the same synthetic colleague exams, a structured report, a streamed conversation, a tool confirmation and a parked job. Inspect the saved outputs and usage receipts. After an accepted live trial, apply the same secrets to production. Set `LUNA_PROVIDER=claude` to switch back. Keep credentials in Supabase secrets.
 
 A chat-provider switch does not generate a video. For the OEE lesson, the media worker needs a saved storyboard, a confirmed render budget, a durable xAI request ID for each submitted clip, polling, private storage and a playable result attached to the original job. Resume by polling saved request IDs after a restart. Treat an interrupted submission with an unknown request ID as requiring reconciliation before charging for another submission. The existing text worker can prepare the lesson. Paid video submission, editing and delivery need their own implementation and acceptance test.
+
+### Web research on provider change
+
+With `LUNA_PROVIDER=grok`, the assist gateway sends xAI’s native `web_search` tool on the Responses API. The adapter carries returned URL citations into the conversation and subsequent authoring rounds. Public research follows the same source and customer-data rules as Claude. The xAI request permits three agentic turns per request. xAI can run several tools in one turn. The shared usage ledger prefers xAI’s reported total cost. `LUNA_WEB_SEARCH=off` disables search for either provider. Keep the existing offline evaluation separate from live research. The Grok switch still requires a live credentialed test with a public topic, checked citations and a saved presentation before announcing availability.
+
+[xAI Web Search](https://docs.x.ai/developers/tools/web-search) · [xAI citations](https://docs.x.ai/developers/tools/citations)

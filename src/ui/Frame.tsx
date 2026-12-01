@@ -148,7 +148,6 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
       : projectOf(route, chain?.projectId);
   /* An archived job still opens (from the archive), and still wears its rail. */
   const projectOfRecord = projectIdOf ? (projects.find(p => p.id === projectIdOf) ?? archived.find(p => p.id === projectIdOf)) : undefined;
-  const recordReturn = useRecordReturn(projectOfRecord, recordOf?.kind === 'sixm' ? undefined : recordOf?.kind, recordOf?.id, recordOf?.line, lines.find(l => l.id === recordOf?.line)?.name);
   /* …but a RECORD (a study, a product's tool) that sits on a live line wears the LINE's frame even when the project it
      was made in is archived — Rowland, 30 October: opening a test's proving study "takes me to the old UI, an archived
      section ... I just want the test". A project's own pages (and a record on no line) keep the project's rail. */
@@ -158,6 +157,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   /* THE SCOPE (lib/scope; docs/STRUCTURE.md §5): the factory, a line or a project — or Home */
   const naturalScope: Scope = scopeOf(route, { projectId: project ? projectId : undefined, lineId: recordOf?.line });
   const toolWorkspace = inToolWorkspace(route);
+  const recordReturn = useRecordReturn(toolWorkspace ? undefined : project, recordOf?.kind === 'sixm' ? undefined : recordOf?.kind, recordOf?.id, recordOf?.line, lines.find(l => l.id === recordOf?.line)?.name);
   const registerLine = route.name === 'quickSnags' ? route.query.get('line') : undefined;
   const scope: Scope = toolWorkspace ? { kind: 'factory' } : naturalScope;
   const jobHere = useHere(route, project);
@@ -176,9 +176,10 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   const panel = useLunaPanel();
   const aiOn = useAiMode();
   /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): at the front of Faultline, with AI Mode on, Luna is the page — no menu, no tabs, a thin
-     bar (☰ chats drawer, Settings, you); Back to Faultline in the drawer foot; Everything is in Settings, not the first screen */
+     bar (☰ chats drawer, Settings, you); Factory tools in the drawer foot; Everything is in Settings, not the first screen */
   const env = isEnvRoute(route, aiOn);
-  const lunaHere = aiOn && panel !== 'closed' && !env;
+  // The briefing shares Luna’s navigation but its main area contains the briefing, so replies need a panel.
+  const lunaHere = aiOn && panel !== 'closed' && (!env || route.name === 'today');
   /* on a phone, going to another page while Luna fills the screen brings the page to the front, Luna a bar at the foot — the person
      went there to see it (the floor: one thing at a time) */
   const pageHash = useHash();

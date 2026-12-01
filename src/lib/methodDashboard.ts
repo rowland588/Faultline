@@ -114,7 +114,7 @@ export function methodDashboard(x: DashIn): Dashboard {
   for (const s of live) {
     const section = studyPhase(m, s, x.owed, x.matches ?? ((id, study) => x.readsOf(id) === study.tool));
     const said = studyLine(s, { ...(x.ctx ?? {}), studies: live });
-    findings.push({ id: s.id, key: s.tool, tool: TOOL_NAME[s.tool] ?? 'Study', section, title: studyTitle(s), says: said.text, tone: said.tone as DashTone, href: studyHref(s), more: 0, notes: notesOf(s), at: s.updatedAt });
+    findings.push({ id: s.id, key: s.tool, tool: s.facts.recoveryLoss ? 'Loss Engine' : TOOL_NAME[s.tool] ?? 'Study', section, title: studyTitle(s), says: said.text, tone: said.tone as DashTone, href: studyHref(s), more: 0, notes: notesOf(s), at: s.updatedAt });
   }
   const order = new Map(m.sections.map((s, i) => [s.name, i] as const));
   findings.sort((a, b) => (order.get(a.section) ?? Infinity) - (order.get(b.section) ?? Infinity) || b.at - a.at);

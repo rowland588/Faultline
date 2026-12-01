@@ -1,20 +1,27 @@
-# Faultline — current state, 30 November 2026
+# Luna — current state, 1 December 2026
+
+Jarvis authorised on 1 December. Luna is the product brand. Choosing a method uses the existing project identity and atomically saves the method with its lines. Previous method projects are surfaced in the same project list. Project records, drawer ordering and explicit optional customer are in development on luna/jarvis-projects. Every Line Recovery starts with Loss Engine (Rowland, 1 December). The branch embeds shift import in recovery, keeps the calculated shift with its project and line, and reads it into the DMAIC report. The Luna project owns its method, findings and customer report. Its default customer PDF includes saved Loss Engine shifts under Measure, with the source filename, time basis and separate monetary effects. The overview includes method tools by phase, visit observations, a reversible archive and same-line OEE tracking against a chosen shift. The fixture in scripts/acceptance/loss-engine-import.mjs exercises founding through the capability gateway, the confirmation boundary, manual import, report and dashboard. Project conversations can found a recovery, request a method tool set on a confirmation card and ask for OEE against the saved baseline. HTML and report navigation is project-scoped. Live workbook/dashboard KPIs can be tracked in project overview. The Excel fixture retains its baseline and reads the revised source. Voice can open project management. Rowland decided that “delete this project” archives the whole project and is reversible. Voice archive and restore have dedicated confirmation cards.
+
+
+PR #94 includes confirmed project visit notes from conversation, read-only and archive controls in Project overview, and opening chosen tools with Luna available. Release status must be checked against production version.json.
 
 **1 December · intelligence and media development.** A general request for training on spotting capacity bottlenecks builds a visual lesson from the existing line-capacity model. Tailored briefs continue through the current Claude authoring path. Desktop and phone HTML rendering was checked with fictional data. Provider research, clip costs and the OEE video acceptance criteria are in [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md). Grok account integration is pending.
 
-## HANDOFF — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+**Knowledge-based authoring · 1 December.** A topic alone is a complete brief for a general lesson or presentation. The release branch produced an animated HTML presentation and a ten-slide PowerPoint from “Make me a presentation explaining the Theory of Constraints” in the fixture browser, without an attachment. That example uses the method catalogue. A separate topic exercised model-authored content with a simulated gateway. For questions about a particular line, machine or incident, use the relevant observations and records. For current public information, retrieve the sources, identify what they support and link them in the output. The release branch offers Claude native web search for unfamiliar or current public topics, retains provider citations, and includes search fees in usage. The comparable offline exam excludes web search. Production browsing with the organisation’s Claude account still needs verification.
 
-**For ChatGPT or any new agent — read first:** **`docs/LUNA-JARVIS-HANDOFF.md`**. Jarvis product law is **locked in documents only**; **not shipped** on screen until Rowland says **go** per slice (J0, J1, …).
+## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+
+On 30 November the Jarvis vision was documentation only. Rowland authorised implementation on 1 December. The current release branch and production status are recorded above. Read `docs/LUNA-JARVIS-HANDOFF.md` for the decisions.
 
 | | Truth |
 |---|---|
 | **Locked 30 Nov** | Jarvis **enhances** live Luna; **Projects** drawer (Claude parity); optional customer on project; project world + standing KPI watch; agent competency = orchestrate + monitor + client outputs |
-| **Live today** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
-| **Do not** | Rename shipped UI to Projects, add `lunaProject` metadata, or promise dashboard until go’d slice merges |
+| **Live on 30 November** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
+| **Then pending** | Projects navigation, project metadata and dashboard release |
 | **Docs** | `docs/LUNA-JARVIS/*.md` — locked decisions, build plan, scenarios, audit log |
 | **Reference story** | Lower cost per pack: intake → tools → *Are we improving?* → client HTML |
 
-Rowland (30 Nov): client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
+Historical note from 30 November: client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
 
 ---
 

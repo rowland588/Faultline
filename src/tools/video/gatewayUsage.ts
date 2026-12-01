@@ -15,6 +15,7 @@ export const PRICES: Record<string, [number, number]> = {
 
 export interface Usage {
   provider_cost_micros?: number;
+  server_tool_use?: { web_search_requests?: number | null } | null;
   input_tokens?: number;
   output_tokens?: number;
   cache_read_input_tokens?: number | null;
@@ -42,12 +43,12 @@ export function costMicros(model: string, u: Usage): number {
   if (/^grok-4\.7(?:$|-)/.test(model)) {
     const p = usageParts(u);
     const tier = p.fresh + p.read >= 200000 ? 2 : 1;
-    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out));
+    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out)) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 5_000;
   }
   const [inP, outP] = PRICES[model] ?? [10, 50];
   const p = usageParts(u);
   const dollars = (p.fresh * inP + p.read * inP * (CACHE_READ[model] ?? 0.1) + p.write5m * inP * 1.25 + p.write1h * inP * 2 + p.out * outP) / 1_000_000;
-  return Math.round(dollars * 1_000_000);
+  return Math.round(dollars * 1_000_000) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 10_000;
 }
 
 export interface Allowance { calls: number; micros: number }

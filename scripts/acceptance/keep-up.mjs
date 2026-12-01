@@ -225,24 +225,25 @@ await page.locator('[data-keepup-later]').first().click(); await page.waitForTim
 ok((await note().count()) === 0, '7 Later: the note put away, nothing read');
 
 /* ---- 7b · FILES, NEVER READINGS (22 November, the review): a report read again each time it changed is ONE file ---- */
-const made = await page.evaluate(async () => {
+const made = await page.evaluate(async conversationId => {
   const d = await import('/src/db.ts'), data = await import('/src/capabilities/data.ts');
   /* the customer's other file — older than every reading below */
-  const pm = await data.registerFile({ now: Date.now() }, { fileId: 'wb-product-master', fileName: 'product master.xlsx', kind: 'workbook', bytes: 10, status: 'ready', sheets: [{ name: 'Products', rows: 40, columns: [{ name: 'Code', type: 'text' }] }] });
+  const pm = await data.registerFile({ now: Date.now(), conversationId }, { fileId: 'wb-product-master', fileName: 'product master.xlsx', kind: 'workbook', bytes: 10, status: 'ready', sheets: [{ name: 'Products', rows: 40, columns: [{ name: 'Code', type: 'text' }] }] });
   /* …and the daily report read again and again: readings of the same link, each newer than the last */
   const all = (await d.listAllStudies()).filter(x => x.tool === 'source' && !x.deletedAt && x.facts?.source?.origin?.kind === 'link').sort((a, b) => b.facts.source.at - a.facts.source.at);
   const newest = all[0], t0 = Date.now() + 1000;
   for (let i = 0; i < 12; i += 1) { const at = t0 + i * 1000; await d.putStudy({ ...newest, id: crypto.randomUUID(), facts: { ...newest.facts, source: { ...newest.facts.source, at, fileId: `${newest.facts.source.fileId}-again-${i}` } }, createdAt: at, updatedAt: at, startedAt: at }); }
   return { pm: pm?.facts.name ?? '', readings: all.length + 12 };
-});
+}, await cidNow());
 const told7 = await toldNow();
 const lines7 = fileLines(told7.files);
 ok(made.readings >= 13 && lines7.length === 3 && lines7.filter(l => l.includes('an earlier reading of the same file')).length === 1 && lines7.some(l => l.includes(`“${made.pm}”`)),
   `7b ${made.readings} readings of one link and one other file: she is told 2 files — the report with the one reading before it, and “${made.pm}” — not twelve readings of one name (${lines7.length} lines)`);
 const list7 = await page.evaluate(async () => { const r = await (await import('/src/capabilities/registry.ts')).runCall({ now: Date.now(), level: 'owner' }, { id: 'x', name: 'list_sources', input: {} }, { confirmed: false }); return { says: r.says ?? '', files: r.data?.files?.length ?? -1 }; });
 ok(/^2 files in the register/.test(list7.says) && list7.files === 2 && list7.says.includes(`(${made.readings - 1} earlier readings of linked files kept as read`), `7b list_sources says 2 files, the earlier readings counted in a clause: “${list7.says.slice(0, 60)}… ${(/\(\d+ earlier readings[^)]*\)/.exec(list7.says) ?? [''])[0]}”`);
+await t.go('#/ai?c=' + encodeURIComponent(await cidNow()), 1200);
 await openLunaContext(page); await openLunaFolds(page, ['luna-files']);
-const rows7 = await page.locator('[data-luna-file]').evaluateAll(es => es.map(e => `${e.getAttribute('data-luna-file')} | ${e.querySelector('[data-luna-file-earlier]')?.textContent?.trim() ?? ''}`));
+const rows7 = await page.locator('[data-luna-files] [data-luna-file]').evaluateAll(es => es.map(e => `${e.getAttribute('data-luna-file')} | ${e.querySelector('[data-luna-file-earlier]')?.textContent?.trim() ?? ''}`));
 ok(rows7.length === 2 && rows7.some(r => r.startsWith(`${NAME} | · ${made.readings - 1} earlier versions kept`)), `7b the Files list beside her shows a row a file, its earlier versions counted on it: ${rows7.join(' ; ')}`);
 
 /* ---- 8 · the phone ---- */

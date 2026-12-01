@@ -6,13 +6,18 @@ import { guessMapping, parseLossShiftCsv, type LossImportMapping } from '../../l
 import { immediateLossSays } from '../../lib/lossEngine/reportSays';
 import { formatPence } from '../../lib/lossEngine/money';
 import type { LossEngineReport } from '../../lib/lossEngine/types';
+import { putStudy } from '../../db';
+import { uid } from '../../lib/ids';
+import { CUSTOM_KEY } from '../../tools/doc/custom';
 import { nav } from '../../state/useRoute';
 import { lineHref } from '../../ui/rail';
 
 type Step = 'import' | 'mapping' | 'report';
 
-export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Workspace; wsId: string; may: boolean }) {
+export function LinePerformancePanel({ workspace, wsId, may, projectId }: { projectId?: string; workspace: Workspace; wsId: string; may: boolean }) {
   const [step, setStep] = useState<Step>('import');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [raw, setRaw] = useState('');
   const [fileName, setFileName] = useState('');
   const [mapping, setMapping] = useState<LossImportMapping>({});
@@ -32,7 +37,7 @@ export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Work
     setReport(null);
   };
 
-  const confirmMap = () => {
+  const confirmMap = async () => {
     if (!raw) return;
     const p = parseLossShiftCsv(raw, mapping);
     setParsed(p);
@@ -57,7 +62,29 @@ export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Work
       ledger: p.ledger,
       ...(structure ? { structure } : {}),
     };
-    setReport(runLossEngine(input));
+    const worked = runLossEngine(input);
+    if (projectId) {
+      setSaving(true);
+      setError('');
+      const now = Date.now();
+      const summary = immediateLossSays(worked);
+      try {
+        await putStudy({
+          id: uid(), tool: 'doc', name: 'Loss Engine · ' + fileName, workspaceId: wsId, projectId,
+          agreed: { doc: { def: CUSTOM_KEY } },
+          facts: {
+            recoveryLoss: { fileName, input },
+            customDef: { title: 'Loss Engine', purpose: 'The measured loss for one shift.', sections: [
+              { id: 'shift', title: 'Shift result', fields: [{ id: 'source', label: 'Source file', type: 'text' }, { id: 'result', label: 'Calculated result', type: 'text' }] },
+            ] },
+            docValues: { source: fileName, result: summary.lines.join('\n') },
+          },
+          uses: [], startedAt: now, createdAt: now, updatedAt: now,
+        });
+      } catch { setError('Could not save this shift. Run again to retry.'); return; }
+      finally { setSaving(false); }
+    }
+    setReport(worked);
     setStep('report');
   };
 
@@ -65,13 +92,14 @@ export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Work
 
   return (
     <section className="pl-sec line-performance" aria-label="Performance" data-line-performance>
-      <h2>Performance</h2>
+      <h2>{projectId ? 'Start with Loss Engine' : 'Performance'}</h2>
       <p className="sub">Import shift production data, confirm how the columns map, then read the immediate loss report — every figure from the Loss Engine.</p>
       <p className={`le-status is-${econSay.word}`} data-le-economics-check>{econSay.says}</p>
       {!econSay.complete && may && (
         <button type="button" className="btn btn-sm" onClick={() => nav(lineHref(wsId, 'setup'))}>Line economics in Settings ›</button>
       )}
 
+      {error && <p role="alert">{error}</p>}
       {step === 'import' && (
         <div className="card" data-le-import>
           <div className="field-label">Import shift file</div>
@@ -96,7 +124,7 @@ export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Work
           )}
           <div className="row-inline">
             <button type="button" className="btn" onClick={() => setStep('import')}>Back</button>
-            <button type="button" className="btn btn-primary" data-le-confirm-map disabled={!may || !econSay.complete || !!parsed.refused.length} onClick={confirmMap}>
+            <button type="button" className="btn btn-primary" data-le-confirm-map disabled={saving || !may || !econSay.complete || !!parsed.refused.length} onClick={confirmMap}>
               Run Loss Engine
             </button>
           </div>
@@ -107,7 +135,7 @@ export function LinePerformancePanel({ workspace, wsId, may }: { workspace: Work
         <div className="card" data-le-report data-status={said.status}>
           <h3 data-le-report-headline>{said.headline}</h3>
           <dl className="le-tiles">
-            <div><dt>Σ</dt><dd data-le-sigma>{report.sigmaMinutes.toFixed(3)} min</dd></div>
+            <div><dt>Shift length</dt><dd data-le-sigma>{report.sigmaMinutes.toFixed(3)} min</dd></div>
             <div><dt>OEE</dt><dd data-le-oee>{report.oee.toFixed(7)}</dd></div>
             <div><dt>Idle labour</dt><dd data-le-labour>{formatPence(report.money.idleLabourPence)}</dd></div>
             <div><dt>Contribution</dt><dd data-le-contribution>{report.money.contributionPence !== undefined ? formatPence(report.money.contributionPence) : '—'}</dd></div>

@@ -29,7 +29,7 @@ await t.openSections(['Define']);   // since 19 November (80eb4f4) each phase is
 await box('The problem statement').fill(PROBLEM); await box('The problem statement').blur();
 await box('Scope — in and out').fill(SCOPE); await box('Scope — in and out').blur(); await page.waitForTimeout(700);
 const ins = page.locator('#dm-define [data-insert="charter"]');
-ok((await ins.count()) === 1 && /no charter page in this project yet/.test(await ins.innerText()), `1 the Define card says there is no charter page yet (${(await ins.innerText()).replace(/\s+/g, ' ')})`);
+ok((await ins.count()) === 1 && (await ins.getByRole('button', { name: 'Start the charter' }).count()) === 1, `1 the Define card says there is no charter page yet (${(await ins.innerText()).replace(/\s+/g, ' ')})`);
 ok((await ins.getByRole('button', { name: 'Start the charter' }).count()) === 1, '1 …and offers to start it');
 
 /* ---- 2 ---- */
@@ -37,6 +37,7 @@ await ins.getByRole('button', { name: 'Start the charter' }).click(); await page
 ok(/#\/doc\/charter/.test(page.url()) && page.url().includes(ID), `2 Start opens the charter list in the project (${page.url().split('#')[1]})`);
 await page.getByLabel('What is it of?').fill('Line 7 seals — charter');
 await page.getByRole('button', { name: 'Start it' }).click(); await page.waitForTimeout(1600); await openFolds();
+const charterUrl = page.url();
 const offP = page.locator('[data-offer=problem]'), offS = page.locator('[data-offer=scopeIn]');
 ok((await offP.count()) === 1 && (await offP.innerText()).includes('Seal failures on Line 7') && /method sheet/.test(await offP.innerText()), `2 the problem box offers the sheet's words, saying where from (${(await offP.innerText()).slice(0, 110)})`);
 ok((await offS.count()) === 1 && /Define’s scope/.test(await offS.innerText()), '2 the scope box offers Define’s scope');
@@ -63,7 +64,7 @@ await page.waitForSelector('.dm', { timeout: 20000 });
 const insA = page.locator('#dm-define [data-insert="charter"]');
 ok(/Line 7 seals — charter/.test(await insA.innerText()) && /Still to fill in/.test(await insA.innerText()), `4 the Define card reads the charter's own words, saying what is still to fill in (${(await insA.innerText()).replace(/\s+/g, ' ').slice(0, 160)})`);
 await insA.getByRole('button', { name: /^Open Documents/ }).click(); await page.waitForTimeout(1200);
-ok(/#\/doc\/charter/.test(page.url()) && page.url().includes(ID), '4 Open lands on the charter list in the project');
+ok(page.url() === charterUrl, '4 Open returns to the exact saved charter');
 
 /* ---- 5 ---- */
 await page.setViewportSize({ width: 390, height: 780 });

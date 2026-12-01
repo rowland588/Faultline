@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CAPABILITY_SCHEMAS } from '../../../capabilities/schemas';
-import { allowance, lunaDailyAllowance } from '../../video/gatewayUsage';
-import { readColleagueAsk, type ColleagueAsk } from '../colleagueAssist';
-import { lunaClaudeRequest, lunaModelSettings } from '../colleagueRequest';
+import { allowance, costMicros, lunaDailyAllowance } from '../../video/gatewayUsage';
+import { colleagueReply, readColleagueAsk, readContent, type ColleagueAsk } from '../colleagueAssist';
+import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from '../colleagueRequest';
 
 const defaults = lunaModelSettings(() => undefined);
 function input(text: string): ColleagueAsk {
@@ -48,15 +48,35 @@ describe('Claude request cost and capability routing', () => {
     expect(lunaClaudeRequest(withImage, CAPABILITY_SCHEMAS, defaults).fast).toBe(false);
   });
 
-  it('keeps the same shared tool and system prefix for an exam and uses five minutes for its own history', () => {
+  it('offers bounded public search in Claude and keeps exams offline with five-minute history', () => {
     const ask = input('Review the line data.');
     const user = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults);
     const exam = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults, true);
-    expect(exam.params.system).toEqual(user.params.system);
-    expect(exam.params).toHaveProperty('tools', 'tools' in user.params ? user.params.tools : []);
+    expect('tools' in user.params && user.params.tools).toContainEqual({ type: 'web_search_20250305', name: 'web_search', max_uses: 3 });
+    expect(JSON.stringify(exam.params)).not.toContain('web_search_20250305');
+
     expect(JSON.stringify(exam.params.messages)).toContain('"cache_control":{"type":"ephemeral"}');
     expect(JSON.stringify(user.params.messages)).toContain('"ttl":"1h"');
     expect(lunaModelSettings(() => undefined, 'high').effort).toBe('high');
+  });
+
+  it('keeps retrieved citations and charges only the searches the provider reports', () => {
+    const blocks = [{ type: 'web_search_tool_result', content: [] }, { type: 'text', text: 'Retrieved answer.', citations: [{ type: 'web_search_result_location', url: 'https://example.org/paper' }] }];
+    expect(readContent(blocks)).toEqual(blocks);
+    expect(colleagueReply(blocks).reply).toContain('https://example.org/paper');
+    expect(costMicros(defaults.work, { server_tool_use: { web_search_requests: 2 } })).toBe(20000);
+  });
+
+  it('offers research on a named unfamiliar concept and falls back honestly if browsing is disabled', () => {
+    const unknown = input('Is the Velorin seven-drum theorem an established manufacturing method?');
+    const live = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, defaults);
+    expect(JSON.stringify(live.params)).toContain('web_search_20250305');
+    expect(JSON.stringify(live.params.system)).toContain('ask for its spelling or context');
+    const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
+    expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
+    expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');
+    expect(searchUnavailable(Object.assign(new Error('Web search is not enabled for the organization'), { status: 400 }))).toBe(true);
+    expect(searchUnavailable(Object.assign(new Error('Rate limit reached'), { status: 429 }))).toBe(false);
   });
 
   it('adds a cache-safe depth note on pending rounds without changing effort', () => {

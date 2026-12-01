@@ -34,7 +34,7 @@ export const LUNA_BAR_SLOT = 'nv-luna-slot';
 
 export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines, projectId, onLines, env = false, workspace, clientScope }: {
   workspace?: 'Tools' | 'Actions'; clientScope?: Scope;
-  /** THE ENVIRONMENT's bar (docs/LUNAR-ENVIRONMENT.md): ☰ (left drawer — chats, Projects, Library), Settings, you — Back to Faultline in the drawer foot; no Everything, no crumbs, no Go to. */
+  /** THE ENVIRONMENT's bar (docs/LUNAR-ENVIRONMENT.md): ☰ (left drawer — chats, Projects, Library), Settings, you — Factory tools in the drawer foot; no Everything, no crumbs, no Go to. */
   env?: boolean;
   scope: Scope;
   /** The page of the scope you are on — the rail's line that is on. */
@@ -80,10 +80,11 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       </button>
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       <VisitBadge cs={cs} />
-      {/* THE WAY BACK (13 November): to the page you were on, when there is one. Back to Faultline lives in the drawer foot — out of the way. */}
+      {/* THE WAY BACK (13 November): to the page you were on, when there is one. Factory tools lives in the drawer foot — out of the way. */}
       {back && <button type="button" className="nv-back" onClick={() => goBack('/room')} aria-label="Back — to the page you were on" title="Back to the page you were on" data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
+      <JumpTo showButton={false} />
       <AccountMenu />
       {open && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
     </header>
