@@ -81,6 +81,29 @@ await lc().locator('[data-voice-main]').click();
 await page.waitForTimeout(500);
 ok(await page.evaluate(() => window.__ear?.running), '1 microphone live after Talk');
 
+await page.evaluate(async id => {
+  const d = await import('/src/db.ts');
+  for(const [category,min] of [['Jam',25],['Jam',8],['Film',12]]) {
+    const at=Date.UTC(2026,10,10,8);
+    await d.addObservation({id:crypto.randomUUID(),workspaceId:id,category,asset:'Bagger',startedAt:at,durationMs:min*60000,timing:'stopwatch',count:1,media:[],createdAt:at,updatedAt:at});
+  }
+},sd.wsId);
+const input={source:'stops:'+sd.wsId,title:'Recorded downtime',groupBy:['category'],measures:[{op:'sum',column:'minutes'}]};
+const call=id=>({ok:true,reply:'', assistant:{v:1},calls:[{id,name:'query_data',input}]});
+plan=[()=>call('discover'),()=>({ok:true,reply:'Here are the losses I can see. Jams accounted for 33 minutes and film for 12. Which should I investigate?'})];
+await say('What are the top losses at this site?');
+await page.waitForFunction(()=>window.__spoken.some(s=>s.includes('Which should I investigate')) && !window.speechSynthesis.speaking && window.__ear?.running && document.querySelector('.lc')?.dataset.voiceState==='listening',null,{timeout:45000});
+plan=[body=>{
+  ok(/^jams[.!?]?$/i.test(body.turns?.at(-1)?.text ?? '') && body.turns.some(t=>t.text?.includes('33 minutes')), 'spoken choice retains the original loss findings in the gateway conversation');
+  const drill = call('detail');
+  drill.calls[0].input = { ...input, title: 'Jam time by asset', filters: [{column:'category', op:'eq', value:'Jam'}], groupBy:['asset'] };
+  return drill;
+},()=>({ok:true,reply:'Jams accounted for 33 minutes on the bagger.'})];
+ok(await say('Jams'), 'the reopened microphone accepts a short choice without a tap');
+await page.waitForFunction(()=>window.__spoken.some(s=>s.includes('on the bagger')),null,{timeout:45000});
+ok(plan.length===0,'Luna queried the fixture again and spoke the investigation back');
+await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running && document.querySelector('.lc')?.dataset.voiceState==='listening');
+
 const before = asks.length;
 await sendVoice('Hello Luna', /Morning|Hello|Evening|What are we/);
 ok(asks.length === before, '2 hello — no gateway');
