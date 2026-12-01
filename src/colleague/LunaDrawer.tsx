@@ -17,7 +17,7 @@ import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, isConversation, newConversation } from './conversation';
 import { filesInHand } from './filesInHand';
 import type { InHand } from './keepUp';
-import { useClientScope } from '../lib/activeClient';
+import { setActiveClient, useClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
 import { uid } from '../lib/ids';
 import { deleteHtmlArtifact, downloadableArtifact, htmlArtifactsOf, liftHtmlArtifactsFromChat, renameHtmlArtifact, standingArtifacts, type StandingArtifact } from './htmlArtifacts';
@@ -110,7 +110,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   const archivedProjects = projects.filter(s => (s.facts as { projectArchivedAt?: number }).projectArchivedAt);
   const currentProjects = projects.filter(s => !archivedProjects.includes(s));
   const moveTargets = currentProjects.filter(s => inHand(customerOfFolder(s)));
-  const open = viewFolder ? projects.find(p => p.id === viewFolder) : undefined;
+  const open = viewFolder ? projects.find(p => p.id === viewFolder && inHand(customerOfFolder(p))) : undefined;
+  const enterProject = (project: ToolStudy) => {
+    const client = customerOfFolder(project);
+    if (client && cs.filtering && customerKey(cs.client) !== customerKey(client)) setActiveClient(client);
+    onOpenFolder(project.id);
+  };
   const projectChats = open ? chatsInFolder(listedChats, open.id) : [];
   const looseChats = chatsNotInFolder(listedChats);
   const artifacts = standing.filter(a => {
@@ -157,7 +162,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     if (!name) return;
     const s = newLunaFolder({ id: uid(), at: Date.now(), name, client: projectClient, ownerId: userId });
     await putStudy(s);
-    onOpenFolder(s.id);
+    enterProject(s);
   };
   const moveChat = async (s: ToolStudy, folderId: string) => {
     const r = await applyMoveIntoWorkspace({
@@ -286,8 +291,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
                 <ul className="ai-convs">
                   {currentProjects.map(p => (
                     <li key={p.id} className="ai-conv-row">
-                      <button type="button" className={'ai-conv' + (p.id === viewFolder ? ' is-on' : '')} data-luna-project={folderTitle(p)} onClick={() => onOpenFolder(p.id)}>
-                        <b>{folderTitle(p)}</b>
+                      <button type="button" className={'ai-conv' + (p.id === viewFolder ? ' is-on' : '')} data-luna-project={folderTitle(p)} onClick={() => enterProject(p)}>
+                        <b>{folderTitle(p)}</b>{customerOfFolder(p) && <small>{customerOfFolder(p)}</small>}
                         <span>{folderSaid(chatsInFolder(listedChats, p.id).length, fileCount(p.id))}</span>
                       </button>
                     </li>

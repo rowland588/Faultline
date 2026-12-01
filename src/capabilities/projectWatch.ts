@@ -1,4 +1,6 @@
 import { getProject, getWorkspace, getStudy, listStudies, patchStudy } from '../db';
+import { methodByKey, methodOfProject } from '../lib/methods';
+import { howTool, openable } from '../project/method/methodTools';
 import { customerKey } from '../lib/customers';
 import { activeClientNow } from '../lib/activeClient';
 import { customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
@@ -25,12 +27,12 @@ async function scopedProject(ctx: CapCtx) {
   if (!project || project.archivedAt) return { ok: false as const, why: 'The linked project is unavailable.' };
   const lines = await Promise.all([...new Set(records.flatMap(s => s.workspaceId ? [s.workspaceId] : []))].map(getWorkspace));
   const inScope = new Set(lines.filter(l => {
-    if (!l || l.deletedAt) return false;
+    if (!l) return false;
     const key = customerKey(l.clientName ?? '');
     return !ac.archived.has(key) && (!customer || key === customerKey(customer)) && (!ac.client || key === customerKey(ac.client));
   }).map(l => l?.id));
   const studies = records.filter(s => s.workspaceId && inScope.has(s.workspaceId));
-  return { ok: true as const, folder, facts, id: facts.faultlineProjectId, studies };
+  return { ok: true as const, folder, facts, project, id: facts.faultlineProjectId, studies };
 }
 
 export const projectKpi: Capability = {
@@ -68,5 +70,25 @@ export const watchProjectOee: Capability = {
     const shiftWatch = { baselineId: s.id, lineId: s.workspaceId };
     await patchStudy(p.folder.id, cur => ({ facts: { ...cur.facts, shiftWatch } }));
     return { ok: true, says: 'Shift OEE tracking is saved in Project overview.', refs: [] };
+  },
+};
+
+export const composeProjectTools: Capability = {
+  name: 'compose_project_tools', title: 'Save the project tool set', kind: 'write',
+  validate: raw => checkObject(raw, { toolIds: { kind: 'strings', label: 'catalogue tool IDs', required: true, min: 1, max: 20 } }),
+  allowed: async ctx => { const p = await scopedProject(ctx); return p.ok ? mayEdit(ctx, p.id) : p; },
+  async preview(_ctx, input: { toolIds: string[] }) {
+    const names = input.toolIds.map(id => { const h = howTool(id); return h.how === 'unknown' ? id : h.entry.name; });
+    return 'Set the project tools to ' + names.join(', ') + '?';
+  },
+  async run(ctx, input: { toolIds: string[] }) {
+    const p = await scopedProject(ctx);
+    if (!p.ok) return p;
+    const method = methodByKey(methodOfProject(p.project));
+    const available = new Set(method?.sections.flatMap(s => s.tools));
+    const toolIds = [...new Set(input.toolIds)];
+    if (toolIds.some(id => !available.has(id) || !openable(howTool(id)))) return { ok: false, why: 'Choose available catalogue tools from the linked method.' };
+    await patchStudy(p.folder.id, cur => ({ facts: { ...cur.facts, toolIds } }));
+    return { ok: true, says: 'The tool set is saved in Project overview.', refs: [] };
   },
 };

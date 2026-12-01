@@ -28,16 +28,32 @@ function ProjectFindings({ id, folder }: { id: string; folder: ToolStudy }) {
     try { await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, shiftWatch } })); setWatchError(''); }
     catch { setWatchError('Could not save OEE tracking. Try again.'); }
   };
+  const selected = (folder.facts as LunaFolderFacts).toolIds ?? [];
+  const saveTool = async (key: string, picked: boolean) => {
+    try {
+      await patchStudy(folder.id, cur => {
+        const ids = new Set((cur.facts as LunaFolderFacts).toolIds ?? []);
+        if (picked) ids.add(key); else ids.delete(key);
+        return { facts: { ...cur.facts, toolIds: [...ids] } };
+      });
+      setWatchError('');
+    } catch { setWatchError('Could not save the tool set. Try again.'); }
+  };
   const href = '#/project/' + encodeURIComponent(id);
   return <section aria-label="Project dashboard">
     <a href={href}>{data?.projectName ?? 'Open Faultline project'}</a>
     {data && <>
       <p>{data.report.dash.says}</p>
-      <details><summary>Project tools</summary>{data.method.sections.map(phase => {
+      {selected.length > 0 && <div className="luna-project-tools" aria-label="Selected tools">{selected.map(key => {
+        const phase = data.method.sections.find(s => s.tools.includes(key));
+        const match = howTool(key), tool = openable(match);
+        return phase && tool && match.how !== 'unknown' ? <a key={key} href={'#' + methodToolHref(tool.to, id, { method: data.method.key, section: phase.name }, false)}>{match.entry.name}</a> : null;
+      })}</div>}
+      <details><summary>Choose project tools</summary>{data.method.sections.map(phase => {
         const cards = phase.tools.flatMap(key => {
           const match = howTool(key), tool = openable(match);
           if (!tool || match.how === 'unknown') return [];
-          return [<a key={key} href={'#' + methodToolHref(tool.to, id, { method: data.method.key, section: phase.name }, false)}>{match.entry.name}</a>];
+          return [<label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={e => void saveTool(key, e.target.checked)} />{match.entry.name}</label>];
         });
         return cards.length ? <section key={phase.name}><h3>{phase.name}</h3><div className="luna-project-tools">{cards}</div></section> : null;
       })}</details>
@@ -100,9 +116,13 @@ export function LunaProjectOverview({ folder }: { folder: ToolStudy }) {
   const bind = async (value: string) => {
     setError('');
     try {
-      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: value || undefined, shiftWatch: undefined } }));
+      await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: value || undefined, shiftWatch: undefined, toolIds: undefined } }));
     } catch { setError('Could not save the project link. Try again.'); }
   };
+  if (!scope.ready) return <p role="status">Opening project…</p>;
+  if (customer && (scope.archived.some(c => customerKey(c.name) === customer) || (scope.filtering && customerKey(scope.client) !== customer))) {
+    return <p>This project belongs to {customerOfFolder(folder)}. Open it from Projects to switch customer.</p>;
+  }
   return <section className="ai-drawer-sec">
     {id && available.some(p => p.id === id) && <ProjectFindings id={id} folder={folder} />}
     <details><summary>{id ? 'Project link' : 'Link Faultline project'}</summary>

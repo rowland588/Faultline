@@ -235,6 +235,11 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['when', 'what']),
   },
   {
+    name: 'compose_project_tools', kind: 'write',
+    description: 'Save the agreed tool set to the linked Luna project. Use available catalogue IDs for its method.',
+    input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
+  },
+  {
     name: 'project_kpi', kind: 'read',
     description: 'Are we improving? Read this project’s tracked shift OEE, baseline and latest source, or return available baseline shift IDs.',
     input_schema: obj({}),
