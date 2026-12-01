@@ -531,7 +531,7 @@ const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim
 const bytes = (v: unknown): number => { try { return new TextEncoder().encode(JSON.stringify(v) ?? '').length; } catch { return Infinity; } };
 /* server_tool_use and tool_search_tool_result: a tool search inside the colleague's message (ASSIST_COLLEAGUE_TOOLS=search),
    carried back as the API gave them so what it found stays loaded for the next round */
-const BLOCK_TYPES = ['text', 'thinking', 'redacted_thinking', 'tool_use', 'fallback', 'server_tool_use', 'tool_search_tool_result'] as const;
+const BLOCK_TYPES = ['text', 'thinking', 'redacted_thinking', 'tool_use', 'fallback', 'server_tool_use', 'tool_search_tool_result', 'web_search_tool_result'] as const;
 
 /** The colleague's own content as it comes back from the device: an array of the block types the API gives, of a sane size — else null. */
 export function readContent(v: unknown): ColleagueBlock[] | null {
@@ -877,6 +877,18 @@ export function cutOffReply(content: readonly ColleagueBlock[]): string | undefi
 
 export function colleagueReply(content: readonly ColleagueBlock[]): { reply: string; suggestions: string[]; room?: string[] } {
   const r = replyAndSuggestions(content.filter(c => c.type === 'text').map(c => String(c.text ?? '')).join('\n\n'));
+  const sources = new Set<string>();
+  for (const block of content) {
+    if (block.type !== 'text' || !Array.isArray(block.citations)) continue;
+    for (const citation of block.citations) {
+      if (citation?.type !== 'web_search_result_location' || typeof citation.url !== 'string') continue;
+      try {
+        const url = new URL(citation.url);
+        if (url.protocol === 'https:' || url.protocol === 'http:') sources.add(url.href);
+      } catch { /* Skip a malformed provider citation. */ }
+    }
+  }
+  if (sources.size) r.reply += '\n\nSources\n' + [...sources].map(url => '- ' + url).join('\n');
   return r;
 }
 function replyAndSuggestions(raw: string): { reply: string; suggestions: string[]; room?: string[] } {

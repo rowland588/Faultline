@@ -2306,7 +2306,9 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
   }
   /* a figure to check marked where it stands — the words kept, the mark saying why */
   const marked = (t: string, k: string | number) => (check?.length ? markFigures(t, check).map((x, j) => (x.check ? <mark key={`${k}-${j}`} className="ai-fig-check" data-ai-fig-check title="Not in Faultline’s working or what you said — check this">{x.text}</mark> : x.text)) : t);
-  const bold = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
+  const bold = (t: string) => /^https?:\/\/[^\s<>]+$/i.test(t)
+    ? <a href={t} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere' }}>{t}</a>
+    : t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
   return (
     <div className="ai-words" {...(growing ? { 'data-ai-growing': '', 'data-ai-unchecked': '' } : {})}>
       {parts.filter(p => !('para' in p) || p.para).map((p, i) => ('list' in p

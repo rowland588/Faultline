@@ -16,7 +16,7 @@ import {
   type ColleagueBlock,
 } from "./colleagueAssist.ts";
 import { monthLeft } from "../budget.ts";
-import { lunaClaudeRequest, lunaModelSettings } from "./colleagueRequest.ts";
+import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from "./colleagueRequest.ts";
 import { CAPABILITY_SCHEMAS } from "./schemas.ts";
 
 const LUNA = lunaModelSettings(modelSetting, "high");
@@ -153,12 +153,20 @@ async function oneColleagueAnswer(client: ModelClient, admin: SupabaseClient, us
   if (!left.ok) return { ok: false, why: left.why };
 
   let ask = first;
+  let settings = LUNA;
   try {
     for (let tries = 0; tries < 3; tries++) {
-      const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, LUNA);
+      const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, settings);
       const { params } = request;
       const asked = Date.now();
-      const msg = await client.beta.messages.create(params as unknown as Parameters<typeof client.beta.messages.create>[0]) as unknown as { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
+      let msg: { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
+      try {
+        msg = await client.beta.messages.create(params as unknown as Parameters<typeof client.beta.messages.create>[0]) as unknown as typeof msg;
+      } catch (error) {
+        if (!settings.webSearch || !searchUnavailable(error) || tries === 2) throw error;
+        settings = { ...settings, webSearch: false };
+        continue;
+      }
       const model = msg.model ?? request.model;
       const usage = msg.usage ?? {};
       const parts = usageParts(usage);
