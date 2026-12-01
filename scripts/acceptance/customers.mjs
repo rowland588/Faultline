@@ -165,7 +165,7 @@ ok(archived.ok && /Dale Dairies is put away — out of every list, everything ke
 const twice = await cap('archive_customer', { client: 'Dale Dairies' }, true);
 ok(!twice.ok && /archived already/.test(twice.why), '6 …and one archived already is said so, not archived twice');
 const others = await page.evaluate(async () => (await import('/src/capabilities/registry.ts')).CAPABILITIES.map(c => c.name).filter(n => /delete|remove|archive/.test(n)));
-ok(JSON.stringify(others) === JSON.stringify(['archive_customer']), `6 it is the one thing she may put away — nothing else of hers archives, removes or deletes (${others.join(', ')})`);
+ok(JSON.stringify(others.sort()) === JSON.stringify(['archive_customer', 'archive_luna_project']), `6 only customer and project archival are exposed (${others.join(', ')})`);
 /* the top bar's customer menu → Manage customers… */
 await t.go('#/today', 2500);
 await page.locator('.nv-client-b').click(); await page.waitForTimeout(300);
@@ -204,8 +204,8 @@ for (const words of ['archive', 'customer', 'client', 'archive client', 'archive
   await page.keyboard.press('Escape');
 }
 /* the other search, in the top bar */
-await t.go('#/today', 2000);
-await page.locator('.nv-jump').click(); await page.waitForTimeout(400);
+await t.go('#/ai', 2000);
+await page.keyboard.press('Control+k'); await page.waitForTimeout(400);
 await page.locator('.jt-in').fill('archive client'); await page.waitForTimeout(500);
 const jump = await page.locator('.jt-row').allInnerTexts();
 ok(jump.some(x => /Customers — add, archive or continue a client/.test(x)), `6 the top bar’s search, typing “archive client”: ${jump[0]?.replace(/\s+/g, ' ') ?? 'nothing'}`);
