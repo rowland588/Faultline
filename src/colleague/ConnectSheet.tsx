@@ -5,11 +5,11 @@
  * Luna's ＋ has ONE row for everything that is not on this device: Connect. It opens this sheet, which asks one thing — what are you
  * connecting to? — and offers each way as one row:
  *   A link          Paste a file link from OneDrive, SharePoint, Google Drive or Dropbox: one box for the link and one button, Connect.
- *                   Faultline's cloud fetches the file (lib/fileLink/link → the `link` function) and it is read on this device exactly
+ *                   Luna's cloud fetches the file (lib/fileLink/link → the `link` function) and it is read on this device exactly
  *                   as an upload is (`onPick` — the conversation's own pickDoc), kept with where it came from.
  *   Microsoft 365   SharePoint or OneDrive · work or school account (`onMicrosoft` — colleague/MicrosoftPicker, unchanged).
  * Nothing else is on the first view. What cannot be connected is said in words when it happens, never before; how to get a link, and
- * that anyone holding a link can read its file, are one fold away (Help); Try a sample connects to a made-up workbook on Faultline's own
+ * that anyone holding a link can read its file, are one fold away (Help); Try a sample connects to a made-up workbook on Luna's own
  * site so the whole path can be seen with no account anywhere.
  *
  * Set up › Data connections › A link is the same form as this page (`ConnectLink` on `#/factory/data?link=1`) — never a sheet over Luna
@@ -73,7 +73,7 @@ export function ConnectLink({ onPick, compact = false }: { onPick: (file: File, 
         <dl className="cn-how">
           {HOW.map(([where, how, label, href]) => <div key={where}><dt>{where}</dt><dd>{how} <a className="cw-link" href={href} target="_blank" rel="noreferrer">{label} ↗</a></dd></div>)}
         </dl>
-        <p className="sub cn-note">Sign in with the Microsoft account that can open a private file. Personal accounts require Faultline’s Microsoft registration to include personal accounts. You can also upload the workbook directly. Faultline reads it on this device and does not send it to the AI service. The sample is a made-up workbook on Faultline’s own site.</p>
+        <p className="sub cn-note">Sign in with the Microsoft account that can open a private file. Personal accounts require Luna’s Microsoft registration to include personal accounts. You can also upload the workbook directly. Luna reads it on this device and does not send it to the AI service. The sample is a made-up workbook on Luna’s own site.</p>
       </Fold>}
     </div>
   );

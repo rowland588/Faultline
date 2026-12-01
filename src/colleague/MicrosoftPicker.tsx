@@ -2,7 +2,7 @@
  *
  * Luna's ＋ › Connect to Microsoft. Not registered yet: said, with the way to the steps. Not signed in: one button, Sign in with
  * Microsoft (lib/microsoft/auth — the sign-in window is Microsoft's own). Signed in: My files · SharePoint, folders opened in
- * place with the way back, only the files Faultline can read offered; a file chosen is downloaded to THIS device and handed to the same
+ * place with the way back, only the files Luna can read offered; a file chosen is downloaded to THIS device and handed to the same
  * reader as an upload, with where it came from (lib/microsoft/graph MsOrigin). SEVERAL WORKBOOKS AT ONCE (20 November — a file a
  * month in a SharePoint folder): each workbook has a tick, kept while folders are opened, and Read n workbooks downloads them all and
  * hands them over together, read in the order of their own dates (colleague/attachWorkbook attachWorkbooks). Nothing is written to
@@ -134,7 +134,7 @@ export function MicrosoftPicker({ open, guest = false, onClose, onPick, onPickMa
           <div className="msp-empty" data-ms-unregistered>
             <span className="msp-empty-ic" aria-hidden><Icon name="cloud" size="1.4em" /></span>
             <h3 className="msp-empty-t">SharePoint and OneDrive are not set up yet</h3>
-            <p className="sub"><b>Faultline is not registered with Microsoft yet.</b> Ask your Faultline administrator to enable the connector. Then sign in with the work or school account that can open your files.</p>
+            <p className="sub"><b>Luna is not registered with Microsoft yet.</b> Ask your Luna administrator to enable the connector. Then sign in with the work or school account that can open your files.</p>
             <button type="button" className="btn btn-primary" onClick={() => { onClose(); nav('/factory/data?ms=1'); }}>See the steps</button>
             <MicrosoftAccountHelp />
           </div>
