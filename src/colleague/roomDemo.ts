@@ -62,7 +62,7 @@ export function demoStart(words: string) {
     introduceToRoom.test(s) ||
     /\bshow (?:them|the team|the room|the audience)$/i.test(s) ||
     /\bshow (?:us|everyone|the team) what you can do\b/i.test(s) ||
-    /\b(?:start|run|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
+    /\b(?:start|run|play|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
       s,
     ) ||
     /\broom (?:full of|of) people\b.*\bwhat you can do\b/i.test(s)
