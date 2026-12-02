@@ -1,5 +1,9 @@
 # Luna — current state, 1 December 2026
 
+## Her own voice · 2 December 2026
+
+Spoken replies can use the library voice `luna` (patient, the same on every phone) through `/api/luna-speak`. The key stays in `XAI_API_KEY` on the server. A chosen phone voice, a missing key, or a failed sentence still uses the phone’s text-to-speech. Not switched on in production until that key is set. No production deploy in this change.
+
 ## Briefing source and phone charts · 2 December 2026
 
 Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series. A manual dashboard refresh during an active read queues one forced check afterwards.
