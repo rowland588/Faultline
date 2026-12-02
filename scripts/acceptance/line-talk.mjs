@@ -161,6 +161,7 @@ ok(await tile.count() === 1, '1 the line’s page offers Line Talk among its too
 ok(await tile.evaluate(e => !!e.closest('.pl-tools-more')), '1 none yet on the line — listed under Not used on this line yet', await tile.innerText());
 await tile.click(); await settle(800);
 ok(/#\/talk\?line=/.test(page.url()), '1 it opens Line Talk on the line', page.url());
+await page.locator('.tk-new .tk-start').filter({hasText:/Start a Line Talk on Line 7/}).waitFor();
 ok(/Start a Line Talk on Line 7/.test(await page.locator('.tk-new .tk-start').innerText()), '1 Start a Line Talk on Line 7');
 await page.locator('.tk-new .tk-start').click(); await settle(800);
 const talkId = page.url().match(/#\/talk\/([^?]+)/)?.[1];
