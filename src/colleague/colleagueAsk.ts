@@ -339,6 +339,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   const words: string[] = [];
   const held: FigureSource[] = [...(ask.earlier ?? [])];
   const completedThisTurn: string[] = [];
+  const outcomes: CallResult[] = [];
   const text = () => words.filter(Boolean).join('\n\n');
   const prefs = ask.preferences?.().trim() ?? '';
   /* every figure in the answer looked for in what Faultline worked out for it, what the person said, the subject and today
@@ -407,8 +408,6 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     /* this go's own record, for the next go if the app carries her on */
     const legWords: string[] = [], legSteps: string[] = [];
     let legOk = 0;
-    /* G5 — job writes gathered across gateway rounds until the person says yes once */
-    const jobBatch: ReadyWrite[] = [];
     /* a second look is a go of its own in the loop's counting, never one of the job's */
     const jobLegs = () => leg - (looked ? 1 : 0);
     for (let round = 1; round <= MAX_ROUNDS; round++) {
@@ -416,7 +415,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          goes — it carries what they gave (so the record of what was done stays whole) and tells her to stop: she says where she
          got to, and whatever she asks for is not run. */
       const stopping = !!deps.stopped?.();
-      if (stopping && !pending) { abandonJobWriteBatch(jobBatch, []); return halted(STOPPED, { stopped: true }, jobLegs()); }
+      if (stopping && !pending) { return halted(STOPPED, { stopped: true }, jobLegs()); }
       total += 1;
       /* remaining fast chat must not wait on files, Today or what-stands-now — a hello never reaches here.
          A pending work round reuses this answer's first focus unless the subject moved. */
@@ -428,7 +427,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));
       if (!a.ok) {
-        if (deps.stopped?.()) { abandonJobWriteBatch(jobBatch, []); return halted(STOPPED, { stopped: true }, jobLegs()); }
+        if (deps.stopped?.()) { return halted(STOPPED, { stopped: true }, jobLegs()); }
         /* refused or unreachable DURING a second look: the answer she had already given stands */
         if (kept()) return stands({}, jobLegs());
         /* A gateway limit or connection break can arrive AFTER the app ran the requested calculations. The result is already on
@@ -446,14 +445,17 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       if (a.model) model = a.model;
       if (a.reply.trim()) { if (firstAt === undefined) firstAt = now(); words.push(a.reply.trim()); legWords.push(a.reply.trim()); deps.onWords?.(text()); }
       else if (growing) deps.onWords?.(text());
-      if (stopping || (a.calls?.length && deps.stopped?.())) { abandonJobWriteBatch(jobBatch, []); return halted(STOPPED, { stopped: true }, jobLegs()); }
+      if (stopping || (a.calls?.length && deps.stopped?.())) { return halted(STOPPED, { stopped: true }, jobLegs()); }
       if (!a.calls?.length) {
         /* sent back and said nothing: the answer she had already given stands */
         if (kept() && !text().trim()) return stands({}, jobLegs());
-        const tail: CallResult[] = [];
-        await flushJobWriteBatch(jobBatch, deps, tail);
-        for (const r of tail) {
-          if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
+        if (!a.reply.trim() && !kept()) {
+          if (outcomes.length) {
+            const receipts = outcomes.slice(-3).map(r => r.ok ? r.says : `${r.declined ? 'Declined' : 'Could not complete'} — ${r.says}`);
+            words.push(receipts.join('\n'));
+          } else if (!text().trim()) {
+            return { ok: false, why: 'Luna returned an empty answer. No steps ran.', rounds: total, timing: timing(total) };
+          }
         }
         const c = await checkedEnd(text());
         /* THE SECOND LOOK: what the check found goes back to her, once — and what she says next is the answer */
@@ -482,7 +484,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          and what they found is handed on with the rest of this go. Only when no go can follow are they left unrun: nothing she
          asked for is done that she will not be told of. */
       if (round === MAX_ROUNDS && (jobLegs() >= MAX_LEGS || now() - t0 >= JOB_MS || deps.stopped?.())) break;
-      const results: CallResult[] = await runRoundCalls(a.calls, deps, jobBatch);
+      const results: CallResult[] = await runRoundCalls(a.calls, deps);
+      outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
         const call = a.calls.find(c => c.id === r.id);
@@ -493,10 +496,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     }
     /* THE GO RAN OUT WITH MORE WANTED. Carried on by the app when it got something done, there are goes left and time; else she
        says so and stops, as she always did. */
-    if (deps.stopped?.()) { abandonJobWriteBatch(jobBatch, []); return halted(STOPPED, { stopped: true }, jobLegs()); }
-    const legTail: CallResult[] = [];
-    await flushJobWriteBatch(jobBatch, deps, legTail);
-    for (const r of legTail) { if (r.ok) legOk += 1; }
+    if (deps.stopped?.()) { return halted(STOPPED, { stopped: true }, jobLegs()); }
     if (jobLegs() >= MAX_LEGS || legOk === 0 || now() - t0 >= JOB_MS) return halted(tooMany(total), { capped: true }, jobLegs());
     const at = new Date(now()).toISOString();
     const job = await readJob(deps);
@@ -525,12 +525,6 @@ async function closeJobReply(reply: string, deps: LoopDeps): Promise<string> {
   return body;
 }
 
-const abandonJobWriteBatch = (batch: ReadyWrite[], results: CallResult[]): void => {
-  if (!batch.length) return;
-  for (const w of batch) results.push({ id: w.call.id, ok: false, declined: true, says: 'The person said not now; nothing was written.' });
-  batch.length = 0;
-};
-
 export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, results: CallResult[]): Promise<void> {
   if (!batch.length) return;
   const job = await readJob(deps);
@@ -549,7 +543,7 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   };
   await deps.onStep(waiting);
   const yes = await deps.confirm(waiting);
-  if (!yes) {
+  if (!yes || deps.stopped?.()) {
     for (const w of batch) {
       await deps.onStep({ call: w.call, title: w.title, kind: 'write', status: 'declined', says: 'Not done — the person said not now.', preview: w.preview, input: w.input, batch: batchMeta, refs: [] });
       results.push({ id: w.call.id, ok: false, declined: true, says: 'The person said not now; nothing was written.' });
@@ -559,6 +553,11 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   }
   if (deps.approveJobWrites) await deps.approveJobWrites();
   for (const w of batch) {
+    if (deps.stopped?.()) {
+      await deps.onStep({ call: w.call, title: w.title, kind: 'write', status: 'declined', says: NOT_RUN, refs: [] });
+      results.push({ id: w.call.id, ok: false, declined: true, says: NOT_RUN });
+      continue;
+    }
     const r = await deps.run(w.call, true);
     await deps.onStep({ call: w.call, title: w.title, kind: 'write', status: r.ok ? 'done' : 'failed', says: saidOf(r), preview: w.preview, input: w.input, batch: batchMeta, refs: r.ok ? r.refs : [] });
     results.push({ id: w.call.id, ok: r.ok, says: saidOf(r), ...(r.ok && r.data !== undefined ? { data: r.data } : {}) });
@@ -566,7 +565,8 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   batch.length = 0;
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps, jobBatch: ReadyWrite[]): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps): Promise<CallResult[]> {
+  const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
 
@@ -591,6 +591,7 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, jobBatch: ReadyWr
       }
       if (p.authorised) {
         await flushBatch();
+        if (deps.stopped?.()) { results.push({ id: call.id, ok: false, says: NOT_RUN }); continue; }
         const r = await deps.run(call, true);
         await deps.onStep({ call, title: p.title, kind: 'write', status: r.ok ? 'done' : 'failed', says: saidOf(r), preview: p.preview, input: p.input, refs: r.ok ? r.refs : [], auto: true });
         results.push({ id: call.id, ok: r.ok, says: saidOf(r), ...(r.ok && r.data !== undefined ? { data: r.data } : {}) });
@@ -600,8 +601,9 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, jobBatch: ReadyWr
       continue;
     }
     await flushBatch();
-    results.push(await doCall(call, deps));
+    results.push(deps.stopped?.() ? { id: call.id, ok: false, says: NOT_RUN } : await doCall(call, deps));
   }
+  await flushBatch();
   return results;
 }
 
@@ -631,7 +633,7 @@ async function doCall(call: CapCall, deps: LoopDeps): Promise<CallResult> {
   const waiting: Step = { call, title: p.title, kind: 'write', status: 'waiting', says: p.preview, preview: p.preview, input: p.input, refs: [] };
   await deps.onStep(waiting);
   const yes = await deps.confirm(waiting);
-  if (!yes) {
+  if (!yes || deps.stopped?.()) {
     await deps.onStep({ ...waiting, status: 'declined', says: 'Not done — the person said not now.' });
     return { id: call.id, ok: false, declined: true, says: 'The person said not now; nothing was written.' };
   }
