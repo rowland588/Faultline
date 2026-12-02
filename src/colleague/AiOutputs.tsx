@@ -127,7 +127,10 @@ function GraphOverview({ spec, results }: { spec: Chart['versions'][number]; res
     {(low.index === high.index ? [low] : [low, high]).map(point => <span className="lm-overview-point" key={point.index}>
       <span>{labelSaid(series.labels[point.index])}</span>
       <strong>{point.value.toLocaleString('en-GB', {maximumFractionDigits: 2})}{series.unit && ' ' + series.unit}</strong>
-      <span className="lm-overview-track" aria-hidden="true"><i style={{left: Math.min(zero, position(point.value)) + '%', width: Math.abs(position(point.value) - zero) + '%'}} /><b style={{left: zero + '%'}} /></span>
+      <svg className="lm-overview-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+        <rect x={Math.min(zero, position(point.value))} y="2" width={Math.abs(position(point.value) - zero)} height="4" />
+        <line x1={zero} x2={zero} y1="0" y2="8" vectorEffect="non-scaling-stroke" />
+      </svg>
     </span>)}
   </span>;
 }

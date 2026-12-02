@@ -71,7 +71,7 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
     }
     const now = Date.now();
     const first = visual.charts[0];
-    const measure = first && outs.results.get(first.spec.resultId)?.result.measures[0];
+    const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
     const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
     const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
     const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };

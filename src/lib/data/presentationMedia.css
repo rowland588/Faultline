@@ -115,7 +115,6 @@
 .lm-overview-range { margin-top:.6rem; gap:.65rem; }
 .lm-overview-point { grid-template-columns:minmax(0,1fr) auto; align-items:baseline; overflow-wrap:anywhere; font-size:.85rem; }
 .lm-overview-point strong { font-variant-numeric:tabular-nums; }
-.lm-overview-track { position:relative; grid-column:1/-1; height:5px; background:color-mix(in srgb,currentColor 10%,transparent); }
-.lm-overview-track i,.lm-overview-track b { position:absolute; height:100%; background:currentColor; }
-.lm-overview-track b { width:1px; height:9px; top:-2px; }
+.lm-overview-track { grid-column:1/-1; width:100%; height:8px; background:color-mix(in srgb,currentColor 8%,transparent); fill:currentColor; }
+.lm-overview-track line { stroke:currentColor; }
 .lm-chat-charts .lm-graph-play { grid-column:1/-1; }
