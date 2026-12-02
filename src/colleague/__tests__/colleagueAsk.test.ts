@@ -68,6 +68,14 @@ describe('the client loop', () => {
     expect(work.bodies[0].focus).toBe('Current: Line 3');
   });
 
+  it('guides grouped shares to the data query until the source has been queried', async () => {
+    const r = rig([{ ok: true, reply: '', calls: [{ id: 'q', name: 'query_data', input: {} }] }, { ok: true, reply: 'Here are the results.' }]);
+    r.deps.describe = () => ({ kind: 'read', title: 'Query source' });
+    await colleagueLoop({ ...ask, turns: [{ role: 'person', text: 'What proportion of units came from each supplier?', at: 'now' }], focus: () => 'Workbook: deliveries' }, r.deps);
+    expect(r.bodies[0].focus).toContain('derive the share');
+    expect(r.bodies[1].focus).toBe('Workbook: deliveries');
+  });
+
   it('a pending work round reuses this answer’s first focus', async () => {
     let focused = 0;
     const r = rig([
@@ -118,7 +126,7 @@ describe('the client loop', () => {
     expect(r.ran[0].confirmed).toBe(false);
   });
 
-  it('with a job open, two writes in two rounds share one card and one confirm', async () => {
+  it('with a job open, each round gets its own completed write receipt and an approved job asks only once', async () => {
     const job = { goal: 'Fix the line', startedAt: 1, steps: [{ what: 'Act', status: 'doing' as const }] };
     const KIND3 = { ...KINDS, fill_draft: { kind: 'write' as const, title: 'Fill the draft' } };
     const r = rig([
@@ -127,16 +135,18 @@ describe('the client loop', () => {
       { ok: true, reply: 'Done.' },
     ], { confirm: true });
     r.deps.describe = n => KIND3[n as keyof typeof KIND3];
-    r.deps.prepare = async call => ({ ok: true, title: 'Fill the draft', preview: `Preview ${call.id}`, input: call.input as Record<string, unknown> });
     let approved = false;
-    r.deps.jobInHand = async () => job;
+    r.deps.prepare = async call => ({ ok: true, title: 'Fill the draft', preview: `Preview ${call.id}`, input: call.input as Record<string, unknown>, authorised: approved });
+    r.deps.jobInHand = async () => ({ ...job, writesApproved: approved });
     r.deps.approveJobWrites = async () => { approved = true; };
     const end = await colleagueLoop(ask, r.deps);
     expect(r.asked()).toBe(1);
     expect(approved).toBe(true);
     expect(r.ran).toHaveLength(2);
     expect(r.steps.filter(s => s.status === 'waiting')).toHaveLength(1);
-    expect(r.steps[0].batch?.callIds).toEqual(['w1', 'w2']);
+    expect(r.steps[0].batch?.callIds).toEqual(['w1']);
+    expect(r.bodies[1].pending?.results).toMatchObject([{ id: 'w1', ok: true }]);
+    expect(r.bodies[2].pending?.results).toMatchObject([{ id: 'w2', ok: true }]);
     expect(end).toMatchObject({ ok: true });
   });
 
@@ -162,6 +172,25 @@ describe('the client loop', () => {
     expect(r.steps.filter(s => s.status === 'waiting')).toHaveLength(1);
     expect(r.steps[0].batch?.callIds).toEqual(['w1', 'w2']);
     expect(end).toMatchObject({ ok: true });
+  });
+
+  it('gives the model the declined write before its next decision and reports the decline on an empty close', async () => {
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'w', name: 'fill_draft', input: {} }] },
+      { ok: true, reply: '' },
+    ], { confirm: false });
+    r.deps.describe = () => ({ kind: 'write', title: 'Fill the draft' });
+    r.deps.jobInHand = async () => ({ goal: 'Prepare a draft', startedAt: 1, steps: [{ what: 'Write', status: 'doing' }] });
+    r.deps.prepare = async () => ({ ok: true, title: 'Fill the draft', preview: 'Update draft', input: {} });
+    const end = await colleagueLoop(ask, r.deps);
+    expect(r.bodies[1].pending?.results).toMatchObject([{ id: 'w', ok: false, declined: true }]);
+    expect(r.ran).toHaveLength(0);
+    expect(end).toMatchObject({ ok: true, reply: expect.stringContaining('Declined') });
+  });
+
+  it('reports a missing answer honestly when nothing ran', async () => {
+    const r = rig([{ ok: true, reply: '' }]);
+    expect(await colleagueLoop(ask, r.deps)).toMatchObject({ ok: false, why: expect.stringContaining('No steps ran') });
   });
 
   it('a write waits for the person, runs only once confirmed', async () => {
