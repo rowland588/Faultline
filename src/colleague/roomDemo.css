@@ -136,8 +136,58 @@
 }
 
 dialog.room-demo[open] {
-  --ink: #f3f8ff;
-  background: radial-gradient(ellipse at 85% 10%, #173e50 0, transparent 55%), #10253c;
+  --ink: #e8fbff;
+  background:
+    radial-gradient(ellipse at 15% 0%, #12344a 0, transparent 42%),
+    radial-gradient(ellipse at 90% 100%, #1a2748 0, transparent 46%),
+    #070b14;
+}
+.room-demo-globe { width: 92px; height: 92px; }
+.room-demo-live { display: grid; flex: 1; min-width: 0; }
+.room-demo-live strong { font-size: 1.15rem; letter-spacing: .08em; text-transform: uppercase; }
+.room-demo-live span { color: #7ee7ff; font-size: .85rem; letter-spacing: .14em; text-transform: uppercase; }
+.room-demo-rail { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.room-demo-rail li {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border: 1px solid #1e3d55; border-radius: 999px;
+  color: #8eb4c9; background: transparent;
+}
+.room-demo-rail li.is-now { color: #071018; background: #7ee7ff; border-color: #7ee7ff; }
+.room-demo-rail b { font-variant-numeric: tabular-nums; }
+.room-demo-screen {
+  position: relative;
+  padding: 12px;
+  border-radius: 18px;
+  background: #071018;
+  border: 1px solid #1e4d66;
+  box-shadow: 0 0 0 1px #071018, 0 24px 80px #02060c;
+  overflow: hidden;
+}
+.room-demo-screen-bar {
+  display: flex; justify-content: space-between;
+  margin-bottom: 8px; color: #7ee7ff; letter-spacing: .16em; text-transform: uppercase; font-size: .75rem;
+}
+dialog.room-demo[open] .room-demo-caption {
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  color: #f4fdff;
+  -webkit-text-fill-color: #f4fdff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-demo-screen { animation: demo-pop .7s cubic-bezier(.16,.84,.32,1); }
+  .room-demo-screen::after {
+    content: '';
+    position: absolute; left: 0; right: 0; height: 28%;
+    background: linear-gradient(180deg, transparent, rgba(126, 231, 255, .16), transparent);
+    animation: demo-scan 2.8s linear infinite;
+    pointer-events: none;
+  }
+  .room-demo-rail li.is-now { animation: demo-beat 1.8s ease-in-out infinite; }
+}
+@keyframes demo-pop { from { opacity: 0; transform: translateY(22px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes demo-scan { from { top: -30%; } to { top: 110%; } }
+@keyframes demo-beat { 50% { box-shadow: 0 0 18px #7ee7ff; } }
+@media (max-width: 800px) {
+  .room-demo-globe { width: 64px; height: 64px; }
 }
 dialog.room-demo[open] main h1 {
   color: #f3f8ff;
