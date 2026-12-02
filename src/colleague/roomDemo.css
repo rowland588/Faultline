@@ -310,6 +310,22 @@ dialog.room-demo[open] .room-demo-view button {
 }
 .room-demo-view .ai-chart-img { width: 100%; max-height: 46dvh; object-fit: contain; background: #fff; }
 .room-demo-view .ai-out, .room-demo-view .lr-present-doc { color: #13294b; }
+.room-demo-partner { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.room-demo-partner li {
+  display: grid; gap: 4px;
+  background: #071018; color: #e8fbff;
+  border-radius: 14px; padding: 14px 16px;
+  border-left: 3px solid #7ee7ff;
+}
+.room-demo-partner b { letter-spacing: .04em; text-transform: uppercase; font-size: .8rem; color: #7ee7ff; }
+dialog.room-demo[open] .room-demo-partner :is(li, b, span) { color: #e8fbff; -webkit-text-fill-color: #e8fbff; }
+dialog.room-demo[open] .room-demo-partner b { color: #7ee7ff; -webkit-text-fill-color: #7ee7ff; }
+@media (prefers-reduced-motion: no-preference) {
+  .room-demo-partner li { animation: demo-arrive .65s ease both; }
+  .room-demo-partner li:nth-child(2) { animation-delay: .12s; }
+  .room-demo-partner li:nth-child(3) { animation-delay: .24s; }
+  .room-demo-partner li:nth-child(4) { animation-delay: .36s; }
+}
 .room-demo-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   .room-demo-view .ai-result tbody tr,

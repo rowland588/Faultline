@@ -162,10 +162,10 @@ const requestsBeforeDemo = asks.length;
 await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
-await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
-ok(await demo.locator('video').count()===0 && await demo.locator('.ai-result').count()>=1, 'demo opens on the data, not the film');
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
+ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
 await demo.getByRole('button',{name:'Pause demo'}).click();
-await demo.getByLabel('Choose tutorial chapter').selectOption('2');
+await demo.getByLabel('Choose tutorial chapter').selectOption('5');
 await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
 await demo.locator('.room-demo-transform li').first().waitFor();
 ok(await demo.locator('.room-demo-transform li').count()===3,'sample document becomes three source-backed SOP steps');
@@ -206,15 +206,15 @@ await t.go('#/ai');
 await page.locator('.ai-box').fill('Luna, show them.');
 await page.getByRole('button',{name:'Send',exact:true}).click();
 await demo.waitFor();
-await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
 await demo.getByRole('button',{name:'Pause demo'}).click();
 const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
-for (const [chapter,title] of [[6,'Turn a loss into a recovery project'],[7,'Choose a tool for the question'],[8,'Create a lesson people can use'],[3,'Give the next shift a useful handover'],[9,'Track what changes']]) {
+for (const [chapter,title] of [[3,'Turn a loss into a recovery project'],[8,'Choose a tool for the question'],[9,'Create a lesson people can use'],[6,'Give the next shift a useful handover'],[10,'Track what changes']]) {
   await lessons.selectOption(String(chapter));
   await demo.getByRole('heading',{name:title}).waitFor();
   ok(await demo.locator('.room-demo-screen').count()>0,'tutorial has a worked example for '+title);
 }
-await lessons.selectOption('1');
+await lessons.selectOption('2');
 await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
 await demo.getByRole('button',{name:'Film 25 min'}).click();
 await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
@@ -227,8 +227,8 @@ await lc().locator('[data-voice-main]').click();
 await page.waitForFunction(()=>window.__ear?.running);
 await say('Luna, introduce yourself to the team');
 await demo.waitFor();
-await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
-await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:90000});
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
+await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:120000});
 plan=[body=>{
   ok(!body.conversationId && body.turns.length===1,'customer meeting starts with isolated room context');
   return {ok:true,reply:'Which changeover takes longest?'};

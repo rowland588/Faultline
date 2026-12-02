@@ -34,10 +34,13 @@ export function RoomDemoStage({
   }, []);
   const lesson = lessonAt(demo.lesson);
   const beats = [
-    { id: 'sources', n: '01', label: 'I take the data' },
-    { id: 'losses', n: '02', label: 'I work it' },
-    { id: 'sop', n: '03', label: 'I write the training' },
-    { id: 'handover', n: '04', label: 'I brief the shift' },
+    { id: 'partner', n: '01', label: 'Your partner' },
+    { id: 'sources', n: '02', label: 'I take the data' },
+    { id: 'losses', n: '03', label: 'I work it' },
+    { id: 'projects', n: '04', label: 'I open the project' },
+    { id: 'tracker', n: '05', label: 'I build the HTML' },
+    { id: 'sop', n: '06', label: 'I write the training' },
+    { id: 'handover', n: '07', label: 'I brief the room' },
   ];
   return (
     <dialog

@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## The demo is a story, and it does not open on the film · 2 December 2026
+## The demo introduces the partner · 2 December 2026
+
+The room story now opens with who she is: a partner, not a report. Then the data, the chart, the recovery project, the HTML she keeps, the training and the briefing. She still says when the figures stop. The old film still does not open the room.
 
 Luna, play the demo. She says hold on, and the prepared packing-line records land in the result table. Then the chart, then the training steps, then the shift briefing, each one taking the screen. The old educational film does not open the room. The figures are still the fictional stops.
 
