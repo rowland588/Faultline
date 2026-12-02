@@ -1,0 +1,135 @@
+.room-demo[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #10253c;
+  color: #f1f8ff;
+  font-family: inherit;
+}
+.room-demo-frame {
+  max-width: 1050px;
+  margin: auto;
+  min-height: 100%;
+  padding: clamp(16px, 4vw, 52px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.room-demo header,
+.room-demo footer,
+.room-demo form {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.room-demo header > span:not(.room-demo-globe) {
+  flex: 1;
+}
+.room-demo-globe {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.room-demo main {
+  margin: auto 0;
+}
+.room-demo h1 {
+  font-size: clamp(2rem, 6vw, 4.6rem);
+  line-height: 1.06;
+  color: inherit;
+  margin: 0.3em 0;
+}
+.room-demo button,
+.room-demo input {
+  font: inherit;
+  border-radius: 10px;
+  padding: 0.7em 1em;
+  color: inherit;
+  background: #203c57;
+  border: 1px solid #7594ae;
+}
+.room-demo-bars {
+  display: grid;
+  gap: 0.65em;
+}
+.room-demo-bars button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(48px, 1fr) 3fr minmax(62px, 1fr);
+  gap: 0.7em;
+  text-align: left;
+}
+.room-demo-bars i {
+  height: 1.15em;
+  background: #58d7d1;
+  border-radius: 4px;
+  transform-origin: left;
+  animation: demo-reveal 0.65s ease-out;
+}
+.room-demo-bars b {
+  text-align: right;
+}
+.room-demo-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+}
+.room-demo-events article {
+  background: #214358;
+  padding: 1rem;
+  border-radius: 12px;
+  display: grid;
+  gap: 0.5rem;
+}
+.room-demo-events strong {
+  font-size: 2rem;
+}
+.room-demo-caption {
+  max-width: 70ch;
+  line-height: 1.55;
+}
+.room-demo iframe {
+  width: 100%;
+  height: 42dvh;
+  border: 0;
+  background: white;
+}
+.room-demo form {
+  flex: 1;
+}
+.room-demo input {
+  flex: 1;
+  min-width: 90px;
+  width: 100px;
+}
+.room-demo input::placeholder {
+  color: #d1e4ee;
+}
+.room-demo button {
+  cursor: pointer;
+}
+.room-demo button:focus-visible,
+.room-demo input:focus-visible {
+  outline: 3px solid #61dfef;
+}
+@keyframes demo-reveal {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-demo-bars i {
+    animation: none;
+  }
+}

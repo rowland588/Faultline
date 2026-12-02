@@ -150,4 +150,48 @@ ok((await page.locator('.lc [data-conversation-artifact-pane].is-open').count())
 ok((await page.locator('.lc [data-conversation-artifact-pane]').getByText('Hall packing').count()) >= 1, '5 the independent artifact is the pane');
 ok((await page.evaluate(() => location.hash)).includes('/ai/conversation'), '5 opening Artifacts stays in Conversation mode');
 
+await t.go('#/ai/conversation');
+await page.reload();
+await lc().locator('[data-voice-main]').click();
+await page.waitForFunction(()=>window.__ear?.running);
+const requestsBeforeDemo = asks.length;
+await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
+const demo = page.getByRole('dialog', {name:'Luna live demo'});
+await demo.waitFor();
+ok(await demo.getByRole('button',{name:'Jams 33 min'}).isVisible(), 'audience sees the calculated demo ranking');
+const speakInDemo = async (question, reply) => {
+  await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
+    document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});
+  await say(question);
+  await demo.locator('.room-demo-caption').filter({hasText:reply}).waitFor();
+};
+await speakInDemo('Jams', /longest was 25 minutes/);
+await speakInDemo('Show the original record', /D03 records 25 minutes/);
+await speakInDemo('Make a shift handover', /saved the demo handover/);
+ok(await demo.frameLocator('iframe').getByRole('heading',{name:'Source · demo stop log'}).isVisible(), 'saved handover opens with its source evidence');
+const artifact = await page.evaluate(async ()=>{
+  const {standingArtifacts} = await import('/src/colleague/htmlArtifacts.ts');
+  return (await standingArtifacts()).find(a=>a.title==='Demo shift handover · Jams');
+});
+ok(artifact && !artifact.client && !artifact.folderId && !artifact.conversationId && artifact.html.includes('D03'), 'demo handover is saved independently of customer work');
+ok(asks.length===requestsBeforeDemo,'audience questions stayed inside the demonstration');
+plan=[body=>{
+  ok(body.turns.length===1 && !body.conversationId && !body.images && !body.preferences, 'open audience question has an isolated gateway context');
+  return {ok:true,calls:[{id:'audience',name:'query_data',input:{source:'stops:room-demo',groupBy:['day'],filters:[{column:'day',op:'eq',value:'Tuesday'}],measures:[{op:'sum',column:'minutes'}]}}],assistant:{v:1}};
+}];
+await speakInDemo('How much time did we lose on Tuesday?', /Tuesday, 20 min/);
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
+await page.setViewportSize({width:1440,height:900});
+await t.go('#/ai');
+await page.locator('.ai-box').fill('Luna, show them.');
+await page.getByRole('button',{name:'Send',exact:true}).click();
+await demo.waitFor();
+ok(await demo.getByRole('heading',{name:'Where did we lose time?'}).isVisible(), 'desktop chat opens the same audience stage');
+await demo.getByRole('button',{name:'Film 25 min'}).click();
+await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
 await t.finish('Conversation mode proved: full screen, voice turn, glass reply, write card, obvious entry, Artifacts over the hall.');

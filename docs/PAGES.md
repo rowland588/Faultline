@@ -1,5 +1,8 @@
 # Faultline — page contracts
 
+**Luna conversation · room demonstration.** “Luna, show them” opens an audience view with demo data. Speak a loss, ask for its original record, or request a shift handover. Finish demo returns to the app. The same view supports text and reduced motion.
+
+
 Luna’s drawer groups Chats, Projects and Artifacts. New project accepts a title and optional customer. Project overview opens method tools with Luna alongside on desktop or available from the bar on a phone. It shows findings, the report, shift OEE and dated visit observations. A spoken or typed request can save an observation on confirmation. A tool used in several method phases lets the person choose its phase when opening it. Download overview prints the project goal, tracked metrics, source findings and dated observations. Read-only members can inspect and export. In Line Recovery, import and confirm shift production data in Loss Engine before the DMAIC work.
 
 

@@ -1,3 +1,5 @@
+import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
+import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { textDocument } from '../lib/data/outputs';
@@ -533,6 +535,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* the microphone waiting to open again after Luna stops (reopen) — cancelled by anything the person does first */
   const reopenTimer = useRef<number | null>(null);
   /* her own words heard back lately — so their end, finished by the recogniser a moment after, is known as hers too */
+  const [roomDemo, setRoomDemo] = useState<RoomDemo | null>(null);
+  const activeDemoRequest = useRef<AbortController | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  useEffect(() => () => activeDemoRequest.current?.abort(), []);
+  const demoListening = useRef(false);
+  demoListening.current = !!roomDemo && vState === 'listening';
   const echoSeen = useRef<{ text: string; at: number } | null>(null);
   const cancelReopen = () => { if (reopenTimer.current !== null) { window.clearTimeout(reopenTimer.current); reopenTimer.current = null; } };
   const lastHeard = useRef(0);
@@ -628,7 +636,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           const heardNow = heardWords, hers = saidLately();
           /* her words still forming when the window closed, finished a moment later, are still hers */
           const late = !inEchoWindow() && echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS && !!h.final.trim() && isEchoTail(h.final, echoSeen.current.text);
-          if (late || (inEchoWindow() && (isSpeaking() ? isEcho(heardNow, hers) : isEchoTail(heardNow, hers)))) {
+          const audienceChoice = demoListening.current && !isSpeaking() && demoVoiceChoice(heardNow);
+          if (!audienceChoice && (late || (inEchoWindow() && (isSpeaking() ? isEcho(heardNow, hers) : isEchoTail(heardNow, hers))))) {
             echoSeen.current = { text: joinWords(echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS ? echoSeen.current.text : '', heardNow), at: Date.now() };
             /* taken out of what has been heard, so it is never joined to what the person says next */
             if (h.final.trim()) e.cut();
@@ -1725,6 +1734,31 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       stopSpeaking();
       const text = (words ?? (ear.current ? await stopListening() : typingRef.current)).trim();
       const wasSpoken = spoken.current && !words;
+      if (roomDemo || demoStart(text)) {
+        if (!text) return;
+        setBox(''); setSaid(null);
+        const controller = new AbortController();
+        activeDemoRequest.current = controller;
+        setDemoBusy(true);
+        let next: RoomDemo | null;
+        try {
+          next = roomDemo ? await demoAnswer(roomDemo, text, controller.signal) : startDemo();
+        } catch {
+          next = roomDemo && { ...roomDemo, words: 'The handover could not be saved. You can ask me to try again.' };
+        }
+        setDemoBusy(false);
+        if (controller.signal.aborted) return;
+        setRoomDemo(next);
+        if (next) {
+          if (canSpeak()) {
+            if (voiceOn.current) vMove({ type: 'reply-words' });
+            speak(next.words, finished => { if (finished && voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' })); });
+          } else if (voiceOn.current) reopen(true);
+        } else if (voiceOn.current) {
+          await closeVoice();
+        }
+        return;
+      }
       const cid = await ensure();
       if (text) {
         if (hall) setHallGlass('');
@@ -2080,6 +2114,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
 
   return (
     <>
+      {roomDemo && <RoomDemoStage demo={roomDemo} busy={demoBusy} finish={()=>{
+        activeDemoRequest.current?.abort();
+        stopSpeaking(); setRoomDemo(null);
+        if (voiceOn.current) void closeVoice();
+      }} respond={s=>void send(s)} voice={voice} listen={openVoice} pause={()=>{
+        cancelReopen(); clearTurn(); stopSpeaking(); voiceOn.current=false;
+        void stopListening(); setVoice(false); vMove({type:'close'});
+      }}/>}
       <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
