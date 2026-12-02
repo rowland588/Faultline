@@ -1,5 +1,7 @@
 # Vision — a spaghetti diagram and time and motion from a fixed camera (Phase 6, designed 8 November, not built)
 
+For current product intent and the demonstration rule, read [Luna’s product direction](DIRECTION.md). Earlier shell and provider decisions record the design at the time. Use the release handoff to check implementation status.
+
 Rowland, 8 November:
 
 > "Position a phone or camera on a tripod overlooking a production area and ask Faultline: observe this operator and

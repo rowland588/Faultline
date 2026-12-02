@@ -1,12 +1,14 @@
 # Working on Faultline — for any agent or person, whatever the tool
 
+The [current Luna vision](docs/DIRECTION.md) governs product decisions. For a demonstrable capability change, update the integrated room demo and exercise the example in the same release.
+
 This file is deliberately short. The rules are in **`CLAUDE.md`** (read it whole; it is not Claude-specific, it is the
 repo's law, in Rowland's words); the state is in **`docs/STATE.md`**; the product is in **`docs/DIRECTION.md`**.
 
 **Picking the work up from another agent?** **Jarvis / Projects (30 Nov):** read **`docs/LUNA-JARVIS-HANDOFF.md`** first — Rowland authorised the full Jarvis build on 1 December. Luna is the product and Faultline is its integrated operational toolset. Read the current STATE entry for release status. Otherwise read the newest entries in `docs/STATE.md`. To establish what is live, compare the commit on `origin/main` with the `id` in [production version.json](https://faultline.opexelevate.co.uk/version.json). Check GitHub for open pull requests before starting new work.
 
 The 22 November handoff covers **Luna, the AI colleague linked to the business’s data** — see
-`docs/LUNA-PRODUCT.md` (24 November: she **acts**; **workspaces** not projects; **Artifacts** the home of what she makes; feminine
+`docs/LUNA-PRODUCT.md` (24 November: she **acts**; the earlier workspace design; **Artifacts** the home of what she makes; feminine
 voice), `docs/LUNA-AGENT.md` (the ladder and the build G1–G7) and `docs/LUNA-ANALYSIS.md` (any question of the data, slices A1–A9).
 
 **25 November, Faultline projects.** The current work covers manual tools, the phases that own their saved runs, linked actions and the customer paper. A standalone tool stays independent. In a project, use the saved method, phase, line and run to place the result and return the user to their work. Read the latest entry in `docs/STATE.md` for the audited paths.

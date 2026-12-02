@@ -1,5 +1,7 @@
 # Luna — current state, 1 December 2026
 
+**2 December · Product direction.** The [current vision](DIRECTION.md) covers discovery, creation and follow-up, with one entry point through Luna. It includes the room demo release rule and the smaller-pack discovery evaluation awaiting a real run.
+
 **Audience showcase** · “Luna, show them” plays a prepared OEE film, extracts a draft SOP from the included sample document, and builds an interactive HTML KPI tracker. The initial sequence hands over to audience questions. Additional examples remain selectable. No client connection or paid video generation is used for the film.
 
 Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.

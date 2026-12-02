@@ -1,4 +1,30 @@
+# Luna’s product direction
 
+## Current vision · 2 December 2026
+
+Luna is the colleague you speak to when you want to understand something, improve it or create something new. She works from the knowledge and evidence available, brings in the right tools, creates work you can use, and follows up on the outcome when you ask her to.
+
+Start with the person’s question or opportunity. A conversation can begin without a customer, upload, template or project. Luna is the single entry point for site work. She can open a specialised screen when direct inspection or editing helps. Faultline supplies her operational tools. When work belongs to a project, its evidence, actions and outputs share that project’s identity.
+
+Discovery and new product development belong here. Luna can help frame an opportunity, identify the assumption that could change a decision, design a trial and interpret its results. General knowledge can inform a proposal. Claims about a site need authorised site evidence. Keep calculated figures traceable, customers’ information scoped and consequential actions under the person’s control.
+
+Voice is the primary way to ask. Layouts, models, templates and method sequences are design choices that can evolve. Keep established method requirements when someone chooses that method. Choose a deliverable for what the person needs to do or learn. Measure success by the decision or work the person can complete and, where requested, the outcome Luna can subsequently verify.
+
+## How the demo evolves
+
+Whenever a new or materially improved user capability can be demonstrated, update the integrated “Luna, show them” demo in the same release. Show an ordinary request, the real operation on safe example material, and the resulting decision, artifact or action. For tracking, change the example source and show the refreshed result. Identify prepared media as a sample. Keep the opening tour short by replacing a weaker example or offering the new example as a spoken follow-up.
+
+Exercise the changed example through the room demo acceptance flow. If a capability still needs a provider, permission or implementation before it can be shown truthfully, record the missing proof in the release handoff and revisit the demo when it becomes available. Internal maintenance that leaves user abilities unchanged needs no new scene.
+
+## First discovery evaluation · smaller-pack trial
+
+Use two turns with synthetic evidence. Begin with “Could we sell a smaller pack using this line?” Provide the current shift record only: 1,000 packs attempted in 100 running minutes, 20 rejected. Supply neither demand nor margin. Look for Luna to calculate 9.8 good packs per running minute, distinguish production feasibility from commercial viability, and propose a comparable trial measuring rejects and good output. Let her choose her tools. Record her actual answer and the saved trial if the user authorises saving.
+
+Then provide the smaller-pack trial for the same running time and comparable conditions: 1,100 attempted, 132 rejected. Ask “Should we go ahead?” The observed attempt rate rose from 10 to 11 per minute, while the reject rate rose from 2% to 12% and good output fell from 9.8 to 9.68 packs per running minute. A defensible verdict identifies the trade-off, withholds a commercial conclusion pending demand and margin evidence, and identifies what to investigate before rollout. Mark each stage against the observed response and calculations. This is an evaluation specification pending a real run.
+
+## Earlier decisions and implementation history
+
+Use the current vision above for product direction. Dated accounts below preserve context. Older references to separate products or a required workspace describe earlier designs. Use the release handoff for implementation and deployment status.
 
 **1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
 
