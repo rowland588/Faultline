@@ -211,8 +211,7 @@ const unsent = (page) => page.evaluate(async () => {
 });
 async function openSyncSettings(page) {
   await page.getByRole('button', { name: /^Account/ }).first().click();
-  const toggle = page.locator('[data-fold="acct-app"]').getByRole('button', { name: /App & sync/ });
-  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await page.locator('.acct-backup > summary').click();
 }
 
 /** Ask for a pass the way a person would — Account → App & sync → Check for changes now —

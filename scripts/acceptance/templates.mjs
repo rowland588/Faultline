@@ -112,16 +112,15 @@ await t.go('#/tools', 2500);
 await page.locator('[data-fold="tools-templates"] .fold-toggle').click(); await page.waitForTimeout(300);
 const fold = await page.locator('[data-template-fold]').evaluateAll(es => es.map(e => e.getAttribute('data-template-fold')));
 ok(TPL.every(n => fold.includes(n)) && /3 templates of your own/.test(await t.words('[data-fold="tools-templates"] .fold-s')), `2 the Tools page’s My templates fold: ${fold.join(', ')}`);
-await page.locator('[data-fold="tools-templates"] .fold-toggle').click();
-await page.locator('.acct-btn').click(); await page.waitForTimeout(400);
-const yours = page.locator('[data-fold="acct-yours"] .fold-toggle');
-if (await yours.getAttribute('aria-expanded') === 'false') await yours.click();
-const personal = page.locator('[data-fold="acct-yours"] .fold-toggle');
-if (await personal.getAttribute('aria-expanded') === 'false') await personal.click();
-await page.locator('.sheet .sheet-row', { hasText: 'My templates' }).click(); await page.waitForTimeout(1500);
+await page.locator('.acct-btn').click();
+await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+ok(await page.getByRole('dialog', {name:'Account'}).getByText('My templates', {exact:true}).count() === 0, 'personal preferences contain no tool library');
+await page.getByRole('dialog', {name:'Account'}).getByRole('button', {name:'Close',exact:true}).click();
+await page.locator('[data-templates-open]').click();
+await page.locator('[data-page="templates"]').waitFor();
 const rows = async () => page.locator('[data-template]').evaluateAll(es => es.map(e => e.getAttribute('data-template')));
 ok(new URL(page.url()).hash.split('?')[0] === '#/templates' && (await rows()).length === 3 && (await t.words('.part-head h1')) === 'My templates',
-  `2 the account menu’s My templates opens the page — ${(await rows()).join(', ')}`);
+  `2 Tools opens the personal templates library — ${(await rows()).join(', ')}`);
 const charterRow = await t.words('[data-template="My site charter"]');
 ok(/Document · Project charter · the words you wrote/.test(charterRow) && /First visit to a packing site/.test(charterRow), `2 each row says what it is and keeps, and its note — "${charterRow.slice(0, 120)}"`);
 

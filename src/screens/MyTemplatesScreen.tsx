@@ -5,7 +5,7 @@
  * One calm page: what this is, then one list — each template its name, what it is of and keeps, its note, when it was saved — and,
  * on each, Start one from it (the kind's own New sheet, the template chosen, the active customer's line by default), Change (its name
  * and note) and Take off (with Undo). Saved from a document, a check log or a custom sheet's More ▾ › Save as my template. Reached
- * from the Tools page's My templates fold and the account menu. It reads only the templates (db listTemplates) — no customer's record. */
+ * from the Tools page and the template save sheet. It reads only the templates (db listTemplates) — no customer's record. */
 import { useState } from 'react';
 import type { ToolStudy } from '../lib/study';
 import { editTemplate, KIND_WORDS, removeTemplate, templateSays } from '../lib/templates';

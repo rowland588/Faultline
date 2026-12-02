@@ -88,13 +88,14 @@ function heldIn(v: unknown, out: number[], depth = 0): void {
         }
         return;
       }
+      if (typeof m !== 'string' || !/^(sum of |count of |rows$)/i.test(m)) return;
       if (!cut) {
         const tot = vals.reduce<number>((s, x) => s + (x ?? 0), 0);
         if (tot) { out.push(tot); for (const x of vals) if (x !== null) out.push((x / tot) * 100); }
         return;
       }
       const whole = Array.isArray(o.totals) && typeof o.totals[mi] === 'number' && Number.isFinite(o.totals[mi]) ? o.totals[mi] as number : 0;
-      if (whole && typeof m === 'string' && /^(sum of |count of |rows$)/i.test(m)) for (const x of vals) if (x !== null) out.push((x / whole) * 100);
+      if (whole) for (const x of vals) if (x !== null) out.push((x / whole) * 100);
     });
   }
   for (const k of Object.keys(o).slice(0, 400)) heldIn(o[k], out, depth + 1);

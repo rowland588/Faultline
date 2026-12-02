@@ -28,7 +28,7 @@ export function grokRequest(request: ModelRequest, model: string) {
           break;
         }
         case 'tool_use': input.push({ type: 'function_call', call_id: block.id, name: block.name, arguments: JSON.stringify(block.input) }); break;
-        case 'tool_result': input.push({ type: 'function_call_output', call_id: block.tool_use_id, output: block.content }); break;
+        case 'tool_result': input.push({ type: 'function_call_output', call_id: block.tool_use_id, output: block.is_error ? JSON.stringify({ ok: false, error: block.content }) : block.content }); break;
         // Private reasoning and completed provider-side tool discovery are not LUNA actions.
         case 'thinking': case 'redacted_thinking': case 'server_tool_use': case 'tool_search_tool_result': case 'fallback': break;
         default: throw new Error('Unsupported LUNA conversation block: ' + block.type);
@@ -63,6 +63,7 @@ export function grokMessage(response: GrokResponse) {
         }
       }
     } else if (item.type === 'function_call' && response.status === 'completed') {
+      if (item.status && item.status !== 'completed') throw new Error('Grok returned an unfinished function call');
       if (!item.name || !item.call_id) throw new Error('Incomplete Grok function call');
       content.push({ type: 'tool_use', id: item.call_id, name: item.name, input: JSON.parse(item.arguments ?? '') });
       if (ended !== 'refusal') ended = 'tool_use';

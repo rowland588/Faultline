@@ -15,9 +15,8 @@ import { useProfile } from '../cloud/admin';
 import { AdminPanel } from '../cloud/AdminPanel';
 import { InstallPanel } from './InstallPanel';
 import { UpdateRow } from './BuildStamp';
-import { SyncDetail, syncSummarySaid, syncTrouble } from '../cloud/CloudPanel';
+import { SyncDetail, syncNeedsYou } from '../cloud/CloudPanel';
 import { useSyncStatus } from '../cloud/session';
-import { useProjects } from '../lib/useProjects';
 import { readBrand } from '../lib/brand';
 import { BrandSheet } from './BrandSheet';
 import { readPreferences } from '../lib/preferences';
@@ -48,7 +47,6 @@ export function AccountMenu() {
   const { session } = useSession();
   const { profile, failed, retry, loading } = useProfile();
   const sync = useSyncStatus();
-  const { archived } = useProjects();
   const [open, setOpen] = useState(false);
   const [team, setTeam] = useState(false);
   const [brand, setBrand] = useState(false);
@@ -74,16 +72,7 @@ export function AccountMenu() {
 
   /* BACKUP SAYS ITSELF HERE, QUIETLY (13 November): a dot on this button while files are still to go up or anything is wrong — the
      words are in the sheet's Backup section, never a banner across a page */
-  const moving = syncTrouble(sync);
-  const yoursSays = [
-    brandRead?.name ? 'Brand set' : 'Brand not set',
-    'templates',
-    prefsSet ? 'how you work set' : 'how you work',
-  ].join(' · ');
-  const moreSays = [
-    archived.length ? `${archived.length} archived` : '',
-    profile?.is_super ? 'demo rebuild' : '',
-  ].filter(Boolean).join(' · ') || 'Archive and tools';
+  const moving = syncNeedsYou(sync);
   return (
     <>
       <button className="acct-btn" onClick={() => setOpen(true)} title={email} data-backup-dot={moving ? '' : undefined}
@@ -95,78 +84,33 @@ export function AccountMenu() {
         <div className="acct">
         {/* CALM (24 November — Rowland: busy, unprofessional): who you are, Luna and Team in sight, the rest in folds — every row kept. */}
         <div className="acct-who"><span className="acct-av" aria-hidden>{email.slice(0, 1).toUpperCase()}</span><span className="acct-email">{email}</span></div>
+        <UpdateRow />
         <InstallPanel />
-        <SheetRow label="Luna" value={aiOn ? 'On' : 'Off'} onClick={() => setAiMode(!aiOn)} />
         {failed && !profile && (
           <SheetRow label={loading ? 'Checking your admin access…' : 'Couldn’t check your admin access — tap to retry'} onClick={retry} />
         )}
-        {profile?.is_super && <SheetRow label="Team & invites" onClick={() => { setOpen(false); setTeam(true); }} />}
-        <Fold id="acct-yours" title="Yours" says={yoursSays} start={false}>
+        <Fold id="acct-yours" title="Preferences" start={false}>
+          <SheetRow label="Luna" value={aiOn ? 'On' : 'Off'} onClick={() => setAiMode(!aiOn)} />
           <SheetRow label="Your brand" value={brandRead ? `${brandRead.name}${brandRead.business ? ` · ${brandRead.business}` : ''}` : 'Not set'}
             onClick={() => { setOpen(false); setBrand(true); }} />
-          <SheetRow label="My templates" onClick={() => { setOpen(false); nav('/templates'); }} />
           <SheetRow label="How I work" value={prefsSet ? 'Set' : 'Not set'} onClick={() => { setOpen(false); setPrefs(true); }} />
         </Fold>
         {profile?.is_super && (
-          <Fold id="acct-ai" title="AI usage" says="Monthly budget and how Luna is used" start={false}>
+          <Fold id="acct-management" title="Administration" start={false}>
+            <SheetRow label="Team & invites" onClick={() => { setOpen(false); setTeam(true); }} />
             {open && <AiBudgetRow onOpen={() => { setOpen(false); nav('/ai/usage'); }} />}
           </Fold>
         )}
-        <Fold id="acct-app" title="App & sync" says={syncSummarySaid(sync)} start={false} need={moving}>
-          <UpdateRow />
+        <details className="acct-backup">
+          <summary>Backup &amp; sync{moving && <span>Needs attention</span>}</summary>
           <SyncDetail onDone={() => setOpen(false)} />
-        </Fold>
-        {(archived.length > 0 || profile?.is_super) && (
-          <Fold id="acct-more" title="More" says={moreSays} start={false}>
-            <ArchiveRow onGo={() => setOpen(false)} />
-            {profile?.is_super && <DemoRow />}
-          </Fold>
-        )}
+        </details>
         <SheetRow label="Sign out" danger onClick={logout} />
         </div>
       </Sheet>
       {profile?.is_super && <AdminPanel open={team} onClose={() => setTeam(false)} />}
       {brand && <BrandSheet open={brand} onClose={() => setBrand(false)} />}
       {prefs && <PreferencesSheet open={prefs} onClose={() => setPrefs(false)} />}
-    </>
-  );
-}
-
-/** The archive, named with how much is in it — and not there at all when it
- *  is empty. The Projects page is where it opens. */
-function ArchiveRow({ onGo }: { onGo: () => void }) {
-  const { archived } = useProjects();
-  if (!archived.length) return null;
-  return (
-    <SheetRow label="Archive"
-      value={`${archived.length} project${archived.length === 1 ? '' : 's'}`}
-      onClick={() => { onGo(); nav('/projects?view=archive'); }} />
-  );
-}
-
-/** The showcase builder — a superadmin tool, so it is in the menu, not on
- *  Home. It says how far it has got, and says so when it fails. */
-function DemoRow() {
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const go = async () => {
-    if (note) return;
-    setError(''); setNote('starting…');
-    try {
-      const { rebuildDemo } = await import('../lib/demo');
-      const id = await rebuildDemo(setNote);
-      // lands on the board, where ▶ Watch the demo (the film) sits
-      nav(`/w/${id}/analyse`);
-    } catch (e) {
-      setNote(null);
-      setError(e instanceof Error ? e.message : 'Demo seeding failed — try again.');
-    }
-  };
-  return (
-    <>
-      <SheetRow label={note ? `Building the demo… ${note}` : 'Rebuild the demo line'}
-        onClick={() => void go()} />
-      {error && <p className="sub" style={{ color: 'var(--st-r)', margin: '4px 0 8px' }}>{error}</p>}
     </>
   );
 }
