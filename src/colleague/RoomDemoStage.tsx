@@ -1,3 +1,5 @@
+import { RoomLessonExample } from './RoomLessonExample';
+import { roomLessons, lessonAt } from './roomTutorial';
 import { useEffect, useRef, useState } from 'react';
 import { entries, minutes, period, ranked, stamp, type RoomDemo } from './roomDemo';
 import { LunaGlobe } from './LunaGlobe';
@@ -27,6 +29,7 @@ export function RoomDemoStage({
     el?.showModal();
     return () => el?.close();
   }, []);
+  const lesson = lessonAt(demo.lesson);
   return (
     <dialog
       ref={dialog}
@@ -47,17 +50,24 @@ export function RoomDemoStage({
         <main>
           <p>{period}</p>
           <h1>
-            {demo.view === 'analysis'
-              ? demo.analysis?.question
-              : demo.view === 'overview'
-                ? 'Where did we lose time?'
-                : demo.view === 'handover'
-                  ? 'Shift handover'
-                  : demo.view === 'record'
-                    ? demo.selected + ' · stop log'
-                    : demo.selected + ' in detail'}
+            {demo.view === 'tutorial'
+              ? lesson.title
+              : demo.view === 'analysis'
+                ? demo.analysis?.question
+                : demo.view === 'overview'
+                  ? 'Where did we lose time?'
+                  : demo.view === 'handover'
+                    ? 'Shift handover'
+                    : demo.view === 'record'
+                      ? demo.selected + ' · stop log'
+                      : demo.selected + ' in detail'}
           </h1>
-          {demo.view === 'analysis' ? (
+          {demo.view === 'tutorial' ? (
+            <>
+              <blockquote>“{lesson.example}”</blockquote>
+              <RoomLessonExample demo={demo} respond={respond} />
+            </>
+          ) : demo.view === 'analysis' ? (
             <div className="room-demo-events">
               {demo.analysis?.rows.map((r) => (
                 <article key={r.label}>
@@ -102,6 +112,26 @@ export function RoomDemoStage({
             {busy ? 'Checking the demo records…' : demo.words}
           </p>
         </main>
+        <nav aria-label="Tutorial chapters" className="room-demo-tour-nav">
+          <label>
+            Chapter{' '}
+            <select
+              aria-label="Choose tutorial chapter"
+              value={demo.lesson}
+              onChange={(e) => respond('Jump to ' + roomLessons[Number(e.target.value)].id)}
+            >
+              {roomLessons.map((l, i) => (
+                <option key={l.id} value={i}>
+                  {i + 1}. {l.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {demo.playing && <button onClick={() => respond('Pause the tutorial')}>Pause tour</button>}
+          <button onClick={() => respond('Next')}>
+            {demo.lesson === roomLessons.length - 1 ? 'Open Q&A' : 'Next'}
+          </button>
+        </nav>
         <footer>
           <button onClick={voice ? pause : listen}>{voice ? 'Pause voice' : 'Talk to Luna'}</button>
           <form

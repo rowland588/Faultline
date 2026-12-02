@@ -1,5 +1,7 @@
 # Luna — current state, 1 December 2026
 
+**Room tutorial** · The spoken demonstration narrates eight chapters with a request to try and a worked example. It covers sources, analysis, evidence, recovery projects, tools, training, handovers and monitoring. Pause, continue, ask a question or jump to a chapter.
+
 Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.
 
 

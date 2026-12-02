@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**Room tutorial** · The spoken demonstration narrates eight chapters with a request to try and a worked example. It covers sources, analysis, evidence, recovery projects, tools, training, handovers and monitoring. Pause, continue, ask a question or jump to a chapter.
+
 **Luna conversation · room demonstration.** “Luna, show them” opens an audience view with demo data. Speak a loss, ask for its original record, or request a shift handover. Finish demo returns to the app. The same view supports text and reduced motion.
 
 

@@ -1,0 +1,69 @@
+/** Each chapter teaches one request, the operation behind it and a visible example. */
+export const roomLessons = [
+  {
+    id: 'sources',
+    title: 'Bring your data to Luna',
+    match: /connect|source files?|upload|sharepoint|onedrive/i,
+    example: 'Read this packing stop log',
+    voice:
+      'Hi everyone. I’m Luna. I can read a workbook you upload or a source you connect, such as SharePoint. Say “read this packing stop log”. Here are the records I’ll use today. This is demo data. You can interrupt me or say next.',
+  },
+  {
+    id: 'losses',
+    title: 'Find and chart the losses',
+    match: /charts?|graphs?|analyse|analyze|analysis|losses/i,
+    example: 'Where did we lose time?',
+    voice:
+      'Ask “where did we lose time?” I group the recorded stops by reason, add the minutes and rank them. Pick a bar by saying its name. You can also ask your own question about this log.',
+  },
+  {
+    id: 'evidence',
+    title: 'Trace a finding to its evidence',
+    match: /evidence|original|stop log|source record/i,
+    example: 'Show the records behind jams',
+    voice:
+      'Say “show the records behind jams”. I open the entries that make up the total, so you can challenge the finding. The timestamps tell us when. To establish why, I would ask for an observation from the floor.',
+  },
+  {
+    id: 'projects',
+    title: 'Turn a loss into a recovery project',
+    match: /project|recovery|dmaic|actions?/i,
+    example: 'Start a Line Recovery project',
+    voice:
+      'Say “start a Line Recovery project”. Every recovery starts with Loss Engine. Keep the finding, the action and the follow-up check together in the project. Here is how that would look for the bagger.',
+  },
+  {
+    id: 'tools',
+    title: 'Choose a tool for the question',
+    match: /tools?|capacity|bottleneck/i,
+    example: 'Show me how to find the bottleneck',
+    voice:
+      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. Compare measured rates on the same basis. The slowest sustainable rate is the first constraint to investigate.',
+  },
+  {
+    id: 'training',
+    title: 'Create a lesson people can use',
+    match: /training|teach|lesson|instructions?|sop/i,
+    example: 'Make a presentation explaining the Theory of Constraints',
+    voice:
+      'Ask me to teach a subject, or give me an approved procedure and ask for work instructions. Here is the opening of a Theory of Constraints lesson. A general lesson can start with a topic. Instructions for your machine need your source material.',
+  },
+  {
+    id: 'handover',
+    title: 'Give the next shift a useful handover',
+    match: /hand.?over|report|presentation|artifact/i,
+    example: 'Make a shift handover',
+    voice:
+      'Say “make a shift handover”. I turn the finding into a readable report with a chart, the stop records and a next check. Ask me now and I’ll save the actual demo handover to Artifacts and open it.',
+  },
+  {
+    id: 'followup',
+    title: 'Track what changes',
+    match: /monitor|track|dashboard|schedule|email|follow.?up/i,
+    example: 'Show me how to track this loss',
+    voice:
+      'A snapshot records what you know today. For an ongoing source, ask me to track the same measure in a live HTML dashboard. With a schedule and a verified recipient you can also request an email update. This example shows the rule you would set.',
+  },
+] as const;
+export type LessonId = (typeof roomLessons)[number]['id'];
+export const lessonAt = (index: number) => roomLessons[Math.max(0, Math.min(index, roomLessons.length - 1))];

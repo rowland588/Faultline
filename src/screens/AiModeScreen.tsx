@@ -536,6 +536,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const reopenTimer = useRef<number | null>(null);
   /* her own words heard back lately — so their end, finished by the recogniser a moment after, is known as hers too */
   const [roomDemo, setRoomDemo] = useState<RoomDemo | null>(null);
+  const demoAdvance = useRef<number | undefined>(undefined);
+  const clearDemoAdvance = () => { window.clearTimeout(demoAdvance.current); demoAdvance.current=undefined; };
+  useEffect(() => () => window.clearTimeout(demoAdvance.current), []);
   const activeDemoRequest = useRef<AbortController | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   useEffect(() => () => activeDemoRequest.current?.abort(), []);
@@ -557,7 +560,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const speechCut = useRef(false);
   const voiceRequest = useRef<AbortController | null>(null);
   const takeFloor = useRef(() => {});
-  const cutSpeech = () => { speechCut.current = true; stopSpeaking(); };
+  const cutSpeech = () => { clearDemoAdvance(); speechCut.current = true; stopSpeaking(); };
 
   /* ---- THE BOX: typed into, or talked into (Line Talk's hearing) ---- */
   const [typing, setTyping] = useState('');
@@ -644,6 +647,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             return;
           }
         }
+        clearDemoAdvance();
         stopQuiet();
         if (voiceOn.current) {
           if (isSpeaking() && shouldBargeIn(true, h)) { cutSpeech(); vMove({ type: 'interrupt' }); }
@@ -1736,6 +1740,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const wasSpoken = spoken.current && !words;
       if (roomDemo || demoStart(text)) {
         if (!text) return;
+        clearDemoAdvance();
         setBox(''); setSaid(null);
         const controller = new AbortController();
         activeDemoRequest.current = controller;
@@ -1752,7 +1757,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (next) {
           if (canSpeak()) {
             if (voiceOn.current) vMove({ type: 'reply-words' });
-            speak(next.words, finished => { if (finished && voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' })); });
+            speak(next.words, finished => {
+              if (!finished || controller.signal.aborted) return;
+              if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
+              if (next.playing) demoAdvance.current=window.setTimeout(()=>void sendRef.current('Next'),5500);
+            });
           } else if (voiceOn.current) reopen(true);
         } else if (voiceOn.current) {
           await closeVoice();
@@ -2115,11 +2124,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   return (
     <>
       {roomDemo && <RoomDemoStage demo={roomDemo} busy={demoBusy} finish={()=>{
-        activeDemoRequest.current?.abort();
+        clearDemoAdvance(); activeDemoRequest.current?.abort();
         stopSpeaking(); setRoomDemo(null);
         if (voiceOn.current) void closeVoice();
       }} respond={s=>void send(s)} voice={voice} listen={openVoice} pause={()=>{
-        cancelReopen(); clearTurn(); stopSpeaking(); voiceOn.current=false;
+        clearDemoAdvance(); cancelReopen(); clearTurn(); stopSpeaking(); voiceOn.current=false; setRoomDemo(cur=>cur && {...cur,playing:false});
         void stopListening(); setVoice(false); vMove({type:'close'});
       }}/>}
       <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>

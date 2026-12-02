@@ -18,6 +18,20 @@ describe('Luna audience demonstration', () => {
     expect((await demoAnswer(state, 'What percentage is that?'))?.words).toContain('36 percent');
     expect(await demoAnswer(state, 'Finish demo')).toBeNull();
   });
+  it('teaches the full sequence and hands the room over to questions', async () => {
+    let state = startDemo();
+    const seen: number[] = [];
+    while (state.view === 'tutorial' && seen.length < 9) {
+      seen.push(state.lesson);
+      const next = await demoAnswer(state, 'next');
+      if (!next) throw Error('Tour ended early');
+      state = next;
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(state.view).toBe('overview');
+    expect(state.playing).toBe(false);
+    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(0);
+  });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [
       ['query_data', 'stops:customer'],
@@ -29,7 +43,7 @@ describe('Luna audience demonstration', () => {
         calls: [{ id: 'x', name, input: { source, measures: [{ op: 'count' }] } }],
       });
       const answer = await demoAnswer(startDemo(), 'What about Tuesday?');
-      expect(answer?.view).toBe('overview');
+      expect(answer?.view).toBe('tutorial');
       expect(answer?.words).not.toContain('Invented');
     }
   });

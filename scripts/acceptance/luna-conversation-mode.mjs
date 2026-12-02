@@ -158,7 +158,9 @@ const requestsBeforeDemo = asks.length;
 await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
-ok(await demo.getByRole('button',{name:'Jams 33 min'}).isVisible(), 'audience sees the calculated demo ranking');
+await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
+await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor({timeout:20000});
+ok(await demo.getByRole('button',{name:'Jams 33 min'}).isVisible(), 'narrated source lesson advances hands-free to the calculated ranking');
 const speakInDemo = async (question, reply) => {
   await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
     document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});
@@ -188,7 +190,16 @@ await t.go('#/ai');
 await page.locator('.ai-box').fill('Luna, show them.');
 await page.getByRole('button',{name:'Send',exact:true}).click();
 await demo.waitFor();
-ok(await demo.getByRole('heading',{name:'Where did we lose time?'}).isVisible(), 'desktop chat opens the same audience stage');
+await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
+await demo.getByRole('button',{name:'Pause tour'}).click();
+const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
+for (const [chapter,title] of [[3,'Turn a loss into a recovery project'],[4,'Choose a tool for the question'],[5,'Create a lesson people can use'],[6,'Give the next shift a useful handover'],[7,'Track what changes']]) {
+  await lessons.selectOption(String(chapter));
+  await demo.getByRole('heading',{name:title}).waitFor();
+  ok(await demo.locator('.room-demo-events article').count()>0,'tutorial has a worked example for '+title);
+}
+await lessons.selectOption('1');
+await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
 await demo.getByRole('button',{name:'Film 25 min'}).click();
 await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
 await demo.getByRole('button',{name:'Finish demo'}).click();

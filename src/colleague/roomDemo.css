@@ -142,7 +142,7 @@ dialog.room-demo[open] {
 dialog.room-demo[open] main h1 {
   color: #f3f8ff;
   -webkit-text-fill-color: #f3f8ff;
-  margin: .18em 0 .5em;
+  margin: 0.18em 0 0.5em;
 }
 dialog.room-demo[open] main > p:first-child {
   color: #98e3df;
@@ -161,4 +161,33 @@ dialog.room-demo[open] footer input {
   background: #eef4f8;
   color: #10253c;
   -webkit-text-fill-color: #10253c;
+}
+.room-demo-tour-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.room-demo-tour-nav label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.room-demo-tour-nav select {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.6em;
+  border-radius: 8px;
+  color: #10253c;
+  background: #eef4f8;
+}
+.room-demo blockquote {
+  margin: 0.3em 0 1em;
+  border-left: 3px solid #58d7d1;
+  padding-left: 0.85em;
+  font-size: clamp(1rem, 2vw, 1.4rem);
+  color: #c0f7f2;
 }

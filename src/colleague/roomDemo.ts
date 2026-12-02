@@ -1,3 +1,4 @@
+import { lessonAt, roomLessons } from './roomTutorial';
 import type { Observation } from '../types';
 import { paretoFromLog } from '../lib/paretoFromLog';
 import { reportHtml } from '../lib/data/reportHtml';
@@ -68,8 +69,10 @@ export function demoVoiceChoice(words: string) {
   );
 }
 export type RoomDemo = {
-  view: 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
   analysis?: { question: string; rows: { label: string; value: string }[] };
+  lesson: number;
+  playing: boolean;
   selected: string;
   words: string;
   artifact?: string;
@@ -80,9 +83,11 @@ const introduction =
   ranked.rows.map((r) => r.category + ' accounted for ' + r.mins + ' minutes').join('. ') +
   '. Which loss shall we look at?';
 export const startDemo = (): RoomDemo => ({
-  view: 'overview',
+  view: 'tutorial',
+  lesson: 0,
+  playing: true,
   selected: ranked.rows[0].category,
-  words: introduction,
+  words: roomLessons[0].voice,
   session: uid(),
 });
 const log: Dataset = {
@@ -182,10 +187,53 @@ export async function demoAnswer(
   words: string,
   signal?: AbortSignal,
 ): Promise<RoomDemo | null> {
-  const s = words.toLowerCase();
+  const s = words
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '');
+  const chapter = (index: number, playing: boolean): RoomDemo => ({
+    ...state,
+    view: 'tutorial',
+    lesson: index,
+    playing,
+    words: lessonAt(index).voice,
+  });
+  if (
+    /^(?:luna[, ]+)?(?:next|next chapter|next lesson|carry on|continue|resume|resume (?:the )?(?:tour|tutorial)|keep going)$/.test(
+      s,
+    )
+  ) {
+    const index = state.lesson + 1;
+    if (index >= roomLessons.length)
+      return {
+        ...state,
+        view: 'overview',
+        playing: false,
+        words: 'That was the tour. Your turn. What would you like to ask this packing line?',
+      };
+    return chapter(index, true);
+  }
+  if (/^(?:previous|back one|previous chapter|previous lesson)$/.test(s))
+    return chapter(Math.max(0, state.lesson - 1), false);
+  if (/^(?:pause|pause (?:the )?(?:tour|tutorial|demo))$/.test(s))
+    return { ...state, playing: false, words: 'Paused. Ask a question or say continue.' };
+  if (/^(?:restart|start over|(?:start|restart|show) (?:the )?(?:tour|tutorial))$/.test(s))
+    return chapter(0, true);
+  const topic = s.match(
+    /^(?:(?:luna[, ]+)?(?:skip to|jump to|teach me about|tell me about|how (?:can|do) (?:you|i)|show (?:me|us)(?: how (?:you|to))?)) (.+)$/,
+  );
+  const requested = roomLessons.findIndex(
+    (l) => l.example.toLowerCase() === s || (!!topic && (topic[1] === l.id || l.match.test(topic[1]))),
+  );
+  if (requested >= 0 && !['losses', 'evidence', 'handover'].includes(lessonAt(requested).id))
+    return chapter(requested, false);
+  state = { ...state, playing: false };
+
   if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
-  if (/\b(?:overview|start over|back to the losses|resume|continue)\b/.test(s))
+  if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
     return { ...state, view: 'overview', words: introduction };
+  if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))
+    return chapter(requested, false);
   const categories = ranked.rows;
   const ordinal = ['first', 'second', 'third'].findIndex((w) => s.includes(w));
   const pick =
