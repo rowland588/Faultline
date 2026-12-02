@@ -1,0 +1,6 @@
+import fs from 'node:fs';
+const fixture = fs.readFileSync('scripts/eval/luna-demo.mjs','utf8');
+const anon = fixture.match(/LUNA_EVAL_ANON \?\? '([^']+)'/)[1];
+const prompt = 'Create one self-contained animated SVG for an operator explaining how to spot a bottleneck. Fictional example: cartons arrive at 6 per minute and a sealer processes 4 per minute. Visually show cartons queuing before the sealer, distinguish arrivals from departures, and let the audience infer what to check. Your choice of illustration, pacing, visual style and labels. Design for a phone and a projector. Give the complete SVG markup inline as your answer. No external assets, JavaScript, tools, or file writes. A browser will render your answer unchanged.';
+const r = await fetch('https://eqdigvzbljofxznqtfia.supabase.co/functions/v1/assist',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+anon,apikey:anon,'x-check-key':process.env.LUNA_CHECK_KEY},body:JSON.stringify({task:'colleague',turns:[{role:'person',at:'10:00',text:prompt}],focus:'Synthetic training sample. No customer or factory records.',today:'2 December 2026',images:[]})});
+fs.writeFileSync('sample-response.json', JSON.stringify({status:r.status,prompt,body:await r.text()}));
