@@ -1,3 +1,5 @@
+import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
+import { methodKnowledge } from '../capabilities/methodKnowledge';
 import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
 import { lessonAt, roomLessons } from './roomTutorial';
 import type { Observation } from '../types';
@@ -218,6 +220,20 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/^(?:luna[, ]+)?(?:how do you learn|show (?:me|us) how you learn|do you learn from feedback)$/.test(s)) {
+    const method = await methodKnowledge.run({ now: Date.now() }, { id: 'changeover.smed' });
+    const memory = new Map<string, string>();
+    const store = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value), removeItem: (key: string) => memory.delete(key) };
+    if (method.ok) learnFromMethodFeedback('demo', 'That approach worked', [
+      { id: 'question', kind: 'typed', at: 0, text: 'How could we improve changeovers?' },
+      { id: 'reply', kind: 'reply', at: 1, used: [{ name: 'method_knowledge', title: 'Read method', callId: 'demo', kind: 'read', status: 'done', says: method.says, refs: [] }] },
+    ], store);
+    const recalled = practiceHint('demo', 'How should another site investigate a changeover?', store);
+    return { ...state, view: 'analysis', playing: false, analysis: { question: 'Learning from feedback', rows: [
+      { label: 'Example feedback', value: 'That approach worked' },
+      { label: 'Method considered at the next site', value: recalled ? 'SMED' : 'No method recalled' },
+    ] }, words: recalled ? 'Here’s a worked example. A team says the changeover method helped. At a different site I can consider SMED again. I still need to observe their changeover to see whether it fits.' : 'I could not recall a method in this example.' };
+  }
   if (
     s === 'add a demo reading' ||
     (lessonAt(state.lesson).id === 'tracker' && /(?:add|update|refresh).*(?:week|reading|data)/.test(s))

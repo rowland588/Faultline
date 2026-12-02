@@ -50,6 +50,10 @@ describe('Luna audience demonstration', () => {
     await demoAnswer(reply!, 'Usually the label change. Where would we start?');
     expect(vi.mocked(invokeColleague).mock.lastCall?.[0].turns.some(t => t.text.includes('reduce changeover cost'))).toBe(true);
   });
+  it('demonstrates transferable method feedback in an isolated room example', async () => {
+    const state = await demoAnswer(startDemo(), 'How do you learn?');
+    expect(state?.analysis?.rows[1].value).toBe('SMED');
+  });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [
       ['query_data', 'stops:customer'],

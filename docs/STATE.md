@@ -1,5 +1,7 @@
 # Luna — current state, 1 December 2026
 
+On an identifiable topic, a completed conversation that consulted one catalogue method and saved a report makes the method available as an unverified suggestion on this device. Luna can also reuse a catalogue method after a signed-in person reports that it helped on a matching manufacturing topic. Personal method feedback stays on the current browser. Room feedback uses isolated sample storage.
+
 Both room invitations start the automatic showcase. Luna finishes by inviting questions. Spoken audience follow-ups use the isolated demo context.
 
 Manufacturing OpEx coaching now has a method-selection record for the colleague gateway and a revised bottleneck example in the room demo. Check deployment and real-model performance separately.

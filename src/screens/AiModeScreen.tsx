@@ -58,6 +58,7 @@ import { MoreMenu, type MoreItem } from '../ui/parts';
 import { Fold } from '../ui/Fold';
 import { Sheet, SheetRow } from '../ui/Sheet';
 import { PreferencesSheet } from '../ui/PreferencesSheet';
+import { learnFromMethodFeedback, observeMethodUse, practiceHint } from '../colleague/practiceMemory';
 import { preferencesText } from '../lib/preferences';
 import { Ear, NOTHING_HEARD, joinWords, recognitionOf, troubleSaid, type Trouble } from '../tools/talk/hearing';
 import { pictureForAssistant } from '../tools/talk/talkPictures';
@@ -1055,7 +1056,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     visualDismissed.current = false;
     if (asking) return;
     const replyId = uid(), at = Date.now();
-    const before = turnsOfConversation(factsOfConversation((await getStudy(cid)) as ToolStudy));
+    const factsBeforeAsk = factsOfConversation((await getStudy(cid)) as ToolStudy);
+    const conversationRoom = factsBeforeAsk.room;
+    const before = turnsOfConversation(factsBeforeAsk);
     if (!unansweredTurns(before).length && !before.some(t => t.kind === 'reply' && t.answering)) return;
     /* the moment the newest words were said — a measured event is stamped then, not when the answer comes */
     saidAt.current = unansweredTurns(before).reduce<number | undefined>((m, t) => (m === undefined || t.at > m ? t.at : m), undefined);
@@ -1089,6 +1092,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
       const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
@@ -1171,7 +1175,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [preferencesText(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', preferencesText()].filter(Boolean).join('\n') : preferencesText,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1259,6 +1263,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             await recordStep(cid, rid, steps, written.step);
             if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
           }
+        }
+        if (!end.stopped && !stopAsk.current && !conversationRoom?.length) {
+          observeMethodUse(session?.user.id, request, { id: rid, at, kind: 'reply', used: [...steps.values()] });
         }
         const discovery = asksWhichLoss(request);
         let offerGraph = false;
@@ -1388,7 +1395,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const docIntent = actFirst ? undefined : conversationalDoc(text);
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
-    const room = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy).room;
+    const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    const room = conversationFacts.room;
+    if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
     const immediate = hello;
     if (immediate) {

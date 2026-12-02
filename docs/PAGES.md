@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+During audience questions, “How do you learn?” shows a changeover feedback example and what carries to the next site. In private conversations, “that approach worked” reinforces a single recently consulted method. A later “that approach didn’t work” after using it withdraws the hint.
+
 In Conversation mode, say “Luna, introduce yourself to the team” or “Luna, show them” to start the automatic showcase. At the end Luna asks the room for questions and listens for the first guest.
 
 **Audience showcase** · The opening plays a real training clip, converts a demonstration upload into a draft SOP and displays a working HTML tracker. Enter a weekly reading, switch measure or save the result by voice. The room can interrupt, skip an example or choose another capability.
