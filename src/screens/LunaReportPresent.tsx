@@ -10,9 +10,45 @@ import { ReportPresentBody } from '../colleague/AiOutputs';
 import { clearSessionFocus, isConversation, setSessionFocus } from '../colleague/conversation';
 import { enterConversationMode, setLunaPanel, talkToLuna } from '../colleague/lunaPanel';
 import { Icon } from '../ui/Icon';
+import { LunaGlobe } from '../colleague/LunaGlobe';
+import { onPulse, onSpeaking } from '../colleague/voice';
 import { nav, useRoute } from '../state/useRoute';
 import type { ToolStudy } from '../lib/study';
 import type { Chart, ConvReport, DataResult } from '../lib/data/outputs';
+
+/** The room's globe. Large on a TV, and it moves with her voice — not on a timer of its own. */
+function RoomGlobe() {
+  const globe = useRef<HTMLSpanElement>(null);
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => onSpeaking(setSpeaking), []);
+  useEffect(() => onPulse(() => {
+    const el = globe.current;
+    if (!el) return;
+    const now = Number(el.style.getPropertyValue('--lvl') || 0);
+    el.style.setProperty('--lvl', String(Math.min(1, now + 0.55)));
+  }), []);
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const frame = (t: number) => {
+      const el = globe.current;
+      if (el) {
+        const dt = Math.min(64, t - last);
+        const lvl = Math.max(0, Number(el.style.getPropertyValue('--lvl') || 0) - dt / 520);
+        el.style.setProperty('--lvl', lvl.toFixed(3));
+      }
+      last = t;
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className="lr-present-globe">
+      <LunaGlobe className="is-alive" size="stage" named state={speaking ? 'speaking' : undefined} globeRef={globe} />
+    </div>
+  );
+}
 
 export function LunaReportPresent() {
   const route = useRoute();
@@ -106,6 +142,7 @@ export function LunaReportPresent() {
   return (
     <div className="lr-present" data-luna-present data-report-present={report.id} data-report-version={report.version} data-tv-present>
       <p className="lr-present-cast sub">On a TV: open this address in the room browser, or cast the screen (Chrome Cast / HDMI). No separate TV app.</p>
+      <RoomGlobe />
       <div className="lr-present-top">
         <p className="lr-present-k">{report.form === 'presentation' ? 'Presentation' : 'Report'} · version {report.version}</p>
         <div className="lr-present-acts">

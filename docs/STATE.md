@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## A living presence · 2 December 2026
+## Her name in the globe · 2 December 2026
+
+On the front door, the voice stage and a TV presentation, “Luna” sits inside the globe and shimmers. Chat marks stay unnamed. On a wide screen the stage globe is larger and spins faster, and it swells with her voice while she is speaking. The report on a TV keeps a globe of its own in the corner, driven by the same speaking events.
 
 The same globe breathes on the front door, in the conversation and on the voice stage. A light at the centre and a halo move only when the person has not asked for reduced motion. While she is listening or speaking, that breath gives way to the real voice level. Measure and Pareto charts keep their verified colours and gain a quiet paper ground. The video frame carries the same sea light. Her own voice is live: `/api/luna-speak` on production answers with the key present.
 
