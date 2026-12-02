@@ -49,6 +49,19 @@ describe('method_knowledge', () => {
     expect(miss.says).toMatch(/not found/i);
   });
 
+  it('returns the method choices and their conditions for an application question', async () => {
+    const reg = await fresh();
+    const r = await reg.runCall({ now: Date.now() }, call('method_knowledge', { id: 'projects.opex-method-selection', view: 'application' }), { confirmed: false });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const { record } = r.data as { record: { text: string } };
+      expect(record.text).toContain('contain and trace');
+      expect(record.text).toContain('measurement reliability');
+      expect(record.text).toContain('acceptance criteria');
+      expect(record.text).toContain('realised cash saving');
+    }
+  });
+
   it('caps lookup text at four thousand characters', () => {
     const hits = searchMethodRecords({ id: 'foodsafety.haccp' });
     expect(hits.length).toBe(1);

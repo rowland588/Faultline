@@ -54,6 +54,8 @@ export function RoomLessonExample({
         m.name,
         m.cycle + ' seconds per pack → ' + 3600 / m.cycle + ' packs/hour',
       ]);
+      items.push(['Check on the floor', 'Observe the queue, starvation and blocking over a representative run.'],
+        ['Test the constraint', 'Relieve the suspected constraint and compare good end-of-line packs per running hour for the same product.']);
       break;
     }
     case 'training': {

@@ -6,11 +6,12 @@ import { anyone } from './access';
 import { plural } from './util';
 import type { CapResult, Capability } from './types';
 
-interface MethodKnowledgeIn { id?: string; discipline?: string; query?: string }
+interface MethodKnowledgeIn { view?: 'application'; id?: string; discipline?: string; query?: string }
 
 export const methodKnowledge: Capability = {
   name: 'method_knowledge', title: 'What a method says in the library', kind: 'read',
   validate: raw => checkObject(raw ?? {}, {
+    view: { kind: 'enum', values: ['application'], label: 'inputs, procedure and interpretation' },
     id: { kind: 'string', label: 'a method id, e.g. foodsafety.haccp', max: 80 },
     discipline: { kind: 'string', label: 'a discipline id from the catalogue, e.g. spc or lean', max: 40 },
     query: { kind: 'string', label: 'keywords to match in the method name, aliases and sections', max: 200 },
@@ -38,12 +39,12 @@ export const methodKnowledge: Capability = {
         refs: [],
       };
     }
-    const records = hits.map(methodLookupText);
+    const records = hits.map(record => methodLookupText(record, input.view === 'application'));
     const sole = hits.length === 1 ? records[0] : undefined;
     return {
       ok: true,
       says: sole
-        ? `${sole.name} (${sole.id}) — purpose, limits and food context from the library.${sole.truncated ? ' Text was trimmed to fit.' : ''} Figures on their line still come from a tool or query, not from this.`
+        ? `${sole.name} (${sole.id}) — ${input.view === 'application' ? 'application guidance' : 'purpose, limits and food context'} from the library.${sole.truncated ? ' Text was trimmed to fit.' : ''} Figures on their line still come from a tool or query, not from this.`
         : `${plural(hits.length, 'method record')} matched — read the closest id, or narrow with discipline or query.`,
       data: {
         notFound: false,

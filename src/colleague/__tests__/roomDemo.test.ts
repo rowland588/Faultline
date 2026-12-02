@@ -32,6 +32,11 @@ describe('Luna audience demonstration', () => {
     expect(state.playing).toBe(false);
     expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(3);
   });
+  it('shows how to test a suspected constraint when the audience asks about bottlenecks', async () => {
+    const state = await demoAnswer(startDemo(), 'Show me how to find the bottleneck');
+    expect(state?.words).toContain('lowest theoretical rate');
+    expect(state?.words).toContain('good output from the whole line');
+  });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [
       ['query_data', 'stops:customer'],

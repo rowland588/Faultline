@@ -63,7 +63,7 @@ export const roomLessons = [
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
-      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. Compare measured rates on the same basis. The slowest sustainable rate is the first constraint to investigate.',
+      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. With the same pack on each machine, the bagger has the lowest theoretical rate. That gives us a candidate. On the floor, I would look for a queue before it and check whether it waits for material or for the next machine. Then test whether relieving it raises good output from the whole line.',
   },
   {
     id: 'training',
