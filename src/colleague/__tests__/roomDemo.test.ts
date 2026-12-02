@@ -28,11 +28,11 @@ describe('Luna audience demonstration', () => {
       if (!next) throw Error('Tour ended early');
       state = next;
     }
-    expect(seen).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9]);
+    expect(seen).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10]);
     expect(state.view).toBe('overview');
     expect(state.playing).toBe(false);
     expect(state.words).toContain('What would you like to ask me?');
-    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(0);
+    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(1);
   });
   it('shows how to test a suspected constraint when the audience asks about bottlenecks', async () => {
     const state = await demoAnswer(startDemo(), 'Show me how to find the bottleneck');

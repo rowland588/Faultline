@@ -16,6 +16,14 @@ export function RoomLessonExample({
   onEdit: TrackerEdit;
 }) {
   const lesson = lessonAt(demo.lesson);
+  if (lesson.id === 'partner') return (
+    <ol className="room-demo-partner">
+      <li><b>The conversation</b><span>You ask. I answer from the evidence in front of us.</span></li>
+      <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
+      <li><b>The HTML</b><span>A dashboard you keep. It moves when the numbers move.</span></li>
+      <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
+    </ol>
+  );
   if (lesson.id === 'video')
     return <DemoFilm paused={demo.words.startsWith('Paused.')} onEnded={() => { if (demo.playing) respond('Next'); }} />;
   if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
