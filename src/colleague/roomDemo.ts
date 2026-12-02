@@ -33,7 +33,9 @@ export const demoStops: Observation[] = events.map(([day, hour, category, asset,
     media: [],
   };
 });
-export const ranked = paretoFromLog(demoStops, start, start + 5 * 86400000, () => 'Packing line')!;
+const ranking = paretoFromLog(demoStops, start, start + 5 * 86400000, () => 'Packing line');
+if (!ranking?.rows.length) throw new Error('The demo log needs measured stops.');
+export const ranked = ranking;
 export const minutes = (r: Observation) => r.durationMs / 60000;
 export const stamp = (r: Observation) =>
   new Intl.DateTimeFormat('en-GB', {
@@ -191,7 +193,8 @@ export async function demoAnswer(
       new RegExp('\\b' + c.category.toLowerCase().replace(/s$/, '') + 's?\\b').test(s),
     ) ?? categories[ordinal];
   const selected = pick?.category ?? state.selected;
-  const group = categories.find((c) => c.category === selected)!;
+  const group = categories.find((c) => c.category === selected);
+  if (!group) return { ...state, view: 'overview', selected: categories[0].category, words: introduction };
   const records = entries(selected);
   const lead = records[0];
   const detail =
