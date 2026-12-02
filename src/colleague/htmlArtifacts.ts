@@ -125,15 +125,21 @@ async function writeStanding(artifact: HtmlArtifact, extra: { conversationId?: s
 export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) => HtmlArtifact): Promise<HtmlArtifact | undefined> {
   const found = await getStandingArtifact(id);
   if (!found) return undefined;
-  const next = change(found);
-  const study = await getStudy(found.studyId);
-  if (study && isLunaArtifact(study)) {
-    await writeStanding(next, { conversationId: found.conversationId, client: found.client, folderId: found.folderId });
-  } else if (found.conversationId) {
-    await patchStudy(found.conversationId, cur => ({
-      facts: { ...cur.facts, htmlArtifacts: (cur.facts.htmlArtifacts ?? []).map(a => a.id === id && !a.deletedAt ? next : a) },
-    }));
-  }
+  let next: HtmlArtifact | undefined;
+  // Read and mutate the current edition in the same IndexedDB transaction.
+  // This also works for older artifacts still stored inside a conversation.
+  await patchStudy(found.studyId, current => {
+    const saved = htmlArtifactsOf(current).find(a => a.id === id);
+    if (!saved) return {};
+    const changed = change(saved);
+    if (changed === saved) { next = saved; return {}; }
+    const edition = { ...changed, updatedAt: Math.max(changed.updatedAt, saved.updatedAt + 1) };
+    next = edition;
+    return {
+      ...(isLunaArtifact(current) ? { name: edition.title } : {}),
+      facts: { ...current.facts, htmlArtifacts: (current.facts.htmlArtifacts ?? []).map(a => a.id === id ? edition : a) },
+    };
+  });
   return next;
 }
 

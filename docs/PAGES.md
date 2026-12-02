@@ -554,3 +554,5 @@ In Luna chat, an unqualified loss question asks what to measure. Findings preced
 Luna multi-chart replies show the lowest and highest plotted categories for each view above the detailed chart. “Present this to the shift leaders” saves a separate HTML briefing from the same results.
 
 In the phone chart detail, signed values extend from a common zero and missing values retain their label. A follow-up briefing can chart a grouped result originally answered in words.
+
+Dashboard and briefing exports explain when a chart has missing evidence. Tracking changes apply in the customer workspace where the dashboard was created.

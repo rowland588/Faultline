@@ -322,7 +322,11 @@ export function checkSection(s: ReportSection, results: ReadonlyMap<string, Data
   if (s.kind === 'chart') {
     const c = s.chartId ? charts.get(s.chartId) : undefined;
     if (!c) return { ok: false, why: 'A chart section needs a chart made in this conversation (its id).' };
-    return { ok: true, s: { ...s, evidence: [chartNow(c).resultId, ...(chartNow(c).compareResultId ? [chartNow(c).compareResultId as string] : [])] } };
+    const spec = chartNow(c);
+    if (!spec) return { ok: false, why: 'This chart has no saved version to present.' };
+    const evidence = spec.compareResultId ? [spec.resultId, spec.compareResultId] : [spec.resultId];
+    if (evidence.some(id => !results.has(id))) return { ok: false, why: 'The chart depends on a saved result that is no longer available. Recalculate it before adding this chart.' };
+    return { ok: true, s: { ...s, evidence } };
   }
   if (s.kind === 'table') {
     if (!s.resultId || !results.has(s.resultId)) return { ok: false, why: 'A table section needs a result worked out in this conversation (its id).' };

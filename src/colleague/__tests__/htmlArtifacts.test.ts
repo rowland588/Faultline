@@ -8,6 +8,23 @@ beforeEach(() => {
 });
 
 describe('independent artifact records', () => {
+  it('keeps simultaneous edits and rejects tracking changes outside the dashboard workspace', async () => {
+    const { putStudy } = await import('../../db');
+    const { newConversation } = await import('../conversation');
+    const { saveHtmlArtifact, patchHtmlArtifact, getStandingArtifact } = await import('../htmlArtifacts');
+    const { freezeDashboard } = await import('../dashboardTracking');
+    const at = Date.now();
+    await putStudy(newConversation({ id: 'owner-chat', at, name: 'Guardrail fixture' }));
+    const report = { id: 'dashboard-test', title: 'Performance', form: 'report' as const, at, updated: at, version: 1, sections: [] };
+    const artifact = await saveHtmlArtifact('owner-chat', report, '<html></html>', { report, queries: [], charts: [], client: 'Other workspace' });
+    await Promise.all([
+      patchHtmlArtifact(artifact.id, a => ({ ...a, tracking: 'live', updatedAt: at })),
+      patchHtmlArtifact(artifact.id, a => ({ ...a, title: 'Shift review', updatedAt: at })),
+    ]);
+    await expect(freezeDashboard('owner-chat', artifact.id)).rejects.toThrow(/workspace/);
+    await expect(freezeDashboard('owner-chat', 'missing')).rejects.toThrow(/no connected dashboard/);
+    expect(await getStandingArtifact(artifact.id)).toMatchObject({ tracking: 'live', title: 'Shift review' });
+  });
   it('live in Artifacts after the birth chat is deleted, and carry title, when made and metrics', async () => {
     const { putStudy, deleteStudy, getStudy } = await import('../../db');
     const { newConversation } = await import('../conversation');

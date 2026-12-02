@@ -88,11 +88,19 @@ export class DashboardLinkNeeded extends Error {
   }
 }
 
+async function requireDashboardWorkspace(client: string) {
+  if ((await activeClientNow()).client !== client) throw new Error('Open the customer workspace where this dashboard was created.');
+}
+
+function requireSameEdition(current: HtmlArtifact, original: HtmlArtifact) {
+  if (current.updatedAt !== original.updatedAt) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
+}
+
 export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, enable = false, force = false): Promise<HtmlArtifact> {
   const saved = await getStandingArtifact(id);
   if (!saved?.recipe) throw new Error('This dashboard has no data connection to regenerate from.');
   const recipe = saved.recipe;
-  if ((await activeClientNow()).client !== recipe.client) throw new Error('Open the customer workspace where this dashboard was created to refresh it.');
+  await requireDashboardWorkspace(recipe.client);
   const birth = saved.conversationId || cid;
   const birthStudy = birth ? await getStudy(birth) : undefined;
   const askCtx: CapCtx = { ...ctx, ...(birthStudy ? { conversationId: birthStudy.id } : {}) };
@@ -133,9 +141,15 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
   const html = await reportHtml({ dashboard: true, report, charts, results, printed: new Date().toLocaleDateString('en-GB') }).text();
   const metrics = metricsFromResults(results.values());
   const tracking = enable || saved.tracking === 'live' ? 'live' as const : saved.tracking;
-  if (saved.html === html && saved.tracking === tracking && JSON.stringify(saved.metrics ?? []) === JSON.stringify(metrics)) return saved;
+  await requireDashboardWorkspace(recipe.client);
+  if (saved.html === html && saved.tracking === tracking && JSON.stringify(saved.metrics ?? []) === JSON.stringify(metrics)) {
+    const current = await getStandingArtifact(id);
+    if (!current) throw new Error('The dashboard is no longer available.');
+    requireSameEdition(current, saved);
+    return current;
+  }
   const next = await patchHtmlArtifact(id, a => {
-    if (a.updatedAt !== saved.updatedAt) return a;
+    requireSameEdition(a, saved);
     return { ...a, html, ...(tracking ? { tracking } : {}), metrics, updatedAt: Date.now(), refreshedAt: Date.now() };
   });
   if (!next || next.updatedAt === saved.updatedAt) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
@@ -143,7 +157,14 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
 }
 
 export async function freezeDashboard(_cid: string, id: string) {
-  await patchHtmlArtifact(id, a => ({ ...a, tracking: 'snapshot', updatedAt: Date.now() }));
+  const saved = await getStandingArtifact(id);
+  if (!saved?.recipe) throw new Error('There is no connected dashboard to update.');
+  await requireDashboardWorkspace(saved.recipe.client);
+  const next = await patchHtmlArtifact(id, a => {
+    requireSameEdition(a, saved);
+    return { ...a, tracking: 'snapshot', updatedAt: Date.now() };
+  });
+  if (!next) throw new Error('The dashboard is no longer available.');
 }
 
 export function trackingAnswer(words: string, pending: boolean): boolean | undefined {
@@ -174,8 +195,10 @@ export async function connectDashboardWorkbook(ctx: CapCtx, cid: string, aid: st
     const result = await askSource({ ...ctx, conversationId: birth }, linked.sourceId, sheet ?? b.source.sheet, q as Omit<Query, 'sheet'>);
     if (!result.ok) throw new Error('The linked workbook does not supply the data used for “' + b.title + '”. Check the file, sheet and column names.');
   }
+  await requireDashboardWorkspace(artifact.recipe.client);
   const next = await patchHtmlArtifact(aid, a => {
-    if (a.deletedAt || !a.recipe || a.updatedAt !== artifact.updatedAt) return a;
+    requireSameEdition(a, artifact);
+    if (!a.recipe) throw new Error('This dashboard no longer has a data connection.');
     return { ...a, updatedAt: Date.now(), recipe: { ...a.recipe, queries: a.recipe.queries.map(q =>
       (q.source.sourceId ?? q.source.id) === binding ? { ...q, source: { ...q.source, sourceId: linked.sourceId } } : q) } };
   });

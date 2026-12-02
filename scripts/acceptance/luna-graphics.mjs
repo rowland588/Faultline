@@ -311,5 +311,16 @@ const previouslyUnplotted = await page.evaluate(async () => {
   return (await dashboardFromChat('variance-chat', undefined, true))?.names;
 });
 ok(previouslyUnplotted?.join() === 'Line', 'A grouped result originally answered in words can be presented on request');
+await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const {appendTurn} = await import('/src/colleague/conversation.ts');
+  await db.patchStudy('graphics-chat', s => ({facts: {...s.facts, results: []}}));
+  await appendTurn(db.patchStudy, 'graphics-chat', {id:'missing-evidence',kind:'reply',at:Date.now(),text:'The saved comparison.',used:[
+    {name:'make_chart',status:'done',refs:[{kind:'chart',id:'C-graphics@1',label:'Comparison',href:''}]}
+  ]});
+});
+await askChat('Present this to the shift leaders');
+await page.getByText(/chart depends on a saved result that is no longer available/).waitFor();
+ok(!await preview.isVisible(), 'A briefing with missing chart evidence explains why it cannot be saved');
 ok(errors.length === 0, `no page errors (${errors.slice(0, 2).join(' | ')})`);
 await t.finish('Luna charts keep all values; presentations reveal one section at a time on desktop and phone.');
