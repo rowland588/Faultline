@@ -1,8 +1,12 @@
-# Luna — current state, 1 December 2026
+# Luna — current state, 2 December 2026
+
+## A living presence · 2 December 2026
+
+The same globe breathes on the front door, in the conversation and on the voice stage. A light at the centre and a halo move only when the person has not asked for reduced motion. While she is listening or speaking, that breath gives way to the real voice level. Measure and Pareto charts keep their verified colours and gain a quiet paper ground. The video frame carries the same sea light. Her own voice is live: `/api/luna-speak` on production answers with the key present.
 
 ## Her own voice · 2 December 2026
 
-Spoken replies can use the library voice `luna` (patient, the same on every phone) through `/api/luna-speak`. The key stays in `XAI_API_KEY` on the server. A chosen phone voice, a missing key, or a failed sentence still uses the phone’s text-to-speech. Not switched on in production until that key is set. No production deploy in this change.
+Spoken replies use the library voice `luna` through `/api/luna-speak`. The key stays in `XAI_API_KEY` on the server. Production has the key. A chosen phone voice, a missing key, or a failed sentence still uses the phone’s text-to-speech.
 
 ## Briefing source and phone charts · 2 December 2026
 
