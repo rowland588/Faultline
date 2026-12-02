@@ -1,5 +1,6 @@
 name: Full release verification
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   core:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/ui-review-improvements'
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements'
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: core
