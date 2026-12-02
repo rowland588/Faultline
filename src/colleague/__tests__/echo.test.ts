@@ -25,6 +25,14 @@ describe('her own words, late after she stops', () => {
     expect(isEchoTail('you most', said)).toBe(true);
     expect(isEchoTail('most', said)).toBe(true);
   });
+  it('recognises playback after a transcription change while preserving an interruption', () => {
+    for (const heard of ['the wrapper stopped twice this shift', 'the wrapper had stopped twice this shift', 'the wrapper has just stopped twice this shift']) {
+      expect(isEcho(heard, said)).toBe(true);
+    }
+    expect(isEcho('the wrapper has stopped again', said)).toBe(false);
+    expect(isEcho('Luna stop', said)).toBe(false);
+    expect(isEcho('Luna stop', 'To interrupt me say Luna, stop.')).toBe(true);
+  });
   it('a short real answer that shares her words is the person’s', () => {
     expect(isEchoTail('the wrapper', said)).toBe(false);
     expect(isEchoTail('the filler', said)).toBe(false);

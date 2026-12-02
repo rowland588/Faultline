@@ -218,6 +218,13 @@ export class Ear {
     return out;
   }
 
+  /** Drop a playback transcript before a session end can preserve its interim words.
+   * Only final result indices are consumed so a browser can still revise its interim. */
+  discardPlayback(): void {
+    this.cut();
+    this.session = { final: '', interim: '' };
+  }
+
   /** Stop listening; the words of the piece, once the phone has finished
    *  writing what it heard last (a moment, never more than `ms`). */
   stop(ms = 2500): Promise<Cut> {

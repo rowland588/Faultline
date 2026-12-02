@@ -16,6 +16,10 @@ The same globe breathes on the front door, in the conversation and on the voice 
 
 Spoken replies use the library voice `luna` through `/api/luna-speak`. The key stays in `XAI_API_KEY` on the server. Production has the key. A chosen phone voice, a missing key, or a failed sentence still uses the phone’s text-to-speech.
 
+## Conversation voice · 2 December 2026
+
+Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
+
 ## Briefing source and phone charts · 2 December 2026
 
 Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series. A manual dashboard refresh during an active read queues one forced check afterwards.
