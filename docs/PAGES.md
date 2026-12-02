@@ -552,3 +552,5 @@ Luna’s sign-in features her conversation globe. Her three-dot menu opens setti
 In Luna chat, an unqualified loss question asks what to measure. Findings precede format choices. An analysis pack keeps charts, the written brief, the animated walkthrough and the board presentation together.
 
 Luna multi-chart replies show the lowest and highest plotted categories for each view above the detailed chart. “Present this to the shift leaders” saves a separate HTML briefing from the same results.
+
+In the phone chart detail, signed values extend from a common zero and missing values retain their label. A follow-up briefing can chart a grouped result originally answered in words.

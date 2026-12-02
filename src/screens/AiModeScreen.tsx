@@ -1554,7 +1554,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (saved) {
           artifact = saved.artifact;
           reply = briefing ? `I saved “${artifact.title}” in Artifacts. It opens as a presentation.` : savedDashboardWords(saved);
-        } else if (wbList.length && !sourceTurn) return false;
+        } else if (!briefing && wbList.length && !sourceTurn) return false;
         else if (briefing) reply = 'Which results would you like to present?';
         else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
       } catch { reply = `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }

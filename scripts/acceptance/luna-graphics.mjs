@@ -178,6 +178,10 @@ ok(await nav.locator('.lm-overview-card').count() === 4 && (await nav.locator('.
 ok(!(await page.locator('[data-turn="answer"] [data-create-action]').isVisible()),'Project commands stay folded on a data answer');
 await nav.getByRole('button',{name:'Product · lowest'}).click();
 await gallery.getByText(/Explore the full chart/).click();
+ok(await gallery.locator('.ai-chart-phone-track').first().evaluate(el => {
+  const rect = el.querySelector('rect'), zero = Number(el.querySelector('line').getAttribute('x1'));
+  return !!rect && Number(rect.getAttribute('x')) < zero && Math.abs(Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) - zero) < 0.001;
+}), 'On the phone a negative variance extends left and ends at zero');
 await gallery.locator('[data-chart-values] summary').click();
 ok((await gallery.locator('table').innerText()).includes('-159,621.253888'),'The full chart retains exact source precision on a phone');
 ok(await t.wide()<=0,'The graph collection fits a phone');
@@ -285,5 +289,27 @@ scripted = [{ok:true, reply:'There are no results for that comparison.'}];
 await askChat('Make me an HTML dashboard comparing two unrecorded parameters');
 await page.getByText('There were no chart or report results to save as an HTML dashboard.').waitFor();
 ok(!await preview.isVisible(),'A fresh analysis with no results never silently exports a different answer');
+const filesBefore = await page.locator('.luna-file-receipt').count();
+await askChat('Present this to the shift leaders');
+await page.getByText('Which results would you like to present?', {exact:true}).waitFor();
+ok(!await preview.isVisible() && await page.locator('.luna-file-receipt').count() === filesBefore, 'A follow-up after an empty answer cannot present graphs from an earlier question');
+const receiptViews = await page.evaluate(async artifactId => {
+  const db = await import('/src/db.ts');
+  const {appendTurn} = await import('/src/colleague/conversation.ts');
+  const {dashboardFromChat} = await import('/src/colleague/visualWork.ts');
+  await appendTurn(db.patchStudy, 'variance-chat', {id:'reopened-receipt', kind:'reply', at:Date.now(), byCode:true, artifactId});
+  return (await dashboardFromChat('variance-chat', undefined, true))?.names;
+}, savedId);
+ok(receiptViews?.length === 4, 'Presenting the earlier dashboard receipt selects its four graphs even after another two-graph answer');
+const previouslyUnplotted = await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const {appendTurn} = await import('/src/colleague/conversation.ts');
+  const {dashboardFromChat} = await import('/src/colleague/visualWork.ts');
+  await appendTurn(db.patchStudy, 'variance-chat', {id:'single-result',kind:'reply',at:Date.now(),used:[
+    {callId:'one',name:'query_data',kind:'read',title:'Compare lines',status:'done',refs:[{kind:'result',id:'line',label:'Line variance',href:''}]}
+  ]});
+  return (await dashboardFromChat('variance-chat', undefined, true))?.names;
+});
+ok(previouslyUnplotted?.join() === 'Line', 'A grouped result originally answered in words can be presented on request');
 ok(errors.length === 0, `no page errors (${errors.slice(0, 2).join(' | ')})`);
 await t.finish('Luna charts keep all values; presentations reveal one section at a time on desktop and phone.');

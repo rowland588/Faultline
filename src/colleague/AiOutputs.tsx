@@ -18,6 +18,15 @@ import { deliverBlob } from '../lib/savePdf';
 
 const safe = (s: string) => s.replace(/[^a-z0-9 -]+/gi, '').trim().replace(/\s+/g, ' ').slice(0, 60) || 'chart';
 
+function SignedBar({ value, min, max, className }: { value: number | null; min: number; max: number; className: string }) {
+  const scale = 100 / (max - min || 1);
+  const zero = -min * scale;
+  return <svg className={className} viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+    {value !== null && <rect className={value < 0 ? 'negative' : undefined} x={zero + Math.min(0, value) * scale} y="2" width={Math.abs(value) * scale} height="4" />}
+    <line x1={zero} x2={zero} y1="0" y2="8" vectorEffect="non-scaling-stroke" />
+  </svg>;
+}
+
 export function ChartCard({ chart, version, results, animated = false, resultPreview = false, inChat = false }: { chart: Chart; version: number; results: ReadonlyMap<string, DataResult>; animated?: boolean; resultPreview?: boolean; inChat?: boolean }) {
   const spec = chart.versions[Math.min(chart.versions.length, Math.max(1, version)) - 1];
   const series = useMemo(() => seriesOf(spec, results), [spec, results]);
@@ -39,7 +48,8 @@ export function ChartCard({ chart, version, results, animated = false, resultPre
   const svg = chartSvg(spec, series, labels);
   const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(chartSvg(spec, series, { ...labels, animated: animated && !exploring, ...(exploring ? { focusIndex: selected } : {}) }))}`;
   const value = (v: number | null) => v === null ? 'Not recorded' : `${v.toLocaleString('en-GB', { maximumFractionDigits: 20 })}${series.unit === '%' ? '%' : series.unit ? ` ${series.unit}` : ''}`;
-  const barCeiling = Math.max(1, ...series.values.map(v => Math.abs(v ?? 0)), ...(series.compare ?? []).map(v => Math.abs(v ?? 0)));
+  const plotted = [...series.values, ...(series.compare ?? [])].filter((v): v is number => v !== null);
+  const barMin = Math.min(0, ...plotted), barMax = Math.max(0, ...plotted);
   const pieTotal = spec.type === 'pie' ? series.values.reduce<number>((sum, v) => sum + Math.max(0, v ?? 0), 0) : 0;
   const pieShare = (v: number | null) => pieTotal > 0 && v !== null && v > 0 ? ` · ${((v / pieTotal) * 100).toLocaleString('en-GB', { maximumFractionDigits: 1 })}% of shown values` : '';
   const currentValue = series.values[selected];
@@ -62,8 +72,8 @@ export function ChartCard({ chart, version, results, animated = false, resultPre
         {series.finding && <p className="ai-chart-phone-finding">{series.finding}</p>}
         {series.labels.map((label, i) => {
           const bar = (v: number | null, compared = false) => <div className="ai-chart-phone-row" key={compared ? 'compare' : 'main'}>
-            <progress className={compared ? 'ai-chart-phone-track is-compare' : 'ai-chart-phone-track'} max={barCeiling} value={Math.abs(v ?? 0)} aria-label={`${label}: ${value(v)}`} />
-            <span className="ai-chart-phone-value">{value(v)}</span>
+            <SignedBar value={v} min={barMin} max={barMax} className={compared ? 'ai-chart-phone-track is-compare' : 'ai-chart-phone-track'} />
+            <span className="ai-chart-phone-value">{series.compare && (compared ? labels.compareLabel || 'Comparison' : labels.mainLabel || 'Value') + ' · '}{value(v)}</span>
           </div>;
           return <div className={`ai-chart-phone-item${exploring && selected === i ? ' is-focused' : ''}`} key={`${i}:${label}`}><strong>{label}</strong>{bar(series.values[i])}{series.compare && bar(series.compare[i], true)}</div>;
         })}
@@ -120,17 +130,12 @@ function GraphOverview({ spec, results }: { spec: Chart['versions'][number]; res
   const low = points.reduce((a, b) => a.value <= b.value ? a : b);
   const high = points.reduce((a, b) => a.value >= b.value ? a : b);
   const min = Math.min(0, low.value), max = Math.max(0, high.value);
-  const position = (v: number) => 100 * (v - min) / (max - min || 1);
-  const zero = position(0);
   return <span className="lm-overview-range">
     <small>Range shown</small>
     {(low.index === high.index ? [low] : [low, high]).map(point => <span className="lm-overview-point" key={point.index}>
       <span>{labelSaid(series.labels[point.index])}</span>
       <strong>{point.value.toLocaleString('en-GB', {maximumFractionDigits: 2})}{series.unit && ' ' + series.unit}</strong>
-      <svg className="lm-overview-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-        <rect x={Math.min(zero, position(point.value))} y="2" width={Math.abs(position(point.value) - zero)} height="4" />
-        <line x1={zero} x2={zero} y1="0" y2="8" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <SignedBar className="lm-overview-track" value={point.value} min={min} max={max} />
     </span>)}
   </span>;
 }
