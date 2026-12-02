@@ -111,7 +111,8 @@
   width: 100px;
 }
 .room-demo input::placeholder {
-  color: #d1e4ee;
+  color: #486079;
+  -webkit-text-fill-color: #486079;
 }
 .room-demo button {
   cursor: pointer;
@@ -157,7 +158,7 @@ dialog.room-demo[open] .room-demo-caption {
   color: #d9e8f3;
 }
 dialog.room-demo[open] footer input {
-  background: #203c57;
-  color: #f3f8ff;
-  -webkit-text-fill-color: #f3f8ff;
+  background: #eef4f8;
+  color: #10253c;
+  -webkit-text-fill-color: #10253c;
 }
