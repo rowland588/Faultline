@@ -630,16 +630,23 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     }
     base.current = typingRef.current.trim();
     const e: Ear = new Ear(Rec, {
-      onSpeechStart: () => {
-        // With a headset the recogniser can yield the floor before the first transcript arrives.
-        if (ear.current === e && voiceOn.current && routeRef.current.headset && isSpeaking()) {
-          cutSpeech(); vMove({ type: 'interrupt' });
-        }
-      },
       onWords: h => {
-        if (ear.current !== e) return;
         const heardWords = joinWords(h.final, h.interim);
-        if (voiceRef.current.talkOn && voiceCommand(heardWords) === 'stop' && (/\bluna\b/i.test(heardWords) || !inEchoWindow() || !isEcho(heardWords, saidLately()))) {
+        const windowOpen = inEchoWindow();
+        const recentEcho = echoSeen.current;
+        const lateEcho = recentEcho && Date.now() - recentEcho.at < ECHO_LATE_MS && isEcho(heardWords, recentEcho.text);
+        const audienceChoice = demoListening.current && !isSpeaking() && demoVoiceChoice(heardWords);
+        const playback = windowOpen ? saidLately() : '';
+        const playbackEcho = windowOpen && (isSpeaking() ? isEcho(heardWords, playback)
+          : !audienceChoice && isEchoTail(heardWords, playback));
+        if (lateEcho || playbackEcho) {
+          if (ear.current === e) echoSeen.current = h.interim.trim() ? { text: heardWords, at: Date.now() } : null;
+          e.discardPlayback();
+          return;
+        }
+        if (ear.current !== e) return;
+        echoSeen.current = null;
+        if (voiceRef.current.talkOn && voiceCommand(heardWords) === 'stop') {
           // Silence playback on an interim command. Consume only the final, so “stop the line” can still be a question.
           clearTurn(); stopQuiet(); cutSpeech();
           if (!h.interim.trim()) {
@@ -648,20 +655,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (voiceOn.current) vMove({ type: 'stop-command' });
           }
           return;
-        }
-        /* LUNA'S OWN VOICE coming back through the microphone — while she speaks, or a moment after, its words late from the
-           recogniser — is not the person: ignored, in the voice screen and in Conversation alike (colleague/voice saidLately) */
-        {
-          const heardNow = heardWords, hers = saidLately();
-          /* her words still forming when the window closed, finished a moment later, are still hers */
-          const late = !inEchoWindow() && echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS && !!h.final.trim() && isEchoTail(h.final, echoSeen.current.text);
-          const audienceChoice = demoListening.current && !isSpeaking() && demoVoiceChoice(heardNow);
-          if (!audienceChoice && (late || (inEchoWindow() && (isSpeaking() ? isEcho(heardNow, hers) : isEchoTail(heardNow, hers))))) {
-            echoSeen.current = { text: joinWords(echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS ? echoSeen.current.text : '', heardNow), at: Date.now() };
-            /* taken out of what has been heard, so it is never joined to what the person says next */
-            if (h.final.trim()) e.cut();
-            return;
-          }
         }
         clearDemoAdvance();
         stopQuiet();

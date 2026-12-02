@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Conversation voice · 2 December 2026
+
+Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
+
 Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
 
 Reopening a Luna chat with named guests shows a short attendance question. In Conversation mode Luna can speak it when you start talking. Say “yes”, “just Rebecca”, “just me”, or describe who changed. “How do you remember who was here?” in the demo shows a fictional meeting.

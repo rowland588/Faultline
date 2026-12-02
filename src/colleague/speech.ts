@@ -102,23 +102,39 @@ export function voiceCommand(words: string): 'stop' | 'end' | null {
   return null;
 }
 
-/** Whether words heard while Faultline is speaking are its own voice coming back through the microphone — most of their words in
- *  what it is saying — and not the person. */
+const playbackTokens = (text: string): string[] =>
+  text.toLowerCase().replace(/[’']/g, '').match(/[a-z0-9]+/g) ?? [];
+
+/** Recognisers sometimes insert, drop or substitute a word in a spoken phrase.
+ * Require matching ends and at least three matching words for an approximate match. */
 export function isEcho(heard: string, speaking: string): boolean {
-  const h = heard.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const h = playbackTokens(heard);
   if (!h.length) return true;
-  const said = speaking.toLowerCase().match(/[a-z0-9']+/g) ?? [];
-  // An in-order phrase from playback is echo. A question can use all the same words in a different order.
-  return (' ' + said.join(' ') + ' ').includes(' ' + h.join(' ') + ' ');
+  const s = playbackTokens(speaking);
+  for (let start = 0; start < s.length; start++) {
+    if (s[start] !== h[0]) continue;
+    let prefix = 1;
+    while (prefix < h.length && s[start + prefix] === h[prefix]) prefix++;
+    if (prefix === h.length) return true;
+    if (h.length < 4) continue;
+    for (const difference of [-1, 0, 1]) {
+      const end = start + h.length + difference;
+      if (end > s.length) continue;
+      let suffix = 0;
+      while (suffix < h.length - prefix && h[h.length - 1 - suffix] === s[end - 1 - suffix]) suffix++;
+      if (suffix && prefix + suffix >= h.length - (difference === 1 ? 0 : 1)) return true;
+    }
+  }
+  return false;
 }
 
 /** Whether words heard just AFTER the voice stopped are its own last words arriving late from the recogniser, and not the
  *  person's answer: a run of three or more of its words in its own order, or its very last one or two words — never a short
  *  answer that merely shares a word with the question ("the wrapper" after "the wrapper or the filler?"). */
 export function isEchoTail(heard: string, said: string): boolean {
-  const h = heard.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const h = playbackTokens(heard);
   if (!h.length) return true;
-  const s = said.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const s = playbackTokens(said);
   if (!s.length) return false;
   if (h.length <= 2) return h.join(' ') === s.slice(-h.length).join(' ');
   let best = 0;
