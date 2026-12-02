@@ -1,0 +1,475 @@
+import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
+import { lessonAt, roomLessons } from './roomTutorial';
+import type { Observation } from '../types';
+import { paretoFromLog } from '../lib/paretoFromLog';
+import { reportHtml } from '../lib/data/reportHtml';
+import type { Chart, ConvReport, DataResult } from '../lib/data/outputs';
+import { uid } from '../lib/ids';
+import { runTable, type Dataset } from '../lib/data/table';
+import type { Query } from '../lib/workbook/query';
+import { invokeColleague } from './colleagueAsk';
+import { saveRoomArtifact } from './htmlArtifacts';
+
+const start = Date.UTC(2026, 10, 9);
+export const period = '9–13 November 2026';
+const events: [number, number, string, string, number][] = [
+  [0, 8, 'Jams', 'Bagger', 8],
+  [1, 10, 'Film', 'Wrapper', 20],
+  [2, 14, 'Jams', 'Bagger', 25],
+  [3, 9, 'Labels', 'Labeller', 12],
+  [4, 11, 'Film', 'Wrapper', 5],
+];
+export const demoStops: Observation[] = events.map(([day, hour, category, asset, mins], i) => {
+  const at = start + day * 86400000 + hour * 3600000;
+  return {
+    id: 'D0' + (i + 1),
+    workspaceId: 'room-demo',
+    asset,
+    category,
+    startedAt: at,
+    durationMs: mins * 60000,
+    createdAt: at,
+    updatedAt: at,
+    timing: 'stopwatch',
+    count: 1,
+    media: [],
+  };
+});
+const ranking = paretoFromLog(demoStops, start, start + 5 * 86400000, () => 'Packing line');
+if (!ranking?.rows.length) throw new Error('The demo log needs measured stops.');
+export const ranked = ranking;
+export const minutes = (r: Observation) => r.durationMs / 60000;
+export const stamp = (r: Observation) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(r.startedAt);
+export const entries = (category: string) =>
+  demoStops.filter((r) => r.category === category).sort((a, b) => b.durationMs - a.durationMs);
+export function demoStart(words: string) {
+  const s = words.trim().replace(/[.!?]+$/, '');
+  return (
+    /\bshow (?:them|the team|the room|the audience)$/i.test(s) ||
+    /\bshow (?:us|everyone|the team) what you can do\b/i.test(s) ||
+    /\b(?:start|run|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
+      s,
+    ) ||
+    /\broom (?:full of|of) people\b.*\bwhat you can do\b/i.test(s)
+  );
+}
+
+/** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+export function demoVoiceChoice(words: string) {
+  const s = words.trim().replace(/[.!?]+$/, '');
+  return /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+    s,
+  );
+}
+export type RoomDemo = {
+  view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  analysis?: { question: string; rows: { label: string; value: string }[] };
+  readings?: TrackerReadings;
+  editedMetric?: Kpi;
+  kpi: Kpi;
+  extraReading: boolean;
+  lesson: number;
+  playing: boolean;
+  selected: string;
+  words: string;
+  artifact?: string;
+  session: string;
+};
+const introduction =
+  'Hi everyone. This is a demo packing line. Here is where it lost time. ' +
+  ranked.rows.map((r) => r.category + ' accounted for ' + r.mins + ' minutes').join('. ') +
+  '. Which loss shall we look at?';
+export const startDemo = (): RoomDemo => ({
+  view: 'tutorial',
+  kpi: 'Downtime',
+  extraReading: false,
+  lesson: 0,
+  playing: true,
+  selected: ranked.rows[0].category,
+  words: roomLessons[0].voice,
+  session: uid(),
+});
+const log: Dataset = {
+  id: 'stops:room-demo',
+  name: 'Demo packing stop log',
+  kind: 'stops',
+  fields: [
+    { name: 'loss', type: 'text', means: 'recorded reason' },
+    { name: 'machine', type: 'text', means: 'asset' },
+    { name: 'day', type: 'text', means: 'weekday in English' },
+    { name: 'minutes', type: 'number', unit: 'min', means: 'recorded duration' },
+  ],
+  rows: demoStops.map((r) => [
+    r.category,
+    r.asset,
+    new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(r.startedAt),
+    minutes(r),
+  ]),
+  refs: demoStops.map((r) => r.id),
+  limits: ['No cost rate, output or cause study is recorded.'],
+};
+
+// The model may propose a query. Only the in-memory demo table can execute it.
+async function audienceQuestion(state: RoomDemo, question: string, signal?: AbortSignal): Promise<RoomDemo> {
+  const fallback = {
+    ...state,
+    words:
+      'I can explore the demo minutes by weekday, machine or loss. I also have the original stop log. Which would you like to see?',
+  };
+  const at = new Date().toISOString();
+  try {
+    const answer = await invokeColleague(
+      {
+        task: 'colleague',
+        spoken: true,
+        today: 'Audience demonstration using fictional records only.',
+        turns: [{ role: 'person', text: question, at }],
+        focus:
+          'Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
+          state.selected +
+          '. Return one measure (sum, avg, min, max of minutes, or count), optional groupBy, filters and order. Do not access other sources. If unsupported, request no tool.',
+      },
+      undefined,
+      signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    );
+    if (!answer.ok || answer.calls?.length !== 1) return fallback;
+    const call = answer.calls[0];
+    if (!call.input || typeof call.input !== 'object') return fallback;
+    const q = call.input as Record<string, unknown>;
+    if (
+      call.name !== 'query_data' ||
+      q.source !== log.id ||
+      !Array.isArray(q.measures) ||
+      q.measures.length !== 1
+    )
+      return fallback;
+    const measure = q.measures[0];
+    if (
+      !measure ||
+      !['count', 'sum', 'avg', 'min', 'max'].includes(measure.op) ||
+      (measure.op !== 'count' && measure.column !== 'minutes')
+    )
+      return fallback;
+    // Reject unsupported operations rather than silently dropping part of the question.
+    if (
+      Object.keys(q).some(
+        (k) => !['source', 'title', 'groupBy', 'filters', 'order', 'measures', 'limit'].includes(k),
+      )
+    )
+      return fallback;
+    const result = runTable(log, q as unknown as Query);
+    if (!result.rowsMatched) return { ...state, words: 'There are no matching stops in the demo log.' };
+    const rows = result.groups.map((g) => ({
+      label: g.key.join(' · ') || 'Matching stops',
+      value:
+        Number(g.values[0]).toLocaleString('en-GB', { maximumFractionDigits: 2 }) +
+        (measure.op === 'count' ? ' stops' : ' min'),
+    }));
+    if (!rows.length) return fallback;
+    return {
+      ...state,
+      view: 'analysis',
+      analysis: { question, rows },
+      words:
+        rows.map((r) => r.label + ', ' + r.value).join('. ') +
+        '. That uses ' +
+        result.rowsMatched +
+        ' matching records from the demo log.',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function demoAnswer(
+  state: RoomDemo,
+  words: string,
+  signal?: AbortSignal,
+): Promise<RoomDemo | null> {
+  const s = words
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '');
+  if (
+    s === 'add a demo reading' ||
+    (lessonAt(state.lesson).id === 'tracker' && /(?:add|update|refresh).*(?:week|reading|data)/.test(s))
+  )
+    return {
+      ...state,
+      extraReading: true,
+      readings: undefined,
+      editedMetric: undefined,
+      words:
+        'The new week is on the chart. You can change the measure, add another reading below, or save the tracker.',
+    };
+  if (lessonAt(state.lesson).id === 'tracker' && /good output|yield|downtime/.test(s))
+    return {
+      ...state,
+      kpi: /downtime/.test(s) ? 'Downtime' : 'Good output',
+      readings: undefined,
+      editedMetric: undefined,
+      extraReading: false,
+      playing: false,
+      words: 'Here are the weekly readings for that measure.',
+    };
+  if (lessonAt(state.lesson).id === 'tracker' && /save|keep.*tracker/.test(s)) {
+    await saveShowcaseTracker(state);
+    return { ...state, playing: false, words: 'I saved the working demo tracker in Artifacts.' };
+  }
+  if (lessonAt(state.lesson).id === 'sop' && /save|keep.*sop/.test(s)) {
+    const doc = await makeShowcaseSop(state.session);
+    await saveRoomArtifact(doc.report, doc.html);
+    return {
+      ...state,
+      playing: false,
+      words: 'I saved the draft SOP to Artifacts with its source references.',
+    };
+  }
+  const chapter = (index: number, playing: boolean): RoomDemo => ({
+    ...state,
+    view: 'tutorial',
+    lesson: index,
+    playing,
+    words: lessonAt(index).voice,
+  });
+  if (
+    /^(?:luna[, ]+)?(?:next|next chapter|next lesson|carry on|continue|resume|resume (?:the )?(?:tour|tutorial)|keep going)$/.test(
+      s,
+    )
+  ) {
+    const index = state.lesson + 1;
+    if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && !state.extraReading)
+      return {
+        ...state,
+        extraReading: true,
+        readings: undefined,
+        editedMetric: undefined,
+        words:
+          'Here is the new week. The headline and chart changed together. This HTML file also works on its own.',
+      };
+    if (index >= roomLessons.length || (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker'))
+      return {
+        ...state,
+        view: 'overview',
+        playing: false,
+        words:
+          'You’ve seen a film, a document become an SOP, and a working HTML tracker. What shall I show you next? You can also ask about the demo line.',
+      };
+    return chapter(index, true);
+  }
+  if (/^(?:previous|back one|previous chapter|previous lesson)$/.test(s))
+    return chapter(Math.max(0, state.lesson - 1), false);
+  if (/^(?:pause|pause (?:the )?(?:tour|tutorial|demo))$/.test(s))
+    return { ...state, playing: false, words: 'Paused. Ask a question or say continue.' };
+  if (/^(?:restart|start over|(?:start|restart|show) (?:the )?(?:tour|tutorial))$/.test(s))
+    return chapter(0, true);
+  const topic = s.match(
+    /^(?:(?:luna[, ]+)?(?:skip to|jump to|teach me about|tell me about|how (?:can|do) (?:you|i)|show (?:me|us)(?: how (?:you|to))?)) (.+)$/,
+  );
+  const requested = roomLessons.findIndex(
+    (l) =>
+      l.example.toLowerCase() === s ||
+      (['video', 'sop', 'tracker'].includes(l.id) &&
+        /make|build|turn|create|show|play/.test(s) &&
+        l.match.test(s)) ||
+      (!!topic && (topic[1] === l.id || l.match.test(topic[1]))),
+  );
+  if (requested >= 0 && !['losses', 'evidence', 'handover'].includes(lessonAt(requested).id))
+    return chapter(requested, false);
+  state = { ...state, playing: false };
+
+  if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
+  if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
+    return { ...state, view: 'overview', words: introduction };
+  if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))
+    return chapter(requested, false);
+  const categories = ranked.rows;
+  const ordinal = ['first', 'second', 'third'].findIndex((w) => s.includes(w));
+  const pick =
+    categories.find((c) =>
+      new RegExp('\\b' + c.category.toLowerCase().replace(/s$/, '') + 's?\\b').test(s),
+    ) ?? categories[ordinal];
+  const selected = pick?.category ?? state.selected;
+  const group = categories.find((c) => c.category === selected);
+  if (!group) return { ...state, view: 'overview', selected: categories[0].category, words: introduction };
+  const records = entries(selected);
+  const lead = records[0];
+  const detail =
+    group.category +
+    ' accounted for ' +
+    group.mins +
+    ' minutes across ' +
+    group.events +
+    ' recorded ' +
+    (group.events === 1 ? 'stop' : 'stops') +
+    '. The longest was ' +
+    minutes(lead) +
+    ' minutes on the ' +
+    lead.asset.toLowerCase() +
+    '.';
+  const next = { ...state, selected };
+  if (/£|\b(?:cost|money|pounds|rate|per hour)\b/.test(s)) {
+    const rate = s.match(/(?:£\s*|\b)(\d+(?:\.\d{1,2})?)\s*(?:pounds?\s*)?(?:per|an?|\/)\s*hour\b/);
+    return {
+      ...next,
+      words: rate
+        ? 'At your assumed £' +
+          rate[1] +
+          ' per hour, ' +
+          group.mins +
+          ' minutes of ' +
+          selected.toLowerCase() +
+          ' represents ' +
+          new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(
+            (Number(rate[1]) * group.mins) / 60,
+          ) +
+          '. This is an estimate.'
+        : 'The demo records minutes. What hourly rate should I use for ' +
+          selected.toLowerCase() +
+          '? You can say “60 pounds per hour”.',
+    };
+  }
+  if (/\b(?:handover|hand.?off|shift lead|save (?:it|this)|artifact|report)\b/.test(s)) {
+    const at = Date.now();
+    const result: DataResult = {
+      id: 'demo-stops',
+      title: 'Recorded downtime',
+      at,
+      source: { kind: 'dataset', id: 'demo-stop-log', name: 'Demo packing stop log' },
+      query: { groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] },
+      result: {
+        sheet: 'Demo stop log',
+        rowsScanned: demoStops.length,
+        rowsMatched: demoStops.length,
+        groupBy: ['category'],
+        measures: ['Minutes'],
+        totals: [ranked.totalMins],
+        groupsTotal: categories.length,
+        groups: categories.map((c) => ({
+          key: [c.category],
+          values: [c.mins],
+          rows: c.events,
+          refs: entries(c.category).map((r) => r.id),
+        })),
+        notes: [],
+        skipped: [],
+      },
+    };
+    const chart: Chart = {
+      id: 'demo-loss-ranking',
+      at,
+      versions: [
+        { resultId: result.id, type: 'bar', measure: 0, title: 'Recorded downtime by loss', unit: 'min' },
+      ],
+    };
+    const report: ConvReport = {
+      id: state.session + '-' + selected,
+      title: 'Demo shift handover · ' + selected,
+      version: 1,
+      at,
+      updated: at,
+      form: 'report',
+      sections: [
+        { id: 'summary', kind: 'summary', heading: 'Packing line · ' + period, text: detail },
+        { id: 'ranking', kind: 'chart', heading: 'Site losses', chartId: chart.id },
+        {
+          id: 'records',
+          kind: 'text',
+          heading: 'Source · demo stop log',
+          text: records
+            .map((r) => r.id + ' · ' + stamp(r) + ' UTC · ' + r.asset + ' · ' + minutes(r) + ' min')
+            .join('\n'),
+        },
+        {
+          id: 'next-shift',
+          kind: 'recommendation',
+          heading: 'Next shift',
+          text:
+            'Observe the next ' +
+            selected.toLowerCase() +
+            ' stop on the ' +
+            lead.asset +
+            '. Record what happened immediately before it stopped and check the pattern against the log.',
+          by: 'luna',
+        },
+      ],
+    };
+    const html = await reportHtml({
+      report,
+      results: new Map([[result.id, result]]),
+      charts: new Map([[chart.id, chart]]),
+      printed: 'Demo data · ' + period,
+    }).text();
+    await saveRoomArtifact(report, html);
+    return {
+      ...next,
+      view: 'handover',
+      artifact: html,
+      words:
+        'I’ve saved the demo handover in Artifacts. Here it is, with the stop records and one check for the next shift. What would you like to ask this line?',
+    };
+  }
+  if (/\b(?:original|evidence|source|record|log|prove)\b/.test(s))
+    return {
+      ...next,
+      view: 'record',
+      words:
+        'Here is the demo stop log for ' +
+        selected.toLowerCase() +
+        '. ' +
+        lead.id +
+        ' records ' +
+        minutes(lead) +
+        ' minutes on ' +
+        stamp(lead) +
+        ', UTC.',
+    };
+  if (/\b(?:why|cause)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words:
+        detail +
+        ' The log records when it stopped. We would need an observation at the machine to establish why.',
+    };
+  if (/\b(?:percent|percentage|share|proportion)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words:
+        group.category +
+        ' accounted for ' +
+        Math.round((group.mins / ranked.totalMins) * 100) +
+        ' percent of recorded downtime. That is ' +
+        group.mins +
+        ' of ' +
+        ranked.totalMins +
+        ' minutes.',
+    };
+  if (pick || /\b(?:deep|deeper|largest|longest|top|biggest)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words: detail + ' Shall I show the original records or make a shift handover?',
+    };
+  if (/\b(?:total|altogether|overall)\b/.test(s))
+    return {
+      ...next,
+      view: 'overview',
+      words:
+        'The demo line recorded ' +
+        ranked.totalMins +
+        ' minutes across ' +
+        ranked.totalStops +
+        ' stops during the week.',
+    };
+  return audienceQuestion(state, words, signal);
+}

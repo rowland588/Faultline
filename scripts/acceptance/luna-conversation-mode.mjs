@@ -150,4 +150,70 @@ ok((await page.locator('.lc [data-conversation-artifact-pane].is-open').count())
 ok((await page.locator('.lc [data-conversation-artifact-pane]').getByText('Hall packing').count()) >= 1, '5 the independent artifact is the pane');
 ok((await page.evaluate(() => location.hash)).includes('/ai/conversation'), '5 opening Artifacts stays in Conversation mode');
 
+await t.go('#/ai/conversation');
+await page.reload();
+await lc().locator('[data-voice-main]').click();
+await page.waitForFunction(()=>window.__ear?.running);
+const requestsBeforeDemo = asks.length;
+await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
+const demo = page.getByRole('dialog', {name:'Luna live demo'});
+await demo.waitFor();
+await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await page.waitForFunction(()=>document.querySelector('.room-demo-film')?.currentTime>0.3);
+ok(true,'Luna opens with a real playing training video');
+await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
+await demo.locator('.room-demo-transform li').first().waitFor();
+ok(await demo.locator('.room-demo-transform li').count()===3,'sample document becomes three source-backed SOP steps');
+const speakInDemo = async (question, reply) => {
+  await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
+    document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});
+  await say(question);
+  await demo.locator('.room-demo-caption').filter({hasText:reply}).waitFor();
+};
+await speakInDemo('Build an HTML tracker for my weekly KPIs', /working one/);
+const tracker=demo.frameLocator('iframe[title="Working HTML KPI tracker"]');
+await demo.getByLabel('New weekly reading').fill('11');
+await demo.getByRole('button',{name:'Add reading'}).click();
+await tracker.locator('#current').filter({hasText:'11 min latest'}).waitFor();
+await speakInDemo('Save the tracker', /saved the working demo tracker/);
+const savedTracker=await page.evaluate(async()=> (await (await import('/src/colleague/htmlArtifacts.ts')).standingArtifacts()).find(a=>a.title==='Weekly KPI tracker · demo'));
+ok(savedTracker?.html.includes('11 min latest'),'edited KPI readings travel with the saved HTML');
+await speakInDemo('Jams', /longest was 25 minutes/);
+await speakInDemo('Show the original record', /D03 records 25 minutes/);
+await speakInDemo('Make a shift handover', /saved the demo handover/);
+ok(await demo.frameLocator('iframe').getByRole('heading',{name:'Source · demo stop log'}).isVisible(), 'saved handover opens with its source evidence');
+const artifact = await page.evaluate(async ()=>{
+  const {standingArtifacts} = await import('/src/colleague/htmlArtifacts.ts');
+  return (await standingArtifacts()).find(a=>a.title==='Demo shift handover · Jams');
+});
+ok(artifact && !artifact.client && !artifact.folderId && !artifact.conversationId && artifact.html.includes('D03'), 'demo handover is saved independently of customer work');
+ok(asks.length===requestsBeforeDemo,'audience questions stayed inside the demonstration');
+plan=[body=>{
+  ok(body.turns.length===1 && !body.conversationId && !body.images && !body.preferences, 'open audience question has an isolated gateway context');
+  return {ok:true,calls:[{id:'audience',name:'query_data',input:{source:'stops:room-demo',groupBy:['day'],filters:[{column:'day',op:'eq',value:'Tuesday'}],measures:[{op:'sum',column:'minutes'}]}}],assistant:{v:1}};
+}];
+await speakInDemo('How much time did we lose on Tuesday?', /Tuesday, 20 min/);
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
+await page.setViewportSize({width:1440,height:900});
+await t.go('#/ai');
+await page.locator('.ai-box').fill('Luna, show them.');
+await page.getByRole('button',{name:'Send',exact:true}).click();
+await demo.waitFor();
+await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await demo.getByRole('button',{name:'Pause demo'}).click();
+const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
+for (const [chapter,title] of [[6,'Turn a loss into a recovery project'],[7,'Choose a tool for the question'],[8,'Create a lesson people can use'],[9,'Give the next shift a useful handover'],[10,'Track what changes']]) {
+  await lessons.selectOption(String(chapter));
+  await demo.getByRole('heading',{name:title}).waitFor();
+  ok(await demo.locator('.room-demo-events article').count()>0,'tutorial has a worked example for '+title);
+}
+await lessons.selectOption('4');
+await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
+await demo.getByRole('button',{name:'Film 25 min'}).click();
+await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
 await t.finish('Conversation mode proved: full screen, voice turn, glass reply, write card, obvious entry, Artifacts over the hall.');

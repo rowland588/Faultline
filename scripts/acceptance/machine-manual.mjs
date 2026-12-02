@@ -64,11 +64,14 @@ const round = async (words, rounds, card) => {
     await page.waitForSelector(`[data-card="${card}"][data-card-status="waiting"]`, { timeout: 10000 }).catch(() => undefined);
     await card.before?.();
   }
-  return async () => { turns += 1; await answered(turns); };
+  return async () => {
+    await page.locator('.ai-turn.is-colleague').filter({hasText: rounds[rounds.length - 1].expectedReply}).last().waitFor();
+    turns = await page.locator('.ai-turn.is-colleague').count();
+  };
 };
 const result = id => asks.flatMap(a => a?.pending?.results ?? []).filter(r => r.id === id).at(-1);
 const calls = (...cs) => () => ({ ok: true, reply: '', calls: cs.map(([id, name, input]) => ({ id, name, input })), assistant: { v: 1 } });
-const then = words => () => ({ ok: true, reply: words });
+const then = words => Object.assign(() => ({ ok: true, reply: words }), {expectedReply:words});
 const docsOf = () => page.evaluate(async l => (await (await import('/src/lib/manual/store.ts')).listMachineDocs({ lineId: l })).map(d => ({ id: d.id, name: d.name, machine: d.machine, kind: d.docKind, pages: d.pageCount, blank: d.blank })), line);
 const logsOf = () => page.evaluate(async l => (await (await import('/src/db.ts')).listAllStudies()).filter(s => !s.deletedAt && s.workspaceId === l && s.agreed?.log).map(s => ({ id: s.id, name: s.name, machine: s.machine, kind: s.agreed.log.kind ?? s.agreed.log.def ?? null, checks: s.agreed.log.checks })), line);
 
