@@ -22,9 +22,11 @@ try {
   let remoteBytes;
   let offline = false;
   let linkReads = 0;
-  await page.route('**/functions/v1/link',r=>{
+  let heldRequest;
+  await page.route('**/functions/v1/link',async r=>{
     linkReads++;
     if(offline)return r.abort('internetdisconnected');
+    if (heldRequest) await heldRequest;
     return r.fulfill({headers:{'content-type':'application/octet-stream','x-link-name':'Packing.xlsx','access-control-expose-headers':'x-link-name'},body:remoteBytes});
   });
   const register = async (version, sameClient = true) => {
@@ -116,8 +118,15 @@ try {
     return r.data.readings[0].metrics[0];
   },cid);
   ok(latest.baseline === baseline && latest.latest !== baseline, 'Project KPI keeps its original baseline when the linked workbook changes');
+  let release;
+  heldRequest = new Promise(resolve=>{release=resolve;});
+  const started = page.waitForRequest('**/functions/v1/link');
+  await page.getByRole('button',{name:'Refresh now'}).click();
+  await started;
   offline=true;
   await page.getByRole('button',{name:'Refresh now'}).click();
+  heldRequest=undefined;
+  release();
   await page.getByText(/Showing the last saved data/).waitFor();
   ok(await awaitValue(later.expected),'When the source is unavailable, the last checked result stays visible');
   offline=false;

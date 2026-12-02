@@ -23,6 +23,7 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   useEffect(() => {
     if (!canRegen || !visible) return;
     let closed = false, running = false, again = false;
+    let manualPending = false;
     let timer: number | undefined;
     const queue = () => {
       if (!live || closed || document.hidden) return;
@@ -40,10 +41,18 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
       } finally {
         // This effect runs one refresh at a time. A source change during a read schedules one more check.
         running = false; // eslint-disable-line require-atomic-updates
-        if (again) { again = false; queue(); }
+        if (manualPending && !closed) {
+          manualPending = false;
+          again = false;
+          void check(true);
+        } else if (again) { again = false; queue(); }
       }
     };
-    refresh.current = () => { if (!running) { setStatus(live ? 'Checking source data…' : 'Updating figures…'); void check(true); } };
+    refresh.current = () => {
+      setStatus(live ? 'Checking source data…' : 'Updating figures…');
+      if (running) manualPending = true;
+      else void check(true);
+    };
     setStatus(live ? 'Checking source data…' : 'Updating figures…');
     void check();
     if (!live) return () => { refresh.current = undefined; closed = true; };

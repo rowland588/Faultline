@@ -2,7 +2,7 @@
 
 ## Briefing source and phone charts · 2 December 2026
 
-Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series.
+Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series. A manual dashboard refresh during an active read queues one forced check afterwards.
 
 ## Cost variance visuals · 2 December 2026
 
