@@ -1476,7 +1476,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       if (file) words = await exportDocument(cid, { ...file, turnId: sourceTurn });
       else if (draft) {
         try {
-          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:'General guidance from Faultline’s manufacturing method library.' }, draft);
+          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:writing && writing.kind.toLowerCase() === 'worksheet' ? 'Blank worksheet from Luna’s operations library.' : 'General guidance from Faultline’s manufacturing method library.' }, draft);
           words = `I’ve written “${written.ref.label}”.`;
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, used: [usedOf(written.step)], suggestions: [...FORMAT_CHIPS_DRAFT] });
           if (writing && writing.html) words = await exportDocument(cid, { reportId: written.ref.id });

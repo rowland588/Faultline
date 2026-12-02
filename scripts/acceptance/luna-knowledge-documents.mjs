@@ -314,6 +314,10 @@ try {
   assert.equal(calls.length, beforeSop);
   await ask('the document I just uploaded — turn it into an SOP');
   await page.getByText(/as a SOP from “Reel-change/).filter({ visible: true }).first().waitFor();
+  if (phone) {
+    const chapter = page.locator('.ai-turn.is-colleague').last().locator('details:not([open]) > summary').filter({hasText: 'Changing the film reel'});
+    if (await chapter.count()) await chapter.first().click();
+  }
   await page.getByText(/Press STOP when the splice mark reaches the splice table\.? \(p\./).filter({ visible: true }).first().waitFor();
   await page.getByText(/draft in this chat, not on a machine/).filter({ visible: true }).first().waitFor();
   assert.equal(await page.locator('.ai-turn.is-colleague [data-report]:visible').count() > 0, true);
@@ -336,6 +340,11 @@ try {
   assert.ok(calls.length > beforeSop);
   assert.equal(await page.getByText('Morning, Rowland. What are we on?').count(), 0);
   console.log('PASS missing upload asks once; training for a topic not in the library still runs, not swallowed as hello.');
+  const beforeWorksheet = calls.length;
+  await ask('Make me a blank shift handover worksheet and then save it as HTML');
+  await receipt('Shift handover worksheet').waitFor();
+  assert.equal(calls.length, beforeWorksheet);
+  console.log('PASS a blank shift handover worksheet is saved as HTML without an API request.');
   assert.deepEqual(t.errors, []);
 } catch (e) {
   console.error((await page.locator('body').innerText().catch(() => '')).slice(-1700));
