@@ -51,6 +51,7 @@ export function warmVoice(): void {
   if (!s) return;
   try { void s.getVoices(); } catch { /* no voices yet */ }
   try { if (s.paused && typeof s.resume === 'function') s.resume(); } catch { /* nothing to resume */ }
+  void import('./lunaSpeak').then(m => m.armLunaVoice()).catch(() => undefined);
 }
 
 const wakeSynth = (s: Synth): void => {
