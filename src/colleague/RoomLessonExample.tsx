@@ -33,12 +33,12 @@ export function RoomLessonExample({
   if (lesson.id === 'evidence') return <ResultTable result={evidenceLog(demo.selected)} />;
   if (lesson.id === 'tools') {
     const view = capacityView();
-    return <ChartCard chart={view.chart} version={1} results={view.results} />;
+    return <ChartCard chart={view.chart} version={1} results={view.results} animated />;
   }
   if (lesson.id === 'training') return <LessonSlide ask={lesson.example} />;
   if (lesson.id === 'handover') {
     const view = handoverView(demo.selected);
-    return <ReportPresentBody report={view.report} results={view.results} charts={view.charts} />;
+    return <ReportPresentBody report={view.report} results={view.results} charts={view.charts} animated />;
   }
   if (lesson.id === 'projects') {
     const losses = lossView();
@@ -70,7 +70,7 @@ export function DemoLossBars({ respond }: { respond: (s: string) => void }) {
   const view = lossView();
   return (
     <>
-      <ChartCard chart={view.chart} version={1} results={view.results} />
+      <ChartCard chart={view.chart} version={1} results={view.results} animated />
       <div className="room-demo-picks">
         {ranked.rows.map((row) => (
           <button key={row.category} type="button" onClick={() => respond(row.category)}>

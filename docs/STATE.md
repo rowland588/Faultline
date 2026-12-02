@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## The demo introduces the partner · 2 December 2026
+## A chart you open leads with the finding · 2 December 2026
+
+Opening a chart, a report or a briefing now leads with the calculated finding and the bars that carry it. The full picture, the labels and the exact values stay one step underneath. The same figures. A film is still not made from the ask.
 
 The room story now opens with who she is: a partner, not a report. Then the data, the chart, the recovery project, the HTML she keeps, the training and the briefing. She still says when the figures stop. The old film still does not open the room.
 
