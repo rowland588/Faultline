@@ -50,7 +50,7 @@ export function dashboardRequest(text: string) {
 export function galleryRef(id: string, label = 'Visuals'): WorkRef { return { kind: 'visuals', id, label, href: '' }; }
 export function artifactRef(id: string, label: string): WorkRef { return { kind: 'artifact', id, label, href: '' }; }
 
-export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string) {
+export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string, briefing = false) {
   const turns = turnsOfConversation(factsOfConversation(study)).filter(t => !t.struck);
   const requests = requestByReply(turns);
   const outputs = outputsOfConversation(study);
@@ -71,13 +71,13 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string)
     }
     const now = Date.now();
     const first = visual.charts[0];
-    const measure = first && outs.results.get(first.spec.resultId)?.result.measures[0];
+    const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
     const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
-    const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + ' dashboard';
-    const report: ConvReport = { id: 'dashboard-' + turn.id, title, form: 'report', at: now, updated: now, version: 1, sections };
+    const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
+    const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };
     const { reportHtml } = await import('../lib/data/reportHtml');
-    const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: true }).text();
-    const recipe = dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
+    const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
+    const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
     const used = recipe ? recipe.queries.map(q => outs.results.get(q.id)).filter((r): r is NonNullable<typeof r> => !!r) : [];
     const artifact = await saveHtmlArtifact(study.id, report, html, recipe, metricsFromResults(used));
     const names = sections.filter(s => ['chart','process','table'].includes(s.kind)).map(s => s.heading);
@@ -90,10 +90,10 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string)
   return null;
 }
 
-export async function dashboardFromChat(cid: string, sourceTurn?: string) {
+export async function dashboardFromChat(cid: string, sourceTurn?: string, briefing = false) {
   const study = await getStudy(cid);
   if (!study || study.deletedAt) throw new Error('This conversation is unavailable.');
-  return makeVisualDashboard(study, sourceTurn);
+  return makeVisualDashboard(study, sourceTurn, briefing);
 }
 
 export function savedDashboardWords(saved: NonNullable<Awaited<ReturnType<typeof makeVisualDashboard>>>) {

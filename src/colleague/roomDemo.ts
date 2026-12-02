@@ -1,3 +1,4 @@
+import { briefingRequest } from './presentAsk';
 import { attendanceQuestion } from './meetingMemory';
 import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
 import { methodKnowledge } from '../capabilities/methodKnowledge';
@@ -71,7 +72,7 @@ export function demoStart(words: string) {
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return briefingRequest(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -383,7 +384,8 @@ export async function demoAnswer(
           '? You can say “60 pounds per hour”.',
     };
   }
-  if (/\b(?:handover|hand.?off|shift lead|save (?:it|this)|artifact|report)\b/.test(s)) {
+  const briefing = briefingRequest(s);
+  if (briefing || /\b(?:handover|hand.?off|shift lead|save (?:it|this)|artifact|report)\b/.test(s)) {
     const at = Date.now();
     const result: DataResult = {
       id: 'demo-stops',
@@ -417,12 +419,12 @@ export async function demoAnswer(
       ],
     };
     const report: ConvReport = {
-      id: state.session + '-' + selected,
-      title: 'Demo shift handover · ' + selected,
+      id: state.session + (briefing ? '-briefing-' : '-') + selected,
+      title: (briefing ? 'Demo shift briefing · ' : 'Demo shift handover · ') + selected,
       version: 1,
       at,
       updated: at,
-      form: 'report',
+      form: briefing ? 'presentation' : 'report',
       sections: [
         { id: 'summary', kind: 'summary', heading: 'Packing line · ' + period, text: detail },
         { id: 'ranking', kind: 'chart', heading: 'Site losses', chartId: chart.id },
@@ -459,7 +461,7 @@ export async function demoAnswer(
       ...next,
       view: 'handover',
       artifact: html,
-      words:
+      words: briefing ? 'The shift briefing is in Artifacts. Each slide uses the same demo stop log.' :
         'I’ve saved the demo handover in Artifacts. Here it is, with the stop records and one check for the next shift. What would you like to ask this line?',
     };
   }

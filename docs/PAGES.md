@@ -550,3 +550,5 @@ Projects shows **Underperforming line? Start line recovery** before the project 
 Luna’s sign-in features her conversation globe. Her three-dot menu opens settings, record search or recent work. Chats, Projects and Artifacts stay in the drawer. The factory tools remain available through projects and record search.
 
 In Luna chat, an unqualified loss question asks what to measure. Findings precede format choices. An analysis pack keeps charts, the written brief, the animated walkthrough and the board presentation together.
+
+Luna multi-chart replies show the lowest and highest plotted categories for each view above the detailed chart. “Present this to the shift leaders” saves a separate HTML briefing from the same results.

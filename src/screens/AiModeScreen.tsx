@@ -1,3 +1,4 @@
+import { briefingRequest } from '../colleague/presentAsk';
 import { roomLessons } from '../colleague/roomTutorial';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
@@ -1544,17 +1545,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         return true;
       }
     }
-    if (dashboardRequest(text)) {
+    const briefing = briefingRequest(text);
+    if (briefing || dashboardRequest(text)) {
       let artifact: HtmlArtifact | undefined;
       let reply: string;
       try {
-        const saved = await dashboardFromChat(cid, sourceTurn ?? (workOpen && work?.kind === 'visuals' ? work.id : undefined));
+        const saved = await dashboardFromChat(cid, sourceTurn ?? (workOpen && work?.kind === 'visuals' ? work.id : undefined), briefing);
         if (saved) {
           artifact = saved.artifact;
-          reply = savedDashboardWords(saved);
+          reply = briefing ? `I saved “${artifact.title}” in Artifacts. It opens as a presentation.` : savedDashboardWords(saved);
         } else if (wbList.length && !sourceTurn) return false;
+        else if (briefing) reply = 'Which results would you like to present?';
         else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
-      } catch { reply = 'I couldn’t save the dashboard. Your original visuals are still in this conversation.'; }
+      } catch { reply = `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: reply, byCode: true, ...(artifact ? { artifactId: artifact.id, trackingOffer: !!artifact.recipe && !artifact.tracking } : {}) });
       if (hall) setHallGlass(reply);
       if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
@@ -2144,7 +2147,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const extraView = work?.kind === 'artifact'
     ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen} /> : <p>This file is no longer in Artifacts.</p>
     : work?.kind === 'visuals'
-      ? galleryTurn ? <VisualWorkspace key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
+      ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;
   const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} onClose={() => { visualDismissed.current = true; setWorkOpen(false); }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); }} onPresent={presentReport} />;
   const headCalm = envCalmEmpty && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
