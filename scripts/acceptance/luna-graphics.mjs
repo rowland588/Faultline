@@ -316,7 +316,7 @@ await page.evaluate(async () => {
   const {appendTurn} = await import('/src/colleague/conversation.ts');
   await db.patchStudy('graphics-chat', s => ({facts: {...s.facts, results: []}}));
   await appendTurn(db.patchStudy, 'graphics-chat', {id:'missing-evidence',kind:'reply',at:Date.now(),text:'The saved comparison.',used:[
-    {name:'make_chart',status:'done',refs:[{kind:'chart',id:'C-graphics@1',label:'Comparison',href:''}]}
+    {callId:'missing-source-chart',name:'make_chart',kind:'local',status:'done',at:Date.now(),title:'Chart',says:'Saved chart',refs:[{kind:'chart',id:'C-graphics@1',label:'Comparison',href:''}]}
   ]});
 });
 await askChat('Present this to the shift leaders');
