@@ -1,3 +1,4 @@
+import { roomLessons } from '../colleague/roomTutorial';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
@@ -1757,12 +1758,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (controller.signal.aborted) return;
         setRoomDemo(next);
         if (next) {
-          if (canSpeak()) {
+          const showingFilm = next.view === 'tutorial' && next.lesson === 0 && next.words === roomLessons[0].voice;
+          if (showingFilm) {
+            if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
+          } else if (canSpeak()) {
             if (voiceOn.current) vMove({ type: 'reply-words' });
             speak(next.words, finished => {
               if (!finished || controller.signal.aborted) return;
               if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },next.lesson===0?16000:5500);
+              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },5500);
             });
           } else if (voiceOn.current) reopen(true);
         } else if (voiceOn.current) {

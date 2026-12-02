@@ -9,25 +9,34 @@ import {
 } from './roomShowcase';
 import type { RoomDemo } from './roomDemo';
 
-export function DemoFilm({ paused }: { paused: boolean }) {
+export function DemoFilm({ paused, onEnded }: { paused: boolean; onEnded: () => void }) {
   const player = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (paused) player.current?.pause();
-    else void player.current?.play().catch(() => {});
+    const el = player.current;
+    if (!el) return;
+    if (paused) { el.pause(); return; }
+    let current = true;
+    void el.play().catch((error: DOMException) => {
+      if (!current || error.name !== 'NotAllowedError') return;
+      el.muted = true;
+      if (el.textTracks[0]) el.textTracks[0].mode = 'showing';
+      void el.play().catch(() => {});
+    });
+    return () => { current = false; };
   }, [paused]);
   return (
     <video
       ref={player}
       className="room-demo-film"
       controls
-      muted
+      onEnded={onEnded}
       playsInline
-      autoPlay={!paused}
       preload="auto"
       aria-label="OEE in motion, prepared training film"
     >
       <source src="/demo/oee-in-motion.mp4" type="video/mp4" />
       <source src="/demo/oee-in-motion.webm" type="video/webm" />
+      <track kind="captions" src="/demo/oee-in-motion.vtt" srcLang="en" label="English" />
       <a href="/demo/oee-in-motion.mp4">Open the OEE example film</a>
     </video>
   );

@@ -6,7 +6,7 @@ export const roomLessons = [
     match: /video|film|movie/i,
     example: 'Make me a short training video on OEE',
     voice:
-      'Hi everyone. Ask me for training media and I can turn an idea into a visual lesson. Here is a prepared sixteen-second example. Watch the packs and the three measures that determine OEE.',
+      'The missing 129 packs. Watch this prepared packing-line lesson and decide which loss you would investigate first.',
   },
   {
     id: 'sop',
