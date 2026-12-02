@@ -2242,8 +2242,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite">
           {turns.length === 0 && (
             <li className="ai-empty">
-              <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
-              <p className="ai-empty-g">Luna</p>
+              <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} named={lunaProductEmpty} nameClass="ai-empty-g" />
             </li>
           )}
           {turns.map(t => t.kind === 'reply'

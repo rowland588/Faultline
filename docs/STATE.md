@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## Her name in the globe · 2 December 2026
+## Her name reads · 2 December 2026
+
+The word in the globe was white on the bright face, so it vanished. It is dawn navy now, on the door, the voice stage, a TV, and the empty conversation. The line under that globe is the same word, not a second one.
 
 On the front door, the voice stage and a TV presentation, “Luna” sits inside the globe and shimmers. Chat marks stay unnamed. On a wide screen the stage globe is larger and spins faster, and it swells with her voice while she is speaking. The report on a TV keeps a globe of its own in the corner, driven by the same speaking events.
 

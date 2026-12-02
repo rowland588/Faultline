@@ -18724,14 +18724,14 @@ html[data-luna-product] .ai-empty-av.ai-orb.is-big.is-hero { width: min(260px, 5
 @keyframes lu-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 @keyframes lu-halo { 0%, 100% { transform: scale(1); opacity: .45; } 50% { transform: scale(1.08); opacity: .12; } }
 @keyframes lu-core { 0%, 100% { opacity: .4; } 50% { opacity: .85; } }
-@keyframes lu-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.luna-globe-name, .door-presence .door-name {
-  position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; margin: 0;
-  font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; font-size: 18cqi; line-height: 1; letter-spacing: -.04em;
+@keyframes lu-shimmer { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+.luna-globe-name, .door-presence .door-name,
+html[data-luna-product] .luna-globe .luna-globe-name {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; margin: 0;
+  font-family: "Geist Variable", system-ui, sans-serif; font-weight: 650; font-size: 18cqi; line-height: 1; letter-spacing: -.04em;
   pointer-events: none;
-  background: linear-gradient(100deg, var(--lu-zenith) 0%, #ffffff 40%, var(--lu-sea) 70%, #ffffff 100%);
-  background-size: 220% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  background: none; color: var(--lu-ink); -webkit-text-fill-color: var(--lu-ink);
+  text-shadow: 0 1px 0 color-mix(in srgb, #ffffff 75%, transparent);
 }
 .luna-globe:has(.luna-globe-name) .luna-globe-core { opacity: .22; }
 @media (prefers-reduced-motion: no-preference) {
