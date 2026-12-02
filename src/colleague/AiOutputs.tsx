@@ -381,7 +381,7 @@ export function ReportDocument({ report, results, charts, conversationId, by, on
             <DocumentWords report={report} section={s} />
             {s.unbacked?.length ? <p className="ai-check">Check this: {s.unbacked.join(', ')} — no result it rests on holds {s.unbacked.length === 1 ? 'it' : 'them'}.</p> : null}
             {s.kind === 'recommendation' && <p className="sub">{s.by === 'person' ? 'Your' : 'Luna’s'} view, not a finding.</p>}
-            {c && <ChartCard chart={c} version={c.versions.length} results={results} />}
+            {c && <ChartCard chart={c} version={c.versions.length} results={results} animated />}
             {!c && res && <ResultTable result={res} />}
           </section>
         );

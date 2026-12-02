@@ -163,7 +163,7 @@ export function LunaReportPresent() {
         {slides ? <div className="lr-slide" key={`${report.id}@${report.version}:${slide}`} data-slide={slide}>
           {slide === 0 ? <div className="lr-slide-cover"><p className="lr-present-k">{report.form === 'presentation' ? 'Presentation' : 'Report'}</p><h1>{report.title}</h1><p className="sub">{report.sections.length} sections · version {report.version}</p></div>
             : <ReportPresentBody report={report} results={outs.results} charts={outs.charts} sectionIndex={slide - 1} animated />}
-        </div> : <ReportPresentBody key={`${report.id}@${report.version}`} report={report} results={outs.results} charts={outs.charts} />}
+        </div> : <ReportPresentBody key={`${report.id}@${report.version}`} report={report} results={outs.results} charts={outs.charts} animated />}
       </div>
       {slides && <nav className="lr-slide-controls" aria-label="Presentation slides">
         <button type="button" className="btn" disabled={slide === 0} onClick={() => changeSlide(-1)}>Previous</button>
