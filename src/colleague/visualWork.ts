@@ -7,7 +7,7 @@ import { factsOfConversation, turnsOfConversation, type ColleagueTurn } from './
 import { replyChartItems } from './autoChart';
 import { activeClientNow } from '../lib/activeClient';
 import { dashboardRecipe } from './dashboardTracking';
-import { metricsFromResults, saveHtmlArtifact } from './htmlArtifacts';
+import { getStandingArtifact, metricsFromResults, saveHtmlArtifact } from './htmlArtifacts';
 
 export type WorkRef = CapRef | { kind: 'visuals' | 'artifact'; id: string; label: string; href: '' };
 export interface VisualOutputs { results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; reports: readonly ConvReport[]; by?: string }
@@ -55,39 +55,50 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   const requests = requestByReply(turns);
   const outputs = outputsOfConversation(study);
   const outs = { results: new Map(outputs.results.map(r => [r.id, r])), charts: new Map(outputs.charts.map(c => [c.id, c])), reports: outputs.reports };
-  for (const turn of [...turns].reverse()) {
-    if (turn.kind !== 'reply' || (turn.answering && turn.id !== sourceTurn) || (sourceTurn && turn.id !== sourceTurn)) continue;
-    const visual = visualsOf(turn, requests.get(turn.id) ?? '', outs);
-    if (!visual.charts.length && !visual.reports.length) continue;
-    const charts = new Map(outs.charts);
-    const sections: ReportSection[] = [];
-    for (const report of visual.reports) sections.push(...report.sections);
-    const included = new Set(sections.map(s => s.chartId));
-    for (const { chart, spec, version, label } of visual.charts) {
-      if (included.has(chart.id) && version === chart.versions.length) continue;
-      const chartId = 'view-' + sections.length;
-      charts.set(chartId, { ...chart, id: chartId, versions: [spec] });
-      sections.push({ id: chartId, kind: 'chart', chartId, heading: label, evidence: [spec.resultId] });
-    }
-    const now = Date.now();
-    const first = visual.charts[0];
-    const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
-    const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
-    const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
-    const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };
-    const { reportHtml } = await import('../lib/data/reportHtml');
-    const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
-    const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
-    const used = recipe ? recipe.queries.map(q => outs.results.get(q.id)).filter((r): r is NonNullable<typeof r> => !!r) : [];
-    const artifact = await saveHtmlArtifact(study.id, report, html, recipe, metricsFromResults(used));
-    const names = sections.filter(s => ['chart','process','table'].includes(s.kind)).map(s => s.heading);
-    const reportChart = charts.get(sections.find(s => s.chartId)?.chartId ?? '');
-    const firstSpec = first?.spec ?? (reportChart && chartNow(reportChart));
-    const series = firstSpec && seriesOf(firstSpec, outs.results);
-    const finding = series && !('why' in series) ? series.finding : undefined;
-    return { artifact, names, finding };
+  let turn = [...turns].reverse().find(t => t.kind === 'reply' && (!sourceTurn || t.id === sourceTurn));
+  if (!turn || (turn.answering && turn.id !== sourceTurn)) return null;
+  // A saved-file receipt refers to the reply used to build that file, even if the
+  // person chose an older reply. Do not borrow figures from another analysis.
+  if (!sourceTurn && turn.artifactId) {
+    const artifact = await getStandingArtifact(turn.artifactId);
+    const origin = artifact?.conversationId === study.id && /^(?:dashboard|briefing)-(.+)$/.exec(artifact.reportId);
+    if (origin) turn = turns.find(t => t.kind === 'reply' && t.id === origin[1]);
   }
-  return null;
+  if (!turn) return null;
+  const visual = visualsOf(turn, requests.get(turn.id) ?? '', outs);
+  // A spoken answer may contain a grouped result without a chart. The export
+  // request is enough to plot those saved figures without querying again.
+  if (!visual.charts.length && !visual.reports.length) {
+    visual.charts = replyChartItems('Show charts', turn.used ?? [], outs.results, outs.charts);
+    if (!visual.charts.length) return null;
+  }
+  const charts = new Map(outs.charts);
+  const sections: ReportSection[] = [];
+  for (const report of visual.reports) sections.push(...report.sections);
+  const included = new Set(sections.map(s => s.chartId));
+  for (const { chart, spec, version, label } of visual.charts) {
+    if (included.has(chart.id) && version === chart.versions.length) continue;
+    const chartId = 'view-' + sections.length;
+    charts.set(chartId, { ...chart, id: chartId, versions: [spec] });
+    sections.push({ id: chartId, kind: 'chart', chartId, heading: label, evidence: [spec.resultId] });
+  }
+  const now = Date.now();
+  const first = visual.charts[0];
+  const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
+  const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
+  const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
+  const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };
+  const { reportHtml } = await import('../lib/data/reportHtml');
+  const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
+  const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
+  const used = recipe ? recipe.queries.map(q => outs.results.get(q.id)).filter((r): r is NonNullable<typeof r> => !!r) : [];
+  const artifact = await saveHtmlArtifact(study.id, report, html, recipe, metricsFromResults(used));
+  const names = sections.filter(s => ['chart','process','table'].includes(s.kind)).map(s => s.heading);
+  const reportChart = charts.get(sections.find(s => s.chartId)?.chartId ?? '');
+  const firstSpec = first?.spec ?? (reportChart && chartNow(reportChart));
+  const series = firstSpec && seriesOf(firstSpec, outs.results);
+  const finding = series && !('why' in series) ? series.finding : undefined;
+  return { artifact, names, finding };
 }
 
 export async function dashboardFromChat(cid: string, sourceTurn?: string, briefing = false) {

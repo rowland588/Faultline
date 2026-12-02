@@ -17841,19 +17841,18 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
   .ai-chart-phone-finding { margin: 4px 0; color: var(--ink-2); font-weight: 650; line-height: 1.4; }
   .ai-chart-phone-item strong { overflow-wrap: anywhere; }
   .ai-chart-phone-row { display: flex; align-items: center; gap: 8px; }
-  .ai-chart-phone-track { flex: 1; width: 100%; height: 16px; border: 0; border-radius: var(--radius-sm); overflow: hidden; appearance: none; background: var(--canvas); }
-  .ai-chart-phone-track::-webkit-progress-bar { background: var(--canvas); }
-  .ai-chart-phone-track::-webkit-progress-value { background: var(--brand); animation: chart-phone-grow .75s ease-out both; transform-origin: left; }
-  .ai-chart-phone-track.is-compare::-webkit-progress-value { background: var(--muted); }
-  .ai-chart-phone-track::-moz-progress-bar { background: var(--brand); }
-  .ai-chart-phone-track.is-compare::-moz-progress-bar { background: var(--muted); }
+  .ai-chart-phone-track { flex: 1; min-width: 0; height: 16px; background: var(--canvas); color: var(--brand); fill: currentColor; }
+  .ai-chart-phone-track line { stroke: var(--ink-2); }
+  .ai-chart-phone-track.is-compare { color: var(--muted); }
+  .ai-chart-phone-track rect { transform-box: fill-box; transform-origin: left; animation: chart-phone-grow .75s ease-out both; }
+  .ai-chart-phone-track rect.negative { transform-origin: right; }
   .ai-chart-phone-value { min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
   .ai-chart-phone-values { display: grid; gap: 3px; max-height: min(62vh, 620px); overflow: auto; padding: 4px; font-variant-numeric: tabular-nums; }
   .ai-chart-phone-values-h { margin: 4px 0; color: var(--ink-2); font-weight: 700; }
   .lr-present-cast, .lr-present-acts [data-conversation-present] { display: none; }
 }
 @keyframes chart-phone-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@media (prefers-reduced-motion: reduce) { .ai-chart-phone-track::-webkit-progress-value { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ai-chart-phone-track rect { animation: none; } }
 .ai-chart-values { margin-top: 10px; }
 .ai-chart-values summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--brand); font-weight: 650; }
 .ai-chart-table-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
