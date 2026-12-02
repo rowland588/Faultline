@@ -1,5 +1,7 @@
 # Luna — current state, 1 December 2026
 
+**Provider and library handover** · [Grok handover](LUNA-GROK-HANDOVER.md) maps provider responsibilities, reusable operational worksheets and the visual assignment. Check the branch and deployment before assuming these changes are live.
+
 **Audience showcase** · “Luna, show them” plays a prepared OEE film, extracts a draft SOP from the included sample document, and builds an interactive HTML KPI tracker. The initial sequence hands over to audience questions. Additional examples remain selectable. No client connection or paid video generation is used for the film.
 
 Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.

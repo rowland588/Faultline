@@ -11,6 +11,8 @@ voice), `docs/LUNA-AGENT.md` (the ladder and the build G1–G7) and `docs/LUNA-A
 
 **25 November, Faultline projects.** The current work covers manual tools, the phases that own their saved runs, linked actions and the customer paper. A standalone tool stays independent. In a project, use the saved method, phase, line and run to place the result and return the user to their work. Read the latest entry in `docs/STATE.md` for the audited paths.
 
+**Grok provider and visual handover:** [Luna’s API contract, work library and commissioning checks](docs/LUNA-GROK-HANDOVER.md).
+
 ## The ten things people get wrong
 
 1. **Done means live.** `main` is what Vercel builds. A push to a branch changes nothing Rowland can see. Done = gate
@@ -25,7 +27,7 @@ voice), `docs/LUNA-AGENT.md` (the ladder and the build G1–G7) and `docs/LUNA-A
    build with its report, prove with an acceptance script, update the catalogue truthfully
    (`node scripts/catalogue.mjs summary --write`, `check`).
 5. **No AI in a figure; two modes over one app.** Every number on a screen or paper comes from a formula in `src/`. The AI
-   is Claude only, through the `assist` gateway. Since 8 November it may operate the app in **AI Mode** — only through
+   uses the `assist` gateway. Claude is the default. The Grok adapter must pass the funded commissioning checks before cutover. Since 8 November it may operate the app in **AI Mode** — only through
    the approved capabilities in `src/capabilities/`, as the signed-in person, every write confirmed, never deleting,
    never marking evidence verified — while **Manual Mode** stays complete without it (`docs/AI-MODE.md`).
 6. **Everything derives a cost** from the one cost model (`knowledge/MONEY.md`); a missing input is named, never

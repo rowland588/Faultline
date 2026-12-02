@@ -336,6 +336,11 @@ try {
   assert.ok(calls.length > beforeSop);
   assert.equal(await page.getByText('Morning, Rowland. What are we on?').count(), 0);
   console.log('PASS missing upload asks once; training for a topic not in the library still runs, not swallowed as hello.');
+  const beforeWorksheet = calls.length;
+  await ask('Make me a blank shift handover worksheet and then save it as HTML');
+  await receipt('Shift handover worksheet').waitFor();
+  assert.equal(calls.length, beforeWorksheet);
+  console.log('PASS a blank shift handover worksheet is saved as HTML without an API request.');
   assert.deepEqual(t.errors, []);
 } catch (e) {
   console.error((await page.locator('body').innerText().catch(() => '')).slice(-1700));
