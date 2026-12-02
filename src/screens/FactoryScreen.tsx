@@ -365,6 +365,8 @@ export function FactoryScreen() {
       <Fold id="setup-connections" title="Data connections" says="The business’s own systems Luna reads — production data, by connection or file">{/* open on arrival at a desk since 20 November: Luna is a connected system (Rowland) */}<DataConnectionsDoor /></Fold>
       <Fold id="setup-standing-jobs" title="Standing briefings" says="Briefings Luna runs on a schedule — every Monday, what moved" start={false}><StandingJobsPanel /></Fold>
 
+      {profile?.is_super && <details className="fac-demo"><summary>Demo data</summary><DemoLineSetup /></details>}
+
       {merging && (
         <div className="fac-merge" role="group" aria-label="Merge a line">
           <h2>Merge {merging.from.name} into another line</h2>
@@ -448,5 +450,31 @@ function DataConnectionsDoor() {
     <a className="fac-door dc-door" href="#/factory/data" data-dc-door>
       <b>Data connections</b> <span className="sub">{said}</span> <span aria-hidden>›</span>
     </a>
+  );
+}
+
+function DemoLineSetup() {
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const go = async () => {
+    if (note) return;
+    setError(''); setNote('starting…');
+    try {
+      const { rebuildDemo } = await import('../lib/demo');
+      const id = await rebuildDemo(setNote);
+      // lands on the board, where ▶ Watch the demo (the film) sits
+      nav(`/w/${id}/analyse`);
+    } catch (e) {
+      setNote(null);
+      setError(e instanceof Error ? e.message : 'Demo seeding failed — try again.');
+    }
+  };
+  return (
+    <>
+      <button type="button" className="btn btn-sm" disabled={!!note} onClick={() => void go()}>
+        {note ? `Building the demo… ${note}` : 'Rebuild the demo line'}
+      </button>
+      {error && <p className="sub" style={{ color: 'var(--st-r)', margin: '4px 0 8px' }}>{error}</p>}
+    </>
   );
 }

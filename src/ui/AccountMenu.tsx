@@ -17,7 +17,6 @@ import { InstallPanel } from './InstallPanel';
 import { UpdateRow } from './BuildStamp';
 import { SyncDetail, syncNeedsYou } from '../cloud/CloudPanel';
 import { useSyncStatus } from '../cloud/session';
-import { useProjects } from '../lib/useProjects';
 import { readBrand } from '../lib/brand';
 import { BrandSheet } from './BrandSheet';
 import { readPreferences } from '../lib/preferences';
@@ -48,7 +47,6 @@ export function AccountMenu() {
   const { session } = useSession();
   const { profile, failed, retry, loading } = useProfile();
   const sync = useSyncStatus();
-  const { archived } = useProjects();
   const [open, setOpen] = useState(false);
   const [team, setTeam] = useState(false);
   const [brand, setBrand] = useState(false);
@@ -91,19 +89,16 @@ export function AccountMenu() {
         {failed && !profile && (
           <SheetRow label={loading ? 'Checking your admin access…' : 'Couldn’t check your admin access — tap to retry'} onClick={retry} />
         )}
-        {profile?.is_super && <SheetRow label="Team & invites" onClick={() => { setOpen(false); setTeam(true); }} />}
         <Fold id="acct-yours" title="Preferences" start={false}>
           <SheetRow label="Luna" value={aiOn ? 'On' : 'Off'} onClick={() => setAiMode(!aiOn)} />
           <SheetRow label="Your brand" value={brandRead ? `${brandRead.name}${brandRead.business ? ` · ${brandRead.business}` : ''}` : 'Not set'}
             onClick={() => { setOpen(false); setBrand(true); }} />
-          <SheetRow label="My templates" onClick={() => { setOpen(false); nav('/templates'); }} />
           <SheetRow label="How I work" value={prefsSet ? 'Set' : 'Not set'} onClick={() => { setOpen(false); setPrefs(true); }} />
         </Fold>
-        {(archived.length > 0 || profile?.is_super) && (
+        {profile?.is_super && (
           <Fold id="acct-management" title="Administration" start={false}>
-            {profile?.is_super && open && <AiBudgetRow onOpen={() => { setOpen(false); nav('/ai/usage'); }} />}
-            <ArchiveRow onGo={() => setOpen(false)} />
-            {profile?.is_super && <DemoRow />}
+            <SheetRow label="Team & invites" onClick={() => { setOpen(false); setTeam(true); }} />
+            {open && <AiBudgetRow onOpen={() => { setOpen(false); nav('/ai/usage'); }} />}
           </Fold>
         )}
         <details className="acct-backup">
@@ -116,45 +111,6 @@ export function AccountMenu() {
       {profile?.is_super && <AdminPanel open={team} onClose={() => setTeam(false)} />}
       {brand && <BrandSheet open={brand} onClose={() => setBrand(false)} />}
       {prefs && <PreferencesSheet open={prefs} onClose={() => setPrefs(false)} />}
-    </>
-  );
-}
-
-/** The archive, named with how much is in it — and not there at all when it
- *  is empty. The Projects page is where it opens. */
-function ArchiveRow({ onGo }: { onGo: () => void }) {
-  const { archived } = useProjects();
-  if (!archived.length) return null;
-  return (
-    <SheetRow label="Archive"
-      value={`${archived.length} project${archived.length === 1 ? '' : 's'}`}
-      onClick={() => { onGo(); nav('/projects?view=archive'); }} />
-  );
-}
-
-/** The showcase builder — a superadmin tool, so it is in the menu, not on
- *  Home. It says how far it has got, and says so when it fails. */
-function DemoRow() {
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const go = async () => {
-    if (note) return;
-    setError(''); setNote('starting…');
-    try {
-      const { rebuildDemo } = await import('../lib/demo');
-      const id = await rebuildDemo(setNote);
-      // lands on the board, where ▶ Watch the demo (the film) sits
-      nav(`/w/${id}/analyse`);
-    } catch (e) {
-      setNote(null);
-      setError(e instanceof Error ? e.message : 'Demo seeding failed — try again.');
-    }
-  };
-  return (
-    <>
-      <SheetRow label={note ? `Building the demo… ${note}` : 'Rebuild the demo line'}
-        onClick={() => void go()} />
-      {error && <p className="sub" style={{ color: 'var(--st-r)', margin: '4px 0 8px' }}>{error}</p>}
     </>
   );
 }
