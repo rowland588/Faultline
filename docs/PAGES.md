@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
+
 Reopening a Luna chat with named guests shows a short attendance question. In Conversation mode Luna can speak it when you start talking. Say “yes”, “just Rebecca”, “just me”, or describe who changed. “How do you remember who was here?” in the demo shows a fictional meeting.
 
 During audience questions, “How do you learn?” shows a changeover feedback example and what carries to the next site. In private conversations, “that approach worked” reinforces a single recently consulted method. A later “that approach didn’t work” after using it withdraws the hint.

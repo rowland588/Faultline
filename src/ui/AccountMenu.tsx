@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react';
 import { ACCOUNT_EVENT } from './everythingPlaces';
 import { nav } from '../state/useRoute';
 import { Sheet, SheetRow } from './Sheet';
-import { cloudConfigured } from '../cloud/client';
+import { accountName } from '../lib/greetName';
+import { supabase, cloudConfigured } from '../cloud/client';
 import { useSession, signOut } from '../cloud/session';
 import { useProfile } from '../cloud/admin';
 import { AdminPanel } from '../cloud/AdminPanel';
@@ -51,6 +52,21 @@ export function AccountMenu() {
   const [team, setTeam] = useState(false);
   const [brand, setBrand] = useState(false);
   const [prefs, setPrefs] = useState(false);
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState('');
+  const name = accountName(session?.user.user_metadata?.preferred_name);
+  const saveName = async () => {
+    if (!supabase || draftName === null || savingName) return;
+    setSavingName(true); setNameError('');
+    try {
+      const { error } = await supabase.auth.updateUser({ data: { preferred_name: accountName(draftName) } });
+      if (error) throw error;
+      setDraftName(null);
+    } catch {
+      setNameError('Your name could not be saved. Please try again.');
+    } finally { setSavingName(false); }
+  };
   const aiOn = useAiMode();
 
   /* opened from Everything too — "update the app", "sign out", "logo" are found by typing and land here (ui/everythingPlaces) */
@@ -75,21 +91,28 @@ export function AccountMenu() {
   const moving = syncNeedsYou(sync);
   return (
     <>
-      <button className="acct-btn" onClick={() => setOpen(true)} title={email} data-backup-dot={moving ? '' : undefined}
+      <button className="acct-btn" onClick={() => setOpen(true)} title={name || email} data-backup-dot={moving ? '' : undefined}
         aria-label={`Account — ${email}${moving ? ' — backup has something to say' : ''}`}>
-        {email.slice(0, 1).toUpperCase()}
+        {(name || email).slice(0, 1).toUpperCase()}
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Account">
         <div className="acct">
         {/* CALM (24 November — Rowland: busy, unprofessional): who you are, Luna and Team in sight, the rest in folds — every row kept. */}
-        <div className="acct-who"><span className="acct-av" aria-hidden>{email.slice(0, 1).toUpperCase()}</span><span className="acct-email">{email}</span></div>
+        <div className="acct-who"><span className="acct-av" aria-hidden>{(name || email).slice(0, 1).toUpperCase()}</span><span className="acct-email">{name || email}{name && <small>{email}</small>}</span></div>
         <UpdateRow />
         <InstallPanel />
         {failed && !profile && (
           <SheetRow label={loading ? 'Checking your admin access…' : 'Couldn’t check your admin access — tap to retry'} onClick={retry} />
         )}
         <Fold id="acct-yours" title="Preferences" start={false}>
+          {draftName === null ? <SheetRow label="Your name" value={name || 'Add name'} onClick={() => { setNameError(''); setDraftName(name); }} /> :
+            <form className="acct-name-form" onSubmit={event => { event.preventDefault(); void saveName(); }}>
+              <label>Your name<input autoFocus autoComplete="nickname" maxLength={80} value={draftName} onChange={event => setDraftName(event.target.value)} /></label>
+              <button className="btn" type="submit" disabled={savingName}>{savingName ? 'Saving…' : 'Save'}</button>
+              <button className="linkish" type="button" disabled={savingName} onClick={() => setDraftName(null)}>Cancel</button>
+              {nameError && <span role="alert">{nameError}</span>}
+            </form>}
           <SheetRow label="Luna" value={aiOn ? 'On' : 'Off'} onClick={() => setAiMode(!aiOn)} />
           <SheetRow label="Your brand" value={brandRead ? `${brandRead.name}${brandRead.business ? ` · ${brandRead.business}` : ''}` : 'Not set'}
             onClick={() => { setOpen(false); setBrand(true); }} />

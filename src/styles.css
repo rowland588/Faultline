@@ -19500,10 +19500,13 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .acct [data-acct-update] .sheet-row {
   min-height: 48px;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--ink, #172d46);
   color: white;
 }
 .acct [data-acct-update] .sheet-row-value { color: inherit; opacity: .85; }
 .acct-backup > summary { cursor: pointer; padding: 14px 8px; font-weight: 600; }
-.acct-backup > summary span { margin-inline-start: .75em; color: var(--st-a); font-size: .85em; }
+.acct-backup > summary span { margin-inline-start: .75em; color: var(--st-a); font-size: var(--t-small); }
+
+.acct-email small, .acct-name-form label { display: block; }
+.acct-name-form input { display: block; width: 100%; margin-block: var(--space-2); }

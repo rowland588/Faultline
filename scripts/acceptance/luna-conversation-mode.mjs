@@ -226,6 +226,7 @@ await page.waitForFunction(()=>window.__ear?.running);
 await say('Luna, introduce yourself to the team');
 await demo.waitFor();
 await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await demo.locator('video').evaluate(async v => { if (!Number.isFinite(v.duration)) await new Promise(resolve => v.addEventListener('loadedmetadata',resolve,{once:true})); v.currentTime = v.duration - 1; });
 await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:90000});
 plan=[body=>{
   ok(!body.conversationId && body.turns.length===1,'customer meeting starts with isolated room context');

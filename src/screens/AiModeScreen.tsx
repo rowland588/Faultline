@@ -80,7 +80,7 @@ import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
 import { helloSaid } from '../colleague/hello';
-import { greetName } from '../lib/greetName';
+import { accountName, greetName } from '../lib/greetName';
 import { usedOf } from '../colleague/turnRules';
 import { evidenceFor, nextStep, routeOfTask, type TaskStep } from '../capabilities/task';
 import { WORK_PANE, paneSrc } from '../lib/pane';
@@ -394,7 +394,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const barSlot = useLunaBarSlot(!dock && shown);
   const { session } = useSession();
   const email = session?.user.email ?? undefined;
-  const me = displayName(email) || undefined;
+  const chosenName = accountName(session?.user.user_metadata?.preferred_name);
+  const me = chosenName || displayName(email) || undefined;
   const lines = useFactoryLines();
   const [places,setPlaces]=useState<LocationWorkspace[]>([]);
   useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void listWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
@@ -1116,7 +1117,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
       const fastStart = !site && !images.length && !!fastChatKind(latestWords);
-      const focusExtra = { ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
+      const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
       const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
@@ -1409,7 +1410,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     const room = checkIn ? [] : conversationFacts.room;
     if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
-    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
+    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room }) : null;
     const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
     if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
     const immediate = attendance?.words ?? hello;
