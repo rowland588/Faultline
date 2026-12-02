@@ -216,4 +216,19 @@ await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
 await demo.getByRole('button',{name:'Finish demo'}).click();
 await demo.waitFor({state:'hidden'});
 
+await t.go('#/ai/conversation');
+await page.reload();
+await lc().locator('[data-voice-main]').click();
+await page.waitForFunction(()=>window.__ear?.running);
+await say('Luna, introduce yourself to the team');
+await demo.waitFor();
+await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me first?'}).waitFor();
+plan=[body=>{
+  ok(!body.conversationId && body.turns.length===1,'customer meeting starts with isolated room context');
+  return {ok:true,reply:'Which changeover takes longest?'};
+}];
+await speakInDemo('How would you help us reduce changeover cost?', /Which changeover takes longest/);
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
 await t.finish('Conversation mode proved: full screen, voice turn, glass reply, write card, obvious entry, Artifacts over the hall.');

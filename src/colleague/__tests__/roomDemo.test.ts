@@ -37,6 +37,18 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('lowest theoretical rate');
     expect(state?.words).toContain('good output from the whole line');
   });
+  it('lets a customer lead the meeting and carries their follow-up without starting the film', async () => {
+    const invitation = 'Luna, introduce yourself to the team';
+    expect(demoStart(invitation)).toBe(true);
+    const meeting = startDemo(invitation);
+    expect(meeting.playing).toBe(false);
+    expect(meeting.words).toContain('sample packing log');
+    vi.mocked(invokeColleague).mockResolvedValue({ ok: true, reply: 'Which changeover takes longest?' });
+    const reply = await demoAnswer(meeting, 'How would you help us reduce changeover cost?');
+    expect(reply?.words).toContain('Which changeover');
+    await demoAnswer(reply!, 'Usually the label change. Where would we start?');
+    expect(vi.mocked(invokeColleague).mock.lastCall?.[0].turns.some(t => t.text.includes('reduce changeover cost'))).toBe(true);
+  });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [
       ['query_data', 'stops:customer'],

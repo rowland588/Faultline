@@ -50,9 +50,12 @@ export const stamp = (r: Observation) =>
   }).format(r.startedAt);
 export const entries = (category: string) =>
   demoStops.filter((r) => r.category === category).sort((a, b) => b.durationMs - a.durationMs);
+const introduceToRoom = /^(?:hey[, ]+)?(?:luna[, ]+)?(?:please )?(?:introduce yourself to|meet|say hello to) (?:our |my |the |this )?(?:team|guests|customers?|people in the room|room|everyone)[.!?]*$/i;
+
 export function demoStart(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
   return (
+    introduceToRoom.test(s) ||
     /\bshow (?:them|the team|the room|the audience)$/i.test(s) ||
     /\bshow (?:us|everyone|the team) what you can do\b/i.test(s) ||
     /\b(?:start|run|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
@@ -71,6 +74,7 @@ export function demoVoiceChoice(words: string) {
 }
 export type RoomDemo = {
   view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  conversation?: { question: string; answer: string }[];
   analysis?: { question: string; rows: { label: string; value: string }[] };
   readings?: TrackerReadings;
   editedMetric?: Kpi;
@@ -87,16 +91,21 @@ const introduction =
   'Hi everyone. This is a demo packing line. Here is where it lost time. ' +
   ranked.rows.map((r) => r.category + ' accounted for ' + r.mins + ' minutes').join('. ') +
   '. Which loss shall we look at?';
-export const startDemo = (): RoomDemo => ({
-  view: 'tutorial',
-  kpi: 'Downtime',
-  extraReading: false,
-  lesson: 0,
-  playing: true,
-  selected: ranked.rows[0].category,
-  words: roomLessons[0].voice,
-  session: uid(),
-});
+export const startDemo = (invitation = ''): RoomDemo => {
+  const meeting = introduceToRoom.test(invitation.trim());
+  return {
+    view: meeting ? 'overview' : 'tutorial',
+    kpi: 'Downtime',
+    extraReading: false,
+    lesson: 0,
+    playing: !meeting,
+    selected: ranked.rows[0].category,
+    words: meeting
+      ? 'Hello everyone, I’m Luna. I help manufacturing teams work out what’s holding a line back and test what might improve it. I’ve brought a sample packing log we can explore together. What would you like to ask me first?'
+      : roomLessons[0].voice,
+    session: uid(),
+  };
+};
 const log: Dataset = {
   id: 'stops:room-demo',
   name: 'Demo packing stop log',
@@ -131,16 +140,32 @@ async function audienceQuestion(state: RoomDemo, question: string, signal?: Abor
         task: 'colleague',
         spoken: true,
         today: 'Audience demonstration using fictional records only.',
-        turns: [{ role: 'person', text: question, at }],
+        turns: [
+          ...(state.conversation ?? []).flatMap(turn => [
+            { role: 'person' as const, text: turn.question, at },
+            { role: 'colleague' as const, text: turn.answer, at },
+          ]),
+          { role: 'person', text: question, at },
+        ],
         focus:
-          'Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
+          'You are meeting prospective customers. Speak briefly and warmly as Luna. Follow their question, use names only when offered, and ask one useful follow-up when appropriate. For general manufacturing or product questions answer conversationally. Demonstrable examples include ' +
+          roomLessons.map(lesson => lesson.title).join(', ') +
+          '. The film is prepared. Avoid claims about prices, guarantees, permissions, completed actions or customer-specific findings. Only fictional evidence is available. For any quantitative demo finding issue a query; if unsupported explain the limitation. Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
           state.selected +
           '. Return one measure (sum, avg, min, max of minutes, or count), optional groupBy, filters and order. Do not access other sources. If unsupported, request no tool.',
       },
       undefined,
       signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     );
-    if (!answer.ok || answer.calls?.length !== 1) return fallback;
+    if (!answer.ok) return fallback;
+    if (!answer.calls?.length) {
+      const reply = answer.reply.trim();
+      if (!reply || /\b(?:how (?:many|much time|long)|minutes?|percentage|average|total|recorded stops?)\b/i.test(question)) return fallback;
+      return { ...state, playing: false, words: reply, conversation: [
+        ...(state.conversation ?? []), { question, answer: reply },
+      ].slice(-4) };
+    }
+    if (answer.calls.length !== 1) return fallback;
     const call = answer.calls[0];
     if (!call.input || typeof call.input !== 'object') return fallback;
     const q = call.input as Record<string, unknown>;
@@ -220,11 +245,11 @@ export async function demoAnswer(
       playing: false,
       words: 'Here are the weekly readings for that measure.',
     };
-  if (lessonAt(state.lesson).id === 'tracker' && /save|keep.*tracker/.test(s)) {
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
     await saveShowcaseTracker(state);
     return { ...state, playing: false, words: 'I saved the working demo tracker in Artifacts.' };
   }
-  if (lessonAt(state.lesson).id === 'sop' && /save|keep.*sop/.test(s)) {
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'sop' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
     const doc = await makeShowcaseSop(state.session);
     await saveRoomArtifact(doc.report, doc.html);
     return {
@@ -316,6 +341,10 @@ export async function demoAnswer(
     lead.asset.toLowerCase() +
     '.';
   const next = { ...state, selected };
+  // A question about Luna is a conversation, even when it mentions cost, a report or a cause.
+  if (/^(?:luna[, ]+)?(?:who are you|what (?:are you|can you|do you|would you)|how (?:would|could|can|do) you|why (?:should|would) we|can you|could you|what would that|do you|does luna|how much (?:are you|would that|does (?:luna|it)))\b/.test(s)
+    && !/\b(?:per hour|minutes|percent|how many|how long|(?:make|save|create) (?:me |us )?(?:an? |the |this )?(?:handover|report))\b/.test(s))
+    return audienceQuestion(next, words, signal);
   if (/£|\b(?:cost|money|pounds|rate|per hour)\b/.test(s)) {
     const rate = s.match(/(?:£\s*|\b)(\d+(?:\.\d{1,2})?)\s*(?:pounds?\s*)?(?:per|an?|\/)\s*hour\b/);
     return {
