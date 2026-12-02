@@ -1,3 +1,4 @@
+import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
 import { lessonAt, roomLessons } from './roomTutorial';
 import type { Observation } from '../types';
 import { paretoFromLog } from '../lib/paretoFromLog';
@@ -71,6 +72,10 @@ export function demoVoiceChoice(words: string) {
 export type RoomDemo = {
   view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
   analysis?: { question: string; rows: { label: string; value: string }[] };
+  readings?: TrackerReadings;
+  editedMetric?: Kpi;
+  kpi: Kpi;
+  extraReading: boolean;
   lesson: number;
   playing: boolean;
   selected: string;
@@ -84,6 +89,8 @@ const introduction =
   '. Which loss shall we look at?';
 export const startDemo = (): RoomDemo => ({
   view: 'tutorial',
+  kpi: 'Downtime',
+  extraReading: false,
   lesson: 0,
   playing: true,
   selected: ranked.rows[0].category,
@@ -191,6 +198,41 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (
+    s === 'add a demo reading' ||
+    (lessonAt(state.lesson).id === 'tracker' && /(?:add|update|refresh).*(?:week|reading|data)/.test(s))
+  )
+    return {
+      ...state,
+      extraReading: true,
+      readings: undefined,
+      editedMetric: undefined,
+      words:
+        'The new week is on the chart. You can change the measure, add another reading below, or save the tracker.',
+    };
+  if (lessonAt(state.lesson).id === 'tracker' && /good output|yield|downtime/.test(s))
+    return {
+      ...state,
+      kpi: /downtime/.test(s) ? 'Downtime' : 'Good output',
+      readings: undefined,
+      editedMetric: undefined,
+      extraReading: false,
+      playing: false,
+      words: 'Here are the weekly readings for that measure.',
+    };
+  if (lessonAt(state.lesson).id === 'tracker' && /save|keep.*tracker/.test(s)) {
+    await saveShowcaseTracker(state);
+    return { ...state, playing: false, words: 'I saved the working demo tracker in Artifacts.' };
+  }
+  if (lessonAt(state.lesson).id === 'sop' && /save|keep.*sop/.test(s)) {
+    const doc = await makeShowcaseSop(state.session);
+    await saveRoomArtifact(doc.report, doc.html);
+    return {
+      ...state,
+      playing: false,
+      words: 'I saved the draft SOP to Artifacts with its source references.',
+    };
+  }
   const chapter = (index: number, playing: boolean): RoomDemo => ({
     ...state,
     view: 'tutorial',
@@ -204,12 +246,22 @@ export async function demoAnswer(
     )
   ) {
     const index = state.lesson + 1;
-    if (index >= roomLessons.length)
+    if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && !state.extraReading)
+      return {
+        ...state,
+        extraReading: true,
+        readings: undefined,
+        editedMetric: undefined,
+        words:
+          'Here is the new week. The headline and chart changed together. This HTML file also works on its own.',
+      };
+    if (index >= roomLessons.length || (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker'))
       return {
         ...state,
         view: 'overview',
         playing: false,
-        words: 'That was the tour. Your turn. What would you like to ask this packing line?',
+        words:
+          'You’ve seen a film, a document become an SOP, and a working HTML tracker. What shall I show you next? You can also ask about the demo line.',
       };
     return chapter(index, true);
   }
@@ -223,7 +275,12 @@ export async function demoAnswer(
     /^(?:(?:luna[, ]+)?(?:skip to|jump to|teach me about|tell me about|how (?:can|do) (?:you|i)|show (?:me|us)(?: how (?:you|to))?)) (.+)$/,
   );
   const requested = roomLessons.findIndex(
-    (l) => l.example.toLowerCase() === s || (!!topic && (topic[1] === l.id || l.match.test(topic[1]))),
+    (l) =>
+      l.example.toLowerCase() === s ||
+      (['video', 'sop', 'tracker'].includes(l.id) &&
+        /make|build|turn|create|show|play/.test(s) &&
+        l.match.test(s)) ||
+      (!!topic && (topic[1] === l.id || l.match.test(topic[1]))),
   );
   if (requested >= 0 && !['losses', 'evidence', 'handover'].includes(lessonAt(requested).id))
     return chapter(requested, false);

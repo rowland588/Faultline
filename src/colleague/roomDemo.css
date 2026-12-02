@@ -191,3 +191,36 @@ dialog.room-demo[open] footer input {
   font-size: clamp(1rem, 2vw, 1.4rem);
   color: #c0f7f2;
 }
+.room-demo-film {
+  width: 100%;
+  max-height: 42dvh;
+  background: #11283c;
+  border-radius: 12px;
+}
+.room-demo-transform {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+}
+.room-demo-transform article {
+  background: #f2fbfa;
+  color: #102f42;
+  border-radius: 12px;
+  padding: 1em;
+}
+.room-demo-transform a {
+  display: block;
+  color: #125b70;
+}
+.room-demo-transform ol {
+  padding-left: 1.3em;
+}
+.room-demo-transform li {
+  margin: 0.4em 0;
+}
+.room-demo-transform p {
+  white-space: pre-line;
+}
+.room-demo-transform small {
+  color: #526c77;
+}

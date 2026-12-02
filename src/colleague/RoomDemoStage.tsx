@@ -1,13 +1,15 @@
-import { RoomLessonExample } from './RoomLessonExample';
+import type { TrackerEdit } from './RoomShowcaseMedia';
+import { RoomLessonExample, DemoLossBars } from './RoomLessonExample';
 import { roomLessons, lessonAt } from './roomTutorial';
 import { useEffect, useRef, useState } from 'react';
-import { entries, minutes, period, ranked, stamp, type RoomDemo } from './roomDemo';
+import { entries, minutes, period, stamp, type RoomDemo } from './roomDemo';
 import { LunaGlobe } from './LunaGlobe';
 import './roomDemo.css';
 
 export function RoomDemoStage({
   demo,
   respond,
+  onEdit,
   finish,
   busy,
   voice,
@@ -17,6 +19,7 @@ export function RoomDemoStage({
   demo: RoomDemo;
   busy: boolean;
   finish: () => void;
+  onEdit: TrackerEdit;
   respond: (words: string) => void;
   voice: boolean;
   listen: () => void;
@@ -65,7 +68,7 @@ export function RoomDemoStage({
           {demo.view === 'tutorial' ? (
             <>
               <blockquote>“{lesson.example}”</blockquote>
-              <RoomLessonExample demo={demo} respond={respond} />
+              <RoomLessonExample demo={demo} respond={respond} onEdit={onEdit} />
             </>
           ) : demo.view === 'analysis' ? (
             <div className="room-demo-events">
@@ -77,15 +80,7 @@ export function RoomDemoStage({
               ))}
             </div>
           ) : demo.view === 'overview' ? (
-            <div className="room-demo-bars">
-              {ranked.rows.map((r) => (
-                <button key={r.category} onClick={() => respond(r.category)}>
-                  <span>{r.category}</span>
-                  <i style={{ width: (r.mins / ranked.rows[0].mins) * 100 + '%' }} />
-                  <b>{r.mins} min</b>
-                </button>
-              ))}
-            </div>
+            <DemoLossBars respond={respond} />
           ) : demo.view === 'handover' ? (
             <>
               <p>Saved in Artifacts</p>
@@ -112,9 +107,9 @@ export function RoomDemoStage({
             {busy ? 'Checking the demo records…' : demo.words}
           </p>
         </main>
-        <nav aria-label="Tutorial chapters" className="room-demo-tour-nav">
+        <nav aria-label="Demo examples" className="room-demo-tour-nav">
           <label>
-            Chapter{' '}
+            Show{' '}
             <select
               aria-label="Choose tutorial chapter"
               value={demo.lesson}
@@ -127,7 +122,7 @@ export function RoomDemoStage({
               ))}
             </select>
           </label>
-          {demo.playing && <button onClick={() => respond('Pause the tutorial')}>Pause tour</button>}
+          {demo.playing && <button onClick={() => respond('Pause the tutorial')}>Pause demo</button>}
           <button onClick={() => respond('Next')}>
             {demo.lesson === roomLessons.length - 1 ? 'Open Q&A' : 'Next'}
           </button>

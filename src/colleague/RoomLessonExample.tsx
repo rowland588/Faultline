@@ -1,23 +1,24 @@
+import { DemoFilm, DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
 import { demoStops, entries, minutes, ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
 
-export function RoomLessonExample({ demo, respond }: { demo: RoomDemo; respond: (s: string) => void }) {
+export function RoomLessonExample({
+  demo,
+  respond,
+  onEdit,
+}: {
+  demo: RoomDemo;
+  respond: (s: string) => void;
+  onEdit: TrackerEdit;
+}) {
   const lesson = lessonAt(demo.lesson);
   const lead = entries(demo.selected)[0];
   const group = ranked.rows.find((r) => r.category === demo.selected) ?? ranked.rows[0];
-  if (lesson.id === 'losses')
-    return (
-      <div className="room-demo-bars">
-        {ranked.rows.map((r) => (
-          <button key={r.category} onClick={() => respond(r.category)}>
-            <span>{r.category}</span>
-            <i style={{ width: (r.mins / ranked.rows[0].mins) * 100 + '%' }} />
-            <b>{r.mins} min</b>
-          </button>
-        ))}
-      </div>
-    );
+  if (lesson.id === 'video') return <DemoFilm paused={demo.words.startsWith('Paused.')} />;
+  if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
+  if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;
+  if (lesson.id === 'losses') return <DemoLossBars respond={respond} />;
   let items: [string, string][];
   switch (lesson.id) {
     case 'sources':
@@ -90,6 +91,20 @@ export function RoomLessonExample({ demo, respond }: { demo: RoomDemo; respond: 
           <b>{name}</b>
           <span>{value}</span>
         </article>
+      ))}
+    </div>
+  );
+}
+
+export function DemoLossBars({ respond }: { respond: (s: string) => void }) {
+  return (
+    <div className="room-demo-bars">
+      {ranked.rows.map((r) => (
+        <button key={r.category} onClick={() => respond(r.category)}>
+          <span>{r.category}</span>
+          <i style={{ width: (r.mins / ranked.rows[0].mins) * 100 + '%' }} />
+          <b>{r.mins} min</b>
+        </button>
       ))}
     </div>
   );

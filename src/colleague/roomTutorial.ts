@@ -1,6 +1,31 @@
 /** Each chapter teaches one request, the operation behind it and a visible example. */
 export const roomLessons = [
   {
+    id: 'video',
+    title: 'OEE in motion',
+    match: /video|film|movie/i,
+    example: 'Make me a short training video on OEE',
+    voice:
+      'Hi everyone. Ask me for training media and I can turn an idea into a visual lesson. Here is a prepared sixteen-second example. Watch the packs and the three measures that determine OEE.',
+  },
+  {
+    id: 'sop',
+    title: 'From uploaded document to SOP',
+    match: /sop|procedure|standard work|work instructions/i,
+    example: 'Turn this document into an SOP',
+    voice:
+      'Give me a procedure and say “turn this into an SOP”. Watch this sample document open. I’m extracting its numbered steps now, preserving the original wording and linking each step to its page. This draft is ready for review.',
+  },
+  {
+    id: 'tracker',
+    title: 'A dashboard that changes with the numbers',
+    match: /kpi|html tracker|live html|interactive dashboard/i,
+    example: 'Build an HTML tracker for my weekly KPIs',
+    voice:
+      'Ask me for an HTML tracker for a measure that matters to you. Here is a working one. I’ll add a week and the chart will update. You can switch measures, enter your own demo reading, or ask me to save the tracker to Artifacts.',
+  },
+
+  {
     id: 'sources',
     title: 'Bring your data to Luna',
     match: /connect|source files?|upload|sharepoint|onedrive/i,

@@ -1760,7 +1760,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             speak(next.words, finished => {
               if (!finished || controller.signal.aborted) return;
               if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-              if (next.playing) demoAdvance.current=window.setTimeout(()=>void sendRef.current('Next'),5500);
+              if (next.playing) demoAdvance.current=window.setTimeout(()=>void sendRef.current('Next'),next.lesson===0?16000:5500);
             });
           } else if (voiceOn.current) reopen(true);
         } else if (voiceOn.current) {
@@ -2123,7 +2123,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
 
   return (
     <>
-      {roomDemo && <RoomDemoStage demo={roomDemo} busy={demoBusy} finish={()=>{
+      {roomDemo && <RoomDemoStage demo={roomDemo} onEdit={(editedMetric,readings)=>{clearDemoAdvance();setRoomDemo(cur=>cur && {...cur,playing:false,editedMetric,readings});}} busy={demoBusy} finish={()=>{
         clearDemoAdvance(); activeDemoRequest.current?.abort();
         stopSpeaking(); setRoomDemo(null);
         if (voiceOn.current) void closeVoice();

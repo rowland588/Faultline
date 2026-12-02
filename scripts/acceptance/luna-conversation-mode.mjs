@@ -158,15 +158,26 @@ const requestsBeforeDemo = asks.length;
 await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
-await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
-await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor({timeout:20000});
-ok(await demo.getByRole('button',{name:'Jams 33 min'}).isVisible(), 'narrated source lesson advances hands-free to the calculated ranking');
+await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await page.waitForFunction(()=>document.querySelector('.room-demo-film')?.currentTime>0.3);
+ok(true,'Luna opens with a real playing training video');
+await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
+await demo.locator('.room-demo-transform li').first().waitFor();
+ok(await demo.locator('.room-demo-transform li').count()===3,'sample document becomes three source-backed SOP steps');
 const speakInDemo = async (question, reply) => {
   await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
     document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});
   await say(question);
   await demo.locator('.room-demo-caption').filter({hasText:reply}).waitFor();
 };
+await speakInDemo('Build an HTML tracker for my weekly KPIs', /working one/);
+const tracker=demo.frameLocator('iframe[title="Working HTML KPI tracker"]');
+await tracker.getByLabel('New weekly reading').fill('11');
+await tracker.getByRole('button',{name:'Add reading'}).click();
+await tracker.locator('#current').filter({hasText:'11 min latest'}).waitFor();
+await speakInDemo('Save the tracker', /saved the working demo tracker/);
+const savedTracker=await page.evaluate(async()=> (await (await import('/src/colleague/htmlArtifacts.ts')).standingArtifacts()).find(a=>a.title==='Weekly KPI tracker · demo'));
+ok(savedTracker?.html.includes('11 min latest'),'edited KPI readings travel with the saved HTML');
 await speakInDemo('Jams', /longest was 25 minutes/);
 await speakInDemo('Show the original record', /D03 records 25 minutes/);
 await speakInDemo('Make a shift handover', /saved the demo handover/);
@@ -190,15 +201,15 @@ await t.go('#/ai');
 await page.locator('.ai-box').fill('Luna, show them.');
 await page.getByRole('button',{name:'Send',exact:true}).click();
 await demo.waitFor();
-await demo.getByRole('heading',{name:'Bring your data to Luna'}).waitFor();
-await demo.getByRole('button',{name:'Pause tour'}).click();
+await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await demo.getByRole('button',{name:'Pause demo'}).click();
 const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
-for (const [chapter,title] of [[3,'Turn a loss into a recovery project'],[4,'Choose a tool for the question'],[5,'Create a lesson people can use'],[6,'Give the next shift a useful handover'],[7,'Track what changes']]) {
+for (const [chapter,title] of [[6,'Turn a loss into a recovery project'],[7,'Choose a tool for the question'],[8,'Create a lesson people can use'],[9,'Give the next shift a useful handover'],[10,'Track what changes']]) {
   await lessons.selectOption(String(chapter));
   await demo.getByRole('heading',{name:title}).waitFor();
   ok(await demo.locator('.room-demo-events article').count()>0,'tutorial has a worked example for '+title);
 }
-await lessons.selectOption('1');
+await lessons.selectOption('4');
 await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
 await demo.getByRole('button',{name:'Film 25 min'}).click();
 await demo.getByRole('heading',{name:'Film in detail'}).waitFor();

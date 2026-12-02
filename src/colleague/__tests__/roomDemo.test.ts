@@ -27,10 +27,10 @@ describe('Luna audience demonstration', () => {
       if (!next) throw Error('Tour ended early');
       state = next;
     }
-    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(seen).toEqual([0, 1, 2, 2]);
     expect(state.view).toBe('overview');
     expect(state.playing).toBe(false);
-    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(0);
+    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(3);
   });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [

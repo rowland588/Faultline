@@ -1,6 +1,6 @@
 # Luna — current state, 1 December 2026
 
-**Room tutorial** · The spoken demonstration narrates eight chapters with a request to try and a worked example. It covers sources, analysis, evidence, recovery projects, tools, training, handovers and monitoring. Pause, continue, ask a question or jump to a chapter.
+**Audience showcase** · “Luna, show them” plays a prepared OEE film, extracts a draft SOP from the included sample document, and builds an interactive HTML KPI tracker. The initial sequence hands over to audience questions. Additional examples remain selectable. No client connection or paid video generation is used for the film.
 
 Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.
 
