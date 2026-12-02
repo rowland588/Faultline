@@ -114,7 +114,7 @@ export function ParetoChart({
   return (
     <div className="pk-wrap">
       {picker}
-      <svg className="pk" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Pareto of losses">
+      <svg className="pk luna-figure" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Pareto of losses">
         {/* gridlines + left % axis (one axis: everything is share of total) */}
         {grid.map((g, i) => (
           <line key={'g' + i} className={'pk-grid' + (i === 0 ? ' base' : '')} x1={padL} x2={padL + plotW} y1={yShare(g)} y2={yShare(g)} />
