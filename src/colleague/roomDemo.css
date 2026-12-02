@@ -142,7 +142,8 @@ dialog.room-demo[open] {
 dialog.room-demo[open] main h1 {
   color: #f3f8ff;
   -webkit-text-fill-color: #f3f8ff;
-  margin: 0.18em 0 0.5em;
+  margin: 0.18em 0 0.35em;
+  font-size: clamp(1.35rem, 2.4vw, 2.15rem);
 }
 dialog.room-demo[open] main > p:first-child {
   color: #98e3df;
@@ -228,3 +229,45 @@ dialog.room-demo[open] footer input {
 .room-kpi-tracker form {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin:.5rem 0}
 .room-kpi-tracker label {display:grid;gap:.3rem}
 .room-kpi-tracker :is(select,input){font:inherit;color:#14334c;background:#f2f7fb;padding:.45rem;border-radius:6px}
+
+.room-demo-stage {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.25fr);
+  gap: 1.5rem;
+  align-items: center;
+  margin: 0;
+}
+.room-demo-say h1 { font-size: clamp(1.35rem, 2.4vw, 2.15rem); }
+.room-demo-ask { margin: 0; color: #c0f7f2; }
+.room-demo-view {
+  background: #eef6fb;
+  color: #13294b;
+  border-radius: 16px;
+  padding: 16px 16px 18px;
+  min-height: 240px;
+}
+.room-demo-view-k { margin: 0 0 12px; font-weight: 650; color: #0b6b7d; }
+.room-demo-view .room-demo-bars button,
+.room-demo-view .room-demo-bar {
+  background: #fff;
+  color: #13294b;
+  border-color: #d5e3ef;
+}
+.room-demo-bar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(48px, 1fr) 3fr minmax(62px, 1fr);
+  gap: 0.7em;
+  padding: 0.7em 1em;
+}
+.room-demo-log { width: 100%; border-collapse: collapse; }
+.room-demo-log th, .room-demo-log td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #d5e3ef; }
+.room-demo-log th { color: #486079; font-weight: 650; }
+.room-demo-project h2, .room-demo-slide h2, .room-demo-brief h2 { margin: 0; color: #13294b; }
+.room-demo-project ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 8px; }
+.room-demo-note { margin: 10px 0 0; color: #354d68; }
+.room-demo-slide, .room-demo-project, .room-demo-brief { background: #fff; border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+@media (max-width: 800px) {
+  .room-demo-stage { grid-template-columns: 1fr; }
+  .room-demo-view { min-height: 0; }
+}

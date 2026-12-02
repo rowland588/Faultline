@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## Her name reads · 2 December 2026
+## The room demo shows the view · 2 December 2026
+
+Each chapter of the live demo now puts the view beside what Luna says: the film, the document, the dashboard, the stop log, the ranked chart, the records, the recovery project, the capacity comparison, one lesson slide, the handover and the follow-up rule. The chapter names and the spoken script are unchanged. The figures are still the fictional packing-line stops.
 
 The word in the globe was white on the bright face, so it vanished. It is dawn navy now, on the door, the voice stage, a TV, and the empty conversation. The line under that globe is the same word, not a second one.
 
