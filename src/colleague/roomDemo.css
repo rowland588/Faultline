@@ -246,7 +246,21 @@ dialog.room-demo[open] footer input {
   padding: 16px 16px 18px;
   min-height: 240px;
 }
-.room-demo-view-k { margin: 0 0 12px; font-weight: 650; color: #0b6b7d; }
+dialog.room-demo[open] .room-demo-view :is(h1, h2, p, td, th, li) {
+  color: #13294b;
+  -webkit-text-fill-color: #13294b;
+}
+dialog.room-demo[open] .room-demo-view-k { color: #0b6b7d; -webkit-text-fill-color: #0b6b7d; }
+dialog.room-demo[open] .room-demo-view button {
+  background: #fff;
+  color: #13294b;
+  -webkit-text-fill-color: #13294b;
+  border: 1px solid #d5e3ef;
+  padding: 0.45em 0.75em;
+}
+.room-demo-view .ai-chart-img { width: 100%; max-height: 46dvh; object-fit: contain; background: #fff; }
+.room-demo-view .ai-out, .room-demo-view .lr-present-doc { color: #13294b; }
+.room-demo-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .room-demo-view .room-demo-bars button,
 .room-demo-view .room-demo-bar {
   background: #fff;
