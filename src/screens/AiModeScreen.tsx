@@ -1749,7 +1749,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         setDemoBusy(true);
         let next: RoomDemo | null;
         try {
-          next = roomDemo ? await demoAnswer(roomDemo, text, controller.signal) : startDemo(text);
+          next = roomDemo ? await demoAnswer(roomDemo, text, controller.signal) : startDemo();
         } catch {
           next = roomDemo && { ...roomDemo, words: 'The handover could not be saved. You can ask me to try again.' };
         }

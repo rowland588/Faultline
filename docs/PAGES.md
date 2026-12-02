@@ -1,6 +1,6 @@
 # Faultline — page contracts
 
-In Conversation mode, say “Luna, introduce yourself to the team” for a customer-led meeting. Luna introduces herself and waits for questions. “Luna, show them” starts the guided showcase.
+In Conversation mode, say “Luna, introduce yourself to the team” or “Luna, show them” to start the automatic showcase. At the end Luna asks the room for questions and listens for the first guest.
 
 **Audience showcase** · The opening plays a real training clip, converts a demonstration upload into a draft SOP and displays a working HTML tracker. Enter a weekly reading, switch measure or save the result by voice. The room can interrupt, skip an example or choose another capability.
 

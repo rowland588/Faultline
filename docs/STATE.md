@@ -1,6 +1,6 @@
 # Luna — current state, 1 December 2026
 
-Customer-led room introductions and conversational audience questions use the isolated demo context. The guided showcase remains available by voice.
+Both room invitations start the automatic showcase. Luna finishes by inviting questions. Spoken audience follow-ups use the isolated demo context.
 
 Manufacturing OpEx coaching now has a method-selection record for the colleague gateway and a revised bottleneck example in the room demo. Check deployment and real-model performance separately.
 

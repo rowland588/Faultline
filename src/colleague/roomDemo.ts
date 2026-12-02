@@ -91,21 +91,16 @@ const introduction =
   'Hi everyone. This is a demo packing line. Here is where it lost time. ' +
   ranked.rows.map((r) => r.category + ' accounted for ' + r.mins + ' minutes').join('. ') +
   '. Which loss shall we look at?';
-export const startDemo = (invitation = ''): RoomDemo => {
-  const meeting = introduceToRoom.test(invitation.trim());
-  return {
-    view: meeting ? 'overview' : 'tutorial',
-    kpi: 'Downtime',
-    extraReading: false,
-    lesson: 0,
-    playing: !meeting,
-    selected: ranked.rows[0].category,
-    words: meeting
-      ? 'Hello everyone, I’m Luna. I help manufacturing teams work out what’s holding a line back and test what might improve it. I’ve brought a sample packing log we can explore together. What would you like to ask me first?'
-      : roomLessons[0].voice,
-    session: uid(),
-  };
-};
+export const startDemo = (): RoomDemo => ({
+  view: 'tutorial',
+  kpi: 'Downtime',
+  extraReading: false,
+  lesson: 0,
+  playing: true,
+  selected: ranked.rows[0].category,
+  words: roomLessons[0].voice,
+  session: uid(),
+});
 const log: Dataset = {
   id: 'stops:room-demo',
   name: 'Demo packing stop log',
@@ -286,7 +281,7 @@ export async function demoAnswer(
         view: 'overview',
         playing: false,
         words:
-          'You’ve seen a film, a document become an SOP, and a working HTML tracker. What shall I show you next? You can also ask about the demo line.',
+          'That’s the demonstration. What would you like to ask me?',
       };
     return chapter(index, true);
   }
