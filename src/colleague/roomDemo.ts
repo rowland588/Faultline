@@ -1,3 +1,6 @@
+import { attendanceQuestion } from './meetingMemory';
+import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
+import { methodKnowledge } from '../capabilities/methodKnowledge';
 import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
 import { lessonAt, roomLessons } from './roomTutorial';
 import type { Observation } from '../types';
@@ -50,9 +53,12 @@ export const stamp = (r: Observation) =>
   }).format(r.startedAt);
 export const entries = (category: string) =>
   demoStops.filter((r) => r.category === category).sort((a, b) => b.durationMs - a.durationMs);
+const introduceToRoom = /^(?:hey[, ]+)?(?:luna[, ]+)?(?:please )?(?:introduce yourself to|meet|say hello to) (?:our |my |the |this )?(?:team|guests|customers?|people in the room|room|everyone)[.!?]*$/i;
+
 export function demoStart(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
   return (
+    introduceToRoom.test(s) ||
     /\bshow (?:them|the team|the room|the audience)$/i.test(s) ||
     /\bshow (?:us|everyone|the team) what you can do\b/i.test(s) ||
     /\b(?:start|run|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
@@ -71,6 +77,7 @@ export function demoVoiceChoice(words: string) {
 }
 export type RoomDemo = {
   view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  conversation?: { question: string; answer: string }[];
   analysis?: { question: string; rows: { label: string; value: string }[] };
   readings?: TrackerReadings;
   editedMetric?: Kpi;
@@ -131,16 +138,32 @@ async function audienceQuestion(state: RoomDemo, question: string, signal?: Abor
         task: 'colleague',
         spoken: true,
         today: 'Audience demonstration using fictional records only.',
-        turns: [{ role: 'person', text: question, at }],
+        turns: [
+          ...(state.conversation ?? []).flatMap(turn => [
+            { role: 'person' as const, text: turn.question, at },
+            { role: 'colleague' as const, text: turn.answer, at },
+          ]),
+          { role: 'person', text: question, at },
+        ],
         focus:
-          'Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
+          'You are meeting prospective customers. Speak briefly and warmly as Luna. Follow their question, use names only when offered, and ask one useful follow-up when appropriate. For general manufacturing or product questions answer conversationally. Demonstrable examples include ' +
+          roomLessons.map(lesson => lesson.title).join(', ') +
+          '. The film is prepared. Avoid claims about prices, guarantees, permissions, completed actions or customer-specific findings. Only fictional evidence is available. For any quantitative demo finding issue a query; if unsupported explain the limitation. Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
           state.selected +
           '. Return one measure (sum, avg, min, max of minutes, or count), optional groupBy, filters and order. Do not access other sources. If unsupported, request no tool.',
       },
       undefined,
       signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     );
-    if (!answer.ok || answer.calls?.length !== 1) return fallback;
+    if (!answer.ok) return fallback;
+    if (!answer.calls?.length) {
+      const reply = answer.reply.trim();
+      if (!reply || /\b(?:how (?:many|much time|long)|minutes?|percentage|average|total|recorded stops?)\b/i.test(question)) return fallback;
+      return { ...state, playing: false, words: reply, conversation: [
+        ...(state.conversation ?? []), { question, answer: reply },
+      ].slice(-4) };
+    }
+    if (answer.calls.length !== 1) return fallback;
     const call = answer.calls[0];
     if (!call.input || typeof call.input !== 'object') return fallback;
     const q = call.input as Record<string, unknown>;
@@ -198,6 +221,25 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
+    return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
+      { label: 'Example chat', value: 'John and Rebecca attended the last discussion.' },
+      { label: 'On return', value: attendanceQuestion(['John', 'Rebecca']) },
+    ] }, words: 'When you reopen a meeting chat, I check who has returned. Here’s an example. ' + attendanceQuestion(['John', 'Rebecca']) };
+  if (/^(?:luna[, ]+)?(?:how do you learn|show (?:me|us) how you learn|do you learn from feedback)$/.test(s)) {
+    const method = await methodKnowledge.run({ now: Date.now() }, { id: 'changeover.smed' });
+    const memory = new Map<string, string>();
+    const store = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value), removeItem: (key: string) => memory.delete(key) };
+    if (method.ok) learnFromMethodFeedback('demo', 'That approach worked', [
+      { id: 'question', kind: 'typed', at: 0, text: 'How could we improve changeovers?' },
+      { id: 'reply', kind: 'reply', at: 1, used: [{ name: 'method_knowledge', title: 'Read method', at: 1, callId: 'demo', kind: 'read', status: 'done', says: method.says, refs: [] }] },
+    ], store);
+    const recalled = practiceHint('demo', 'How should another site investigate a changeover?', store);
+    return { ...state, view: 'analysis', playing: false, analysis: { question: 'Learning from feedback', rows: [
+      { label: 'Example feedback', value: 'That approach worked' },
+      { label: 'Method considered at the next site', value: recalled ? 'SMED' : 'No method recalled' },
+    ] }, words: recalled ? 'Here’s a worked example. A team says the changeover method helped. At a different site I can consider SMED again. I still need to observe their changeover to see whether it fits.' : 'I could not recall a method in this example.' };
+  }
   if (
     s === 'add a demo reading' ||
     (lessonAt(state.lesson).id === 'tracker' && /(?:add|update|refresh).*(?:week|reading|data)/.test(s))
@@ -220,11 +262,11 @@ export async function demoAnswer(
       playing: false,
       words: 'Here are the weekly readings for that measure.',
     };
-  if (lessonAt(state.lesson).id === 'tracker' && /save|keep.*tracker/.test(s)) {
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
     await saveShowcaseTracker(state);
     return { ...state, playing: false, words: 'I saved the working demo tracker in Artifacts.' };
   }
-  if (lessonAt(state.lesson).id === 'sop' && /save|keep.*sop/.test(s)) {
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'sop' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
     const doc = await makeShowcaseSop(state.session);
     await saveRoomArtifact(doc.report, doc.html);
     return {
@@ -261,7 +303,7 @@ export async function demoAnswer(
         view: 'overview',
         playing: false,
         words:
-          'You’ve seen a film, a document become an SOP, and a working HTML tracker. What shall I show you next? You can also ask about the demo line.',
+          'That’s the demonstration. What would you like to ask me?',
       };
     return chapter(index, true);
   }
@@ -316,6 +358,10 @@ export async function demoAnswer(
     lead.asset.toLowerCase() +
     '.';
   const next = { ...state, selected };
+  // A question about Luna is a conversation, even when it mentions cost, a report or a cause.
+  if (/^(?:luna[, ]+)?(?:who are you|what (?:are you|can you|do you|would you)|how (?:would|could|can|do) you|why (?:should|would) we|can you|could you|what would that|do you|does luna|how much (?:are you|would that|does (?:luna|it)))\b/.test(s)
+    && !/\b(?:per hour|minutes|percent|how many|how long|(?:make|save|create) (?:me |us )?(?:an? |the |this )?(?:handover|report))\b/.test(s))
+    return audienceQuestion(next, words, signal);
   if (/£|\b(?:cost|money|pounds|rate|per hour)\b/.test(s)) {
     const rate = s.match(/(?:£\s*|\b)(\d+(?:\.\d{1,2})?)\s*(?:pounds?\s*)?(?:per|an?|\/)\s*hour\b/);
     return {

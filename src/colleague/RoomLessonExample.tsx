@@ -15,7 +15,7 @@ export function RoomLessonExample({
   const lesson = lessonAt(demo.lesson);
   const lead = entries(demo.selected)[0];
   const group = ranked.rows.find((r) => r.category === demo.selected) ?? ranked.rows[0];
-  if (lesson.id === 'video') return <DemoFilm paused={demo.words.startsWith('Paused.')} />;
+  if (lesson.id === 'video') return <DemoFilm paused={demo.words.startsWith('Paused.')} onEnded={() => { if (demo.playing) respond('Next'); }} />;
   if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
   if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;
   if (lesson.id === 'losses') return <DemoLossBars respond={respond} />;
@@ -54,6 +54,8 @@ export function RoomLessonExample({
         m.name,
         m.cycle + ' seconds per pack → ' + 3600 / m.cycle + ' packs/hour',
       ]);
+      items.push(['Check on the floor', 'Observe the queue, starvation and blocking over a representative run.'],
+        ['Test the constraint', 'Relieve the suspected constraint and compare good end-of-line packs per running hour for the same product.']);
       break;
     }
     case 'training': {

@@ -63,7 +63,7 @@ export const METHOD_LOOKUP_HEADINGS = [
 const MAX_CHARS = 4000;
 
 /** One record as bounded text for the model — no figures worked here; the record’s own words only. */
-export function methodLookupText(r: MethodRecord): { id: string; name: string; discipline: string; text: string; truncated: boolean } {
+export function methodLookupText(r: MethodRecord, application = false): { id: string; name: string; discipline: string; text: string; truncated: boolean } {
   const parts: string[] = [
     `id: ${r.id}`,
     `name: ${r.name}`,
@@ -72,7 +72,10 @@ export function methodLookupText(r: MethodRecord): { id: string; name: string; d
     r.aka.length ? `also known as: ${r.aka.join(', ')}` : '',
     r.checked ? `checked: ${r.checked}` : '',
   ].filter(Boolean);
-  for (const h of METHOD_LOOKUP_HEADINGS) {
+  const headings = application
+    ? ['Inputs and minimum conditions', 'Procedure and calculation', 'Reading the result', 'Assumptions, limits and misuse']
+    : METHOD_LOOKUP_HEADINGS;
+  for (const h of headings) {
     const body = r.sections[h]?.trim();
     if (body) parts.push(`## ${h}\n${body}`);
   }

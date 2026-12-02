@@ -1,5 +1,7 @@
 # Jarvis / Luna Projects — locked decisions (30 Nov 2026)
 
+For current product intent and the demonstration rule, read [Luna’s product direction](../DIRECTION.md). Earlier shell and provider decisions record the design at the time. Use the release handoff to check implementation status.
+
 **1 December 2026.** When someone says “delete this project”, Luna offers to archive the whole project. Confirming archives it. Restoring brings back the same project and its records.
 
 

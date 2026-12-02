@@ -1,3 +1,4 @@
+import { roomLessons } from '../colleague/roomTutorial';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
@@ -58,6 +59,8 @@ import { MoreMenu, type MoreItem } from '../ui/parts';
 import { Fold } from '../ui/Fold';
 import { Sheet, SheetRow } from '../ui/Sheet';
 import { PreferencesSheet } from '../ui/PreferencesSheet';
+import { attendanceQuestion, attendanceReply, chatSpeaker, meetingRecall } from '../colleague/meetingMemory';
+import { learnFromMethodFeedback, observeMethodUse, practiceHint } from '../colleague/practiceMemory';
 import { preferencesText } from '../lib/preferences';
 import { Ear, NOTHING_HEARD, joinWords, recognitionOf, troubleSaid, type Trouble } from '../tools/talk/hearing';
 import { pictureForAssistant } from '../tools/talk/talkPictures';
@@ -77,7 +80,7 @@ import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
 import { helloSaid } from '../colleague/hello';
-import { greetName } from '../lib/greetName';
+import { accountName, greetName } from '../lib/greetName';
 import { usedOf } from '../colleague/turnRules';
 import { evidenceFor, nextStep, routeOfTask, type TaskStep } from '../capabilities/task';
 import { WORK_PANE, paneSrc } from '../lib/pane';
@@ -391,7 +394,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const barSlot = useLunaBarSlot(!dock && shown);
   const { session } = useSession();
   const email = session?.user.email ?? undefined;
-  const me = displayName(email) || undefined;
+  const chosenName = accountName(session?.user.user_metadata?.preferred_name);
+  const me = chosenName || displayName(email) || undefined;
   const lines = useFactoryLines();
   const [places,setPlaces]=useState<LocationWorkspace[]>([]);
   useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void listWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
@@ -402,6 +406,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => { void reload(); return onDataChange(() => void reload()); }, [reload]);
 
   const facts = study ? factsOfConversation(study) : undefined;
+  const openingChat = useRef(id);
+  const [returningRoom, setReturningRoom] = useState<string[]>([]);
+  useEffect(() => {
+    if (!study || study.id !== openingChat.current) return;
+    openingChat.current = undefined;
+    const saved = factsOfConversation(study);
+    setReturningRoom(saved.room?.length ? saved.room : saved.previousMeetingRoom ?? []);
+  }, [study]);
+  const checkIn = attendanceQuestion(returningRoom);
   const turns = useMemo(() => {
     if (!facts) return [];
     const books = (facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [];
@@ -1055,7 +1068,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     visualDismissed.current = false;
     if (asking) return;
     const replyId = uid(), at = Date.now();
-    const before = turnsOfConversation(factsOfConversation((await getStudy(cid)) as ToolStudy));
+    const factsBeforeAsk = factsOfConversation((await getStudy(cid)) as ToolStudy);
+    const conversationRoom = factsBeforeAsk.room;
+    const before = turnsOfConversation(factsBeforeAsk);
     if (!unansweredTurns(before).length && !before.some(t => t.kind === 'reply' && t.answering)) return;
     /* the moment the newest words were said — a measured event is stamped then, not when the answer comes */
     saidAt.current = unansweredTurns(before).reduce<number | undefined>((m, t) => (m === undefined || t.at > m ? t.at : m), undefined);
@@ -1089,6 +1104,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
       const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
@@ -1101,7 +1117,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
       const fastStart = !site && !images.length && !!fastChatKind(latestWords);
-      const focusExtra = { ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
+      const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
       const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
@@ -1171,7 +1187,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [preferencesText(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', preferencesText()].filter(Boolean).join('\n') : preferencesText,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1260,6 +1276,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
           }
         }
+        if (!end.stopped && !stopAsk.current && !conversationRoom?.length) {
+          observeMethodUse(session?.user.id, request, { id: rid, at, kind: 'reply', used: [...steps.values()] });
+        }
         const discovery = asksWhichLoss(request);
         let offerGraph = false;
         try {
@@ -1268,7 +1287,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         } catch (e) { console.warn('the chart could not be drawn by itself', e); }
         /* WHO IS IN THE ROOM (PEOPLE IN THE ROOM, tools/colleague/colleagueAssist): the reply said it changed — kept on this
            conversation and told back with every turn */
-        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room } })); }
+        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room, ...(room.length ? { previousMeetingRoom: room } : {}) } })); }
         /* the job as it stood when she finished — kept on the answer when this turn planned or moved it */
         const savedConversation = (await getStudy(cid)) as ToolStudy;
         const lossChoices = discovery && !end.stopped ? recordedLossChoices([...steps.values()], outputsOfConversation(savedConversation).results) : [];
@@ -1388,9 +1407,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const docIntent = actFirst ? undefined : conversationalDoc(text);
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
-    const room = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy).room;
-    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
-    const immediate = hello;
+    const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    const room = checkIn ? [] : conversationFacts.room;
+    if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
+    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room }) : null;
+    const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
+    if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
+    const immediate = attendance?.words ?? hello;
     if (immediate) {
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);
@@ -1475,7 +1498,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       if (file) words = await exportDocument(cid, { ...file, turnId: sourceTurn });
       else if (draft) {
         try {
-          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:'General guidance from Faultline’s manufacturing method library.' }, draft);
+          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:writing && writing.kind.toLowerCase() === 'worksheet' ? 'Blank worksheet from Luna’s operations library.' : 'General guidance from Faultline’s manufacturing method library.' }, draft);
           words = `I’ve written “${written.ref.label}”.`;
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, used: [usedOf(written.step)], suggestions: [...FORMAT_CHIPS_DRAFT] });
           if (writing && writing.html) words = await exportDocument(cid, { reportId: written.ref.id });
@@ -1757,12 +1780,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (controller.signal.aborted) return;
         setRoomDemo(next);
         if (next) {
-          if (canSpeak()) {
+          const showingFilm = next.view === 'tutorial' && next.lesson === 0 && next.words === roomLessons[0].voice;
+          if (showingFilm) {
+            if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
+          } else if (canSpeak()) {
             if (voiceOn.current) vMove({ type: 'reply-words' });
             speak(next.words, finished => {
               if (!finished || controller.signal.aborted) return;
               if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },next.lesson===0?16000:5500);
+              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },5500);
             });
           } else if (voiceOn.current) reopen(true);
         } else if (voiceOn.current) {
@@ -1771,9 +1797,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         return;
       }
       const cid = await ensure();
+      if (text && checkIn) {
+        await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: [], previousMeetingRoom: returningRoom } }));
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: 'reply', text: checkIn, byCode: true });
+        setReturningRoom([]);
+      }
       if (text) {
         if (hall) setHallGlass('');
-        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
         setBox(''); setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
         if (await answeredInCode(cid, text, wasSpoken, sourceTurn)) return;
@@ -1844,7 +1875,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     voiceOn.current = true;
     setVoice(true); setVNote(''); setSaying('');
     vMove({ type: 'open' });
-    startListening();
+    if (checkIn && canSpeak()) {
+      setHallGlass(checkIn); setSaying(checkIn);
+      speak(checkIn, finished => { if (finished && voiceOn.current) startRef.current(); });
+    } else startListening();
   };
   /* VOICE FROM ANOTHER PAGE (Today's voice button, 11 November): the voice conversation started here, once */
   const openVoiceRef = useRef(openVoice); openVoiceRef.current = openVoice;
@@ -2096,7 +2130,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
-  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={(facts as { room?: string[] } | undefined)?.room ?? []}
+  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
   /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
@@ -2134,6 +2168,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         void stopListening(); setVoice(false); vMove({type:'close'});
       }}/>}
       <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
+        {checkIn && !hall && <p className="ai-reminder" role="status">{checkIn}</p>}
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
         <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
@@ -2322,7 +2357,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
       {voice && (hall ? (
-        <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
           thread={<ol className="ai-turns" aria-label="The conversation">{turns.map(t => t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />

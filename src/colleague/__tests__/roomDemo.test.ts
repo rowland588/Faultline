@@ -30,7 +30,29 @@ describe('Luna audience demonstration', () => {
     expect(seen).toEqual([0, 1, 2, 2]);
     expect(state.view).toBe('overview');
     expect(state.playing).toBe(false);
+    expect(state.words).toContain('What would you like to ask me?');
     expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(3);
+  });
+  it('shows how to test a suspected constraint when the audience asks about bottlenecks', async () => {
+    const state = await demoAnswer(startDemo(), 'Show me how to find the bottleneck');
+    expect(state?.words).toContain('lowest theoretical rate');
+    expect(state?.words).toContain('good output from the whole line');
+  });
+  it('starts the same showcase for a customer introduction and carries audience follow-ups', async () => {
+    const invitation = 'Luna, introduce yourself to the team';
+    expect(demoStart(invitation)).toBe(true);
+    const meeting = startDemo();
+    expect(meeting.playing).toBe(true);
+    expect(meeting.words).toContain('I’m Luna');
+    vi.mocked(invokeColleague).mockResolvedValue({ ok: true, reply: 'Which changeover takes longest?' });
+    const reply = await demoAnswer(meeting, 'How would you help us reduce changeover cost?');
+    expect(reply?.words).toContain('Which changeover');
+    await demoAnswer(reply!, 'Usually the label change. Where would we start?');
+    expect(vi.mocked(invokeColleague).mock.lastCall?.[0].turns.some(t => t.text.includes('reduce changeover cost'))).toBe(true);
+  });
+  it('demonstrates transferable method feedback in an isolated room example', async () => {
+    const state = await demoAnswer(startDemo(), 'How do you learn?');
+    expect(state?.analysis?.rows[1].value).toBe('SMED');
   });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [

@@ -51,7 +51,8 @@ const send = async words => { await page.locator('.ai-box').fill(words); await p
 const lineName = await page.evaluate(async id => (await (await import('/src/db.ts')).getWorkspace(id))?.name, sd.wsId);
 await t.go(`#/lines/${encodeURIComponent(sd.wsId)}`, 2500);
 ok((await page.locator('.nv-top .ai-door').count()) === 1 && /Ask Luna/.test(await t.words('.nv-top .ai-door')), '1 Ask Luna is in the top bar');
-await page.locator('.nv-top .ai-door').click(); await page.waitForTimeout(2000);
+await page.locator('.nv-top .ai-door').click();
+await page.waitForFunction(name => document.querySelector('[data-luna-panel] [data-ai-title]')?.textContent?.trim() === name, lineName);
 /* since W2 (docs/LUNA-WORKSPACE.md) the door opens Luna BESIDE the page, the line page staying the work; Full screen is AI Mode's page */
 ok(page.url().includes(`#/lines/${encodeURIComponent(sd.wsId)}`) && (await page.locator('[data-luna-panel] [data-ai]').count()) === 1, `1 the door opens Luna beside the line's page (${page.url().split('#')[1]})`);
 ok((await t.words('[data-luna-panel] [data-ai-title]')) === lineName, '1 beside the line, a new conversation starts on it');
@@ -170,6 +171,8 @@ if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-1440.png` });
 /* ---- 5 · the switch ---- */
 await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
 /* the Account sheet's Luna row, calm since 20 November: its name and On or Off at its right */
+const preferences = page.locator('[data-fold="acct-yours"] .fold-toggle');
+if (await preferences.getAttribute('aria-expanded') === 'false') await preferences.click();
 const lunaRow = page.locator('.sheet .sheet-row', { has: page.locator('.sheet-row-value', { hasText: /^On$/ }) }).filter({ hasText: /^Luna/ });
 ok((await lunaRow.count()) === 1, '5 the Account sheet says Luna — On');
 await lunaRow.click(); await page.waitForTimeout(600);

@@ -8,6 +8,10 @@ import { setMyName } from '../forYou';
 
 describe('greetName — a name, never a sign-in', () => {
   beforeEach(() => { setBrandForTest(null); setMyName(''); });
+  it('uses the signed-in account’s chosen name ahead of older fallbacks', () => {
+    setMyName('Other name');
+    expect(greetName('person@example.com', '  Jo   Ann  ')).toBe('Jo Ann');
+  });
   it('the brand first, then the name on the actions, then an e-mail only when it is plainly a first name', () => {
     expect(greetName('rowlandglew35@gmail.com')).toBe('');
     expect(greetName('rowland.glew@x.com')).toBe('Rowland');

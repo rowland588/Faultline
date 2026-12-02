@@ -996,6 +996,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     kind: 'read',
     description: 'Read what the knowledge library says about a manufacturing method — purpose, assumptions and limits, when not to use it, food and FMCG context, and how Faultline uses it. Give a method id (e.g. foodsafety.haccp, spc.capability-measured), a discipline (spc, lean, foodsafety…), or keywords. Returns record text only — never work a figure here; always pair with query_data, work_out, run_calculator or a tool read for their numbers.',
     input_schema: obj({
+      view: { type: 'string', enum: ['application'], description: 'Use application for required inputs, procedure and interpretation.' },
       id: str('Method id, e.g. foodsafety.haccp', 80),
       discipline: str('Discipline id, e.g. spc or lean', 40),
       query: str('Keywords to match name, aliases and sections', 200),

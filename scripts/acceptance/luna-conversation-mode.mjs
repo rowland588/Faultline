@@ -160,6 +160,9 @@ const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
 await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
 await page.waitForFunction(()=>document.querySelector('.room-demo-film')?.currentTime>0.3);
+const film = demo.locator('video');
+ok(await film.evaluate(v => v.duration >= 70 && v.textTracks.length === 1), 'full training film with English captions');
+await film.evaluate(v => { v.currentTime = v.duration - 1; });
 ok(true,'Luna opens with a real playing training video');
 await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
 await demo.locator('.room-demo-transform li').first().waitFor();
@@ -213,6 +216,23 @@ await lessons.selectOption('4');
 await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
 await demo.getByRole('button',{name:'Film 25 min'}).click();
 await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
+await demo.getByRole('button',{name:'Finish demo'}).click();
+await demo.waitFor({state:'hidden'});
+
+await t.go('#/ai/conversation');
+await page.reload();
+await lc().locator('[data-voice-main]').click();
+await page.waitForFunction(()=>window.__ear?.running);
+await say('Luna, introduce yourself to the team');
+await demo.waitFor();
+await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await demo.locator('video').evaluate(async v => { if (!Number.isFinite(v.duration)) await new Promise(resolve => v.addEventListener('loadedmetadata',resolve,{once:true})); v.currentTime = v.duration - 1; });
+await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:90000});
+plan=[body=>{
+  ok(!body.conversationId && body.turns.length===1,'customer meeting starts with isolated room context');
+  return {ok:true,reply:'Which changeover takes longest?'};
+}];
+await speakInDemo('How would you help us reduce changeover cost?', /Which changeover takes longest/);
 await demo.getByRole('button',{name:'Finish demo'}).click();
 await demo.waitFor({state:'hidden'});
 

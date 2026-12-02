@@ -45,3 +45,15 @@ Deno.test('Grok searches through its own service and carries citations into late
   const next = grokRequest({ ...params, messages: [{ role: 'assistant', content: result.content }] }, 'grok-4.7');
   assert.ok(String(next.input[0].content).includes(url));
 });
+
+Deno.test('a tool failure stays explicit and attached to its original call', () => {
+  const request = grokRequest({system: '', max_tokens: 20, messages: [{role: 'user', content: [
+    {type: 'tool_result', tool_use_id: 'w1', content: 'Approval declined', is_error: true},
+    {type: 'tool_result', tool_use_id: 'r2', content: 'Read complete'},
+  ]}]}, 'fixture');
+  assert.deepEqual(request.input.map(x => [x.call_id, x.output]), [
+    ['w1', JSON.stringify({ok: false, error: 'Approval declined'})], ['r2', 'Read complete'],
+  ]);
+  assert.throws(() => grokMessage({status:'completed', model:'fixture', usage:{input_tokens:1, output_tokens:2},
+    output:[{type:'function_call',status:'incomplete', call_id:'w', name:'update',arguments:'{}'}]}), /unfinished/);
+});

@@ -153,6 +153,14 @@ describe('a share is only ever taken against a result’s true total', () => {
     expect(checkFigures('Line 1 is 105.9% of the average.', [{ data: avg }], []).unsure).toEqual(['105.9%']);
   });
 
+  it.each(['avg of Minutes', 'min of Minutes', 'max of Minutes', 'distinct of Crew'])('does not invent a total or shares for a complete %s column', measure => {
+    const data = { groups: [{ values: [30] }, { values: [70] }], measures: [measure], totals: [55] };
+    expect(checkFigures('The combined result is 100.', [{ data }], []).unsure).toEqual(['100']);
+    const other = { ...data, groups: [{ values: [24] }, { values: [56] }] };
+    expect(checkFigures('One line accounts for 30%.', [{ data: other }], []).unsure).toEqual(['30%']);
+    expect(checkFigures('The reported overall figure is 55.', [{ data }], []).unsure).toEqual([]);
+  });
+
   it('a cut result with no total of its own lends no share at all', () => {
     expect(checkFigures('Jam is 20% of it.', [{ data: { ...cut, totals: [] } }], []).unsure).toEqual(['20%']);
   });

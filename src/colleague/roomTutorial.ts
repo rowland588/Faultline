@@ -6,7 +6,7 @@ export const roomLessons = [
     match: /video|film|movie/i,
     example: 'Make me a short training video on OEE',
     voice:
-      'Hi everyone. Ask me for training media and I can turn an idea into a visual lesson. Here is a prepared sixteen-second example. Watch the packs and the three measures that determine OEE.',
+      'Hi everyone, I’m Luna. The missing 129 packs. Watch this prepared packing-line lesson and decide which loss you would investigate first.',
   },
   {
     id: 'sop',
@@ -63,7 +63,7 @@ export const roomLessons = [
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
-      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. Compare measured rates on the same basis. The slowest sustainable rate is the first constraint to investigate.',
+      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. With the same pack on each machine, the bagger has the lowest theoretical rate. That gives us a candidate. On the floor, I would look for a queue before it and check whether it waits for material or for the next machine. Then test whether relieving it raises good output from the whole line.',
   },
   {
     id: 'training',

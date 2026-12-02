@@ -1,3 +1,4 @@
+import { operationsWorksheet } from './operationsWorksheets';
 import { analyse, blankStation, lineIfRaised } from '../tools/linebalance/capacity';
 import { uid } from '../lib/ids';
 import { runCall } from '../capabilities/registry';
@@ -118,6 +119,7 @@ function capacityLesson(): DocumentDraft {
 /** A request with extra constraints goes to Claude unchanged. Exact library topics can be taught without a model call. */
 export function libraryDocument(request: NonNullable<ReturnType<typeof writingRequest>>): DocumentDraft | undefined {
   const topic = normal(request.subject).replace(/^(?:an?|the) /,'');
+  if (request.kind.toLowerCase() === 'worksheet') return operationsWorksheet(topic);
   if (request.kind.toLowerCase() === 'exercise' && /^(?:(?:visual|illustrated) )?5s(?: (?:visual|illustrated))?$/.test(topic)) return {
     title:'5S illustrated exercise',
     sections:[

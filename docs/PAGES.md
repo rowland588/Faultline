@@ -1,6 +1,16 @@
 # Faultline — page contracts
 
+Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
+
+Reopening a Luna chat with named guests shows a short attendance question. In Conversation mode Luna can speak it when you start talking. Say “yes”, “just Rebecca”, “just me”, or describe who changed. “How do you remember who was here?” in the demo shows a fictional meeting.
+
+During audience questions, “How do you learn?” shows a changeover feedback example and what carries to the next site. In private conversations, “that approach worked” reinforces a single recently consulted method. A later “that approach didn’t work” after using it withdraws the hint.
+
+In Conversation mode, say “Luna, introduce yourself to the team” or “Luna, show them” to start the automatic showcase. At the end Luna asks the room for questions and listens for the first guest.
+
 **Audience showcase** · The opening plays a real training clip, converts a demonstration upload into a draft SOP and displays a working HTML tracker. Enter a weekly reading, switch measure or save the result by voice. The room can interrupt, skip an example or choose another capability.
+
+**Manufacturing methods.** In the room demo, ask “Show me how to find the bottleneck” to compare cycle rates, see the floor checks and hear how to test the effect on good output.
 
 **Luna conversation · room demonstration.** “Luna, show them” opens an audience view with demo data. Speak a loss, ask for its original record, or request a shift handover. Finish demo returns to the app. The same view supports text and reduced motion.
 
@@ -392,7 +402,7 @@ When a stop was timed or counted on the visit, the page's first section is **Whe
 
 Under it, when the stops are on one line, **What if every week ran like this?** — *Watched for (minutes)*, *The line runs (hours a week)* and the weeks of the same (1 · 4 · 13 · 52); until both are typed it asks for them ("neither is assumed"); then the module's sentence with its range and the line saying it is an "if", how firm the stops seen make it and what it leaves out. Kept on the visit; printed on the visit report under the loss.
 
-**The Account sheet (24 November)** — opened from your initial in the top bar on every page (and the Luna environment's account control — the same sheet). **In sight:** who you are (email), **Luna** On/Off, **Team & invites** when you are the administrator, **Sign out**. **In folds** (shut by default; App & sync opens by itself when backup needs you): **Yours** — Your brand · My templates · How I work · **AI usage** (administrator only — the budget bar and link to how Luna is used) · **App & sync** — one line on the fold (*Backed up …*, or a short warning) and inside *Update Faultline* with the build on this device, the full backup story (photos and films still moving, refused rows, edits replaced, Stop waiting, Check for changes now, Repair sync) · **More** (when there is an archive or you are the administrator) — Archive · Rebuild the demo line. Taken off: the *Control room* row. On a phone each primary row is its name with a short word at its right where there is one; a sheet is solid, never see-through.
+**The Account sheet** opens from your initial. Update Luna is the first action under your email. Preferences holds the Luna switch, brand and work preferences. Administrators can manage team invitations and AI usage. Personal templates live under Tools, archived projects under Projects, and the demo-line builder under Factory setup → Demo data. Backup & sync opens on request and signals when attention is needed. Sign out still asks for confirmation.
 
 ## UI review follow-up — 17 November 2026
 

@@ -1,5 +1,22 @@
 # Luna — current state, 1 December 2026
 
+Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
+
+Returning meeting chats check previous attendance. Identified speakers are kept on their turns for later same-chat recall. Existing unlabelled turns remain unlabelled.
+
+On an identifiable topic, a completed conversation that consulted one catalogue method and saved a report makes the method available as an unverified suggestion on this device. Luna can also reuse a catalogue method after a signed-in person reports that it helped on a matching manufacturing topic. Personal method feedback stays on the current browser. Room feedback uses isolated sample storage.
+
+Both room invitations start the automatic showcase. Luna finishes by inviting questions. Spoken audience follow-ups use the isolated demo context.
+
+Manufacturing OpEx coaching now has a method-selection record for the colleague gateway and a revised bottleneck example in the room demo. Check deployment and real-model performance separately.
+
+
+**2 December · Product direction.** The [current vision](DIRECTION.md) covers discovery, creation and follow-up, with one entry point through Luna. It includes the room demo release rule and the smaller-pack discovery evaluation awaiting a real run.
+
+**Multi-step jobs** · Each gateway round receives the actual outcomes of its tool calls before the model plans another step. Job writes proposed together retain their shared approval card. Later rounds use the existing job approval rules. The figure checker derives shares only from sums and counts, including when all groups fit in the result.
+
+**Provider and library handover** · [Grok handover](LUNA-GROK-HANDOVER.md) maps provider responsibilities, reusable operational worksheets and the visual assignment. Check the branch and deployment before assuming these changes are live.
+
 **Audience showcase** · “Luna, show them” plays a prepared OEE film, extracts a draft SOP from the included sample document, and builds an interactive HTML KPI tracker. The initial sequence hands over to audience questions. Additional examples remain selectable. No client connection or paid video generation is used for the film.
 
 Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.

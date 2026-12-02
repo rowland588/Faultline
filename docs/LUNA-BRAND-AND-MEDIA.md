@@ -2,7 +2,7 @@
 
 Decision from Rowland on 1 December 2026. LUNA is the name people should see throughout the app, including operational tools, project reports, installed app surfaces and exported work. Preserve existing installations, links and saved records during the rebrand.
 
-Grok through the xAI API is the intended provider. The current Claude integration remains active. Rowland has not yet supplied an xAI API account for this integration. Verify account access, supported endpoints, tool calling, media limits, cost and output quality before switching production or offering generated video in the interface.
+Grok through the xAI API is the intended provider. The current Claude integration remains active. Rowland reported saving an xAI key and that the account was unfunded. A funded end-to-end test is still needed. See [the Grok handover](LUNA-GROK-HANDOVER.md). Verify account access, supported endpoints, tool calling, media limits, cost and output quality before switching production or offering generated video in the interface.
 
 ## Planned domain
 

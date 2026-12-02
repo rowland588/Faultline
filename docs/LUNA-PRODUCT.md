@@ -1,5 +1,7 @@
 # Luna’s product shape — 26 November 2026
 
+For current product intent and the demonstration rule, read [Luna’s product direction](DIRECTION.md). Earlier shell and provider decisions record the design at the time. Use the release handoff to check implementation status.
+
 **1 December 2026 · current product decision.** Luna is the product. Faultline is its integrated operational toolset. A project has one identity across its chats, sources, methods, tool runs, actions and reports. Choosing a method adds it to the current project. Keep record ownership and shared-line dependencies explicit when managing a project.
 
 
