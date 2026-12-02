@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## The room demo shows the view · 2 December 2026
+## The room demo uses the live views · 2 December 2026
+
+The demo chapters that used drawn stand-ins now render the app’s own result table, chart and report. The film, the document and the tracker were already live. The spoken script and the fictional packing-line stops are unchanged.
 
 Each chapter of the live demo now puts the view beside what Luna says: the film, the document, the dashboard, the stop log, the ranked chart, the records, the recovery project, the capacity comparison, one lesson slide, the handover and the follow-up rule. The chapter names and the spoken script are unchanged. The figures are still the fictional packing-line stops.
 
