@@ -1,8 +1,8 @@
 /* AI MODE, OUT LOUD — the colleague's replies spoken by the phone's own voice, and a conversation held hands-free.
  *
- * SPEAK REPLIES: each reply read out with the browser's speech synthesis — a British English voice where the device has
- * one — its markdown taken out first; stopped the moment the person starts talking or taps the microphone. Nothing goes
- * to a server: the voice is the device's.
+ * SPEAK REPLIES: Luna's own library voice when the server has it (colleague/lunaSpeak);
+ * otherwise the phone's speech synthesis. Markdown is taken out first. Stopped
+ * the moment the person starts talking or taps the microphone.
  * CONVERSATION: after a reply is spoken, the microphone opens again (tools/talk/hearing, as Line Talk listens) so the
  * person can answer without touching the phone — while the screen is on. A phone stops listening when it locks or the
  * app goes out of sight, and the screen says so; the words said so far stay in the box. */
