@@ -314,6 +314,10 @@ try {
   assert.equal(calls.length, beforeSop);
   await ask('the document I just uploaded — turn it into an SOP');
   await page.getByText(/as a SOP from “Reel-change/).filter({ visible: true }).first().waitFor();
+  if (phone) {
+    const chapter = page.locator('.ai-turn.is-colleague').last().locator('details:not([open]) > summary').filter({hasText: 'Changing the film reel'});
+    if (await chapter.count()) await chapter.first().click();
+  }
   await page.getByText(/Press STOP when the splice mark reaches the splice table\.? \(p\./).filter({ visible: true }).first().waitFor();
   await page.getByText(/draft in this chat, not on a machine/).filter({ visible: true }).first().waitFor();
   assert.equal(await page.locator('.ai-turn.is-colleague [data-report]:visible').count() > 0, true);
