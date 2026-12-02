@@ -65,7 +65,7 @@ export function demoStart(words: string) {
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }

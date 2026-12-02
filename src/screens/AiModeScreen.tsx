@@ -536,6 +536,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const reopenTimer = useRef<number | null>(null);
   /* her own words heard back lately — so their end, finished by the recogniser a moment after, is known as hers too */
   const [roomDemo, setRoomDemo] = useState<RoomDemo | null>(null);
+  const demoPlaying = useRef(false);
+  demoPlaying.current = !!roomDemo?.playing;
   const demoAdvance = useRef<number | undefined>(undefined);
   const clearDemoAdvance = () => { window.clearTimeout(demoAdvance.current); demoAdvance.current=undefined; };
   useEffect(() => () => window.clearTimeout(demoAdvance.current), []);
@@ -1760,7 +1762,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             speak(next.words, finished => {
               if (!finished || controller.signal.aborted) return;
               if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-              if (next.playing) demoAdvance.current=window.setTimeout(()=>void sendRef.current('Next'),next.lesson===0?16000:5500);
+              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },next.lesson===0?16000:5500);
             });
           } else if (voiceOn.current) reopen(true);
         } else if (voiceOn.current) {
