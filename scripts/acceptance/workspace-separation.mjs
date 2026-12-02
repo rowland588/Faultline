@@ -107,6 +107,7 @@ for (const width of [360, 820, 1440]) {
     await p.locator('.nv-sheet').waitFor();
     ok(await p.locator('.nv-sheet .nv-ri').filter({hasText:/^Today$/}).count() === 0 && await p.locator('.nv-sheet .nv-ri').filter({hasText:/^Testing$/}).count() === 0, `More has no duplicate Testing or Today at ${width}px`);
     await p.keyboard.press('Escape'); await p.locator('.nv-sheet').waitFor({state:'hidden'});
+    await p.waitForFunction(() => !history.state?.flPanel);
     await t.go('#/');
     const box = await p.locator('.ai-compose').boundingBox(), menu = await p.locator('.nv-luna-chats:visible').boundingBox();
     ok(!!box && !!menu && menu.y + menu.height <= box.y && box.y + box.height <= 1001, `Luna's composer does not cover navigation at ${width}px`);

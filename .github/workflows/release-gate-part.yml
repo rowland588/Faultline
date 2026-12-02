@@ -110,14 +110,14 @@ jobs:
             log="$RUNNER_TEMP/release-gate/$(tr ' /' '__' <<< "$name").log"
             [ -f "$log" ] || continue
             echo "::group::$(basename "$log")"
-            grep -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
+            grep -A 3 -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
             tail -n 100 "$log"
             echo '::endgroup::'
           done < "$RUNNER_TEMP/release-gate/summary.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-${{ inputs.phase }}-${{ inputs.shard-index }}-${{ github.run_id }}
+          name: release-${{ inputs.phase }}-${{ inputs.shard-index }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/release-gate/
             ${{ runner.temp }}/*vite.log
