@@ -298,7 +298,7 @@ export async function demoAnswer(
         words:
           'Here is the new week. The headline and chart changed together. This HTML file also works on its own.',
       };
-    if (index >= roomLessons.length || (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker'))
+    if (index >= roomLessons.length)
       return {
         ...state,
         view: 'overview',

@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## The room demo uses the live views · 2 December 2026
+## The demo is a story, and it does not open on the film · 2 December 2026
+
+Luna, play the demo. She says hold on, and the prepared packing-line records land in the result table. Then the chart, then the training steps, then the shift briefing, each one taking the screen. The old educational film does not open the room. The figures are still the fictional stops.
 
 The demo chapters that used drawn stand-ins now render the app’s own result table, chart and report. The film, the document and the tracker were already live. The spoken script and the fictional packing-line stops are unchanged.
 

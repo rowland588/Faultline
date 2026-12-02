@@ -22,17 +22,17 @@ describe('Luna audience demonstration', () => {
   it('teaches the full sequence and hands the room over to questions', async () => {
     let state = startDemo();
     const seen: number[] = [];
-    while (state.view === 'tutorial' && seen.length < 9) {
+    while (state.view === 'tutorial' && seen.length < 20) {
       seen.push(state.lesson);
       const next = await demoAnswer(state, 'next');
       if (!next) throw Error('Tour ended early');
       state = next;
     }
-    expect(seen).toEqual([0, 1, 2, 2]);
+    expect(seen).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9]);
     expect(state.view).toBe('overview');
     expect(state.playing).toBe(false);
     expect(state.words).toContain('What would you like to ask me?');
-    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(3);
+    expect((await demoAnswer(state, 'How do you connect to SharePoint?'))?.lesson).toBe(0);
   });
   it('shows how to test a suspected constraint when the audience asks about bottlenecks', async () => {
     const state = await demoAnswer(startDemo(), 'Show me how to find the bottleneck');

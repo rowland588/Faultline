@@ -1,5 +1,4 @@
 import { briefingRequest } from '../colleague/presentAsk';
-import { roomLessons } from '../colleague/roomTutorial';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
@@ -1776,16 +1775,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (controller.signal.aborted) return;
         setRoomDemo(next);
         if (next) {
-          const openingFilm = next.view === 'tutorial' && next.lesson === 0 && next.words === roomLessons[0].voice;
-          if (openingFilm && canSpeak()) {
-            if (voiceOn.current) vMove({ type: 'reply-words' });
-            speak(next.words, finished => {
-              if (!finished || controller.signal.aborted) return;
-              if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-            });
-          } else if (openingFilm) {
-            if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
-          } else if (canSpeak()) {
+          if (canSpeak()) {
             if (voiceOn.current) vMove({ type: 'reply-words' });
             speak(next.words, finished => {
               if (!finished || controller.signal.aborted) return;
