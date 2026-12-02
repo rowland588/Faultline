@@ -98,6 +98,7 @@ import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type S
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
 import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
+import { armLunaVoice } from '../colleague/lunaSpeak';
 import { conversationAct, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
@@ -745,7 +746,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   }, []);
   useEffect(() => () => { pauseVoiceHardware.current(); ear.current?.abort(); ear.current = null; stopSpeaking(); stopQuiet(); floorKit.current.k?.letGo(); floorKit.current.b?.letGo(); }, []);
   /* first words start at once on a phone PWA — Chrome Android pauses speechSynthesis after a quiet spell (docs/VOICE.md) */
-  useEffect(() => { warmVoice(); }, []);
+  useEffect(() => { warmVoice(); void armLunaVoice(); }, []);
 
   /* ---- out loud ---- */
   const [speakOn, setSpeakOn] = useDeviceFlag(SPEAK_KEY, false);

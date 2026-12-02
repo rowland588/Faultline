@@ -1,5 +1,7 @@
 # Voice — dictation and the two-way voice conversation (9 November)
 
+**2 December — Luna’s own voice.** When `XAI_API_KEY` is set, replies are spoken with the library voice `luna` (`/api/luna-speak`, signed-in only). The key is not in the browser. Speed still follows the existing delivery. Pitch stays with the phone’s voice. If the server has no key, the person has picked a phone voice, or a sentence fails, she uses `speechSynthesis` as before.
+
 **25 November — interrupting Luna.** Conversation listens during playback on speakers and headsets by default. Say “Luna, stop” to silence her and leave the microphone ready, or speak a new question to take the floor. A recognised command stays out of the chat. The first distinct words on speakers interrupt playback. On a recognised headset speech onset can silence it sooner. Voice settings also offer headset-only or tap-to-interrupt. The browser and device still supply speech recognition.
 
 

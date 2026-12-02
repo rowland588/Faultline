@@ -15,7 +15,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
-import { onPulse, speak } from './voice';
+import { onPulse, speak, prefersLunaVoice } from './voice';
+import { armLunaVoice, useLunaReady, warmLunaAudio } from './lunaSpeak';
 import { VOICE_SAID, type VoiceState } from './speech';
 
 /** A sample in her settings — units, a range, a figure and a question, said the way she says them (colleague/delivery). */
@@ -166,13 +167,16 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
   const english = voices.filter(v => /^en/i.test(v.lang));
   const shown = english.length ? english : voices;
   const recommended = recommendedVoiceUri(shown);
+  const luna = useLunaReady();
+  const hers = luna && prefersLunaVoice(prefs.voiceURI);
+  useEffect(() => { void armLunaVoice(); }, []);
   return (
     <div className="vm-set" data-voice-settings>
       <label className="vm-set-row">
         <span className="vm-set-k">Luna’s voice</span>
-        {shown.length ? (
-          <select className="input" value={prefs.voiceURI ?? ''} onChange={e => setPrefs({ voiceURI: e.target.value || undefined })} data-voice-pick>
-            <option value="">{recommended ? 'Her recommended voice (British English)' : 'British English, the phone’s own'}</option>
+        {shown.length || luna ? (
+          <select className="input" value={hers ? '' : (prefs.voiceURI ?? '')} onChange={e => { warmLunaAudio(); setPrefs({ voiceURI: e.target.value || undefined }); }} data-voice-pick>
+            <option value="">{luna ? 'Luna — her own voice' : recommended ? 'Her recommended voice (British English)' : 'British English, the phone’s own'}</option>
             {shown.map(v => <option key={v.uri} value={v.uri}>{v.name} — {v.lang}{v.uri === recommended ? ' · recommended' : ''}{isNatural(v) ? ' · natural' : ''}{v.local ? '' : ' (needs signal)'}</option>)}
           </select>
         ) : <span className="sub">This phone lists no voices yet — Luna uses its default voice.</span>}
@@ -187,7 +191,9 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
       </label>
       <div className="vm-set-row">
         <button type="button" className="btn" onClick={() => speakSample()} data-voice-sample>Hear her with these settings</button>
-        <span className="sub">The voice itself is your device’s — its engine decides how human it sounds. British English female voices are listed first; the one marked recommended is what Luna picks when you leave the choice on her default.</span>
+        <span className="sub">{hers
+          ? 'This is Luna’s own voice — patient, and the same on every phone. Speed still applies. If it cannot be reached, she uses the phone’s voice. Pick one of those to stay on the device.'
+          : 'The voice itself is your device’s — its engine decides how human it sounds. British English female voices are listed first; the one marked recommended is what Luna picks when you leave the choice on her default.'}</span>
       </div>
       <div className="vm-set-row" role="group" aria-label="How long it waits when you pause">
         <span className="vm-set-k">When you pause to think, it waits</span>
