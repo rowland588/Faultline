@@ -50,62 +50,65 @@ export function RoomDemoStage({
           <span>Demo data · Packing line</span>
           <button onClick={finish}>Finish demo</button>
         </header>
-        <main>
-          <p>{period}</p>
-          <h1>
-            {demo.view === 'tutorial'
-              ? lesson.title
-              : demo.view === 'analysis'
-                ? demo.analysis?.question
-                : demo.view === 'overview'
-                  ? 'Where did we lose time?'
-                  : demo.view === 'handover'
-                    ? 'Shift handover'
-                    : demo.view === 'record'
-                      ? demo.selected + ' · stop log'
-                      : demo.selected + ' in detail'}
-          </h1>
-          {demo.view === 'tutorial' ? (
-            <>
-              <blockquote>“{lesson.example}”</blockquote>
+        <main className="room-demo-stage">
+          <div className="room-demo-say">
+            <p>{demo.view === 'tutorial' ? `${demo.lesson + 1} of ${roomLessons.length}` : period}</p>
+            <h1>
+              {demo.view === 'tutorial'
+                ? lesson.title
+                : demo.view === 'analysis'
+                  ? demo.analysis?.question
+                  : demo.view === 'overview'
+                    ? 'Where did we lose time?'
+                    : demo.view === 'handover'
+                      ? 'Shift handover'
+                      : demo.view === 'record'
+                        ? demo.selected + ' · stop log'
+                        : demo.selected + ' in detail'}
+            </h1>
+            {demo.view === 'tutorial' && <p className="room-demo-ask">You say: “{lesson.example}”</p>}
+            <p className="room-demo-caption" aria-live="polite">
+              {busy ? 'Checking the demo records…' : demo.words}
+            </p>
+          </div>
+          <section className="room-demo-view" aria-label={demo.view === 'tutorial' ? lesson.shows : 'The view'}>
+            {demo.view === 'tutorial' && <p className="room-demo-view-k">{lesson.shows}</p>}
+            {demo.view === 'tutorial' ? (
               <RoomLessonExample demo={demo} respond={respond} onEdit={onEdit} />
-            </>
-          ) : demo.view === 'analysis' ? (
-            <div className="room-demo-events">
-              {demo.analysis?.rows.map((r) => (
-                <article key={r.label}>
-                  <strong>{r.value}</strong>
-                  <span>{r.label}</span>
-                </article>
-              ))}
-            </div>
-          ) : demo.view === 'overview' ? (
-            <DemoLossBars respond={respond} />
-          ) : demo.view === 'handover' ? (
-            <>
-              <p>Saved in Artifacts</p>
-              <iframe sandbox="allow-same-origin" title="Saved demo handover" srcDoc={demo.artifact} />
-            </>
-          ) : (
-            <div className="room-demo-events">
-              {entries(demo.selected).map((r) => (
-                <article key={r.id}>
-                  <strong>{minutes(r)} min</strong>
-                  <span>
-                    {r.asset} · {stamp(r)} UTC
-                  </span>
-                  {demo.view === 'record' && (
-                    <small>
-                      Stop record {r.id} · {r.category}
-                    </small>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-          <p className="room-demo-caption" aria-live="polite">
-            {busy ? 'Checking the demo records…' : demo.words}
-          </p>
+            ) : demo.view === 'analysis' ? (
+              <div className="room-demo-events">
+                {demo.analysis?.rows.map((r) => (
+                  <article key={r.label}>
+                    <strong>{r.value}</strong>
+                    <span>{r.label}</span>
+                  </article>
+                ))}
+              </div>
+            ) : demo.view === 'overview' ? (
+              <DemoLossBars respond={respond} />
+            ) : demo.view === 'handover' ? (
+              <>
+                <p className="room-demo-view-k">Saved in Artifacts</p>
+                <iframe sandbox="allow-same-origin" title="Saved demo handover" srcDoc={demo.artifact} />
+              </>
+            ) : (
+              <div className="room-demo-events">
+                {entries(demo.selected).map((r) => (
+                  <article key={r.id}>
+                    <strong>{minutes(r)} min</strong>
+                    <span>
+                      {r.asset} · {stamp(r)} UTC
+                    </span>
+                    {demo.view === 'record' && (
+                      <small>
+                        Stop record {r.id} · {r.category}
+                      </small>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </main>
         <nav aria-label="Demo examples" className="room-demo-tour-nav">
           <label>

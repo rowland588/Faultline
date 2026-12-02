@@ -1,8 +1,9 @@
-/** Each chapter teaches one request, the operation behind it and a visible example. */
+/** Each chapter names the request, then shows the view that request opens. */
 export const roomLessons = [
   {
     id: 'video',
     title: 'OEE in motion',
+    shows: 'The film view. She can keep the conversation going while it plays.',
     match: /video|film|movie/i,
     example: 'Make me a short training video on OEE',
     voice:
@@ -11,6 +12,7 @@ export const roomLessons = [
   {
     id: 'sop',
     title: 'From uploaded document to SOP',
+    shows: 'The document view. The wording stays. Each step still points at its page.',
     match: /sop|procedure|standard work|work instructions/i,
     example: 'Turn this document into an SOP',
     voice:
@@ -19,15 +21,16 @@ export const roomLessons = [
   {
     id: 'tracker',
     title: 'A dashboard that changes with the numbers',
+    shows: 'The dashboard view. Change a reading and the chart changes with it.',
     match: /kpi|html tracker|live html|interactive dashboard/i,
     example: 'Build an HTML tracker for my weekly KPIs',
     voice:
       'Ask me for an HTML tracker for a measure that matters to you. Here is a working one. I’ll add a week and the chart will update. You can switch measures, enter your own demo reading, or ask me to save the tracker to Artifacts.',
   },
-
   {
     id: 'sources',
     title: 'Bring your data to Luna',
+    shows: 'The data view. Five fictional stops. Day, machine, loss and minutes.',
     match: /connect|source files?|upload|sharepoint|onedrive/i,
     example: 'Read this packing stop log',
     voice:
@@ -36,6 +39,7 @@ export const roomLessons = [
   {
     id: 'losses',
     title: 'Find and chart the losses',
+    shows: 'The chart view. The longest bar is where the time sits, not why it was lost.',
     match: /charts?|graphs?|analyse|analyze|analysis|losses/i,
     example: 'Where did we lose time?',
     voice:
@@ -44,6 +48,7 @@ export const roomLessons = [
   {
     id: 'evidence',
     title: 'Trace a finding to its evidence',
+    shows: 'The evidence view. These rows add up to the bar. They do not say the cause.',
     match: /evidence|original|stop log|source record/i,
     example: 'Show the records behind jams',
     voice:
@@ -52,6 +57,7 @@ export const roomLessons = [
   {
     id: 'projects',
     title: 'Turn a loss into a recovery project',
+    shows: 'The project view. The finding, the action and the check stay together.',
     match: /project|recovery|dmaic|actions?/i,
     example: 'Start a Line Recovery project',
     voice:
@@ -60,6 +66,7 @@ export const roomLessons = [
   {
     id: 'tools',
     title: 'Choose a tool for the question',
+    shows: 'The capacity view. The slowest theoretical rate is a candidate, not a proof.',
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
@@ -68,6 +75,7 @@ export const roomLessons = [
   {
     id: 'training',
     title: 'Create a lesson people can use',
+    shows: 'The lesson view. A general subject. It is not a finding about this line.',
     match: /training|teach|lesson|instructions?|sop/i,
     example: 'Make a presentation explaining the Theory of Constraints',
     voice:
@@ -76,6 +84,7 @@ export const roomLessons = [
   {
     id: 'handover',
     title: 'Give the next shift a useful handover',
+    shows: 'The handover view. The same minutes, a chart, and one check for the next shift.',
     match: /hand.?over|report|presentation|artifact/i,
     example: 'Make a shift handover',
     voice:
@@ -84,6 +93,7 @@ export const roomLessons = [
   {
     id: 'followup',
     title: 'Track what changes',
+    shows: 'The follow-up view. A rule for the next reading, not a new conclusion.',
     match: /monitor|track|dashboard|schedule|email|follow.?up/i,
     example: 'Show me how to track this loss',
     voice:
