@@ -17768,6 +17768,20 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
 .vm-orb-b { border: 0; background: none; padding: 0; cursor: pointer; border-radius: var(--radius-round); }
 .vm-orb-b:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent); outline-offset: 8px; }
 .vm-orb { --lvl: 0; position: relative; width: min(56vw, 240px); aspect-ratio: 1; display: grid; place-items: center; }
+@media (min-width: 1100px) {
+  .vm-stage .vm-orb, .lc-stage .vm-orb { width: min(42vw, 520px); }
+  .vm-stage .orbit-one, .lc-stage .orbit-one, .lr-present-globe .orbit-one { animation-duration: 8s; }
+  .vm-stage .orbit-two, .lc-stage .orbit-two, .lr-present-globe .orbit-two { animation-duration: 12s; }
+  .vm-stage .orbit-three, .lc-stage .orbit-three, .lr-present-globe .orbit-three { animation-duration: 16s; }
+  .vm-stage .luna-globe.is-speaking .luna-globe-sphere,
+  .lc-stage .luna-globe.is-speaking .luna-globe-sphere,
+  .lr-present-globe .luna-globe.is-speaking .luna-globe-sphere { transform: scale(calc(1 + .32 * var(--lvl, 0))); }
+}
+.lr-present-globe { display: none; }
+@media (min-width: 1100px) {
+  .lr-present-globe { display: block; position: fixed; right: max(24px, 4vw); bottom: 8vh; width: min(34vw, 460px); z-index: 40; pointer-events: none; container-type: inline-size; }
+  .lr-present-globe .luna-globe { width: 100%; }
+}
 .vm-state { margin: 0; font-size: var(--t-h); font-weight: 700; color: var(--ink); min-height: 1.4em; }
 .vm[data-voice-state="error"] .vm-state { color: var(--st-r); }
 .vm-wave { display: flex; align-items: center; gap: 3px; height: 40px; opacity: .35; transition: opacity .2s; }
@@ -18710,6 +18724,19 @@ html[data-luna-product] .ai-empty-av.ai-orb.is-big.is-hero { width: min(260px, 5
 @keyframes lu-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 @keyframes lu-halo { 0%, 100% { transform: scale(1); opacity: .45; } 50% { transform: scale(1.08); opacity: .12; } }
 @keyframes lu-core { 0%, 100% { opacity: .4; } 50% { opacity: .85; } }
+@keyframes lu-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.luna-globe-name, .door-presence .door-name {
+  position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; margin: 0;
+  font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; font-size: 18cqi; line-height: 1; letter-spacing: -.04em;
+  pointer-events: none;
+  background: linear-gradient(100deg, var(--lu-zenith) 0%, #ffffff 40%, var(--lu-sea) 70%, #ffffff 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+.luna-globe:has(.luna-globe-name) .luna-globe-core { opacity: .22; }
+@media (prefers-reduced-motion: no-preference) {
+  .luna-globe-name, .door-presence .door-name { animation: lu-shimmer 4.2s linear infinite; }
+}
 .luna-figure { background: linear-gradient(180deg, color-mix(in srgb, var(--lu-sky) 10%, transparent), transparent 42%); }
 @keyframes lu-globe-scan { from { transform: translateX(-5%) rotate(-5deg); } to { transform: translateX(5%) rotate(5deg); } }
 html[data-luna-product] .ai-empty-av.ai-orb.is-big:not(.is-hero) { width: 190px; height: 190px; margin: 28px 0 22px; }
@@ -19495,13 +19522,13 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 
 /* The signed-out front door uses the same globe as Luna's conversation stage. */
 .door .door-hero { display: grid; justify-items: center; align-content: center; text-align: center; gap: 12px; }
-.door-presence { position: relative; display: grid; place-items: center; }
+.door-presence { position: relative; display: grid; place-items: center; width: clamp(120px, 18vw, 220px); container-type: inline-size; }
 .door-presence::before { content: ""; position: absolute; width: 168%; aspect-ratio: 1; border-radius: var(--radius-round); pointer-events: none; z-index: 0;
   background: radial-gradient(circle, color-mix(in srgb, var(--lu-sky) 42%, transparent), transparent 68%); }
-.door .door-globe { position: relative; z-index: 1; width: clamp(84px, 12vw, 168px); height: auto; aspect-ratio: 1; margin: 18px 0; }
+.door .door-globe { position: relative; z-index: 1; width: 100%; height: auto; aspect-ratio: 1; margin: 8px 0; }
 .door-alive { margin: 0; max-width: 36ch; font-size: var(--t-detail); line-height: 1.45; color: var(--ink-2); }
-@media (min-width: 1100px) { .door .door-globe { width: clamp(148px, 16vw, 220px); } }
-@media (max-width: 719px) { .door-alive { display: none; } }
+@media (min-width: 1100px) { .door-presence { width: clamp(200px, 22vw, 320px); } }
+@media (max-width: 719px) { .door-alive { display: none; } .door-presence { width: 132px; } }
 .door .door-name, .wordmark .wordmark-name { font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; letter-spacing: -.05em; }
 .door .door-lede { margin: 0; max-width: 30ch; }
 .door-maker { font-size: var(--t-detail); font-weight: 550; }
