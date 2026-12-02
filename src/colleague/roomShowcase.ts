@@ -61,7 +61,7 @@ export function validTracker(value: unknown): value is TrackerReadings {
     );
   });
 }
-export function trackerHtml(metric: Kpi, extra: boolean, kept?: TrackerReadings) {
+export function trackerHtml(metric: Kpi, extra: boolean, kept?: TrackerReadings, embedded = false) {
   // This file works independently when downloaded. Input values remain local to the file session.
   const data = { metric, extra };
   const series = kept ?? {
@@ -84,7 +84,7 @@ export function trackerHtml(metric: Kpi, extra: boolean, kept?: TrackerReadings)
     )
     .join('');
 
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>Weekly KPI tracker · demo</title><style>*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,28px);background:#f2fbfa;color:#102e40;font:16px system-ui}h2,p{margin:0 0 .4rem}label{font-size:.9rem}select,button,input{font:inherit;max-width:100%;padding:.4rem;border-radius:6px;border:1px solid #557780;background:white;color:#17364a}.plot{display:flex;align-items:flex-end;gap:1em;height:105px;margin:1em 0}.plot div{display:grid;align-content:end;gap:3px;flex:1;text-align:center;font-size:.8rem}.plot i{background:#007f83;border-radius:3px;display:block}form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}input{width:5rem}output{font-weight:700}button{cursor:pointer}</style>
 <h2>Weekly KPI tracker</h2><p>Demo readings · <output id="current">${points[points.length - 1]}${unit} latest</output></p>
@@ -94,6 +94,13 @@ export function trackerHtml(metric: Kpi, extra: boolean, kept?: TrackerReadings)
 const m=document.querySelector('#metric'),p=document.querySelector('#plot'),v=document.querySelector('#reading');m.value=initial.metric;
 function draw(){const a=series[m.value],unit=m.value==='Downtime'?' min':'%';v.max=m.value==='Good output'?'100':'';document.querySelector('#current').textContent=a[a.length-1]+unit+' latest';p.replaceChildren();a.slice(-6).forEach((n,i,b)=>{const col=document.createElement('div'),bar=document.createElement('i'),lab=document.createElement('span');bar.style.height=(n/Math.max(1,...b)*65)+'px';lab.textContent='W'+(a.length-b.length+i+1);col.append(String(n)+unit,bar,lab);p.append(col)});}
 function report(){if(parent!==window)parent.postMessage({kind:'demo-kpi-edit',metric:m.value,series},'*')}m.onchange=()=>{draw();report()};document.querySelector('#form').onsubmit=e=>{e.preventDefault();if(!v.value||!v.checkValidity())return;series[m.value].push(Number(v.value));v.value='';draw();report()};draw();</script></html>`;
+  return embedded
+    ? html
+        .replace(/<script>[\s\S]*?<\/script>/g, '')
+        .replace(/<label>Measure[\s\S]*?<\/label>/, '')
+        .replace(/<form[\s\S]*?<\/form>/, '')
+        .replace(/<noscript>[\s\S]*?<\/noscript>/, '')
+    : html;
 }
 export async function saveShowcaseTracker(state: RoomDemo) {
   const at = Date.now();
@@ -110,4 +117,17 @@ export async function saveShowcaseTracker(state: RoomDemo) {
     report,
     trackerHtml(state.editedMetric ?? state.kpi, state.extraReading, state.readings),
   );
+}
+
+export function savedTrackerData(html: string) {
+  const match = html.match(/<script>const initial=(\{[^\n]*?\}),series=(\{[^\n]*\});/);
+  if (!match) return;
+  try {
+    const { metric } = JSON.parse(match[1]);
+    const readings: unknown = JSON.parse(match[2]);
+    if ((metric === 'Downtime' || metric === 'Good output') && validTracker(readings))
+      return { metric: metric as Kpi, readings };
+  } catch {
+    return;
+  }
 }

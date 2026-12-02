@@ -3,7 +3,7 @@ import {
   makeShowcaseSop,
   sourceFile,
   trackerHtml,
-  validTracker,
+  trackerSeries,
   type Kpi,
   type TrackerReadings,
 } from './roomShowcase';
@@ -79,27 +79,70 @@ export function DemoSop({ session }: { session: string }) {
 }
 export type TrackerEdit = (metric: Kpi, readings: TrackerReadings) => void;
 export function DemoTracker({ demo, onEdit }: { demo: RoomDemo; onEdit: TrackerEdit }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow || e.origin !== 'null') return;
-      const update = e.data;
-      if (
-        update?.kind === 'demo-kpi-edit' &&
-        (update.metric === 'Downtime' || update.metric === 'Good output') &&
-        validTracker(update.series)
-      )
-        onEdit(update.metric, update.series);
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [onEdit]);
+  const metric = demo.editedMetric ?? demo.kpi;
+  const readings = demo.readings ?? {
+    Downtime: trackerSeries('Downtime', demo.extraReading && metric === 'Downtime'),
+    'Good output': trackerSeries('Good output', demo.extraReading && metric === 'Good output'),
+  };
+  return <KpiTracker metric={metric} readings={readings} onEdit={onEdit} />;
+}
+export function KpiTracker({
+  metric,
+  readings,
+  onEdit,
+}: {
+  metric: Kpi;
+  readings: TrackerReadings;
+  onEdit: TrackerEdit;
+}) {
+  const [value, setValue] = useState('');
   return (
-    <iframe
-      ref={frame}
-      title="Working HTML KPI tracker"
-      sandbox="allow-scripts"
-      srcDoc={trackerHtml(demo.kpi, demo.extraReading)}
-    />
+    <div className="room-kpi-tracker">
+      <iframe
+        title="Working HTML KPI tracker"
+        sandbox="allow-same-origin"
+        srcDoc={trackerHtml(metric, false, readings, true)}
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Number(value);
+          if (
+            !value.trim() ||
+            !Number.isFinite(n) ||
+            n < 0 ||
+            (metric === 'Good output' && n > 100) ||
+            readings[metric].length >= 1000
+          )
+            return;
+          onEdit(metric, { ...readings, [metric]: [...readings[metric], n] });
+          setValue('');
+        }}
+      >
+        <label>
+          Measure{' '}
+          <select
+            value={metric}
+            onChange={(e) => onEdit(e.target.value === 'Downtime' ? 'Downtime' : 'Good output', readings)}
+          >
+            <option>Downtime</option>
+            <option>Good output</option>
+          </select>
+        </label>
+        <label>
+          New weekly reading{' '}
+          <input
+            type="number"
+            min="0"
+            max={metric === 'Good output' ? 100 : undefined}
+            step="any"
+            required
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
+        <button type="submit">Add reading</button>
+      </form>
+    </div>
   );
 }

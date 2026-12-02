@@ -172,8 +172,8 @@ const speakInDemo = async (question, reply) => {
 };
 await speakInDemo('Build an HTML tracker for my weekly KPIs', /working one/);
 const tracker=demo.frameLocator('iframe[title="Working HTML KPI tracker"]');
-await tracker.getByLabel('New weekly reading').fill('11');
-await tracker.getByRole('button',{name:'Add reading'}).click();
+await demo.getByLabel('New weekly reading').fill('11');
+await demo.getByRole('button',{name:'Add reading'}).click();
 await tracker.locator('#current').filter({hasText:'11 min latest'}).waitFor();
 await speakInDemo('Save the tracker', /saved the working demo tracker/);
 const savedTracker=await page.evaluate(async()=> (await (await import('/src/colleague/htmlArtifacts.ts')).standingArtifacts()).find(a=>a.title==='Weekly KPI tracker · demo'));

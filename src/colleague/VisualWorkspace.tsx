@@ -1,3 +1,5 @@
+import { KpiTracker } from './RoomShowcaseMedia';
+import { savedTrackerData,trackerHtml,type TrackerReadings,type Kpi } from './roomShowcase';
 import { useEffect, useRef, useState } from 'react';
 import type { ColleagueTurn } from './conversation';
 import { dashboardDownload, illustratedHtml, type HtmlArtifact } from './htmlArtifacts';
@@ -11,6 +13,9 @@ import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
 export function ArtifactPreview({ artifact, cid, context, visible }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean }) {
+  const storedTracker=artifact.id.startsWith('demo-') && artifact.reportId.endsWith('-tracker') ? savedTrackerData(artifact.html) : undefined;
+  const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
+  const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
   const [status, setStatus] = useState('');
   const refresh = useRef<() => void>();
   const live = artifact.tracking === 'live';
@@ -66,8 +71,8 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
-    }}><span role="status">{live ? 'Live · ' + (status || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (status ? ' · ' + status : '') : 'Saved in Artifacts'}</span>{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
-    {preview && <iframe title={artifact.title} sandbox="allow-same-origin" src={preview.url} data-artifact-preview={artifact.id} />}
+    }}><span role="status">{live ? 'Live · ' + (status || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (status ? ' · ' + status : '') : 'Saved in Artifacts'}</span>{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
+    {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe title={artifact.title} sandbox="allow-same-origin" src={preview.url} data-artifact-preview={artifact.id} />}
   </div>;
 }
 
