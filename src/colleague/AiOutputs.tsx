@@ -9,7 +9,7 @@ import { chartMedia, processMedia } from '../lib/data/presentationMedia';
 import '../lib/data/presentationMedia.css';
 import '../lib/data/guideFigures.css';
 import { comparisonHtml, comparisonTable, guideFigure, guideSectionFigure, guideFigureHtml } from '../lib/data/guideFigures';
-import { seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
+import { labelSaid, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
 import { replyChartItems } from './autoChart';
 import type { Used } from './conversation';
@@ -111,6 +111,27 @@ export function ChartCard({ chart, version, results, animated = false, resultPre
   </div>;
 }
 
+/** Range of the plotted primary series. The detail card retains every category and comparison. */
+function GraphOverview({ spec, results }: { spec: Chart['versions'][number]; results: ReadonlyMap<string, DataResult> }) {
+  const series = useMemo(() => seriesOf(spec, results), [spec, results]);
+  if ('why' in series) return null;
+  const points = series.values.flatMap((value, index) => value === null ? [] : [{ value, index }]);
+  if (!points.length) return null;
+  const low = points.reduce((a, b) => a.value <= b.value ? a : b);
+  const high = points.reduce((a, b) => a.value >= b.value ? a : b);
+  const min = Math.min(0, low.value), max = Math.max(0, high.value);
+  const position = (v: number) => 100 * (v - min) / (max - min || 1);
+  const zero = position(0);
+  return <span className="lm-overview-range">
+    <small>Range shown</small>
+    {(low.index === high.index ? [low] : [low, high]).map(point => <span className="lm-overview-point" key={point.index}>
+      <span>{labelSaid(series.labels[point.index])}</span>
+      <strong>{point.value.toLocaleString('en-GB', {maximumFractionDigits: 2})}{series.unit && ' ' + series.unit}</strong>
+      <span className="lm-overview-track" aria-hidden="true"><i style={{left: Math.min(zero, position(point.value)) + '%', width: Math.abs(position(point.value) - zero) + '%'}} /><b style={{left: zero + '%'}} /></span>
+    </span>)}
+  </span>;
+}
+
 /** Reconstruct missing views in older answers from their saved results without editing the workbook or history. */
 export function ReplyCharts({ request, steps, results, charts, onShow }: {
   request: string; steps: readonly Used[]; results: ReadonlyMap<string, DataResult>;
@@ -144,7 +165,7 @@ export function ReplyCharts({ request, steps, results, charts, onShow }: {
   const kind = item.preview ? 'result' : 'chart';
   return <section ref={panel} className="lm-chat-charts" aria-label="Graphs" data-graph-visible={visible} data-reply-graphs={items.length}>
     {items.length > 1 && <nav aria-label="Choose a graph" className="lm-graph-nav">
-      {items.map((v, i) => <button key={v.chart.id + ':' + v.version} type="button" aria-pressed={i === active} onClick={() => { setIndex(i); setPlaying(false); }}>{v.label}</button>)}
+      {items.map((v, i) => <button key={v.chart.id + ':' + v.version} type="button" aria-label={v.label} className="lm-overview-card" aria-pressed={i === active} onClick={() => { setIndex(i); setPlaying(false); }}><span>{v.label}</span><GraphOverview spec={v.spec} results={results} /></button>)}
       <button type="button" className="lm-graph-play" aria-pressed={playing} onClick={() => { if (!playing) { setIndex(0); setPlayback(n => n + 1); } setPlaying(!playing); }}>{playing ? 'Pause' : 'Play graphs'}</button>
     </nav>}
     {items.length === 1 && <button type="button" className="linkish lm-replay" onClick={() => setPlayback(n => n + 1)}>Replay graph</button>}

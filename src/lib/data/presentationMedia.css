@@ -106,3 +106,16 @@
 .lm-chat-charts[data-graph-visible="false"] :is(.lm-bar,.lm-compare,.lm-trace,.lm-rank) { animation-play-state:paused; }
 .lm-chat-charts .lm-replay { min-height:44px; }
 @media(prefers-reduced-motion:reduce) { .lm-chat-charts .lm-replay { display:none; } }
+
+.lm-chat-charts .lm-graph-nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.5rem; align-items:stretch; }
+.lm-graph-nav .lm-overview-card { min-width:0; padding:.8rem; text-align:start; border:1px solid var(--line); background:var(--surface); }
+.lm-overview-card[aria-pressed="true"] { box-shadow:inset 0 0 0 2px currentColor; }
+.lm-overview-card>span:first-child { font-weight:700; }
+.lm-overview-range,.lm-overview-point { display:grid; gap:.3rem; }
+.lm-overview-range { margin-top:.6rem; gap:.65rem; }
+.lm-overview-point { grid-template-columns:minmax(0,1fr) auto; align-items:baseline; overflow-wrap:anywhere; font-size:.85rem; }
+.lm-overview-point strong { font-variant-numeric:tabular-nums; }
+.lm-overview-track { position:relative; grid-column:1/-1; height:5px; background:color-mix(in srgb,currentColor 10%,transparent); }
+.lm-overview-track i,.lm-overview-track b { position:absolute; height:100%; background:currentColor; }
+.lm-overview-track b { width:1px; height:9px; top:-2px; }
+.lm-chat-charts .lm-graph-play { grid-column:1/-1; }

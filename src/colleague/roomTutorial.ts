@@ -79,7 +79,7 @@ export const roomLessons = [
     match: /hand.?over|report|presentation|artifact/i,
     example: 'Make a shift handover',
     voice:
-      'Say “make a shift handover”. I turn the finding into a readable report with a chart, the stop records and a next check. Ask me now and I’ll save the actual demo handover to Artifacts and open it.',
+      'Say “make a shift handover”. I turn the finding into a readable report with a chart, the stop records and a next check. For slides from the same figures, say “present this to the shift leaders”. I’ll save the briefing in Artifacts.',
   },
   {
     id: 'followup',

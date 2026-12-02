@@ -94,3 +94,8 @@ export function presentLead(reply: string, offering: boolean): string {
 export function presentOffered(suggestions: readonly string[] | undefined): boolean {
   return !!suggestions?.some(s => s === PRESENT_CHIPS[0] || s === 'Show that as a graph');
 }
+
+/** Resolve direct requests to present existing visuals locally. Tailored analysis stays with the model. */
+export function briefingRequest(words: string) {
+  return /^(?:luna[, ]+)?(?:please )?(?:present|brief (?:us|me) on) (?:this|that|these|those)(?: (?:charts|graphs|results|figures))?(?: (?:to|for) (?:the |our )?(?:shift leaders|team|board|customer))?[.!?]*$/i.test(words.trim());
+}

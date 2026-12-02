@@ -1,5 +1,9 @@
 # Luna — current state, 1 December 2026
 
+## Cost variance visuals · 2 December 2026
+
+Multi-chart replies compare plotted ranges and preserve the signed source values. Direct presentation requests reuse saved results in a separate HTML artifact. The room demo supports the same briefing request using its stop log.
+
 Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
 
 Returning meeting chats check previous attendance. Identified speakers are kept on their turns for later same-chat recall. Existing unlabelled turns remain unlabelled.

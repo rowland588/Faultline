@@ -76,8 +76,8 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   </div>;
 }
 
-export function VisualWorkspace({ turn, request, outs, conversationId, onDashboard }: {
-  turn: ColleagueTurn; request: string; outs: VisualOutputs; conversationId?: string; onDashboard: (document: boolean) => void;
+export function VisualWorkspace({ turn, request, outs, conversationId, onDashboard, onBriefing }: {
+  turn: ColleagueTurn; request: string; outs: VisualOutputs; conversationId?: string; onDashboard: (document: boolean) => void; onBriefing: () => void;
 }) {
   const visual = visualsOf(turn, request, outs);
   const documentOnly = !visual.charts.length && !visual.forms.length && visual.reports.length === 1 && textDocument(visual.reports[0]);
@@ -91,6 +91,7 @@ export function VisualWorkspace({ turn, request, outs, conversationId, onDashboa
   return <div className="luna-visual-work">
     {groups.length > 1 && <nav className="lm-graph-nav" aria-label="Choose a visual">{groups.map((g,i) => <button type="button" key={i} aria-pressed={active === i} onClick={() => setIndex(i)}>{g.title}</button>)}</nav>}
     {groups[active]?.body ?? <p>These visuals are no longer available.</p>}
+    {visual.charts.length > 0 && <button type="button" className="btn" onClick={onBriefing}>Present graphs</button>}
     {(visual.charts.length > 0 || visual.reports.length > 0) && <button type="button" className="btn" onClick={() => onDashboard(documentOnly)}>{documentOnly ? 'Save HTML' : 'Make HTML dashboard'}</button>}
   </div>;
 }
