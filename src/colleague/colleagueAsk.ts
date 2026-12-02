@@ -354,6 +354,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   ];
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
   const personText = lastPerson?.text ?? '';
+  const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
+    && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
   const fastStart = !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
   const mergeSug = (gateway: readonly string[]) => followUpSuggestions(ran, gateway, personText);
   /* the steps that ran in this answer, by name */
@@ -420,9 +422,12 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       /* remaining fast chat must not wait on files, Today or what-stands-now — a hello never reaches here.
          A pending work round reuses this answer's first focus unless the subject moved. */
       const focus = fastStart ? (pending ? await ask.focus() : '') : await (heldFocus ??= Promise.resolve(ask.focus()));
+      const needsShareQuery = groupedShare && /\b(?:workbook|sheet|dataset|data source)\b/i.test(focus)
+        && !ran.has('query_workbook') && !ran.has('query_data');
+      const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
       const body: ColleagueBody = {
         task: 'colleague', turns, ...(ask.images?.length ? { images: ask.images } : {}),
-        focus: stopping ? `${focus}\n${STOP_NOTE}` : focus, ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
+        focus: [analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
         ...(ask.spoken ? { spoken: true } : {}), ...(ask.client ? { client: ask.client } : {}),
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));

@@ -68,6 +68,14 @@ describe('the client loop', () => {
     expect(work.bodies[0].focus).toBe('Current: Line 3');
   });
 
+  it('guides grouped shares to the data query until the source has been queried', async () => {
+    const r = rig([{ ok: true, reply: '', calls: [{ id: 'q', name: 'query_data', input: {} }] }, { ok: true, reply: 'Here are the results.' }]);
+    r.deps.describe = () => ({ kind: 'read', title: 'Query source' });
+    await colleagueLoop({ ...ask, turns: [{ role: 'person', text: 'What proportion of units came from each supplier?', at: 'now' }], focus: () => 'Workbook: deliveries' }, r.deps);
+    expect(r.bodies[0].focus).toContain('derive the share');
+    expect(r.bodies[1].focus).toBe('Workbook: deliveries');
+  });
+
   it('a pending work round reuses this answer’s first focus', async () => {
     let focused = 0;
     const r = rig([
