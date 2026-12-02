@@ -41,10 +41,7 @@ try {
     await (await caches.open('faultline-update-proof')).put('/proof', new Response('keep this cache'));
   });
   const openAccount = async () => {
-    const app = page.locator('[data-fold="acct-app"] .fold-toggle');
-    if (!await app.isVisible()) await page.getByRole('button', { name: /^Account —/ }).click();
-    await app.waitFor();
-    if (await app.getAttribute('aria-expanded') === 'false') await app.click();
+    if (!await page.locator('[data-acct-update]').isVisible()) await page.getByRole('button', { name: /^Account —/ }).click();
     await page.locator('[data-acct-update]').waitFor();
   };
   const check = async () => { await openAccount(); await page.locator('[data-acct-update] button').click(); };
