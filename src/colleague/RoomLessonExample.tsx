@@ -66,7 +66,7 @@ export function DemoLossBars({ respond }: { respond: (s: string) => void }) {
       <div className="room-demo-picks">
         {ranked.rows.map((row) => (
           <button key={row.category} type="button" onClick={() => respond(row.category)}>
-            {row.category}
+            {row.category} {row.mins} min
           </button>
         ))}
       </div>

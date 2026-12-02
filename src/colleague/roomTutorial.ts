@@ -3,20 +3,20 @@ export const roomLessons = [
   {
     id: 'video',
     title: 'OEE in motion',
-    shows: 'The film view. She can keep the conversation going while it plays.',
+    shows: 'A film prepared before we walked in. This is the player Luna uses.',
     match: /video|film|movie/i,
     example: 'Make me a short training video on OEE',
     voice:
-      'Hi everyone, I’m Luna. The missing 129 packs. Watch this prepared packing-line lesson and decide which loss you would investigate first.',
+      'Hold on. Here we go. I’m Luna. This film was prepared before we walked in. It is one thing I can deliver: an educational film for the team. The missing 129 packs. When it ends, I will keep going.',
   },
   {
     id: 'sop',
     title: 'From uploaded document to SOP',
-    shows: 'The document view. The wording stays. Each step still points at its page.',
+    shows: 'A document, prepared and then filled in as steps. The wording stays. Each step still points at its page.',
     match: /sop|procedure|standard work|work instructions/i,
     example: 'Turn this document into an SOP',
     voice:
-      'Give me a procedure and say “turn this into an SOP”. Watch this sample document open. I’m extracting its numbered steps now, preserving the original wording and linking each step to its page. This draft is ready for review.',
+      'You can ask me for training. Give me a procedure and say turn this into an SOP. The sample was ready. Watch the steps appear, in the original wording, each one still pointing at its page.',
   },
   {
     id: 'tracker',
@@ -25,25 +25,25 @@ export const roomLessons = [
     match: /kpi|html tracker|live html|interactive dashboard/i,
     example: 'Build an HTML tracker for my weekly KPIs',
     voice:
-      'Ask me for an HTML tracker for a measure that matters to you. Here is a working one. I’ll add a week and the chart will update. You can switch measures, enter your own demo reading, or ask me to save the tracker to Artifacts.',
+      'Ask me for an HTML tracker for a measure that matters. Here is a working one, already organised. I will add a week and the chart will update. You can enter a reading, or ask me to save the tracker to Artifacts.',
   },
   {
     id: 'sources',
     title: 'Bring your data to Luna',
-    shows: 'The data view. Five fictional stops. Day, machine, loss and minutes.',
+    shows: 'The data view. These records were prepared. Luna reads them with the same result table as a conversation.',
     match: /connect|source files?|upload|sharepoint|onedrive/i,
     example: 'Read this packing stop log',
     voice:
-      'Hi everyone. I’m Luna. I can read a workbook you upload or a source you connect, such as SharePoint. Say “read this packing stop log”. Here are the records I’ll use today. This is demo data. You can interrupt me or say next.',
+      'I can take your data, or connect to a source you choose, such as SharePoint. Say read this packing stop log. These records were prepared for today. This is demo data. You can interrupt me or say next.',
   },
   {
     id: 'losses',
     title: 'Find and chart the losses',
-    shows: 'The chart view. The longest bar is where the time sits, not why it was lost.',
+    shows: 'The chart Luna draws in a conversation. The longest bar is where the time sits, not why it was lost.',
     match: /charts?|graphs?|analyse|analyze|analysis|losses/i,
     example: 'Where did we lose time?',
     voice:
-      'Ask “where did we lose time?” I group the recorded stops by reason, add the minutes and rank them. Pick a bar by saying its name. You can also ask your own question about this log.',
+      'Then I work the data. Ask where did we lose time. I group the recorded stops, add the minutes and rank them. This is the chart I draw in a conversation. Pick a bar by saying its name.',
   },
   {
     id: 'evidence',

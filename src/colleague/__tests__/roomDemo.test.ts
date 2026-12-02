@@ -7,6 +7,7 @@ vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 describe('Luna audience demonstration', () => {
   it('opens for an invitation without taking ordinary customer requests', () => {
     expect(demoStart('Luna, show them.')).toBe(true);
+    expect(demoStart('Luna, play the demo')).toBe(true);
     expect(demoStart('Luna, show them the real project dashboard')).toBe(false);
   });
   it('retains the selected loss for evidence, rates and percentages', async () => {
