@@ -133,3 +133,31 @@
     animation: none;
   }
 }
+
+dialog.room-demo[open] {
+  --ink: #f3f8ff;
+  background: radial-gradient(ellipse at 85% 10%, #173e50 0, transparent 55%), #10253c;
+}
+dialog.room-demo[open] main h1 {
+  color: #f3f8ff;
+  -webkit-text-fill-color: #f3f8ff;
+  margin: .18em 0 .5em;
+}
+dialog.room-demo[open] main > p:first-child {
+  color: #98e3df;
+  font-weight: 600;
+}
+dialog.room-demo[open] .room-demo-bars button {
+  font-size: clamp(1rem, 2vw, 1.45rem);
+  min-height: 48px;
+}
+dialog.room-demo[open] .room-demo-caption {
+  margin-top: 1.25rem;
+  font-size: clamp(1rem, 1.4vw, 1.2rem);
+  color: #d9e8f3;
+}
+dialog.room-demo[open] footer input {
+  background: #203c57;
+  color: #f3f8ff;
+  -webkit-text-fill-color: #f3f8ff;
+}
