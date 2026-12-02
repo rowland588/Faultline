@@ -7,11 +7,11 @@ it('transfers method feedback across sites without carrying either discussion, a
   const store = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value), removeItem: (key: string) => data.delete(key) };
   const turns: ColleagueTurn[] = [
     { id: 'a', at: 1, kind: 'typed', text: 'Acme line 9 has a long changeover' },
-    { id: 'b', at: 2, kind: 'reply', used: [{ callId: 'c', name: 'method_knowledge', title: 'Read', kind: 'read', status: 'done', says: 'SMED (changeover.smed) — application guidance', refs: [] }] },
+    { id: 'b', at: 2, kind: 'reply', used: [{ at: 2, callId: 'c', name: 'method_knowledge', title: 'Read', kind: 'read', status: 'done', says: 'SMED (changeover.smed) — application guidance', refs: [] }] },
   ];
   observeMethodUse('owner', turns[0].text!, turns[1], store);
   expect(data.size).toBe(0);
-  turns[1].used!.push({ callId: 'd', name: 'build_report', title: 'Private title', kind: 'write', status: 'done', says: 'Private facts', refs: [{kind:'convreport', id:'private', label:'Acme', href:''}] });
+  turns[1].used!.push({ at: 2, callId: 'd', name: 'build_report', title: 'Private title', kind: 'write', status: 'done', says: 'Private facts', refs: [{kind:'convreport', id:'private', label:'Acme', href:''}] });
   observeMethodUse('owner', turns[0].text!, turns[1], store);
   expect(practiceHint('owner', 'changeovers', store)).toContain('effectiveness unverified');
   learnFromMethodFeedback('owner', 'that approach worked', turns, store);

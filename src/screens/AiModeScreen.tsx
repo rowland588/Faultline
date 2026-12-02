@@ -58,6 +58,7 @@ import { MoreMenu, type MoreItem } from '../ui/parts';
 import { Fold } from '../ui/Fold';
 import { Sheet, SheetRow } from '../ui/Sheet';
 import { PreferencesSheet } from '../ui/PreferencesSheet';
+import { attendanceQuestion, attendanceReply, chatSpeaker, meetingRecall } from '../colleague/meetingMemory';
 import { learnFromMethodFeedback, observeMethodUse, practiceHint } from '../colleague/practiceMemory';
 import { preferencesText } from '../lib/preferences';
 import { Ear, NOTHING_HEARD, joinWords, recognitionOf, troubleSaid, type Trouble } from '../tools/talk/hearing';
@@ -403,6 +404,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => { void reload(); return onDataChange(() => void reload()); }, [reload]);
 
   const facts = study ? factsOfConversation(study) : undefined;
+  const openingChat = useRef(id);
+  const [returningRoom, setReturningRoom] = useState<string[]>([]);
+  useEffect(() => {
+    if (!study || study.id !== openingChat.current) return;
+    openingChat.current = undefined;
+    const saved = factsOfConversation(study);
+    setReturningRoom(saved.room?.length ? saved.room : saved.previousMeetingRoom ?? []);
+  }, [study]);
+  const checkIn = attendanceQuestion(returningRoom);
   const turns = useMemo(() => {
     if (!facts) return [];
     const books = (facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [];
@@ -1092,7 +1102,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
       const {request, writing, site, note} = authorBrief(latestWords, asked);
-      const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request)].filter(Boolean).join('\n');
+      const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
@@ -1275,7 +1285,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         } catch (e) { console.warn('the chart could not be drawn by itself', e); }
         /* WHO IS IN THE ROOM (PEOPLE IN THE ROOM, tools/colleague/colleagueAssist): the reply said it changed — kept on this
            conversation and told back with every turn */
-        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room } })); }
+        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room, ...(room.length ? { previousMeetingRoom: room } : {}) } })); }
         /* the job as it stood when she finished — kept on the answer when this turn planned or moved it */
         const savedConversation = (await getStudy(cid)) as ToolStudy;
         const lossChoices = discovery && !end.stopped ? recordedLossChoices([...steps.values()], outputsOfConversation(savedConversation).results) : [];
@@ -1396,10 +1406,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
-    const room = conversationFacts.room;
+    const room = checkIn ? [] : conversationFacts.room;
     if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(), hour: new Date().getHours(), room }) : null;
-    const immediate = hello;
+    const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
+    if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
+    const immediate = attendance?.words ?? hello;
     if (immediate) {
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);
@@ -1780,9 +1792,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         return;
       }
       const cid = await ensure();
+      if (text && checkIn) {
+        await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: [], previousMeetingRoom: returningRoom } }));
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: 'reply', text: checkIn, byCode: true });
+        setReturningRoom([]);
+      }
       if (text) {
         if (hall) setHallGlass('');
-        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
         setBox(''); setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
         if (await answeredInCode(cid, text, wasSpoken, sourceTurn)) return;
@@ -1853,7 +1870,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     voiceOn.current = true;
     setVoice(true); setVNote(''); setSaying('');
     vMove({ type: 'open' });
-    startListening();
+    if (checkIn && canSpeak()) {
+      setHallGlass(checkIn); setSaying(checkIn);
+      speak(checkIn, finished => { if (finished && voiceOn.current) startRef.current(); });
+    } else startListening();
   };
   /* VOICE FROM ANOTHER PAGE (Today's voice button, 11 November): the voice conversation started here, once */
   const openVoiceRef = useRef(openVoice); openVoiceRef.current = openVoice;
@@ -2105,7 +2125,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
-  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={(facts as { room?: string[] } | undefined)?.room ?? []}
+  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
   /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
@@ -2143,6 +2163,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         void stopListening(); setVoice(false); vMove({type:'close'});
       }}/>}
       <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
+        {checkIn && !hall && <p className="ai-reminder" role="status">{checkIn}</p>}
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
         <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
@@ -2331,7 +2352,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
       {voice && (hall ? (
-        <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
           thread={<ol className="ai-turns" aria-label="The conversation">{turns.map(t => t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
