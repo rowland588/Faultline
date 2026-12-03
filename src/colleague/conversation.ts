@@ -17,6 +17,7 @@ import { draftSaid } from '../capabilities/drafts';
 import type { TalkTurn } from '../tools/talk/talk';
 import type { StudyFacts, ToolStudy } from '../lib/study';
 import { lendsNothing, type FigureSource } from './figureCheck';
+import { speakerRequest } from './meetingMemory';
 import { jobSaid } from './job';
 import { domainFocusHint } from '../tools/colleague/colleagueDomain';
 
@@ -366,3 +367,11 @@ export const clearSessionFocus = (patch: Patch, id: string) =>
 /** A turn's used capability changed in place (a write card answered). */
 export const changeUsed = (patch: Patch, id: string, turnId: string, callId: string, change: Partial<Used>) =>
   changeTurn(patch, id, turnId, t => ({ ...t, used: (t.used ?? []).map(u => (u.callId === callId ? { ...u, ...change } : u)) }));
+
+
+/** The gateway receives attribution and evidence references. Local command decisions use the operator's words. */
+export function conversationInput(history: readonly ColleagueTurn[], labels: ReadonlyMap<string, string>) {
+  const last = [...history].reverse().find(t => !t.struck && (t.kind === 'said' || t.kind === 'typed' || t.kind === 'photo'));
+  const words = last?.kind === 'photo' ? undefined : last?.text ?? last?.heard;
+  return {turns: gatewayTurns(history, labels), personText: words ? speakerRequest(words, last?.meetingSpeaker) : undefined};
+}

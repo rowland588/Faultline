@@ -25,7 +25,7 @@ import type { Workspace } from '../../types';
 import { capabilityByName, runCall } from '../../capabilities/registry';
 import type { CapCtx } from '../../capabilities/types';
 import { colleagueLoop, invokeColleague, type LoopEnd } from '../colleagueAsk';
-import { appendTurn, changeTurn, factsOfConversation, gatewayTurns, newConversation, turnsOfConversation, workedInCode, type Used } from '../conversation';
+import { appendTurn, changeTurn, factsOfConversation, conversationInput, newConversation, turnsOfConversation, workedInCode, type Used } from '../conversation';
 import { conversationFocus, drawWhatWasAsked, earlierResults, noteConfirmed, prepareCall, recordStep } from '../turnRules';
 import { preferencesText } from '../../lib/preferences';
 import { attachWorkbook, importDowntime } from '../attachWorkbook';
@@ -284,7 +284,7 @@ export async function runScenario(sc: ExamScenario, o: RunOpts): Promise<{ conve
     const cards = new Map<string, 'yes' | 'no'>();
     let end: LoopEnd;
     try {
-      end = await colleagueLoop({ turns: gatewayTurns(asked, new Map()), worked: workedInCode(asked), earlier: await earlierResults(cid), focus: () => conversationFocus(cid), today: o.today, conversationId: cid, preferences: preferencesText }, {
+      end = await colleagueLoop({ ...conversationInput(asked, new Map()), worked: workedInCode(asked), earlier: await earlierResults(cid), focus: () => conversationFocus(cid), today: o.today, conversationId: cid, preferences: preferencesText }, {
         invoke: o.invoke ?? invokeColleague,
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => { const r = await runCall(ctx(), call, { confirmed }); if (r.ok && confirmed) await noteConfirmed(cid, call, r); return r; },

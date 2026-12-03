@@ -93,7 +93,7 @@ import { captured, metricsOf, missing, toolTitle, valueWords } from '../capabili
 import { studyHref } from '../lib/studyLinks';
 import { can as canAt } from '../lib/access';
 import {
-  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, gatewayTurns,
+  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, conversationInput,
   isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
@@ -1166,7 +1166,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const [inHand, earlier] = await Promise.all([inHandOnce, earlierOnce]);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        turns: site ? [{role:'person',text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}] : gatewayTurns(asked, named),
+        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(asked, named)),
         worked: site ? [] : workedInCode(asked),
         earlier,
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
