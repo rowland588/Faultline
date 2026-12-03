@@ -1,4 +1,4 @@
-import { DemoFilm, DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
+import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
 import { ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
 import { capacityView, evidenceLog, followView, handoverView, lossView, projectView, stopLog } from './demoLive';
@@ -24,8 +24,6 @@ export function RoomLessonExample({
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
     </ol>
   );
-  if (lesson.id === 'video')
-    return <DemoFilm paused={demo.words.startsWith('Paused.')} onEnded={() => { if (demo.playing) respond('Next'); }} />;
   if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
   if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;
   if (lesson.id === 'losses') return <DemoLossBars respond={respond} />;
