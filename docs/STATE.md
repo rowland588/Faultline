@@ -26,6 +26,8 @@ The packing run said “Performance (6M)” for a saved DMAIC project. Replaying
 
 [PR 140](https://github.com/rowland588/Faultline/pull/140) reached Vercel READY and the public version endpoint served 5cf1100b. [PR 141](https://github.com/rowland588/Faultline/pull/141) merged after the project draft and scope checks passed; deployment follows that merge.
 
+An attributed meeting turn (“Maya speaking, what if we recorded 181 grams?”) allowed a proposed write into an already approved study. Local intent now uses the actual request while the model transcript retains Maya’s attribution. A direct request to add the measured value still records it. Explicit “do not log that reading” and “should we …?” keep the active records untouched.
+
 ## Luna conversations · 3 December 2026
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.

@@ -6,7 +6,7 @@ In a long chat, Luna sends the recent exchange, attached photo references and ea
 
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
-When an operator asks to discuss a hypothetical or explicitly withholds changes, the conversation leaves saved work and the active plan intact. An explicit instruction on the next turn can record the measurement under the existing project permissions.
+When an operator asks to discuss a hypothetical or explicitly withholds changes, the conversation leaves saved work and the active plan intact. This also applies to named speakers in a meeting. “Should we log this?” leaves the study untouched. An explicit instruction on the next turn can record the measurement under the existing project permissions.
 
 A new chat can retrieve the account holder’s unfinished document by operational project. The project overview names outstanding drafts. Continuing a charter uses its original draft ID, and making it a record still requires confirmation. In the room demo say “Show us an unfinished charter” for an example.
 
