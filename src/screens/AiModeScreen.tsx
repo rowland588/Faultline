@@ -101,7 +101,7 @@ import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type S
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
 import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
-import { conversationAct, reportInputOf } from '../colleague/acts';
+import { conversationAct, discussionOnly, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
 import { enterConversationMode } from '../colleague/lunaPanel';
@@ -1391,7 +1391,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string): Promise<boolean> => {
-    if (waits.current.size) return false;
+    if (waits.current.size || discussionOnly(text)) return false;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
       const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
