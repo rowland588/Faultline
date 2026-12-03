@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exampleShift, filmHtml, filmPlan, filmRequest } from '../lessonFilm';
+import { findLibraryFilm } from '../filmLibrary';
 
 describe('a film from an ask', () => {
   it('hears a film ask and ignores a film jam', () => {
@@ -28,5 +29,8 @@ describe('a film from an ask', () => {
     expect(lesson?.scenes.some(scene => /71\.8%/.test(scene.figure))).toBe(false);
     expect(lesson?.scenes[0]?.say).toMatch(/not your line/i);
     expect(filmPlan({ subject: 'underwater basket weaving', ofThis: false })).toBeUndefined();
+    expect(findLibraryFilm('sensors')?.title).toMatch(/Sensors/);
+    expect(findLibraryFilm('downtime')?.title).toBe('Downtime Data Story');
+    expect(findLibraryFilm('5S')).toBeUndefined();
   });
 });
