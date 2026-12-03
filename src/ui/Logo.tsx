@@ -5,7 +5,7 @@ export function LogoMark({ size = 28 }: { size?: number; id?: string }) {
 }
 
 export function Wordmark({ size = 34 }: { size?: number }) {
-  return <div className="wordmark"><LogoMark size={size} /><span className="wordmark-name">{PRODUCT.mark}</span></div>;
+  return <div className="wordmark"><LogoMark size={size} /></div>;
 }
 
 export function BootSplash() {

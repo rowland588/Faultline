@@ -6,18 +6,13 @@ interface Props {
   size?: 'mark' | 'stage';
   state?: VoiceState | 'thinking';
   globeRef?: Ref<HTMLSpanElement>;
-  /** The word sits in the sphere. Small marks stay unnamed. */
-  named?: boolean;
-  /** Extra class on the word, when a screen already looks for it. */
-  nameClass?: string;
 }
 
-/** Luna's globe, from a quiet conversation avatar to the responsive voice stage. */
-export function LunaGlobe({ className, size = 'mark', state, globeRef, named = false, nameClass }: Props) {
-  return <span ref={globeRef} className={`luna-globe ${className}${state ? ' is-' + state : ''}`} data-globe-size={size} aria-hidden={named ? undefined : true}>
+/** Luna's globe. The app is her name; the sphere does not write it. */
+export function LunaGlobe({ className, size = 'mark', state, globeRef }: Props) {
+  return <span ref={globeRef} className={`luna-globe ${className}${state ? ' is-' + state : ''}`} data-globe-size={size} aria-hidden>
     <span className="luna-globe-halo" />
     <span className="luna-globe-sphere" />
-    {named && <span className={'luna-globe-name' + (nameClass ? ' ' + nameClass : '')}>Luna</span>}
     <span className="luna-globe-core" />
     <span className="luna-globe-orbit orbit-one" />
     <span className="luna-globe-orbit orbit-two" />

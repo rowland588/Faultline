@@ -107,7 +107,7 @@ export function ConversationMode(p: ConversationModeProps) {
 
       <div className={`lc-stage${thinking ? ' is-thinking' : ''}`}>
         <button type="button" className="lc-orb-b" onClick={speaking ? p.onInterrupt : p.onTap} aria-label={speaking ? 'Interrupt Luna' : p.state === 'idle' ? 'Talk' : 'Luna is listening'} data-voice-orb>
-          <LunaGlobe className="lc-orb vm-orb" size="stage" named state={p.state} globeRef={orb} />
+          <LunaGlobe className="lc-orb vm-orb" size="stage" state={p.state} globeRef={orb} />
         </button>
 
         <p className="lc-state" role="status" aria-live="polite" data-voice-said>{said}</p>

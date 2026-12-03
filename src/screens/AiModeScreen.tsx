@@ -2190,9 +2190,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
           <LunaGlobe className="ai-head-av ai-orb" state={asking ? 'thinking' : undefined} />
           <div className="ai-head-main">
-            {/* "LUNA" over a conversation's own title says whose it is; over the title "Luna" it said her name twice (12 November) */}
-            {title !== 'Luna' && <p className="ai-eyebrow">LUNA</p>}
-            <h1 className="ai-title" data-ai-title>{title}</h1>
+            {title !== 'Luna' && <h1 className="ai-title" data-ai-title>{title}</h1>}
           </div>
           <div className="ai-head-acts">
             {timers.running.slice(0, 1).map(t => (
@@ -2255,7 +2253,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite">
           {turns.length === 0 && (
             <li className="ai-empty">
-              <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} named={lunaProductEmpty} nameClass="ai-empty-g" />
+              <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
             </li>
           )}
           {turns.map(t => t.kind === 'reply'

@@ -663,7 +663,7 @@ export const PAGES = (sd, cap) => [
     /* 8 November, docs/AI-MODE.md: the colleague — the conversation, its context and its door */
     /* a desk only since 20 November: on a phone her name is in the top bar (Luna ▾ — the phone line below), and the row that said only "Luna" under it is gone; a conversation's own title still has its row there (lunar-environment.mjs, tiny-navigation.mjs).
        24 November empty env: the calm header hides the title row — the hero's name stands for it until the first turn. */
-    { what: 'the empty conversation names Luna', sel: '.ai-empty-g', text: /^Luna$/ },
+    { what: 'the empty conversation is the globe, with no written name', sel: '.ai-empty .luna-globe' },
     { what: 'the box with Send', sel: '.ai-type' },
     /* 9 November, the box as a chat's: ＋ for a photo taken, photos or a factory document, and the round Send */
     { what: '＋ — a photo taken, photos or a factory document', sel: '.ai-type .ai-plus' }, { what: 'the round Send', sel: '.ai-type .ai-send' },

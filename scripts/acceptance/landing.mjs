@@ -43,9 +43,9 @@ const open = async (w, h) => {
 const { ctx, page } = await open(1360, 900);
 
 /* 1 — the name and the sentence */
-ok(flat(await page.locator('.door-name').innerText()) === 'Luna', 'the sign-in names Luna');
+ok(await page.locator('.door-name').count() === 0, 'the sign-in does not write her name');
 ok(await page.locator('.door-hero .luna-globe[data-globe-size="stage"]').isVisible(), 'the conversation globe is the sign-in identity');
-ok(await page.locator('.door-name').evaluate(e => getComputedStyle(e).fontFamily.includes('Geist')), 'Luna uses her own wordmark typography');
+ok(await page.locator('.door-hero .luna-globe-name').count() === 0, 'the globe does not write her name');
 ok(flat(await page.locator('.door-maker').innerText()) === 'Opex Elevate', 'the maker is identified');
 const all = flat(await page.locator('.door').innerText());
 ok(!/Performance \(6M\)|Programs and tests on the line|project[- ]management/i.test(all), '1 none of the old words, and never "project management"');

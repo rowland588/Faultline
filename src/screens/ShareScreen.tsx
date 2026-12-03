@@ -74,7 +74,6 @@ function Brand() {
   return (
     <div className="sh-brand">
       <LogoMark size={30} id="sh" />
-      <span className="sh-name">Luna</span>
     </div>
   );
 }
