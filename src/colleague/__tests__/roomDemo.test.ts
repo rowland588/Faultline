@@ -8,6 +8,7 @@ describe('Luna audience demonstration', () => {
   it('shows the original machine definition in the long-chat demonstration', async () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');
+    expect(state?.analysis?.rows[1].value).toBe('Sorry, Line B.');
   });
   it('opens for an invitation without taking ordinary customer requests', () => {
     expect(demoStart('Luna, show them.')).toBe(true);

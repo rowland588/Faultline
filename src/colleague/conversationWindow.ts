@@ -76,6 +76,15 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
     if (chars > left) continue;
     for (const i of pair) keep.add(i);
     left -= chars;
+    // People often correct the previous exchange without repeating its subject. Carry its next short
+    // follow-up and answer together, in order, within the same recall allowance.
+    const after = Math.max(index, ...pair) + 1;
+    for (let i = after; i < Math.min(after + 2, start); i++) {
+      if (keep.has(i)) continue;
+      if (turns[i].text.length > Math.min(left, 1_200)) break;
+      keep.add(i);
+      left -= turns[i].text.length;
+    }
     if (++exchanges === 4) break;
   }
   return { turns: turns.filter((_, i) => keep.has(i)), excerpted: clipped || keep.size < turns.length };

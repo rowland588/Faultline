@@ -19,6 +19,16 @@ describe('the history shared with the model', () => {
     expect(conversationWindow(history).turns).toContainEqual(definition);
   });
 
+  it('keeps a spoken correction after the matched exchange even when the speaker omits the machine name', () => {
+    const correction = person('Sorry, Line B.', '3');
+    const history = [person('Monarch is a carton sealer on Line A.', '1'), luna('Understood.', '2'),
+      correction, luna('Got it.', '4'), ...Array.from({length: 80}, (_, i) => person('Shift handover logged.', String(i + 5))),
+      person('Where did we say Monarch belongs?', 'now')];
+    const selected = conversationWindow(history).turns;
+    expect(selected).toContainEqual(correction);
+    expect(selected.indexOf(correction)).toBeGreaterThan(selected.indexOf(history[0]));
+  });
+
   it('fits a text-heavy chat including the original request and its final qualification across tool continuations', () => {
     const history = Array.from({length: 35}, (_, i) => person('weekly handover '.repeat(800), String(i)));
     const request = person('Compare the shifts. ' + 'detail '.repeat(2200) + 'Exclude planned downtime.', 'request');

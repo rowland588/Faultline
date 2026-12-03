@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Luna intelligence examination · 3 December 2026
+
+The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.
+
 ## Luna conversations · 3 December 2026
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
