@@ -497,7 +497,7 @@ export async function demoAnswer(
       view: 'handover',
       artifact: html,
       words: briefing ? 'The shift briefing is in Artifacts. Each slide uses the same demo stop log.' :
-        'I’ve saved the demo handover in Artifacts. Here it is, with the stop records and one check for the next shift. What would you like to ask this line?',
+        'I’ve saved the demo handover in Artifacts. It includes the loss ranking, the stops behind it and one check for the next shift. What would you like to ask this line?',
     };
   }
   if (/\b(?:original|evidence|source|record|log|prove)\b/.test(s))

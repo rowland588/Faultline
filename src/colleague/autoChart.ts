@@ -5,7 +5,7 @@
  * for a graph, chart or trend and a result came of it, and Luna drew nothing — the app draws it itself, from that result, through the
  * same make_chart the colleague would have called: no second answer from the AI service, no figure that is not the result's own.
  * This only DECIDES; the screen runs make_chart. Pure. */
-import type { Chart, DataResult } from '../lib/data/outputs';
+import { latestSaved, type Chart, type DataResult } from '../lib/data/outputs';
 import type { Used } from './conversation';
 import { presentForm } from './presentAsk';
 
@@ -35,7 +35,7 @@ export function graphAsked(said: string, offered: boolean): boolean {
 }
 /** The newest result of the conversation no chart has been drawn from — two points is enough for a comparison they asked to graph. */
 export function resultToDraw(results: readonly DataResult[], drawn: ReadonlySet<string>): AutoChart | null {
-  const r = [...results].sort((a, b) => b.at - a.at)[0];
+  const r = latestSaved(results);
   if (!r || drawn.has(r.id)) return null;
   const points = r.result.groups.filter(g => typeof g.values[0] === 'number').length;
   if (points < 2) return null;

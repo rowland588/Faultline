@@ -98,8 +98,10 @@ export function presentOffered(suggestions: readonly string[] | undefined): bool
 }
 
 /** Keep an offered format tied to the reply whose figures the person selected. */
-export function offeredResults(reply?: ColleagueTurn, history: readonly ColleagueTurn[] = []): string[] | undefined {
-  if (!reply || !presentOffered(reply.suggestions)) return undefined;
+export function offeredResults(reply?: ColleagueTurn, history: readonly ColleagueTurn[] = [], explicitReport = false): string[] | undefined {
+  if (!reply) return undefined;
+  const offered = presentOffered(reply.suggestions);
+  if (!offered && !explicitReport) return undefined;
   if (reply.presentationResultIds) return reply.presentationResultIds;
   // Older clarification turns predate saved result references. Follow only consecutive clarification replies.
   if (reply.byCode && reply.text === PRESENT_ASK) {
@@ -111,8 +113,9 @@ export function offeredResults(reply?: ColleagueTurn, history: readonly Colleagu
       return offeredResults(earlier) ?? [];
     }
   }
-  return [...new Set((reply.used ?? []).filter(step => step.status === 'done')
+  const ids = [...new Set((reply.used ?? []).filter(step => step.status === 'done')
     .flatMap(step => step.refs.filter(ref => ref.kind === 'result').map(ref => ref.id)))];
+  return ids.length || offered ? ids : undefined;
 }
 
 export function presentationOutputs<T extends {results: DataResult[]; charts: Chart[]}>(outputs: T, ids?: readonly string[]): T {

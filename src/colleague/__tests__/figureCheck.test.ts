@@ -220,3 +220,13 @@ it('does not turn 42 documented minutes into £42 or 42 kg', () => {
   expect(checkFigures('Downtime cost £42.', [...time, {says:'Idle labour cost £42.'}], []).unsure).toEqual([]);
   expect(checkFigures('The lost time cost £42.', [], ['We timed 42 minutes on Line B.']).unsure).toEqual(['42']);
 });
+
+it('checks a percentage against calculated shares separately from timed minutes', () => {
+  const data = {groups:[{values:[30]}, {values:[90]}], totals:[120], measures:['sum of minutes']};
+  expect(checkFigures('Jams accounted for 30%.', [{data}], []).unsure).toEqual(['30%']);
+  expect(checkFigures('Jams cost 30 minutes, or 25% of downtime.', [{data}], []).unsure).toEqual([]);
+  expect(checkFigures('The loss was 30%.', [], ['The verified loss rate was 0.3%.']).unsure).toEqual(['30%']);
+  expect(checkFigures('The loss was 0.3%.', [], ['The verified loss rate was 0.3%.']).unsure).toEqual([]);
+  const fraction = {groups:[{values:[0.3]}, {values:[0.9]}], measures:['avg of minutes']};
+  expect(checkFigures('The loss was 30%.', [{data:fraction}], []).unsure).toEqual(['30%']);
+});

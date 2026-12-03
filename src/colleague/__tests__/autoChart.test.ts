@@ -44,6 +44,7 @@ describe('the chart the app draws when Luna did not', () => {
     expect(resultToDraw([a, b], new Set())).toEqual({ resultId: 'R2', type: 'column' });
     expect(resultToDraw([a, b], new Set(['R2']))).toBeNull();
     expect(resultToDraw([], new Set())).toBeNull();
+    expect(resultToDraw([{...a, at:5}, b], new Set())?.resultId).toBe('R2');
     expect(offerWorth([step('query_data', 'R2')], map(result('R2', 6, false)))).toBe(true);
     expect(offerWorth([step('query_data', 'R2'), step('make_chart')], map(result('R2', 6, false)))).toBe(false);
     expect(offerWorth([step('list_problems')], map())).toBe(false);

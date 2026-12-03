@@ -20,6 +20,7 @@ export function matchesFigure(held: number, value: number, tolerance: number, ex
 
 /** Only use explicitly named units. An unlabeled workbook column does not establish a currency or unit. */
 const UNITS = [
+  {unit:'percent', token:/%|\b(?:per cent|percent(?:age)?)\b/i},
   {unit:'GBP', token:/£|\b(?:GBP|pounds? sterling)\b/i},
   {unit:'EUR', token:/€|\b(?:EUR|euros?)\b/i},
   {unit:'USD', token:/\bUSD\b/i},
@@ -36,21 +37,42 @@ const UNITS = [
 ] as const;
 
 type FigureUnit = typeof UNITS[number]['unit'];
-export interface MeasuredFigure {value: number; unit: FigureUnit}
+export interface MeasuredFigure {value: number; unit: FigureUnit; derived?: boolean}
+
+/** Keep a calculated share in percentage points, distinct from the underlying quantity. */
+export function holdShare(percent: number, numbers: number[], measured: MeasuredFigure[]) {
+  numbers.push(percent);
+  measured.push({value:percent, unit:'percent', derived:true});
+}
 
 function labelUnit(label: string): FigureUnit | undefined {
-  if (/\/|\bper\b|%|\bcount of\b/i.test(label)) return undefined;
+  if (/\/|\bper\b(?! cent\b)|\bcount of\b/i.test(label)) return undefined;
   const found = UNITS.filter(u => u.token.test(label));
   return found.length === 1 ? found[0].unit : undefined;
 }
 
 export function writtenUnit(text: string, match: RegExpMatchArray): FigureUnit | undefined {
   const at = match.index ?? 0;
+  if (match[0].endsWith('%') || /^\s*(?:%|per cent\b|percent(?:age)?\b)/i.test(text.slice(at + match[0].length))) return 'percent';
   const before = text.slice(Math.max(0, at - 5), at);
   const money = /(?:[£$€]|\b(?:USD|GBP|EUR))\s*[+−-]?$/.exec(before);
   if (money) return labelUnit(money[0]);
   const next = text.slice(at + match[0].length).match(/^\s*(°\s*[CF]\b|[a-z]+\b)/i);
   return next ? labelUnit(next[1]) : undefined;
+}
+
+/** A unit spoken beside the exact proposed reading cannot silently change at the recorder. */
+export function conflictingReading(words: string, values: readonly number[], studyUnit: string) {
+  const expected = labelUnit(studyUnit);
+  if (!expected || !words || !values.length) return;
+  const spoken = words.replace(/degrees?\s+(celsius|centigrade|fahrenheit|[cf])\b/gi,
+    (_, scale: string) => scale.toLowerCase().startsWith('f') ? '°F' : '°C');
+  for (const m of spoken.matchAll(/(?<![\p{L}\d.,])[-−+]?\d+(?:,\d{3})*(?:\.\d+)?/gu)) {
+    const value = Number(m[0].replace(/,/g, '').replace('−', '-'));
+    if (!values.includes(value)) continue;
+    const said = writtenUnit(spoken, m);
+    if (said && said !== expected) return {value, unit:said};
+  }
 }
 
 export function measureFigures(measures: readonly unknown[], groups: readonly {values?: unknown[]}[], totals: unknown, out: MeasuredFigure[]) {
@@ -69,8 +91,12 @@ export function agreesWithUnit(unit: FigureUnit | undefined, measured: readonly 
   if (!unit) return true;
   let other = false;
   for (const item of measured) {
+    if (item.derived && unit !== 'percent') continue;
     if (matches(item.value)) {
       if (item.unit === unit) return true;
+      other = true;
+    } else if (unit === 'percent' && Math.abs(item.value) <= 1 && matches(item.value * 100)) {
+      // A stated 0.3% is already in percentage points, just as 0.3 minutes is already a duration.
       other = true;
     } else if (matches(-item.value)) {
       // A derived percentage may equal the magnitude of a signed currency value.

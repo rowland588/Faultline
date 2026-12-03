@@ -38,6 +38,8 @@ export interface CapCtx {
   /** When the person's latest words were heard (their turn's time) — a live measurement stamps an event at the moment it was said,
    *  not when the reply came back (docs/AI-OPERATING.md §4). */
   saidAt?: number;
+  /** The operator's own words for this turn, used to check a proposed measurement against its study. */
+  readingWords?: string;
 }
 
 /** `show` — the record or page the work is in, opened in AI Mode's work pane beside the conversation (lib/pane; docs/AI-OPERATING.md):

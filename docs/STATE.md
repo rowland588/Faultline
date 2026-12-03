@@ -1,5 +1,15 @@
 # Luna — current state, 2 December 2026
 
+## Percentages and measured quantities · 3 December 2026
+
+A synthetic stop log recorded 30 minutes of jams and 90 of film stops. Both chat and report checks accepted a claim of 30% jams. They now distinguish the raw duration from its calculated 25% share. A quoted 0.3% is already a percentage and cannot be silently multiplied into 30%.
+
+## Reports and spoken measurements · 3 December 2026
+
+The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it. When results share a timestamp, the latest saved result wins. A direct report request also takes its evidence from the previous measured answer when that answer has no format choices.
+
+In an approved fixture study the recorder accepted a measurement in grams as a seal temperature. The conversation now passes the operator’s actual words to the tool. Where the numeric reading has an explicit recognised unit and the target study requires a different one, Luna’s recorder requests clarification. Browser records confirm the grams request left the temperature study unchanged and the subsequent 181 °C request added one reading.
+
 ## Shift handover recall · 3 December 2026
 
 A 33,000-character fictional handover buried a clutch reference in the middle of a message. Two corrections moved the machine from Line A through Line B to Line C without repeating its name. The request now includes the matching passage and both corrections in order, within the existing text allowance. The full chat, plan and equipment stay on the device. A separate test reproduced a proposed plan change during “What did Priya say about starting the sealer?” Recall of a named speaker now receives the same write protection as “What did we agree?”
