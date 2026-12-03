@@ -23,6 +23,7 @@ export const PLACES: Place[] = [
 ];
 
 export const FINDS: Place[] = [
+  { key: 'site-reports', label: 'Site reports', to: '/room?view=reports', icon: 'document', says: 'Create or download a report for this site', words: 'reports control room monday pack lines projects' },
   { key: 'add-line', label: 'Add a line', to: '/factory?add=1', icon: 'pencil', says: 'Create a production line', words: 'setup settings new line' },
   { key: 'add-area', label: 'Add an area', to: '/factory?add=area', icon: 'pencil', says: 'Create an area at a site', words: 'setup settings new area' },
   { key: 'line-recovery', label: 'Line recovery', to: '/projects?new=1&program=line-recovery', icon: 'board', says: 'Start a recovery project for an underperforming line', words: 'underperforming line improve performance recovery pack bottleneck losses problems capacity' },

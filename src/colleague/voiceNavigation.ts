@@ -18,7 +18,9 @@ export function navigationIntent(words: string, onProjectsPage = false): Navigat
   const site = new RegExp(`^${lead}\\s+(?:the\\s+)?site\\s+(?:(?:called|named)\\s+)?(.+)$`, 'i').exec(said);
   if (site) return { kind: 'site', query: clean(site[1]) };
   const line = new RegExp(`^${lead}\\s+(?:the\\s+)?(?:production\\s+)?line\\s+(?:(?:called|named)\\s+)?(.+)$`, 'i').exec(said);
-  if (line && !/^(?:page|list)$/i.test(line[1])) return { kind: 'line', name: clean(line[1]) };
+  // From Projects, “go to Line 2 commissioning, open it” names a project.
+  const projectFollowUp = onProjectsPage && /(?:,|\s)(?:and\s+)?open\s+it$/i.test(said);
+  if (line && !projectFollowUp && !/^(?:page|list)$/i.test(line[1])) return { kind: 'line', name: clean(line[1]) };
   const section = new RegExp(`^${lead}\\s+(?:the\\s+)?(projects|tools|actions|problems)(?:\\s+(?:page|list))?$`, 'i').exec(said)?.[1]?.toLowerCase();
   if (section && SECTIONS[section]) return { kind: 'section', ...SECTIONS[section] };
   const via = new RegExp(`^${lead}\\s+(?:the\\s+)?projects?(?:\\s+page)?[,\\s]+(?:then\\s+|and\\s+)?(?:go to|find|open|show|select)\\s+(.+?)(?:[,\\s]+(?:and\\s+)?open\\s+it)?$`, 'i').exec(said);

@@ -154,22 +154,25 @@ await openLunaList(page);
 ok((await page.locator('.ai-conv').count()) >= 1, '4 the conversation is listed on the left');
 /* each earlier conversation's options (10 November — Rowland: "earlier conversations can't delete them, need options") */
 {
-  const row = page.locator('.ai-list .ai-conv-row').first();
-  const before = await page.locator('.ai-list .ai-conv').count();
+  const chats = page.locator('[data-luna-drawer]:visible [data-luna-chats]');
+  const row = chats.locator('.ai-conv-row:visible').first();
+  await row.waitFor();
+  await row.hover();
+  const before = await chats.locator('[data-conv]').count();
   await row.locator('.ai-conv-more').click(); await page.waitForTimeout(300);
   const opts = await row.locator('.ai-conv-menu [role="menuitem"]').allInnerTexts();
-  ok(opts.join('|') === 'Open|Rename|Delete', `4 ⋯ on an earlier conversation offers Open, Rename and Delete: ${opts.join(' · ')}`);
+  ok(opts.join('|') === 'Rename|Delete', `4 the chat row opens directly and its menu offers Rename and Delete: ${opts.join(' · ')}`);
   await row.locator('.ai-conv-menu').getByRole('menuitem', { name: 'Rename' }).click(); await page.waitForTimeout(300);
   await row.getByRole('textbox', { name: "The conversation's name", exact: true }).fill('Bagger jams walk');
   await row.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(900);
-  ok((await page.locator('.ai-list .ai-conv b').first().innerText()) === 'Bagger jams walk', '4 Rename — the conversation called what the person typed');
+  ok((await chats.locator('[data-conv] b').first().innerText()) === 'Bagger jams walk', '4 Rename — the conversation called what the person typed');
   page.once('dialog', d => void d.accept());
-  await page.locator('.ai-list .ai-conv-row').first().locator('.ai-conv-more').click(); await page.waitForTimeout(300);
-  await page.locator('.ai-list [data-conv-delete]').first().click(); await page.waitForTimeout(1200);
-  ok((await page.locator('.ai-list .ai-conv').count()) === before - 1, `4 Delete — asked, then gone from the list (${before} → ${await page.locator('.ai-list .ai-conv').count()})`);
+  await row.locator('.ai-conv-more').click(); await page.waitForTimeout(300);
+  await chats.locator('[data-conv-delete]').first().click(); await page.waitForTimeout(1200);
+  ok((await chats.locator('[data-conv]').count()) === before - 1, `4 Delete — asked, then gone from the list (${before} → ${await chats.locator('[data-conv]').count()})`);
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); await page.waitForTimeout(1200);
-  ok((await page.locator('.ai-list .ai-conv').count()) === before && (await page.locator('.ai-list .ai-conv b').allInnerTexts()).includes('Bagger jams walk'), '4 Undo — the conversation back, its name kept');
-  await page.locator('.ai-list .ai-conv', { hasText: 'Bagger jams walk' }).click(); await page.waitForTimeout(1500);
+  ok((await chats.locator('[data-conv]').count()) === before && (await chats.locator('[data-conv] b').allInnerTexts()).includes('Bagger jams walk'), '4 Undo — the conversation back, its name kept');
+  await chats.getByRole('button', { name: 'Bagger jams walk', exact: true }).click(); await page.waitForTimeout(1500);
   ok((await page.locator('.ai-turn').count()) >= 6, '4 opened again, every turn still there');
 }
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-1440.png` });

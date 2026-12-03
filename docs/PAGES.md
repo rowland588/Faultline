@@ -15,7 +15,7 @@ Luna is home on desktop and phone. Search opens named records and the operating 
 
 ## Luna sidebar
 
-New chat is the first action on desktop and phone. Projects and Artifacts open on demand. Recent chats shows the latest eight conversations, including active project chats within the current customer scope. Search by chat or project name across the available history, or use Show all chats. Selecting a chat on a phone closes the drawer. Inside a project, chats, files and saved HTML are scoped to that project. Library holds files and media, and Schedules opens separately.
+New chat is the first action on desktop and phone. Projects and Artifacts open on demand. Recent chats shows the latest eight conversations, including active project chats within the current customer scope. Search by chat or project name across the available history, or use Show all chats. Selecting a chat on a phone closes the drawer. Inside a project, chats, files and saved HTML are scoped to that project. Library holds files and media, and Schedules opens separately. Search records for “Site reports” to create or download a site paper from any line or project.
 
 ## Conversation voice · 2 December 2026
 

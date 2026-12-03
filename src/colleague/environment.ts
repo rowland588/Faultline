@@ -23,5 +23,17 @@ export const onEverything = (f: () => void): (() => void) => { window.addEventLi
 
 /* ---- Conversations, one click (24 November — ChatGPT ☰ left drawer; the env bar’s hamburger, never buried in ⋯) */
 const CHATS = 'lunar-chats';
-export const openChats = (): void => { window.dispatchEvent(new Event(CHATS)); };
-export const onChats = (f: () => void): (() => void) => { window.addEventListener(CHATS, f); return () => window.removeEventListener(CHATS, f); };
+// The shell loads before the conversation on a cold start. Keep a tap until that page is ready.
+let pendingChatRoute: string | undefined;
+export const openChats = (): void => {
+  const handled = !window.dispatchEvent(new Event(CHATS, { cancelable: true }));
+  pendingChatRoute = handled ? undefined : window.location.hash;
+};
+export const onChats = (open: () => void): (() => void) => {
+  const receive = (event: Event) => { event.preventDefault(); open(); };
+  window.addEventListener(CHATS, receive);
+  const pending = pendingChatRoute;
+  pendingChatRoute = undefined;
+  if (pending === window.location.hash) open();
+  return () => window.removeEventListener(CHATS, receive);
+};

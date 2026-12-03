@@ -7,6 +7,7 @@ describe('voice navigation', () => {
     expect(navigationIntent('Luna, open Projects, go to Cellox improvement, open it.')).toEqual({ kind: 'project', name: 'Cellox improvement' });
     expect(navigationIntent('Open project named Packing week')).toEqual({ kind: 'project', name: 'Packing week' });
     expect(navigationIntent('Open projects')).toEqual({ kind: 'section', label: 'Projects', href: '/projects' });
+    expect(navigationIntent('Go to Line 2 commissioning open it', true)).toEqual({ kind: 'project', name: 'Line 2 commissioning' });
     expect(navigationIntent('Go to Actions')).toEqual({ kind: 'section', label: 'Actions', href: '/actions' });
     expect(navigationIntent('Go to Packing week, open it', true)).toEqual({ kind: 'project', name: 'Packing week' });
     expect(navigationIntent('Go to Packing week, open it')).toBeNull();

@@ -12,6 +12,7 @@ export interface Place { kind: 'line' | 'job' | 'product' | 'tool' | 'page' | 'm
 
 export const TOOL_PLACES: Place[] = [
   { kind: 'page', label: 'Problems — every line and project', href: '#/snags' },
+  { kind: 'page', label: 'Site reports', sub: 'Create or download reports for this site, its lines and projects', href: '#/room?view=reports' },
   { kind: 'page', label: 'Add a line', href: '#/factory?add=1' },
   { kind: 'page', label: 'Add an area', href: '#/factory?add=area' },
   { kind: 'page', label: 'Data connections', sub: 'Connect a file or business system', href: '#/factory/data' },
