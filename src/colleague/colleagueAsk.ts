@@ -24,6 +24,7 @@
 import { supabase } from '../cloud/client';
 import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist';
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
+import { asksWhichLoss } from './presentAsk';
 import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, jobOpen, jobStands } from './job';
@@ -356,6 +357,9 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
   const personText = lastPerson?.text ?? '';
   const recall = asksForChatRecall(personText);
+  const lossDiscovery = !recall && asksWhichLoss(personText)
+    ? 'The loss measure is open. Check which measures the site data supports. Keep their units separate. A requested graph or report is a format choice. Name the observed options so the person can pick one; carry their format choice forward.'
+    : '';
   const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
     && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
   const fastStart = !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
@@ -431,7 +435,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
       const body: ColleagueBody = {
         task: 'colleague', turns: history.turns, ...(ask.images?.length ? { images: ask.images } : {}),
-        focus: [history.excerpted && !fastStart ? historyNotice : '', analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
+        focus: [history.excerpted && !fastStart ? historyNotice : '', lossDiscovery, analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
         ...(ask.spoken ? { spoken: true } : {}), ...(ask.client ? { client: ask.client } : {}),
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));

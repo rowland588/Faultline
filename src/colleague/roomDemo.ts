@@ -1,4 +1,4 @@
-import { briefingRequest } from './presentAsk';
+import { asksWhichLoss, briefingRequest } from './presentAsk';
 import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
 import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
@@ -351,6 +351,8 @@ export async function demoAnswer(
   state = { ...state, playing: false };
 
   if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
+  if (asksWhichLoss(s))
+    return { ...state, view: 'overview', words: 'The demo stop log measures lost time in minutes. ' + introduction };
   if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
     return { ...state, view: 'overview', words: introduction };
   if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))

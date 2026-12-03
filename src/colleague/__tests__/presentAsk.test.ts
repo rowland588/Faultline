@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
+import { asksWhichLoss, recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
 import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 import { graphAsked } from '../autoChart';
@@ -48,6 +48,17 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(recordedLossChoices([step('R1')], [r, { ...r, id: 'unrelated' }]).map(c => c.label)).toEqual(['k0', 'k2']);
     expect(recordedLossChoices([], [r])).toEqual([]);
     expect(recordedLossChoices([step('R1')], [result(0)])).toEqual([]);
+  });
+
+  it('keeps the loss measure open when the person names only an output format', () => {
+    expect(asksWhichLoss('Show our top losses as a graph')).toBe(true);
+    expect(asksWhichLoss('Investigate our biggest losses over time')).toBe(true);
+    for (const words of ['Show the biggest losses in GBP', 'Which loss cost most?', 'Show the top downtime losses as graphs'])
+      expect(asksWhichLoss(words)).toBe(false);
+  });
+  it('keeps measured choices returned by the workbook reader as well as the connected-data reader', () => {
+    const read = {...step('R1'), name: 'query_workbook'};
+    expect(recordedLossChoices([read], [result(3)]).map(c => c.label)).toEqual(['k0', 'k1', 'k2']);
   });
 
   it('offers graphs when the form is open', () => {
