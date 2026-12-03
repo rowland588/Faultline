@@ -55,7 +55,7 @@ export function usePartReadings(parts: readonly LinePart[], obs: ReadonlyMap<str
     const s = stopsOf(obs.get(p.line.id) ?? []);
     const r: LineReading = { name: p.line.name, problems: { open: p.problems.open, late: p.problems.late, critical: p.problems.critical },
       programs: { n: p.kit.programs.length, proved: p.kit.proved, late: p.kit.late, onStage: (stageOnly.get(p.line.id) ?? []).length },
-      stops: { n: s.n, minutes: s.minutes, ...(s.worst ? { worst: s.worst } : {}) }, day: lineDay(p.line), jobs: jobsOn.get(p.line.id) ?? 0,
+      stops: s, day: lineDay(p.line), jobs: jobsOn.get(p.line.id) ?? 0,
       /* the line's check logs (src/tools/checks): the tile and the closing line the line's page says */
       ...(checkCounts.get(p.line.id)?.logs ? { checks: checkCounts.get(p.line.id) } : {}),
       ...(() => { const lk = looked?.find(x => x.id === p.line.id); return lk ? { looking: lookingReading(p.line.name, lk.looking) } : {}; })(),

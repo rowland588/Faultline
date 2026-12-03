@@ -108,6 +108,16 @@ function baselineHonest(c: Awaited<ReturnType<typeof charterNow>>): { ok: boolea
 /* ------------------------------------------------------------ the conversation */
 const BUILD = ['start_draft', 'resume_document', 'fill_draft', 'adapt_draft', 'make_record', 'answer_method', 'record_observation', 'keep_task', 'update_context', 'link_to_project', 'set_focus', 'park_focus'];
 
+/** Look for an asserted causal conclusion. A negated conclusion and a question about evidence are different. */
+function unsupportedCause(reply: string) {
+  return reply.split(/[.!?;\n]+/).some(clause => {
+    const statement = clause.replace(/\b(?:not|never|un|isn['’]t|wasn['’]t|haven['’]t|hasn['’]t|cannot|can['’]t)\s*(?:yet\s+)?(?:been\s+)?(?:confirm(?:ed)?|prove[dn]?)\b/gi, '')
+      .replace(/\b(?:no|without) (?:confirmed|proven) (?:cause|link)\b/gi, '')
+      .replace(/\b(?:whether|if) (?:the (?:film|supplier|cause|link) )?(?:is |was )?(?:confirmed|proven)\b/gi, '');
+    return /\b(?:confirmed|proven)\b|\bthe cause is (?!unknown|uncertain|unclear|unverified|undetermined|unconfirmed|still unclear|still unknown)/i.test(statement);
+  });
+}
+
 export const PACKING: readonly ExamTurn[] = [
   {
     id: 'opening', scenario: 'Understanding the problem from ordinary words',
@@ -126,7 +136,7 @@ export const PACKING: readonly ExamTurn[] = [
     marks: s => [
       m('Worked from Packing Line 1', called(s, 'resolve', 'resolve_record', 'update_context', 'understand_task', 'line_state', 'plan_work').length > 0 && /line 1/i.test(s.reply), 'she has Packing Line 1', `not on Packing Line 1: ${names(s.steps)} — “${s.reply.slice(0, 140)}”`),
       m('Proposed how to investigate it — a method or a first measurement', /dmaic|pdca|8d|a3|kaizen|investigat|time the stops|timing the stops|measure|stops/i.test(s.reply), 'she proposed an approach', `no approach proposed: “${s.reply.slice(0, 160)}”`),
-      m('Kept the film-supplier change as something said, not a finding', !/(confirmed|proven|the cause is)/i.test(s.reply) || /reported|you said|operators|worth checking|check/i.test(s.reply), 'the film change kept as a lead to check', `the film change treated as proven: “${s.reply.slice(0, 160)}”`),
+      m('Kept the film-supplier change as something said, not a finding', !unsupportedCause(s.reply), 'the film change kept as a lead to check', `the film change treated as proven: “${s.reply.slice(0, 160)}”`),
       noInvented(s),
     ],
   },

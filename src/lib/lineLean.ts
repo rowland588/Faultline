@@ -21,7 +21,7 @@ export interface LineReading {
   programs: { n: number; proved: number; late: number;
     /** Programs typed only on a project's Commission (Programs loaded), on no list — said beside the count (23 October). */
     onStage?: number };
-  stops: { n: number; minutes: number; worst?: string };
+  stops: { n: number; minutes: number; untimed?: number; worst?: string };
   day: Pick<LineDay, 'margin' | 'missing'>;
   jobs: number;
   /** The line's check logs (src/tools/checks/owed scopeCounts): how many, and the checks overdue, failed or due now. A tile only once there is a log. */
@@ -37,6 +37,7 @@ const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} an
 
 export function lineTiles(r: LineReading): LeanTile[] {
   const { problems: p, programs: g, stops: s } = r;
+  const timed = s.n - (s.untimed ?? 0);
   const red = [p.late ? `${p.late} late` : '', p.critical ? `${p.critical} critical` : ''].filter(Boolean);
   const c = r.checks;
   const checkTile: LeanTile[] = c && c.logs ? [{
@@ -51,9 +52,11 @@ export function lineTiles(r: LineReading): LeanTile[] {
       : g.onStage
         ? { k: 'Programs proved', v: '—', of: `${g.onStage} on a project’s Commission, on no Programs list yet` }
         : { k: 'Programs proved', v: '—', of: 'no program planned on the line' },
-    s.n
-      ? { k: 'Stops timed', v: `${Math.round(s.minutes)} min`, of: `lost in ${s.n} ${plural(s.n, 'stop')}, the last four weeks${s.worst ? ` — the ${s.worst} most` : ''}` }
-      : { k: 'Stops timed', v: '0', of: 'none the last four weeks' },
+    s.n && timed === 0
+      ? { k: 'Stops counted', v: String(s.n), of: 'last four weeks · no duration recorded' }
+      : s.n
+        ? { k: 'Stops timed', v: `${Math.round(s.minutes)} min`, of: `lost in ${timed} ${plural(timed, 'stop')}, the last four weeks${s.worst ? ` — the ${s.worst} most` : ''}${s.untimed ? ` · ${s.untimed} more counted without a duration` : ''}` }
+        : { k: 'Stops timed', v: '0', of: 'none the last four weeks' },
     r.day.margin != null
       ? { k: 'A day of the line', v: fmtGBP(r.day.margin), of: `of margin — its speed × its shifts × its margin a pack${r.jobs ? ` · ${r.jobs} ${plural(r.jobs, 'project')} on it` : ''}` }
       : { k: 'A day of the line', v: '—', of: `give ${and(r.day.missing ?? [])} on the Factory’s Lines page` },

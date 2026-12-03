@@ -2701,7 +2701,7 @@ type MakeFlow = {
    the task kept on this subject, in the order the method takes them, each saying where it stands as the line's own records say it —
    done, done since the task began, old, not done — and the next one, which the person can start by saying so. Read live: a stop timed or
    a study made anywhere in the app moves it. */
-const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done' };
+const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done', counted:'Counts only' };
 function TaskCard({ task, onSay }: { task: NonNullable<Thread['task']>; onSay: (words: string) => void }) {
   const [steps, setSteps] = useState<TaskStep[] | null>(null);
   useEffect(() => {
