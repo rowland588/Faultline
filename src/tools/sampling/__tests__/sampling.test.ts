@@ -1,6 +1,6 @@
 /* Work sampling's arithmetic, proved by docs/TOOLKIT.md §9's worked example. */
 import { describe, it, expect } from 'vitest';
-import { tapsNeeded, marginOf, shares, moreNeeded, schedulePrompts, nextPrompt, missedPrompts, dueRound, roundsDone, samplingReading, samplingLine, samplingEnough, samplingOffers, samplingRows, samplingCardLine, boneOfActivity, worstWords, takeNow, defaultShift, shiftStartWords, handOf, randomOf, momentsWords, type Tap } from '../sampling';
+import { tapsNeeded, marginOf, shares, moreNeeded, schedulePrompts, nextPrompt, missedPrompts, dueRound, roundsDone, samplingReading, samplingLine, samplingEnough, samplingOffers, samplingRows, samplingCardLine, boneOfActivity, worstWords, takeNow, defaultShift, samplingShiftTimes, shiftStartWords, handOf, randomOf, momentsWords, type Tap } from '../sampling';
 
 const tap = (i: number, who: string, activity: string, at = i * 60_000): Tap => ({ id: `t${i}`, at, who, activity });
 /** 190 taps for Op 2: 116 working, 34 walking, 27 waiting, 13 searching. */
@@ -159,6 +159,18 @@ describe('take a sample now, and the shift a study starts on (30 October)', () =
     const d = defaultShift([], hm(9, 12));
     expect(d).toEqual({ from: hm(10), to: hm(18), source: 'hour' });
     expect(shiftStartWords(d, 'Line 7')).toBe('Line 7 has no shift set, so it starts at the next whole hour for eight hours. Change it to the shift you are watching.');
+  });
+  it('saves the next calendar day when the proposed start rounds past midnight', () => {
+    const tomorrow = (h: number) => new Date(2026, 9, 31, h).getTime();
+    for (const available of [[], shifts]) {
+      const d = defaultShift(available, hm(23, 58));
+      expect(d.from).toBe(tomorrow(0));
+      expect(samplingShiftTimes(d, '00:00', '03:00')).toEqual({from: tomorrow(0), to: tomorrow(3)});
+    }
+    const old = {from: hm(22) + 1000, to: tomorrow(6)};
+    expect(samplingShiftTimes(old, '22:00', '06:00')).toEqual(old);
+    expect(samplingShiftTimes(old, '23:00', '05:00')).toEqual({from: hm(23), to: tomorrow(5)});
+    expect(Number.isFinite(samplingShiftTimes(old, '', '05:00').from)).toBe(false);
   });
   it('a shift that starts later today is offered when none is running', () => {
     const d = defaultShift([{ name: 'Late', start: '14:00', end: '22:00' }], hm(9, 12));

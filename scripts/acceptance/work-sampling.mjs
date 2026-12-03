@@ -27,6 +27,7 @@
  *
  *   node scripts/acceptance/work-sampling.mjs      (SMOKE_BASE, as smoke) */
 import pkg from 'playwright';
+import { openSeedPage } from '../lib/seedPage.mjs';
 import { paper as pressPaper } from '../lib/pageHeader.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -48,6 +49,7 @@ const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { widt
 await ctx.route('**://*.supabase.co/**', r => r.abort());
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* private mode */ } }, [`sb-${REF}-auth-token`, SESSION]);
 const page = await ctx.newPage();
+page.setDefaultNavigationTimeout(90000);
 const errors = [];
 page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console: ${m.text().slice(0, 200)}`); });
@@ -76,7 +78,7 @@ const truth = id => page.evaluate(async id => {
   };
 }, id);
 
-await page.goto(`${BASE}/#/room`); await page.waitForTimeout(3000);
+await openSeedPage(page, BASE);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const STUDY = `#/sampling/${sd.samplingId}`;
 
@@ -208,16 +210,19 @@ await go(STUDY);
    said in words under the times. And between the random moments there is "Take a sample now": one tap makes this instant a moment,
    the round it asks is the ordinary one, it is kept apart as taken by hand and said so on the page and on paper. Desk and phone. */
 for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
-  const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: width < 900 ? 844 : 900 }, locale: 'en-GB', hasTouch: width < 900, acceptDownloads: true });
+  const c = await browser.newContext({ timezoneId: 'Europe/London', serviceWorkers: 'block', viewport: { width, height: width < 900 ? 844 : 900 }, locale: 'en-GB', hasTouch: width < 900, acceptDownloads: true });
   await c.route('**://*.supabase.co/**', r => r.abort());
   await c.addInitScript(([k, v]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } }, [`sb-${REF}-auth-token`, SESSION]);
   const pg = await c.newPage();
+  pg.setDefaultNavigationTimeout(90000);
+  // This running night shift rounds across midnight on both device sizes.
+  const shiftNow = Date.parse('2026-12-03T23:58:00Z');
+  await pg.clock.setFixedTime(new Date(shiftNow));
   pg.on('pageerror', e => errors.push(e.message.split('\n')[0]));
   pg.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console: ${m.text().slice(0, 200)}`); });
   const there = async h => { await pg.goto(`${BASE}/${h}`); await pg.waitForTimeout(2200); };
   const said = async (sel, root = pg) => ((await root.locator(sel).count()) ? (await root.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim() : '');
   const fit = () => pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-  const hmOf = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   await there('#/room');
   ok(await pg.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).length) === 0, `7 ${label}: a fresh device has no line`);
   await there('#/sampling');
@@ -236,10 +241,9 @@ for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
   ok(!!sid && made.ws.length === 1 && made.ws[0][1] === 'Line 5' && made.on === made.ws[0][0], `7 ${label}: Start made Line 5 through Your factory's function and the study is on it`);
 
   /* the shift it starts on: no shift on the line — the next whole hour, for eight, said */
-  const hourNext = Math.ceil(Date.now() / 3_600_000) * 3_600_000;
   const times = async () => ({ from: await pg.getByLabel('Shift from', { exact: true }).inputValue(), to: await pg.getByLabel('Shift to', { exact: true }).inputValue(), says: await said('[data-shift-says]') });
   let t = await times();
-  ok(t.from === hmOf(hourNext) && t.to === hmOf(hourNext + 8 * 3_600_000) && /Line 5 has no shift set, so it starts at the next whole hour for eight hours/.test(t.says ?? ''), `7 ${label}: no shift on the line — from ${t.from} to ${t.to} (the next whole hour, for eight), said: "${t.says}"`);
+  ok(t.from === '00:00' && t.to === '08:00' && /Line 5 has no shift set, so it starts at the next whole hour for eight hours/.test(t.says ?? ''), `7 ${label}: no shift on the line — from ${t.from} to ${t.to} (the next whole hour, for eight), said: "${t.says}"`);
   ok(await fit(), `7 ${label}: the set-up — nothing off the side`);
   /* …and the line's own shift once it has one (one running now, built from the clock so it holds at any hour) */
   const sh = await pg.evaluate(async wid => {
@@ -251,9 +255,7 @@ for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
   }, made.on);
   await pg.waitForTimeout(1200);
   t = await times();
-  const fromMs = (hh, mm) => { const d = new Date(); d.setHours(+hh, +mm, 0, 0); return d.getTime(); };
-  const [fh, fm] = t.from.split(':'); const gap = fromMs(fh, fm) - Date.now();
-  ok(t.to === sh.end && gap > -60_000 && gap <= 6 * 60_000 && /Line 5’s Day shift .* which is running — from \d\d:\d\d to its end/.test(t.says ?? ''), `7 ${label}: the line's own shift — from ${t.from} (now, to the next five minutes) to ${t.to}, its end: "${t.says}"`);
+  ok(t.from === '00:00' && t.to === sh.end && /Line 5’s Day shift .* which is running — from \d\d:\d\d to its end/.test(t.says ?? ''), `7 ${label}: the line's own shift — from ${t.from} (now, to the next five minutes) to ${t.to}, its end: "${t.says}"`);
   /* a time typed over is left alone */
   /* three hours on from now, whatever the hour — a fixed '23:00' read as tomorrow's when the script ran after 23:00 */
   const typedTo = await pg.evaluate(() => { const d = new Date(Date.now() + 3 * 3_600_000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; });
@@ -265,10 +267,10 @@ for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
   await pg.getByRole('button', { name: 'Add', exact: true }).click();
   await pg.getByRole('button', { name: 'Start sampling' }).click(); await pg.waitForTimeout(1000);
   const st0 = await pg.evaluate(async id => { const s = await (await import('/src/db.ts')).getStudy(id); return s?.agreed?.sampling; }, sid);
-  ok(!!st0 && st0.prompts.length === 40 && !st0.extra && st0.to - st0.from <= 8 * 3_600_000, `7 ${label}: 40 random moments drawn, none taken by hand`);
+  const nextMidnight = Date.parse('2026-12-04T00:00:00Z');
+  ok(st0?.from === nextMidnight && st0?.to === shiftNow + 3 * 3_600_000 && st0.prompts.length === 40 && !st0.extra && st0.prompts.every(at=>at>=st0.from && at<=st0.to), `7 ${label}: 40 random moments in tomorrow's shift, none taken by hand`);
 
   /* take a sample now */
-  const now0 = Date.now();
   await pg.evaluate(async (id) => { /* nothing due: move the clock past the first moment's grace so no round stands between us and the button */
     const db = await import('/src/db.ts'); const s = await db.getStudy(id);
     const a = s.agreed.sampling;
@@ -281,7 +283,7 @@ for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
   await nowBtn.click(); await pg.waitForTimeout(900);
   const round = (await said('.ws-round')) ?? '';
   const a1 = await pg.evaluate(async id => (await (await import('/src/db.ts')).getStudy(id)).agreed.sampling, sid);
-  ok(a1.prompts.length === 41 && a1.extra?.length === 1 && a1.extra[0] >= now0 - 1000 && a1.extra[0] <= Date.now() && a1.prompts.every((p, i, xs) => i === 0 || xs[i - 1] <= p), `7 ${label}: this instant is now a moment, in order — 41 moments, 1 taken by hand`);
+  ok(a1.prompts.length === 41 && a1.extra?.length === 1 && a1.extra[0] === shiftNow && a1.prompts.every((p, i, xs) => i === 0 || xs[i - 1] <= p), `7 ${label}: this instant is now a moment, in order — 41 moments, 1 taken by hand`);
   ok(/Sample taken by hand — \d\d:\d\d/.test(round) && await nowBtn.count() === 0, `7 ${label}: the round is asked at once, "${round.slice(0, 50)}…", and the button waits while it is open`);
   ok(await fit(), `7 ${label}: the round — nothing off the side`);
   await pg.locator('.ws-round .ws-person', { hasText: 'Op 1' }).getByRole('button', { name: 'working', exact: true }).click(); await pg.waitForTimeout(800);
@@ -290,9 +292,10 @@ for (const [label, width] of [['phone', 390], ['desk', 1360]]) {
   const strip = (await said('.ie-strip')) ?? '';
   ok(/40 moments and 1 taken by hand in the shift/.test(strip) && /1 of 1 moment so far answered/.test(strip), `7 ${label}: the tiles say how many were taken by hand — "${strip.slice(0, 160)}"`);
   ok(await nowBtn.count() === 1, `7 ${label}: answered, the button is back for another`);
-  await nowBtn.click(); await pg.waitForTimeout(1300);
+  await pg.clock.setFixedTime(new Date(shiftNow + 1300));
+  await nowBtn.click(); await pg.waitForTimeout(500);
   const a3 = await pg.evaluate(async id => (await (await import('/src/db.ts')).getStudy(id)).agreed.sampling, sid);
-  ok(a3.extra?.length === 2 || a3.prompts.length === 41, `7 ${label}: a second sample, 1.3 s later, is its own moment (${a3.extra?.length} by hand)`);
+  ok(a3.extra?.length === 2 && a3.extra[1] === shiftNow + 1000 && a3.prompts.length === 42, `7 ${label}: a second sample, 1.3 s later, is its own moment (${a3.extra?.length} by hand)`);
   /* its paper says it */
   const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 60000 }), pressPaper(pg, / — on paper$/)]);
   const f = join(mkdtempSync(join(tmpdir(), 'sampling-')), `${label}.pdf`); await dl.saveAs(f);

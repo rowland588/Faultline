@@ -1,3 +1,4 @@
+import { openSeedPage } from '../lib/seedPage.mjs';
 /* THE STRUCTURE, ACCEPTED (docs/STRUCTURE.md §18) — slice by slice, each adding what it promised.
  *
  * B0 — what a person may be offered: inside a project, the Problem button (the top bar at a desk,
@@ -48,7 +49,7 @@ async function device(width, access) {
   page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));
   const go = async hash => { await page.goto(`${BASE}/${hash}`); await page.locator('.nv-main').waitFor({ timeout: 15000 }); await page.waitForTimeout(1600); };
-  await go('#/room');
+  await openSeedPage(page, BASE);
   const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
   return { ctx, page, go, sd };
 }
@@ -106,10 +107,10 @@ const shown = async l => (await l.count()) > 0 && await l.first().isVisible();
    Since 23 October (one home, a fixed menu — Rowland: "I literally start using it and I've got no idea where I am") the
    rail and the phone's bar are one menu on every page; a scope's own pages are the tabs across the top. */
 const LIMIT = { factory: 3, line: 8, project: 18 };   /* the factory: Overview · Story · Lines · Set up (13 November, docs/OVERVIEW.md — the overview is a page of the Factory, so a tab; it was Story · Lines · Set up (27 October, the line is home; 8 November, the Story is home — S5, the board its Lines tab) */
-const MENU = 'Factory · Tools · Actions · Projects · Luna';   /* Tools and Reports tabs of each place since 16 November (docs/NAV.md N3) */ //   /* Luna first (Faultline, 11 November), Today next (W7) */
-const ONE_BAR_FACTORY = 'Factory · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November */ //   /* Problems the line's, 27 October */
-const ONE_BAR_PROJECT = 'Factory · Tools · Problem · Actions · More';   /* stage-gate project phone bar (A3) */
-const ONE_BAR_6M = 'Factory · Tools · Problem · Actions · More';   /* 6M / lever-tree project phone bar */
+const MENU = 'Luna · Tools · Actions · Projects';   /* Tools and Reports tabs of each place since 16 November (docs/NAV.md N3) */ //   /* Luna first (Faultline, 11 November), Today next (W7) */
+const ONE_BAR_FACTORY = 'Luna · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November */ //   /* Problems the line's, 27 October */
+const ONE_BAR_PROJECT = 'Luna · Tools · Problem · Actions · More';   /* stage-gate project phone bar (A3) */
+const ONE_BAR_6M = 'Luna · Tools · Problem · Actions · More';   /* 6M / lever-tree project phone bar */
 const BAR_OK = new Set([ONE_BAR_FACTORY, ONE_BAR_PROJECT, ONE_BAR_6M]);
 for (const width of [1360, 390]) {
   const { ctx, page, go, sd } = await device(width, 'team');
@@ -117,7 +118,7 @@ for (const width of [1360, 390]) {
     const db = await import('/src/db.ts');
     return { lines: (await db.listWorkspaces()).map(w => w.name), projects: (await db.allProjects()).map(p => p.name) };
   });
-  const scopeOf = n => (n === 'Home' ? 'home' : ['Factory', 'Tools', 'Actions', 'Luna'].includes(n) ? 'factory' : names.lines.includes(n) ? 'line' : names.projects.includes(n) ? 'project' : '');
+  const scopeOf = n => (n === 'Home' ? 'home' : ['Site', 'Tools', 'Actions', 'Luna'].includes(n) ? 'factory' : names.lines.includes(n) ? 'line' : names.projects.includes(n) ? 'project' : '');
   const unnamed = [], over = [], bars = {}, offBar = [];
   for (const pg of PAGES(sd, undefined)) {
     if (/undefined/.test(pg.path)) continue;
@@ -140,7 +141,7 @@ for (const width of [1360, 390]) {
     if (kind === 'home') continue;
     /* Luna product home (23 November): no factory menu, rail or phone bar — structure proved by lunar-environment.mjs */
     if (got.env) continue;
-    /* the menu is the same everywhere; inside a line or a project it also names the place, under Factory or Projects
+    /* the menu is the same everywhere; inside a line or a project it also names the place, under Luna or Projects
        (27 October — "Where am I?"), and only there */
     const menu = got.rail.filter(l => !l.place).map(l => l.l).join(' · ');
     const place = got.rail.filter(l => l.place).map(l => l.l);
@@ -184,7 +185,7 @@ for (const width of [1360, 390]) {
   ok(menu === MENU, `B2 3 the menu stays fixed with 30 more lines and 50 more projects: ${menu}`);
   const found = [];
   for (const [name, keys] of [['Scale line 29', '29'], ['Scale project 47', '47'], ['Line 7 pace', 'pac'], ['Line 2 commissioning', 'com']]) {
-    await page.locator('.nv-top .nv-job').click(); await page.waitForTimeout(400);
+    await page.locator('.nv-top .nv-goto').click(); await page.waitForTimeout(400);
     await page.keyboard.type(keys); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     const at = (await page.locator('.nv-top .nv-ctx .nv-job-l').innerText()).trim();
     found.push(`${keys.length} keys "${keys}" → ${at}`);

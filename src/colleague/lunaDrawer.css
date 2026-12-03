@@ -1,0 +1,73 @@
+.luna-drawer {
+  --drawer-accent: color-mix(in srgb, var(--brand) 62%, var(--ink));
+  --drawer-tint: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  gap: 6px;
+  color: var(--ink);
+}
+.luna-drawer-primary { padding: 2px 4px 10px; }
+.luna-drawer .luna-drawer-new {
+  min-height: 44px; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+  padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--line));
+  border-radius: 10px; background: var(--drawer-tint); color: var(--drawer-accent);
+  font: inherit; font-weight: 650; cursor: pointer;
+}
+.luna-drawer .ai-drawer-body { padding: 0 4px 10px; scrollbar-width: thin; }
+.luna-drawer summary { cursor: pointer; }
+.luna-drawer .luna-drawer-link,
+.luna-drawer .ai-drawer-sec > details > .luna-drawer-link {
+  display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 12px;
+  background: transparent; border: 0; color: var(--ink); border-radius: 8px;
+  font: inherit; font-size: .925rem; font-weight: 570; min-height: 44px; padding: 8px 12px; text-align: left;
+}
+.luna-drawer .luna-drawer-link::after { display: none; }
+.luna-drawer .luna-drawer-link > svg { flex: none; color: var(--ink-2); }
+.luna-drawer .luna-drawer-chevron { margin-left: auto; opacity: .55; }
+.luna-drawer details[open] > .luna-drawer-link .luna-drawer-chevron { transform: rotate(90deg); }
+.luna-drawer button:not(:disabled):hover, .luna-drawer summary:hover { background: var(--drawer-tint); }
+.luna-drawer .luna-drawer-recents { margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.luna-drawer .luna-drawer-label {
+  color: var(--muted); margin: 0 10px 6px; font-size: .78rem; font-weight: 650; letter-spacing: .01em;
+}
+.luna-drawer-search {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; border: 1px solid var(--line);
+  border-radius: 8px; padding: 0 9px; margin: 0 4px 7px; color: var(--muted); background: var(--surface);
+}
+.luna-drawer-search:focus-within { outline: 2px solid var(--drawer-accent); outline-offset: 1px; }
+.luna-drawer-search input {
+  flex: 1; min-width: 0; width: 100%; height: 34px; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: .85rem;
+}
+.luna-drawer .ai-convs { gap: 1px; }
+.luna-drawer .ai-conv { padding: 8px 10px; border: 0; border-radius: 7px; font-size: .89rem; }
+.luna-drawer .ai-conv b { font-weight: 490; }
+.luna-drawer .luna-drawer-recents .ai-conv {
+  justify-content: center; padding: 6px 5px 6px 10px; min-height: 44px;
+}
+.luna-drawer .luna-drawer-recents .ai-conv b {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+  overflow-wrap: anywhere; line-height: 1.35; text-overflow: clip;
+}
+.luna-drawer .ai-conv .luna-chat-project { margin: 2px 0 0; color: var(--muted); font-size: .73rem; }
+.luna-drawer .ai-conv.is-on { background: var(--drawer-tint); color: var(--drawer-accent); }
+.luna-drawer .ai-conv-more { color: var(--muted); }
+.luna-drawer .luna-drawer-more {
+  background: transparent; border: 0; min-height: 44px; padding: 7px 10px;
+  color: var(--drawer-accent); font: inherit; font-size: .84rem; cursor: pointer;
+}
+.luna-drawer .luna-drawer-secondary { padding-top: 8px; border-top: 1px solid var(--line); }
+.luna-drawer .ai-list-none { margin: 4px 10px 10px; font-size: .82rem; }
+.luna-drawer-sub { margin: 2px 5px 2px 12px; }
+.luna-drawer-sub > summary { font-size: .85rem; padding: 10px 1px; min-height: 44px; }
+.luna-drawer .ai-drawer-back { gap: 4px; }
+.luna-drawer .ai-drawer-h { padding: 0 10px; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.luna-drawer .ai-drawer-project button { cursor: pointer; }
+.luna-drawer .ai-drawer-add { margin: 2px 0 7px; }
+.luna-drawer :is(button,summary,select):focus-visible { outline: 2px solid var(--drawer-accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .luna-drawer .luna-drawer-recents .ai-conv-more { width: 28px; opacity: 0; }
+  .luna-drawer .ai-conv-row:hover .ai-conv-more,
+  .luna-drawer .ai-conv-row:focus-within .ai-conv-more { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .luna-drawer-search input { height: 42px; font-size: 1rem; }
+  .luna-drawer .ai-conv, .luna-drawer .ai-conv-more { min-height: 44px; }
+}

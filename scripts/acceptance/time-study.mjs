@@ -36,6 +36,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const { chromium } = pkg;
 import { paper } from '../lib/pageHeader.mjs';
+import { openSeedPage } from '../lib/seedPage.mjs';
 
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:5191';
 const REF = process.env.SMOKE_SUPABASE_REF ?? 'testproj';
@@ -52,6 +53,7 @@ const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { widt
 await ctx.route('**://*.supabase.co/**', r => r.abort());
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* private mode */ } }, [`sb-${REF}-auth-token`, SESSION]);
 const page = await ctx.newPage();
+page.setDefaultNavigationTimeout(90000);
 const errors = [];
 page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console: ${m.text().slice(0, 200)}`); });
@@ -65,12 +67,14 @@ const pdfText = f => execFileSync('pdftotext', ['-raw', f, '-'], { encoding: 'ut
 const san = s => s.replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/[’‘]/g, "'").replace(/′/g, "'").replace(/±/g, '+/-').replace(/×/g, 'x').replace(/÷/g, '/').replace(/\s+/g, ' ');
 const go = async h => { await page.goto(`${BASE}/${h}`); await page.waitForTimeout(1800); };
 
-await page.goto(`${BASE}/#/room`); await page.waitForTimeout(3000);
+await openSeedPage(page, BASE);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const WS = sd.wsId;
 
 /* ---- products made on the line, each a worked case ---- */
-const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async ([ws, product, steps, agreed, rate, projectId]) => {
+// Each fixture timing follows the previous product, including products entered in the same second.
+let fixtureStart = Date.now() - 86_400_000;
+const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async ([ws, product, steps, agreed, rate, projectId, startedAt]) => {
   const db = await import('/src/db.ts'); const { uid } = await import('/src/lib/ids.ts');
   const t = Date.now();
   const lap = (xs, i0 = 0) => xs.map((sec, i) => ({ id: uid(), sec, at: t - (60 - i0 - i) * 15_000, who: 'K. Ahmed' }));
@@ -82,9 +86,9 @@ const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async 
     facts: { steps: list.map(({ sid, s, i }) => ({ id: sid, order: s.order ?? i, name: s.name, who: s.who, ...(s.kind ? { kind: s.kind } : {}), ...(s.rating ? { rating: s.rating } : {}), ...(s.typedSec ? { typedSec: s.typedSec } : {}),
       ...(s.count ? { count: s.count } : {}), ...(s.countOf ? { countOf: s.countOf } : {}),
       ...(s.laps ? { laps: lap(s.laps) } : {}), ...(s.after ? { after: s.after.map(k => ids[k]) } : {}), ...(s.ecrs ? { ecrs: s.ecrs } : {}) })) },
-    uses: [], startedAt: t - 3_600_000 + Math.floor(Math.random() * 1000), createdAt: t, updatedAt: t });
+    uses: [], startedAt, createdAt: t, updatedAt: t });
   return { id, ids };
-}, [WS, product, steps, agreed, rate ?? null, projectId ?? null]);
+}, [WS, product, steps, agreed, rate ?? null, projectId ?? null, fixtureStart += 60_000]);
 const at = (id, lens) => `#/w/${WS}/standards/${id}?at=balance&view=work${lens ? `&lens=${lens}` : ''}`;
 /* what the modules say, on the newest balance of a standard */
 const truth = (sid, fnBody) => page.evaluate(async ([sid, body]) => {
@@ -112,7 +116,7 @@ const A = await mk('Bag and seal 1kg', { agreed: { taktSec: 45 }, rate: 20, step
   { name: 'Check the seal', who: 'Op 2', laps: [4.0, 4.4, 4.2, 4.1] },
 ] });
 await go(at(A.id, 'times'));
-await page.locator('.wb-times').waitFor({ timeout: 10000 }).catch(() => {});
+await page.locator('.wb-tr').filter({ hasText: 'Load the sealer' }).waitFor({ timeout: 60000 });
 {
   const want = await truth(A.id, `ctx => ctx.f.elements.map(e => ({ name: e.name, who: e.who, kind: e.kind, source: e.source, n: e.n, needed: e.needed, enough: e.enough, observed: e.observed ?? null, basic: e.basic ?? null, standard: e.standard ?? null, margin: e.margin ?? null, rated: e.rated, rating: e.rating, secs: [ctx.B.secs(e.observed ?? 0), ctx.B.secs(e.basic ?? 0), ctx.B.secs(e.standard ?? 0)] }))`);
   const load = want.find(e => e.name === 'Load the sealer');

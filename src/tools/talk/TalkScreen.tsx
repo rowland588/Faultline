@@ -45,7 +45,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useClientScope } from '../../lib/activeClient';
 /* AI Mode's conversations are talk studies too (docs/AI-MODE.md) — they live at #/ai, never on Line Talk's list */
 import { isConversation } from '../../colleague/conversation';
-import { deleteStudy, getStudy, listAllStudies, onDataChange, patchStudy, putBlob, putStudy } from '../../db';
+import { makeTalkDiagram, undoTalkDiagram, getStudy, listAllStudies, onDataChange, patchStudy, putBlob, putStudy } from '../../db';
 import { useAccess } from '../../cloud/access';
 import { useSession } from '../../cloud/session';
 import { displayName } from '../../cloud/team';
@@ -483,12 +483,9 @@ function Talk({ s, can }: { s: ToolStudy; can: ReturnType<typeof canAt> }) {
       const t = now();
       /* one module for Line Talk's Make it and AI Mode's draw_diagram (tools/talk/diagramRecord) */
       const made = diagramRecord(capture, { id: uid(), at: t, ...(s.workspaceId ? { workspaceId: s.workspaceId } : {}), ...(s.projectId ? { projectId: s.projectId } : {}), source: sayWhen(), from: { talk: s.id, at: t } });
-      await putStudy(made);
-      await patchStudy(s.id, cur => ({ facts: { ...cur.facts, made: { id: made.id, at: t } } }));
-      offerUndo(`Made a ${DIAGRAM_WORD[capture.set]} from this talk`, async () => {
-        await deleteStudy(made.id);
-        await patchStudy(s.id, cur => { const { made: _m, ...rest } = cur.facts; void _m; return { facts: rest }; });
-      });
+      if (await makeTalkDiagram(made)) {
+        offerUndo(`Made a ${DIAGRAM_WORD[capture.set]} from this talk`, () => undoTalkDiagram(s.id, made.id));
+      }
     } finally { setMaking(false); }
   };
   const updateIt = async () => {

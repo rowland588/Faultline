@@ -32,7 +32,7 @@ let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -180,7 +180,7 @@ await page.waitForTimeout(800);
 ok(/#\/lines\/[^/]+\/machine\/Date%20coder%20X2$/.test(page.url()), "8 its name on the line's page opens its own page", page.url());
 ok(flat(await page.locator('.lmc .part-head h1').innerText()).startsWith('Date coder X2'), '8 the page is the machine');
 const bar8 = flat(await page.locator('.nv-ctx').innerText());
-ok(/^Factory/.test(bar8) && !/Projects/.test(bar8) && await page.locator('.nv-tab[aria-current="page"]', { hasText: 'Machines' }).count() === 1, "8 it sits on its line — the line's frame, under its Machines tab, never a project's", bar8);
+ok(/^Luna/.test(bar8) && !/Projects/.test(bar8) && await page.locator('.nv-tab[aria-current="page"]', { hasText: 'Machines' }).count() === 1, "8 it sits on its line — the line's frame, under its Machines tab, never a project's", bar8);
 const says = flat(await page.locator('.lmc-says').innerText());
 ok(/^With .+ · worked on by 1 project · 1 program · no problem open/.test(says), '8 what it is in a sentence — whose, the project, its programs', says);
 ok(/Domino UK/.test(flat(await page.locator('.lmc').innerText())), '8 who made it');

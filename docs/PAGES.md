@@ -1,14 +1,21 @@
 # Faultline — page contracts
 
+Luna is home on desktop and phone. Search opens named records and the operating tools they need. The customer selector opens the chosen customer's work. A line's parent is Luna, a project's parent is Projects, and the Back button on a detail returns through page history. Saved line, machine, report and connector addresses remain usable. Pausing AI leaves its home available with a Resume control.
+
 ## Line recovery and customer reports · 3 December 2026
 
 **Project action → Measured outcome.** Link the action to a baseline Loss Engine shift and a follow-up from the same project and line. Select shift OEE, good output per available minute, or a named loss per scheduled hour. Record the operating dates, product mix and application date. Luna and the project papers use the saved comparison. Missing evidence, changed source data and differences in the shift conditions travel with the readings.
 
 **Full line report.** The download uses the selected papers and the current saved Line Talk revisions. An incomplete selection names the missing papers before a file is delivered. The selection and the contents reconcile for the completed package.
 
+
 **Conversation and Artifacts.** A lesson starts when Play is pressed. Narrated scenes follow the spoken words. Captions, scene controls and exact chart values are available in the HTML. Asking for a film of a chart reply carries the selected views and their saved data into the film. The room demo uses fictional shift records for its measured outcome and visual follow-up.
 
 **Tracked dashboard.** A tracker distinguishes the last source check from the last recalculation. Linked files with supported version information can be checked without downloading the workbook again.
+
+## Luna sidebar
+
+New chat is the first action on desktop and phone. Projects and Artifacts open on demand. Recent chats shows the latest eight conversations, including active project chats within the current customer scope. Search by chat or project name across the available history, or use Show all chats. Selecting a chat on a phone closes the drawer. Inside a project, chats, files and saved HTML are scoped to that project. Library holds files and media, and Schedules opens separately.
 
 ## Conversation voice · 2 December 2026
 

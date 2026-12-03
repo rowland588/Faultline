@@ -4,6 +4,7 @@
  * chat or project leaks in. Never a Faultline 6M/PDCA/catalogue tool.
  *   node scripts/acceptance/luna-projects.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
+import { openLunaSection } from '../lib/lunaContext.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
@@ -13,7 +14,8 @@ const errs = []; page.on('pageerror', e => errs.push(e.message));
 await t.go('#/', 2600);
 await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 60000 });
 ok((await page.locator('.ai.is-list [data-luna-drawer]').count()) === 1, '1 desk drawer is open');
-ok((await page.locator('[data-luna-drawer] .ai-drawer-body > [data-luna-artifacts] details[open]').count()) === 1, '1 Artifacts is expanded in the root drawer');
+ok(await page.locator('[data-luna-artifacts] > details > summary').isVisible(), '1 Artifacts is a visible destination');
+await openLunaSection(page, 'projects');
 ok((await page.locator('[data-luna-new-project]').filter({ hasText: /New project/ }).count()) === 1, '1 New project starts a Luna work folder from Luna');
 
 await page.locator('[data-luna-new-project]').click();
@@ -21,12 +23,14 @@ await page.locator('[data-luna-new-project-form] input').fill('Line 7 pack');
 await page.locator('[data-luna-new-project-form] button[type=submit]').click();
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
 ok((await t.words('[data-luna-folder-name]')) === 'Line 7 pack', '1 the folder opens by the name given');
-ok(/None yet — start a chat in this project/.test(await t.words('[data-luna-chats]')), '1 its chats are empty');
-ok(/None yet — attach a file in a chat here/.test(await t.words('[data-luna-library]')), '1 its library is empty');
-ok((await page.locator('[data-luna-folder-back]').count()) === 1, '1 ‹ Workspaces goes back');
-ok((await page.locator('[data-ai-new]').filter({ hasText: /^New chat$/ }).count()) >= 1, '1 New chat stays at the foot');
+ok(/No chats yet\./.test(await t.words('[data-luna-chats]')), '1 its chats are empty');
+await openLunaSection(page, 'library');
+ok(/No files yet\./.test(await t.words('[data-luna-library]')), '1 its library is empty');
+ok((await page.locator('[data-luna-folder-back]').count()) === 1, '1 Back returns to Projects');
+ok(await page.locator('[data-luna-drawer]:visible [data-ai-new]').isVisible(), '1 New chat remains directly available');
 
 await page.locator('[data-luna-folder-back]').click();
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-projects] [data-luna-project="Line 7 pack"]').waitFor({ timeout: 8000 });
 ok(/0 chats · 0 files/.test(await t.words('[data-luna-project="Line 7 pack"]')), '1 the folder is listed with its chats and files, never a Faultline method');
 
@@ -67,22 +71,27 @@ const planted = await page.evaluate(async () => {
   return { client };
 });
 await t.go('#/', 2000);
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-projects] [data-luna-project="Packing week"]').waitFor({ timeout: 15000 });
-await page.locator('[data-luna-file="Loose workbook"]').waitFor({ timeout: 15000 });
+await openLunaSection(page, 'library');
+await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').waitFor({ timeout: 15000 });
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-loose"]').count()) === 1, '2 root Chats holds the standalone chat');
-ok((await page.locator('[data-luna-chats] [data-conv="luna-c-a"]').count()) === 0 && (await page.locator('[data-luna-chats] [data-conv="luna-c-b"]').count()) === 0, '2 a project chat is not listed at the root');
+ok(await page.locator('[data-luna-chats] [data-conv="luna-c-a"]').isVisible() && await page.locator('[data-luna-chats] [data-conv="luna-c-b"]').isVisible(), '2 Recent chats includes chats from the active customer’s projects');
 ok((await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').count()) === 1, '2 root Library holds a standalone chat’s file');
 ok((await page.locator('[data-luna-library] [data-luna-file="Packing workbook"]').count()) === 0 && (await page.locator('[data-luna-library] [data-luna-file="Elsewhere workbook"]').count()) === 0, '2 a project’s library does not leak into the root');
 
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-project="Packing week"]').click();
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
-await page.locator('[data-luna-file="Packing workbook"]').waitFor({ timeout: 8000 });
+await openLunaSection(page, 'library');
+await page.locator('[data-luna-library] [data-luna-file="Packing workbook"]').waitFor({ timeout: 8000 });
 ok((await t.words('[data-luna-folder-name]')) === 'Packing week', '3 opening a project shows its name');
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-a"]').count()) === 1, '3 its chat is there');
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-b"]').count()) === 0 && (await page.locator('[data-luna-chats] [data-conv="luna-c-loose"]').count()) === 0, '3 another chat does not leak in');
 ok((await page.locator('[data-luna-library] [data-luna-file="Packing workbook"]').count()) === 1, '3 its library is there');
 ok((await page.locator('[data-luna-library] [data-luna-file="Elsewhere workbook"]').count()) === 0 && (await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').count()) === 0, '3 another project’s file does not leak in');
-ok((await page.locator('[data-luna-artifacts] details[open]').count()) === 1, '3 Artifacts is open inside a workspace');
+await openLunaSection(page, 'artifacts');
+ok(await page.locator('[data-luna-artifacts] [data-html-artifact="html-a"]').isVisible(), '3 Artifacts is open inside a workspace');
 ok((await page.locator('[data-luna-artifacts]').getByText('Packing HTML').count()) === 1, '3 its saved HTML has a durable Artifacts card');
 ok((await page.locator('[data-html-artifact="html-a"]').getByText(/Made /).count()) === 1, '3 the card says when it was made');
 ok((await page.locator('[data-html-artifact="html-a"]').getByText('Nights £1,204').count()) === 1, '3 the card shows key metrics');
@@ -91,9 +100,11 @@ ok(!(await page.locator('[data-luna-drawer]').innerText()).match(/6M|PDCA|DMAIC|
 void planted;
 
 await page.locator('[data-luna-folder-back]').click();
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-project="Elsewhere"]').click();
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
-await page.locator('[data-luna-file="Elsewhere workbook"]').waitFor({ timeout: 8000 });
+await openLunaSection(page, 'library');
+await page.locator('[data-luna-library] [data-luna-file="Elsewhere workbook"]').waitFor({ timeout: 8000 });
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-b"]').count()) === 1, '4 the other project has its own chat');
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-a"]').count()) === 0, '4 Packing week’s chat does not leak into Elsewhere');
 ok((await page.locator('[data-luna-library] [data-luna-file="Elsewhere workbook"]').count()) === 1, '4 Elsewhere’s library');
@@ -101,24 +112,33 @@ ok((await page.locator('[data-luna-library] [data-luna-file="Packing workbook"]'
 
 /* phone: the same drawer, New project, a folder’s chats and library */
 await page.locator('[data-luna-folder-back]').click();
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-new-project]').waitFor({ timeout: 8000 });
 await page.setViewportSize({ width: 390, height: 844 });
 await t.go('#/ai', 2600);
 await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 20000 });
 await page.locator('.nv-top [data-ai-chats]').click();
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-drawer]').waitFor({ timeout: 8000 });
+await openLunaSection(page, 'projects');
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-project="Packing week"]').waitFor({ timeout: 15000 });
 ok((await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-new-project]').count()) === 1, '5 phone ☰: New project is in the left drawer');
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-project="Packing week"]').click();
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-folder-name]').waitFor({ timeout: 8000 });
 ok((await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-chats] [data-conv="luna-c-a"]').count()) === 1, '5 phone: the folder’s chat');
-ok((await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-library] [data-luna-file="Packing workbook"]').count()) === 1, '5 phone: the folder’s library');
+await openLunaSection(page, 'library');
+ok(await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-library] [data-luna-file="Packing workbook"]').isVisible(), '5 phone: the folder’s library');
 ok((await t.wide()) <= 0, '5 phone: nothing off the side');
 await page.keyboard.press('Escape');
 
 await page.setViewportSize({ width: 1440, height: 900 });
 await t.go('#/ai', 2000);
-ok((await page.locator('[data-luna-artifacts] details[open]').count()) === 1, '6 Artifacts is open for direct access');
+if (await page.locator('[data-luna-folder-back]').isVisible()) await page.locator('[data-luna-folder-back]').click();
+await openLunaSection(page, 'artifacts');
+ok(await page.locator('[data-luna-artifacts] [data-html-artifact="html-a"]').count() === 0, '6 project HTML stays out of standalone Artifacts');
+await openLunaSection(page, 'projects');
+await page.locator('[data-luna-project="Packing week"]').click();
+await openLunaSection(page, 'artifacts');
+await page.locator('[data-luna-artifacts] [data-html-artifact="html-a"]').waitFor();
 await page.locator('[data-html-artifact="html-a"] .ai-conv-more').click();
 await page.locator('[data-html-artifact="html-a"] [role="menuitem"]').filter({ hasText: 'Rename' }).click();
 await page.locator('[data-html-artifact="html-a"] input').fill('Packing visual');
@@ -148,16 +168,18 @@ await t.go('#/ai?c=luna-c-inbox', 2000);
 await page.locator('.ai-box').waitFor({ state: 'visible', timeout: 20000 });
 await page.locator('.ai-box').fill('Can you put this with Night shift?');
 await page.getByRole('button', { name: 'Send', exact: true }).click();
-await page.locator('.ai-turn.is-colleague').filter({ hasText: /Night shift/ }).waitFor({ timeout: 20000 });
+await page.locator('.ai-turn.is-colleague').filter({ hasText: /Night shift/ }).waitFor({ timeout: 35000 });
 ok(asks.length >= 1, '6b filing a chat — Luna, not a phrase intercept');
 ok(/Night shift/.test(await page.locator('.ai-turn.is-colleague').filter({ hasText: /Night shift/ }).innerText()), '6b she files it into Night shift');
 ok((await page.locator('.ai-turn.is-colleague').filter({ hasText: /Night shift/ }).locator('[data-ai-code]').count()) === 0, '6b not a classified act');
 if (await page.locator('[data-luna-folder-back]').count()) await page.locator('[data-luna-folder-back]').click();
+await openLunaSection(page, 'projects');
 await page.locator('[data-luna-project="Night shift"]').waitFor({ timeout: 8000 });
 await page.locator('[data-luna-project="Night shift"]').click();
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
 ok((await t.words('[data-luna-folder-name]')) === 'Night shift', '6b the named workspace opens');
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-inbox"]').count()) === 1, '6b the chat is in that workspace');
+await openLunaSection(page, 'library');
 await page.locator('[data-luna-library] [data-luna-file="Inbox workbook"]').waitFor({ timeout: 8000 });
 ok((await page.locator('[data-luna-library] [data-luna-file="Inbox workbook"]').count()) === 1, '6b its file is in that library');
 await page.locator('[data-luna-folder-back]').click();
@@ -168,18 +190,21 @@ await page.locator('[data-conv-more="luna-c-loose"]').click();
 await page.locator('select[aria-label="Move “Loose chat” to project"]').selectOption('luna-p-a');
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-loose"]').count()) === 1, '7 moving a chat puts it in the chosen workspace');
+await openLunaSection(page, 'library');
 await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').waitFor({ timeout: 8000 }).catch(() => {});
 ok((await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').count()) === 1, '7 its attached file moves with it');
 
 await page.locator('[data-conv-more="luna-c-a"]').click();
 page.once('dialog', d => void d.accept());
 await page.locator('[data-conv-delete="luna-c-a"]').click();
-ok((await page.locator('[data-luna-artifacts] details[open]').count()) === 1, '8 Artifacts remains visible after removing a chat');
+await openLunaSection(page, 'artifacts');
+ok(await page.locator('[data-luna-artifacts] [data-html-artifact="html-a"]').isVisible(), '8 Artifacts remains visible after removing a chat');
 ok((await page.locator('[data-luna-artifacts]').getByText('Packing visual').count()) === 1, '8 removing a chat keeps its saved HTML in Artifacts');
 await page.locator('[data-html-artifact="html-a"] .ai-conv').click();
 await page.locator('[data-artifact-preview="html-a"]').waitFor();
 ok(true, '8 project HTML opens after its original chat is removed');
 await t.go('#/ai?folder=luna-p-a', 800);
+await openLunaSection(page, 'artifacts');
 await page.locator('[data-html-artifact="html-a"] .ai-conv-more').click();
 page.once('dialog', d => void d.accept());
 await page.locator('[data-html-artifact="html-a"] [role="menuitem"]').filter({ hasText: 'Delete' }).click();

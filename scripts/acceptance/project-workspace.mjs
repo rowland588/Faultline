@@ -1,3 +1,4 @@
+import { openSeedPage } from '../lib/seedPage.mjs';
 /* THE PROJECT IS THE WORKSPACE, DRIVEN — P2 (docs/PROJECTS.md). Rowland, 21
  * October: "all of them tools that you use are within that project
  * automatically ... I don't have to think about, I'm going to use this tool,
@@ -37,7 +38,7 @@ const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${
 const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -46,7 +47,7 @@ const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push(m.text()); });
 page.on('pageerror', e => errs.push(e.message));
 
-const go = async hash => { await page.goto(`${BASE}/${hash}`); await page.locator('.nv-main').waitFor({ timeout: 15000 }); await page.waitForTimeout(1500); };
+const go = async hash => { await page.goto(`${BASE}/${hash}`, { waitUntil: 'commit' }); await page.locator('.nv-main').waitFor({ timeout: 90000 }); await page.waitForTimeout(1500); };
 /* where the frame is: the scope's own pages, tabs across the top since 23 October (the menu never changes), and the context bar */
 const rail = async () => flat(`${await page.locator('.nv-tabs').innerText().catch(() => '')} ${await page.locator('.nv-top .nv-ctx').innerText()}`);
 /* which project the frame is in: the context bar's scope name (B2) — a project's, or none ("Factory") */
@@ -54,12 +55,13 @@ let NAMES = {};
 const onProject = async () => NAMES[flat(await page.locator('.nv-top .nv-ctx .nv-job-l').innerText())] ?? '';
 /* a tool inside a project: its Tools page (one of its tabs since 23 October), then the tool's row */
 const railLine = label => page.locator('.nv-tabs .nv-tab').filter({ has: page.locator('.nv-tab-l', { hasText: new RegExp(`^${label}$`) }) });
-const factoryRail = async () => { const r = await rail(); return /Factory/.test(r) && !r.includes(NAME) && !/Fishbone/.test(r); };
+const siteRail = async () => (await page.locator('.nv-ctx span.nv-here').innerText()) === 'Site'
+  && !(await rail()).includes(NAME) && !/Fishbone/.test(await rail());
 const shownIds = async () => page.locator('.lt-li[data-study]').evaluateAll(els => els.map(e => e.getAttribute('data-study')));
 const studies = () => page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).filter(s => !s.deletedAt));
 const dialog = () => page.locator('[role="dialog"]').last();
 
-await go('#/room');
+await openSeedPage(page, BASE);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const PID = sd.pacedProjectId;
 const facts = await page.evaluate(async pid => {
@@ -111,6 +113,7 @@ const openTool = async name => {
 
 /* ---- 1 a tool from the project's rail keeps the project ---- */
 await go(`#/project/${PID}`);
+await waitForProjectFrame();
 ok(await projectRail(), '1 the project open: its rail', (await rail()).slice(0, 200));
 await openTool('SMED');
 ok(page.url().endsWith(`#/smed?project=${PID}`), '1 SMED from the project’s Tools: its address carries the project', page.url());
@@ -185,10 +188,27 @@ let made;
 
 /* ---- 5 Line capacity from the rail: the project's, no "For a project?" ---- */
 {
+  const expectedProducts = await page.evaluate(async ({ pid, otherProject, sameLine }) => {
+    const db = await import('/src/db.ts');
+    const { inCapacityTool } = await import('/src/tools/linestandard/standard.ts');
+    const standards = await db.listAllStandards();
+    const owned = standards.filter(s => !s.deletedAt && s.projectId === pid && inCapacityTool(s));
+    const peer = owned.find(s => s.workspaceId === sameLine);
+    if (!peer) throw new Error('The seed needs a capacity product on this project’s Line 7.');
+    await db.putStandard({ ...peer, id: crypto.randomUUID(), projectId: otherProject,
+      product: 'Other engagement — same physical line', updatedAt: Date.now() });
+    return owned.map(s => s.product).sort();
+  }, { pid: PID, otherProject: sd.projectId, sameLine: LINE7 });
   await openTool('Line capacity');
+  const productRows = page.locator('main .lt-carry .lt-rows > li');
+  await productRows.first().waitFor();
   ok(page.url().endsWith(`#/balances?project=${PID}`) && await projectRail(), '5 Line capacity from the project’s Tools, in the project', page.url());
-  const where = (await page.locator('.lt-li .lt-where').allInnerTexts()).map(flat);
-  ok(where.every(w => w === `On ${NAME}`), `5 every product listed is the project's (${where.length})`, where.join(' | '));
+  const products = (await productRows.locator('.lt-what').allInnerTexts()).map(flat).sort();
+  const ownership = (await productRows.locator('.lt-where').allInnerTexts()).map(flat);
+  ok(expectedProducts.length > 0 && JSON.stringify(products) === JSON.stringify(expectedProducts)
+    && ownership.length === products.length && ownership.every(w => w === `On ${NAME}`),
+    `5 every capacity product belongs to ${NAME}; the other project on the same line stays separate`,
+    JSON.stringify({ expectedProducts, products, ownership }));
   await page.getByRole('button', { name: 'New line capacity' }).first().click(); await page.waitForTimeout(500);
   const dlg = dialog();
   ok(await dlg.getByLabel('Attach to a project').count() === 0 && flat(await dlg.locator('.ie-for').innerText()).startsWith(`For ${NAME}`), '5 no "For a project?" asked — it is for the project');
@@ -208,7 +228,7 @@ let made;
 /* ---- 6 outside a project, nothing changed ---- */
 {
   await go('#/smed');
-  ok(await factoryRail() && await onProject() === '' && await page.locator('.ip-scope').count() === 0, '6 SMED from the control room: the factory’s rail, no project, every line');
+  ok(await siteRail() && await onProject() === '' && await page.locator('.ip-scope').count() === 0, '6 SMED from the control room: the factory’s rail, no project, every line');
   const all = (await studies()).filter(s => s.tool === 'changeover').map(s => s.id);
   ok((await shownIds()).every(id => all.includes(id)) && (await shownIds()).includes(sd.changeoverId) && (await shownIds()).includes(made?.id), '6 …every one listed, the project’s new one among them');
   /* a quick session made outside any project is on none, and opens on none */
@@ -220,7 +240,7 @@ let made;
   await dlg.getByRole('button', { name: 'Start it' }).click(); await page.waitForTimeout(1800);
   const qid = page.url().split('#/smed/')[1]?.split(/[?#]/)[0];
   const q = (await studies()).find(x => x.id === qid);
-  ok(!!q && !q.projectId && await onProject() === '' && await factoryRail(), '6 a quick session made from the control room is on no project, and opens on none', JSON.stringify({ qid, p: q?.projectId }));
+  ok(!!q && !q.projectId && await onProject() === '' && await siteRail(), '6 a quick session made from the control room is on no project, and opens on none', JSON.stringify({ qid, p: q?.projectId }));
   /* another project's own opens in that project, not in the one last worked in */
   const other = (await studies()).find(x => x.id === sd.changeoverId)?.projectId;
   await go(`#/smed/${sd.changeoverId}`);
@@ -240,7 +260,7 @@ let made;
      none of its five is lit there). Before that the bar was the menu's five everywhere with
      Projects lit (brought to the new truth 30 October). */
   const tabOn = flat((await page.locator('.nv-tabs .nv-tab.is-on .nv-tab-l').allInnerTexts()).join(' '));
-  ok(bar.join(' · ') === 'Factory · Tools · Problem · Actions · More' && tabOn === 'Tools', `7 the phone: the project's own bar — ${bar.join(' · ')}, the project's Tools tab on (${tabOn || '—'})`);
+  ok(bar.join(' · ') === 'Luna · Tools · Problem · Actions · More' && tabOn === 'Tools', `7 the phone: the project's own bar — ${bar.join(' · ')}, the project's Tools tab on (${tabOn || '—'})`);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(wide <= 1 && await page.locator('.ip-scope .chip').count() === 3, `7 nothing off the side (${wide}px), the three chips on it`);
 }

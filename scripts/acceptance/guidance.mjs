@@ -28,7 +28,7 @@ const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${
 const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const unfold = async (pg, id) => { const f = pg.locator(`[data-fold="${id}"]`); if (await f.count() && !(await f.evaluate(e => e.classList.contains('is-open')))) { await f.locator('.fold-toggle').click(); await pg.waitForTimeout(250); } };   // a fold opened where its contents are read (10 November, docs/DESIGN.md)
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -97,7 +97,8 @@ ok((await page.locator('.proj-model-opt[aria-pressed="true"] .proj-model-t').all
 await go('#/methods/nothing-here');
 ok(/Method not found/.test(await page.locator('.pace-head').innerText().catch(() => '')), '3 an unknown method says so');
 await go('#/methods');
-ok(!/#\/methods/.test(page.url()) || /Factory|Lines/.test(await page.locator('.pace-head h1, .nv-ctx').first().innerText().catch(() => '')), '3 a bare #/methods lands on the Factory as before', page.url());
+await page.locator('.ai.is-list').waitFor();
+ok(await page.locator('.ai.is-chat').count() === 0, '3 the old methods address opens Luna home');
 
 /* 4 — a tool's page, and the bar's How it works */
 await go('#/tools/capability');

@@ -1,5 +1,13 @@
 # Luna — current state, 3 December 2026
 
+## Navigation and release checks · 3 December 2026
+
+Luna is the home destination throughout the app. Desktop and phone site records use the same navigation. Generic Factory shortcuts have been removed from the site switcher, search and operational menus. The main Luna screen has no Back arrow after a Factory visit. Specific saved records and setup tasks stay accessible. A user who paused AI can resume from Luna home.
+
+The sidebar starts with New chat, Projects and Artifacts. The eight most recent chats appear in edit order, including their project names when relevant. Search reaches older conversations. Files and media are in Library.
+
+The chart's lead summary names excluded categories, and Line Simulation explains the inputs required for costing. Browser fixtures exercise the PDF, PowerPoint and HTML exports and keep imported events separate from timed stops.
+
 ## Field reliability and measured outcomes · 3 December 2026
 
 Project actions can use two attributed Loss Engine shifts for a measured comparison. Customer reports, Luna’s project overview and Luna’s action-outcome tools read the same evidence. The integrated room demo shows the comparison with fictional packing-line data. The phone acceptance journey checks the exported customer papers and a non-comparable product mix.

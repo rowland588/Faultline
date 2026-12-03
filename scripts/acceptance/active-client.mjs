@@ -38,8 +38,10 @@ const greetingRe = /^Good (morning|afternoon|evening)$/;
 ok((await page.locator('.nv-client').count()) === 0 && (await t.words('.part-head h1, .fq-hero h1')) === 'Branston',
   `1 one client: no client in the top bar, the Lines tab titled "${await t.words('.part-head h1, .fq-hero h1')}"`);
 await t.go('#/today', 2500);
+await page.locator('[data-today] h1').waitFor();
 ok(greetingRe.test(await t.words('.part-head h1, .fq-hero h1')), `1 Today greets as before: "${await t.words('.part-head h1, .fq-hero h1')}" (no name known)`);
 await t.go('#/snags', 3000);
+await page.locator('.qsl-what', { hasText: 'BR-ONLY seal leaks' }).waitFor();
 const oneClientProblems = await page.locator('.qsl-what').count();
 ok(oneClientProblems > 0 && (await page.locator('.qsl-meta', { hasText: 'Branston' }).count()) === 0, `1 Problems as before: ${oneClientProblems} rows, none labelled with a client`);
 
@@ -175,7 +177,14 @@ for (const h of ['#/today', '#/snags', `#/lines/${b.line}`]) {
 }
 await page.locator('.nv-client-b').click(); await page.waitForTimeout(300);
 await page.locator('.nv-client-list [role=menuitemradio]', { hasText: 'Branston' }).click(); await page.waitForTimeout(2500);
-ok((await t.words('.nv-client-l')) === 'Branston' && page.url().includes('#/room') && (await t.words('.part-head h1, .fq-hero h1')) === 'Branston',
-  '6 Branston chosen on the phone on Business B’s line: the page goes to Branston’s Lines tab, never left on the other client’s page');
+await page.locator('.ai.is-list').waitFor();
+ok((await t.words('.nv-client-l')) === 'Branston' && new URL(page.url()).hash === '#/',
+  '6 switching from another customer’s line opens the chosen customer’s Luna home');
+await page.locator('.nv-client-b').click();
+await page.getByRole('menuitem', { name: /Go to a line or project/ }).click();
+const chooser = page.getByRole('dialog').locator('.nv-sw');
+const offered = await chooser.locator('button b').allInnerTexts();
+ok(branstonLines.every(line => offered.includes(line.name)) && !offered.includes('B-ONLY packing performance'),
+   '6 the work picker offers Branston’s named lines and projects');
 
 await t.finish('One active client accepted: named and switched in the top bar, every list and the action list on paper carrying that client’s records only, All clients naming whose each row is, a deep link moving the bar to its client, kept after a reload and on the phone.');
