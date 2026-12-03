@@ -6,6 +6,8 @@ In a long chat, Luna sends the recent exchange, attached photo references and ea
 
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
+When an operator asks to discuss a hypothetical or explicitly withholds changes, the conversation leaves saved work and the active plan intact. An explicit instruction on the next turn can record the measurement under the existing project permissions.
+
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
 
 

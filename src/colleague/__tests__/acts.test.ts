@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationAct, reportInputOf } from '../acts';
+import { conversationAct, discussionOnly, reportInputOf } from '../acts';
 import { addDays } from '../../lib/weeks';
 import type { Chart, DataResult } from '../../lib/data/outputs';
 
@@ -87,4 +87,14 @@ describe('reportInputOf — the latest chart, else the latest result', () => {
     const got = reportInputOf({ charts: [chart('Cold', 'R1', 1), chart('New', 'R1', 9)], results: [result('R1', 1)] });
     expect(got?.sections[0]?.chartId).toBe('New');
   });
+});
+
+
+it('keeps a discussion read-only for that turn and recognises an explicit next instruction', () => {
+  expect(discussionOnly('Luna, what would happen if we raised the target?')).toBe(true);
+  expect(discussionOnly('Let’s talk through the proposed action.')).toBe(true);
+  expect(discussionOnly('Please explain the change. Do not create any actions yet.')).toBe(true);
+  expect(discussionOnly('Discuss the options, then record the reading.')).toBe(false);
+  expect(discussionOnly('Record 181 grams and tell me what it means.')).toBe(false);
+  expect(discussionOnly('What happened last week on Line 2?')).toBe(false);
 });

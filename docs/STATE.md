@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Discussion and recorded measurements · 3 December 2026
+
+A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
+
 ## Luna intelligence examination · 3 December 2026
 
 The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.

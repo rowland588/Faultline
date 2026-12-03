@@ -33,3 +33,38 @@ describe('changesFor — what Luna changed on the page', () => {
     expect(changesFor(['other'], [conv], now)).toEqual([]);
   });
 });
+
+it('keeps a hypothetical reading out of an approved study until the operator actually records it', async () => {
+  const db = await import('../../db');
+  const { colleagueLoop } = await import('../../colleague/colleagueAsk');
+  const { newConversation } = await import('../../colleague/conversation');
+  const { capabilityByName, runCall } = await import('../registry');
+  const { prepareCall } = await import('../../colleague/turnRules');
+  const at = Date.now();
+  const conversation = newConversation({id: 'packing-study-chat', at, name: 'Packing handover'});
+  conversation.facts.agreed = ['packing-project'];
+  await db.putStudy(conversation);
+  const study = { id: 'packing-weight', name: 'Finished pack weight', tool: 'capability' as const, projectId: 'packing-project',
+    facts: {readings: []}, uses: [], startedAt: at, createdAt: at, updatedAt: at };
+  await db.putStudy(study);
+  const ctx = {conversationId: conversation.id, now: at, me: 'Fixture operator'};
+  const exercise = async (text: string) => {
+    let round = 0;
+    const steps: string[] = [];
+    await colleagueLoop({turns: [{role: 'person', text, at: 'now'}], today: '3 December 2026', focus: () => 'Packing study'}, {
+      invoke: async () => ++round === 1
+        ? {ok: true, reply: '', calls: [{id: 'reading-' + text.length, name: 'add_readings', input: {studyId: study.id, values: [181]}}]}
+        : {ok: true, reply: 'Understood.'},
+      describe: capabilityByName,
+      prepare: call => prepareCall(ctx, conversation.id, call),
+      run: (call, confirmed) => runCall(ctx, call, {confirmed}),
+      confirm: async () => { throw new Error('A hypothetical or an already approved capture should not show a card'); },
+      onStep: step => { steps.push(step.status); },
+    });
+    return steps;
+  };
+  expect(await exercise("Let's just discuss what a reading of 181 grams would mean. Don't record anything.")).toContain('refused');
+  expect((await db.getStudy(study.id))?.facts.readings).toHaveLength(0);
+  expect(await exercise('I have now measured 181 grams. Record that reading.')).toContain('done');
+  expect((await db.getStudy(study.id))?.facts.readings).toHaveLength(1);
+});
