@@ -4,6 +4,8 @@
 
 A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
 
+The [two-turn real-model exam](https://github.com/rowland588/Faultline/actions/runs/47203072163) passed 2/2 in four requests: read_record for the hypothetical, then add_readings once on instruction. It used the fixture study’s actual temperature limits and retained every prior reading.
+
 ## Luna intelligence examination · 3 December 2026
 
 The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.
@@ -17,6 +19,8 @@ An informational question about an uploaded file now stays a question. Explicit 
 The presentation fixture reproduced an unwanted graph when “yes please” followed four format choices. Luna now asks which format, with no chart or model request until the user chooses. The format choices are spoken as well as printed. A second recall question (“Was it Line B?”) leaves the plan untouched, while an explicit instruction in a second sentence can still update it.
 
 **Open for the next examination block.** The [packing exam](https://github.com/rowland588/Faultline/actions/runs/47197947947) scored 11/15 turns and 48/52 turn marks. The fixture saved the corrected stop and the problem on the correct line. Its fresh conversation missed the earlier charter draft and no charter was saved. Investigate the scope and ownership of drafts across conversations, how the project method is selected, and why the assistant declared the charter complete. Re-run with synthetic records. Keep this result separate from the six-question workbook exam.
+
+**Project document recovery, in review.** The synthetic next-day test resumes an unfinished charter on the same operational project, using its original draft ID. The original chat reflects the changed deadline. The saved record retains Priya as sponsor, the target and the deadline. A different account, unrelated project and read-only edit are exercised separately. The initial packing result was 5/13 final record checks. Its saved project method was DMAIC even though the assistant later called it Performance 6M. The exam’s “no draft to read” message also fired for a draft with zero required fields missing. The six-question workbook score is independent. The packing readiness mark now checks the reply against the draft’s actual required fields. Its historical score remains as recorded. A project creation receipt returns its saved method and identifies the separate work-within confirmation.
 
 ## Luna conversations · 3 December 2026
 
