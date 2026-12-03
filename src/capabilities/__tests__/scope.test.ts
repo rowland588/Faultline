@@ -44,7 +44,7 @@ it('keeps a hypothetical reading out of an approved study until the operator act
   const conversation = newConversation({id: 'packing-study-chat', at, name: 'Packing handover'});
   await db.putStudy({...conversation, facts: {...conversation.facts, agreed: ['packing-project']} as typeof conversation.facts});
   const study = { id: 'packing-weight', name: 'Finished pack weight', tool: 'capability' as const, projectId: 'packing-project',
-    agreed: {readings: {kind:'limits' as const, unit:'g'}}, facts: {readings: []}, uses: [], startedAt: at, createdAt: at, updatedAt: at };
+    agreed: {readings: {kind:'limits' as const, unit:'g', count:10}}, facts: {readings: []}, uses: [], startedAt: at, createdAt: at, updatedAt: at };
   await db.putStudy(study);
   const ctx = {conversationId: conversation.id, now: at, me: 'Fixture operator'};
   const exercise = async (text: string, speaker?: string) => {

@@ -143,21 +143,31 @@ const stored = await page.evaluate(async () => {
   const result = chat.facts.results.find(r => r.title === 'Top losses');
   return { id: chat.id, result: result.id, chart: chat.facts.charts.find(c => c.versions.at(-1).resultId === result.id).id };
 });
+const beforeWeeklyReport = asks.length;
+await send('Put that in a report');
+await answered(7);
+const weeklyReportSources = await page.evaluate(async id => {
+  const {getStudy} = await import('/src/db.ts');
+  const {reports, turns} = (await getStudy(id)).facts;
+  return {sections:reports.at(-1)?.sections.map(s=>s.heading), selected:turns.find(t=>t.text==='Put that in a report')?.presentationResultIds};
+}, stored.id);
+ok(weeklyReportSources.selected?.length === 1 && weeklyReportSources.sections?.includes('Minutes by week') && asks.length === beforeWeeklyReport,
+  'A spoken-style report request refers to the weekly answer even when it offered no format choices');
 const firstOffer = page.locator('.ai-turn.is-colleague').filter({hasText:'Jam led the minutes at Hull.'}).first();
 const beforeOlderTable = asks.length;
 await firstOffer.getByRole('button', {name: 'A table', exact: true}).click();
-await answered(7);
+await answered(8);
 const tableReply = await page.locator('.ai-turn.is-colleague').last().innerText();
 ok(/Here it is as a table.*Top losses/i.test(tableReply) && asks.length === beforeOlderTable,
   'Choosing a table on an earlier answer opens its original Top losses result after the weekly result exists');
 const chartsBeforeReopening = await chartCount();
 await firstOffer.getByRole('button', {name:'Graphs', exact:true}).click();
-await answered(8);
+await answered(9);
 ok((await page.locator('.ai-turn.is-colleague').last().innerText()).includes('Top losses')
   && await chartCount() === chartsBeforeReopening && asks.length === beforeOlderTable,
   'Choosing Graphs on the original answer reopens the existing graph and saves no duplicate');
 await firstOffer.getByRole('button', {name:'A report', exact:true}).click();
-await answered(9);
+await answered(10);
 const reportChart = await page.evaluate(async id => {
   const {getStudy} = await import('/src/db.ts');
   const study = await getStudy(id);

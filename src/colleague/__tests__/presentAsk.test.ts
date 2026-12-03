@@ -94,3 +94,10 @@ it('recovers legacy format clarification references only from its own preceding 
   expect(formatSelection('The table, please.')).toBe('A table');
   expect(formatSelection('What if we made a report?')).toBeUndefined();
 });
+
+it('a spoken request for a report can refer to the measured answer without format chips', () => {
+  const measured: ColleagueTurn = {id:'comparison', at:1, kind:'reply', used:[step('Rweekly')]};
+  expect(offeredResults(measured, [], true)).toEqual(['Rweekly']);
+  expect(offeredResults(measured)).toBeUndefined();
+  expect(offeredResults({...measured,used:[]}, [], true)).toBeUndefined();
+});

@@ -95,6 +95,11 @@ export interface Series {
 
 const numOf = (v: number | string | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** Outputs are appended in creation order, including when several have the same timestamp. */
+export function latestSaved<T extends {at:number}>(items: readonly T[]): T | undefined {
+  return items.reduce<T | undefined>((latest, item) => !latest || item.at >= latest.at ? item : latest, undefined);
+}
+
 export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResult>): Series | { why: string } {
   const r = results.get(spec.resultId);
   if (!r) return { why: 'The result this chart was drawn from is not in this conversation any more.' };

@@ -2,7 +2,7 @@
 
 ## Reports and spoken measurements · 3 December 2026
 
-The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it.
+The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it. When results share a timestamp, the latest saved result wins. A direct report request also takes its evidence from the previous measured answer when that answer has no format choices.
 
 In an approved fixture study the recorder accepted a measurement in grams as a seal temperature. The conversation now passes the operator’s actual words to the tool. Where the numeric reading has an explicit recognised unit and the target study requires a different one, Luna’s recorder requests clarification. Browser records confirm the grams request left the temperature study unchanged and the subsequent 181 °C request added one reading.
 

@@ -7,7 +7,7 @@
  * Faultline action, never a catalogue tool, never the G6 overnight job loop. Pure: no browser, no storage. */
 
 import { addDays } from '../lib/weeks';
-import { chartNow, findingOf, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
+import { chartNow, findingOf, latestSaved, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
 
 export type ConversationAct =
   | { kind: 'remind'; when: string; what: string }
@@ -92,18 +92,19 @@ export function conversationAct(text: string, today: string): ConversationAct | 
 
 /** A report from a selected answer uses its saved results. A standalone request keeps the latest-chart default. */
 export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; reports?: ConvReport[] }, ids?: readonly string[]): { title: string; sections: Partial<ReportSection>[] } | null {
-  const charts = o.charts.filter(c => c.versions.length).sort((a, b) => b.at - a.at);
+  const charts = o.charts.filter(c => c.versions.length).reverse().sort((a, b) => b.at - a.at);
   const results = new Map(o.results.map(r => [r.id, r]));
-  const chosen = ids ? [...new Set(ids)] : [charts[0] ? chartNow(charts[0]).resultId : [...o.results].sort((a,b) => b.at - a.at)[0]?.id];
-  if (!chosen.length || chosen.some(id => !id || !results.has(id))) return null;
+  const chosen = ids ? [...new Set(ids)] : [charts[0] ? chartNow(charts[0]).resultId : latestSaved(o.results)?.id];
+  if (!chosen.length) return null;
   const sections: Partial<ReportSection>[] = [];
   const titles: string[] = [];
   for (const id of chosen) {
-    const result = results.get(id)!;
+    const result = id ? results.get(id) : undefined;
+    if (!result) return null;
     const chart = charts.find(c => chartNow(c).resultId === id);
     if (!chart) {
       titles.push(result.title || 'The figures');
-      sections.push({kind:'table', heading:result.title || 'The figures', resultId:id});
+      sections.push({kind:'table', heading:result.title || 'The figures', resultId:result.id});
       continue;
     }
     const spec = chartNow(chart);
@@ -114,8 +115,8 @@ export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; repor
     const series = seriesOf(spec, results);
     const finding = 'why' in series ? undefined : series.finding ?? findingOf(spec, series)?.text;
     if (finding) {
-      if (chosen.length === 1) sections.push({kind:'finding', heading:'What it shows', text:finding, evidence:[id]});
-      else Object.assign(section, {text:finding, evidence:[id]});
+      if (chosen.length === 1) sections.push({kind:'finding', heading:'What it shows', text:finding, evidence:[result.id]});
+      else Object.assign(section, {text:finding, evidence:[result.id]});
     }
   }
   return {title:[...new Set(titles)].join(' · ').slice(0,140), sections};
