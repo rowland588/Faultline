@@ -62,6 +62,49 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     if (!s.ok) expect(s.why).toMatch(/No second charter was started/);
   }, 60_000);
 
+  it('resumes the same unfinished charter from a new conversation in the same project', async () => {
+    const { db, run, pid, a } = await seed();
+    const { newConversation } = await import('../../colleague/conversation');
+    const { runCall } = await import('../registry');
+    const started = await run('start_draft', { kind: 'doc', key: 'charter', projectId: pid, lineId: a.id });
+    if (!started.ok) throw new Error(started.why);
+    const { draftId } = started.data as { draftId: string };
+    await run('fill_draft', { draftId, values: [{ field: 'sponsor', value: 'Priya Shah', how: 'reported' }] });
+    await db.putStudy(newConversation({ id: 'next-day', at: NOW + 1, name: 'Shift handover', thread: { id: 'subject', title: 'Bagger', scope: { projectId: pid } } }));
+    const next = (name: string, input: unknown, extra: Partial<CapCtx> = {}) => runCall(
+      { now: NOW + 2, conversationId: 'next-day', ...extra }, { id: 'second-' + name, name, input }, { confirmed: true });
+    const state = await next('draft_state', {projectId: pid});
+    expect(state.ok && JSON.stringify(state.data)).toContain('Priya Shah');
+    const reused = await next('start_draft', {kind: 'doc', key: 'charter', projectId: pid});
+    expect(reused.ok && (reused.data as {draftId: string}).draftId).toBe(draftId);
+    const changed = await next('fill_draft', {draftId, values: [{field: 'by', value: '2027-01-31', how: 'reported'}]});
+    expect(changed.ok).toBe(true);
+    const original = await run('draft_state', {draftId});
+    expect(original.ok && JSON.stringify(original.data)).toContain('2027-01-31');
+    const otherUser = await next('draft_state', {projectId: pid}, {userId:'another-person'});
+    expect(JSON.stringify(otherUser)).not.toContain('Priya Shah');
+    const otherProject = await next('draft_state', {projectId:'different-project'});
+    expect(JSON.stringify(otherProject)).not.toContain('Priya Shah');
+    const crossAccount = await next('fill_draft', {draftId, projectId: pid, values: [{field:'sponsor', value:'Other owner', how:'reported'}]}, {userId:'another-person'});
+    expect(crossAccount.ok).toBe(false);
+    const denied = await next('fill_draft', {draftId, values: [{field: 'sponsor', value: 'Unauthorised', how: 'reported'}]}, {level: 'client'});
+    expect(denied.ok).toBe(false);
+    const overview = await next('project_state', {projectId: pid});
+    expect(overview.ok && JSON.stringify(overview.data)).toContain(draftId);
+    const details = {problem: 'Bags not opening', measure: 'Downtime', unit: 'minutes per shift', baseline: 60,
+      baselineHow: 'Shift log', target: 30, scopeIn: 'Bagger', scopeOut: 'Filler', lead: 'Rowland'};
+    const ready = await next('fill_draft', {draftId, projectId: pid,
+      values: Object.entries(details).map(([field, value]) => ({field, value, how: 'reported'}))});
+    expect(ready.ok).toBe(true);
+    const saved = await next('make_record', {draftId, projectId: pid});
+    if (!saved.ok) throw new Error(saved.why);
+    const repeated = await next('make_record', {draftId, projectId: pid});
+    expect(!repeated.ok && repeated.why).toMatch(/already holds what was said/);
+    const records = (await db.listAllStudies()).filter(study => study.tool === 'doc' && study.projectId === pid);
+    expect(records).toHaveLength(1);
+    expect(records[0].facts.docValues).toMatchObject({sponsor: 'Priya Shah', by: '2027-01-31', target: 30});
+  }, 60_000);
+
   it('resumes an existing charter and adds the team without duplicating it or losing manual fields', async () => {
     const { run, db, pid, a } = await seed();
     await db.putStudy({

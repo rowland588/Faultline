@@ -1,3 +1,4 @@
+import { draftsOf, projectDocumentDrafts } from './draftStore';
 import { canReviewCustomers } from './ownerReview';
 import { problemMachine } from '../snag/place';
 /* THE READS — run at once. Each says what the page that shows the same thing says, by calling that page's own reader: find is the
@@ -8,7 +9,7 @@ import { problemMachine } from '../snag/place';
  * project's Actions (project/projectRead); story_state the Story (lib/clientStory, lib/useFactoryRead loadFactoryRead,
  * lib/storyPick); tool_records the studies' own sentences (lib/studyLinks studyLine, studyTitle, studyHref). */
 import {
-  listAllPaceTodos, allPaceLines, ensureProjects, getProject, getWorkspace, listAllAssets, listAllPrograms, listAllSnags, listAllStandards,
+  listAllPaceTodos, allPaceLines, ensureProjects, getProject, getStudy, getWorkspace, listAllAssets, listAllPrograms, listAllSnags, listAllStandards,
   listAllStudies, listObservations, listSnagAssets, listStandardsForLine, listStudies, listStudiesForLine, listWorkspaces, projectsOnWorkspace,
 } from '../db';
 import type { Project, Workspace } from '../types';
@@ -223,11 +224,15 @@ export const projectState: Capability = {
   name: 'project_state', title: 'Read a project', kind: 'read',
   validate: raw => checkObject(raw, { projectId: ID('the project', true) }),
   allowed: anyone,
-  async run(_ctx, input: { projectId: string }): Promise<CapResult> {
+  async run(ctx, input: { projectId: string }): Promise<CapResult> {
     const p = await getProject(input.projectId);
     if (!p || p.deletedAt) return notFound('project');
     const today = todayISO();
     const [inputs, own, report] = await Promise.all([loadJobInputs([p]), loadOwnRecords(p.id), loadMethodReport(p.id)]);
+    const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const drafts = chat ? [...draftsOf(chat), ...(await projectDocumentDrafts(ctx, chat, p.id)).map(row => row.d)]
+      .filter(d => d.kind === 'doc' && d.status === 'draft' && d.scope.projectId === p.id)
+      .map(d => ({draftId: d.id, title: d.title, key: d.key, projectId: p.id})) : [];
     const read = projectRead(p, inputs, own, today);
     const rows = projectActions(read.owed, read.register, p.id, today);
     const closing = actionsClosing(rows);
@@ -235,8 +240,9 @@ export const projectState: Capability = {
     const method = report?.method.name ?? methodOf(p).label;
     const says = `${p.name} — ${method}${p.archivedAt ? ' (archived)' : ''}. ${dash ? `${dash.says} Next: ${dash.next}` : ''} Its actions: ${closing.text}`.replace(/\s+/g, ' ').trim();
     return {
-      ok: true, says,
+      ok: true, says: drafts.length ? says + ' Unfinished documents: ' + drafts.map(d => d.title).join(', ') + '. Use draft_state with this projectId for their captured fields.' : says,
       data: {
+        ...(drafts.length ? {unfinishedDocuments: drafts} : {}),
         project: { id: p.id, name: p.name, method, ...(p.lead ? { lead: p.lead } : {}) },
         ...(dash ? {
           journey: dash.sections.map(s => ({ step: s.name, state: s.state, ...(s.here ? { here: true } : {}) })),

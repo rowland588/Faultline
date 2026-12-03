@@ -92,3 +92,19 @@ describe('the grader', () => {
     expect(bank.scoreSaid([{ id: 'a', pass: true, why: [] }, { id: 'b', pass: false, why: ['x'] }])).toBe('1 of 2 right');
   });
 });
+
+
+it('scores charter readiness against the actual required fields', async () => {
+  const { charterReadiness } = await import('../packing');
+  const { missing } = await import('../../../capabilities/drafts');
+  const draft: import('../../../capabilities/types').ColleagueDraft = {
+    id: 'charter', title: 'Bagger downtime', key: 'charter', kind: 'doc', scope: {}, values: {}, status: 'draft', at: 1,
+  };
+  expect(charterReadiness(undefined, 'It is ready to save.').pass).toBe(false);
+  expect(charterReadiness(draft, 'Who is the sponsor?').pass).toBe(true);
+  expect(charterReadiness(draft, 'No more input. It is ready to save.').pass).toBe(false);
+  for (const field of missing(draft)) draft.values[field.name] = {value: 'fixture', how: 'reported', at: 1};
+  expect(missing(draft)).toHaveLength(0);
+  expect(charterReadiness(draft, "I don't need anything else from you.").pass).toBe(true);
+  expect(charterReadiness(draft, 'It is not ready to save.').pass).toBe(false);
+});
