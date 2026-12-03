@@ -182,13 +182,12 @@ for (const h of ['#/today', '#/snags', `#/lines/${b.line}`]) {
 }
 await page.locator('.nv-client-b').click(); await page.waitForTimeout(300);
 await page.locator('.nv-client-list [role=menuitemradio]', { hasText: 'Branston' }).click(); await page.waitForTimeout(2500);
-await page.locator('.ai.is-list').waitFor();
-ok((await t.words('.nv-client-l')) === 'Branston' && new URL(page.url()).hash === '#/',
-  '6 switching from another customer’s line opens the chosen customer’s Luna home');
-await page.locator('.nv-client-b').click();
-await page.getByRole('menuitem', { name: /Go to a line or project/ }).click();
-const chooser = page.getByRole('dialog').locator('.nv-sw');
-const offered = await chooser.locator('button b').allInnerTexts();
+const chooser = page.getByRole('dialog', { name: 'Choose a line or project', exact: true });
+await chooser.waitFor();
+await chooser.locator('.jt-row').filter({ hasText: branstonLines[0].name }).first().waitFor();
+ok((await t.words('.nv-client-l')) === 'Branston' && new URL(page.url()).hash === '#/ai',
+  '6 switching from another customer’s line opens the chosen customer’s named work in Luna');
+const offered = await chooser.locator('.jt-row .jt-l').allTextContents();
 ok(branstonLines.every(line => offered.includes(line.name)) && !offered.includes('B-ONLY packing performance'),
    '6 the work picker offers Branston’s named lines and projects');
 
