@@ -5,6 +5,7 @@ import type { ReportSection } from '../lib/data/outputs';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
+import { filmRequest, makeLessonFilm } from '../colleague/lessonFilm';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
@@ -1395,6 +1396,18 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         nav('/ai/present?c=' + encodeURIComponent(cid) + '&reportId=' + encodeURIComponent(pack.id));
         return true;
       }
+    }
+    const film = filmRequest(text);
+    if (film) {
+      const made = await makeLessonFilm(cid, film);
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: made.words, byCode: true, ...(made.artifact ? { artifactId: made.artifact.id } : {}) });
+      if (made.artifact && shownNow.current) showWork(artifactRef(made.artifact.id, made.artifact.title), { made: true });
+      if (hall) setHallGlass(made.words);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(made.words);
+        speak(made.words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      }
+      return true;
     }
     const actFirst = conversationAct(text, todayISO());
     const docIntent = actFirst ? undefined : conversationalDoc(text);
