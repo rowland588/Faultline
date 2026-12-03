@@ -6,6 +6,8 @@ import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorS
 import { textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 import { filmRequest } from '../colleague/lessonFilm';
+import { LibraryPlayer } from '../colleague/LibraryPlayer';
+import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
@@ -546,6 +548,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [saying, setSaying] = useState('');
   /** Conversation mode glass — keeps the last reply on screen after speak ends, until the next question. */
   const [hallGlass, setHallGlass] = useState('');
+  const [libraryClip, setLibraryClip] = useState<KeptMedia | null>(null);
   /* the microphone waiting to open again after Luna stops (reopen) — cancelled by anything the person does first */
   const reopenTimer = useRef<number | null>(null);
   /* her own words heard back lately — so their end, finished by the recogniser a moment after, is known as hers too */
@@ -1403,6 +1406,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const cap = capabilityByName('make_media');
       const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
       const words = r.ok ? r.says : r.why;
+      const kept = r.ok && r.data && typeof r.data === 'object' && 'blobKey' in r.data ? r.data as KeptMedia : null;
+      if (kept) setLibraryClip(kept);
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(r.ok && r.show?.kind === 'artifact' ? { artifactId: r.show.id } : {}),
         ...(r.ok ? { used: [usedOf({ call, title: cap?.title ?? 'Make a film or an animation', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } : {}) });
       if (r.ok && r.show?.kind === 'artifact' && shownNow.current) showWork(artifactRef(r.show.id, r.show.label), { made: true });
@@ -2344,6 +2349,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         </div>
       </section>
       <aside className={`ai-ctx${drafts.length > 0 || agreed.length > 0 ? ' is-building' : ''}`} aria-label="What this conversation is on">{workCtx}{panel}</aside>
+      {!hall && libraryClip && <LibraryPlayer item={libraryClip} />}
       {!hall && workPane}
       <Sheet open={reviewing} onClose={() => setReviewing(false)} title={measure ? `${measure.label} — what has been captured` : 'What has been captured'}>
         {measure && <MeasureReview m={measure} onUndo={id => void undoEvent(id)} />}

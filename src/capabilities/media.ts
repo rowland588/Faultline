@@ -18,6 +18,7 @@ export const makeMedia: Capability = {
   async run(ctx, input: { subject?: string; of?: 'this' }) {
     if (!ctx.conversationId) return { ok: false, why: 'A film is made in a conversation.' };
     const made = await makeLessonFilm(ctx.conversationId, { subject: input.subject?.trim() ?? '', ofThis: input.of === 'this' });
+    if (made.kept) return { ok: true, says: made.words, refs: [], data: made.kept };
     if (!made.artifact) return { ok: false, why: made.words };
     const show = { kind: 'artifact' as const, id: made.artifact.id, label: made.artifact.title, href: `/ai?work=artifact:${encodeURIComponent(made.artifact.id)}` };
     return { ok: true, says: made.words, refs: [show], show, data: { artifactId: made.artifact.id } };

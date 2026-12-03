@@ -21,6 +21,8 @@ import { setActiveClient, useClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
 import { uid } from '../lib/ids';
 import { deleteHtmlArtifact, downloadableArtifact, htmlArtifactsOf, liftHtmlArtifactsFromChat, renameHtmlArtifact, standingArtifacts, type StandingArtifact } from './htmlArtifacts';
+import { LibraryPlayer } from './LibraryPlayer';
+import { keepMedia, mediaLibrary, type KeptMedia } from './mediaLibrary';
 import { deliverBlob } from '../lib/savePdf';
 import {
   chatsInFolder, chatsNotInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
@@ -81,6 +83,9 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   const [projectClient, setProjectClient] = useState('');
   const [files, setFiles] = useState<InHand[] | null>(null);
   const [standing, setStanding] = useState<StandingArtifact[]>([]);
+  const [shelf, setShelf] = useState<KeptMedia[]>([]);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [keeping, setKeeping] = useState<{ title: string; about: string; file?: File }>({ title: '', about: '' });
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let live = true;
@@ -91,6 +96,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         .catch(() => { if (live && thisRequest === request) setFiles([]); });
       void standingArtifacts().then(arts => { if (live && thisRequest === request) setStanding(arts); })
         .catch(() => { if (live && thisRequest === request) setStanding([]); });
+      void mediaLibrary().then(rows => { if (live && thisRequest === request) setShelf(rows); })
+        .catch(() => { if (live && thisRequest === request) setShelf([]); });
     };
     load();
     const off = onDataChange(load);
@@ -216,6 +223,39 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       </li>
     );
   };
+  const keepFile = async () => {
+    if (!keeping.file) return;
+    try {
+      await keepMedia(keeping.file, { title: keeping.title, about: keeping.about });
+      setKeeping({ title: '', about: '' });
+      setShelf(await mediaLibrary());
+      setNotice('');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That file could not be kept.');
+    }
+  };
+  const shelfBlock = (
+    <section className="ai-drawer-sec" data-luna-media aria-label="Pictures and videos">
+      <p className="ai-list-h">Pictures and videos</p>
+      {shelf.length === 0 ? <p className="sub ai-list-none">None kept yet. Add the file itself.</p> : (
+        <ul className="ai-convs">{shelf.map(item => (
+          <li key={item.id} className="ai-conv-row">
+            <button type="button" className="ai-conv" onClick={() => setPlaying(playing === item.id ? null : item.id)}>
+              <b>{item.title}</b>
+              <span>{item.kind === 'video' ? 'Video file' : 'Picture file'} · {item.about}</span>
+            </button>
+            {playing === item.id && <LibraryPlayer item={item} />}
+          </li>
+        ))}</ul>
+      )}
+      <form className="ai-conv-name" onSubmit={e => { e.preventDefault(); void keepFile(); }}>
+        <input aria-label="What to call this file" placeholder="Name" value={keeping.title} maxLength={80} onChange={e => setKeeping(k => ({ ...k, title: e.target.value }))} />
+        <input aria-label="What this file is" placeholder="What it is" value={keeping.about} maxLength={240} onChange={e => setKeeping(k => ({ ...k, about: e.target.value }))} />
+        <input aria-label="A picture or a video" type="file" accept="image/*,video/*" onChange={e => setKeeping(k => ({ ...k, file: e.target.files?.[0] }))} />
+        <button type="submit" className="btn" disabled={!keeping.file || !keeping.title.trim() || !keeping.about.trim()}>Keep the file</button>
+      </form>
+    </section>
+  );
   const fileRow = (s: InHand) => (
     <li key={s.id} className="ai-conv-row">
       <button type="button" className="ai-conv" data-luna-file={s.facts.name} onClick={() => { if (s.facts.conversationId) onPick(s.facts.conversationId); }}>
@@ -272,6 +312,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
                 <p className="sub ai-list-none">None yet — attach a file in a chat here.</p>
               ) : <ul className="ai-convs">{library.map(fileRow)}</ul>}
             </section>
+            {shelfBlock}
           </>
         ) : (
           <>
@@ -335,6 +376,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
                   </li>)}</ul> : <p>No saved files for {customer}.</p>)}
               </details>}
             </section>
+            {shelfBlock}
 
             {listedChats.some(c => folderIdOf(c)) && <details className="ai-drawer-sec"><summary>Recent project chats</summary>
               {listedChats.filter(c => currentProjects.some(p => p.id === folderIdOf(c))).slice(0, 5).map(c =>
