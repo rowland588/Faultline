@@ -8,7 +8,7 @@ import { runLossEngine } from '../lib/lossEngine/runLossEngine';
 import type { LossEngineReport } from '../lib/lossEngine/types';
 import { methodRecords } from '../catalogue/methodIndex';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
-import { findLibraryFilm, libraryCard } from './filmLibrary';
+import { findKept, mediaLibrary, type KeptMedia } from './mediaLibrary';
 import { saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
@@ -205,7 +205,7 @@ export function filmHtml(title: string, scenes: Scene[]): string {
   show(0);</script></body></html>`;
 }
 
-export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Promise<{ words: string; artifact?: HtmlArtifact }> {
+export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Promise<{ words: string; artifact?: HtmlArtifact; kept?: KeptMedia }> {
   const study = await getStudy(conversationId);
   let title = 'Teaching film · an example shift';
   let scenes: Scene[] | undefined;
@@ -224,13 +224,8 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
     scenes = findingScenes(found.title, found.finding);
     calculated = true;
   } else {
-    const known = ask.subject ? findLibraryFilm(ask.subject) : undefined;
-    if (known) {
-      const at = Date.now();
-      const savedReport: ConvReport = { id: uid(), title: known.title.slice(0, 80), form: 'presentation', version: 1, at, updated: at, sections: [], sourceNote: 'A film already in the library. Not a finding about a line.' };
-      const artifact = await saveHtmlArtifact(conversationId, savedReport, libraryCard(known));
-      return { artifact, words: `I have that in the library. It is “${known.title}”. ${known.about} It is not your line. Press Play on the card, or open it on YouTube.` };
-    }
+    const kept = ask.subject ? findKept(await mediaLibrary(), ask.subject) : undefined;
+    if (kept) return { kept, words: `I have that in the library. It is “${kept.title}”. ${kept.about} The file is on this device.` };
     const plan = filmPlan(ask);
     if (!plan) return { words: `I don’t have a lesson called “${ask.subject}”, so I haven’t made a film and I haven’t invented figures. Ask for a method I teach, such as 5S or the theory of constraints, or say make a film of this once a chart is in the conversation.` };
     title = plan.title;
