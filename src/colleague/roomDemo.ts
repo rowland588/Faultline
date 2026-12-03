@@ -1,4 +1,5 @@
 import { briefingRequest } from './presentAsk';
+import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
 import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
 import { methodKnowledge } from '../capabilities/methodKnowledge';
@@ -222,6 +223,23 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) a long chat|how do you follow a long conversation)$/.test(s)) {
+    const definition = 'Monarch is our carton sealer.';
+    const question = 'What did we mean by Monarch?';
+    const example = [
+      { role: 'person' as const, text: definition, at: 'first' },
+      ...Array.from({ length: 80 }, (_, i) => ({
+        role: i % 2 ? 'person' as const : 'colleague' as const, text: 'Shift handover logged.', at: String(i),
+      })),
+      { role: 'person' as const, text: question, at: 'now' },
+    ];
+    const selected = conversationWindow(example).turns;
+    const source = selected.find(t => t.at === 'first');
+    return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
+      { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
+      { label: 'Follow-up after 80 messages', value: question },
+    ] }, words: source ? 'In this example you named the machine eighty messages ago. I can still use your words: “' + source.text + '”' : 'I would ask which machine you meant.' };
+  }
   if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
     return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
       { label: 'Example chat', value: 'John and Rebecca attended the last discussion.' },

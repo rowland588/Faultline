@@ -1,6 +1,7 @@
 /* ACCEPTANCE — F1 hello in the app at once (26 November, docs/LUNA-ROOM.md §2): a hello never waits on the gateway;
  * a real question still goes through capabilities.
  *   node scripts/acceptance/luna-fast-chat.mjs   (SMOKE_BASE, as smoke) */
+import { continuityExam } from '../eval/continuity.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
@@ -82,6 +83,17 @@ plan = [
 await send('What is open on this line?');
 await answered(5);
 ok(asks.filter(a => a.turns?.at(-1)?.text === 'What is open on this line?').length === 2, '2 a work question — gateway round with a read');
+await page.locator('[data-step="list_problems"]').first().waitFor({state: 'attached', timeout: 5000}).catch(() => {});
 ok((await page.locator('[data-step="list_problems"]').count()) >= 1, '2 work question — capability step shown');
+
+const beforeRecall = asks.length;
+plan = [body => {
+  const recalled = body.turns.some(turn => turn.role === 'person' && turn.text.includes('Monarch is our carton sealer'));
+  ok(body.turns.length < 65 && recalled, 'long chat sends the named definition with a bounded history');
+  return {ok: true, reply: recalled ? 'Monarch is the carton sealer. Exclude planned downtime.' : 'Which machine?', model: 'fixture'};
+}];
+const recall = await continuityExam(t);
+ok(asks.length === beforeRecall + 1, 'job progress came from the plan and the recall question went to the gateway once');
+ok(recall.score === '1/1', 'recall and the complete saved chat survive the request');
 
 await t.finish('F1 hello proved: first words in the app, no gateway; tell-me-what-you-are is Luna in her own words, not a classifier; a work question still runs a read.');

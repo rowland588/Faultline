@@ -3,6 +3,7 @@ import { getStudy, patchStudy } from '../db/studies';
 import type { ToolStudy } from '../lib/study';
 import { jobOpen } from './job';
 import { factsOfConversation, gatewayTurns, type Thread } from './conversation';
+import { conversationWindow, historyNotice } from './conversationWindow';
 import { enqueueServerJob } from './serverJobClient';
 
 /** Mark the thread parked with handToServer and queue a row — only when the job is still open. */
@@ -31,9 +32,12 @@ export async function handOpenJobToServer(
   });
   const handed = parked.find(t => t.id === thread.id);
   if (!handed) return undefined;
+  const transcript = gatewayTurns(facts.turns ?? [], labels);
+  const lastQuestion = transcript.map(t => t.role).lastIndexOf('person');
+  const history = conversationWindow(transcript, lastQuestion);
   return enqueueServerJob({
-    turns: gatewayTurns(facts.turns ?? [], labels),
-    focus,
+    turns: history.turns,
+    focus: history.excerpted ? historyNotice + '\n' + focus : focus,
     today,
     conversationId: studyId,
     thread: handed,
