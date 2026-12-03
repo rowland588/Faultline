@@ -25,6 +25,7 @@ import { supabase } from '../cloud/client';
 import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist';
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
 import { asksWhichLoss } from './presentAsk';
+import { discussionOnly } from './acts';
 import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, jobOpen, jobStands } from './job';
@@ -357,6 +358,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
   const personText = lastPerson?.text ?? '';
   const recall = asksForChatRecall(personText);
+  const discussion = discussionOnly(personText);
+  const readOnlyReason = recall ? 'This is a recall question.' : discussion ? 'The person asked to discuss this without making changes.' : undefined;
   const lossDiscovery = !recall && asksWhichLoss(personText)
     ? 'The loss measure is open. Check which measures the site data supports. Keep their units separate. A requested graph or report is a format choice. Name the observed options so the person can pick one; carry their format choice forward.'
     : '';
@@ -399,7 +402,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     /* the same step, by its id: the record that said "this is the answer she gave after that" is put right */
     await deps.onStep({ call: { id: k.id, name: LOOK_AGAIN, input: {} }, title: 'Checked her answer', kind: 'local', status: 'failed', says: lookNotFinishedSaid(k.found), refs: [] });
     let reply = why ? `${k.reply}\n\n${why}` : k.reply;
-    if (!recall) reply = await closeJobReply(reply, deps);
+    if (!readOnlyReason) reply = await closeJobReply(reply, deps);
     words.splice(0, words.length, reply);
     deps.onWords?.(reply);
     const sug = why ? ['Carry on', ...k.suggestions.filter(x => !/^carry on$/i.test(x))].slice(0, 3) : mergeSug(k.suggestions);
@@ -435,7 +438,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
       const body: ColleagueBody = {
         task: 'colleague', turns: history.turns, ...(ask.images?.length ? { images: ask.images } : {}),
-        focus: [history.excerpted && !fastStart ? historyNotice : '', lossDiscovery, analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
+        focus: [history.excerpted && !fastStart ? historyNotice : '', discussion ? 'Discuss the hypothetical using available facts. Keep records and active plans unchanged.' : '', lossDiscovery, analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
         ...(ask.spoken ? { spoken: true } : {}), ...(ask.client ? { client: ask.client } : {}),
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));
@@ -474,7 +477,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         /* THE SECOND LOOK: what the check found goes back to her, once — and what she says next is the answer */
         /* an answer that ends by asking the person something is waiting on them, not unfinished */
         const asksThem = /\?\s*$/.test(text().trim());
-        const open = looked || recall || ask.spoken || asksThem ? undefined : (await ask.unfinished?.(ran)) || undefined;
+        const open = looked || readOnlyReason || ask.spoken || asksThem ? undefined : (await ask.unfinished?.(ran)) || undefined;
         if (!looked && !ask.spoken && (c.unsure.length || open) && now() - t0 < JOB_MS && !deps.stopped?.()) {
           looked = true;
           const found = { unsure: c.unsure, ...(open ? { open } : {}) };
@@ -488,7 +491,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
           deps.onWords?.('');
           continue goes;
         }
-        const reply = recall ? text() : await closeJobReply(text(), deps);
+        const reply = readOnlyReason ? text() : await closeJobReply(text(), deps);
         if (reply !== text()) { words.splice(0, words.length, reply); deps.onWords?.(reply); }
         return { ok: true, reply, suggestions: mergeSug(a.suggestions ?? []), unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), ...(a.room ? { room: a.room } : {}), rounds: total, ...(jobLegs() > 1 ? { legs: jobLegs() } : {}), ...(looked ? { looked: true } : {}), timing: timing(total) };
       }
@@ -497,7 +500,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          and what they found is handed on with the rest of this go. Only when no go can follow are they left unrun: nothing she
          asked for is done that she will not be told of. */
       if (round === MAX_ROUNDS && (jobLegs() >= MAX_LEGS || now() - t0 >= JOB_MS || deps.stopped?.())) break;
-      const results: CallResult[] = await runRoundCalls(a.calls, deps, recall);
+      const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason);
       outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
@@ -578,7 +581,7 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   batch.length = 0;
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps, recall: boolean): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
@@ -594,8 +597,8 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, recall: boolean):
     }
     const job = await readJob(deps);
     const d = deps.describe(call.name);
-    if (recall && d && d.kind !== 'read') {
-      const says = 'This is a recall question. The proposed change was not made.';
+    if (readOnlyReason && d && d.kind !== 'read') {
+      const says = readOnlyReason + ' The proposed change was not made.';
       await deps.onStep({ call, title: d.title, kind: d.kind, status: 'refused', says, refs: [] });
       results.push({ id: call.id, ok: false, says });
       continue;

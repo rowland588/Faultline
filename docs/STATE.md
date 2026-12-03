@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Discussion and recorded measurements · 3 December 2026
+
+A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
+
+The [two-turn real-model exam](https://github.com/rowland588/Faultline/actions/runs/47203072163) passed 2/2 in four requests: read_record for the hypothetical, then add_readings once on instruction. It used the fixture study’s actual temperature limits and retained every prior reading.
+
 ## Luna intelligence examination · 3 December 2026
 
 The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.
@@ -17,6 +23,10 @@ The browser reproduced a stale presentation selection: a table chosen on an earl
 **Open for the next examination block.** The [packing exam](https://github.com/rowland588/Faultline/actions/runs/47197947947) scored 11/15 turns and 48/52 turn marks. The fixture saved the corrected stop and the problem on the correct line. Its fresh conversation missed the earlier charter draft and no charter was saved. Investigate the scope and ownership of drafts across conversations, how the project method is selected, and why the assistant declared the charter complete. Re-run with synthetic records. Keep this result separate from the six-question workbook exam.
 
 **Project document recovery, in review.** The synthetic next-day test resumes an unfinished charter on the same operational project, using its original draft ID. The original chat reflects the changed deadline. The saved record retains Priya as sponsor, the target and the deadline. A different account, unrelated project and read-only edit are exercised separately. The initial packing result was 5/13 final record checks. Its saved project method was DMAIC even though the assistant later called it Performance 6M. The exam’s “no draft to read” message also fired for a draft with zero required fields missing. The six-question workbook score is independent. The packing readiness mark now checks the reply against the draft’s actual required fields. Its historical score remains as recorded. A project creation receipt returns its saved method and identifies the separate work-within confirmation.
+
+The packing run said “Performance (6M)” for a saved DMAIC project. Replaying line_state exposed the cause: its projects list named the planning model. The read capabilities now use the shared project method label, including “Line recovery · DMAIC” for a recovery project. A regression exercises both lookups.
+
+[PR 140](https://github.com/rowland588/Faultline/pull/140) reached Vercel READY and the public version endpoint served 5cf1100b. [PR 141](https://github.com/rowland588/Faultline/pull/141) merged after the project draft and scope checks passed; deployment follows that merge.
 
 ## Luna conversations · 3 December 2026
 
