@@ -50,7 +50,8 @@ function currentSource(id: string, sources: readonly Source[]): string {
 
 // Several graphs can use one linked file. Share the in-flight read and poll its remote
 // version at most once every five minutes while the dashboard is visible.
-const remoteChecks = new Map<string, { at: number; running: boolean; read: Promise<number> }>();
+interface RemoteCheck { at: number; running: boolean; read: Promise<number> }
+const remoteChecks = new Map<string, RemoteCheck>();
 async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
   const origin = source.facts.origin;
   if (!origin) throw new Error('This source has no file connection.');
@@ -87,7 +88,7 @@ async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
     const reading = await readQuietly(change.file, { origin: change.origin, versionOf: source.id, client: source.facts.client, lineId: source.lineId, projectId: source.projectId });
     if (!reading) throw new Error('The linked file changed, but its new version could not be read.');
   };
-  const entry = { at: now, running: true, read: check().then(() => {
+  const entry: RemoteCheck = { at: now, running: true, read: check().then(() => {
     entry.at = Date.now();
     entry.running = false;
     return entry.at;

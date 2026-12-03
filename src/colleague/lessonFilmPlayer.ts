@@ -17,7 +17,7 @@ function chartScene(chart: NonNullable<FilmScene['chart']>): string {
     (series.compare ? '<td>' + esc(number(series.compare[i] ?? null)) + '</td>' : '') + '</tr>').join('');
   return '<figure><img alt="' + esc(spec.title) + '" src="' + esc(picture(false)) + '" data-motion="' + esc(picture(true)) + '">' +
     '<figcaption>' + [bars ? 'Shown as bars so every value can be read on the same scale' : '', spec.xLabel, spec.yLabel || series.measure, spec.target === undefined ? '' : (spec.targetLabel || 'Target') + ' ' + number(spec.target)]
-      .filter(Boolean).map(esc).join(' · ') + (source ? '<br>Source · ' + esc(source) : '') + (spec.note ? '<br>' + esc(spec.note) : '') + '</figcaption></figure>' +
+      .filter((label): label is string => !!label).map(esc).join(' · ') + (source ? '<br>Source · ' + esc(source) : '') + (spec.note ? '<br>' + esc(spec.note) : '') + '</figcaption></figure>' +
     '<details><summary>Chart values (' + rowsCount(series.labels.length) + ')</summary><div class="scroll"><table><thead><tr><th scope="col">' + esc(spec.xLabel || 'Category') +
     '</th><th scope="col">' + esc(mainLabel) + '</th>' + (series.compare ? '<th scope="col">' + esc(compareLabel || 'Comparison') + '</th>' : '') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div></details>' + series.notes.map(note => '<p class="note">' + esc(note) + '</p>').join('');

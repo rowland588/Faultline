@@ -1,7 +1,6 @@
 import type { PaceLineRow, PaceTodoRow } from '../db/rows';
 import type { TestItem } from '../lib/testing';
 import type { ToolStudy } from '../lib/study';
-import type { Workspace } from '../types';
 import { outcomeLine } from '../db/actionOutcome';
 import { measureActionOutcome, outcomeReadingText, outcomeScope, planFromNote } from '../lib/actionOutcome';
 
@@ -11,7 +10,7 @@ export function measuredActionRows(
   items: readonly TestItem[],
   allStudies: readonly ToolStudy[],
   lines: readonly PaceLineRow[],
-  workspaces: readonly Workspace[],
+  workspaces: readonly { id: string; name?: string }[],
   workspaceId?: string
 ) {
   const studies = allStudies.filter((s) => s.projectId === projectId && !s.deletedAt);

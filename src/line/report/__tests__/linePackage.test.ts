@@ -96,7 +96,12 @@ describe('the full package when a Line Talk changes while the chooser is open', 
       {id:'p', kind:'programs', group:'Programs and tests', title:'Packaging programs',what:'',items:[]},
       {id:'w', kind:'study', group:'Line Talk documents', title:'Shift walk',what:'',items:[]},
     ];
-    const inputs = {bundle:old,programs:new Map(),picks:new Set(['talkdoc:talk:line-walk'])} as PackageInputs;
+    const inputs: PackageInputs = {
+      bundle: old, programs: new Map(), picks: new Set(['talkdoc:talk:line-walk']),
+      printed: TODAY, today: TODAY, readings: new Map(), standards: [], snags: [],
+      lineName: id => id, jobName: () => undefined, testsOf: () => [],
+      projectOf: id => ({ name: id }),
+    };
     await expect(makeLinePackage(sections,inputs)).rejects.toMatchObject({missing:['Earlier walk','Packaging programs','Shift walk']});
   });
 });
