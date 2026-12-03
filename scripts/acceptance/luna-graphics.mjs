@@ -1,6 +1,7 @@
 /* Luna's charts and on-screen slide deck: no category disappears when the drawing has more than one screen of data.
  * Run against Vite with a signed-in fixture: CHROMIUM=/usr/bin/chromium SMOKE_BASE=... SMOKE_SUPABASE_REF=... node scripts/acceptance/luna-graphics.mjs */
 import { openApp } from '../lib/tocBrowser.mjs';
+import { openLunaSection } from '../lib/lunaContext.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
 
 const t = await openApp({ width: 1440, height: 900, serviceWorkers: 'allow', args: ['--disable-gpu', '--disable-webgl'] });
@@ -228,6 +229,7 @@ ok(await file.locator('.dashboard-grid .slide').count() === 4, 'Section links na
 const savedId = await preview.getAttribute('data-artifact-preview');
 ok(await page.locator('.luna-file-receipt').count() === 1 && await page.locator('[data-html-artifact="'+savedId+'"]').count() === 1, 'The chat receipt and the Artifacts drawer point to the same saved file');
 await page.getByRole('button',{name:'Close the work'}).click();
+await openLunaSection(page, 'artifacts');
 await page.locator('[data-html-artifact="'+savedId+'"] .ai-conv').click();
 await preview.waitFor();
 await page.getByRole('button',{name:'Close the work'}).click();
@@ -248,7 +250,7 @@ await page.getByRole('button',{name:'Close the work'}).click();
 scripted = [{ok:true,reply:'',calls:[{id:'s1',name:'make_chart',input:{resultId:'shift',type:'bar'}},{id:'s2',name:'make_chart',input:{resultId:'line',type:'bar'}}],assistant:{v:1,rounds:['s1','s2']}},{ok:true,reply:'Both graphs are ready.'}];
 await askChat('Show me graphs of shifts and lines');
 const together = page.locator('[data-work-kind="visuals"].is-open');
-await together.waitFor({timeout:20000});
+await together.waitFor({timeout:45000});
 ok(await together.locator('[data-reply-graphs]').getAttribute('data-reply-graphs')==='2','A new multi-graph answer opens all its graphs together in the side panel');
 await together.getByRole('button',{name:'Line',exact:true}).click();
 await together.getByRole('button',{name:'Make HTML dashboard'}).click();

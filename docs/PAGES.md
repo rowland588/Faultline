@@ -1,4 +1,10 @@
 # Faultline — page contracts
+Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
+
+
+## Luna sidebar
+
+Start a chat, browse projects or open Artifacts at the top of the drawer. The eight most recent conversations are followed by Show all chats. Search also finds older conversations. Selecting one on a phone closes the drawer. Each project holds its chats and HTML artifacts.
 
 ## Conversation voice · 2 December 2026
 

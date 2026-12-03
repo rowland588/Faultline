@@ -1,0 +1,89 @@
+// The real desktop and phone drawer with synthetic customer, project and conversation records.
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BASE, openApp } from '../lib/tocBrowser.mjs';
+import { openSeedPage } from '../lib/seedPage.mjs';
+import { startFakeCloud } from '../fake-cloud.mjs';
+
+const t = await openApp({width:1440,height:900,args:['--disable-gpu','--disable-webgl']});
+const {page,ok} = t;
+const cloud = await startFakeCloud({port:40000 + process.pid % 8000, user:{id:'11111111-1111-1111-1111-111111111111',email:'acceptance@example.com'}});
+await t.ctx.route('**://*.supabase.co/**', async route => {
+  const target = new URL(route.request().url());
+  const response = await route.fetch({url:cloud.url+target.pathname+target.search});
+  await route.fulfill({response});
+});
+// Exercise one loaded release even when another local client edits a Vite module.
+await t.ctx.routeWebSocket(url => url.host === new URL(BASE).host, () => {});
+page.setDefaultNavigationTimeout(120000);
+const directory = process.env.LUNA_DRAWER_SCREENSHOTS;
+const shot = async name => {
+  if (directory) { await mkdir(directory,{recursive:true}); await page.screenshot({path:join(directory,name+'.png'),animations:'disabled'}); console.log('Saved '+name); }
+};
+try {
+  await openSeedPage(page,BASE);
+  await page.evaluate(async()=>{
+    const [{putStudy}, {newConversation}, {newLunaFolder}, {activeClientNow}] = await Promise.all([
+      import('/src/db.ts'),import('/src/colleague/conversation.ts'),import('/src/colleague/lunaFolder.ts'),
+      import('/src/lib/activeClient.ts'),
+    ]);
+    const client=(await activeClientNow()).client, at=Date.now();
+    for (const [id,name] of [['shift','Carton line recovery'],['quality','Seal quality review']])
+      await putStudy(newLunaFolder({id,at,name,client}));
+    const topics = ['Night shift handover','Why is the filler stopping?','Build the weekly loss chart','Cycle time by station',
+      'Recheck the seal trial','Prepare the team briefing','Compare last week’s shifts','A checklist for the line walk','Autumn output review','Find the original baseline'];
+    for (const [index,name] of [...topics.entries()].reverse()) {
+      const folderId=index===2?'shift':index===4?'quality':undefined;
+      const chat=newConversation({id:'drawer-chat-'+index, at:at-index*60000, name, client, folderId});
+      await putStudy({...chat, facts:{...chat.facts,turns:[{id:'q'+index,kind:'typed',who:'Operator',at:chat.updatedAt,text:name}]}});
+    }
+  });
+  console.log('Prepared the fictional project and chat records');
+  await page.goto(BASE+'/#/ai',{waitUntil:'domcontentloaded'});
+  let drawer=page.locator('[data-luna-drawer]:visible');
+  await drawer.locator('[data-conv="drawer-chat-0"]').waitFor({timeout:90000});
+  const buttonNames=await drawer.locator('button:visible,summary:visible').evaluateAll(items=>items.slice(0,3).map(b=>b.innerText.trim()));
+  ok(JSON.stringify(buttonNames)===JSON.stringify(['New chat','Projects','Artifacts']),'Desktop starts with New chat, Projects and Artifacts');
+  ok(await drawer.locator('[data-conv]:visible').count()===8,'Recent chats show eight rows with project chats included once');
+  await page.waitForFunction(async () => {
+    const {syncStatus}=await import('/src/cloud/sync.ts');
+    const sync=syncStatus();
+    return sync.lastSyncedAt>0 && sync.state!=='error' && !sync.unsent;
+  },null,{timeout:60000});
+  await shot('luna-sidebar-desktop');
+  const search=drawer.getByRole('searchbox',{name:'Search chats'});
+  await search.fill('original baseline');
+  ok(await drawer.locator('[data-conv]:visible').count()===1 && await drawer.getByText('Find the original baseline').isVisible(),'Search reaches older chats outside the first eight');
+  await search.fill('Seal quality review');
+  ok(await drawer.getByText('Recheck the seal trial').isVisible(),'A project name also finds its recent conversations');
+  await search.fill('');
+  await drawer.getByRole('button',{name:'Show all chats'}).click();
+  ok(await drawer.getByText('Find the original baseline').isVisible(),'Show all chats lists the older history');
+  await drawer.locator('[data-luna-projects] > details > summary').click();
+  await drawer.locator('[data-luna-project="Carton line recovery"]').click();
+  await drawer.locator('[data-luna-folder-name]').waitFor();
+  ok(await drawer.locator('[data-luna-chats] [data-conv]:visible').count()===1,'Inside a project only its conversations appear');
+  await drawer.locator('[data-luna-folder-back]').click();
+  ok(await drawer.locator('[data-luna-project="Carton line recovery"]').evaluate(b=>b===document.activeElement),'Back restores keyboard focus to the project');
+  await drawer.locator('[data-luna-projects] > details > summary').click();
+  await drawer.locator('[data-luna-artifacts] > details > summary').click();
+  ok(await drawer.getByText('No saved HTML yet.').isVisible(),'The Artifacts destination opens on demand');
+  await drawer.locator('[data-luna-library] > details > summary').click();
+  ok(await drawer.locator('[data-luna-media] > summary').isVisible() && !await drawer.getByRole('textbox',{name:'What to call this file'}).isVisible(),'Library keeps media and upload controls behind named destinations');
+  await page.setViewportSize({width:390,height:844});
+  const device = await t.ctx.newCDPSession(page);
+  await device.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await device.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,mobile:true,deviceScaleFactor:1});
+  await page.locator('.nv-top [data-ai-chats]:visible').click();
+  drawer=page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-drawer]');
+  await drawer.getByRole('searchbox',{name:'Search chats'}).waitFor();
+  await shot('luna-sidebar-phone');
+  const tap=await drawer.getByRole('button',{name:'New chat'}).boundingBox();
+  ok(tap?.height>=44 && await t.wide()<=0,'The phone drawer fits the screen and New chat has a 44px target');
+  await drawer.locator('[data-luna-projects] > details > summary').click();
+  await drawer.locator('[data-luna-project="Carton line recovery"]').click();
+  await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).click();
+  ok((await page.evaluate(()=>location.hash)).includes('drawer-chat-2') && !await drawer.isVisible(),'Choosing a project chat dismisses the phone drawer and opens the correct conversation');
+} catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
+await cloud.close();
+await t.finish('Luna drawer: two screen sizes, scoped projects, recent chat search and direct destinations.');
