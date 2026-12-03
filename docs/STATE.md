@@ -1,4 +1,9 @@
 # Luna — current state, 2 December 2026
+
+## Luna conversations · 3 December 2026
+
+In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+
 ## Luna sidebar · 3 December 2026
 
 New chat, Projects and Artifacts appear first. Recent chats can be searched. Library and Schedules open on demand.

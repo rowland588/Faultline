@@ -24,6 +24,7 @@
 import { supabase } from '../cloud/client';
 import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist';
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
+import { conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, jobOpen, jobStands } from './job';
 import { followUpSuggestions } from './followUpSuggestions';
@@ -376,6 +377,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     if (soFar.trim() && firstAt === undefined) firstAt = now();
     deps.onWords?.([...words, soFar.trim()].filter(Boolean).join('\n\n'));
   } : undefined;
+  const questionIndex = lastPerson ? ask.turns.lastIndexOf(lastPerson) : -1;
   let turns = ask.turns;
   let total = 0;
   let model: string | undefined;
@@ -412,6 +414,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     let legOk = 0;
     /* a second look is a go of its own in the loop's counting, never one of the job's */
     const jobLegs = () => leg - (looked ? 1 : 0);
+    const history = conversationWindow(turns, questionIndex, ask.images?.map(i => i.photo));
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       /* STOP. With nothing run that the gateway has not heard of, she stops here. With steps run since the last ask, one more ask
          goes — it carries what they gave (so the record of what was done stays whole) and tells her to stop: she says where she
@@ -426,8 +429,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         && !ran.has('query_workbook') && !ran.has('query_data');
       const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
       const body: ColleagueBody = {
-        task: 'colleague', turns, ...(ask.images?.length ? { images: ask.images } : {}),
-        focus: [analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
+        task: 'colleague', turns: history.turns, ...(ask.images?.length ? { images: ask.images } : {}),
+        focus: [history.excerpted && !fastStart ? historyNotice : '', analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
         ...(ask.spoken ? { spoken: true } : {}), ...(ask.client ? { client: ask.client } : {}),
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));

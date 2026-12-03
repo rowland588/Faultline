@@ -8,6 +8,7 @@
  * run on a phone. What Luna does is marked by the exam's own code (src/colleague/exam/investigation.ts), never by this script's opinion.
  *
  * Suites:
+ *   continuity  one recall question after 620 intervening turns and a local plan-status check.
  *   bagger   the bagger investigation exam (#/ai/exam) — thirteen turns: the machine not known, which line, a project worked within,
  *            the stops timed live, an operators' estimate kept apart, a correction, a second problem, back to it, a chart and a cost,
  *            something she may not do, the next day in a new conversation.
@@ -26,6 +27,7 @@
  * and why, the time each ask took) and prints the score. Completed exams exit 0 at any score. An interrupted measurement exits 2. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { continuityExam } from './continuity.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const KEY = process.env.LUNA_CHECK_KEY ?? '';
@@ -92,21 +94,28 @@ async function freshDevice() {
   });
 }
 
-const results = [];
-for (let run = 1; run <= RUNS; run++) {
-  await freshDevice();
-  asks = [];
-  const t0 = Date.now();
+async function runExamPage() {
   await t.go('#/ai/exam', 2500);
   const before = await page.locator(`${SEC} [data-inv-history] li`).count();
   await page.locator(`${SEC} [data-inv-start]`).click();
   /* a run is done when its score is kept in the history */
   await page.waitForFunction(([sec, n]) => (document.querySelector(`${sec} [data-inv-history]`)?.querySelectorAll('li').length ?? 0) > n, [SEC, before], { timeout: 40 * 60_000 }).catch(() => undefined);
-  const kept = await page.evaluate(async suite => {
+  return await page.evaluate(async suite => {
     const db = await import('/src/db.ts');
     const convs = (await db.listAllStudies()).filter(s => s.facts?.investigationExam && (s.facts.investigationExam.suite ?? 'bagger') === suite).sort((a, b) => (b.facts.investigationExam.at ?? 0) - (a.facts.investigationExam.at ?? 0));
     return convs[0]?.facts?.investigationExam ?? null;
   }, SUITE);
+}
+
+const results = [];
+for (let run = 1; run <= RUNS; run++) {
+  await freshDevice();
+  asks = [];
+  const t0 = Date.now();
+  const kept = SUITE === 'continuity' ? await continuityExam(t).catch(error => {
+    console.error('Continuity fixture:', error.message);
+    return null;
+  }) : await runExamPage();
   const ms = asks.map(a => a.ms).sort((a, b) => a - b);
   const first = asks.filter(a => a.firstMs !== null).map(a => a.firstMs).sort((a, b) => a - b);
   const res = {
