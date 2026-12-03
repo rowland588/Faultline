@@ -419,6 +419,8 @@ await page.locator('[data-voice-end]').click(); await page.waitForTimeout(400);
 ok((await page.locator('[data-voice-mode]').count()) === 0 && !(await page.evaluate(() => window.__ear?.running)), 'B6 End: the screen closed, nothing listening');
 
 /* ---- B7 · the phone ---- */
+const workPane = page.getByRole('button', { name: 'Close the work', exact: true });
+if (await workPane.isVisible()) await workPane.click();
 await page.setViewportSize({ width: 390, height: 844 });
 await page.locator('[data-voice-open]').click(); await waitState('listening');
 const small = await page.evaluate(() => [...document.querySelectorAll('[data-voice-mode] button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent?.trim() || b.getAttribute('aria-label')));
