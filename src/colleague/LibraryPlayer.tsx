@@ -8,13 +8,14 @@ import type { LibraryFilm } from './filmLibrary';
 export function LibraryPlayer({ item }: { item: KeptMedia | LibraryFilm }) {
   const blobKey = 'blobKey' in item ? item.blobKey : '';
   const filmId = blobKey ? '' : item.id;
-  const { url: picture, state } = useBlobSource(blobKey && item.kind === 'picture' ? blobKey : null);
+  const kind = 'kind' in item ? item.kind : undefined;
+  const { url: picture, state } = useBlobSource(blobKey && kind === 'picture' ? blobKey : null);
   return (
     <figure className="luna-library-play" data-library-play={item.id}>
       <figcaption><strong>{item.title}</strong> {item.about}</figcaption>
       {filmId
         ? <video src={`/factory-science/${filmId}.mp4`} controls playsInline />
-        : blobKey && item.kind === 'video'
+        : blobKey && kind === 'video'
           ? <VideoPlayer blobKey={blobKey} controls playsInline />
           : state === 'loading' ? <p>Opening the picture…</p>
             : picture ? <img src={picture} alt={item.title} />
