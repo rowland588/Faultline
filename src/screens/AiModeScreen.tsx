@@ -135,8 +135,8 @@ import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow, clientScope } from '../lib/activeClient';
-import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
-import { presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
+import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
+import { presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
@@ -1292,12 +1292,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
+        const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
           const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
-          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: presentLead(end.reply || 'Done.', offeringPresent), ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
+          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
         let dashboardSaid = '';
         if (!end.stopped && !stopAsk.current && writing?.html) {
@@ -1327,7 +1328,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (count > 1 || (gallery && count)) showWork(galleryRef(rid, count === 1 ? 'Visual' : 'Visuals'), { made: true });
           }
         }
-        const finishedWords = [end.reply, dashboardSaid].filter(Boolean).join(' ');
+        const finishedWords = [replyWords, dashboardSaid].filter(Boolean).join(' ');
         if (hall && finishedWords.trim()) setHallGlass(finishedWords.trim());
         /* the reply said out loud — what was not said already before a card — and, in Conversation, the microphone after.
            INTERRUPTED part-way: the rest is written, never said — the microphone is already open for what the person says next */
@@ -1619,14 +1620,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       return true;
     }
     /* CONVERSATION ACTS (24 November): "remind me tomorrow", "make a report", "send this to jane@…" — done in code, no AI asked. */
+    const speakReply = (words: string) => {
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(words, reopen);
+    };
     const act = actFirst;
     if (act) {
-      const speakReply = (words: string) => {
-        if (spokenNow && voiceOn.current) {
-          vMove({ type: 'reply-words' }); setSaying(words);
-          speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-        } else if (voiceRef.current.speakOn) speak(words, reopen);
-      };
       const asLocal = async (name: string, input: Record<string, unknown>): Promise<boolean> => {
         const cap = capabilityByName(name);
         if (!cap || cap.kind !== 'local') return false;
@@ -1696,19 +1697,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const turns = turnsOfConversation(factsOfConversation(conv));
       const open = unansweredTurns(turns);
       const lastReply = [...turns].reverse().find(t => t.kind === 'reply' && !t.answering);
-      if (open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) && lastReply?.suggestions?.includes('A table') && /^a table$/i.test(text.trim())) {
+      const canChoose = open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering);
+      if (canChoose && lastReply?.suggestions?.includes('All formats') && acceptsOffer(text)) {
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: PRESENT_ASK, suggestions: [...PRESENT_CHIPS], byCode: true });
+        speakReply(PRESENT_ASK);
+        return true;
+      }
+      if (canChoose && lastReply?.suggestions?.includes('A table') && /^a table$/i.test(text.trim())) {
         const o = outputsOfConversation(conv);
         const r = [...o.results].sort((a, b) => b.at - a.at)[0];
         if (r) {
           const words = `Here it is as a table — ${r.title}.`;
           showWork({ kind: 'result', id: r.id, label: r.title, href: '' });
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
-          if (spokenNow && voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
-          else if (voiceRef.current.speakOn) speak(words, reopen);
+          speakReply(words);
           return true;
         }
       }
-      if (open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) && graphAsked(text, presentOffered(lastReply?.suggestions))) {
+      if (canChoose && graphAsked(text, presentOffered(lastReply?.suggestions))) {
         const o = outputsOfConversation(conv);
         const want = resultToDraw(o.results, new Set(o.charts.flatMap(c => c.versions.map(v => v.resultId))));
         if (want) {
@@ -1720,8 +1726,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (r.show) showWork(r.show);
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true,
               used: [usedOf({ call, title: 'Make a chart', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: want as unknown as Record<string, unknown> })] } as ColleagueTurn);
-            if (spokenNow && voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
-            else if (voiceRef.current.speakOn) speak(words, reopen);
+            speakReply(words);
             return true;
           }
         }

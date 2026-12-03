@@ -1,4 +1,4 @@
-import { briefingRequest } from './presentAsk';
+import { asksWhichLoss, briefingRequest } from './presentAsk';
 import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
 import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
@@ -228,6 +228,8 @@ export async function demoAnswer(
     const question = 'What did we mean by Monarch?';
     const example = [
       { role: 'person' as const, text: definition, at: 'first' },
+      { role: 'colleague' as const, text: 'Is it on Line A?', at: 'check' },
+      { role: 'person' as const, text: 'Sorry, Line B.', at: 'correction' },
       ...Array.from({ length: 80 }, (_, i) => ({
         role: i % 2 ? 'person' as const : 'colleague' as const, text: 'Shift handover logged.', at: String(i),
       })),
@@ -237,6 +239,7 @@ export async function demoAnswer(
     const source = selected.find(t => t.at === 'first');
     return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
       { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
+      { label: 'Correction in the same exchange', value: selected.find(t => t.at === 'correction')?.text ?? 'Correction unavailable' },
       { label: 'Follow-up after 80 messages', value: question },
     ] }, words: source ? 'In this example you named the machine eighty messages ago. I can still use your words: “' + source.text + '”' : 'I would ask which machine you meant.' };
   }
@@ -348,6 +351,8 @@ export async function demoAnswer(
   state = { ...state, playing: false };
 
   if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
+  if (asksWhichLoss(s))
+    return { ...state, view: 'overview', words: 'The demo stop log measures lost time in minutes. ' + introduction };
   if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
     return { ...state, view: 'overview', words: introduction };
   if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))

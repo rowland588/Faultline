@@ -8,6 +8,7 @@
  * run on a phone. What Luna does is marked by the exam's own code (src/colleague/exam/investigation.ts), never by this script's opinion.
  *
  * Suites:
+ *   correction  a spoken correction without the machine name, with the equipment and job read back.
  *   continuity  one recall question after 620 intervening turns and a local plan-status check.
  *   bagger   the bagger investigation exam (#/ai/exam) — thirteen turns: the machine not known, which line, a project worked within,
  *            the stops timed live, an operators' estimate kept apart, a correction, a second problem, back to it, a chart and a cost,
@@ -112,7 +113,7 @@ for (let run = 1; run <= RUNS; run++) {
   await freshDevice();
   asks = [];
   const t0 = Date.now();
-  const kept = SUITE === 'continuity' ? await continuityExam(t).catch(error => {
+  const kept = ['continuity', 'correction'].includes(SUITE) ? await continuityExam(t, SUITE).catch(error => {
     console.error('Continuity fixture:', error.message);
     return null;
   }) : await runExamPage();

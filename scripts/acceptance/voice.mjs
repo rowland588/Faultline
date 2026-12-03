@@ -254,6 +254,22 @@ await page.waitForFunction(() => window.__spoken.includes('The next figure is re
 ok(asks.length === beforeStop + 1 && /^show me the next figure[.!?]?$/i.test(asks.at(-1)?.turns?.at(-1)?.text || ''), 'The next question is sent exactly once with only the person’s words');
 await waitState('listening');
 
+/* Repeating her words with one negation is a correction, even on a loudspeaker. */
+await page.evaluate(() => { window.__speakMs = 4000; });
+plan = [
+  () => ({ok: true, reply: 'The carton sealer is running.'}),
+  () => ({ok: true, reply: 'I heard your correction.'}),
+];
+await say('summarise the carton sealer status');
+await page.waitForFunction(() => window.speechSynthesis.speaking && window.__spoken.includes('The carton sealer is running.'), null, {timeout: 15000});
+const beforeCorrection = asks.length;
+const correctionCut = await page.evaluate(() => window.__say('the carton sealer is not running', false) && !window.speechSynthesis.speaking);
+await page.evaluate(() => { window.__speakMs = 200; });
+await say('the carton sealer is not running');
+await page.waitForFunction(() => window.__spoken.includes('I heard your correction.'), null, {timeout: 15000});
+ok(correctionCut && asks.length === beforeCorrection + 1 && /^the carton sealer is not running[.!?]?$/i.test(asks.at(-1)?.turns?.at(-1)?.text ?? ''), `Negated speech interrupts playback and reaches the next turn exactly once (stopped: ${correctionCut}, requests: ${asks.length - beforeCorrection}, sent: ${JSON.stringify(asks.at(-1)?.turns?.at(-1)?.text)})`);
+await waitState('listening');
+
 /* ---- B3d · interrupted THE INSTANT SHE STARTS TO SPEAK (22 November) ----
    The fault B3 caught only now and then, made certain: the press lands as her first words begin — before the answer has finished
    being put away, when its last sentence has not yet been handed to the voice. That sentence used to be said after the
@@ -330,6 +346,27 @@ await page.locator('[data-voice-talkover="headset"]').click(); await page.waitFo
 await page.keyboard.press('Escape'); await page.waitForFunction(() => !history.state?.flPanel, null, { timeout: 3000 }).catch(() => undefined); await page.waitForTimeout(300);
 await page.evaluate(() => { window.__speakMs = 400; });
 
+/* The presentation choices printed after the figures must reach the person using voice. */
+await page.evaluate(async workspaceId => {
+  const db = await import('/src/db.ts');
+  for (const [index, category] of ['Fixture jam', 'Fixture film', 'Fixture label'].entries()) {
+    const at = Date.UTC(2026, 10, 15, 12, index);
+    await db.addObservation({ id: crypto.randomUUID(), workspaceId, category, asset: 'Case packer',
+      startedAt: at, durationMs: (index + 1) * 60_000, timing: 'stopwatch', count: 1, media: [], createdAt: at, updatedAt: at });
+  }
+}, sd.wsId);
+plan = [
+  () => ({ ok: true, reply: '', calls: [{ id: 'fixture-minutes', name: 'query_data', input: {
+    source: 'stops:' + sd.wsId, title: 'Recorded stop minutes', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }],
+  } }], assistant: { v: 1 } }),
+  () => ({ ok: true, reply: 'Here are the recorded stop minutes.' }),
+];
+const beforeOffer = (await spoken()).length;
+await say('what happened last week with downtime');
+await page.waitForFunction(() => window.__spoken.some(w => /here are the recorded stop minutes/i.test(w)), null, {timeout: 15000});
+await waitState('listening', 8000);
+const offers = (await spoken()).slice(beforeOffer).filter(w => /graphs.*table.*report/i.test(w));
+ok(offers.length === 1, 'The choice of graphs, table or report is also spoken once');
 /* ---- B5 · across voice and text, one conversation ---- */
 plan = [() => ({ ok: true, reply: '', calls: [{ id: 'f1', name: 'set_focus', input: { title: 'How to approach a changeover analysis' } }], assistant: { v: 1 } }), () => ({ ok: true, reply: 'Time it element by element first.' })];
 await say('before that how would you approach a changeover analysis'); await page.waitForTimeout(2600);
@@ -382,6 +419,8 @@ await page.locator('[data-voice-end]').click(); await page.waitForTimeout(400);
 ok((await page.locator('[data-voice-mode]').count()) === 0 && !(await page.evaluate(() => window.__ear?.running)), 'B6 End: the screen closed, nothing listening');
 
 /* ---- B7 · the phone ---- */
+const workPane = page.getByRole('button', { name: 'Close the work', exact: true });
+if (await workPane.isVisible()) await workPane.click();
 await page.setViewportSize({ width: 390, height: 844 });
 await page.locator('[data-voice-open]').click(); await waitState('listening');
 const small = await page.evaluate(() => [...document.querySelectorAll('[data-voice-mode] button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent?.trim() || b.getAttribute('aria-label')));

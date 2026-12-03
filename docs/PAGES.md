@@ -2,7 +2,9 @@
 
 ## Luna conversations · 3 December 2026
 
-In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+
+Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
 
@@ -13,7 +15,7 @@ Start a chat, browse projects or open Artifacts at the top of the drawer. The ei
 
 ## Conversation voice · 2 December 2026
 
-Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
+Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A spoken correction that changes a machine, quantity or negation is kept even if most of it repeats Luna’s wording. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
 
 Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
 

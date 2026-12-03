@@ -155,6 +155,16 @@ describe('turns', () => {
     expect(g[2].text).toContain('photoKey talk-x');
     expect(g[3].text).toBe('this is the wrapper');
   });
+  it('gives a spoken loss choice the same result reference as its button, including on older conversations', () => {
+    const original: ColleagueTurn = {id: 'offer', at: 1, kind: 'reply', text: 'Film or jams?', lossChoices: [
+      {label: 'Film', resultId: 'R11', prompt: 'Investigate Film using saved result R11.'},
+      {label: 'Jams', prompt: 'Investigate Jams using saved result R22.'},
+    ]};
+    const out = gatewayTurns([original, {id: 'selection', at: 2, kind: 'said', heard: 'Jams please'}], new Map());
+    expect(out[0].text).toContain('{"label":"Jams","resultId":"R22"}');
+    expect(out[1].text).toBe('Jams please');
+    expect(original.text).toBe('Film or jams?');
+  });
   it('the unanswered are the person’s since the last answer', () => {
     expect(unansweredTurns(turns).map(t => t.id)).toEqual(['3', '4']);
   });

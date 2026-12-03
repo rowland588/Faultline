@@ -54,7 +54,7 @@ export interface Used {
 export type DoneAction = ColleagueAction;
 
 /** A turn of the conversation: Line Talk's own, and on the colleague's what it used and offered. */
-export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; lossChoices?: {label: string; prompt: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
+export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
 
 /** A conversation's facts — the study's, with what AI Mode keeps on them. */
 /** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
@@ -275,7 +275,14 @@ export function gatewayTurns(turns: readonly ColleagueTurn[], labels: ReadonlyMa
     const at = new Date(t.at).toISOString();
     if (t.kind === 'reply') {
       const did = (t.used ?? []).map(u => `[${u.title}: ${u.status === 'done' ? u.says : `${u.status} — ${u.says}`}]`).join(' ');
-      const text = [t.text ?? '', did].filter(Boolean).join('\n');
+      // The user may speak an offered loss instead of pressing its button. Carry the same result
+      // reference into their follow-up, keeping on-screen order distinct from the words Luna spoke.
+      const choices = t.lossChoices?.map(({label, resultId, prompt}) => {
+        const id = resultId ?? /using saved result ([\w-]+)\.$/.exec(prompt)?.[1];
+        return id ? JSON.stringify({label, resultId: id}) : JSON.stringify({label});
+      });
+      const options = choices?.length ? 'Measured choices shown on screen: ' + choices.join(', ') : '';
+      const text = [t.text ?? '', did, options].filter(Boolean).join('\n');
       return text ? [{ role: 'colleague', text, at }] : [];
     }
     if (t.kind === 'photo') {

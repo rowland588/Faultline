@@ -20,6 +20,20 @@ describe('conversationalDoc', () => {
     expect(conversationalDoc('convert that pdf into a presentation')).toEqual({ kind: 'from-upload', format: 'presentation', export: 'slides' });
   });
 
+  it('answers questions about an upload without starting a document', () => {
+    for (const words of [
+      'What does the document I just uploaded say about downtime?',
+      'Did you create an SOP from the attached file?',
+      'Can we discuss making an SOP from the attached file?',
+      'The document I just uploaded — what does it say about changeovers?',
+    ]) {
+      expect(conversationalDoc(words), words).toBeUndefined();
+      expect(writingRequest(words), words).toBeUndefined();
+    }
+    expect(conversationalDoc('Could you draft an SOP from the attached file?')).toEqual({ kind: 'from-upload', format: 'sop' });
+    expect(conversationalDoc('Convert this file into a Work Instruction')).toEqual({ kind: 'from-upload', format: 'instruction' });
+  });
+
   it('chips after an upload or a draft are the same intents', () => {
     expect(conversationalDoc('Make this an SOP')).toEqual({ kind: 'from-upload', format: 'sop' });
     expect(conversationalDoc('Work instruction')).toEqual({ kind: 'from-upload', format: 'instruction' });

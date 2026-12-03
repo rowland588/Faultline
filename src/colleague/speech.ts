@@ -105,12 +105,10 @@ export function voiceCommand(words: string): 'stop' | 'end' | null {
 const playbackTokens = (text: string): string[] =>
   text.toLowerCase().replace(/[’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
-/** Recognisers sometimes insert, drop or substitute a word in a spoken phrase.
- * Require matching ends and at least three matching words for an approximate match. */
-export function isEcho(heard: string, speaking: string): boolean {
-  const h = playbackTokens(heard);
+// Common recogniser variations that do not supply a different machine, quantity or negation.
+const echoFillers = new Set(['a', 'an', 'the', 'has', 'had', 'have', 'just', 'uh', 'um']);
+function matchesPlayback(h: string[], s: string[]): boolean {
   if (!h.length) return true;
-  const s = playbackTokens(speaking);
   for (let start = 0; start < s.length; start++) {
     if (s[start] !== h[0]) continue;
     let prefix = 1;
@@ -122,10 +120,18 @@ export function isEcho(heard: string, speaking: string): boolean {
       if (end > s.length) continue;
       let suffix = 0;
       while (suffix < h.length - prefix && h[h.length - 1 - suffix] === s[end - 1 - suffix]) suffix++;
-      if (suffix && prefix + suffix >= h.length - (difference === 1 ? 0 : 1)) return true;
+      if (!suffix || prefix + suffix < Math.max(3, h.length - 1)) continue;
+      const heardGap = h.slice(prefix, h.length - suffix);
+      const spokenGap = s.slice(start + prefix, end - suffix);
+      if (heardGap.length <= 1 && spokenGap.length <= 1 &&
+          heardGap.every(word => echoFillers.has(word)) && spokenGap.every(word => echoFillers.has(word))) return true;
     }
   }
   return false;
+}
+
+export function isEcho(heard: string, speaking: string): boolean {
+  return matchesPlayback(playbackTokens(heard), playbackTokens(speaking));
 }
 
 /** Whether words heard just AFTER the voice stopped are its own last words arriving late from the recogniser, and not the
@@ -137,18 +143,7 @@ export function isEchoTail(heard: string, said: string): boolean {
   const s = playbackTokens(said);
   if (!s.length) return false;
   if (h.length <= 2) return h.join(' ') === s.slice(-h.length).join(' ');
-  let best = 0;
-  for (let i = 0; i < s.length; i++) {
-    let k = 0;
-    while (k < h.length && i + k < s.length && s[i + k] === h[k]) k++;
-    best = Math.max(best, k);
-    for (let j = 1; j < h.length && best < h.length; j++) {
-      let m = 0;
-      while (j + m < h.length && i + m < s.length && s[i + m] === h[j + m]) m++;
-      best = Math.max(best, m);
-    }
-  }
-  return best >= 3 && best / h.length >= 0.6;
+  return matchesPlayback(h, s);
 }
 
 /* ================================================================ the conversation's states */

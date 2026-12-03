@@ -8,11 +8,15 @@ describe('Luna audience demonstration', () => {
   it('shows the original machine definition in the long-chat demonstration', async () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');
+    expect(state?.analysis?.rows[1].value).toBe('Sorry, Line B.');
   });
   it('opens for an invitation without taking ordinary customer requests', () => {
     expect(demoStart('Luna, show them.')).toBe(true);
     expect(demoStart('Luna, play the demo')).toBe(true);
     expect(demoStart('Luna, show them the real project dashboard')).toBe(false);
+  });
+  it('grounds an unspecified loss graph in the measure the demo records', async () => {
+    expect((await demoAnswer(startDemo(), 'Show our top losses as graphs'))?.words).toContain('lost time in minutes');
   });
   it('retains the selected loss for evidence, rates and percentages', async () => {
     const state = await demoAnswer(startDemo(), 'The second one');

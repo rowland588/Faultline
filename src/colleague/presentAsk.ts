@@ -9,7 +9,7 @@ import type { Used } from './conversation';
 
 export type PresentForm = 'graphs' | 'table' | 'report';
 
-export const PRESENT_ASK = "Would you like the graphs, a written report or the whole presentation pack?";
+export const PRESENT_ASK = "Which would you like: graphs, a table, a written report, or all formats?";
 export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report', 'All formats'] as const;
 
 const command = (s: string) => s.trim()
@@ -41,13 +41,14 @@ export function dataAsk(said: string): boolean {
 /** Discover first when the user has not already named a measure. */
 export function asksWhichLoss(said: string) {
   const question = command(said);
-  return !presentForm(question) && /\bloss(?:es)?\b/i.test(question)
-    && /\b(?:what|which|show|find|rank|see|top|main|biggest|largest)\b/i.test(question)
-    && !/\b(?:downtime|dt|time|output|oee|availability|performance|quality|scrap|waste|costs?|minutes?|investigate|why)\b/i.test(question);
+  const subject = question.replace(/\b(?:over|at the same) time\b/gi, '');
+  return /\bloss(?:es)?\b/i.test(question)
+    && /\b(?:what|which|show|find|rank|see|top|main|biggest|largest|investigate|chart|graph)\b/i.test(question)
+    && !/\b(?:downtime|dt|time|output|units?|packs?|yield|weight|oee|availability|performance|quality|scrap|waste|costs?|money|gbp|eur|usd|pounds?|dollars?|minutes?|hours?|kilograms?|tonnes?)\b|[£$€]/i.test(subject);
 }
 
 export function recordedLossChoices(steps: readonly Used[], results: readonly DataResult[]) {
-  const ids = new Set(steps.filter(s => s.status === 'done' && s.name === 'query_data')
+  const ids = new Set(steps.filter(s => s.status === 'done' && (s.name === 'query_data' || s.name === 'query_workbook'))
     .flatMap(s => s.refs.filter(r => r.kind === 'result').map(r => r.id)));
   const measured = results.filter(r => ids.has(r.id) && r.result.rowsMatched > 0 &&
     r.result.groups.some(g => g.values.some(v => typeof v === 'number' && v !== 0)));
@@ -56,6 +57,7 @@ export function recordedLossChoices(steps: readonly Used[], results: readonly Da
     const labels = measured.length === 1 && r.result.groupBy.length === 1
       ? [...new Set(groups.map(g => g.key.join(' ').trim()).filter(Boolean))].slice(0, 3) : [];
     return (labels.length ? labels : [r.title]).map(label => ({
+      resultId: r.id,
       label: measured.length > 1 ? r.title + ' · ' + r.source.name : label,
       prompt: 'Investigate the loss in ' + r.title + (labels.length ? ' for ' + label : '') + ' using saved result ' + r.id + '.',
     }));
