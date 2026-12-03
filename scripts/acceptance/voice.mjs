@@ -254,6 +254,22 @@ await page.waitForFunction(() => window.__spoken.includes('The next figure is re
 ok(asks.length === beforeStop + 1 && /^show me the next figure[.!?]?$/i.test(asks.at(-1)?.turns?.at(-1)?.text || ''), 'The next question is sent exactly once with only the person’s words');
 await waitState('listening');
 
+/* Repeating her words with one negation is a correction, even on a loudspeaker. */
+await page.evaluate(() => { window.__speakMs = 4000; });
+plan = [
+  () => ({ok: true, reply: 'The carton sealer is running.'}),
+  () => ({ok: true, reply: 'I heard your correction.'}),
+];
+await say('summarise the carton sealer status');
+await page.waitForFunction(() => window.speechSynthesis.speaking && window.__spoken.includes('The carton sealer is running.'), null, {timeout: 15000});
+const beforeCorrection = asks.length;
+const correctionCut = await page.evaluate(() => window.__say('the carton sealer is not running', false) && !window.speechSynthesis.speaking);
+await page.evaluate(() => { window.__speakMs = 200; });
+await say('the carton sealer is not running');
+await page.waitForFunction(() => window.__spoken.includes('I heard your correction.'), null, {timeout: 15000});
+ok(correctionCut && asks.length === beforeCorrection + 1 && /^the carton sealer is not running[.!?]?$/i.test(asks.at(-1)?.turns?.at(-1)?.text ?? ''), `Negated speech interrupts playback and reaches the next turn exactly once (stopped: ${correctionCut}, requests: ${asks.length - beforeCorrection}, sent: ${JSON.stringify(asks.at(-1)?.turns?.at(-1)?.text)})`);
+await waitState('listening');
+
 /* ---- B3d · interrupted THE INSTANT SHE STARTS TO SPEAK (22 November) ----
    The fault B3 caught only now and then, made certain: the press lands as her first words begin — before the answer has finished
    being put away, when its last sentence has not yet been handed to the voice. That sentence used to be said after the

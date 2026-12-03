@@ -6,6 +6,10 @@ The correction fixture asks where Monarch belongs after “Sorry, Line B” and 
 
 A graph request alone leaves the loss measure open. The saved choices now include measured workbook results, and the model receives the choice labels and matching result references for a spoken follow-up.
 
+The simulated microphone could discard “the sealer is not running” as an echo of “the sealer is running.” Approximate playback matches now tolerate filler words while preserving a changed machine, quantity or negation.
+
+An informational question about an uploaded file now stays a question. Explicit requests to convert that file still create the requested format. The browser voice fixture also confirmed that a negated correction interrupted playback and was sent once. The live six-question [workbook exam](https://github.com/rowland588/Faultline/actions/runs/47196806250) scored 31/31 across 13 requests. Each answer used the workbook tool. The fixture retained one workbook and zero project, problem or tool-study creations.
+
 ## Luna conversations · 3 December 2026
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.

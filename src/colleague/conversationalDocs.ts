@@ -32,7 +32,7 @@ const LAST_UPLOAD = /\b(?:the\s+)?(?:document|file|pdf|one|upload)\s+i\s+just\s+
 
 function formatOf(s: string): DocFormat | undefined {
   if (/\bstandard operating procedure\b|\bSOPs?\b/i.test(s)) return 'sop';
-  if (/\b(?:work|task)\s+instructions?\b|\bWIs?\b/.test(s)) return 'instruction';
+  if (/\b(?:work|task)\s+instructions?\b|\bWIs?\b/i.test(s)) return 'instruction';
   if (/\bpresentations?\b|\bslides?\b/i.test(s) && !/\bhtml\b/i.test(s)) return 'presentation';
   if (/\b(?:training|learning)\s+(?:document|guide|manual|pack|material|course)\b|\b(?:toolbox talk|job aid)\b|\btraining\b|\bcourse\b|\bworkshop\b|\blesson(?: plan)?\b/i.test(s)) return 'training';
 }
@@ -71,13 +71,15 @@ export function conversationalDoc(words: string): ConversationalDoc | undefined 
     return { kind: 'follow-up', format: 'presentation', export: 'slides' };
   }
   const writing = writingRequest(input);
+  // A file reference supplies the source. Only a request to author something supplies the intent.
+  const fileCommand = /^(?:(?:the )?(?:document|file|pdf|one) I just uploaded\s*[,—–:-]\s*)?(?:turn|convert|make|write|draft|put|create|prepare|produce|build|design|develop|generate|give)\b/i.test(input);
   const fromFile = /\b(?:from|using|based on|of)\s+(?:the\s+)?(?:(?:attached|uploaded)\s+)?(?:file|document|pdf|upload|one i (?:just )?uploaded)\b/i.test(input)
     || /\b(?:document|file|pdf|one)\s+i\s+just\s+uploaded\b/i.test(input)
     || LAST_UPLOAD.test(input) && FROM_UPLOAD.test(input);
   if (writing && !fromFile) return undefined;
   const format = formatOf(input);
   const exported = exportOf(input);
-  if (fromFile || FROM_UPLOAD.test(input) || BARE_TURN.test(input)) {
+  if ((fromFile && (fileCommand || writing)) || FROM_UPLOAD.test(input) || BARE_TURN.test(input)) {
     if (format) return { kind: 'from-upload', format, ...(exported && exported !== 'slides' ? { export: exported } : format === 'presentation' ? { export: 'slides' } : {}) };
     if (exported === 'html' || exported === 'pdf') return { kind: 'follow-up', export: exported };
     return { kind: 'offer' };
