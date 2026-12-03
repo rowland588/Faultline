@@ -4,7 +4,6 @@
 import { anyone } from './access';
 import { checkObject } from './check';
 import type { Capability } from './types';
-import { makeLessonFilm } from '../colleague/lessonFilm';
 
 export const makeMedia: Capability = {
   name: 'make_media',
@@ -12,12 +11,18 @@ export const makeMedia: Capability = {
   kind: 'local',
   validate: raw => checkObject(raw, {
     subject: { kind: 'string', label: 'what it is about', max: 120 },
-    of: { kind: 'enum', label: 'of the chart already here', values: ['this'] },
+    turnId: { kind: 'string', label: 'the reply showing the charts', max: 120 },
+    chartId: { kind: 'string', label: 'the selected chart and version', max: 120 },
+    of: { kind: 'enum', label: 'of the chart already here', values: ['this', 'chart'] },
   }),
   allowed: anyone,
-  async run(ctx, input: { subject?: string; of?: 'this' }) {
+  async run(ctx, input: { subject?: string; of?: 'this' | 'chart'; turnId?: string; chartId?: string }) {
     if (!ctx.conversationId) return { ok: false, why: 'A film is made in a conversation.' };
-    const made = await makeLessonFilm(ctx.conversationId, { subject: input.subject?.trim() ?? '', ofThis: input.of === 'this' });
+    const { makeLessonFilm } = await import('../colleague/lessonFilm');
+    const made = await makeLessonFilm(ctx.conversationId, {
+      subject: input.subject?.trim() ?? '', ofThis: !!(input.of || input.turnId || input.chartId),
+      oneChart: input.of === 'chart', turnId: input.turnId, chartId: input.chartId,
+    });
     if (made.kept) return { ok: true, says: made.words, refs: [], data: made.kept };
     if (made.film) return { ok: true, says: made.words, refs: [], data: made.film };
     if (!made.artifact) return { ok: false, why: made.words };

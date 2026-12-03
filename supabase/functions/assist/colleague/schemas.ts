@@ -255,6 +255,18 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
   },
   {
+    name: 'action_outcomes', kind: 'read',
+    description: 'When asked whether an action worked, reduced a named loss or held, read the current project’s exact action, baseline, follow-up, production dates, owner, sample and limits. Use for voice and text. Without an ID, lists actions and eligible saved shift IDs.',
+    input_schema: obj({ actionId: str('Action ID in this project', 80) }),
+  },
+  {
+    name: 'link_action_outcome', kind: 'write',
+    description: 'Link saved shift evidence to an action after confirmation. Use source IDs from action_outcomes. Dates are actual operating dates and appliedOn is when the change happened. Use only product mix and dates supplied by the user or source; omit unknowns.',
+    input_schema: obj({ actionId:str('Project action ID',80),metric:{type:'string',enum:['oee','good_rate','loss_rate']},baselineId:str('Baseline shift ID',80),followupId:str('Follow-up shift ID',80),
+      appliedOn:str('Implementation date, YYYY-MM-DD',10),baselineDate:str('Baseline production date, YYYY-MM-DD',10),followupDate:str('Follow-up production date, YYYY-MM-DD',10),
+      baselineProduct:str('Recorded baseline product mix',120),followupProduct:str('Recorded follow-up product mix',120),lossReason:str('Exact saved loss reason code, or label for uncoded rows',120) },['actionId','metric','baselineId']),
+  },
+  {
     name: 'project_kpi', kind: 'read',
     description: 'Are we improving? Read this project’s tracked shift OEE, baseline and latest source, or return available baseline shift IDs.',
     input_schema: obj({}),
@@ -769,10 +781,12 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'make_media',
     kind: 'local',
-    description: 'Make a playable film or animation and save it in Artifacts. Use it when the person asks for a film, a video or an animation. subject is the lesson (5S, SMED, changeover, the theory of constraints, OEE). of "this" animates the chart already in the conversation. Each ask makes a new piece. Do not reuse an old film. Do not invent figures for a subject with no lesson. OEE is the only film whose numbers are calculated, and they are an example, not the line. The prepared demo clip is not this ability.',
+    description: 'Make a playable film. For conversation data, preserve the charts and versions shown in the selected reply, or supply the selected chartId. For a named lesson use subject, e.g. 5S, SMED or OEE. The OEE teaching example uses calculated example figures. Never substitute a lesson or example for a real chart.',
     input_schema: obj({
       subject: str('The lesson or subject', 120),
-      of: { type: 'string', enum: ['this'], description: 'Animate the chart already in this conversation' },
+      of: { type: 'string', enum: ['this', 'chart'], description: 'this films all charts in the selected reply, chart requests one chart' },
+      turnId: str('The reply whose charts should be filmed, when explicitly selected', 120),
+      chartId: str('The selected chart and its version, e.g. C1@1', 120),
     }),
   },
   {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { onDataChange } from '../db';
+import { dashboardTimes } from './dashboardTracking';
 import { useSession } from '../cloud/session';
 import { readProjectDashboard, type DashboardWatch } from './projectDashboardWatch';
 
@@ -30,8 +31,10 @@ export function LunaDashboardKpis({ projectId, watch }: { projectId: string; wat
     return () => { closed = true; off(); window.clearTimeout(timer); window.clearInterval(poll); document.removeEventListener('visibilitychange', queue); };
   }, [watchKey, projectId, userId]);
   return <section><h3>{watch.title}</h3>
-    {error ? <p>Current source unavailable.</p> : reading ? <table><thead><tr><th>Metric</th><th>Baseline</th><th>Latest</th></tr></thead>
+    {error && <p role="status">{reading ? 'Source unavailable. Showing the last checked figures.' : 'Current source unavailable.'}</p>}
+    {reading ? <table><thead><tr><th>Metric</th><th>Baseline</th><th>Latest</th></tr></thead>
       <tbody>{reading.metrics.map((m, i) => <tr key={i}><th scope="row">{m.label}</th><td>{m.baseline}</td><td>{m.latest}</td></tr>)}</tbody></table>
-      : <p role="status">Reading linked sources…</p>}
+      : !error && <p role="status">Reading linked sources…</p>}
+    {reading && <p>{dashboardTimes(reading)}</p>}
   </section>;
 }

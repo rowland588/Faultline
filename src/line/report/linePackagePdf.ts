@@ -17,7 +17,8 @@ import type { ProgramsReading } from '../../lib/programsReport';
 import type { Standard } from '../../tools/linestandard/standard';
 import type { LineReading } from '../../lib/lineLean';
 import type { LineBundle } from './lineBundle';
-import type { PackageSection } from './linePackage';
+import { IncompleteLinePackage, type PackageSection } from './linePackage';
+import { currentTalkDocuments } from '../../tools/talk/talk';
 import { chooseDensity, pour, type Block, type Frame } from '../../lib/report/flow';
 import { box, font, gap, rows, text, wrap } from '../../lib/report/blocks';
 import { leanBand } from '../../lib/report/lean';
@@ -67,6 +68,7 @@ async function sectionDoc(s: PackageSection, i: PackageInputs): Promise<SectionD
   const line: Workspace = s.part?.line ?? i.bundle.line;
   switch (s.kind) {
     case 'glance': {
+      if (!i.bundle.parts.every(part => i.readings.has(part.line.id))) return undefined;
       const { drawLineBundle } = await import('./lineBundlePdf');
       const doc = portrait();
       await drawLineBundle(doc, { bundle: i.bundle, picks: i.picks, printed: i.printed, readings: i.readings, programs: i.programs, standards: i.standards, capacity: new Map(),
@@ -113,18 +115,22 @@ async function sectionDoc(s: PackageSection, i: PackageInputs): Promise<SectionD
     }
     case 'standards': {
       const { standardCardsDoc } = await import('../../ui/ToolPapers');
-      const doc = await standardCardsDoc([{ name: line.name, list: s.items.flatMap(x => (x.standard ? [x.standard] : [])) }]);
+      const list = s.items.flatMap(x => x.standard ? [x.standard] : []);
+      if (!list.length || list.length !== s.items.length) return undefined;
+      const doc = await standardCardsDoc([{ name: line.name, list }]);
       /* the card is a picture edge to edge, with its own heading and mark */
       return doc ? { doc, brand: false } : undefined;
     }
     case 'capacity': {
       const { capacityPdf } = await import('../../tools/linebalance/capacityPaperLoad');
       const list = s.items.flatMap(x => (x.standard ? [x.standard] : []));
-      return list.length ? { doc: await capacityPdf(list, { scope: line.name }), brand: true } : undefined;
+      return list.length && list.length === s.items.length ? { doc: await capacityPdf(list, { scope: line.name }), brand: true } : undefined;
     }
     case 'study': {
       const it = s.items[0];
-      if (!it?.study) return undefined;
+      const study = it?.study;
+      if (!study) return undefined;
+      if (it.talkTurnId && !currentTalkDocuments(study.facts.turns ?? []).some(turn => turn.id === it.talkTurnId && it.key === 'talkdoc:' + study.id + ':' + turn.doc.kind)) return undefined;
       const { drawStudies } = await import('../../lib/studiesPdf');
       const doc = portrait();
       await drawStudies(doc, { title: it.name, eyebrow: `${it.tool.toUpperCase()} · ${line.name.toUpperCase()}`, printed: i.printed, items: [{ s: it.study as ToolStudy, talkTurnId:it.talkTurnId, where: `On ${line.name}` }], standards: i.standards, ...(i.ctx ? { ctx: i.ctx } : {}) });
@@ -147,7 +153,7 @@ async function coverDoc(i: PackageInputs, entries: { title: string; what: string
     const out: Block[] = [];
     const band = bandPage(`PRODUCTION LINE${b.line.lineType ? ` · ${b.line.lineType.toUpperCase()}` : ''} · THE FULL LINE REPORT`, { name: b.line.name }, undefined, undefined,
       [...(i.dual ? [i.dual] : []), ['Papers', String(entries.length)], ['Pages', String(page - 1)]]);
-    out.push(leanBand({ ...band, verdict: { text: 'Everything on the line', tone: 'n' } }, i.printed));
+    out.push(leanBand({ ...band, verdict: { text: 'Selected papers', tone: 'n' } }, i.printed));
     /* who it is for and who prepared it (8 November, lib/report/cover — the consultant's brand) */
     out.push(...preparedByBlocks({ client: b.line.clientName, today: i.printed }));
     out.push(text({ text: 'What is in this package', size: 11, style: 'bold', colour: BRAND, before: gap(d, 'm'), after: 4 }));
@@ -190,14 +196,24 @@ const bytesOf = (doc: jsPDF): ArrayBuffer => doc.output('arraybuffer') as ArrayB
 export async function makeLinePackage(sections: readonly PackageSection[], i: PackageInputs, progress?: (done: number, of: number, title: string) => void): Promise<PackageMade> {
   const { stampBrand } = await import('../../lib/reportKit');
   const made: { s: PackageSection; bytes: ArrayBuffer; pages: number; stamp: boolean }[] = [];
+  const listed = new Set(sections.flatMap(section => section.items.map(item => item.key)));
+  const names = new Map(i.bundle.parts.flatMap(part => part.items.map(item => [item.key, item.name] as const)));
+  const missing = [...i.picks].filter(key => !listed.has(key)).map(key => names.get(key) ?? key);
   let n = 0;
   for (const s of sections) {
     progress?.(n++, sections.length, s.title);
-    const d = await sectionDoc(s, i);
-    if (!d) continue;
-    if (d.brand) stampBrand(d.doc);
-    made.push({ s, bytes: bytesOf(d.doc), pages: d.doc.getNumberOfPages(), stamp: d.brand });
+    try {
+      const d = await sectionDoc(s, i);
+      if (d) {
+        if (d.brand) stampBrand(d.doc);
+        made.push({ s, bytes: bytesOf(d.doc), pages: d.doc.getNumberOfPages(), stamp: d.brand });
+      } else missing.push(s.title);
+    } catch (error) {
+      console.error('Could not prepare line report section', s.title, error);
+      missing.push(s.title);
+    }
   }
+  if (missing.length) throw new IncompleteLinePackage(missing);
   const entries = made.map(m => ({ title: m.s.title, what: m.s.what, pages: m.pages, group: m.s.group }));
   /* the cover takes as many pages as it takes; the contents must be told after one pass */
   let cover = await coverDoc(i, entries, 1);

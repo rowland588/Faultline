@@ -1,7 +1,6 @@
 /* Authored Line Talk / line-walk reports retain their complete native paper in every combined export.
  * Fictional records only. Two different photos both called P1 must remain different in the area's single PDF. */
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
-import { openSeedPage } from '../lib/seedPage.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,27 +63,35 @@ ok(await walk.isChecked() && await engineering.isChecked(),'each authored output
 ok(await p.getByRole('checkbox',{name:/Superseded walk draft/}).count()===0,'an earlier report version cannot be included accidentally');
 ok(await p.getByRole('checkbox',{name:'Problems report',exact:true}).count()===0 && await p.getByRole('checkbox',{name:'Programs report',exact:true}).count()===0 && await p.getByRole('checkbox',{name:'Test cards',exact:true}).count()===0,'empty sections have no switches that would do nothing');
 ok(await p.locator('.lr-part .sg-tiles').count()===0 && await p.locator('[data-fold="line-package-order"] .fold-b').count()===0,'content selection comes first, with the detailed contents preview closed');
-// Delay the real local stop reader. Auto-export must wait rather than capturing its initial empty maps.
-let injected=false;
-await p.route('**/src/db/observations.ts*',async route=>{
-  const response=await route.fetch();const js=await response.text();
-  const patched=js.replace('async function listObservations(workspaceId) {',`async function listObservations(workspaceId) {
-    if(globalThis.__faultlineReportReads && /usePartReadings|useLooking/.test(new Error().stack ?? '')) {
-      globalThis.__reportWaitSeen=true; await globalThis.__faultlineReportReads;
-    }`);
-  injected ||= patched!==js;await route.fulfill({response,body:patched});
-});
-await t.ctx.addInitScript(id=>{
-  if(location.hash.startsWith(`#/lines/${id}/report`) && !sessionStorage.getItem('report-delay-proved'))
-    globalThis.__faultlineReportReads=new Promise(resolve=>{globalThis.__releaseReportReads=resolve;});
+// Pause delivery of the real IndexedDB result to the report in the already-loaded browser.
+await t.go('#/room');
+await p.evaluate(id=>{
+  const native=IDBIndex.prototype.getAll;
+  const waiting=[];
+  globalThis.__releaseReportReads=()=>{
+    IDBIndex.prototype.getAll=native;
+    while(waiting.length) waiting.shift()();
+  };
+  IDBIndex.prototype.getAll=function(...args){
+    const request=native.apply(this,args);
+    if(this.objectStore.name==='observations' && this.name==='by_workspace' && args[0]===id){
+      request.addEventListener('success',event=>{
+        event.stopImmediatePropagation();
+        globalThis.__reportWaitSeen=true;
+        waiting.push(()=>request.dispatchEvent(new Event('success')));
+      },{capture:true,once:true});
+    }
+    return request;
+  };
 },fixture.line);
 let early=0;const countDownload=()=>early++;p.on('download',countDownload);
-const pending=p.waitForEvent('download',{timeout:60000});
-await openSeedPage(p,BASE);
-await t.go(`#/lines/${fixture.line}/report?full=1&save=1`);
+await p.evaluate(id=>{location.hash=`#/lines/${id}/report?full=1&save=1`;},fixture.line);
 const button=p.getByRole('button',{name:'Download the full package',exact:true});
-ok(injected && await p.evaluate(()=>!!globalThis.__reportWaitSeen) && early===0 && (!await button.count() || await button.isDisabled()),'automatic export waits for the saved stop/finding reads');
-await p.evaluate(()=>{sessionStorage.setItem('report-delay-proved','1');globalThis.__releaseReportReads();});
+await p.waitForFunction(()=>globalThis.__reportWaitSeen,undefined,{timeout:60000});
+await button.waitFor();
+ok(early===0 && await button.isDisabled(),'automatic export waits for the saved stop/finding reads');
+const pending=p.waitForEvent('download',{timeout:60000});
+await p.evaluate(()=>globalThis.__releaseReportReads());
 const full=await readDownloaded(await pending,'full');p.off('download',countDownload);
 complete(full,'Full line package');
 ok(!full.text.includes('OBSOLETE_DRAFT_MUST_NOT_ENTER_CURRENT_PACKAGE'),'the overall report includes current content and excludes the superseded draft');
@@ -137,6 +144,35 @@ ok(historic.text.includes('OBSOLETE_DRAFT_MUST_NOT_ENTER_CURRENT_PACKAGE'),'the 
 await t.go(`#/lines/${fixture.line}/report?full=1`);
 const afterOld=await download('after-old-export',()=>p.getByRole('button',{name:'Download the full package',exact:true}).click());
 ok(afterOld.text.includes('CURRENT_UPDATED_TRANSFER_GUIDE_INSTRUCTION') && !afterOld.text.includes('OBSOLETE_DRAFT_MUST_NOT_ENTER_CURRENT_PACKAGE'),'downloading an old report again cannot make it current in the overall package');
+// A write from another context is committed before this chooser receives its notification.
+const overwriteWalk = mode => p.evaluate(async ([id, mode]) => {
+  const raw = await (await import('/src/db/core.ts')).getDB();
+  const study = await raw.get('studies', id);
+  const turns = study.facts.turns;
+  const latest = turns.find(turn => turn.id === 'reply-walk');
+  const at = Date.now() + 10000;
+  const changed = mode === 'withdraw' ? turns.map(turn => turn.doc?.kind === 'line-walk' ? {...turn,struck:true} : turn)
+    : [...turns,{...latest, id:'newest-committed', at, docUpdatedAt:at,
+      doc:{...latest.doc,title:'Newest committed walk',sections:[{heading:'Final check',text:'LATEST_COMMITTED_WALK_FINDING',points:[],photos:[]}]}}];
+  await raw.put('studies', {...study, updatedAt:at, facts:{...study.facts,turns:changed}});
+}, [fixture.walk, mode]);
+await overwriteWalk('revise');
+const concurrent = await download('concurrent-revision',()=>button.click());
+ok(concurrent.text.includes('LATEST_COMMITTED_WALK_FINDING') && !concurrent.text.includes('CURRENT_UPDATED_TRANSFER_GUIDE_INSTRUCTION'),'a committed replacement reaches the PDF even before the chooser refreshes');
+await t.go(`#/lines/${fixture.line}/report?full=1`);
+await p.getByRole('checkbox',{name:/Newest committed walk/}).waitFor();
+await overwriteWalk('withdraw');
+let unavailableDownloads = 0;
+const counted = () => { unavailableDownloads++; };
+p.on('download',counted);
+await button.click();
+const alert = p.getByRole('alert').filter({hasText:'Newest committed walk'});
+await alert.waitFor();
+ok(unavailableDownloads===0,'the chooser names a withdrawn selected paper and stops before downloading a partial package');
+p.off('download',counted);
+await p.getByRole('button',{name:'Tick none',exact:true}).click();
+const intentional = await download('intentionally-empty-records',()=>button.click());
+ok(!intentional.text.includes('LATEST_COMMITTED_WALK_FINDING') && !intentional.text.includes('Distinct engineering photograph'),'explicitly unchecking all saved records survives the fresh export read');
 await t.go(`#/lines/${fixture.empty}/report?full=1`);
 await p.getByRole('button',{name:'Download the full package',exact:true}).waitFor();
 const bare=await download('bare-line',()=>p.getByRole('button',{name:'Download the full package',exact:true}).click());

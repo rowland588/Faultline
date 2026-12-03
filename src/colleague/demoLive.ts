@@ -144,25 +144,9 @@ export function projectView(category: string): ConvReport {
     updated: 0,
     sourceNote: 'How the project would hold this demo finding.',
     sections: [
-      { id: 'finding', kind: 'finding', heading: 'Loss Engine', text: group.category + ' · ' + group.mins + ' measured minutes. Where the time sits.', evidence: ['demo-loss-minutes'] },
+      { id: 'finding', kind: 'finding', heading: 'Timed stop log', text: group.category + ' · ' + group.mins + ' measured minutes. Where the time sits.', evidence: ['demo-loss-minutes'] },
       { id: 'action', kind: 'recommendation', heading: 'Action', text: 'Observe the next stop at the ' + lead.asset.toLowerCase() + '.', by: 'luna' },
       { id: 'check', kind: 'recommendation', heading: 'Check', text: 'Compare the next week on the same basis.', by: 'luna' },
-    ],
-  };
-}
-
-export function followView(category: string): ConvReport {
-  const group = ranked.rows.find((row) => row.category === category) ?? ranked.rows[0];
-  return {
-    id: 'demo-follow-' + group.category,
-    title: 'Watch ' + group.category.toLowerCase() + ' minutes',
-    form: 'report',
-    version: 1,
-    at: 0,
-    updated: 0,
-    sourceNote: 'A rule for the next reading. Not a new conclusion.',
-    sections: [
-      { id: 'rule', kind: 'recommendation', heading: 'Each week', text: 'Read ' + group.category.toLowerCase() + ' minutes from the packing stop log and compare them with the ' + group.mins + ' minute baseline from this demo week.', by: 'luna' },
     ],
   };
 }

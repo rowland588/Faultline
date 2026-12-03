@@ -37,7 +37,7 @@ export function RoomDemoStage({
     { id: 'partner', n: '01', label: 'Your partner' },
     { id: 'sources', n: '02', label: 'I take the data' },
     { id: 'losses', n: '03', label: 'I work it' },
-    { id: 'projects', n: '04', label: 'I open the project' },
+    { id: 'projects', n: '04', label: 'I plan the action' },
     { id: 'tracker', n: '05', label: 'I build the HTML' },
     { id: 'sop', n: '06', label: 'I write the training' },
     { id: 'handover', n: '07', label: 'I brief the room' },
@@ -71,7 +71,8 @@ export function RoomDemoStage({
         </ol>
         <main className="room-demo-stage">
           <div className="room-demo-say">
-            <p>{demo.view === 'tutorial' ? `${demo.lesson + 1} of ${roomLessons.length}` : period}</p>
+            <p>{demo.view === 'tutorial' ? `${demo.lesson + 1} of ${roomLessons.length}`
+              : (demo.view === 'film' || demo.view === 'handover') ? 'Fictional room example' : period}</p>
             <h1>
               {demo.view === 'tutorial'
                 ? lesson.title
@@ -79,8 +80,8 @@ export function RoomDemoStage({
                   ? demo.analysis?.question
                   : demo.view === 'overview'
                     ? 'Where did we lose time?'
-                    : demo.view === 'handover'
-                      ? 'Shift handover'
+                    : (demo.view === 'handover' || demo.view === 'film')
+                      ? (demo.artifactTitle ?? 'Shift handover')
                       : demo.view === 'record'
                         ? demo.selected + ' · stop log'
                         : demo.selected + ' in detail'}
@@ -106,10 +107,11 @@ export function RoomDemoStage({
               </div>
             ) : demo.view === 'overview' ? (
               <DemoLossBars respond={respond} />
-            ) : demo.view === 'handover' ? (
+            ) : demo.view === 'handover' || demo.view === 'film' ? (
               <>
                 <p className="room-demo-view-k">Saved in Artifacts</p>
-                <iframe sandbox="allow-same-origin" title="Saved demo handover" srcDoc={demo.artifact} />
+                <iframe sandbox={demo.interactiveArtifact ? 'allow-scripts' : 'allow-same-origin'}
+                  title={demo.artifactTitle ?? 'Saved demo handover'} srcDoc={demo.artifact} />
               </>
             ) : (
               <div className="room-demo-events">
@@ -148,7 +150,7 @@ export function RoomDemoStage({
           </label>
           {demo.playing && <button onClick={() => respond('Pause the tutorial')}>Pause demo</button>}
           <button onClick={() => respond('Next')}>
-            {demo.lesson === roomLessons.length - 1 ? 'Open Q&A' : 'Next'}
+            {demo.lesson === roomLessons.length - 1 && demo.outcomeFollowup ? 'Open Q&A' : 'Next'}
           </button>
         </nav>
         <footer>

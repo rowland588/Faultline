@@ -11,6 +11,11 @@ describe('illustrated presentations', () => {
     expect(media).toMatch(/class="lm-trace" d="M[^"]+M[^"]+"/);
     expect(media).toContain('-1 kg');
     expect(chartMedia(spec, { ...series, values: [null, null, -1] })).toBeUndefined();
+    const compared = chartMedia({ ...spec, compareLabel: 'Previous week', target: -4, targetLabel: 'Minimum' }, { ...series, compare: [null, -8, 0] });
+    expect(compared).toContain('lm-compare-trace');
+    expect(compared).toContain('Previous week · Not recorded');
+    expect(compared).toContain('Previous week · 0 kg');
+    expect(compared).toContain('Minimum · -4 kg');
   });
   it('escapes source names and process wording and preserves repeated operations', () => {
     expect(chartMedia({ ...spec, title: '<img>' }, series)).toContain('&lt;img&gt;');

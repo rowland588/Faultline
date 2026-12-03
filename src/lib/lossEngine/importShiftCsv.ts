@@ -92,7 +92,7 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
   const body = rows.slice(1);
   const refused: string[] = [];
   let sigmaMinutes = 0;
-  let goodPacks = 0;
+  let goodPacks: number | undefined;
   let rejectPacks: number | undefined;
   let ratePerMin: number | undefined;
   let breaksMinutes: number | undefined;
@@ -115,16 +115,16 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
 
   for (let r = 0; r < body.length; r++) {
     const row = body[r];
-    const type = (iType >= 0 ? row[iType] : '').trim().toLowerCase() || 'fact';
+    const type = (row[iType] ?? '').trim().toLowerCase() || 'fact';
     if (type === 'ledger' || (iFam >= 0 && row[iFam]?.trim() && iMin >= 0 && row[iMin]?.trim())) {
-      const fam = (iFam >= 0 ? row[iFam] : '').trim().toLowerCase() as LossFamily;
+      const fam = (row[iFam] ?? '').trim().toLowerCase() as LossFamily;
       const minutes = num(iMin >= 0 ? row[iMin] : undefined);
       if (!FAMILIES.has(fam)) { refused.push(`Row ${r + 2}: family “${fam}” is not one of efficiency · productivity · cost · waste.`); continue; }
-      if (minutes === undefined || minutes <= 0) { refused.push(`Row ${r + 2}: minutes missing or not a number.`); continue; }
+      if (minutes === undefined || minutes < 0) { refused.push(`Row ${r + 2}: enter zero or more recorded loss minutes.`); continue; }
       ledger.push({
         family: fam,
         minutes,
-        label: (iLab >= 0 ? row[iLab] : '').trim() || fam,
+        label: (row[iLab] ?? '').trim() || fam,
         ...(iRsn >= 0 && row[iRsn]?.trim() ? { reasonCode: row[iRsn].trim() } : {}),
       });
       continue;
@@ -145,12 +145,12 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
     if (pcl !== undefined) plannedCleanMinutes = pcl;
   }
 
-  if (!sigmaMinutes) refused.push('No sigma_minutes in the file.');
-  if (!goodPacks) refused.push('No good_packs in the file.');
+  if (sigmaMinutes <= 0) refused.push('Enter a positive sigma_minutes for the shift.');
+  if (goodPacks === undefined || goodPacks < 0) refused.push('Enter the recorded good_packs, including zero when none were made.');
 
   return {
     headers, rows: body, mapping,
-    facts: { sigmaMinutes, goodPacks, rejectPacks, ratePerMin, breaksMinutes, plannedCoMinutes, plannedCleanMinutes },
+    facts: { sigmaMinutes, goodPacks: goodPacks ?? 0, rejectPacks, ratePerMin, breaksMinutes, plannedCoMinutes, plannedCleanMinutes },
     ledger, refused,
   };
 }

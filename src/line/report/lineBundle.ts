@@ -1,4 +1,5 @@
 import { DOC_KIND_WORD } from '../../tools/talk/talkAssist';
+import { factsOfConversation } from '../../colleague/conversation';
 import { currentTalkDocuments } from '../../tools/talk/talk';
 import type { PaceTodoRow } from '../../db/rows';
 import { todoActions } from '../../lib/projectActions';
@@ -121,11 +122,18 @@ const toolRank = (tool: string): number => { const i = APP_TOOLS.findIndex(t => 
 
 const toneOf = (t: string): LeanTone => (t === 'r' || t === 'a' || t === 'g' ? t : 'n');
 
+export function isLineReportStudy(study: ToolStudy): boolean {
+  if (study.facts.template || study.deletedAt) return false;
+  if (study.tool !== 'talk') return true;
+  const facts = factsOfConversation(study);
+  return !facts.colleague && !facts.lunaFolder && !facts.lunaArtifact;
+}
+
 /** EVERYTHING ON ONE LINE, as items — each study on it; each product's Line capacity and line standard. */
 export function itemsOn(line: Pick<Workspace, 'id'>, r: Pick<BundleRecords, 'standards' | 'studies' | 'ctx'>, reportDocuments = false): BundleItem[] {
   const out: BundleItem[] = [];
   for (const s of r.studies) {
-    if (s.deletedAt || s.workspaceId !== line.id) continue;
+    if (s.deletedAt || s.workspaceId !== line.id || (reportDocuments && !isLineReportStudy(s))) continue;
     const docs = reportDocuments && s.tool === 'talk' ? currentTalkDocuments(s.facts.turns ?? []) : [];
     if (docs.length) {
       for (const t of docs) {

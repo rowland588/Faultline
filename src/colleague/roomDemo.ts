@@ -4,6 +4,8 @@ import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
 import { methodKnowledge } from '../capabilities/methodKnowledge';
 import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
 import { lessonAt, roomLessons } from './roomTutorial';
+import { roomOutcomeWords } from './roomOutcome';
+import { filmRequest } from './lessonFilm';
 import type { Observation } from '../types';
 import { paretoFromLog } from '../lib/paretoFromLog';
 import { reportHtml } from '../lib/data/reportHtml';
@@ -69,26 +71,33 @@ export function demoStart(words: string) {
   );
 }
 
+const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix) work|check (?:the|that|this) (?:action|outcome)|are we improving)$/i;
+const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
+
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return briefingRequest(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return briefingRequest(s) || !!filmRequest(s)?.ofThis || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
 export type RoomDemo = {
-  view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis' | 'film';
   conversation?: { question: string; answer: string }[];
   analysis?: { question: string; rows: { label: string; value: string }[] };
   readings?: TrackerReadings;
   editedMetric?: Kpi;
   kpi: Kpi;
   extraReading: boolean;
+  outcomeFollowup?: boolean;
   lesson: number;
   playing: boolean;
   selected: string;
   words: string;
   artifact?: string;
+  artifactTitle?: string;
+  artifactSource?: 'losses' | 'capacity' | 'outcome';
+  interactiveArtifact?: boolean;
   session: string;
 };
 const introduction =
@@ -222,6 +231,21 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (askOutcome.test(s) || addFollowup.test(s)) {
+    const followup = addFollowup.test(s) || !!state.outcomeFollowup;
+    return { ...state, playing: false, view: 'tutorial', lesson: roomLessons.findIndex(l => l.id === 'followup'),
+      outcomeFollowup: followup, words: roomOutcomeWords(followup) };
+  }
+  const visibleLesson = state.view === 'tutorial' ? lessonAt(state.lesson).id : undefined;
+  const measuredChapter = visibleLesson === 'followup';
+  const film = filmRequest(s);
+  const artifactOpen = state.view === 'film' || state.view === 'handover';
+  const focusedBriefing = measuredChapter || visibleLesson === 'tools' ||
+    (artifactOpen && (state.artifactSource === 'outcome' || state.artifactSource === 'capacity'));
+  if (film?.ofThis || (focusedBriefing && briefingRequest(s))) {
+    const { demoVisual } = await import('./roomVisual');
+    return demoVisual(state, !!film?.ofThis, film?.subject);
+  }
   if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
     return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
       { label: 'Example chat', value: 'John and Rebecca attended the last discussion.' },
@@ -281,7 +305,7 @@ export async function demoAnswer(
     view: 'tutorial',
     lesson: index,
     playing,
-    words: lessonAt(index).voice,
+    words: lessonAt(index).id === 'followup' ? roomOutcomeWords(!!state.outcomeFollowup) : lessonAt(index).voice,
   });
   if (
     /^(?:luna[, ]+)?(?:next|next chapter|next lesson|carry on|continue|resume|resume (?:the )?(?:tour|tutorial)|keep going)$/.test(
@@ -289,6 +313,8 @@ export async function demoAnswer(
     )
   ) {
     const index = state.lesson + 1;
+    if (measuredChapter && !state.outcomeFollowup)
+      return { ...state, outcomeFollowup: true, words: roomOutcomeWords(true) };
     if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && !state.extraReading)
       return {
         ...state,
@@ -461,6 +487,9 @@ export async function demoAnswer(
       ...next,
       view: 'handover',
       artifact: html,
+      artifactTitle: report.title,
+      artifactSource: 'losses',
+      interactiveArtifact: briefing,
       words: briefing ? 'The shift briefing is in Artifacts. Each slide uses the same demo stop log.' :
         'I’ve saved the demo handover in Artifacts. Here it is, with the stop records and one check for the next shift. What would you like to ask this line?',
     };

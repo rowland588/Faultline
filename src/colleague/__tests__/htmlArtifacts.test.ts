@@ -1,17 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
-
-beforeEach(() => {
-  vi.stubGlobal('indexedDB', new IDBFactory());
-  vi.resetModules();
-});
+import { putStudy, deleteStudy, getStudy } from '../../db/studies';
+import { newConversation } from '../conversation';
+import { getStandingArtifact, liftHtmlArtifactsFromChat, metricsFromResults, patchHtmlArtifact, renameHtmlArtifact, saveHtmlArtifact, standingArtifacts } from '../htmlArtifacts';
 
 describe('independent artifact records', () => {
   it('live in Artifacts after the birth chat is deleted, and carry title, when made and metrics', async () => {
-    const { putStudy, deleteStudy, getStudy } = await import('../../db');
-    const { newConversation } = await import('../conversation');
-    const { saveHtmlArtifact, standingArtifacts, liftHtmlArtifactsFromChat, metricsFromResults } = await import('../htmlArtifacts');
     const at = Date.now();
     await putStudy(newConversation({ id: 'c1', at, name: 'Packing', client: 'Acme Foods', folderId: 'p1' }));
     const report = { id: 'r1', title: 'Packing dashboard', form: 'report' as const, at, updated: at, version: 1, sections: [] };
@@ -32,4 +26,14 @@ describe('independent artifact records', () => {
       result: { sheet: 'A', rowsScanned: 1, rowsMatched: 1, groups: [], groupsTotal: 0, totals: [1204], measures: ['sum of Variance £'], groupBy: [], skipped: [], notes: [] },
     }])).toEqual([{ label: 'Variance £', value: '1,204' }]);
   });
+  it('keeps edits from two views when a freshness check and a rename overlap', async () => {
+    const at = Date.now();
+    const saved = await saveHtmlArtifact('fixture', { id: 'r', title: 'Packing', form: 'report', at, updated: at, version: 1, sections: [] }, '<p>5</p>');
+    await Promise.all([
+      patchHtmlArtifact(saved.id, current => ({ ...current, checkedAt: at })),
+      renameHtmlArtifact('fixture', saved.id, 'Line 2'),
+    ]);
+    expect(await getStandingArtifact(saved.id)).toMatchObject({ title: 'Line 2', checkedAt: at, html: '<p>5</p>' });
+  });
+
 });

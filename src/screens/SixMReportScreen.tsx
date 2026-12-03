@@ -1,3 +1,6 @@
+import { listTestItems } from '../db/testing';
+import type { TestItem } from '../lib/testing';
+import { measuredActionRows } from '../project/measuredOutcomes';
 import { TalkReportDetails } from '../ui/TalkReportDetails';
 /* THE 6M CLIENT REPORT, ON SCREEN (docs/STEADY.md S4: its own file) — what is on it in words, and
  * the PDF itself beside it on a desk, so the screen and the paper cannot disagree; the one-page
@@ -40,7 +43,7 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
   const recovery = project.programKey === 'line-recovery';
   const dmaic = recovery && project.method === 'dmaic';
   const paperKind = dmaic ? 'Line recovery · DMAIC' : recovery ? 'Line recovery' : '6M';
-  const [loaded, setLoaded] = useState<LoadedProblems | null>(null);
+  const [loaded, setLoaded] = useState<(LoadedProblems & { outcomeNotes: TestItem[] }) | null>(null);
   const [readError, setReadError] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   /* THIS WEEK AND NEXT (lib/journey weekLine) — the line the front page says, on the status and the full report */
@@ -71,9 +74,11 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
     const run = async () => {
       const current = ++revision;
       try {
-        const problems = await loadProblems(projectId);
+        const [problems, outcomeNotes] = await Promise.all([
+          loadProblems(projectId), listTestItems(projectId, { includeOutcomeLinks: true }),
+        ]);
         if (alive && current === revision) {
-          setLoaded(problems);
+          setLoaded({ ...problems, outcomeNotes });
           setReadError(false);
         }
       } catch {
@@ -99,6 +104,12 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
       const story = dmaic && (wholeProject || workspaceId) ? recoveryStory(projectId, jr.input.notes ?? [], loaded.data.studies, {
         observations: loaded.data.observations, workspaces: loaded.data.workspaces, standards: loaded.data.standards,
       }, wholeProject ? undefined : workspaceId) : undefined;
+      if (story) {
+        story.measuredOutcomes = measuredActionRows(
+          projectId, jr.steps, loaded.outcomeNotes, loaded.data.studies,
+          loaded.data.lines, loaded.data.workspaces, wholeProject ? undefined : workspaceId,
+        );
+      }
       const r = sixmReport({
         project: { id: projectId, name, lead }, recoveryStory: story, register: jr.input.register, data: loaded.data,
         problems: viewsOf(loaded, projectId, lineId, now), todos: jr.steps, lineId, now,
@@ -190,6 +201,12 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
         </ol>
         ) : (
         <ol className="cr-toc">
+          {!!report.recoveryStory?.measuredOutcomes?.length && <li>
+            <b>Measured action outcomes</b>
+            {report.recoveryStory.measuredOutcomes.map((item, i) => <div key={i}>
+              {item.rows.map(([label, value]) => <span key={label}><strong>{label}</strong> · {value}</span>)}
+            </div>)}
+          </li>}
           {report.recoveryStory?.phases.map(phase => <li key={phase.name}><b>{phase.name}</b>{phase.records > 0 && <span>{recoveryRecordCount(phase.records)}</span>}{phase.entries.map((entry, i) => <span key={i}><strong>{entry.label}</strong> · {entry.value}</span>)}</li>)}
           <li><b>{report.manyLines ? 'Where the lines are' : 'Where the line is'}</b><span>{report.sentence}</span>
             {/* Home's 6M row's words, the late part red and the waiting part amber there and here. */}

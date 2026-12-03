@@ -34,6 +34,13 @@ export async function saveProjectOverview(folderId: string, ctx: CapCtx) {
   if (method) {
     blocks.push(heading(method.method.name), text({ text: method.report.dash.says }));
     for (const finding of method.report.dash.findings) blocks.push(heading(finding.title, finding.section), text({ text: finding.says }));
+    const measured = method.report.sections.find(s => s.id === 'measured-action-outcomes');
+    if (measured) {
+      blocks.push(heading(measured.title));
+      for (const item of measured.items) if (item.kind === 'facts') {
+        for (const [label, value] of item.rows) blocks.push(text({ text: label + ' · ' + value }));
+      }
+    }
     if (facts.shiftWatch) {
       const comparison = shiftComparison(method.paper.studies, facts.shiftWatch);
       blocks.push(heading('Shift OEE'));

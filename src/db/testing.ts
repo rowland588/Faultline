@@ -1,3 +1,4 @@
+import { isOutcomeNote } from '../lib/actionOutcomeScope';
 import { withActionSources } from '../lib/actionSources';
 /* Testing — the machines, the tests, and what hangs off a test. */
 import type { ID } from '../types';
@@ -256,9 +257,9 @@ export async function actionsBecomeFixes(projectId: ID): Promise<number> {
 
 /* ---------- what we found, and what happens next ---------- */
 
-export async function listTestItems(projectId: string): Promise<TestItem[]> {
+export async function listTestItems(projectId: string, { includeOutcomeLinks = false } = {}): Promise<TestItem[]> {
   const all = await (await getDB()).getAllFromIndex('test_items', 'by_project', projectId);
-  return all.filter(i => !i.deletedAt);
+  return all.filter(i => !i.deletedAt && (includeOutcomeLinks || !isOutcomeNote(i.testId)));
 }
 
 export async function putTestItem(i: TestItem): Promise<void> {

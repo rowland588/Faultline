@@ -30,11 +30,11 @@ export const roomLessons = [
   {
     id: 'projects',
     title: 'Turn a loss into a recovery project',
-    shows: 'The project. Finding, action and check, held together.',
+    shows: 'A proposed action tied to the timed stop log.',
     match: /project|recovery|dmaic|actions?/i,
     example: 'Start a Line Recovery project',
     voice:
-      'I open the project. This is Line Recovery. I do not hand you a chart and leave. The finding stays with the action and the check. I am in the work with you.',
+      'Here is how I would carry a timed loss into a Line Recovery project. I would ask the team to observe the next stop before choosing a change. Later we will check an action against two shift records.',
   },
   {
     id: 'tracker',
@@ -93,11 +93,11 @@ export const roomLessons = [
   {
     id: 'followup',
     title: 'Track what changes',
-    shows: 'The rule for the next reading. Not a new conclusion.',
-    match: /monitor|schedule|email|follow.?up/i,
-    example: 'Show me how to track this loss',
+    shows: 'Carton guide trial · fictional shift records',
+    match: /monitor|schedule|email|follow.?up|track this loss|action outcome|measured outcome/i,
+    example: 'Did the action work?',
     voice:
-      'I stay after the meeting. I can watch the same measure next week and compare it with today. A movement is not yet a cause. I will say so.',
+      'Did the action work? Let’s compare the carton packer shifts.',
   },
 ] as const;
 export type LessonId = (typeof roomLessons)[number]['id'];

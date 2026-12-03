@@ -1,3 +1,5 @@
+import { isOutcomeNote } from '../../lib/actionOutcome';
+import { measuredActionRows } from '../measuredOutcomes';
 import { runLossEngine } from '../../lib/lossEngine';
 import { immediateLossSays } from '../../lib/lossEngine/reportSays';
 import { matchesMethodTool } from './methodTools';
@@ -38,9 +40,14 @@ export async function loadMethodReport(projectId: string): Promise<LoadedReport 
   const project = await getProject(projectId);
   const method = project ? methodByKey(methodOfProject(project)) : undefined;
   if (!project || !method) return null;
-  const [items, studies, standards, lines, steps, register, causes] = await Promise.all([listTestItems(projectId), listStudies(projectId), listStandards(projectId), loadPaceLines(projectId), listPaceTodos(projectId), listAllSnags(), method.key === 'a3' ? loadCauses(projectId) : []]);
+  const [items, studies, standards, lines, steps, register, causes] = await Promise.all([
+    listTestItems(projectId, { includeOutcomeLinks: true }), listStudies(projectId),
+    listStandards(projectId), loadPaceLines(projectId), listPaceTodos(projectId),
+    listAllSnags(), method.key === 'a3' ? loadCauses(projectId) : [],
+  ]);
   const answers = worksheetAnswers(method.key, methodAnswerValues(methodAnswerItems(items, projectId, method.key)), steps);
-  const owed = methodProjectRows(items, steps);
+  const visibleItems = items.filter(i => !isOutcomeNote(i.testId));
+  const owed = methodProjectRows(visibleItems, steps);
   const ctx = await loadMethodStudyContext(studies, standards);
   const today = todayISO();
   const lineNames = lines.map(l => l.name?.trim()).filter((n): n is string => !!n);
@@ -61,7 +68,11 @@ export async function loadMethodReport(projectId: string): Promise<LoadedReport 
       }),
     });
   }
-  return { answers, items, projectName: project.name, method, report, paper: { studies, standards, ctx }, today };
+  const measured = measuredActionRows(projectId, steps, items, studies, lines, ctx.workspaces ?? []);
+  if (measured.length) {
+    report.sections.push({ id: 'measured-action-outcomes', title: 'Measured action outcomes', items: measured });
+  }
+  return { answers, items: visibleItems, projectName: project.name, method, report, paper: { studies, standards, ctx }, today };
 }
 
 /** The report, current: re-read whenever the project's data moves. */

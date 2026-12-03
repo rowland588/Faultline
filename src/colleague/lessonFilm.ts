@@ -3,7 +3,11 @@
 import { uid } from '../lib/ids';
 import { getStudy } from '../db';
 import { outputsOfConversation } from '../capabilities/data';
-import { chartNow, seriesOf, type ConvReport } from '../lib/data/outputs';
+import { findingOf, seriesOf, type Chart, type ChartSpec, type ConvReport, type DataResult, type Series } from '../lib/data/outputs';
+import { factsOfConversation, turnsOfConversation, type ColleagueTurn } from './conversation';
+import { replyChartItems } from './autoChart';
+import { requestByReply } from './visualWork';
+import { filmDocument } from './lessonFilmPlayer';
 import { runLossEngine } from '../lib/lossEngine/runLossEngine';
 import type { LossEngineReport } from '../lib/lossEngine/types';
 import { methodRecords } from '../catalogue/methodIndex';
@@ -14,20 +18,22 @@ import { saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
 
-export interface FilmAsk { subject: string; ofThis: boolean }
+export interface FilmAsk { subject: string; ofThis: boolean; oneChart?: boolean; turnId?: string; chartId?: string }
 
 /** A request to make a film. A film jam on a machine is not one. */
 export function filmRequest(words: string): FilmAsk | undefined {
   const input = command(words);
   if (/\b(?:film|video)\s+(?:jam|break|breaks|splice|tear|wrap|too thin)/i.test(input)) return;
   const made = /^(?:make|create|build|produce|give)\s+(?:(?:me|us)\s+)?(?:a\s+|an\s+|the\s+)?(?:short\s+)?(?:educational\s+|training\s+)?(?:film|video|movie|animation)(?:\s+(?:on|about|of|explaining|for))?\s*(.*)$/i.exec(input);
-  if (!made) {
-    if (/^animate(?:\s+(?:this|that|it|the chart))?$/i.test(input)) return { subject: '', ofThis: true };
-    return;
-  }
-  const subject = made[1].replace(/^(?:me|us)\s+/i, '').trim();
-  const ofThis = /^(?:this|these|it|the (?:chart|results?|findings?)|these results)$/i.test(subject);
-  return { subject: ofThis ? '' : subject, ofThis };
+  const animated = /^animate(?:\s+(.+))?$/i.exec(input);
+  if (!made && !animated) return;
+  const subject = (made ? made[1] : animated?.[1] ?? 'this').replace(/^(?:me|us)\s+/i, '').trim();
+  if (/^(?:this|that|these|those|it|them|all of these|(?:the |these |those |both |all (?:the )?)?(?:graphs|charts|results|findings))$/i.test(subject)) return { subject: '', ofThis: true };
+  if (/^(?:(?:this|that|the)\s+)?(?:chart|graph|result|finding)$/i.test(subject)) return { subject: '', ofThis: true, oneChart: true };
+  const named = /^(?:the\s+)?(?:chart|graph)\s+(.+)$|^(?:the\s+)?(.+?)\s+(?:chart|graph)$/i.exec(subject);
+  if (named) return { subject: (named[1] ?? named[2]).trim(), ofThis: true, oneChart: true };
+  if (animated) return;
+  return { subject, ofThis: false };
 }
 
 /** A labelled example. Not a line, and not an OEE typed by hand. */
@@ -50,7 +56,11 @@ export function exampleShift(): LossEngineReport {
 const num = (n: number) => n.toLocaleString('en-GB');
 const pct = (oee: number) => `${Math.round(oee * 1000) / 10}%`;
 
-interface Scene { kicker: string; title: string; figure: string; body: string; say: string }
+export interface FilmScene {
+  kicker: string; title: string; figure: string; body: string; say: string;
+  chart?: { spec: ChartSpec; series: Series; mainLabel: string; compareLabel?: string; source?: string };
+}
+type Scene = FilmScene;
 
 function teachingScenes(report: LossEngineReport): Scene[] {
   const available = report.availableMinutes ?? report.sigmaMinutes;
@@ -88,23 +98,73 @@ function teachingScenes(report: LossEngineReport): Scene[] {
   ];
 }
 
-function findingScenes(title: string, finding: string): Scene[] {
-  return [
-    {
-      kicker: 'From this conversation',
-      title,
-      figure: 'The chart’s finding',
-      body: finding,
-      say: finding,
-    },
-    {
-      kicker: 'What it does not say',
-      title: 'A finding is not a cause',
-      figure: 'Still to investigate',
-      body: 'The film says only what the saved result already says.',
-      say: 'That is what the result shows. It does not by itself say why. I would ask for the records behind it, or for someone to stand at the machine.',
-    },
-  ];
+interface FilmCharts { charts: readonly Chart[]; results: readonly DataResult[]; turns?: readonly ColleagueTurn[] }
+type Selection = Pick<FilmAsk, 'turnId' | 'chartId' | 'oneChart'> & { subject?: string };
+
+export function chartFilmPlan(outs: FilmCharts, pick: Selection = {}): { title: string; scenes: FilmScene[] } | { why: string } {
+  const charts = new Map(outs.charts.map(chart => [chart.id, chart]));
+  const results = new Map(outs.results.map(result => [result.id, result]));
+  const turns = (outs.turns ?? []).filter(turn => !turn.struck);
+  const requests = requestByReply(turns);
+  const visible = (turn: ColleagueTurn) => replyChartItems(requests.get(turn.id) ?? '', turn.used ?? [], results, charts);
+  type View = { chart: Chart; version: number };
+  let views: View[] = [];
+  if (pick.chartId) {
+    const [id, revision] = pick.chartId.split('@');
+    const chart = charts.get(id);
+    const version = revision === undefined ? chart?.versions.length ?? 0 : Number(revision);
+    if (!chart || !Number.isInteger(version) || !chart.versions[version - 1]) return { why: 'That chart version is no longer available in this conversation.' };
+    views = [{ chart, version }];
+  } else {
+    const replies = turns.filter(t => t.kind === 'reply');
+    const reply = pick.turnId ? replies.find(t => t.id === pick.turnId) : [...replies].reverse().find(t =>
+      t.used?.some(step => step.status === 'done' && step.refs.some(ref => ref.kind === 'chart')) || visible(t).length > 0);
+    if (reply) {
+      const unavailable = reply.used?.some(step => step.status === 'done' && step.refs.some(ref => {
+        if (ref.kind !== 'chart') return false;
+        const [id, v] = ref.id.split('@');
+        const chart = charts.get(id);
+        return !chart?.versions[(v ? Number(v) : chart.versions.length) - 1];
+      }));
+      if (unavailable) return { why: 'A chart version shown in that reply is no longer available. Select a remaining chart to film it.' };
+      views = visible(reply);
+    }
+    if (pick.turnId && !views.length) return { why: 'That reply contains no available charts.' };
+    const name = pick.subject?.trim().toLowerCase();
+    if (name) {
+      const matches = (v: View) => v.chart.id.toLowerCase() === name || v.chart.versions[v.version - 1]?.title.toLowerCase() === name;
+      const selected = views.filter(matches);
+      views = selected.length || pick.turnId ? selected : outs.charts.map(chart => ({ chart, version: chart.versions.length })).filter(matches);
+      if (!views.length) return { why: 'I could not find a chart with that title in this conversation.' };
+    } else if (!views.length) {
+      if (outs.charts.length === 1) views = [{ chart: outs.charts[0], version: outs.charts[0].versions.length }];
+      else if (outs.charts.length > 1) return { why: 'There are several charts in this conversation. Open a chart or name its title so I can film the right one.' };
+    }
+  }
+  if (!views.length) return { why: 'There is no chart here to film. Ask for the figures first or name a lesson.' };
+  if (pick.oneChart && views.length > 1) return { why: 'Which chart should I film? ' + views.map(v => v.chart.versions[v.version - 1].title).join(' · ') + '. Open the chart or ask to animate these charts together.' };
+  const scenes: FilmScene[] = [];
+  for (const { chart, version } of views) {
+    const spec = chart.versions[version - 1];
+    if (!spec) return { why: 'The requested chart version is unavailable.' };
+    const series = seriesOf(spec, results);
+    if ('why' in series) return { why: spec.title + ' — ' + series.why };
+    const main = results.get(spec.resultId);
+    const compared = spec.compareResultId ? results.get(spec.compareResultId) : undefined;
+    if (spec.type === 'pareto' && series.values.some(v => v !== null && v < 0)) {
+      const signed = findingOf({ ...spec, type: 'bar' }, series);
+      const partial = main && main.result.groupsTotal > main.result.groups.length;
+      series.finding = signed && (partial ? `Among the ${main.result.groups.length} of ${main.result.groupsTotal} saved groups shown: ` : '') + signed.text;
+      series.mark = signed?.mark;
+    }
+    const mainLabel = main?.title ?? series.measure;
+    const compareLabel = spec.compareLabel ?? compared?.title;
+    const source = [...new Set([main, compared].flatMap(result => result ? [[result.source.name,result.source.sheet].filter(Boolean).join(' › ')] : []))].join(' · ');
+    const finding = series.finding ?? (series.values.some(v => v !== null) ? 'The recorded values are shown in the chart.' : 'No values were recorded for these categories.');
+    scenes.push({ kicker: `Chart ${scenes.length + 1} of ${views.length} · Version ${version}`, title: spec.title, figure: '', body: '', say: finding,
+      chart: { spec, series, mainLabel, compareLabel, source } });
+  }
+  return { title: views.length === 1 ? ('Film · ' + scenes[0].title).slice(0, 80) : 'Film · ' + views.length + ' charts', scenes };
 }
 
 function speakable(text: string): string {
@@ -179,32 +239,7 @@ export function filmPlan(ask: FilmAsk): { title: string; scenes: Scene[] } | und
   return { title: `Film · ${scenes[0]?.title ?? ask.subject}`.slice(0, 80), scenes };
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c] as string);
-
-export function filmHtml(title: string, scenes: Scene[]): string {
-  const data = JSON.stringify(scenes).replace(/</g, '\\u003c');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${esc(title)}</title><style>
-  :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#07141c;color:#f4fcfa;font:20px/1.4 Inter,system-ui,sans-serif}
-  main{max-width:880px;margin:auto;padding:clamp(20px,5vw,48px)}
-  .k{letter-spacing:.14em;text-transform:uppercase;color:#7ce2d1;font-size:.75rem;font-weight:700}
-  h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;letter-spacing:-.03em;margin:.3em 0}
-  .fig{font-size:clamp(1.6rem,5vw,2.8rem);font-weight:700;letter-spacing:-.03em;margin:.1em 0}
-  .body{color:#c9e4e2;max-width:40rem}
-  .cap{min-height:4.5em;border-top:1px solid #24555c;margin-top:1.5em;padding-top:1em;font-size:1.15rem}
-  .row{display:flex;gap:12px;align-items:center;margin-top:1.2em}
-  button{font:inherit;background:#7ce2d1;color:#062028;border:0;border-radius:999px;padding:.55em 1.2em;font-weight:700}
-  .dots{display:flex;gap:6px;flex:1} .dots i{height:4px;flex:1;background:#1d3c44;border-radius:4px} .dots i.on{background:#7ce2d1}
-  </style></head><body><main>
-  <p class="k" id="k"></p><h1 id="h"></h1><p class="fig" id="f"></p><p class="body" id="b"></p>
-  <p class="cap" id="c" aria-live="polite"></p>
-  <div class="row"><button type="button" id="play">Play</button><div class="dots" id="dots"></div></div>
-  </main><script>const scenes=${data};let i=0,t=0;const q=s=>document.getElementById(s);
-  const dots=q('dots');scenes.forEach((_,n)=>{const d=document.createElement('i');d.addEventListener('click',()=>show(n));dots.append(d)});
-  function show(n){i=n;const s=scenes[n];q('k').textContent=s.kicker;q('h').textContent=s.title;q('f').textContent=s.figure;q('b').textContent=s.body;q('c').textContent=s.say;[...dots.children].forEach((d,k)=>d.classList.toggle('on',k<=n));if(window.speechSynthesis){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.say);u.lang='en-GB';window.speechSynthesis.speak(u)}}
-  function stop(){clearTimeout(t);q('play').textContent='Play'}
-  q('play').onclick=()=>{if(q('play').textContent==='Pause'){stop();window.speechSynthesis&&window.speechSynthesis.cancel();return}q('play').textContent='Pause';const step=()=>{show(i);i++;if(i>=scenes.length){stop();i=0;return}t=setTimeout(step,6500)};step()};
-  show(0);</script></body></html>`;
-}
+export const filmHtml = filmDocument;
 
 export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Promise<{ words: string; artifact?: HtmlArtifact; kept?: KeptMedia; film?: import('./filmLibrary').LibraryFilm }> {
   const study = await getStudy(conversationId);
@@ -213,16 +248,10 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
   let calculated = false;
   if (ask.ofThis) {
     const outs = study ? outputsOfConversation(study) : { results: [], charts: [] };
-    const results = new Map(outs.results.map(r => [r.id, r]));
-    let found: { title: string; finding: string } | undefined;
-    for (const chart of [...outs.charts].reverse()) {
-      const spec = chartNow(chart);
-      const series = seriesOf(spec, results);
-      if (!('why' in series) && series.finding) { found = { title: spec.title, finding: series.finding }; break; }
-    }
-    if (!found) return { words: 'There is no chart in this conversation yet. Ask for the figures first, or name the lesson you want filmed.' };
-    title = `Film · ${found.title}`.slice(0, 80);
-    scenes = findingScenes(found.title, found.finding);
+    const plan = chartFilmPlan({ charts: outs.charts, results: outs.results, turns: study ? turnsOfConversation(factsOfConversation(study)) : [] }, ask);
+    if ('why' in plan) return { words: plan.why };
+    title = plan.title;
+    scenes = plan.scenes;
     calculated = true;
   } else {
     const kept = ask.subject ? findKept(await mediaLibrary(), ask.subject) : undefined;
@@ -244,13 +273,13 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
     at,
     updated: at,
     sections: [],
-    sourceNote: calculated ? 'A film made from calculated figures. A teaching example is not a finding about a line.' : 'A lesson filmed from the method library. Not a finding about a line.',
+    sourceNote: ask.ofThis ? 'Charts from the selected conversation records.' : calculated ? 'A film made from calculated figures. A teaching example is not a finding about a line.' : 'A lesson filmed from the method library. Not a finding about a line.',
   };
-  const artifact = await saveHtmlArtifact(conversationId, savedReport, filmHtml(title, scenes));
+  const artifact = await saveHtmlArtifact(conversationId, savedReport, filmHtml(title, scenes), undefined, undefined, 'lesson-film');
   const opening = scenes[0]?.say ?? '';
   return {
     artifact,
-    words: calculated
+    words: ask.ofThis ? `I made “${artifact.title}” with the saved chart values. Press Play or step through the scenes.` : calculated
       ? `I made “${artifact.title}”. ${opening} Press Play. The caption is the line I say, and the figures are the ones just calculated.`
       : `I made “${artifact.title}”. ${opening} Press Play. The caption is the lesson, not a figure from your line.`,
   };

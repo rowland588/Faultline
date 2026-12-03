@@ -306,6 +306,12 @@ function blocksOf(r: SixMReport, d: Density, kind: string, talkBlocks: Block[]):
   out.push(leanTiles(sixmTiles(figures)));
   if (r.week) out.push(text({ text: r.week.text, size: 9.5, style: 'bold', colour: r.week.tone === 'r' ? DANGER : r.week.tone === 'a' ? AMBER : INK2, after: gap(d, 'm') }));
 
+  if (r.recoveryStory?.measuredOutcomes?.length) {
+    out.push(heading('Measured action outcomes'));
+    for (const item of r.recoveryStory.measuredOutcomes) {
+      for (const [name, value] of item.rows) out.push(label(name), text({ text: value, after: gap(d, 's') }));
+    }
+  }
   for (const phase of r.recoveryStory?.phases ?? []) {
     out.push(heading(phase.name, phase.records ? recoveryRecordCount(phase.records) : undefined));
     for (const entry of phase.entries) {

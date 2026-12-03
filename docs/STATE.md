@@ -1,4 +1,10 @@
-# Luna — current state, 2 December 2026
+# Luna — current state, 3 December 2026
+
+## Field reliability and measured outcomes · 3 December 2026
+
+Project actions can use two attributed Loss Engine shifts for a measured comparison. Customer reports, Luna’s project overview and Luna’s action-outcome tools read the same evidence. The integrated room demo shows the comparison with fictional packing-line data. The phone acceptance journey checks the exported customer papers and a non-comparable product mix.
+
+The full line package reconciles selected papers and current Line Talk revisions on export. Teaching films retain the selected chart series, labels and exact values. The Artifacts viewer rebuilds playable lessons from validated film data. Tracked URL sources use conditional requests where a version validator is available. See **PAGES.md** for the screen contracts and **VOICE.md** for cloud speech validation, interruption and device fallback.
 
 ## Media is an ability · 3 December 2026
 

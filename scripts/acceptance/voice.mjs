@@ -236,6 +236,49 @@ await page.waitForFunction(() => window.__spoken.some(x => /Line 3 is quiet toda
 ok((await spoken()).some(x => /Line 3 is quiet today/.test(x)) && !(await spoken()).some(x => /wrapper has one problem open/.test(x)), 'B3c the next answer is said; the interrupted one never was');
 await waitState('listening', 8000);
 
+/* Exercise the cloud audio path with a real, silent MP3 and the phone recogniser fixture.
+   One interruption comes before bytes arrive. The other comes after the audio node starts. */
+let holdAudio;
+let requestedAudio;
+await page.route('**/api/luna-speak', async route => {
+  if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true } });
+  requestedAudio?.();
+  if (holdAudio) await holdAudio;
+  await route.fulfill({ path: new URL('../fixtures/cloud-voice-silence.mp3', import.meta.url).pathname, contentType: 'audio/mpeg' }).catch(() => undefined);
+});
+await page.evaluate(async () => {
+  const cloud = await import('/src/colleague/lunaSpeak.ts');
+  await cloud.armLunaVoice();
+  cloud.warmLunaAudio();
+  const voice = await import('/src/colleague/voice.ts');
+  window.__cloudPulses = 0;
+  window.__unpulse = voice.onPulse(() => window.__cloudPulses++);
+});
+for (const stage of ['loading', 'playing']) {
+  let release;
+  const requested = new Promise(resolve => { requestedAudio = resolve; });
+  holdAudio = stage === 'loading' ? new Promise(resolve => { release = resolve; }) : undefined;
+  const phoneBefore = (await spoken()).length;
+  plan = [() => ({ ok: true, reply: 'Here are the measured stops.' })];
+  await say('Explain the measured stops on this line');
+  try {
+    await Promise.race([requested, page.waitForTimeout(15000).then(() => { throw new Error('No cloud audio request during ' + stage); })]);
+    if (stage === 'playing') await page.waitForFunction(() => window.__cloudPulses > 0);
+    await say('Luna stop', false);
+    await say('Luna stop');
+    ok(await waitState('listening') === 'listening', 'Spoken stop returns the microphone while cloud audio is ' + stage);
+  } finally { release?.(); }
+  const pulses = await page.evaluate(() => window.__cloudPulses);
+  await page.waitForTimeout(450);
+  ok(await page.evaluate(() => window.__cloudPulses) === pulses && (await spoken()).length === phoneBefore,
+    'No late cloud audio or fallback after stopping during ' + stage);
+}
+await page.evaluate(async () => {
+  window.__unpulse();
+  (await import('/src/colleague/voice.ts')).setLunaSpeaker(null);
+});
+await page.unroute('**/api/luna-speak');
+
 /* A spoken stop on the default loudspeaker, including interim recognition and the next turn. */
 await page.evaluate(() => { window.__speakMs = 5000; });
 plan = [() => ({ ok: true, reply: 'Let me explain the first calculation. There are several more figures to cover.' })];

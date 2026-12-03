@@ -154,8 +154,25 @@ export interface LinkDeps {
 }
 export interface LinkHop { url: string; status: number; type: string; location: string; cookies: string[] }
 export type LinkRefusal = 'address' | 'page' | 'sign-in' | 'gone' | 'service' | 'kind' | 'size' | 'redirects' | 'network';
+export interface LinkValidator { resource: string; etag?: string; modified?: string }
+
+/** Accept a single server-issued entity tag or a canonical HTTP date. Never forward arbitrary request headers. */
+export function linkValidator(value: unknown): LinkValidator | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { resource, etag, modified } = value as Partial<LinkValidator>;
+  if (typeof resource !== 'string' || !/^[a-f0-9]{64}$/.test(resource)) return;
+  if (typeof etag === 'string' && etag.length <= 512 && /^(?:W\/)?"[!#-~]*"$/.test(etag)) return { resource, etag };
+  if (typeof modified === 'string' && modified.length === 29 && new Date(modified).toUTCString() === modified) return { resource, modified };
+}
+
+async function resourceKey(address: string): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+type CheckedLink = Fetched | { ok: true; unchanged: true };
 export type Fetched =
-  | { ok: true; name: string; kind: FileKind; type: string; service: LinkService; host: string; etag?: string; modified?: string; size?: number; body: ReadableStream<Uint8Array> }
+  | { ok: true; name: string; kind: FileKind; type: string; service: LinkService; host: string; validator?: LinkValidator; etag?: string; modified?: string; size?: number; body: ReadableStream<Uint8Array> }
   | { ok: false; code: LinkRefusal; why: string };
 
 const SIGN_IN = /(^|\.)(login\.microsoftonline\.com|login\.live\.com|login\.microsoft\.com|login\.windows\.net|accounts\.google\.com)$/i;
@@ -194,7 +211,10 @@ function cookieJar() {
 }
 
 /** Fetch the file a link points at. Never throws: an answer or the reason in words. */
-export async function fetchByLink(start: string, deps: LinkDeps): Promise<Fetched> {
+export function fetchByLink(start: string, deps: LinkDeps): Promise<Fetched>;
+export function fetchByLink(start: string, deps: LinkDeps, prior: LinkValidator | undefined): Promise<CheckedLink>;
+export async function fetchByLink(start: string, deps: LinkDeps, prior?: LinkValidator): Promise<CheckedLink> {
+  const validator = linkValidator(prior);
   const first = linkKind(start);
   if (!first) return { ok: false, code: 'address', why: 'That is not a web link — paste the whole link, starting https://' };
   const service = first.service;
@@ -215,8 +235,13 @@ export async function fetchByLink(start: string, deps: LinkDeps): Promise<Fetche
     if (SIGN_IN.test(hostOf(at))) return { ok: false, code: 'sign-in', why: `The link asks for a sign-in, so it is not open to anyone who has it. ${shareAdvice(service)}` };
     let res: Response;
     const cookie = jar.for(at);
+    const conditional: Record<string, string> = {};
+    if (validator && await resourceKey(at) === validator.resource) {
+      if (validator.etag) conditional['If-None-Match'] = validator.etag;
+      else if (validator.modified) conditional['If-Modified-Since'] = validator.modified;
+    }
     try {
-      res = await deps.fetch(at, { headers: { Accept: '*/*', 'User-Agent': 'Mozilla/5.0 (compatible; Faultline/1.0; file by link)', ...(cookie ? { Cookie: cookie } : {}) }, redirect: 'manual', ...(deps.signal ? { signal: deps.signal } : {}) });
+      res = await deps.fetch(at, { headers: { ...conditional, Accept: '*/*', 'User-Agent': 'Mozilla/5.0 (compatible; Faultline/1.0; file by link)', ...(cookie ? { Cookie: cookie } : {}) }, redirect: 'manual', ...(deps.signal ? { signal: deps.signal } : {}) });
     } catch (e) {
       const slow = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
       return { ok: false, code: 'network', why: slow ? 'The service did not answer in time — try again in a minute.' : `${first.host} could not be reached — check the link and try again.` };
@@ -224,6 +249,7 @@ export async function fetchByLink(start: string, deps: LinkDeps): Promise<Fetche
     const setNames = jar.take(res, at);
     deps.onHop?.({ url: at, status: res.status, type: res.headers.get('content-type') ?? '', location: res.headers.get('location') ?? '', cookies: setNames });
 
+    if (res.status === 304 && Object.keys(conditional).length) return { ok: true, unchanged: true };
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       await res.body?.cancel().catch(() => undefined);
       let next: string;
@@ -282,7 +308,8 @@ export async function fetchByLink(start: string, deps: LinkDeps): Promise<Fetche
       cancel() { return reader.cancel().catch(() => undefined); },
     });
     const etag = res.headers.get('etag') ?? undefined, modified = res.headers.get('last-modified') ?? undefined;
-    return { ok: true, name: nameOfFile(res.headers.get('content-disposition'), at, kind), kind, type, service, host: hostOf(at), ...(etag ? { etag } : {}), ...(modified ? { modified } : {}), ...(declared ? { size: declared } : {}), body };
+    const nextValidator = (etag || modified) ? linkValidator({ resource: await resourceKey(at), etag, modified }) : undefined;
+    return { ok: true, name: nameOfFile(res.headers.get('content-disposition'), at, kind), kind, type, service, host: hostOf(at), ...(nextValidator ? { validator: nextValidator } : {}), ...(etag ? { etag } : {}), ...(modified ? { modified } : {}), ...(declared ? { size: declared } : {}), body };
   }
   return { ok: false, code: 'redirects', why: 'The link redirected too many times to be followed.' };
 }
@@ -290,7 +317,9 @@ export async function fetchByLink(start: string, deps: LinkDeps): Promise<Fetche
 
 /** Open Microsoft's read-only shared-file content endpoint. Only the Graph request receives the delegated token.
  * Graph normally redirects to a short-lived download. Subsequent requests use the ordinary bounded file reader. */
-export async function fetchMicrosoftLink(link: string, access: string, deps: LinkDeps): Promise<Fetched> {
+export function fetchMicrosoftLink(link: string, access: string, deps: LinkDeps): Promise<Fetched>;
+export function fetchMicrosoftLink(link: string, access: string, deps: LinkDeps, prior: LinkValidator | undefined): Promise<CheckedLink>;
+export async function fetchMicrosoftLink(link: string, access: string, deps: LinkDeps, prior?: LinkValidator): Promise<CheckedLink> {
   const info = linkKind(link);
   if (!info || !['onedrive', 'sharepoint'].includes(info.service)) return { ok: false, code: 'address', why: 'Paste a OneDrive or SharePoint file sharing link.' };
   const source = new URL(link);
@@ -315,7 +344,7 @@ export async function fetchMicrosoftLink(link: string, access: string, deps: Lin
       }
       return res;
     },
-  });
+  }, prior);
   if (failure) return failure;
-  return download.ok ? { ...download, service: info.service, host: info.host } : download;
+  return download.ok && !('unchanged' in download) ? { ...download, service: info.service, host: info.host } : download;
 }

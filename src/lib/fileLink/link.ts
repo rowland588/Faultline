@@ -1,18 +1,17 @@
 /* A FILE BY ITS LINK — the app's side (21 November 2026, docs/CONNECTED-LUNA.md, X1b). The link is sent to Luna's cloud (the `link`
  * function — a browser may not read another site's download), the file comes back as bytes and is handed to the reader exactly as an
  * upload is, with WHERE IT CAME FROM kept beside it: the link, the service, and the file's own fingerprint (SHA-256 of its bytes), so
- * "Check for a newer version" is the same link fetched again and the two fingerprints compared — no service's own version number is
- * trusted, because a shared link's download does not reliably give one. Nothing of the file goes to the AI service. */
+ * "Check for a newer version" can revalidate the same resource with its HTTP validator or compare the fingerprints of two downloads. Nothing of the file goes to the AI service. */
 import { supabase } from '../../cloud/client';
 import { cloudConfig } from '../../cloud/config';
-import { linkKind, type LinkService } from './linkCore';
+import { linkKind, linkValidator, type LinkValidator, type LinkService } from './linkCore';
 import { accessToken } from '../microsoft/auth';
 import { PRODUCT } from '../product';
 
 export { linkKind, shareAdvice, type LinkService } from './linkCore';
 
 /** Where a file read by its link came from. `hash` is the fingerprint of the bytes read; `path` what a list says of it. */
-export interface LinkOrigin { kind: 'link'; privateMicrosoft?: boolean; url: string; service: LinkService; said: string; host: string; path: string; hash: string; eTag?: string; modifiedAt: number; checkedAt: number }
+export interface LinkOrigin { kind: 'link'; privateMicrosoft?: boolean; url: string; service: LinkService; said: string; host: string; path: string; hash: string; eTag?: string; validator?: LinkValidator; modifiedAt: number; checkedAt: number }
 
 export class LinkError extends Error { code: string; constructor(why: string, code = 'link') { super(why); this.code = code; } }
 
@@ -27,7 +26,17 @@ export async function fingerprint(b: Blob): Promise<string> { return hex(await c
 const TYPE: Record<string, string> = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', csv: 'text/csv', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel' };
 
 /** Fetch the file a link points at, through Luna's cloud, as a File the reader takes — with where it came from. */
-export async function fetchLink(url: string, requireMicrosoft = false): Promise<{ file: File; origin: LinkOrigin }> {
+type Download = { file: File; origin: LinkOrigin };
+export type LinkCheck = { newer: true; file: File; origin: LinkOrigin } | { newer: false; file?: File; origin: LinkOrigin };
+
+export function fetchLink(url: string, requireMicrosoft = false): Promise<Download> {
+  return readLink(url, requireMicrosoft);
+}
+
+function readLink(url: string, requireMicrosoft: boolean): Promise<Download>;
+function readLink(url: string, requireMicrosoft: boolean, prior: LinkOrigin): Promise<Download | { origin: LinkOrigin }>;
+async function readLink(url: string, requireMicrosoft: boolean, prior?: LinkOrigin): Promise<Download | { origin: LinkOrigin }> {
+  const validator = linkValidator(prior?.validator);
   const link = url.trim();
   const kind = linkKind(link);
   if (!kind) throw new LinkError('That is not a web link — paste the whole link, starting https://', 'address');
@@ -39,7 +48,7 @@ export async function fetchLink(url: string, requireMicrosoft = false): Promise<
   const request = async (microsoftAccess?: string) => {
     let res: Response;
     try {
-      res = await fetch(`${config.url}/functions/v1/link`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, apikey: config.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ url: link, ...(microsoftAccess ? { microsoftAccess } : {}) }) });
+      res = await fetch(`${config.url}/functions/v1/link`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, apikey: config.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ url: link, ...(validator && !!microsoftAccess === !!prior?.privateMicrosoft ? { validator } : {}), ...(microsoftAccess ? { microsoftAccess } : {}) }) });
     } catch { throw new LinkError('No signal — the file link needs a connection.', 'network'); }
     if (!res.ok) {
       const j = await res.json().catch(() => null);
@@ -66,6 +75,10 @@ export async function fetchLink(url: string, requireMicrosoft = false): Promise<
       res = await privateRead();
     }
   }
+  if (res.status === 204) {
+    if (prior && validator && privateMicrosoft === !!prior.privateMicrosoft && res.headers.get('x-link-unchanged') === '1') return { origin: { ...prior, checkedAt: Date.now() } };
+    throw new LinkError('The file service returned no file. Try again.', 'service');
+  }
   let blob: Blob;
   try { blob = await res.blob(); } catch { throw new LinkError('The file stopped part way — it may be more than 60 MB. Attach it from this device instead.', 'size'); }
   const name = (() => { try { return decodeURIComponent(res.headers.get('x-link-name') ?? ''); } catch { return ''; } })() || 'File from a link.xlsx';
@@ -74,14 +87,16 @@ export async function fetchLink(url: string, requireMicrosoft = false): Promise<
   const now = Date.now();
   const file = new File([blob], name, { type: TYPE[ext] ?? blob.type, lastModified: Number.isFinite(modified) ? modified : now });
   const etag = (() => { try { return decodeURIComponent(res.headers.get('x-link-etag') ?? ''); } catch { return ''; } })();
-  return { file, origin: { kind: 'link', ...(privateMicrosoft ? { privateMicrosoft: true } : {}), url: link, service: kind.service, said: kind.said, host: kind.host, path: `${kind.said.replace(/^A /, '')} · ${kind.host}`, hash: await fingerprint(blob), ...(etag ? { eTag: etag } : {}), modifiedAt: Number.isFinite(modified) ? modified : now, checkedAt: now } };
+  const nextValidator = linkValidator({ resource: res.headers.get('x-link-resource'), etag, modified: res.headers.get('x-link-modified') });
+  return { file, origin: { ...(nextValidator ? { validator: nextValidator } : {}), kind: 'link', ...(privateMicrosoft ? { privateMicrosoft: true } : {}), url: link, service: kind.service, said: kind.said, host: kind.host, path: `${kind.said.replace(/^A /, '')} · ${kind.host}`, hash: await fingerprint(blob), ...(etag ? { eTag: etag } : {}), modifiedAt: Number.isFinite(modified) ? modified : now, checkedAt: now } };
 }
 
-/** Has the file behind a link changed since it was read? The link fetched again; its fingerprint against the one kept. A changed
+/** Has the file behind a link changed since it was read? The server can confirm an unchanged resource without a download, or the bytes are fingerprinted. A changed
  *  file comes back ready to read, so it is not fetched twice. */
-export async function linkNewerThan(o: LinkOrigin): Promise<{ newer: boolean; file: File; origin: LinkOrigin }> {
-  const got = await fetchLink(o.url, o.privateMicrosoft);
-  return { newer: got.origin.hash !== o.hash, ...got };
+export async function linkNewerThan(o: LinkOrigin): Promise<LinkCheck> {
+  const got = await readLink(o.url, !!o.privateMicrosoft, o);
+  if (!('file' in got) || got.origin.hash === o.hash) return { newer: false, ...got };
+  return { newer: true, ...got };
 }
 
 /** A LINK TO A FILE, AND NOTHING ELSE: the words are one web link from a service files are shared by — or a web address that ends in a

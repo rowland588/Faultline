@@ -8,6 +8,7 @@ import { dayWords, gatesOf } from '../method/shapes/dmaicModel';
 interface Entry { label: string; value: string }
 export interface RecoveryStory {
   statement: string;
+  measuredOutcomes?: { rows: [string, string][] }[];
   phases: { name: string; entries: Entry[]; records: number }[];
 }
 

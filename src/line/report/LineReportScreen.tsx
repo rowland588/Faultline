@@ -15,9 +15,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Workspace } from '../../types';
 import type { Snag } from '../../snag/types';
-import { getWorkspace, listAllSnags, listWorkspaces, onDataChange } from '../../db';
+import { getWorkspace, listAllSnags, listAllStandards, listStudiesForLine, listWorkspaces, onDataChange } from '../../db';
 import { useLineRecords } from '../../lib/useLineRecords';
-import { bundleSays, defaultPicks, lineBundle, picksForTools, pictureNames, problemsLine, summaryMeans, summaryPage, whereFor, type LineBundle, type WhereRow } from './lineBundle';
+import { bundleSays, lineBundle, pictureNames, problemsLine, summaryMeans, summaryPage, whereFor, type LineBundle, type WhereRow } from './lineBundle';
 import { toolByKey } from '../../catalogue/registry';
 import { lineClosing, lineTiles } from '../../lib/lineLean';
 import { useLineObs, usePartReadings } from './usePartReadings';
@@ -26,7 +26,7 @@ import { todayISO } from '../../lib/weeks';
 import { useSaveOnArrival } from '../../lib/useSaveOnArrival';
 import { PageHeader, ViewTabs } from '../../ui/parts';
 import { Fold } from '../../ui/Fold';
-import { ALL_IN, packageSections, type PackageFlags, type PackageRecords } from './linePackage';
+import { ALL_IN, currentLinePackage, IncompleteLinePackage, packageSections, selectedReportRecords, toggleReportRecord, type LineReportChoices, type PackageFlags, type PackageRecords } from './linePackage';
 import { attemptsOf } from '../../lib/programJourney';
 import { LeanActions, LeanBand, LeanClosing, LeanPanel, LeanTiles } from '../../ui/Lean';
 import type { LeanInsight, LeanTone } from '../../lib/lean';
@@ -100,6 +100,7 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
   const [snags, setSnags] = useState<Snag[]>([]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const today = todayISO();
   /* TWO WORLDS (3 November — Rowland: "the line as a short report … or the line full report … prints off the tools, individual reports"):
      the SUMMARY as it was, and the FULL PACKAGE — each tool's own paper joined behind a cover and contents. */
@@ -122,23 +123,14 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
     [line, all, rec.machines, rec.programs, rec.jobLines, snags, rec.standards, rec.studies, rec.actions, jobName, ctx, today]);
 
   /* WHAT GOES IN — every record by default (16 November); a tick takes one off or puts it back */
-  const [picks, setPicks] = useState<Set<string> | null>(null);
-  const keys = useMemo(() => (bundle ? bundle.parts.flatMap(p => p.items.map(i => i.key)).join('|') : ''), [bundle]);
-  /* ?tools=capability,reliability — the line's Tools page asked for these tools: every record of theirs is in, the rest left out */
+  const [choices, setChoices] = useState<LineReportChoices>(() => new Map());
   const asked = useMemo(() => {
-    const m = /[?&]tools=([^&]*)/.exec(window.location.hash);
-    return m ? decodeURIComponent(m[1]).split(',').map(k => toolByKey(k)?.label).filter((l): l is string => !!l) : [];
+    const raw = new URLSearchParams(window.location.hash.split('?')[1]).get('tools');
+    return raw === null ? undefined : raw.split(',').map(k => toolByKey(k)?.label).filter((l): l is string => !!l);
   }, []);
-  useEffect(() => {
-    if (bundle && picks === null && !rec.loading) setPicks(asked.length ? picksForTools(bundle, asked) : full ? new Set(bundle.parts.flatMap(p => p.items.map(i => i.key))) : new Set(bundle.parts.flatMap(p => [...defaultPicks(p.items)])));
-  }, [bundle, keys, picks, asked, full, rec.loading]);
-  const on = picks ?? new Set<string>();
-  const switchTo = (m: 'summary' | 'full') => {
-    if (m === mode || !bundle) return;
-    setMode(m);
-    setPicks(m === 'full' ? new Set(bundle.parts.flatMap(p => p.items.map(i => i.key))) : new Set(bundle.parts.flatMap(p => [...defaultPicks(p.items)])));
-  };
-  const toggle = (k: string) => setPicks(s => { const n = new Set(s ?? on); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const on = useMemo(() => bundle ? selectedReportRecords(bundle, choices, asked) : new Set<string>(), [bundle, choices, asked]);
+  const switchTo = (m: 'summary' | 'full') => setMode(m);
+  const choosePart = (part: string, include: boolean) => setChoices(prior => new Map(prior).set(part, {include}));
 
   /* each part as the one-page line report reads it, and its programs machine by machine (usePartReadings — the area report's too) */
   const parts = useMemo(() => bundle?.parts ?? [], [bundle]);
@@ -165,14 +157,20 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
   }, [rec.jobs, all]);
 
   const make = useCallback(async () => {
-    if (!bundle || !line || busy || picks === null || !ready) return;
-    setBusy(true); setSaid(null);
+    if (!bundle || !line || busy || rec.loading || !ready) return;
+    setBusy(true); setSaid(null); setError(null);
     try {
       if (full) {
         const [{ deliverBlob }, { makeLinePackage }, { pdfFileName }] = await Promise.all([import('../../lib/savePdf'), import('./linePackagePdf'), import('../../lib/fileName')]);
-        const sections = packageSections(bundle, picks, flags, pkgRec);
+        const [byLine, standards] = await Promise.all([
+          Promise.all(bundle.parts.map(part => listStudiesForLine(part.line.id))), listAllStandards(),
+        ]);
+        const studies = byLine.flat();
+        const latestContext = {...ctx, studies, standards};
+        const latest = currentLinePackage(bundle, {studies, standards, ctx: latestContext}, choices, asked);
+        const sections = packageSections(latest.bundle, latest.picks, flags, pkgRec);
         const names = new Map(all.map(w => [w.id, w.name]));
-        const made = await makeLinePackage(sections, { bundle, printed: printedOn(), today, picks, readings, programs, standards: rec.standards, snags, ctx,
+        const made = await makeLinePackage(sections, { ...latest, printed: printedOn(), today, readings, programs, standards, snags, ctx: latestContext,
           lineName: id => names.get(id) ?? 'A line', jobName: id => (id ? jobName(id) : undefined), testsOf: testsOfLine, projectOf, ...(dualWords ? { dual: dualWords } : {}) }, (n, of, title) => setProgress(`Making ${n + 1} of ${of}: ${title}…`));
         const how = await deliverBlob(made.blob, pdfFileName(line.name, 'full line report', today));
         setSaid(`${how === 'downloaded' ? 'Saved' : 'Ready'} — ${made.pages} pages, ${made.contents.length} papers. ${how === 'downloaded' ? 'Open or send it from the bar below.' : 'Open it from the bar below.'}`);
@@ -183,17 +181,17 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
       const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
       titlePdf(doc, `${line.name} — the line report, everything on the line`);
       const printed = printedOn();
-      const caps = bundle.parts.flatMap(p => p.items.flatMap(i => (picks.has(i.key) && i.key.startsWith('capacity:') && i.standard ? [i.standard] : [])));
+      const caps = bundle.parts.flatMap(p => p.items.flatMap(i => (on.has(i.key) && i.key.startsWith('capacity:') && i.standard ? [i.standard] : [])));
       const papers = await capacityPapersFor(caps, printed);
-      await drawLineBundle(doc, { bundle, picks, printed, readings, programs, standards: rec.standards, ctx, capacity: new Map(caps.map((s, i) => [s.id, papers[i]])), ...(dualWords ? { dual: dualWords } : {}) });
+      await drawLineBundle(doc, { bundle, picks: on, printed, readings, programs, standards: rec.standards, ctx, capacity: new Map(caps.map((s, i) => [s.id, papers[i]])), ...(dualWords ? { dual: dualWords } : {}) });
       const how = await deliverPdf(doc, pdfFileName(line.name, 'line-report', today));
       setSaid(how === 'downloaded' ? 'Saved — open or send it from the bar below.' : 'Ready — open it from the bar below.');
     } catch (e) {
-      console.error('line bundle failed', e);
-      setSaid('The report could not be made — try again.');
+      if (!(e instanceof IncompleteLinePackage)) console.error('line bundle failed', e);
+      setError(e instanceof IncompleteLinePackage ? e.message : 'The report could not be made. Please try again.');
     } finally { setBusy(false); setProgress(null); }
-  }, [bundle, line, busy, picks, readings, programs, rec.standards, ctx, dualWords, today, full, flags, all, snags, jobName, pkgRec, testsOfLine, projectOf,ready]);
-  useSaveOnArrival(!!bundle && picks !== null && !rec.loading && ready, make);
+  }, [bundle, line, busy, on, choices, asked, rec.loading, readings, programs, rec.standards, ctx, dualWords, today, full, flags, all, snags, jobName, pkgRec, testsOfLine, projectOf,ready]);
+  useSaveOnArrival(!!bundle && !rec.loading && ready, make);
 
   if (line === undefined || rec.loading) return <div className="wrap pl"><p className="sub">Opening…</p></div>;
   if (line === null || !bundle) return <div className="wrap pl"><p>This line is not here. <button type="button" className="cw-link" onClick={() => nav('/factory')}>The factory’s lines ›</button></p></div>;
@@ -204,12 +202,13 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
         eyebrow={<span className="pl-eyebrow">PRODUCTION LINE · {full ? 'THE FULL LINE REPORT' : 'THE LINE REPORT'}</span>}
         title={`${line.name} — ${full ? 'the full package' : 'everything on the line'}`}
         says={<span className="pl-says">{full ? 'Choose what to include, then download your line report.' : `${bundleSays(bundle,on)}. Choose the saved work to include.`}</span>}
-        primary={{ label: full ? 'Download the full package' : 'Download', disabled: busy || picks === null || !ready, run: () => void make() }}
+        primary={{ label: full ? 'Download the full package' : 'Download', disabled: busy || rec.loading || !ready, run: () => void make() }}
       />
       <ViewTabs label="Which line report" value={mode} onChange={k => switchTo(k as 'summary' | 'full')} views={[{ key: 'full', label: 'Everything' }, { key: 'summary', label: 'Shorter version' }]} />
       {progress && <p className="sub lr-said" role="status">{progress}</p>}
       {said && <p className="tc-ok lr-said" role="status">{said}</p>}
-      {full && picks !== null && (() => {
+      {error && <p className="lr-said" role="alert">{error}</p>}
+      {full && (() => {
         const sections = packageSections(bundle, on, flags, pkgRec);
         const hasProblems = bundle.parts.some(part => { const p=pkgRec?.problemsOn(part.line.id); return p ? p.open+p.closed>0 : part.problems.open>0; });
         const available:PackageFlags = {problems:hasProblems,problemCards:hasProblems,
@@ -254,8 +253,8 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
           <>
             <h3 className="lr-h">What goes in{part.items.length > 1 && (
               <span className="lr-all">
-                <button type="button" className="cw-link" onClick={() => setPicks(new Set([...on, ...part.items.map(i => i.key)]))}>Tick all</button>
-                <button type="button" className="cw-link" onClick={() => setPicks(new Set([...on].filter(k => !part.items.some(i => i.key === k))))}>Tick none</button>
+                <button type="button" className="cw-link" onClick={() => choosePart(part.line.id, true)}>Tick all</button>
+                <button type="button" className="cw-link" onClick={() => choosePart(part.line.id, false)}>Tick none</button>
               </span>
             )}</h3>
             {part.items.length === 0
@@ -265,7 +264,7 @@ export function LineReportScreen({ wsId }: { wsId: string }) {
                   {part.items.map(it => (
                     <li key={it.key}>
                       <label className="lr-tick">
-                        <input type="checkbox" checked={on.has(it.key)} aria-label={`${it.tool} — ${it.name}`} onChange={() => toggle(it.key)} />
+                        <input type="checkbox" checked={on.has(it.key)} aria-label={`${it.tool} — ${it.name}`} onChange={() => setChoices(prior => toggleReportRecord(bundle, prior, part, it.key, asked))} />
                         <span><b>{it.tool}</b> — {it.name}<span className={'sub' + (it.tone === 'r' ? ' is-r' : it.tone === 'a' ? ' is-a' : '')}>{it.says}</span></span>
                       </label>
                     </li>

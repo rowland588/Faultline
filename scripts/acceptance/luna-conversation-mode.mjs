@@ -2,7 +2,7 @@
  * open mode, voice ask, thinking state, reply in the glass area, write card on a confirm. */
 import { openApp } from '../lib/tocBrowser.mjs';
 
-const t = await openApp({ width: 390, height: 844, mobile: true, args: ['--disable-gpu', '--disable-webgl'] });
+const t = await openApp({ width: 390, height: 844, mobile: true, serviceWorkers: 'allow', args: ['--disable-gpu', '--disable-webgl'] });
 const { page, ok } = t;
 const sd = await t.seed();
 await page.addInitScript(() => {
@@ -183,6 +183,32 @@ await tracker.locator('#current').filter({hasText:'11 min latest'}).waitFor();
 await speakInDemo('Save the tracker', /saved the working demo tracker/);
 const savedTracker=await page.evaluate(async()=> (await (await import('/src/colleague/htmlArtifacts.ts')).standingArtifacts()).find(a=>a.title==='Weekly KPI tracker · demo'));
 ok(savedTracker?.html.includes('11 min latest'),'edited KPI readings travel with the saved HTML');
+await speakInDemo('Did the action work?', /baseline was 6 jam minutes/);
+const review = demo.getByRole('region', { name: 'Measured action outcome' });
+ok(await review.getByText(/demo-carton-2026-11-10.csv/).isVisible() &&
+  await review.getByText(/demo-carton-2026-11-14.csv/).count() === 0,
+  'phone shows the baseline and waits for the follow-up shift');
+await speakInDemo('Add the follow-up shift', /2.1 after it/);
+ok(await review.getByText(/demo-carton-2026-11-14.csv · 2.1 min/).isVisible(),
+  'phone adds the follow-up and recalculates the observed jam rate');
+await speakInDemo('Animate this', /film is in Artifacts/);
+const film = demo.frameLocator('iframe[title^="Demo film"]');
+await film.getByRole('button', { name: 'Play', exact: true }).waitFor();
+await film.getByText('Chart values (2 rows)').click();
+const filmRows = await film.getByRole('row').allInnerTexts();
+ok(filmRows.some(row => row.includes('Baseline') && row.includes('6 min/scheduled hour')) &&
+  filmRows.some(row => row.includes('Follow-up') && row.includes('2.1 min/scheduled hour')),
+  'opened film keeps both dated values and units from the screen');
+await film.getByRole('button', { name: 'Next', exact: true }).click();
+await film.getByRole('heading', { name: 'Set and lock the carton infeed guide' }).first().waitFor();
+await film.getByRole('button', { name: 'Next', exact: true }).click();
+ok(await film.locator('.scene:not([hidden])').getByText(/cannot establish cause or a sustained improvement/).first().isVisible(),
+  'film keeps the action, its evidence and the limit on what two shifts establish');
+const savedOutcome = await page.evaluate(async () =>
+  (await (await import('/src/colleague/htmlArtifacts.ts')).standingArtifacts()).find(a => a.title === 'Demo film · Carton guide jam minutes per scheduled hour'));
+ok(savedOutcome && !savedOutcome.client && !savedOutcome.folderId && !savedOutcome.conversationId &&
+  savedOutcome.html.includes('demo-carton-2026-11-10.csv') && savedOutcome.html.includes('demo-carton-2026-11-14.csv'),
+  'the measured demo film is independent of customer and personal conversations');
 await speakInDemo('Jams', /longest was 25 minutes/);
 await speakInDemo('Show the original record', /D03 records 25 minutes/);
 await speakInDemo('Make a shift handover', /saved the demo handover/);

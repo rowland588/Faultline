@@ -3,6 +3,7 @@
  * listed in Artifacts, and survives the conversation that made it. Leftover copies
  * still stored on a conversation are listed until they are lifted. */
 import { getStudy, listAllStudies, patchStudy, putStudy } from '../db';
+import { savedFilmPreview } from './lessonFilmPlayer';
 import { uid } from '../lib/ids';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
 import type { DataResult } from '../lib/data/outputs';
@@ -125,15 +126,16 @@ async function writeStanding(artifact: HtmlArtifact, extra: { conversationId?: s
 export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) => HtmlArtifact): Promise<HtmlArtifact | undefined> {
   const found = await getStandingArtifact(id);
   if (!found) return undefined;
-  const next = change(found);
-  const study = await getStudy(found.studyId);
-  if (study && isLunaArtifact(study)) {
-    await writeStanding(next, { conversationId: found.conversationId, client: found.client, folderId: found.folderId });
-  } else if (found.conversationId) {
-    await patchStudy(found.conversationId, cur => ({
-      facts: { ...cur.facts, htmlArtifacts: (cur.facts.htmlArtifacts ?? []).map(a => a.id === id && !a.deletedAt ? next : a) },
-    }));
-  }
+  let next: HtmlArtifact | undefined;
+  await patchStudy(found.studyId, cur => {
+    const list = cur.facts.htmlArtifacts ?? [];
+    const current = list.find(a => a.id === id && !a.deletedAt);
+    if (!current) return {};
+    const updated = change(current);
+    next = updated;
+    return { ...(isLunaArtifact(cur) ? { name: updated.title } : {}),
+      facts: { ...cur.facts, htmlArtifacts: list.map(a => a === current ? updated : a) } };
+  });
   return next;
 }
 
@@ -155,7 +157,7 @@ export async function liftHtmlArtifactsFromChat(conversationId: string): Promise
   }));
 }
 
-export async function saveHtmlArtifact(conversationId: string, report: ConvReport, html: string, recipe?: HtmlArtifact['recipe'], metrics?: HtmlArtifact['metrics']): Promise<HtmlArtifact> {
+export async function saveHtmlArtifact(conversationId: string, report: ConvReport, html: string, recipe?: HtmlArtifact['recipe'], metrics?: HtmlArtifact['metrics'], format?: HtmlArtifact['format']): Promise<HtmlArtifact> {
   const birth = await getStudy(conversationId);
   const existing = (await standingArtifacts()).find(a => a.reportId === report.id && a.conversationId === conversationId)
     ?? htmlArtifactsOf(birth ?? { facts: {} }).find(a => a.reportId === report.id);
@@ -163,6 +165,7 @@ export async function saveHtmlArtifact(conversationId: string, report: ConvRepor
   const now = Date.now();
   const saved: HtmlArtifact = existing ? {
     ...existing,
+    ...(format ? { format } : {}),
     ...(recipe ? { recipe } : {}),
     ...(metrics ? { metrics } : existing.metrics ? { metrics: existing.metrics } : {}),
     html,
@@ -170,6 +173,7 @@ export async function saveHtmlArtifact(conversationId: string, report: ConvRepor
     updatedAt: now,
   } : {
     id: uid(),
+    ...(format ? { format } : {}),
     ...(recipe ? { recipe } : {}),
     ...(metrics ? { metrics } : {}),
     reportId: report.id,
@@ -261,7 +265,8 @@ export async function illustratedHtml(html: string, cid: string, reportId: strin
 }
 
 export async function illustratedArtifact(artifact: HtmlArtifact, cid: string): Promise<HtmlArtifact> {
-  const html = artifact.recipe ? artifact.html : await illustratedHtml(artifact.html, cid, artifact.reportId, artifact.reportVersion);
+  const film = !artifact.recipe && await savedFilmPreview(artifact.html, artifact.format);
+  const html = film || (artifact.recipe ? artifact.html : await illustratedHtml(artifact.html, cid, artifact.reportId, artifact.reportVersion));
   return html === artifact.html ? artifact : { ...artifact, html };
 }
 
@@ -279,7 +284,7 @@ export function dashboardDownload(artifact: HtmlArtifact, _cid?: string): Blob {
 }
 
 /** Audience demos own their artifacts independently of the operator's active customer and chat. */
-export async function saveRoomArtifact(report: ConvReport, html: string) {
+export async function saveRoomArtifact(report: ConvReport, html: string, format?: HtmlArtifact['format']) {
   const id = 'demo-' + report.id;
-  await writeStanding({ id, reportId:report.id, reportVersion:report.version, title:report.title, html, at:report.at, updatedAt:report.updated });
+  await writeStanding({ id, ...(format ? { format } : {}), reportId:report.id, reportVersion:report.version, title:report.title, html, at:report.at, updatedAt:report.updated });
 }

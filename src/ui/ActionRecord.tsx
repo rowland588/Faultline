@@ -12,14 +12,31 @@ export const openActionRecord = (id: string): void => open?.(id);
 export function ActionRecordHost() {
   const [record, setRecord] = useState<{row:PaceTodoRow;lines:PaceLineRow[]} | null>(null);
   useEffect(() => {
-    let live = true; let request = 0;
-    open = id => { const n=++request; void listAllPaceTodos().then(async rows => {
-      const found=rows.find(r=>r.id===id); if(!found) return;
-      const row=found.projectId || found.standalone ? found : { ...found, projectId: DEFAULT_PROJECT_ID };
-      const lines=row.projectId ? await loadPaceLines(row.projectId) : [];
-      if(live && n===request) setRecord({row,lines});
-    }); };
-    return ()=>{live=false;open=null;};
+    let request = 0;
+    let origin = location.hash.split('?')[0];
+    const closeOnNavigation = () => {
+      const destination = location.hash.split('?')[0];
+      if (destination === origin) return;
+      origin = destination;
+      request++;
+      setRecord(null);
+    };
+    open = async id => {
+      const current = ++request;
+      origin = location.hash.split('?')[0];
+      const rows = await listAllPaceTodos();
+      const found = rows.find(row => row.id === id);
+      if (!found) return;
+      const row = found.projectId || found.standalone ? found : { ...found, projectId: DEFAULT_PROJECT_ID };
+      const lines = row.projectId ? await loadPaceLines(row.projectId) : [];
+      if (current === request && origin === location.hash.split('?')[0]) setRecord({ row, lines });
+    };
+    window.addEventListener('hashchange', closeOnNavigation);
+    return () => {
+      request++;
+      open = null;
+      window.removeEventListener('hashchange', closeOnNavigation);
+    };
   },[]);
   if(record?.row.standalone && !record.row.projectId)return <IndependentActionSheet key={record.row.id} row={record.row} onClose={()=>setRecord(null)} />;
   return record ? <ProjectRecord key={record.row.id} row={record.row} lines={record.lines} onClose={()=>setRecord(null)} /> : null;

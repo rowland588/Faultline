@@ -444,6 +444,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* THE WORK PANE (lib/pane): the real page the conversation is working on, beside it */
   const [work, setWork] = useState<WorkRef | null>(null);
   const [workOpen, setWorkOpen] = useState(false);
+  const returnedChart = useRef<{ cid?: string; work: WorkRef }>();
   const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem('fl-ai-wide'); return v === null ? null : v !== '0'; } catch { return null; } });
   const [recentSheet, setRecentSheet] = useState(false);
   const panelRef = useRef(!!dock); panelRef.current = !!dock;
@@ -1401,8 +1402,16 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
     }
     const film = filmRequest(text);
+    const selectedWork = workOpen ? work : returnedChart.current?.cid === cid ? returnedChart.current.work : undefined;
+    returnedChart.current = undefined;
     if (film) {
-      const call = { id: uid(), name: 'make_media', input: { ...(film.ofThis ? { of: 'this' } : {}), ...(film.subject ? { subject: film.subject } : {}) } } as CapCall;
+      const selected = !film.ofThis ? {} : sourceTurn ? { turnId: sourceTurn }
+        : selectedWork?.kind === 'chart' && !film.subject ? { chartId: selectedWork.id }
+        : selectedWork?.kind === 'visuals' ? { turnId: selectedWork.id } : {};
+      const call = { id: uid(), name: 'make_media', input: {
+        ...(film.ofThis ? { of: film.oneChart ? 'chart' : 'this' } : {}), ...selected,
+        ...(film.subject ? { subject: film.subject } : {}),
+      } } as CapCall;
       const cap = capabilityByName('make_media');
       const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
       const words = r.ok ? r.says : r.why;
@@ -2162,7 +2171,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;
-  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} onClose={() => { visualDismissed.current = true; setWorkOpen(false); }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); }} onPresent={presentReport} />;
+  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} onClose={() => {
+    if (work.kind === 'chart' || work.kind === 'visuals') returnedChart.current = { cid: sid.current ?? id, work };
+    visualDismissed.current = true; setWorkOpen(false);
+  }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); }} onPresent={presentReport} />;
   const headCalm = envCalmEmpty && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
   const headBare = headCalm && !!barSlot;
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { CreateAction } from '../../ui/ActionFollowUp';
 import { useMemo, useState } from 'react';
 import type { Workspace } from '../../types';
 import { runLossEngine, economicsFromWorkspace } from '../../lib/lossEngine';
@@ -8,6 +9,7 @@ import { formatPence } from '../../lib/lossEngine/money';
 import type { LossEngineReport } from '../../lib/lossEngine/types';
 import { putStudy } from '../../db';
 import { uid } from '../../lib/ids';
+import { studyHref } from '../../lib/studyLinks';
 import { CUSTOM_KEY } from '../../tools/doc/custom';
 import { nav } from '../../state/useRoute';
 import { lineHref } from '../../ui/rail';
@@ -17,6 +19,7 @@ type Step = 'import' | 'mapping' | 'report';
 export function LinePerformancePanel({ workspace, wsId, may, projectId }: { projectId?: string; workspace: Workspace; wsId: string; may: boolean }) {
   const [step, setStep] = useState<Step>('import');
   const [saving, setSaving] = useState(false);
+  const [savedStudy, setSavedStudy] = useState('');
   const [error, setError] = useState('');
   const [raw, setRaw] = useState('');
   const [fileName, setFileName] = useState('');
@@ -27,6 +30,7 @@ export function LinePerformancePanel({ workspace, wsId, may, projectId }: { proj
 
   const onFile = async (file: File) => {
     const text = await file.text();
+    setSavedStudy('');
     setRaw(text);
     setFileName(file.name);
     const headers = parseLossShiftCsv(text).headers;
@@ -69,8 +73,9 @@ export function LinePerformancePanel({ workspace, wsId, may, projectId }: { proj
       const now = Date.now();
       const summary = immediateLossSays(worked);
       try {
+        const studyId = uid();
         await putStudy({
-          id: uid(), tool: 'doc', name: 'Loss Engine · ' + fileName, workspaceId: wsId, projectId,
+          id: studyId, tool: 'doc', name: 'Loss Engine · ' + fileName, workspaceId: wsId, projectId,
           agreed: { doc: { def: CUSTOM_KEY } },
           facts: {
             recoveryLoss: { fileName, input },
@@ -81,6 +86,7 @@ export function LinePerformancePanel({ workspace, wsId, may, projectId }: { proj
           },
           uses: [], startedAt: now, createdAt: now, updatedAt: now,
         });
+        setSavedStudy(studyId);
       } catch { setError('Could not save this shift. Run again to retry.'); return; }
       finally { setSaving(false); }
     }
@@ -133,6 +139,17 @@ export function LinePerformancePanel({ workspace, wsId, may, projectId }: { proj
 
       {step === 'report' && report && said && (
         <div className="card" data-le-report data-status={said.status}>
+          {savedStudy && projectId && (
+            <CreateAction
+              evidence={false}
+              sources={[{
+                kind: 'study', id: savedStudy, label: fileName, how: 'record',
+                href: studyHref({ id: savedStudy, tool: 'doc', agreed: { doc: { def: CUSTOM_KEY } } }),
+              }]}
+              context={{ projectId, workspaceId: wsId }}
+              canEdit={may}
+            />
+          )}
           <h3 data-le-report-headline>{said.headline}</h3>
           <dl className="le-tiles">
             <div><dt>Shift length</dt><dd data-le-sigma>{report.sigmaMinutes.toFixed(3)} min</dd></div>
