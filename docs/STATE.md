@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## A chart you open leads with the finding · 2 December 2026
+## A film from an ask · 3 December 2026
+
+“Make me an educational video on OEE” builds a playable film in Artifacts. The figures are an example shift from the loss engine: 390 minutes available, 71.8% OEE, 5,500 packs short. The caption says the same numbers. It is labelled a teaching example, not the line. “Make a film of this” uses the chart already in the conversation. The prepared demo clip is not this.
 
 Opening a chart, a report or a briefing now leads with the calculated finding and the bars that carry it. The full picture, the labels and the exact values stay one step underneath. The same figures. A film is still not made from the ask.
 
