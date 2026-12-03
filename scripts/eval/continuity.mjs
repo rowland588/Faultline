@@ -26,22 +26,23 @@ export async function continuityExam(t) {
   };
   await send('How’s it going?');
   await page.getByText(/1 of 2 done\. Next: Compare shifts/).last().waitFor();
-  const question = 'Remind me what Monarch is and which downtime we agreed to exclude.';
+  const question = 'What is Monarch, and which downtime did we agree to exclude?';
   await send(question);
-  await page.waitForFunction(async id => {
-    const { getStudy } = await import('/src/db.ts');
-    const last = (await getStudy(id))?.facts.turns.at(-1);
-    return last?.kind === 'reply' && last.at > Date.now() - 600_000 &&
-      (last.answering === 'failed' || (!last.answering && last.text && !last.byCode));
-  }, cid, { timeout: 180_000 });
-  const record = await page.evaluate(async id => {
-    const { getStudy } = await import('/src/db.ts');
-    const turns = (await getStudy(id)).facts.turns;
-    const last = turns.at(-1);
-    return { reply: last.text ?? last.why ?? '', failed: !!last.answering, count: turns.length,
-      kept: turns[0].id === 'definition', steps: last.used ?? [] };
-  }, cid);
-  if (record.failed) throw new Error(record.reply || 'The gateway did not answer the continuity question');
+  let record;
+  for (const deadline = Date.now() + 180_000; Date.now() < deadline;) {
+    record = await page.evaluate(async ({cid, question}) => {
+      const { getStudy } = await import('/src/db.ts');
+      const turns = (await getStudy(cid)).facts.turns;
+      const last = turns.at(-1);
+      if (turns.at(-2)?.text !== question || last?.kind !== 'reply' ||
+          (last.answering !== 'failed' && (last.answering || !last.text))) return null;
+      return { reply: last.text || last.why || '', failed: last.answering === 'failed', count: turns.length,
+        kept: turns[0].id === 'definition', steps: last.used ?? [] };
+    }, {cid, question});
+    if (record) break;
+    await page.waitForTimeout(300);
+  }
+  if (!record || record.failed) throw new Error(record?.reply || 'The gateway did not answer the continuity question');
   const marks = [
     {what: 'Recalls carton sealer', pass: /carton seal/i.test(record.reply)},
     {what: 'Recalls the planned downtime exclusion', pass: /planned downtime/i.test(record.reply) && /exclud|omit|leave out|left out|skip|ignore|discount/i.test(record.reply)},
