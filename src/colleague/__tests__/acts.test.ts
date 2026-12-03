@@ -83,6 +83,14 @@ describe('reportInputOf — the latest chart, else the latest result', () => {
     expect(reportInputOf({ charts: [], results: [result('R1', 1)] })?.sections[0]).toMatchObject({ kind: 'table', resultId: 'R1' });
     expect(reportInputOf({ charts: [], results: [] })).toBeNull();
   });
+  it('includes every selected measure, even when only one has a chart', () => {
+    const data = {results:[result('Rtime', 1, 'Jam minutes'), result('Rcount', 2, 'Jam count'), result('Rcost', 3, 'Weekly cost')],
+      charts:[chart('Ctime', 'Rtime', 4), chart('Ccost', 'Rcost', 5)]};
+    const report = reportInputOf(data, ['Rtime','Rcount','Rtime']);
+    expect(report?.sections.filter(s => s.kind === 'chart').map(s=>s.chartId)).toEqual(['Ctime']);
+    expect(report?.sections.filter(s => s.kind === 'table').map(s=>s.resultId)).toEqual(['Rcount']);
+    expect(reportInputOf(data, [])).toBeNull();
+  });
   it('the newest chart wins', () => {
     const got = reportInputOf({ charts: [chart('Cold', 'R1', 1), chart('New', 'R1', 9)], results: [result('R1', 1)] });
     expect(got?.sections[0]?.chartId).toBe('New');

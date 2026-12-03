@@ -53,6 +53,20 @@ export function writtenUnit(text: string, match: RegExpMatchArray): FigureUnit |
   return next ? labelUnit(next[1]) : undefined;
 }
 
+/** A unit spoken beside the exact proposed reading cannot silently change at the recorder. */
+export function conflictingReading(words: string, values: readonly number[], studyUnit: string) {
+  const expected = labelUnit(studyUnit);
+  if (!expected || !words || !values.length) return;
+  const spoken = words.replace(/degrees?\s+(celsius|centigrade|fahrenheit|[cf])\b/gi,
+    (_, scale: string) => scale.toLowerCase().startsWith('f') ? '°F' : '°C');
+  for (const m of spoken.matchAll(/(?<![\p{L}\d.,])[-−+]?\d+(?:,\d{3})*(?:\.\d+)?/gu)) {
+    const value = Number(m[0].replace(/,/g, '').replace('−', '-'));
+    if (!values.includes(value)) continue;
+    const said = writtenUnit(spoken, m);
+    if (said && said !== expected) return {value, unit:said};
+  }
+}
+
 export function measureFigures(measures: readonly unknown[], groups: readonly {values?: unknown[]}[], totals: unknown, out: MeasuredFigure[]) {
   for (let i = 0; i < measures.length; i++) {
     const measure = measures[i];

@@ -1102,6 +1102,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
       const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const turnContext = {...ctx(), readingWords: latestWords};
       const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
@@ -1206,7 +1207,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
             call = { ...call, input: { ...(call.input as Record<string, unknown>), form: 'presentation' } };
           }
-          let r = await runCall({...ctx(), ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          let r = await runCall({...turnContext, ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
           if (r.ok && file && file.kind === 'record' && call.name === 'read_record') {
             const record = await getStudy(file.id);
             const fields = record?.facts.docValues;
@@ -1232,7 +1233,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           return r;
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
-        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(ctx(), cid, call),
+        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext, cid, call),
         jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {
@@ -1628,9 +1629,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     };
     if (resultIds) {
       const chat = await getStudy(cid);
-      const available = chat && outputsOfConversation(chat).results.some(r => resultIds.includes(r.id));
-      if (!available) {
-        const words = 'I can no longer find the figures behind that answer. Run the analysis again to recreate them.';
+      const available = new Set(chat ? outputsOfConversation(chat).results.map(r => r.id) : []);
+      if (!resultIds.length || resultIds.some(id => !available.has(id))) {
+        const words = 'I can no longer find all the figures behind that answer. Run the analysis again to recreate them.';
         await appendTurn(patchStudy, cid, {id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true});
         speakReply(words);
         return true;
@@ -1656,7 +1657,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       const convNow = (await getStudy(cid)) as ToolStudy | undefined;
       if (act.kind === 'report') {
-        const want = convNow ? reportInputOf(presentationOutputs(outputsOfConversation(convNow), resultIds)) : null;
+        const want = convNow ? reportInputOf(outputsOfConversation(convNow), resultIds) : null;
         if (!want) {
           const words = reportTopicQuestion;
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
@@ -1846,7 +1847,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       if (text) {
         if (hall) setHallGlass('');
         const selectedReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
-        const resultIds = formatSelection(text) || graphAsked(text, true) ? offeredResults(selectedReply, turns) : undefined;
+        const resultIds = formatSelection(text) || graphAsked(text, true) || conversationAct(text, todayISO())?.kind === 'report' ? offeredResults(selectedReply, turns) : undefined;
         await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
         setBox(''); setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */

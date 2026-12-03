@@ -90,22 +90,33 @@ export function conversationAct(text: string, today: string): ConversationAct | 
   return null;
 }
 
-/** A report from the latest chart in the conversation, else the latest result — every figure already the app’s. */
-export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; reports?: ConvReport[] }): { title: string; sections: Partial<ReportSection>[] } | null {
-  const chart = [...o.charts].sort((a, b) => b.at - a.at)[0];
-  const result = [...o.results].sort((a, b) => b.at - a.at)[0];
-  if (chart) {
-    const spec = chartNow(chart);
-    const sections: Partial<ReportSection>[] = [{ kind: 'chart', heading: spec.title || 'The chart', chartId: chart.id }];
-    const series = seriesOf(spec, new Map(o.results.map(r => [r.id, r])));
-    if (!('why' in series)) {
-      const finding = series.finding ?? findingOf(spec, series)?.text;
-      if (finding) sections.push({ kind: 'finding', heading: 'What it shows', text: finding, evidence: [spec.resultId] });
+/** A report from a selected answer uses its saved results. A standalone request keeps the latest-chart default. */
+export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; reports?: ConvReport[] }, ids?: readonly string[]): { title: string; sections: Partial<ReportSection>[] } | null {
+  const charts = o.charts.filter(c => c.versions.length).sort((a, b) => b.at - a.at);
+  const results = new Map(o.results.map(r => [r.id, r]));
+  const chosen = ids ? [...new Set(ids)] : [charts[0] ? chartNow(charts[0]).resultId : [...o.results].sort((a,b) => b.at - a.at)[0]?.id];
+  if (!chosen.length || chosen.some(id => !id || !results.has(id))) return null;
+  const sections: Partial<ReportSection>[] = [];
+  const titles: string[] = [];
+  for (const id of chosen) {
+    const result = results.get(id)!;
+    const chart = charts.find(c => chartNow(c).resultId === id);
+    if (!chart) {
+      titles.push(result.title || 'The figures');
+      sections.push({kind:'table', heading:result.title || 'The figures', resultId:id});
+      continue;
     }
-    return { title: spec.title || 'This conversation', sections };
+    const spec = chartNow(chart);
+    const heading = spec.title || result.title || 'The chart';
+    titles.push(heading);
+    const section: Partial<ReportSection> = {kind:'chart', heading, chartId:chart.id};
+    sections.push(section);
+    const series = seriesOf(spec, results);
+    const finding = 'why' in series ? undefined : series.finding ?? findingOf(spec, series)?.text;
+    if (finding) {
+      if (chosen.length === 1) sections.push({kind:'finding', heading:'What it shows', text:finding, evidence:[id]});
+      else Object.assign(section, {text:finding, evidence:[id]});
+    }
   }
-  if (result) {
-    return { title: result.title || 'This conversation', sections: [{ kind: 'table', heading: result.title || 'The figures', resultId: result.id }] };
-  }
-  return null;
+  return {title:[...new Set(titles)].join(' · ').slice(0,140), sections};
 }

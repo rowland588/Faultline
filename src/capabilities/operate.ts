@@ -24,6 +24,7 @@
  *   measurement_state   read   the session's events, for review
  *   plan_investigation  read   a method and its tools in order for an investigation, each tool's kind of work and how its findings come together */
 import { getProject, getStudy, getWorkspace, listObservations, listStudies, listStudiesForLine, patchStudy, putStudy } from '../db';
+import { conflictingReading } from '../lib/data/figureEvidence';
 import type { StudyReading, ToolStudy } from '../lib/study';
 import { studyHref, studyTitle } from '../lib/studyLinks';
 import { savingAt } from '../lib/useSaveOnArrival';
@@ -437,7 +438,18 @@ export const addReadings: Capability = {
     if (!values && !okList && !readings?.length) return { ok: false, why: 'Give the readings as numbers (or good / failed as true / false, or each as its boxes), exactly as said.' };
     return { ok: true, input: { studyId, ...(values ? { values } : {}), ...(okList ? { ok: okList } : {}), ...(readings ? { readings } : {}), ...(str(raw.arm, 40) ? { arm: str(raw.arm, 40) } : {}), ...(str(raw.note, 300) ? { note: str(raw.note, 300) } : {}) } };
   },
-  allowed: async (ctx, input: ReadingsIn) => { const e = await editable(ctx, input.studyId); return e.ok ? { ok: true } : e; },
+  allowed: async (ctx, input: ReadingsIn) => {
+    const e = await editable(ctx, input.studyId);
+    if (!e.ok) return e;
+    const agreed = e.s.agreed;
+    const unit = agreed?.readings?.unit || agreed?.chart?.unit || agreed?.analysis?.unit;
+    if (unit && ctx.readingWords) {
+      const values = [...(input.values ?? []), ...(input.readings ?? []).flatMap(r => r.value === undefined ? [] : [r.value])];
+      const mismatch = conflictingReading(ctx.readingWords, values, unit);
+      if (mismatch) return {ok:false, why:`This study records ${unit}. The spoken reading of ${mismatch.value} uses a different unit. Ask which study or measurement to use before recording it.`};
+    }
+    return {ok:true};
+  },
   async preview(_ctx, input: ReadingsIn) {
     const s = await getStudy(input.studyId);
     const n = (input.values?.length ?? 0) + (input.ok?.length ?? 0) + (input.readings?.length ?? 0);

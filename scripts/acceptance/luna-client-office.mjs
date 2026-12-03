@@ -84,6 +84,7 @@ await discovery.getByRole('button', {name:'Jam', exact:true}).click();
 await answered(3);
 ok(asks.filter(a => a.turns?.at(-1)?.text?.includes('for Jam using saved result')).length >= 1, '2 top losses — went to the gateway');
 ok((await page.locator('[data-step="query_data"]').count()) >= 1, '2 top losses — she started work');
+await page.locator('.ai-turn.is-colleague').last().getByRole('button', {name:'Graphs', exact:true}).waitFor();
 const offer = await t.words('.ai-turn.is-colleague:last-of-type');
 ok(/Jam led the minutes[\s\S]*Would you like/i.test(offer), `2 top losses — organic offer: "${offer.slice(0, 120)}"`);
 const chips = await page.locator('.ai-turn.is-colleague:last-of-type .ai-sug').allInnerTexts();
@@ -163,6 +164,14 @@ const reportChart = await page.evaluate(async id => {
   return study.facts.reports.at(-1)?.sections.find(section => section.kind === 'chart')?.chartId;
 }, stored.id);
 ok(reportChart === stored.chart && asks.length === beforeOlderTable, 'The saved report cites the original loss chart after a newer weekly chart');
+const reportSources = await page.evaluate(async id => {
+  const {getStudy} = await import('/src/db.ts');
+  const {reports, charts, results} = (await getStudy(id)).facts;
+  const ids = reports.at(-1).sections.flatMap(s => s.kind === 'chart' ? [charts.find(c=>c.id===s.chartId)?.versions.at(-1)?.resultId] : s.kind === 'table' ? [s.resultId] : []);
+  return ids.map(id => results.find(r=>r.id === id)?.title).sort();
+}, stored.id);
+ok(JSON.stringify(reportSources) === JSON.stringify(['Loss events by reason and day','Top losses']),
+  'The saved report contains the ranking and the daily evidence the selected answer used, each once');
 plan = [calls(['pack', 'build_report', { title: 'Packing line downtime', form: 'presentation', delivery: 'pack', sections: [
   { kind: 'finding', heading: 'Jams led the recorded downtime', text: 'Jams accounted for 33 minutes. Film accounted for 25 minutes.', evidence: [stored.result] },
   { kind: 'chart', heading: 'Recorded downtime by cause', chartId: stored.chart },
