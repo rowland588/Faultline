@@ -52,3 +52,12 @@ export async function openLunaConversations(page) {
   await page.getByRole('menuitem', { name: /^Conversations/ }).click();
   await page.waitForTimeout(400);
 }
+
+/** Open the named disclosure in the visible Luna drawer, keeping an already open section open. */
+export async function openLunaSection(page, section) {
+  const drawer = page.locator('[data-luna-drawer]:visible').first();
+  if (!(await drawer.isVisible())) await openLunaConversations(page);
+  const details = drawer.locator(`[data-luna-${section}] > details`);
+  await details.waitFor({state: 'visible'});
+  if (!(await details.evaluate(el => el.open))) await details.locator(':scope > summary').click();
+}

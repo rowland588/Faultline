@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Opening graphs and media from a fresh session · 3 December 2026
+
+Opening the graphics fixture from a fresh browser exposed a circular module import between the media capability and document authoring. The media capability now loads the lesson-film renderer when a film is requested. The graphics fixture verified multi-chart answers, saved dashboards and reopening a dashboard on a phone.
+
 ## Percentages and measured quantities · 3 December 2026
 
 A synthetic stop log recorded 30 minutes of jams and 90 of film stops. Both chat and report checks accepted a claim of 30% jams. They now distinguish the raw duration from its calculated 25% share. A quoted 0.3% is already a percentage and cannot be silently multiplied into 30%.
