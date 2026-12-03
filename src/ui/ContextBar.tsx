@@ -9,8 +9,8 @@
  * tap meant to go to the line opened a list instead). The mark is Home. */
 import { PRODUCT } from '../lib/product';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { goBack, nav } from '../state/useRoute';
-import { canGoBack, onTrail } from '../state/navHistory';
+import { goBack, nav, parseRoute, useRoute } from '../state/useRoute';
+import { previousPageHash, onTrail } from '../state/navHistory';
 import type { Project, Workspace } from '../types';
 import { matchScore, type Scope } from '../lib/scope';
 import { LogoMark } from './Logo';
@@ -60,7 +60,15 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const home = workspace === 'Actions' ? '/actions' : workspace === 'Tools' ? '/tools' : scope.kind === 'line' ? lineHref(scope.wsId) : scope.kind === 'project' ? `/project/${scope.projectId}` : '/room';
   const [open, setOpen] = useState(false);
   const under = scope.kind === 'line' || scope.kind === 'project';
-  const back = useCanGoBack();
+  const route = useRoute();
+  const previous = usePreviousPage();
+  const back = !!previous;
+  const lunaHome = (route.name === 'home' || route.name === 'ai')
+    && !['c', 'line', 'project', 'folder', 'work'].some(key => route.query.get(key));
+  const previousRoute = previous && parseRoute(previous).name;
+  const previousWasHub = previousRoute === 'room' || previousRoute === 'factory' || previousRoute === 'overview' || previousRoute === 'story';
+  const toLunaHome = previousWasHub || !back;
+  const backLabel = toLunaHome ? 'Luna home' : 'Back — to the page you were on';
   /* THE CLIENT YOU ARE IN (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — named and switched beside the mark when the lines name
      more than one; Go to ▾ offers that client's lines and projects only */
   const cs = useClientScope();
@@ -81,7 +89,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       <VisitBadge cs={cs} />
       {/* THE WAY BACK (13 November): to the page you were on, when there is one. Factory tools lives in the drawer foot — out of the way. */}
-      {back && <button type="button" className="nv-back" onClick={() => goBack('/room')} aria-label="Back — to the page you were on" title="Back to the page you were on" data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
+      {!lunaHome && <button type="button" className="nv-back" onClick={() => toLunaHome ? nav('/') : goBack('/')} aria-label={backLabel} title={backLabel} data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
       <JumpTo showButton={false} />
@@ -191,8 +199,8 @@ function Switcher({ scope, projects, lines, cs, onClose }: { scope: Scope; proje
 }
 
 /** Whether this session has a page to go back to — follows the trail as the page moves (state/navHistory). */
-function useCanGoBack(): boolean {
-  const [can, setCan] = useState(canGoBack);
-  useEffect(() => onTrail(() => setCan(canGoBack())), []);
-  return can;
+function usePreviousPage(): string | undefined {
+  const [previous, setPrevious] = useState(previousPageHash);
+  useEffect(() => onTrail(() => setPrevious(previousPageHash())), []);
+  return previous;
 }

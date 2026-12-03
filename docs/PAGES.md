@@ -1,4 +1,6 @@
 # Faultline — page contracts
+Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
+
 
 ## Conversation voice · 2 December 2026
 

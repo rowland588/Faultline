@@ -261,20 +261,14 @@ ok(over === 0, `8 Everything fits the phone (${over} past the edge)`);
 await page.keyboard.press('Escape');
 ok(errs.length === 0, `no page errors (${errs.slice(0, 2).join(' | ')})`);
 
-/* ---- the way out (13 November — Rowland: "I end up being on the main Luna interface, and then I can't get off it to get back into the
-   lines"): from a line's Tools the mark opens Luna; her bar offers Back to that page and Lines, said with its word on a phone too */
+/* Luna home is the top level, including after a visit to a named tool. */
 {
   const ws = await page.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).find(l => /smoke/.test(l.name))?.id ?? '');
   await page.setViewportSize({ width: 390, height: 844 });
   await t.go(`#/lines/${ws}?view=tools`, 2500);
-  await page.locator('.nv-mark').click(); await page.waitForTimeout(2200);
-  ok((await page.locator('.nv-top.is-env').count()) === 1 && (await page.locator('[data-env-back]').count()) === 1 && (await t.wide()) <= 1, 'the way out: on Luna’s page from a tool — Back, on a phone, nothing off the side');
-  await page.locator('.nv-top [data-ai-chats]').click(); await page.waitForTimeout(400);
-  ok(await page.locator('[data-env-lines]').count() === 0, 'drawer stays in Luna');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  await page.locator('[data-env-back]').click(); await page.waitForTimeout(1500);
-  ok(/\/lines\/.*view=tools/.test(await page.evaluate(() => location.hash)), 'the way out: Back returns to the line’s Tools');
-
+  await page.locator('.nv-mark').click();
+  await page.locator('.nv-top.is-env').waitFor();
+  ok(await page.locator('[data-env-back]').count() === 0 && (await t.wide()) <= 1, 'Luna home has no parent arrow after leaving a named tool');
 }
 
 /* ---- her box stays on the screen (13 November — Rowland's phone: "Back up at the top, I can't even see where I type"): a notice above
