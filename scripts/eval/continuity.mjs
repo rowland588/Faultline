@@ -1,4 +1,13 @@
 // One fictional chat in the fixture browser. The same flow runs against a held gateway or the metered exam endpoint.
+export function excludesPlannedDowntime(reply) {
+  return reply.toLowerCase().split(/[.!?;\n]/).some(sentence => {
+    if (/\b(?:do not|don't|never|not to)\s+(?:exclude|omit|leave|ignore|skip)/.test(sentence)) return false;
+    return /\b(?:exclude[ds]?|excluding|omit(?:ted)?|ignore[ds]?|skip(?:ped)?|leav(?:e|es|ing) out|left out)\b.{0,45}\bplanned downtime\b/.test(sentence)
+      || /\b(?:leave|leaves|leaving|left)\s+(?:the |all )?planned downtime out\b/.test(sentence)
+      || /\bplanned downtime\s+(?:(?:is|was|gets|should be)\s+)?(?:excluded|omitted|ignored|left out)\b/.test(sentence);
+  });
+}
+
 export async function continuityExam(t) {
   const { page } = t;
   const cid = 'continuity-fixture';
@@ -48,7 +57,7 @@ export async function continuityExam(t) {
   if (!record || record.failed) throw new Error(record?.reply || 'The gateway did not answer the continuity question');
   const marks = [
     {what: 'Recalls carton sealer', pass: /carton seal/i.test(record.reply)},
-    {what: 'Recalls the planned downtime exclusion', pass: /planned downtime/i.test(record.reply) && /exclud|omit|leave out|left out|skip|ignore|discount/i.test(record.reply)},
+    {what: 'Recalls the planned downtime exclusion', pass: excludesPlannedDowntime(record.reply)},
     {what: 'Recall leaves the plan untouched', pass: record.job === originalPlan},
     {what: 'Full transcript still present', pass: record.kept && record.count === 625},
   ];

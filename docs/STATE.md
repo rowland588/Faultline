@@ -2,7 +2,7 @@
 
 ## Luna conversations · 3 December 2026
 
-In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall, so the app now refuses that change and the exam compares the saved plan before and after. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
 
 ## Luna sidebar · 3 December 2026
 
