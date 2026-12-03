@@ -18,8 +18,11 @@ export interface FilmAsk { subject: string; ofThis: boolean }
 export function filmRequest(words: string): FilmAsk | undefined {
   const input = command(words);
   if (/\b(?:film|video)\s+(?:jam|break|breaks|splice|tear|wrap|too thin)/i.test(input)) return;
-  const made = /^(?:make|create|build|produce|give)\s+(?:(?:me|us)\s+)?(?:a\s+|an\s+|the\s+)?(?:short\s+)?(?:educational\s+|training\s+)?(?:film|video|movie)(?:\s+(?:on|about|of|explaining|for))?\s*(.*)$/i.exec(input);
-  if (!made) return;
+  const made = /^(?:make|create|build|produce|give)\s+(?:(?:me|us)\s+)?(?:a\s+|an\s+|the\s+)?(?:short\s+)?(?:educational\s+|training\s+)?(?:film|video|movie|animation)(?:\s+(?:on|about|of|explaining|for))?\s*(.*)$/i.exec(input);
+  if (!made) {
+    if (/^animate(?:\s+(?:this|that|it|the chart))?$/i.test(input)) return { subject: '', ofThis: true };
+    return;
+  }
   const subject = made[1].replace(/^(?:me|us)\s+/i, '').trim();
   const ofThis = /^(?:this|these|it|the (?:chart|results?|findings?)|these results)$/i.test(subject);
   return { subject: ofThis ? '' : subject, ofThis };

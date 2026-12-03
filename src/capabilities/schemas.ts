@@ -766,6 +766,15 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['chartId']),
   },
   {
+    name: 'make_media',
+    kind: 'local',
+    description: 'Make a playable film or animation and save it in Artifacts. Use it when the person asks for a film, a video or an animation. subject is the lesson (5S, SMED, changeover, the theory of constraints, OEE). of "this" animates the chart already in the conversation. Each ask makes a new piece. Do not reuse an old film. Do not invent figures for a subject with no lesson. OEE is the only film whose numbers are calculated, and they are an example, not the line. The prepared demo clip is not this ability.',
+    input_schema: obj({
+      subject: str('The lesson or subject', 120),
+      of: { type: 'string', enum: ['this'], description: 'Animate the chart already in this conversation' },
+    }),
+  },
+  {
     name: 'build_report',
     kind: 'local',
     description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
