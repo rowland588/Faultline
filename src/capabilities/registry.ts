@@ -23,6 +23,7 @@ import { LOOK } from './look';
 import { FILL } from './fill';
 import { WALK } from './walk';
 import { DATA } from './data';
+import { makeMedia } from './media';
 import { PRODUCTION } from './production';
 import { LOSS_ENGINE } from './lossEngine';
 import { businessSummary } from './business';
@@ -66,6 +67,8 @@ export const CAPABILITIES: readonly Capability[] = [
   ...WALK,
   /* every source asked one way; results, charts and reports built in the conversation (10 November, docs/CONVERSATIONAL-DATA.md) */
   ...DATA,
+  /* a film or an animation, saved in Artifacts — a lesson, the calculated example, or the chart in front of her */
+  makeMedia,
   /* what Luna can do with a connected file (23 November, docs/LUNA-ABILITIES.md P1) */
   ...CONNECTION,
   /* business-wide figures worked out in the database as the person, the device's own offline (11 November, docs/ORGANISATION.md O4b) */

@@ -4,7 +4,8 @@ import { exampleShift, filmHtml, filmPlan, filmRequest } from '../lessonFilm';
 describe('a film from an ask', () => {
   it('hears a film ask and ignores a film jam', () => {
     expect(filmRequest('Luna, make me an educational video on OEE')?.subject).toBe('OEE');
-    expect(filmRequest('Make a film about 5S')?.subject).toBe('5S');
+    expect(filmRequest('Make an animation about 5S')?.subject).toBe('5S');
+    expect(filmRequest('Animate this')?.ofThis).toBe(true);
     expect(filmRequest('Make a film of this')?.ofThis).toBe(true);
     expect(filmRequest('The film jammed on the wrapper')).toBeUndefined();
   });

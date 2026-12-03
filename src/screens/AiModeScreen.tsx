@@ -5,7 +5,7 @@ import type { ReportSection } from '../lib/data/outputs';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
-import { filmRequest, makeLessonFilm } from '../colleague/lessonFilm';
+import { filmRequest } from '../colleague/lessonFilm';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
@@ -1399,13 +1399,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     }
     const film = filmRequest(text);
     if (film) {
-      const made = await makeLessonFilm(cid, film);
-      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: made.words, byCode: true, ...(made.artifact ? { artifactId: made.artifact.id } : {}) });
-      if (made.artifact && shownNow.current) showWork(artifactRef(made.artifact.id, made.artifact.title), { made: true });
-      if (hall) setHallGlass(made.words);
+      const call = { id: uid(), name: 'make_media', input: { ...(film.ofThis ? { of: 'this' } : {}), ...(film.subject ? { subject: film.subject } : {}) } } as CapCall;
+      const cap = capabilityByName('make_media');
+      const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
+      const words = r.ok ? r.says : r.why;
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(r.ok && r.show?.kind === 'artifact' ? { artifactId: r.show.id } : {}),
+        ...(r.ok ? { used: [usedOf({ call, title: cap?.title ?? 'Make a film or an animation', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } : {}) });
+      if (r.ok && r.show?.kind === 'artifact' && shownNow.current) showWork(artifactRef(r.show.id, r.show.label), { made: true });
+      if (hall) setHallGlass(words);
       if (spokenNow && voiceOn.current) {
-        vMove({ type: 'reply-words' }); setSaying(made.words);
-        speak(made.words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       }
       return true;
     }

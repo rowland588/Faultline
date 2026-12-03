@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
-## A film from an ask · 3 December 2026
+## Media is an ability · 3 December 2026
+
+`make_media` is a capability. A film or an animation is a new piece in Artifacts: a lesson she teaches, the calculated OEE example, or the chart in the conversation. The prepared demo clip is not this.
 
 “Make me an educational video on OEE” builds a playable film in Artifacts. The figures are an example shift from the loss engine: 390 minutes available, 71.8% OEE, 5,500 packs short. The caption says the same numbers. It is labelled a teaching example, not the line. “Make a film of this” uses the chart already in the conversation. The prepared demo clip is not this.
 
