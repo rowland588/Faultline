@@ -42,8 +42,7 @@ it('keeps a hypothetical reading out of an approved study until the operator act
   const { prepareCall } = await import('../../colleague/turnRules');
   const at = Date.now();
   const conversation = newConversation({id: 'packing-study-chat', at, name: 'Packing handover'});
-  conversation.facts.agreed = ['packing-project'];
-  await db.putStudy(conversation);
+  await db.putStudy({...conversation, facts: {...conversation.facts, agreed: ['packing-project']} as typeof conversation.facts});
   const study = { id: 'packing-weight', name: 'Finished pack weight', tool: 'capability' as const, projectId: 'packing-project',
     facts: {readings: []}, uses: [], startedAt: at, createdAt: at, updatedAt: at };
   await db.putStudy(study);
