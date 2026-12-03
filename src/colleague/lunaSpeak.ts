@@ -11,7 +11,7 @@ import { setLunaSpeaker, type LunaSpeaker } from './voice';
 const READY = 'faultline-luna-voice-ready';
 let ready = false;
 let ctx: AudioContext | undefined;
-let pulse: ReturnType<typeof setInterval> | undefined;
+let retryAfter = 0;
 
 function audioCtx(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -24,42 +24,54 @@ function audioCtx(): AudioContext | undefined {
 /** Call from a tap so later sentences are allowed to play. Safe to call often. */
 export function warmLunaAudio(): void {
   const c = audioCtx();
-  if (c && c.state === 'suspended') void c.resume();
+  if (c && c.state === 'suspended') void c.resume().catch(() => undefined);
 }
 
 export const playLuna: LunaSpeaker = (words, speed, hooks) => {
+  if (Date.now() < retryAfter) return { cancel() {}, result: Promise.resolve('fail') };
   const ac = new AbortController();
   let source: AudioBufferSourceNode | undefined;
-  warmLunaAudio();
-  const result = (async (): Promise<'done' | 'fail' | 'cut'> => {
+  let pulse: ReturnType<typeof setInterval> | undefined;
+  let timedOut = false;
+  const startup = setTimeout(() => { timedOut = true; ac.abort(); }, 8000);
+  const stopped = new Promise<'fail' | 'cut'>(resolve => {
+    ac.signal.addEventListener('abort', () => resolve(timedOut ? 'fail' : 'cut'), { once: true });
+  });
+  const play = async (): Promise<'done' | 'fail' | 'cut'> => {
+    warmLunaAudio();
     const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
-    if (!token) return 'fail';
+    if (!token || ac.signal.aborted) return 'fail';
     const res = await fetch('/api/luna-speak', {
-      method: 'POST',
-      signal: ac.signal,
+      method: 'POST', signal: ac.signal,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ text: words, speed }),
     });
-    if (!res.ok || ac.signal.aborted) return ac.signal.aborted ? 'cut' : 'fail';
+    if (!res.ok || !res.headers.get('content-type')?.startsWith('audio/')) return 'fail';
     const bytes = await res.arrayBuffer();
     const c = audioCtx();
-    if (!c || !bytes.byteLength || ac.signal.aborted) return ac.signal.aborted ? 'cut' : 'fail';
+    if (!c || !bytes.byteLength || ac.signal.aborted) return 'fail';
     if (c.state === 'suspended') await c.resume();
-    const buffer = await c.decodeAudioData(bytes.slice(0));
+    const buffer = await c.decodeAudioData(bytes);
     if (ac.signal.aborted) return 'cut';
     const node = c.createBufferSource();
     source = node;
     node.buffer = buffer;
     node.connect(c.destination);
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>(resolve => {
       node.onended = () => resolve();
-      ac.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
       node.start();
-      pulse = setInterval(() => hooks.onPulse(), 180);
+      clearTimeout(startup);
+      pulse = setInterval(hooks.onPulse, 180);
     });
     return 'done';
-  })().catch(() => (ac.signal.aborted ? 'cut' : 'fail') as 'cut' | 'fail').finally(() => {
-    if (pulse) { clearInterval(pulse); pulse = undefined; }
+  };
+  const result = Promise.race([play().catch(() => 'fail' as const), stopped]).then(status => {
+    if (status === 'fail') retryAfter = Date.now() + 30_000;
+    return status;
+  }).finally(() => {
+    clearTimeout(startup);
+    clearInterval(pulse);
+    source?.disconnect();
   });
   return {
     cancel: () => {
@@ -74,7 +86,7 @@ export const playLuna: LunaSpeaker = (words, speed, hooks) => {
 export async function armLunaVoice(): Promise<boolean> {
   try { window.addEventListener('pointerdown', warmLunaAudio, { once: true }); } catch { /* no window */ }
   try {
-    const res = await fetch('/api/luna-speak', { headers: { accept: 'application/json' } });
+    const res = await fetch('/api/luna-speak', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
     const body = await res.json().catch(() => ({})) as { ok?: boolean };
     ready = !!body.ok;
   } catch {
