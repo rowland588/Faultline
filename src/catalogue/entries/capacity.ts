@@ -197,7 +197,7 @@ export const CAPACITY: Entry[] = [
     status: 'available', form: 'tool', kind: 'study', methods: ['capacity.kingman-vut'], scenarios: ['planning'], words: ['queue', 'utilisation', 'variability', 'Kingman', 'VUT', 'wait', 'spiral freezer'],
     built: { where: ['/calc/utilisation-variability'], code: [...CALC_CODE, 'src/tools/calc/defs/utilisation-variability.ts', 'src/lib/ie/queue.ts'], tests: [...CALC_TESTS, 'src/lib/ie/__tests__/queue.test.ts'], acceptance: ['calc-shape.mjs'] },
     spec: 'knowledge/specs/FC-045-utilisation-variability.md',
-    limits: ['An approximation for one station in a steady state — exact only for random arrivals and times on one machine, within about 10% below 90% utilisation and understating above it; a whole line with real stop patterns and buffers is simulation (FC-047, not built).', 'The variabilities need tens of timed cycles or arrivals; the page asks for them (or for the machine’s stops) and never fills them in.', 'In money as the queue’s holding (H) and the spare capacity’s idle crew (L) side by side; the cost of a longer wait to the customer (late orders) is not worked.'],
+    limits: ['An approximation for one station in a steady state — exact only for random arrivals and times on one machine, within about 10% below 90% utilisation and understating above it. Two machines and one buffer are the line simulation calculator (FC-047). A longer line is still not simulated.', 'The variabilities need tens of timed cycles or arrivals; the page asks for them (or for the machine’s stops) and never fills them in.', 'In money as the queue’s holding (H) and the spare capacity’s idle crew (L) side by side; the cost of a longer wait to the customer (late orders) is not worked.'],
   },
   {
     id: 'FC-046', name: 'Accumulation between machines — buffer minutes and recovery', discipline: 'capacity', sub: 'queue',
@@ -222,8 +222,11 @@ export const CAPACITY: Entry[] = [
     outputs: 'Output per shift as a range; the effect of each change.',
     food: 'New line design; adding accumulation to a bottling line.',
     depends: ['FC-058', 'FC-059', 'FC-034'],
-    complexity: 'XL', value: 'medium', valueWhy: 'Needs repair times measured first, and must stay simple.',
-    status: 'research', form: 'research', methods: ['capacity.simulation'], scenarios: ['new', 'running'],
+    complexity: 'M', value: 'medium', valueWhy: 'Says what a buffer is worth when both machines stop, as a range.',
+    status: 'available', form: 'tool', kind: 'study', methods: ['capacity.simulation'], scenarios: ['new', 'running'], words: ['simulation', 'Monte Carlo', 'buffer', 'MTBF', 'MTTR'],
+    built: { where: ['/calc/line-simulation'], code: [...CALC_CODE, 'src/tools/calc/defs/line-simulation.ts', 'src/lib/ie/lineSim.ts'], tests: [...CALC_TESTS, 'src/lib/ie/__tests__/lineSim.test.ts'], acceptance: ['calc-shape.mjs'] },
+    spec: 'knowledge/specs/FC-047-line-simulation.md',
+    limits: ['Two machines and one buffer, a minute at a time. A longer line, two stops in the same minute, a changeover and a shared crew are not simulated.', 'The times between stops are typed. They are not read from the stop log, and a guess is not refused — the page says the range is then only the guess.', 'One seed repeats the same range. It is not a forecast of the next shift, and it is not compared with the loss count.'],
   },
   {
     id: 'FC-048', name: 'Capacity across the factory’s lines, weeks and months ahead', discipline: 'capacity', sub: 'demand',
