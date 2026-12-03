@@ -10,6 +10,8 @@ When an operator asks to discuss a hypothetical or explicitly withholds changes,
 
 A new chat can retrieve the account holder’s unfinished document by operational project. The project overview names outstanding drafts. Continuing a charter uses its original draft ID, and making it a record still requires confirmation. In the room demo say “Show us an unfinished charter” for an example.
 
+A signed variance keeps its direction when Luna checks an answer or report. Where workbook measures specify units, the figure check can flag a duration repeated as money or weight. The answer can then be corrected against the recorded figures.
+
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
 
 

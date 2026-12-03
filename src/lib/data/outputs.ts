@@ -12,6 +12,7 @@
  *     table, a recommendation or plain text. A finding names the results it rests on; a figure written in it that none of them holds is
  *     flagged, never let stand as if worked out. A recommendation is marked as the colleague's or the person's view, not a finding.
  * Pure. */
+import { agreesWithUnit, figureToken, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from './figureEvidence';
 import type { QueryResult } from '../workbook/query';
 
 export interface ResultSource { kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
@@ -218,10 +219,11 @@ const FIG = /(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?%?|(?<![\w.])-?\d+(?:\.\d+)
 
 /** Every number a result holds, and what can honestly be read off it: its values, totals, rows, shares of the total, rounded to
  *  1 and 0 places. */
-function heldNumbers(rs: readonly DataResult[]): number[] {
+function heldNumbers(rs: readonly DataResult[], measured: MeasuredFigure[]): number[] {
   const out: number[] = [];
   for (const r of rs) {
     const res = r.result;
+    measureFigures(res.measures, res.groups, res.totals, measured);
     out.push(res.rowsMatched, res.rowsScanned, res.groupsTotal, res.groups.length);
     res.totals.forEach(v => { if (typeof v === 'number') out.push(v); });
     /* a result that shows fewer groups than it has lends no share of the ones it shows — their sum is not the total (the same rule
@@ -234,52 +236,56 @@ function heldNumbers(rs: readonly DataResult[]): number[] {
       const vals = res.groups.map(g => numOf(g.values[mi]));
       if (mi >= firstDerived) {
         const pct = !!res.derived?.[mi - firstDerived]?.fraction;
-        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) out.push(v * 100, Math.abs(v) * 100); }
+        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) out.push(v * 100); }
         continue;
       }
       const shown = vals.reduce<number>((s, v) => s + (v ?? 0), 0);
       const whole = numOf(res.totals[mi] ?? null);
-      const tot = !cut ? shown : whole !== null && /^(sum of |count of |rows$)/i.test(res.measures[mi]) ? whole : 0;
+      const additive = /^(sum of |count of |rows$)/i.test(res.measures[mi]);
+      const tot = additive ? (cut ? whole ?? 0 : shown) : 0;
       for (const v of vals) if (v !== null) { out.push(v); if (tot) out.push((v / tot) * 100); }
-      if (!cut) out.push(shown);
+      if (!cut && additive) out.push(shown);
     }
     for (const g of res.groups) out.push(g.rows);
   }
   return out;
 }
 
-const PACK_G = /^g\b/i;
-
-/** Numbers that are part of a row's label (500 in "500g"), never figures in a report. `labelSources` may be every result in the
- *  conversation, while `rs` is what the section rests on. */
-function labelNumbers(rs: readonly DataResult[]): Set<string> {
-  const out = new Set<string>();
-  for (const r of rs) for (const g of r.result.groups) for (const k of g.key) {
-    for (const m of k.match(FIG) ?? []) out.add(m);
-    for (const m of k.matchAll(/(\d+(?:\.\d+)?)\s*(?:g|kg|ml|l|lb|oz)\b/gi)) out.add(m[1].replace(/,/g, ''));
+/** Only the actual appearance of a complete row label is exempt. Its digits elsewhere are ordinary claims. */
+function labelRanges(text: string, rs: readonly DataResult[]) {
+  const prose = text.toLowerCase();
+  const labels = new Set(rs.flatMap(r => r.result.groups.flatMap(g => g.key)).filter(label => /\d/.test(label) && /\p{L}/u.test(label)));
+  const ranges: [number, number][] = [];
+  for (const original of labels) {
+    const label = original.trim().toLowerCase();
+    for (let start = prose.indexOf(label); start >= 0; start = prose.indexOf(label, start + label.length)) {
+      const end = start + label.length;
+      if (!/[\p{L}\d]/u.test(prose[start - 1] ?? '') && !/[\p{L}\d]/u.test(prose[end] ?? '')) ranges.push([start, end]);
+    }
   }
-  return out;
+  return ranges;
 }
-
-const heldHit = (h: number, n: number, tol: number) => Math.abs(h - n) <= tol || Math.abs(Math.abs(h) - Math.abs(n)) <= tol;
 
 /** The figures written in a text that none of its results hold (to the rounding written) — years, small counts of things named
  *  ("top five", "3 shifts" written as words or digits under 10) and the results' own labels are not figures. */
 export function unbackedFigures(text: string, rs: readonly DataResult[], labelSources?: readonly DataResult[]): string[] {
-  const held = heldNumbers(rs);
-  const labels = labelNumbers(labelSources ?? rs);
+  const measured: MeasuredFigure[] = [];
+  const held = heldNumbers(rs, measured);
+  const labels = labelRanges(text, labelSources ?? rs);
   const out: string[] = [];
   for (const m of text.matchAll(FIG)) {
     const raw = m[0];
     const at = m.index ?? 0;
-    const n = Number(raw.replace(/[,%]/g, ''));
-    if (!Number.isFinite(n) || labels.has(raw) || labels.has(raw.replace(/,/g, ''))) continue;
-    if (PACK_G.test(text.slice(at + raw.length, at + raw.length + 2))) continue;
-    if (Number.isInteger(n) && Math.abs(n) < 10) continue;
-    if (Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
+    const token = figureToken(text, m);
+    const unitName = writtenUnit(text, m);
+    const n = token.value;
+    if (!Number.isFinite(n) || labels.some(([start, end]) => at >= start && at + raw.length <= end)) continue;
+    if (!unitName && !token.explicit && !raw.endsWith('%') && Number.isInteger(n) && Math.abs(n) < 10) continue;
+    if (!unitName && !token.explicit && !raw.includes(',') && !raw.endsWith('%') && Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
     const dp = (raw.replace('%', '').split('.')[1] ?? '').length;
     const tol = 0.5 * 10 ** -dp + 1e-9;
-    if (!held.some(h => heldHit(h, n, tol))) out.push(raw);
+    const matches = (h: number) => matchesFigure(h, n, tol, token.explicit);
+    if (!held.some(matches) || !agreesWithUnit(unitName, measured, matches)) out.push(token.raw);
   }
   return [...new Set(out)];
 }

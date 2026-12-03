@@ -8,7 +8,7 @@ const result = { resultId: 'R1', result: { measures: ['sum of minutes'], groups:
 
 describe('checkFigures', () => {
   it('finds a result\'s figures, its shares and its rounding; marks what nothing holds', () => {
-    const text = 'Sealer lost 264 kg of the 429 — 61.5% of it. The Filler lost about 97 kg. That is 3 stations, 12 stops, in 2026 on 10/11 at 13:42; the Bagger is 15.9% and the wrapper lost 1,250 kg.';
+    const text = 'Sealer lost 264 minutes of the 429 — 61.5% of it. The Filler lost about 97 minutes. That is 3 stations, 12 stops, in 2026 on 10/11 at 13:42; the Bagger is 15.9% and the wrapper lost 1,250 kg.';
     const c = checkFigures(text, [{ says: 'Seen 12 stops.', data: result }], ['today 2026-11-10']);
     expect(c.unsure).toEqual(['1,250']);
     expect(c.checked).toBe(7);
@@ -200,4 +200,23 @@ describe('a year is not a figure — but a number with its thousands marked is n
     /* a derived figure that is not a fraction lends itself only: a rank of 2 is not "200%" */
     expect(checkFigures('That is 200% of plan.', [{ data: { ...data, groups: [{ key: ['x'], values: [1, 1, null, null, 2] }], totals: [1, 1, null, null, null] } }], []).unsure).toEqual(['200%']);
   });
+});
+
+it('checks the direction of an explicitly signed variance against the saved working', () => {
+  const source = [{says:'Shift A variance was −£88,536.'}];
+  expect(checkFigures('Variance was +£88,536.', source, []).unsure).toEqual(['+£88,536']);
+  expect(checkFigures('Variance was −£88,536.', source, []).unsure).toEqual([]);
+  expect(checkFigures('The shortfall was £88,536.', source, []).unsure).toEqual([]);
+  expect(markFigures('A −£88,536, B +£88,536.', ['+£88,536']).filter(x=>x.check)).toEqual([{text:'+£88,536',check:true}]);
+  expect(checkFigures('The adjustment was £4.', [], []).unsure).toEqual(['4']);
+  expect(checkFigures('Variance was −12%.', [{data:{v:-0.12}}], []).unsure).toEqual([]);
+});
+
+it('does not turn 42 documented minutes into £42 or 42 kg', () => {
+  const time = [{data:{result:{measures:['sum of minutes'], groups:[{key:['Bagger'],values:[42]}], totals:[42]}}}];
+  expect(checkFigures('Downtime cost £42.', time, []).unsure).toEqual(['42']);
+  expect(checkFigures('The Bagger lost 42 kg.', time, []).unsure).toEqual(['42']);
+  expect(checkFigures('The Bagger lost 42 minutes.', time, []).unsure).toEqual([]);
+  expect(checkFigures('Downtime cost £42.', [...time, {says:'Idle labour cost £42.'}], []).unsure).toEqual([]);
+  expect(checkFigures('The lost time cost £42.', [], ['We timed 42 minutes on Line B.']).unsure).toEqual(['42']);
 });
