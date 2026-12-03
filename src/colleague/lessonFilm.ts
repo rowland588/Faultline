@@ -206,7 +206,7 @@ export function filmHtml(title: string, scenes: Scene[]): string {
   show(0);</script></body></html>`;
 }
 
-export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Promise<{ words: string; artifact?: HtmlArtifact; kept?: KeptMedia }> {
+export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Promise<{ words: string; artifact?: HtmlArtifact; kept?: KeptMedia; film?: import('./filmLibrary').LibraryFilm }> {
   const study = await getStudy(conversationId);
   let title = 'Teaching film · an example shift';
   let scenes: Scene[] | undefined;
@@ -228,7 +228,7 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
     const kept = ask.subject ? findKept(await mediaLibrary(), ask.subject) : undefined;
     if (kept) return { kept, words: `I have that in the library. It is “${kept.title}”. ${kept.about} The file is on this device.` };
     const known = ask.subject ? findLibraryFilm(ask.subject) : undefined;
-    if (known) return { words: `That is a Factory Science film, “${known.title}”. ${known.about} The video file is not on this device, so I have not played a link in its place.` };
+    if (known) return { film: known, words: `I have that film. “${known.title}”. It is the Factory Science file, and I am playing it.` };
     const plan = filmPlan(ask);
     if (!plan) return { words: `I don’t have a lesson called “${ask.subject}”, so I haven’t made a film and I haven’t invented figures. Ask for a method I teach, such as 5S or the theory of constraints, or say make a film of this once a chart is in the conversation.` };
     title = plan.title;
