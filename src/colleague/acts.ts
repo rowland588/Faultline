@@ -26,6 +26,23 @@ function nextNamedDay(today: string, name: string): string {
   return addDays(today, add);
 }
 
+/** The user explicitly wants a discussion or has withheld permission for this turn. */
+export function discussionOnly(text: string): boolean {
+  const words = text.trim().toLowerCase().replace(/[’]/g, "'").replace(/^(?:hey )?luna[, ]+/, '');
+  const clauses = words.split(/[.!?;]+|,?\s+and then\s+|,?\s+then\s+/).map(s => s.trim()).filter(Boolean);
+  let discuss = false;
+  for (const clause of clauses) {
+    if (/\b(?:do not|don't) (?:record|save|change|create|log|send|update|write) (?:anything|any records?|any actions?)(?: yet| for now| please)?$/.test(clause)
+        || /^(?:(?:let's|let us|can we|could we|i want to|i'd like to) )?(?:just |only )?(?:discuss|talk (?:about|through)|think (?:about|through))\b/.test(clause)
+        || /^(?:what (?:would|might) happen if|what if we|suppose we)\b/.test(clause)) {
+      discuss = true;
+    } else if (/^(?:and |now |please )*(?:(?:can|could|would) you |i (?:want|need) you to )?(?:make|create|build|record|log|add|change|raise|send|save|update|set|mark|write|start|assign)\b/.test(clause)) {
+      discuss = false;
+    }
+  }
+  return discuss;
+}
+
 /** The whole of what was said, as a conversation act — or null, so Luna answers as before. A short timer
  *  ("remind me in twenty minutes") is start_timer, not a reminder for a day. */
 export function conversationAct(text: string, today: string): ConversationAct | null {
