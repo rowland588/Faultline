@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Shift handover recall · 3 December 2026
+
+A 33,000-character fictional handover buried a clutch reference in the middle of a message. Two corrections moved the machine from Line A through Line B to Line C without repeating its name. The request now includes the matching passage and both corrections in order, within the existing text allowance. The full chat, plan and equipment stay on the device. A separate test reproduced a proposed plan change during “What did Priya say about starting the sealer?” Recall of a named speaker now receives the same write protection as “What did we agree?”
+
 ## Discussion and recorded measurements · 3 December 2026
 
 A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
@@ -18,6 +22,10 @@ An informational question about an uploaded file now stays a question. Explicit 
 
 The presentation fixture reproduced an unwanted graph when “yes please” followed four format choices. Luna now asks which format, with no chart or model request until the user chooses. The format choices are spoken as well as printed. A second recall question (“Was it Line B?”) leaves the plan untouched, while an explicit instruction in a second sentence can still update it.
 
+The browser reproduced a stale presentation selection: a table chosen on an earlier reply lost its source after a weekly analysis. Format selections now carry the result references of the originating reply. The packing retest was cut short by the independent 80-answer gateway allowance on turn eight. No more paid runs during this window. [Incomplete run](https://github.com/rowland588/Faultline/actions/runs/47203708748)
+
+The second packing run correctly treated a supplier change as unproven; its grader misread “not proven yet”. It also exposed a tool description promising to price stops without crew and wage inputs. Synthetic count-only jams had advanced the timing step and produced zero lost minutes. Count-only and mixed records are now checked through task_state, the line readback and the report tile.
+
 **Open for the next examination block.** The [packing exam](https://github.com/rowland588/Faultline/actions/runs/47197947947) scored 11/15 turns and 48/52 turn marks. The fixture saved the corrected stop and the problem on the correct line. Its fresh conversation missed the earlier charter draft and no charter was saved. Investigate the scope and ownership of drafts across conversations, how the project method is selected, and why the assistant declared the charter complete. Re-run with synthetic records. Keep this result separate from the six-question workbook exam.
 
 **Project document recovery, in review.** The synthetic next-day test resumes an unfinished charter on the same operational project, using its original draft ID. The original chat reflects the changed deadline. The saved record retains Priya as sponsor, the target and the deadline. A different account, unrelated project and read-only edit are exercised separately. The initial packing result was 5/13 final record checks. Its saved project method was DMAIC even though the assistant later called it Performance 6M. The exam’s “no draft to read” message also fired for a draft with zero required fields missing. The six-question workbook score is independent. The packing readiness mark now checks the reply against the draft’s actual required fields. Its historical score remains as recorded. A project creation receipt returns its saved method and identifies the separate work-within confirmation.
@@ -25,6 +33,10 @@ The presentation fixture reproduced an unwanted graph when “yes please” foll
 The packing run said “Performance (6M)” for a saved DMAIC project. Replaying line_state exposed the cause: its projects list named the planning model. The read capabilities now use the shared project method label, including “Line recovery · DMAIC” for a recovery project. A regression exercises both lookups.
 
 [PR 140](https://github.com/rowland588/Faultline/pull/140) reached Vercel READY and the public version endpoint served 5cf1100b. [PR 141](https://github.com/rowland588/Faultline/pull/141) merged after the project draft and scope checks passed; deployment follows that merge.
+
+A fixture using a signed workbook variance exposed two false figure confirmations: reversing the sign still passed, and documented minutes could support the same number in pounds. Chat and report checks now preserve explicit signs and recognise common explicit measure units. The report also rejects adding group averages into an invented total. A matching number inside a line name or product label is evidence only for the label where it appears. Unlabelled measures still need interpretation.
+
+An attributed meeting turn (“Maya speaking, what if we recorded 181 grams?”) allowed a proposed write into an already approved study. Local intent now uses the actual request while the model transcript retains Maya’s attribution. A direct request to add the measured value still records it. Explicit “do not log that reading” and “should we …?” keep the active records untouched.
 
 ## Luna conversations · 3 December 2026
 

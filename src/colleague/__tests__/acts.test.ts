@@ -96,5 +96,10 @@ it('keeps a discussion read-only for that turn and recognises an explicit next i
   expect(discussionOnly('Please explain the change. Do not create any actions yet.')).toBe(true);
   expect(discussionOnly('Discuss the options, then record the reading.')).toBe(false);
   expect(discussionOnly('Record 181 grams and tell me what it means.')).toBe(false);
+  expect(discussionOnly('Should we log that 181 as a defect?')).toBe(true);
+  expect(discussionOnly('What if the jaws reached 181?')).toBe(true);
+  expect(discussionOnly('Would it help if we increased the limit?')).toBe(true);
+  expect(discussionOnly('Could you log the reading I measured?')).toBe(false);
+  expect(discussionOnly("Don't forget to log the reading.")).toBe(false);
   expect(discussionOnly('What happened last week on Line 2?')).toBe(false);
 });

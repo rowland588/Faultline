@@ -14,6 +14,7 @@ describe('Luna audience demonstration', () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');
     expect(state?.analysis?.rows[1].value).toBe('Sorry, Line B.');
+    expect(state?.analysis?.rows[2].value).toBe('Final correction: Line C.');
   });
   it('opens for an invitation without taking ordinary customer requests', () => {
     expect(demoStart('Luna, show them.')).toBe(true);

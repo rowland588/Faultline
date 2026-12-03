@@ -304,6 +304,7 @@ export interface Timing { firstTextMs?: number; completeMs: number; rounds: numb
 
 export interface LoopAsk {
   turns: GatewayTurn[];
+  personText?: string;
   images?: { photo: string; data: string }[];
   /** Built for the first work round of this answer. Later rounds reuse it unless set_focus (or kin) moved the subject. */
   focus: () => Promise<string> | string;
@@ -356,7 +357,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     ...(ask.worked ?? []),
   ];
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
-  const personText = lastPerson?.text ?? '';
+  const personText = ask.personText ?? lastPerson?.text ?? '';
   const recall = asksForChatRecall(personText);
   const discussion = discussionOnly(personText);
   const readOnlyReason = recall ? 'This is a recall question.' : discussion ? 'The person asked to discuss this without making changes.' : undefined;

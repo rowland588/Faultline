@@ -10,6 +10,8 @@
  * a figure allow it 3% either way — a rounded figure said as rounded is honest.
  * Pure. */
 
+import { agreesWithUnit, figureToken, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from '../lib/data/figureEvidence';
+
 export interface FigureSource { says?: string; data?: unknown }
 
 /** What a sum says when a figure it rests on is found nowhere (capabilities/workout) — and how such a step is known afterwards, when
@@ -48,7 +50,8 @@ const PACK_G_AFTER = /^g\b/i;
 
 /** Every number in a text, read the one way ("1,716" is 1716). */
 export function numbersIn(text: string): number[] {
-  const out = (text.match(NUM) ?? []).map(toNum).filter(Number.isFinite);
+  const signed = text.replace(/−/g, '-').replace(/([+-])([£$€])/g, '$2$1');
+  const out = (signed.match(NUM) ?? []).map(toNum).filter(Number.isFinite);
   /* a figure in pence ("35p", "12.5p a pack") is the pounds it is too (10 November — the bagger investigation exam: "300 packs at 35p"
      worked out as 300 × 0.35 was refused, its 0.35 found nowhere) */
   for (const m of text.matchAll(/(?<![\p{L}\d.,_])(\d+(?:\.\d+)?)\s?p(?![\p{L}\d_])/gu)) { const n = Number(m[1]); if (Number.isFinite(n)) out.push(n, Math.round(n * 1e6) / 1e8); }
@@ -56,11 +59,18 @@ export function numbersIn(text: string): number[] {
 }
 
 /** Every number a value holds, deep — and a query result's shares of its own totals (what can honestly be read off it). */
-function heldIn(v: unknown, out: number[], depth = 0): void {
+function heldIn(v: unknown, out: number[], measured: MeasuredFigure[], depth = 0): void {
   if (depth > 8 || v === null || v === undefined) return;
   if (typeof v === 'number') { if (Number.isFinite(v)) out.push(v); return; }
-  if (typeof v === 'string') { for (const n of numbersIn(v)) out.push(n); return; }
-  if (Array.isArray(v)) { for (const x of v.slice(0, 2000)) heldIn(x, out, depth + 1); return; }
+  if (typeof v === 'string') {
+    for (const n of numbersIn(v)) out.push(n);
+    for (const m of v.matchAll(FIG)) {
+      const unit = writtenUnit(v, m);
+      if (unit) measured.push({unit, value:figureToken(v, m).value});
+    }
+    return;
+  }
+  if (Array.isArray(v)) { for (const x of v.slice(0, 2000)) heldIn(x, out, measured, depth + 1); return; }
   if (typeof v !== 'object') return;
   const o = v as Record<string, unknown>;
   if (o.backed === false) return;
@@ -71,6 +81,7 @@ function heldIn(v: unknown, out: number[], depth = 0): void {
      is added up or counted — an average has no share. */
   if (Array.isArray(o.groups) && Array.isArray(o.measures)) {
     const groups = o.groups as { values?: unknown[] }[];
+    measureFigures(o.measures, groups, o.totals, measured);
     const cut = typeof o.groupsTotal === 'number' && o.groupsTotal > groups.length;
     /* THE DERIVED FIGURES (22 November, lib/workbook/derive — the last of the measures): each is the app's own working as it stands —
        a rate, a share, a change — so it lends itself, and where it is a fraction of one it lends the percentage it is said as
@@ -82,9 +93,9 @@ function heldIn(v: unknown, out: number[], depth = 0): void {
       const vals = groups.map(g => (Array.isArray(g.values) && typeof g.values[mi] === 'number' ? g.values[mi] as number : null));
       if (derived.length && mi >= firstDerived) {
         if (derived[mi - firstDerived]?.fraction) {
-          for (const x of vals) if (x !== null) out.push(x * 100, Math.abs(x) * 100);
+          for (const x of vals) if (x !== null) out.push(x * 100);
           const t = Array.isArray(o.totals) ? o.totals[mi] : null;
-          if (typeof t === 'number' && Number.isFinite(t)) out.push(t * 100, Math.abs(t) * 100);
+          if (typeof t === 'number' && Number.isFinite(t)) out.push(t * 100);
         }
         return;
       }
@@ -98,38 +109,41 @@ function heldIn(v: unknown, out: number[], depth = 0): void {
       if (whole) for (const x of vals) if (x !== null) out.push((x / whole) * 100);
     });
   }
-  for (const k of Object.keys(o).slice(0, 400)) heldIn(o[k], out, depth + 1);
+  for (const k of Object.keys(o).slice(0, 400)) heldIn(o[k], out, measured, depth + 1);
 }
 
 /** The numbers Faultline holds for this answer: what each step said and gave, what the person said, the subject, today. */
-export function heldNumbers(sources: readonly FigureSource[], said: readonly string[]): number[] {
+export function heldNumbers(sources: readonly FigureSource[], said: readonly string[], measured: MeasuredFigure[] = []): number[] {
   const out: number[] = [];
   for (const s of sources) {
     if (s.data && typeof s.data === 'object' && (s.data as { backed?: unknown }).backed === false) continue;
-    if (s.says) heldIn(s.says, out);
-    if (s.data !== undefined) heldIn(s.data, out);
+    if (s.says) heldIn(s.says, out, measured);
+    if (s.data !== undefined) heldIn(s.data, out, measured);
   }
-  for (const t of said) heldIn(t, out);
+  for (const t of said) heldIn(t, out, measured);
   return out;
 }
 
 /** The figures written in an answer and those none of its sources hold. */
 export function checkFigures(text: string, sources: readonly FigureSource[], said: readonly string[]): FigureCheck {
-  const held = heldNumbers(sources, said);
+  const measured: MeasuredFigure[] = [];
+  const held = heldNumbers(sources, said, measured);
   const unsure: string[] = [];
   let checked = 0;
   for (const m of text.matchAll(FIG)) {
     const raw = m[0];
     const at = m.index ?? 0;
     const pct = raw.endsWith('%');
-    const n = toNum(raw);
+    const token = figureToken(text, m);
+    const unitName = writtenUnit(text, m);
+    const n = token.value;
     if (!Number.isFinite(n)) continue;
     const after = text.slice(at + raw.length, at + raw.length + 3);
     if (/^(st|nd|rd|th)\b/i.test(after)) continue;
     /* the day of a date written in words — "15 October", "October 15" — is a date, not a figure (20 November: "to 15 October" was
        marked to check in five answers of the workbook exam) */
     if (!pct && Number.isInteger(n) && n >= 1 && n <= 31 && (MONTH_AFTER.test(text.slice(at + raw.length, at + raw.length + 12)) || MONTH_BEFORE.test(text.slice(Math.max(0, at - 12), at)))) continue;
-    if (!pct && Number.isInteger(n) && Math.abs(n) < 10) continue;
+    if (!pct && !unitName && !token.explicit && Number.isInteger(n) && Math.abs(n) < 10) continue;
     /* "the top 10 reasons": how many she chose to list, not a figure of the data — it was marked, and since the second look it would
        send a right answer back to be written again (22 November, the review) */
     if (!pct && Number.isInteger(n) && n <= 50 && /\btop\s$/i.test(text.slice(Math.max(0, at - 4), at))) continue;
@@ -137,7 +151,7 @@ export function checkFigures(text: string, sources: readonly FigureSource[], sai
     if (!pct && PACK_G_AFTER.test(after)) continue;
     /* a year — never a number written with its thousands marked: "2,000 minutes" is a figure, and was passing unchecked as the year
        2000 (21 November) */
-    if (!pct && !raw.includes(',') && Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
+    if (!pct && !unitName && !token.explicit && !raw.includes(',') && Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
     checked++;
     const dp = (raw.replace('%', '').split('.')[1] ?? '').length;
     /* "2.2 million", "448.8k": a figure rounded to its scale — 2,199,187 said as 2.2 million is the app's own figure, written as
@@ -148,8 +162,9 @@ export function checkFigures(text: string, sources: readonly FigureSource[], sai
     const unit = 0.5 * 10 ** -dp * scale + 1e-9;
     const loose = LOOSE.test(text.slice(Math.max(0, at - 16), at));
     const tol = (h: number) => Math.max(unit, loose ? Math.abs(h) * 0.03 : 0);
-    const hit = held.some(h => Math.abs(h - nv) <= tol(h) || Math.abs(Math.abs(h) - Math.abs(nv)) <= unit || (pct && h > 0 && h <= 1 && Math.abs(h * 100 - n) <= tol(h * 100)));
-    if (!hit && !unsure.includes(raw)) unsure.push(raw);
+    const hit = held.some(h => matchesFigure(h, nv, tol(h), token.explicit) || (pct && h !== 0 && Math.abs(h) <= 1 && matchesFigure(h * 100, n, tol(h * 100), token.explicit)));
+    const unitsAgree = agreesWithUnit(unitName, measured, h => matchesFigure(h, nv, tol(h), token.explicit));
+    if ((!hit || !unitsAgree) && !unsure.includes(token.raw)) unsure.push(token.raw);
   }
   return { checked, unsure: unsure.slice(0, 20) };
 }
@@ -160,11 +175,12 @@ export function markFigures(text: string, unsure: readonly string[]): { text: st
   const out: { text: string; check: boolean }[] = [];
   let last = 0;
   for (const m of text.matchAll(FIG)) {
-    if (!unsure.includes(m[0])) continue;
-    const at = m.index ?? 0;
+    const token = figureToken(text, m);
+    if (!unsure.includes(token.raw)) continue;
+    const at = token.start;
     if (at > last) out.push({ text: text.slice(last, at), check: false });
-    out.push({ text: m[0], check: true });
-    last = at + m[0].length;
+    out.push({ text: token.raw, check: true });
+    last = at + token.raw.length;
   }
   if (last < text.length) out.push({ text: text.slice(last), check: false });
   return out;

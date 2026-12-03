@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { asksWhichLoss, recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
+import { offeredResults, formatSelection, asksWhichLoss, recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
 import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 import { graphAsked } from '../autoChart';
 import type { DataResult } from '../../lib/data/outputs';
-import type { Used } from '../conversation';
+import type { ColleagueTurn, Used } from '../conversation';
 
 const result = (n: number): DataResult => ({
   id: 'R1', title: 'Top losses', at: 1, source: { kind: 'dataset', id: 'stops:w', name: 'Line 2 — stops' },
@@ -84,4 +84,13 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(graphAsked('Graphs', true)).toBe(true);
     expect(graphAsked('Graphs', false)).toBe(false);
   });
+});
+
+it('recovers legacy format clarification references only from its own preceding offer', () => {
+  const offer: ColleagueTurn = {id: 'rank', at: 1, kind: 'reply', suggestions: [...PRESENT_CHIPS], used: [step('R11')]};
+  const clarify: ColleagueTurn = {id: 'choice', at: 2, kind: 'reply', text: PRESENT_ASK, suggestions: [...PRESENT_CHIPS], byCode: true};
+  expect(offeredResults(clarify, [offer, clarify])).toEqual(['R11']);
+  expect(offeredResults(clarify, [offer, {id:'other', at:2, kind:'reply', text:'A different subject.'}, clarify])).toEqual([]);
+  expect(formatSelection('The table, please.')).toBe('A table');
+  expect(formatSelection('What if we made a report?')).toBeUndefined();
 });

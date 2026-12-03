@@ -205,4 +205,19 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
 ok((await t.wide()) <= 1 && (await lastWords()).startsWith('About 45 minutes, I think.'), '9 the phone: the answer inside the screen');
 
+await page.setViewportSize({width: 1440, height: 900});
+await newConversation();
+const beforeCost = bodies.length;
+plan = [
+  () => calls('', BY_CAT),
+  () => ({ok:true, reply:'The lost time cost £30.'}),
+  () => ({ok:true, reply:'I can verify 30 minutes of downtime. I need the crew size and hourly wage to price the idle labour.'}),
+];
+await send('Use the stop records. How long were we down, and can you price that time?');
+await finished(1);
+const cost = await lastTurn();
+ok(bodies.length === beforeCost + 3 && cost.text.includes('30 minutes') && !cost.text.includes('£30')
+  && !cost.unsure.length && cost.used.some(u => u.name === 'look_again'),
+  'The stored answer corrects the proposed £30 to 30 recorded minutes and asks for the pricing inputs');
+
 await t.finish('The second look accepted: an answer with a figure the app never worked, or a plan of her own left open, is sent back to Luna once by the app’s check — the figure and the open step named — and what she then says is the one answer the person has; an answer that traces is final at once; one look only; a question to the person is not unfinished; a share of only the groups a cut result shows is never passed as checked; and a look that does not come back — refused, or stopped part-way — leaves her first answer on the turn, marked as it would have been, never a failed turn.');

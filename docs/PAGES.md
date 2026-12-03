@@ -4,11 +4,19 @@
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
 
+A pasted handover can supply a relevant passage from its middle. Successive location corrections accompany the original mention. Asking what a named colleague said leaves the plan and records untouched.
+
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
-When an operator asks to discuss a hypothetical or explicitly withholds changes, the conversation leaves saved work and the active plan intact. An explicit instruction on the next turn can record the measurement under the existing project permissions.
+Choosing a table, graph, report or complete pack on an earlier answer uses that answer’s figures. Choosing an existing graph opens it again. A missing source prompts a fresh analysis.
+
+Count-only stop entries record frequency. Timing stays the next investigation step until a duration is recorded. Mixed line summaries identify the events without durations. Idle-labour estimates need the line’s crew size and hourly wage.
+
+When an operator asks to discuss a hypothetical or explicitly withholds changes, the conversation leaves saved work and the active plan intact. This also applies to named speakers in a meeting. “Should we log this?” leaves the study untouched. An explicit instruction on the next turn can record the measurement under the existing project permissions.
 
 A new chat can retrieve the account holder’s unfinished document by operational project. The project overview names outstanding drafts. Continuing a charter uses its original draft ID, and making it a record still requires confirmation. In the room demo say “Show us an unfinished charter” for an example.
+
+A signed variance keeps its direction when Luna checks an answer or report. Where workbook measures specify units, the figure check can flag a duration repeated as money or weight. The answer can then be corrected against the recorded figures.
 
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
 

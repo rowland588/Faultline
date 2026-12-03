@@ -17,6 +17,7 @@ import { draftSaid } from '../capabilities/drafts';
 import type { TalkTurn } from '../tools/talk/talk';
 import type { StudyFacts, ToolStudy } from '../lib/study';
 import { lendsNothing, type FigureSource } from './figureCheck';
+import { speakerRequest } from './meetingMemory';
 import { jobSaid } from './job';
 import { domainFocusHint } from '../tools/colleague/colleagueDomain';
 
@@ -54,7 +55,7 @@ export interface Used {
 export type DoneAction = ColleagueAction;
 
 /** A turn of the conversation: Line Talk's own, and on the colleague's what it used and offered. */
-export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
+export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; presentationResultIds?: string[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
 
 /** A conversation's facts — the study's, with what AI Mode keeps on them. */
 /** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
@@ -290,7 +291,8 @@ export function gatewayTurns(turns: readonly ColleagueTurn[], labels: ReadonlyMa
       return [{ role: 'person', text: `${t.text?.trim() ? `${t.text.trim()} ` : ''}(photo ${label}, photoKey ${t.media?.blobKey ?? 'not on this device'})`, at, photo: label }];
     }
     const w = (t.text ?? t.heard ?? '').trim();
-    return w ? [{ role: 'person', text: t.meetingSpeaker ? '[' + t.meetingSpeaker + ', explicitly identified] ' + w : w, at }] : [];
+    const resultContext = t.presentationResultIds?.length ? '\n[Selected from the earlier answer: saved results ' + t.presentationResultIds.join(', ') + ']' : '';
+    return w ? [{ role: 'person', text: (t.meetingSpeaker ? '[' + t.meetingSpeaker + ', explicitly identified] ' + w : w) + resultContext, at }] : [];
   });
 }
 
@@ -365,3 +367,11 @@ export const clearSessionFocus = (patch: Patch, id: string) =>
 /** A turn's used capability changed in place (a write card answered). */
 export const changeUsed = (patch: Patch, id: string, turnId: string, callId: string, change: Partial<Used>) =>
   changeTurn(patch, id, turnId, t => ({ ...t, used: (t.used ?? []).map(u => (u.callId === callId ? { ...u, ...change } : u)) }));
+
+
+/** The gateway receives attribution and evidence references. Local command decisions use the operator's words. */
+export function conversationInput(history: readonly ColleagueTurn[], labels: ReadonlyMap<string, string>) {
+  const last = [...history].reverse().find(t => !t.struck && (t.kind === 'said' || t.kind === 'typed' || t.kind === 'photo'));
+  const words = last?.kind === 'photo' ? undefined : last?.text ?? last?.heard;
+  return {turns: gatewayTurns(history, labels), personText: words ? speakerRequest(words, last?.meetingSpeaker) : undefined};
+}

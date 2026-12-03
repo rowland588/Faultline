@@ -21,13 +21,24 @@ export function attendanceReply(words: string, previous: readonly string[]) {
     return { room: [], words: 'Who is here today?' };
 }
 
+function speakerIntroduction(words: string, speaker: string) {
+  const name = speaker.trim().toLowerCase();
+  const text = words.trim().toLowerCase().replace(/’/g, "'");
+  const starts = [name + ':', name + ' speaking,', 'this is ' + name + ' speaking,',
+    'this is ' + name + '.', 'this is ' + name + ',', "it's " + name + ' speaking,'];
+  return name ? starts.find(prefix => text.startsWith(prefix)) : undefined;
+}
+
 export function chatSpeaker(words: string, room: readonly string[]) {
-  const text = words.trim().toLowerCase();
-  const matches = room.filter(person => {
-    const name = person.split(/\s+[—–-]\s+/)[0].trim().toLowerCase();
-    return name && [name + ':', 'this is ' + name + ' speaking,', name + ' speaking,', 'this is ' + name + '.', 'this is ' + name + ',', 'it’s ' + name + ' speaking,'].some(prefix => text.startsWith(prefix));
-  });
-  return matches.length === 1 ? matches[0].split(/\s+[—–-]\s+/)[0].trim() : undefined;
+  const names = room.map(person => person.split(/\s+[—–-]\s+/)[0].trim());
+  const matches = names.filter(name => speakerIntroduction(words, name));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Local intent excludes the explicitly identified speaker's introduction. The saved utterance stays verbatim. */
+export function speakerRequest(words: string, speaker?: string) {
+  const prefix = speaker && speakerIntroduction(words, speaker);
+  return prefix ? words.trim().slice(prefix.length).trim() : words;
 }
 
 // Older turns may have fallen outside the model's turn window. Only bring back

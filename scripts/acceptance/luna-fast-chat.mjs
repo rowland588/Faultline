@@ -96,4 +96,17 @@ const recall = await continuityExam(t);
 ok(asks.length === beforeRecall + 1, 'job progress came from the plan and the recall question went to the gateway once');
 ok(recall.score === '1/1', 'recall and the complete saved chat survive the request');
 
+const beforeHandover = asks.length;
+plan = [body => {
+  const detail = body.turns.find(turn => turn.text.includes('Monarch uses the Kestrel clutch'));
+  const change = body.turns.findIndex(turn => turn.text.includes('One final correction: Line C.'));
+  const previous = body.turns.findIndex(turn => turn.text.includes('Sorry, Line B.'));
+  const retained = detail?.text.includes('XA-918') && previous >= 0 && change > previous;
+  ok(retained && detail.text.length <= 12000 && body.turns.length < 65, 'a long pasted handover supplies the original passage and both corrections, in order');
+  return {ok:true, reply:retained ? 'Kestrel clutch, supplier reference XA-918, on Line C.' : 'I need the handover again.'};
+}];
+const handover = await continuityExam(t, 'handover');
+ok(asks.length === beforeHandover + 1 && handover.score === '1/1' && !handover.turns[0].steps.length,
+  'one fixture request, zero tools, unchanged equipment and plan, full handover still saved');
+
 await t.finish('F1 hello proved: first words in the app, no gateway; tell-me-what-you-are is Luna in her own words, not a classifier; a work question still runs a read.');
