@@ -4,6 +4,8 @@
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
 
+A percentage in chat or a report is checked against the calculated share or stated rate when the source measures have explicit units.
+
 A report requested on an answer retains each of its saved results. A measured value spoken with a conflicting recognised unit must be clarified before it enters the study.
 
 A pasted handover can supply a relevant passage from its middle. Successive location corrections accompany the original mention. Asking what a named colleague said leaves the plan and records untouched.

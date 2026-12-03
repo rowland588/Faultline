@@ -302,3 +302,9 @@ describe('the register', () => {
     expect(sourceSaid(s)).toBe('“Shift report” — shift.xlsx, came in 1 Nov, ready; holds Shift report (270 rows) [source m]');
   });
 });
+
+it('verifies report percentages against the measured share even when raw minutes have the same number', () => {
+  const r = res('R-jams', [['Jam',30],['Film',90]]);
+  expect(unbackedFigures('Jams accounted for 30% of downtime.', [r])).toEqual(['30%']);
+  expect(unbackedFigures('Jams cost 30 minutes, or 25% of downtime.', [r])).toEqual([]);
+});

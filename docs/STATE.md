@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Percentages and measured quantities · 3 December 2026
+
+A synthetic stop log recorded 30 minutes of jams and 90 of film stops. Both chat and report checks accepted a claim of 30% jams. They now distinguish the raw duration from its calculated 25% share. A quoted 0.3% is already a percentage and cannot be silently multiplied into 30%.
+
 ## Reports and spoken measurements · 3 December 2026
 
 The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it. When results share a timestamp, the latest saved result wins. A direct report request also takes its evidence from the previous measured answer when that answer has no format choices.

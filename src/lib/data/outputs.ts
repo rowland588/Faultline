@@ -12,7 +12,7 @@
  *     table, a recommendation or plain text. A finding names the results it rests on; a figure written in it that none of them holds is
  *     flagged, never let stand as if worked out. A recommendation is marked as the colleague's or the person's view, not a finding.
  * Pure. */
-import { agreesWithUnit, figureToken, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from './figureEvidence';
+import { agreesWithUnit, figureToken, holdShare, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from './figureEvidence';
 import type { QueryResult } from '../workbook/query';
 
 export interface ResultSource { kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
@@ -241,14 +241,14 @@ function heldNumbers(rs: readonly DataResult[], measured: MeasuredFigure[]): num
       const vals = res.groups.map(g => numOf(g.values[mi]));
       if (mi >= firstDerived) {
         const pct = !!res.derived?.[mi - firstDerived]?.fraction;
-        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) out.push(v * 100); }
+        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) holdShare(v * 100, out, measured); }
         continue;
       }
       const shown = vals.reduce<number>((s, v) => s + (v ?? 0), 0);
       const whole = numOf(res.totals[mi] ?? null);
       const additive = /^(sum of |count of |rows$)/i.test(res.measures[mi]);
       const tot = additive ? (cut ? whole ?? 0 : shown) : 0;
-      for (const v of vals) if (v !== null) { out.push(v); if (tot) out.push((v / tot) * 100); }
+      for (const v of vals) if (v !== null) { out.push(v); if (tot) holdShare((v / tot) * 100, out, measured); }
       if (!cut && additive) out.push(shown);
     }
     for (const g of res.groups) out.push(g.rows);

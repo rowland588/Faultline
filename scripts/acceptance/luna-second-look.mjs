@@ -220,4 +220,18 @@ ok(bodies.length === beforeCost + 3 && cost.text.includes('30 minutes') && !cost
   && !cost.unsure.length && cost.used.some(u => u.name === 'look_again'),
   'The stored answer corrects the proposed £30 to 30 recorded minutes and asks for the pricing inputs');
 
+await newConversation();
+const beforeShare = bodies.length;
+plan = [
+  () => calls('', BY_CAT),
+  () => ({ok:true, reply:'Jams accounted for 30% of lost time.'}),
+  () => ({ok:true, reply:'Jams accounted for 50% of lost time, 15 of the 30 recorded minutes.'}),
+];
+await send('Use the recorded stop log. What share of downtime came from jams?');
+await finished(1);
+const share = await lastTurn();
+ok(bodies.length === beforeShare + 3 && share.text.includes('50%') && !share.text.includes('30%')
+  && !share.unsure.length && share.used.some(u => u.name === 'look_again'),
+  'A raw number of minutes cannot pass as a percentage; the saved answer uses the calculated jam share');
+
 await t.finish('The second look accepted: an answer with a figure the app never worked, or a plan of her own left open, is sent back to Luna once by the app’s check — the figure and the open step named — and what she then says is the one answer the person has; an answer that traces is final at once; one look only; a question to the person is not unfinished; a share of only the groups a cut result shows is never passed as checked; and a look that does not come back — refused, or stopped part-way — leaves her first answer on the turn, marked as it would have been, never a failed turn.');

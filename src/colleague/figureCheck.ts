@@ -10,7 +10,7 @@
  * a figure allow it 3% either way — a rounded figure said as rounded is honest.
  * Pure. */
 
-import { agreesWithUnit, figureToken, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from '../lib/data/figureEvidence';
+import { agreesWithUnit, figureToken, holdShare, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from '../lib/data/figureEvidence';
 
 export interface FigureSource { says?: string; data?: unknown }
 
@@ -93,20 +93,20 @@ function heldIn(v: unknown, out: number[], measured: MeasuredFigure[], depth = 0
       const vals = groups.map(g => (Array.isArray(g.values) && typeof g.values[mi] === 'number' ? g.values[mi] as number : null));
       if (derived.length && mi >= firstDerived) {
         if (derived[mi - firstDerived]?.fraction) {
-          for (const x of vals) if (x !== null) out.push(x * 100);
+          for (const x of vals) if (x !== null) holdShare(x * 100, out, measured);
           const t = Array.isArray(o.totals) ? o.totals[mi] : null;
-          if (typeof t === 'number' && Number.isFinite(t)) out.push(t * 100);
+          if (typeof t === 'number' && Number.isFinite(t)) holdShare(t * 100, out, measured);
         }
         return;
       }
       if (typeof m !== 'string' || !/^(sum of |count of |rows$)/i.test(m)) return;
       if (!cut) {
         const tot = vals.reduce<number>((s, x) => s + (x ?? 0), 0);
-        if (tot) { out.push(tot); for (const x of vals) if (x !== null) out.push((x / tot) * 100); }
+        if (tot) { out.push(tot); for (const x of vals) if (x !== null) holdShare((x / tot) * 100, out, measured); }
         return;
       }
       const whole = Array.isArray(o.totals) && typeof o.totals[mi] === 'number' && Number.isFinite(o.totals[mi]) ? o.totals[mi] as number : 0;
-      if (whole) for (const x of vals) if (x !== null) out.push((x / whole) * 100);
+      if (whole) for (const x of vals) if (x !== null) holdShare((x / whole) * 100, out, measured);
     });
   }
   for (const k of Object.keys(o).slice(0, 400)) heldIn(o[k], out, measured, depth + 1);
@@ -133,9 +133,9 @@ export function checkFigures(text: string, sources: readonly FigureSource[], sai
   for (const m of text.matchAll(FIG)) {
     const raw = m[0];
     const at = m.index ?? 0;
-    const pct = raw.endsWith('%');
     const token = figureToken(text, m);
     const unitName = writtenUnit(text, m);
+    const pct = unitName === 'percent';
     const n = token.value;
     if (!Number.isFinite(n)) continue;
     const after = text.slice(at + raw.length, at + raw.length + 3);
