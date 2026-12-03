@@ -142,7 +142,10 @@ ok(/Observed/.test(await t.words('[data-ctx-current] .ai-notes')) && /backs up/.
 ok(/Parked: .*\[thread/.test(asks.at(-1)?.focus ?? ''), '4 the next round’s focus names the parked thread');
 await page.locator(`[data-ctx-parked] [data-parked="${lineName}"]`).getByRole('button', { name: 'Back to this' }).click(); await page.waitForTimeout(1200);
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await page.locator('[data-ctx-parked] [data-parked="Accumulation conveyor"]').count()) === 1, '4 Back to this brings the line back and parks the conveyor');
-await page.reload(); await page.waitForTimeout(2500);
+await page.reload();
+await page.locator('[data-card="raise_problem"][data-card-status="done"]').waitFor({ timeout: 20000 });
+await openLunaContext(page);
+await page.waitForFunction(name => document.querySelector('[data-ctx-current] .ai-ctx-t')?.textContent?.trim() === name, lineName, { timeout: 15000 });
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await page.locator('[data-card-status="done"]').count()) === 1, '4 kept after a reload — the threads and the card');
 await openLunaList(page);
 ok((await page.locator('.ai-conv').count()) >= 1, '4 the conversation is listed on the left');
@@ -154,8 +157,8 @@ ok((await page.locator('.ai-conv').count()) >= 1, '4 the conversation is listed 
   const opts = await row.locator('.ai-conv-menu [role="menuitem"]').allInnerTexts();
   ok(opts.join('|') === 'Open|Rename|Delete', `4 ⋯ on an earlier conversation offers Open, Rename and Delete: ${opts.join(' · ')}`);
   await row.locator('.ai-conv-menu').getByRole('menuitem', { name: 'Rename' }).click(); await page.waitForTimeout(300);
-  await page.locator('.ai-list .ai-conv-name input').fill('Bagger jams walk');
-  await page.locator('.ai-list .ai-conv-name').getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(900);
+  await row.getByRole('textbox', { name: "The conversation's name", exact: true }).fill('Bagger jams walk');
+  await row.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(900);
   ok((await page.locator('.ai-list .ai-conv b').first().innerText()) === 'Bagger jams walk', '4 Rename — the conversation called what the person typed');
   page.once('dialog', d => void d.accept());
   await page.locator('.ai-list .ai-conv-row').first().locator('.ai-conv-more').click(); await page.waitForTimeout(300);
