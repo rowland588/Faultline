@@ -45,7 +45,6 @@ export function Landing() {
         <section className="door-hero">
           <div className="door-presence">
             <LunaGlobe className="door-globe is-alive" size="stage" />
-            <h1 className="door-name">{PRODUCT.name}</h1>
           </div>
           <p className="door-lede">Ask a question, explore your data or pick up a project.</p>
           <p className="door-alive">Figures first. Then the picture, the voice, and the film.</p>

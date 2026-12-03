@@ -63,7 +63,7 @@ ok((await page.locator('.ai[data-ai-slot="page"] .ai-ctx').isVisible()) === fals
 ok((await page.locator('.ai.is-list[data-ai-slot="page"] .ai-list').isVisible()), '1 chats rail is open on a desk — past conversations one click');
 await openLunaContext(page); await openLunaFolds(page);
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await t.words('[data-ai-title]')) === lineName, `1 a new conversation starts on ${lineName}`);
-ok((await page.locator('.ai-empty .ai-sug').count()) === 0 && (await t.words('.ai-empty-g')) === 'Luna', '1 empty: orb and Luna only — no suggestion chips');
+ok((await page.locator('.ai-empty .ai-sug').count()) === 0 && (await page.locator('.ai-empty .luna-globe').count()) === 1 && (await page.locator('.ai-empty-g').count()) === 0, '1 empty: the globe only — no name, no suggestion chips');
 
 /* ---- 2 · a question answered through a read ---- */
 plan = [

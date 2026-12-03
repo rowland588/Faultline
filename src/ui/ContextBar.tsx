@@ -93,7 +93,6 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
     <header className="nv-top">
       <button type="button" className="nv-mark" onClick={() => nav('/')} aria-label={`${PRODUCT.name} — home`}>
         <LogoMark size={28} id="nv" />
-        <span className="nv-name">{PRODUCT.mark}</span>
       </button>
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       {/* THE VISIT IN HAND (lib/visits, C3) — Business B · Visit 11 Nov ▾, its page and End the visit */}

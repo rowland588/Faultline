@@ -131,7 +131,7 @@ export function VoiceMode(p: VoiceModeProps) {
 
       <div className="vm-stage">
         <button type="button" className="vm-orb-b" onClick={speaking ? p.onInterrupt : p.onTap} aria-label={speaking ? 'Interrupt Luna' : p.state === 'idle' ? 'Talk' : 'Luna is listening'} data-voice-orb>
-          <LunaGlobe className="vm-orb" size="stage" named state={p.state} globeRef={orb} />
+          <LunaGlobe className="vm-orb" size="stage" state={p.state} globeRef={orb} />
         </button>
         <p className="vm-state" role="status" aria-live="polite" data-voice-said>{said}</p>
         <div className={'vm-wave' + (live ? ' is-in' : speaking ? ' is-out' : '')} ref={bars} aria-hidden>
