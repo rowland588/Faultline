@@ -14,7 +14,9 @@ export function asksForChatRecall(text: string): boolean {
   if (!/^(?:what|which|who|when|why|how|did|remind me|can you remind me)\b/.test(words)) return false;
   const recall = /\b(?:did (?:we|i|you|they) (?:agree|say|decide|call|mean|discuss|tell|name)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/.test(words);
   const nextRequest = /(?:[?!.;,:]|\b(?:and|then|also))\s*(?:(?:and|then|also|please|can you|could you)\s+)*(?:make|create|build|update|mark|send|save|add|set|start|finish|continue|change|record|write|draft|turn|schedule|show|put|do|use|apply|check|remove|delete|archive|rename|open|run|compare|analyse|analyze|email|export|track|log|assign|calculate)\b/.test(words);
-  return recall && !nextRequest && !/[?!.]\s+\S/.test(words);
+  // A second question can still be recall. Leave mixed turns on the ordinary work path.
+  const followUps = words.split(/[?!.]+\s+/).slice(1);
+  return recall && !nextRequest && followUps.every(part => /^(?:was|were|is|are|did|had)\b/.test(part));
 }
 
 function excerpt(turn: GatewayTurn): GatewayTurn {

@@ -66,6 +66,10 @@ describe('the client loop', () => {
     const recall = await exercise('What is Monarch, and which downtime did we agree to exclude?');
     expect(recall.ran).toEqual([]);
     expect(recall.steps[0].status).toBe('refused');
+    const followUp = await exercise('What did we agree about Monarch? Was it Line B?');
+    expect(followUp.ran).toEqual([]);
+    const compound = await exercise('What did we agree? I want you to mark step two done.');
+    expect(compound.ran.map(r => r.call.name)).toEqual(['job_step']);
     const work = await exercise('What did we agree? Then mark step two done.');
     expect(work.ran.map(r => r.call.name)).toEqual(['job_step']);
   });

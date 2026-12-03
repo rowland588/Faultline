@@ -19,6 +19,7 @@ const GRAPH_ONLY = /^(yes|yeah|yep|ok|okay|sure|go on)?[,. ]*(please)?[,. ]*((ca
 const GRAPH_IT = /^(yes|ok|okay)?[,. ]*(please )?(graph|chart|plot) (it|that|this|them|those)( for me| for us)?[,. ]*(please)?[.!?]*$/i;
 const GRAPH_BARE = /^(yes|ok|okay)?[,. ]*(please )?(as|in|on) (a |the )?(graph|chart|plot)( format| form)?[,. ]*(please|thanks|thank you)?[.!?]*$/i;
 const YES_ONLY = /^(yes|yeah|yep|ok|okay|sure|go on)[,. ]*(please|thanks|thank you)?[.!]*$/i;
+export const acceptsOffer = (words: string) => YES_ONLY.test(words.trim());
 /** Luna already drew, changed or laid out a picture this turn. */
 const DREW = new Set(['make_chart', 'refine_chart', 'build_report']);
 
@@ -30,7 +31,7 @@ export function graphAsked(said: string, offered: boolean): boolean {
   const s = said.trim();
   if (!s || s.length > 80) return false;
   if (offered && /^graphs?$/i.test(s)) return true;
-  return (/(graph|chart|plot)/i.test(s) && (GRAPH_ONLY.test(s) || GRAPH_IT.test(s) || GRAPH_BARE.test(s))) || (offered && YES_ONLY.test(s));
+  return (/(graph|chart|plot)/i.test(s) && (GRAPH_ONLY.test(s) || GRAPH_IT.test(s) || GRAPH_BARE.test(s))) || (offered && acceptsOffer(s));
 }
 /** The newest result of the conversation no chart has been drawn from — two points is enough for a comparison they asked to graph. */
 export function resultToDraw(results: readonly DataResult[], drawn: ReadonlySet<string>): AutoChart | null {

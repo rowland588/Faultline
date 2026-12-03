@@ -346,6 +346,27 @@ await page.locator('[data-voice-talkover="headset"]').click(); await page.waitFo
 await page.keyboard.press('Escape'); await page.waitForFunction(() => !history.state?.flPanel, null, { timeout: 3000 }).catch(() => undefined); await page.waitForTimeout(300);
 await page.evaluate(() => { window.__speakMs = 400; });
 
+/* The presentation choices printed after the figures must reach the person using voice. */
+await page.evaluate(async workspaceId => {
+  const db = await import('/src/db.ts');
+  for (const [index, category] of ['Fixture jam', 'Fixture film', 'Fixture label'].entries()) {
+    const at = Date.UTC(2026, 10, 15, 12, index);
+    await db.addObservation({ id: crypto.randomUUID(), workspaceId, category, asset: 'Case packer',
+      startedAt: at, durationMs: (index + 1) * 60_000, timing: 'stopwatch', count: 1, media: [], createdAt: at, updatedAt: at });
+  }
+}, sd.wsId);
+plan = [
+  () => ({ ok: true, reply: '', calls: [{ id: 'fixture-minutes', name: 'query_data', input: {
+    source: 'stops:' + sd.wsId, title: 'Recorded stop minutes', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }],
+  } }], assistant: { v: 1 } }),
+  () => ({ ok: true, reply: 'Here are the recorded stop minutes.' }),
+];
+const beforeOffer = (await spoken()).length;
+await say('what happened last week with downtime');
+await page.waitForFunction(() => window.__spoken.some(w => /here are the recorded stop minutes/i.test(w)), null, {timeout: 15000});
+await waitState('listening', 8000);
+const offers = (await spoken()).slice(beforeOffer).filter(w => /graphs.*table.*report/i.test(w));
+ok(offers.length === 1, 'The choice of graphs, table or report is also spoken once');
 /* ---- B5 · across voice and text, one conversation ---- */
 plan = [() => ({ ok: true, reply: '', calls: [{ id: 'f1', name: 'set_focus', input: { title: 'How to approach a changeover analysis' } }], assistant: { v: 1 } }), () => ({ ok: true, reply: 'Time it element by element first.' })];
 await say('before that how would you approach a changeover analysis'); await page.waitForTimeout(2600);

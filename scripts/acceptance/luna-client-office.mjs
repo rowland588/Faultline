@@ -104,10 +104,20 @@ const detail = await page.evaluate(async () => {
 });
 ok(JSON.stringify(detail) === '[8,25]', 'the drill-down ties the ranked 33 minutes back to the individual days');
 const beforeGraph = asks.length;
-await page.locator('.ai-sug', { hasText: 'Graphs' }).click();
+const chartCount = () => page.evaluate(async () => {
+  const { listAllStudies } = await import('/src/db.ts');
+  return (await listAllStudies()).reduce((count, study) => count + (study.facts?.charts?.length ?? 0), 0);
+});
+const beforeChoice = await chartCount();
+await send('yes please');
+await answered(4);
+const clarification = await page.locator('.ai-turn.is-colleague').last().innerText();
+ok(/graph/i.test(clarification) && /table/i.test(clarification) && /report/i.test(clarification) && clarification.includes('?')
+  && asks.length === beforeGraph && await chartCount() === beforeChoice, 'A spoken-style yes after multiple formats asks which one, with no extra chart or model call');
+await page.locator('.ai-sug', { hasText: 'Graphs' }).last().click();
 await page.waitForFunction(() => /graphs?/i.test((document.querySelector('.ai-box')?.value ?? '')), { timeout: 4000 }).catch(() => undefined);
 await page.getByRole('button', { name: 'Send', exact: true }).click();
-await answered(4);
+await answered(5);
 ok(asks.length === beforeGraph, '3 Graphs — drawn in the app, no gateway');
 ok((await page.locator('[data-chart]').count()) >= 1, '3 Graphs — a chart from the app’s result');
 const alt = await page.locator('[data-chart] img').last().getAttribute('alt') ?? '';
@@ -118,7 +128,7 @@ plan = [
   then('Last week was heavier.'),
 ];
 await send('what happened last week compared to the week before as a graph');
-await answered(5);
+await answered(6);
 const weeklyResult = await page.evaluate(async () => {
   const { listAllStudies } = await import('/src/db.ts');
   return (await listAllStudies()).some(s => s.facts?.colleague && s.facts?.results?.some(r => r.title === 'Minutes by week'));

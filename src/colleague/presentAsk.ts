@@ -9,7 +9,7 @@ import type { Used } from './conversation';
 
 export type PresentForm = 'graphs' | 'table' | 'report';
 
-export const PRESENT_ASK = "Would you like the graphs, a written report or the whole presentation pack?";
+export const PRESENT_ASK = "Which would you like: graphs, a table, a written report, or all formats?";
 export const PRESENT_CHIPS = ['Graphs', 'A table', 'A report', 'All formats'] as const;
 
 const command = (s: string) => s.trim()
