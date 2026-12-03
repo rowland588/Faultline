@@ -255,10 +255,16 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <input aria-label="A picture or a video" type="file" accept="image/*,video/*" onChange={e => setKeeping(k => ({ ...k, file: e.target.files?.[0] }))} />
         <button type="submit" className="btn" disabled={!keeping.file || !keeping.title.trim() || !keeping.about.trim()}>Keep the file</button>
       </form>
-      <details>
-        <summary>Factory Science · {FACTORY_SCIENCE.length} films, described. The video files are not on this device.</summary>
+      <details open>
+        <summary>Factory Science · {FACTORY_SCIENCE.length} films</summary>
         <ul className="ai-convs">{FACTORY_SCIENCE.map(film => (
-          <li key={film.id} className="ai-conv-row"><p className="ai-conv"><b>{film.title}</b><span>{film.about}</span></p></li>
+          <li key={film.id} className="ai-conv-row">
+            <button type="button" className="ai-conv" onClick={() => setPlaying(playing === film.id ? null : film.id)}>
+              <b>{film.title}</b>
+              <span>Video file</span>
+            </button>
+            {playing === film.id && <LibraryPlayer item={film} />}
+          </li>
         ))}</ul>
       </details>
     </section>

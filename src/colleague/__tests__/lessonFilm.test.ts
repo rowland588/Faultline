@@ -29,8 +29,8 @@ describe('a film from an ask', () => {
     expect(lesson?.scenes.some(scene => /71\.8%/.test(scene.figure))).toBe(false);
     expect(lesson?.scenes[0]?.say).toMatch(/not your line/i);
     expect(filmPlan({ subject: 'underwater basket weaving', ofThis: false })).toBeUndefined();
-    expect(findLibraryFilm('sensors')?.title).toMatch(/Sensors/);
-    expect(findLibraryFilm('downtime')?.title).toBe('Downtime Data Story');
-    expect(findLibraryFilm('5S')).toBeUndefined();
+    expect(findLibraryFilm('5 whys')?.title).toMatch(/5 Whys/);
+    expect(findLibraryFilm('oee')?.title).toMatch(/OEE/);
+    expect(findLibraryFilm('sensors for a robot')).toBeUndefined();
   });
 });
