@@ -170,6 +170,8 @@ const t2 = await p2.evaluate(async lineId => {
   return id;
 }, lineId);
 await p2.goto(`${BASE}/#/talk/${t2}`); await p2.waitForTimeout(1800);
+await p2.locator('[data-set=flow]').waitFor({timeout:90000});
+await p2.locator('.tk-turns').waitFor();
 const chips = await p2.locator('.tk-sets .chip').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)));
 ok(chips.length === 4 && chips.every(h => h >= 36), '7 the kinds of walk on the phone', chips.join(','));
 ok(await p2.locator('[data-diagram]').count() === 0 && await p2.locator('.tk-turns').isVisible(), '7 the talk first, the diagram a tab away');

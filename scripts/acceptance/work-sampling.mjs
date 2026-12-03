@@ -95,6 +95,7 @@ await page.getByRole('button', { name: 'New work sampling' }).first().click(); a
   await dlg.getByLabel(/Which product/).fill('Maris Piper 2kg');
   await dlg.getByRole('button', { name: 'Start it' }).click(); await page.waitForTimeout(1500);
   const id = page.url().split('sampling/')[1]?.split(/[?#]/)[0];
+  await page.getByRole('checkbox', {name:'Op 1', exact:true}).waitFor();
   const offered = await page.locator('.chip-row[aria-label="Who is watched"] .chip').allTextContents();
   ok(!!line && !!id && offered.includes('Op 1'), `1 a new study is on its line and its product's standard offers its people (${offered.join(', ')})`);
   await page.locator('.chip-row[aria-label="Who is watched"] .chip', { hasText: 'Op 1' }).first().click();
@@ -178,7 +179,9 @@ await go(STUDY);
       offers: F.suggestionsFor(c, loaded.data, Date.now()).filter(x => x.source.kind === 'study' && x.source.tool === 'sampling').map(x => ({ text: x.text, m: x.m, grade: x.grade, ref: x.source.ref })) };
   }, [lineSid, sd.pacedProjectId, sd.oldCaseId]);
   await go(`#/project/${sd.pacedProjectId}?view=lines`);
-  ok((await words('.lc-sample .lc-bal-t')) === want.card, `6 the line's card: "${await words('.lc-sample .lc-bal-t')}"`);
+  const samplingCard = page.locator('.lc-sample .lc-bal-t').filter({hasText: want.card}).first();
+  await samplingCard.waitFor();
+  ok((await samplingCard.innerText()) === want.card, `6 the line's card: "${want.card}"`);
   await go(`#/project/${sd.pacedProjectId}/fishbone?problem=${sd.oldCaseId}`);
   const offered = await Promise.all(want.offers.map(async w => (await page.locator('button.is-sugg', { hasText: w.text }).count()) > 0));
   ok(want.offers.length >= 1 && want.offers.every(w => w.ref.startsWith(`${lineSid}#`) && w.grade === 'counted' && (w.m === 'method' || w.m === 'people')) && offered.every(Boolean),

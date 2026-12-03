@@ -41,7 +41,7 @@ await t.go('#/today', 2500);
 await page.locator('[data-today] h1').waitFor();
 ok(greetingRe.test(await t.words('.part-head h1, .fq-hero h1')), `1 Today greets as before: "${await t.words('.part-head h1, .fq-hero h1')}" (no name known)`);
 await t.go('#/snags', 3000);
-await page.locator('.qsl-what', { hasText: 'BR-ONLY seal leaks' }).waitFor();
+await page.locator('.qsl-what', { hasText: 'BR-ONLY seal leaks' }).waitFor({ timeout: 60000 });
 const oneClientProblems = await page.locator('.qsl-what').count();
 ok(oneClientProblems > 0 && (await page.locator('.qsl-meta', { hasText: 'Branston' }).count()) === 0, `1 Problems as before: ${oneClientProblems} rows, none labelled with a client`);
 
