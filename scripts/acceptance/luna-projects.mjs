@@ -11,7 +11,7 @@ await t.seed();
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 
 await t.go('#/', 2600);
-await page.locator('.ai-empty-g').waitFor({ timeout: 60000 });
+await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 60000 });
 ok((await page.locator('.ai.is-list [data-luna-drawer]').count()) === 1, '1 desk drawer is open');
 ok((await page.locator('[data-luna-drawer] .ai-drawer-body > [data-luna-artifacts] details[open]').count()) === 1, '1 Artifacts is expanded in the root drawer');
 ok((await page.locator('[data-luna-new-project]').filter({ hasText: /New project/ }).count()) === 1, '1 New project starts a Luna work folder from Luna');
@@ -104,7 +104,7 @@ await page.locator('[data-luna-folder-back]').click();
 await page.locator('[data-luna-new-project]').waitFor({ timeout: 8000 });
 await page.setViewportSize({ width: 390, height: 844 });
 await t.go('#/ai', 2600);
-await page.locator('.ai-empty-g').waitFor({ timeout: 20000 });
+await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 20000 });
 await page.locator('.nv-top [data-ai-chats]').click();
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-drawer]').waitFor({ timeout: 8000 });
 await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-project="Packing week"]').waitFor({ timeout: 15000 });

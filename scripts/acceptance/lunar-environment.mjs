@@ -23,7 +23,7 @@ const errs = []; page.on('pageerror', e => errs.push(e.message));
 
 /* ---- 1 · #/ is Luna */
 await t.go('#/', 2600);
-await page.locator('.ai-empty-g').waitFor({ timeout: 60000 });
+await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 60000 });
 ok((await page.locator('.nv-top.is-env').count()) === 1 && (await page.locator('[data-ai-slot="page"]').count()) === 1, '1 #/ opens the environment: Luna’s conversation is the page');
 ok((await page.locator('.nv.is-env .nv-rail:visible').count()) === 0 && (await page.locator('.nv-tabs:visible').count()) === 0 && (await page.locator('.nv.is-env .nv-bar:visible').count()) === 0 && (await page.locator('.nv-goto').count()) === 0,
   '1 Luna’s product shell — no factory rail, tabs or phone bar around her');
@@ -70,7 +70,7 @@ ok(menuItems.length <= 4 && !menuItems.some(x => /Speak replies|Conversation —
   `1 desk empty: Settings menu is short (${menuItems.join(' · ') || 'none'})`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 /* ---- 2 · the two names */
-ok((await t.words('.ai-empty-g')) === 'Luna', '2 the page names Luna — orb, name, compose; the bar does not repeat her');
+ok(await page.locator('.ai-empty .luna-globe').isVisible() && await page.locator('.ai-empty .luna-globe-name, .ai-empty-g').count() === 0, '2 the empty page is the globe, with no written name');
 ok(await page.locator('[data-env-lines]').count() === 0, 'no factory mode switch in the drawer');
 
 /* ---- 3 · Everything — from Settings, not the first screen */

@@ -53,7 +53,7 @@ const L2 = await page.evaluate(async () => {
 await t.go('#/ai', 3000);
 await page.locator('.ai-box').waitFor({ state: 'visible', timeout: 20000 });
 
-ok((await page.locator('.ai-empty .ai-orb').count()) >= 1 && (await t.words('.ai-empty-g')) === 'Luna', '0 empty — orb and Luna');
+ok((await page.locator('.ai-empty .ai-orb').count()) >= 1 && (await page.locator('.ai-empty-g').count()) === 0, '0 empty — the globe, no written name');
 ok((await page.locator('.ai-empty .ai-sug').count()) === 0, '0 empty — no Faultline chips');
 
 const beforeHello = asks.length;

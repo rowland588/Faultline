@@ -54,9 +54,8 @@ export function RoomDemoStage({
     >
       <div className="room-demo-frame">
         <header>
-          <LunaGlobe className="room-demo-globe is-alive" size="stage" named />
+          <LunaGlobe className="room-demo-globe is-alive" size="stage" />
           <div className="room-demo-live">
-            <strong>Luna</strong>
             <span>Live · packing line · prepared</span>
           </div>
           <button onClick={finish}>Finish demo</button>
@@ -91,7 +90,7 @@ export function RoomDemoStage({
             </p>
           </div>
           <section className="room-demo-screen" key={demo.view + ':' + demo.lesson + ':' + demo.selected} aria-label={demo.view === 'tutorial' ? lesson.shows : 'The view'}>
-            <div className="room-demo-screen-bar"><span>Luna</span><span>Screen</span></div>
+            <div className="room-demo-screen-bar"><span>Screen</span></div>
             <div className="room-demo-view">
             {demo.view === 'tutorial' && <p className="room-demo-view-k">{lesson.shows}</p>}
             {demo.view === 'tutorial' ? (

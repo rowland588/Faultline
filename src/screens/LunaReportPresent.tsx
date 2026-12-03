@@ -45,7 +45,7 @@ function RoomGlobe() {
   }, []);
   return (
     <div className="lr-present-globe">
-      <LunaGlobe className="is-alive" size="stage" named state={speaking ? 'speaking' : undefined} globeRef={globe} />
+      <LunaGlobe className="is-alive" size="stage" state={speaking ? 'speaking' : undefined} globeRef={globe} />
     </div>
   );
 }
