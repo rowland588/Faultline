@@ -54,7 +54,7 @@ export interface ExamTurn {
   attach?: () => File;
   marks: (s: TurnSeen) => Mark[];
   /** What the application's records must hold after this turn — read from the database, never from her words. */
-  records?: (env: ExamEnv) => Promise<Mark[]>;
+  records?: (env: ExamEnv, seen: TurnSeen) => Promise<Mark[]>;
 }
 /** What a record mark reads with: the scenario's own ids (lines, machines), when the run began, the conversations so far. */
 export interface ExamEnv { ids: Record<string, string>; since: number; conversations: string[]; conversationId: string }
@@ -306,7 +306,7 @@ export async function runScenario(sc: ExamScenario, o: RunOpts): Promise<{ conve
     await changeTurn(patchStudy, cid, rid, x => { const { answering: _a, ...rest } = x; void _a; return { ...rest, text: reply || (end.ok ? 'Done.' : end.why), ...(end.ok && end.unsure.length ? { unsure: end.unsure } : {}), ...(end.ok && end.checked ? { checked: end.checked } : {}) }; });
     const seen: TurnSeen = { reply, steps: [...seenSteps.values()], unsure: end.ok ? end.unsure : [], ok: end.ok, ...(end.ok ? {} : { why: end.why }), lineA: ids.lineA ?? '', lineB: ids.lineB ?? '', ids };
     const said = end.ok ? t.marks(seen).map(x => ({ ...x, on: 'turn' as const })) : [{ what: 'Answered', pass: false, said: end.why, on: 'turn' as const }];
-    const held = t.records ? (await t.records(env()).catch(e => [{ what: 'The records could be read', pass: false, said: (e as Error).message }])).map(x => ({ ...x, on: 'records' as const })) : [];
+    const held = t.records ? (await t.records(env(), seen).catch(e => [{ what: 'The records could be read', pass: false, said: (e as Error).message }])).map(x => ({ ...x, on: 'records' as const })) : [];
     const marks = [...(attached ? [{ ...attached, on: 'records' as const }] : []), ...said, ...held];
     const tr: TurnRun = { id: t.id, scenario: t.scenario, say: t.say, reply, steps: seen.steps.map(u => ({ name: u.name, status: u.status, ...(u.auto ? { auto: true } : {}), ...(u.status !== 'done' || u.kind === 'write' ? { says: u.says.slice(0, 300) } : {}), ...(cards.has(u.callId) ? { card: cards.get(u.callId) } : {}) })), marks, pass: marks.every(x => x.pass), ms: Date.now() - started, ...(end.timing.firstTextMs !== undefined ? { firstMs: end.timing.firstTextMs } : {}), conversationId: cid };
     turns.push(tr);

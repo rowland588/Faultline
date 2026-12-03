@@ -173,7 +173,8 @@ export const startProject: Capability = {
     const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method, input.program, { lineIds: input.lineIds, engagementId: folder?.id });
     const picked = lines.filter((w): w is NonNullable<typeof w> => !!w);
 
-    return { ok: true, says: `Started “${p.name}”, a ${methodByKey(input.method)?.name ?? input.method} project on ${picked.map(w => w.name).join(' and ')}.`, data: { id: p.id }, refs: [projectRef(p), ...picked.map(lineRef)] };
+    return { ok: true, says: `Started “${p.name}”, a ${methodByKey(input.method)?.name ?? input.method} project on ${picked.map(w => w.name).join(' and ')}.`, data: { id: p.id, method: p.method, workWithinApproved: false,
+      next: 'If the person asked to work inside this investigation, offer work_within with this projectId. Starting a project grants no ongoing approval.' }, refs: [projectRef(p), ...picked.map(lineRef)] };
   },
 };
 

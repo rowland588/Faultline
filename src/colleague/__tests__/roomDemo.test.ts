@@ -5,6 +5,11 @@ import { invokeColleague } from '../colleagueAsk';
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows how an unfinished project charter is continued in the next meeting', async () => {
+    const state = await demoAnswer(startDemo(), 'Show us an unfinished charter');
+    expect(state?.analysis?.rows.map(r => r.label)).toEqual(['First meeting', 'Next meeting', 'Save']);
+    expect(state?.words).toContain('confirm the save');
+  });
   it('shows the original machine definition in the long-chat demonstration', async () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');

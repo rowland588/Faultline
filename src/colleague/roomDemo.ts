@@ -223,6 +223,13 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) (?:an? )?unfinished charter|how do you resume a charter)$/.test(s)) {
+    return {...state, view: 'analysis', playing: false, analysis: {question: 'Example · picking up a project tomorrow', rows: [
+      {label: 'First meeting', value: 'Packing Line 1 · Bagger downtime · Sponsor: Priya Shah'},
+      {label: 'Next meeting', value: 'Open the same project and ask what its draft still needs.'},
+      {label: 'Save', value: 'Give the remaining details and confirm. The project keeps one charter.'},
+    ]}, words: 'Suppose we finish today with Priya sponsoring the bagger investigation and its charter still in draft. Tomorrow you can ask me to pick it up in a new chat in that project. I can read what is already there and ask for the missing details before you confirm the save.'};
+  }
   if (/^(?:luna[, ]+)?(?:show (?:me|us) a long chat|how do you follow a long conversation)$/.test(s)) {
     const definition = 'Monarch is our carton sealer.';
     const question = 'What did we mean by Monarch?';

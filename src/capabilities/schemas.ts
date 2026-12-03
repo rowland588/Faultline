@@ -172,8 +172,8 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'draft_state',
     kind: 'read',
-    description: 'What a draft being built in this conversation holds: each field captured with its value and how it is known (and what a correction replaced), what is still missing, and a custom sheet\'s metrics as the app works them. With no draftId, every draft in the conversation. Use it when the person asks what has been captured or what is missing.',
-    input_schema: obj({ draftId: str('The draft\'s id; every draft when left out', 80) }),
+    description: 'What a draft being built in this conversation holds: each field captured with its value and how it is known (and what a correction replaced), what is still missing, and a custom sheet\'s metrics as the app works them. Pass the projectId to find your unfinished documents from earlier conversations on that project. Use its draftId and projectId to continue the original. Use it when the person asks what has been captured or what is missing.',
+    input_schema: obj({ projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id; every draft when left out', 80) }),
   },
   // ── Local: change only the conversation or the device, no confirmation ───────
   {
@@ -315,7 +315,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     kind: 'local',
     description: 'Put what the person said into a draft\'s fields — every value exactly as they said it, with how it is known; never a value they did not give, never a figure you worked out. A value given again for a field is a correction: it replaces the old one, which is kept beside it. Returns what was kept, corrected, refused and what is still missing.',
     input_schema: obj({
-      draftId: str('The draft\'s id', 80),
+      projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id', 80),
       values: {
         type: 'array', minItems: 1, maxItems: 30,
         items: obj({
@@ -398,7 +398,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'start_project',
     kind: 'write',
-    description: 'Start a project on one or more lines with one of the app\'s eight methods.',
+    description: 'Start a project on one or more lines with one of the app\'s methods. If they also ask to work inside it, use work_within with the returned projectId for its own confirmation.',
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
@@ -958,7 +958,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     name: 'make_record',
     kind: 'write',
     description: 'Make a draft into a real record through the app\'s own functions, once its essentials are captured — the person sees a card and confirms. On a draft already made, it updates that record with only what changed in the conversation since. On a factory draft it makes its lines (with their client, site and area) and puts its machines on them, matching what the app already holds — held while a document\'s proposal waits for the person\'s word or a difference is not picked. Never say it is saved until the result says so.',
-    input_schema: obj({ draftId: str('The draft\'s id', 80) }, ['draftId']),
+    input_schema: obj({ projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id', 80) }, ['draftId']),
   },
   // ── Understanding the app, the person's aim and where the work belongs (9 November, docs/AI-CONTEXT.md) ──────
   {
