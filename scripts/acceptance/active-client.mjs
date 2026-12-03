@@ -42,7 +42,10 @@ await page.locator('[data-today] h1').waitFor();
 ok(greetingRe.test(await t.words('.part-head h1, .fq-hero h1')), `1 Today greets as before: "${await t.words('.part-head h1, .fq-hero h1')}" (no name known)`);
 await t.go('#/snags', 3000);
 await page.locator('.qsl-what', { hasText: 'BR-ONLY seal leaks' }).waitFor({ timeout: 60000 });
-const oneClientProblems = await page.locator('.qsl-what').count();
+// Line problems arrive before the project's register is loaded. Compare the complete set of names.
+await page.locator('.qsl-job .qsl-what').first().waitFor({ timeout: 60000 });
+const oneClientProblemNames = (await page.locator('.qsl-what').allInnerTexts()).sort();
+const oneClientProblems = oneClientProblemNames.length;
 ok(oneClientProblems > 0 && (await page.locator('.qsl-meta', { hasText: 'Branston' }).count()) === 0, `1 Problems as before: ${oneClientProblems} rows, none labelled with a client`);
 
 /* 2 — A SECOND BUSINESS, with records of its own */
@@ -110,8 +113,10 @@ for (const [who, mine, theirs] of [['Branston', 'BR-ONLY', 'B-ONLY'], ['Business
     : todayLines.length > 0 && !todayLines.includes(b.line) && todayLines.every(id => branstonLines.some(l => l.id === id))),
     `3 ${who} — Today: ${todayLines.length} line${todayLines.length === 1 ? '' : 's'}, all ${who}’s, none of the other's records`);
   await t.go('#/snags', 3000);
-  const probs = await page.locator('.qsl-what').allInnerTexts();
-  ok(probs.some(p => p.includes(mine)) && !probs.some(p => p.includes(theirs)) && (who === 'Branston' ? probs.length === oneClientProblems : probs.length === 1),
+  await page.locator('.qsl-what', { hasText: mine }).first().waitFor({ timeout: 60000 });
+  if (who === 'Branston') await page.locator('.qsl-job .qsl-what').first().waitFor({ timeout: 60000 });
+  const probs = (await page.locator('.qsl-what').allInnerTexts()).sort();
+  ok(probs.some(p => p.includes(mine)) && !probs.some(p => p.includes(theirs)) && (who === 'Branston' ? JSON.stringify(probs) === JSON.stringify(oneClientProblemNames) : probs.length === 1),
     `3 ${who} — Problems: ${probs.length} rows, its own and none of the other's`);
   await t.go('#/actions', 3500);
   txt = await body();
