@@ -4,7 +4,8 @@ import { uid } from '../lib/ids';
 import { getStudy } from '../db';
 import { outputsOfConversation } from '../capabilities/data';
 import { chartNow, seriesOf, type ConvReport } from '../lib/data/outputs';
-import { runLossEngine, type LossEngineReport } from '../lib/lossEngine/runLossEngine';
+import { runLossEngine } from '../lib/lossEngine/runLossEngine';
+import type { LossEngineReport } from '../lib/lossEngine/types';
 import { saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
