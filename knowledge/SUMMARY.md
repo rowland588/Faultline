@@ -4,15 +4,15 @@ Worked out from `src/catalogue/` by `node scripts/catalogue.mjs summary --write`
 
 **239 entries** across 23 disciplines, behind them **182 method records** (`knowledge/methods/`) and **22 problem routes**.
 
-**How many tools:** 32 tools a person can open on a page of their own. Built inside them: 115 methods. Built into the app but not tools (Problems, Actions, reports, the stage gate): 32. Not built yet: 22; needing research: 11; left out on purpose: 27. The table below counts *entries* — methods and parts as well as tools — so its "Available" is not a count of tools.
+**How many tools:** 32 tools a person can open on a page of their own. Built inside them: 116 methods. Built into the app but not tools (Problems, Actions, reports, the stage gate): 32. Not built yet: 22; needing research: 10; left out on purpose: 27. The table below counts *entries* — methods and parts as well as tools — so its "Available" is not a count of tools.
 
 | Status | Entries |
 |---|---|
-| Available (`available`) | 178 |
+| Available (`available`) | 179 |
 | Partly (`partial`) | 1 |
 | Planned (`specified`) | 0 |
 | Not built yet (`to-build`) | 22 |
-| Research first (`research`) | 11 |
+| Research first (`research`) | 10 |
 | Left out on purpose (`left-out`) | 27 |
 
 ## By discipline
@@ -21,7 +21,7 @@ Worked out from `src/catalogue/` by `node scripts/catalogue.mjs summary --write`
 |---|---|---|---|---|---|---|---|
 | Lean manufacturing and waste | 20 | 15 |  |  | 4 | 1 |  |
 | Industrial engineering and work measurement | 14 | 10 | 1 |  | 2 | 1 |  |
-| Capacity, throughput and bottlenecks | 17 | 15 |  |  | 1 | 1 |  |
+| Capacity, throughput and bottlenecks | 17 | 16 |  |  | 1 |  |  |
 | Equipment performance and losses | 11 | 9 |  |  |  |  | 2 |
 | Maintenance, reliability and TPM | 11 | 10 |  |  |  | 1 |  |
 | Changeovers | 5 | 4 |  |  | 1 |  |  |
@@ -71,18 +71,17 @@ Worked out from `src/catalogue/` by `node scripts/catalogue.mjs summary --write`
 
 ## By the shape it takes
 
-- a tool of its own: 81
+- a tool of its own: 82
 - a mode of another tool: 87
 - a part several tools share: 27
 - a way through several tools: 7
 - a report or board: 26
-- decided after research: 11
+- decided after research: 10
 
 ## Research first
 
 - FC-018 Lean maturity assessment — Models differ and are often proprietary.
 - FC-023 Predetermined motion times — MTM and MOST — The tables are licensed and need certified analysts.
-- FC-047 Line simulation — stops, buffers and output — Needs repair times measured first, and must stay simple.
 - FC-065 Reliability-centred maintenance — Heavy; for the critical few.
 - FC-085 Line acceptance on the EN 415-11 time model — A common language with OEMs — once the standard’s text is read.
 - FC-129 Acceptance sampling by attributes — AQL plans — The ISO tables are copyright — research how to offer plans honestly.
