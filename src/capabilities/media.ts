@@ -4,7 +4,6 @@
 import { anyone } from './access';
 import { checkObject } from './check';
 import type { Capability } from './types';
-import { makeLessonFilm } from '../colleague/lessonFilm';
 
 export const makeMedia: Capability = {
   name: 'make_media',
@@ -17,6 +16,8 @@ export const makeMedia: Capability = {
   allowed: anyone,
   async run(ctx, input: { subject?: string; of?: 'this' }) {
     if (!ctx.conversationId) return { ok: false, why: 'A film is made in a conversation.' };
+    // The lesson builder also creates documents through the capability registry. Load it once the registry is ready.
+    const { makeLessonFilm } = await import('../colleague/lessonFilm');
     const made = await makeLessonFilm(ctx.conversationId, { subject: input.subject?.trim() ?? '', ofThis: input.of === 'this' });
     if (made.kept) return { ok: true, says: made.words, refs: [], data: made.kept };
     if (made.film) return { ok: true, says: made.words, refs: [], data: made.film };
