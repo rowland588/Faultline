@@ -83,6 +83,8 @@ export interface Series {
   unit: string;
   /** What it says beside the picture: what was left out, what was not recorded, that a value is a share. */
   notes: string[];
+  /** Which saved groups the chart actually includes, also shown with its leading finding. */
+  scopeNotes?: string[];
   measure: string;
   total: number | null;
   /** WHAT IT SHOWS, worked by code (docs/LUNA-NEXT.md L5): the biggest and its share, a line's first-to-last change, how many beat a
@@ -104,11 +106,13 @@ export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResul
   const notes: string[] = [];
   const sourceIsPartial = res.groupsTotal > res.groups.length;
   if (sourceIsPartial) notes.push(`Showing ${res.groups.length} of ${res.groupsTotal} groups in the saved result; this chart and its finding use only those shown. Narrow the question to inspect the others.`);
+  const selectionStart = notes.length;
   const low = (s: string) => s.trim().toLowerCase();
   if (spec.only?.length) { const keep = new Set(spec.only.map(low)); const before = rows.length; rows = rows.filter(x => keep.has(low(x.label)) || x.label.split(' · ').some(p => keep.has(low(p)))); if (rows.length < before) notes.push(`Only ${spec.only.join(', ')}.`); }
   if (spec.exclude?.length) { const out = new Set(spec.exclude.map(low)); const gone = rows.filter(x => out.has(low(x.label)) || x.label.split(' · ').some(p => out.has(low(p)))); rows = rows.filter(x => !gone.includes(x)); if (gone.length) notes.push(`Left out: ${gone.map(x => x.label).join(', ')}.`); }
   if (spec.type === 'pareto' || spec.top) rows = [...rows].sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
   if (spec.top && rows.length > spec.top) { notes.push(`The top ${spec.top} of ${rows.length}.`); rows = rows.slice(0, spec.top); }
+  const scopeNotes = notes.slice(selectionStart);
   const missing = rows.filter(x => x.v === null).map(x => x.label);
   if (missing.length) notes.push(`Not recorded (no value, not zero): ${missing.join(', ')}.`);
   const shown = rows.reduce((s, x) => s + (x.v ?? 0), 0);
@@ -134,7 +138,7 @@ export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResul
   }
   if (spec.target !== undefined) notes.push(`${spec.targetLabel ?? 'Target'}: ${spec.target}${unit ? ` ${unit}` : ''}.`);
   for (const n of res.notes) notes.push(n);
-  const out: Series = { labels: rows.map(x => x.label), values, ...(compare ? { compare } : {}), unit, notes: [...new Set(notes)], measure: res.measures[mi], total: spec.percent ? 100 : shown };
+  const out: Series = { labels: rows.map(x => x.label), values, ...(compare ? { compare } : {}), unit, notes: [...new Set(notes)], ...(scopeNotes.length ? { scopeNotes } : {}), measure: res.measures[mi], total: spec.percent ? 100 : shown };
   const f = findingOf(spec, out);
   if (f) return { ...out, finding: sourceIsPartial ? `Showing ${res.groups.length} of ${res.groupsTotal} groups. Among these: ${f.text}` : f.text, ...(f.mark !== undefined ? { mark: f.mark } : {}) };
   return sourceIsPartial ? { ...out, finding: `Showing ${res.groups.length} of ${res.groupsTotal} groups; the other groups are not drawn.` } : out;

@@ -60,6 +60,7 @@ const def: CalcDef = {
         { k: 'If nothing stopped', v: packs(r.ceiling), of: `${packs(input.second.rate)} a minute for ${packs(input.minutes)} minutes`, n: r.ceiling },
         { k: 'Minutes waiting', v: fmt(r.starved, 1), of: `the ${second}, buffer empty`, n: r.starved, better: 'lower' as const, fmt: (n: number) => fmt(n, 1) },
       ],
+      money: { missing: ['To estimate the gain per shift, multiply the extra packs you can sell compared with the current setup by the contribution per pack. Estimating payback also requires the cost of the change.'] },
       working: [
         { label: 'One minute', value: 'While a machine is up it stops with chance 1 ÷ the minutes between stops. A repair is drawn around the mean repair and counted in whole minutes.' },
         { label: 'The buffer', value: `${packs(input.buffer)} packs. The ${first} fills it at ${packs(input.first.rate)} a minute. The ${second} empties it at ${packs(input.second.rate)}.` },

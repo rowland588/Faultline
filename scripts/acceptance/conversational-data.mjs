@@ -27,6 +27,8 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openApp } from '../lib/tocBrowser.mjs';
+import { openLunaSection } from '../lib/lunaContext.mjs';
+import { strFromU8, unzipSync } from 'fflate';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
@@ -62,8 +64,9 @@ const outs = () => page.evaluate(async () => {
 });
 const DIR = join(tmpdir(), `fl-cd-${Date.now()}`);
 mkdirSync(DIR, { recursive: true });
-const download = async (sel) => {
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.locator(sel).last().click()]);
+const download = async button => {
+  await button.waitFor({state:'visible'});
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), button.click()]);
   const p = join(DIR, dl.suggestedFilename());
   await dl.saveAs(p);
   return p;
@@ -116,18 +119,21 @@ const refine = async (words, input, version, alt) => {
   plan = [calls(['r', 'refine_chart', { chartId: CH, ...input }]), then('Done.')];
   await send(words);
   await answered();
-  const last = page.locator('[data-chart]').last();
+  const last = page.locator('.ai-turn [data-chart-version="' + version + '"]').last();
   const a = await last.locator('img').getAttribute('alt') ?? '';
   ok((await last.getAttribute('data-chart-version')) === String(version) && alt.test(a), `3 “${words}” — version ${version}: "${a.slice(0, 90)}"`);
   return last;
 };
 await refine('Change that to percentages.', { percent: true }, 2, /Jam 50%, Film 40%, Label 10%/);
 const v3 = await refine('Remove Label.', { exclude: ['Label'] }, 3, /Jam 55\.6%, Film 44\.4%/);
-ok(/Left out: Label/.test(await v3.innerText()), '3 the card says what was left out');
-await refine('Go back to the original figures.', { back: 'original' }, 4, /Jam 15, Film 12, Label 3/);
+const reply3 = v3.locator('xpath=ancestor::li[@data-turn]');
+ok((await reply3.innerText()).includes('Left out: Label'), '3 the card says what was left out before opening the full plot');
+const v4 = await refine('Go back to the original figures.', { back: 'original' }, 4, /Jam 15, Film 12, Label 3/);
 ok((await page.locator('.ai-turn [data-chart]').count()) === 4, '3 every version kept in the conversation as its own picture (the pane beside it draws the current one too)');
-const png = await download('[data-chart-png]');
-const svgP = await download('[data-chart-svg]');
+const details = v4.locator('xpath=ancestor::details[1]');
+if (await details.count() && await details.getAttribute('open') === null) await details.locator('summary').first().click();
+const png = await download(v4.locator('[data-chart-png]'));
+const svgP = await download(v4.locator('[data-chart-svg]'));
 ok(readFileSync(png).subarray(1, 4).toString() === 'PNG' && /<svg[\s\S]*Line 2 downtime by category/.test(readFileSync(svgP, 'utf8')), '3 Download PNG and SVG — the picture itself');
 
 /* ---- 4 · two workbooks, named and asked between ---- */
@@ -136,8 +142,7 @@ for (const [n, seed] of [['packing line 1 downtime', 7], ['packing line 2 downti
 const exp2 = JSON.parse(readFileSync(join(W, 'packing line 2 downtime.xlsx.expected.json'), 'utf8'));
 for (const n of ['packing line 1 downtime', 'packing line 2 downtime']) {
   await page.locator('input[aria-label="Choose a factory document"]').setInputFiles(join(W, `${n}.xlsx`));
-  await page.waitForFunction(x => [...document.querySelectorAll('.ai-step, [role=status], .sub')].some(e => (e.textContent ?? '').includes(`It is in the register as`) && (e.textContent ?? '').includes(x)), n, { timeout: 30000 }).catch(() => undefined);
-  await page.waitForTimeout(800);
+  await page.locator('[data-workbook-receipt]').filter({hasText:n + '.xlsx'}).last().waitFor();
 }
 const reg = await page.evaluate(async () => (await import('/src/capabilities/data.ts')).allSources().then(l => l.map(s => ({ id: s.id, name: s.facts.name, fileName: s.facts.fileName, fileId: s.facts.fileId, sheets: (s.facts.sheets ?? []).map(x => x.name) }))));
 ok(reg.length === 2 && reg.every(s => s.sheets.includes('Downtime')), `4 both workbooks in the register under a name: ${reg.map(s => s.name).join(' · ')}`);
@@ -196,14 +201,20 @@ ok(/Check this: 45/.test(await card.innerText()) && /Luna’s view, not a findin
 /* in the conversation — since 12 November the report is also drawn as the work beside her (the pane), which is not a second card */
 { const nR = await page.locator('.ai-turn [data-report]').count(), nS = await page.locator('.ai-turn [data-report-step]').count(); ok(nR === 1 && nS === 4, `5 one live card, the earlier steps a line each (${nR} cards, ${nS} steps)`); }
 ok(await card.getByRole('button', { name: 'Download animated presentation' }).isVisible(), '5 the customer presentation is available directly');
-const pdf = await download('[data-report-pdf]');
+const pdf = await download(card.locator('[data-report-pdf]'));
 const text = execFileSync('pdftotext', ['-layout', pdf, '-']).toString().replace(/\s+/g, ' ');
 ok(/Line 2 downtime/.test(text) && /EXECUTIVE SUMMARY|Executive summary/.test(text) && /CHECK THIS — 45/.test(text) && /A recommendation — Luna’s view, not a finding/.test(text) && /What the figures rest on/.test(text) && /Line 2 — stops: sum of minutes by category — 4 of 4 rows/.test(text), '5 the PDF read back: the sections, Check this, the view, what the figures rest on');
-ok(await card.locator('[data-report-pptx]').isVisible(), '5 the media presentation offers editable slides, the animated file and PDF handout');
-const htmlFile = await download('[data-report-html]');
+const deck = unzipSync(readFileSync(await download(card.locator('[data-report-pptx]'))));
+const slideXml = n => strFromU8(deck['ppt/slides/slide' + n + '.xml']);
+ok(slideXml(2).includes('Executive summary') && slideXml(3).includes('Where the time goes') && slideXml(3).includes('p:pic') &&
+  slideXml(4).includes('CHART DATA') && slideXml(4).includes('Film') && slideXml(4).includes('12') &&
+  slideXml(5).includes('Jams lead') && slideXml(6).includes('Time the bagger jams') && slideXml(7).includes('What the figures rest on'),
+  '5 the downloaded PowerPoint contains the ordered customer sections and the chart image');
+const htmlFile = await download(card.locator('[data-report-html]'));
 const html = readFileSync(htmlFile, 'utf8');
 ok(/<body class="presentation">/.test(html) && /What the figures rest on/.test(html) && /All plotted values/.test(html) && /Check this: 45/.test(html) && /prefers-reduced-motion/.test(html), '5 standalone HTML: presentation, values, evidence, Check this and reduced-motion animation');
 await page.locator('[data-report-said]').filter({ hasText: 'saved in Artifacts' }).waitFor({ timeout: 8000 });
+await openLunaSection(page, 'artifacts');
 await page.locator('[data-luna-artifacts]').getByText('Line 2 downtime').first().waitFor({ timeout: 8000 });
 ok((await page.locator('[data-luna-artifacts] [data-html-artifact]').count()) === 1, '5 downloaded HTML is saved as one HTML-only Artifacts card');
 ok(html.includes('Executive summary') && html.includes('Jams lead') && html.includes('class="lm-nav"') && html.includes('<svg'), '5 the portable story contains the ordered scenes, navigation and drawn chart');

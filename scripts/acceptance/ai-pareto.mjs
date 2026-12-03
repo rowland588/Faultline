@@ -112,21 +112,34 @@ ok(/Kept apart, not added in: said in this conversation \(reported\): Bag presen
 
 /* ---- 4 · A FILE ---- */
 const dir = mkdtempSync(join(tmpdir(), 'fl-pareto-'));
-const csv = join(dir, 'line3-downtime-w45.csv');
-writeFileSync(csv, 'Date,Line,Downtime reason,Duration (mins),Stops\n2026-11-03,Line 3,Bag presentation,32,8\n2026-11-04,Line 3,Film break,14,2\n2026-11-05,Line 3,Bag presentation,25,6\n2026-11-05,Line 3,Label,abc,1\n');
+const csv = join(dir, 'line3-downtime-last-week.csv');
+// The capability compares dated rows to the browser's current 28-day window.
+const [firstDay, secondDay, thirdDay] = await page.evaluate(() => [9, 8, 7].map(daysAgo => {
+  const day = new Date();
+  day.setDate(day.getDate() - daysAgo);
+  return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
+}));
+writeFileSync(csv, [
+  'Date,Line,Downtime reason,Duration (mins),Stops',
+  `${firstDay},Line 3,Bag presentation,32,8`,
+  `${secondDay},Line 3,Film break,14,2`,
+  `${thirdDay},Line 3,Bag presentation,25,6`,
+  `${thirdDay},Line 3,Label,abc,1`,
+].join('\n'));
 const before = (await obsOf()).length;
 await page.locator('input[type="file"][aria-label="Choose a factory document"]').setInputFiles(csv);
 await page.waitForSelector('[data-imported]', { timeout: 8000 }).catch(() => undefined);
 const note = await t.words('[data-imported]');
-ok(/Read “line3-downtime-w45\.csv” in code: 3 rows .*1 row left out — row 5 \(“Label”\) — “abc” is not a number\. Kept as imported evidence \[imp-/.test(note), `4 the file read in code, the row it could not read named: "${note.slice(0, 100)}"`);
+ok(/Read “line3-downtime-last-week\.csv” in code: 3 rows .*1 row left out — row 5 \(“Label”\) — “abc” is not a number\. Kept as imported evidence \[imp-/.test(note), `4 the file read in code, the row it could not read named: "${note.slice(0, 100)}"`);
 ok((await page.locator('.sheet, [role="dialog"]').filter({ hasText: 'whose factory' }).count()) === 0, '4 a downtime file is not taken for a factory document');
 const impId = /\[(imp-[a-z0-9]+)\]/.exec(note)?.[1];
-await round('I’ve attached last week’s downtime export.', [calls(['i1', 'import_table', {}], ['p4', 'pareto', { lineId: line, importId: impId }]), then('The file agrees bag presentation leads.')]);
-const i1 = result('i1'), p4 = result('p4');
+await round('I’ve attached last week’s downtime export.', [calls(['i1', 'import_table', {}], ['p4', 'pareto', { lineId: line, importId: impId }], ['pastDay', 'pareto', { lineId: line, importId: impId, days: 1 }]), then('The file agrees bag presentation leads.')]);
+const i1 = result('i1'), p4 = result('p4'), pastDay = result('pastDay');
 ok(i1?.ok && /3 rows — reason “Downtime reason”, minutes “Duration \(mins\)”, count “Stops”, by line, dated/.test(i1.says), '4 import_table lists it with the columns found');
-ok(asks.at(-2)?.focus?.includes?.('Files read in code (imported evidence): “line3-downtime-w45.csv”') || JSON.stringify(asks.slice(-3)).includes('Files read in code (imported evidence)'), '4 the gateway is told the file is there, as imported');
-ok(p4?.ok && p4.data?.lead?.basis === 'measured' && p4.data.sources.some(s => s.basis === 'imported'), '4 pareto: the stopwatch still leads; the file ranked on its own');
-ok(/imported from a file \(“line3-downtime-w45\.csv”\)/.test(p4?.says ?? ''), '4 said as imported, kept apart');
+ok(asks.at(-2)?.focus?.includes?.('Files read in code (imported evidence): “line3-downtime-last-week.csv”') || JSON.stringify(asks.slice(-3)).includes('Files read in code (imported evidence)'), '4 the gateway is told the file is there, as imported');
+ok(p4?.ok && p4.data?.lead?.basis === 'measured' && p4.data.sources.some(s => s.basis === 'imported' && s.totalMins === 71 && s.totalEvents === 16), '4 pareto: the stopwatch still leads; the file ranked on its own');
+ok(/imported from a file \(“line3-downtime-last-week\.csv”\)/.test(p4?.says ?? ''), '4 said as imported, kept apart');
+ok(pastDay?.ok && pastDay.data?.lead?.basis === 'measured' && !pastDay.data.sources.some(s => s.basis === 'imported'), '4 a one-day window excludes last week’s imported rows and retains today’s stopwatch readings');
 ok((await obsOf()).length === before, '4 the line’s stops unchanged by the file');
 
 /* ---- 5 · HANDED OVER ---- */

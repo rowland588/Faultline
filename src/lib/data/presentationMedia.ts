@@ -127,8 +127,9 @@ export function chartMedia(spec: ChartSpec, s: Series, result?: DataResult, inCh
     detail = `<p class="lm-detail">${exact(selected.v, s.unit)} of ${exact(s.total, s.unit)}</p>`;
   }
   const source = result?.source.name;
+  const scope = (s.scopeNotes ?? []).map(note => `<p class="lm-source">${mediaEscape(note)}</p>`).join('');
   const coverage = inChat && spec.type !== 'line' && s.labels.length > 8 ? `<p class="lm-source">${s.labels.length} categories</p>` : '';
   return `<div class="lm-scene"><div class="lm-copy"><p class="lm-context">${mediaEscape(spec.title)}</p>
-    <p class="lm-finding">${headline}</p>${detail}${coverage}
+    <p class="lm-finding">${headline}</p>${detail}${scope}${coverage}
     ${source ? `<p class="lm-source">Source · ${mediaEscape(source)}</p>` : ''}</div>${graphic}</div>`;
 }

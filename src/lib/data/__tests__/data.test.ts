@@ -95,7 +95,7 @@ describe('charts', () => {
     const p = seriesOf({ ...base, percent: true }, results);
     expect('why' in p ? p.why : p.values).toEqual([60, 30, 10]);
     const x = seriesOf({ ...base, percent: true, exclude: ['Shift 3'] }, results);
-    expect('why' in x ? x.why : [x.values, x.notes[0]]).toEqual([[66.7, 33.3], 'Left out: Shift 3.']);
+    expect('why' in x ? x.why : [x.values, x.notes[0], x.scopeNotes]).toEqual([[66.7, 33.3], 'Left out: Shift 3.', ['Left out: Shift 3.']]);
     const c = seriesOf({ ...base, compareResultId: 'R0', compareLabel: 'Previous week' }, results);
     expect('why' in c ? c.why : [c.compare, c.notes.join(' ')]).toEqual([[100, 80, null], 'Previous week has no value for Shift 3.']);
   });
