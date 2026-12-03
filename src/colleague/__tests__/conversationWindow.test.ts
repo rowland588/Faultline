@@ -27,7 +27,7 @@ describe('the history shared with the model', () => {
     expect(window.excerpted).toBe(true);
     const sent = window.turns.find(t => t.at === 'request');
     expect(sent?.text).toMatch(/^Compare the shifts\.[\s\S]*Exclude planned downtime\.$/);
-    expect(window.turns.at(-1)).toEqual(carry[1]);
+    expect(window.turns[window.turns.length - 1]).toEqual(carry[1]);
     expect(readColleagueAsk({turns: window.turns}).ok).toBe(true);
     expect(window.turns.reduce((n, t) => n + t.text.length, 0)).toBeLessThan(75_000);
   });
