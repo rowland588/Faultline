@@ -24,7 +24,7 @@
 import { supabase } from '../cloud/client';
 import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist';
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
-import { conversationWindow, historyNotice } from './conversationWindow';
+import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, jobOpen, jobStands } from './job';
 import { followUpSuggestions } from './followUpSuggestions';
@@ -355,6 +355,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   ];
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
   const personText = lastPerson?.text ?? '';
+  const recall = asksForChatRecall(personText);
   const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
     && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
   const fastStart = !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
@@ -394,7 +395,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     /* the same step, by its id: the record that said "this is the answer she gave after that" is put right */
     await deps.onStep({ call: { id: k.id, name: LOOK_AGAIN, input: {} }, title: 'Checked her answer', kind: 'local', status: 'failed', says: lookNotFinishedSaid(k.found), refs: [] });
     let reply = why ? `${k.reply}\n\n${why}` : k.reply;
-    reply = await closeJobReply(reply, deps);
+    if (!recall) reply = await closeJobReply(reply, deps);
     words.splice(0, words.length, reply);
     deps.onWords?.(reply);
     const sug = why ? ['Carry on', ...k.suggestions.filter(x => !/^carry on$/i.test(x))].slice(0, 3) : mergeSug(k.suggestions);
@@ -424,7 +425,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       total += 1;
       /* remaining fast chat must not wait on files, Today or what-stands-now — a hello never reaches here.
          A pending work round reuses this answer's first focus unless the subject moved. */
-      const focus = fastStart ? (pending ? await ask.focus() : '') : await (heldFocus ??= Promise.resolve(ask.focus()));
+      const focus = recall ? 'The person is asking what was said. Answer from this conversation. If the detail is missing, ask for it. Leave all work and plan steps as they stand.' : fastStart ? (pending ? await ask.focus() : '') : await (heldFocus ??= Promise.resolve(ask.focus()));
       const needsShareQuery = groupedShare && /\b(?:workbook|sheet|dataset|data source)\b/i.test(focus)
         && !ran.has('query_workbook') && !ran.has('query_data');
       const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
@@ -469,7 +470,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         /* THE SECOND LOOK: what the check found goes back to her, once — and what she says next is the answer */
         /* an answer that ends by asking the person something is waiting on them, not unfinished */
         const asksThem = /\?\s*$/.test(text().trim());
-        const open = looked || ask.spoken || asksThem ? undefined : (await ask.unfinished?.(ran)) || undefined;
+        const open = looked || recall || ask.spoken || asksThem ? undefined : (await ask.unfinished?.(ran)) || undefined;
         if (!looked && !ask.spoken && (c.unsure.length || open) && now() - t0 < JOB_MS && !deps.stopped?.()) {
           looked = true;
           const found = { unsure: c.unsure, ...(open ? { open } : {}) };
@@ -483,7 +484,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
           deps.onWords?.('');
           continue goes;
         }
-        const reply = await closeJobReply(text(), deps);
+        const reply = recall ? text() : await closeJobReply(text(), deps);
         if (reply !== text()) { words.splice(0, words.length, reply); deps.onWords?.(reply); }
         return { ok: true, reply, suggestions: mergeSug(a.suggestions ?? []), unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), ...(a.room ? { room: a.room } : {}), rounds: total, ...(jobLegs() > 1 ? { legs: jobLegs() } : {}), ...(looked ? { looked: true } : {}), timing: timing(total) };
       }
@@ -492,7 +493,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          and what they found is handed on with the rest of this go. Only when no go can follow are they left unrun: nothing she
          asked for is done that she will not be told of. */
       if (round === MAX_ROUNDS && (jobLegs() >= MAX_LEGS || now() - t0 >= JOB_MS || deps.stopped?.())) break;
-      const results: CallResult[] = await runRoundCalls(a.calls, deps);
+      const results: CallResult[] = await runRoundCalls(a.calls, deps, recall);
       outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
@@ -573,7 +574,7 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   batch.length = 0;
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps, recall: boolean): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
@@ -589,6 +590,12 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps): Promise<CallResu
     }
     const job = await readJob(deps);
     const d = deps.describe(call.name);
+    if (recall && d && d.kind !== 'read') {
+      const says = 'This is a recall question. The proposed change was not made.';
+      await deps.onStep({ call, title: d.title, kind: d.kind, status: 'refused', says, refs: [] });
+      results.push({ id: call.id, ok: false, says });
+      continue;
+    }
     if (d?.kind === 'write' && jobWriteMayBatch(job, call.name)) {
       const p = await deps.prepare(call);
       if (!p.ok) {

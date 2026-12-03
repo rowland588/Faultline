@@ -79,6 +79,7 @@ import { ServerJobNews } from '../colleague/ServerJobNews';
 import { handOpenJobToServer } from '../colleague/serverJobHandoff';
 import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
 import { StandingDigestNews } from '../colleague/StandingDigestNews';
+import { asksForChatRecall } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
@@ -1113,7 +1114,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
-      const fastStart = !site && !images.length && !!fastChatKind(latestWords);
+      const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);

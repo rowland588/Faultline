@@ -56,6 +56,20 @@ describe('the client loop', () => {
     expect(turns).toHaveLength(624);
   });
 
+  it('refuses a model-proposed job update on a recall question and keeps an explicit follow-on request actionable', async () => {
+    const exercise = async (text: string) => {
+      const r = rig([{ok: true, reply: '', calls: [{id: 'j', name: 'job_step', input: {n: 2}}]}, {ok: true, reply: 'Exclude planned downtime.'}]);
+      r.deps.describe = () => ({kind: 'local', title: 'Update the plan'});
+      await colleagueLoop({...ask, turns: [{role: 'person', text, at: 'now'}]}, r.deps);
+      return r;
+    };
+    const recall = await exercise('What is Monarch, and which downtime did we agree to exclude?');
+    expect(recall.ran).toEqual([]);
+    expect(recall.steps[0].status).toBe('refused');
+    const work = await exercise('What did we agree? Then mark step two done.');
+    expect(work.ran.map(r => r.call.name)).toEqual(['job_step']);
+  });
+
   it('runs a read at once and sends its result back with pending, then ends on a reply with no calls', async () => {
     const r = rig([
       { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }], assistant: { opaque: 1 } },

@@ -8,6 +8,15 @@ const turnChars = 12_000;
 const omission = '\n[… excerpt …]\n';
 export const historyNotice = 'Conversation history is excerpted. An absent detail may have been discussed earlier. Ask if you need it.';
 
+// A question about what was said is not an instruction to carry out the action being remembered.
+export function asksForChatRecall(text: string): boolean {
+  const words = text.trim().toLowerCase().replace(/^luna[, ]+/, '').replace(/^please\s+/, '');
+  if (!/^(?:what|which|who|when|why|how|did|remind me|can you remind me)\b/.test(words)) return false;
+  const recall = /\b(?:did (?:we|i|you|they) (?:agree|say|decide|call|mean|discuss|tell|name)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/.test(words);
+  const nextRequest = /(?:[?!.;,:]|\b(?:and|then|also))\s*(?:(?:and|then|also|please|can you|could you)\s+)*(?:make|create|build|update|mark|send|save|add|set|start|finish|continue|change|record|write|draft|turn|schedule|show|put|do|use|apply|check|remove|delete|archive|rename|open|run|compare|analyse|analyze|email|export|track|log|assign|calculate)\b/.test(words);
+  return recall && !nextRequest && !/[?!.]\s+\S/.test(words);
+}
+
 function excerpt(turn: GatewayTurn): GatewayTurn {
   if (turn.text.length <= turnChars) return turn;
   const tail = 4_000;
