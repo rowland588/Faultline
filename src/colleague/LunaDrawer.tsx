@@ -23,6 +23,7 @@ import { uid } from '../lib/ids';
 import { deleteHtmlArtifact, downloadableArtifact, htmlArtifactsOf, liftHtmlArtifactsFromChat, renameHtmlArtifact, standingArtifacts, type StandingArtifact } from './htmlArtifacts';
 import { LibraryPlayer } from './LibraryPlayer';
 import { keepMedia, mediaLibrary, type KeptMedia } from './mediaLibrary';
+import { FACTORY_SCIENCE } from './filmLibrary';
 import { deliverBlob } from '../lib/savePdf';
 import {
   chatsInFolder, chatsNotInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
@@ -254,6 +255,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <input aria-label="A picture or a video" type="file" accept="image/*,video/*" onChange={e => setKeeping(k => ({ ...k, file: e.target.files?.[0] }))} />
         <button type="submit" className="btn" disabled={!keeping.file || !keeping.title.trim() || !keeping.about.trim()}>Keep the file</button>
       </form>
+      <details>
+        <summary>Factory Science · {FACTORY_SCIENCE.length} films, described. The video files are not on this device.</summary>
+        <ul className="ai-convs">{FACTORY_SCIENCE.map(film => (
+          <li key={film.id} className="ai-conv-row"><p className="ai-conv"><b>{film.title}</b><span>{film.about}</span></p></li>
+        ))}</ul>
+      </details>
     </section>
   );
   const fileRow = (s: InHand) => (
