@@ -183,7 +183,8 @@ const sd = await page.evaluate(async () => {
   const today = await import('/src/lib/today.ts');
   return { id, ln: ln.id, name: ln.name, open: snags.length, word: today.lineState(snags.length, snags.filter(s => s.priority === 'critical').length).word, first: snags[0]?.problem ?? '' };
 });
-await t.go(`#/ai?c=${sd.id}`, 2600);
+await t.go(`#/ai?c=${sd.id}`, 0);
+await page.locator('[data-work-context="line"] [data-wctx-record]').first().waitFor({ timeout: 45000 });
 ok((await page.locator('[data-work-context="line"]').isVisible()) && (await t.words('[data-work-context] .wctx-t')).startsWith(sd.name), `5 the conversation on ${sd.name}, begun: the line comes into view beside it`);
 ok((await t.words('[data-wctx-state]')) === sd.word, `5 its state as lib/today lineState says it: "${await t.words('[data-wctx-state]')}" = "${sd.word}"`);
 ok(!sd.first || (await t.words('[data-work-context] .wctx-list')).includes(sd.first), '5 its open problem named');
