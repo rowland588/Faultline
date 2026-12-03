@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PaceLineRow, PaceTodoRow } from '../db/rows';
-import { outcomeLine, outcomeSources, readOutcomeInputs, saveOutcomePlan } from '../db/actionOutcome';
+import { outcomeLine, outcomeSources, readOutcomeInputs, saveOutcomePlan, type OutcomeSource } from '../db/actionOutcome';
 import {
   measureActionOutcome,
   outcomeReadingText,
@@ -10,7 +10,6 @@ import {
   type OutcomeMetric,
   type OutcomePlan,
 } from '../lib/actionOutcome';
-import type { ToolStudy } from '../lib/study';
 
 export function ActionOutcomePanel({
   action,
@@ -26,29 +25,31 @@ export function ActionOutcomePanel({
     <details className="action-progress" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Measured outcome</summary>
       {open && action.projectId && (
-        <OutcomeEditor key={action.id} action={action} lines={lines} editable={editable} />
+        <OutcomeEditor key={action.id} action={action} projectId={action.projectId} lines={lines} editable={editable} />
       )}
     </details>
   );
 }
 
 function OutcomeEditor({
+  projectId,
   action,
   lines,
   editable,
 }: {
+  projectId: string;
   action: PaceTodoRow;
   lines: PaceLineRow[];
   editable: boolean;
 }) {
-  const [shifts, setShifts] = useState<ToolStudy[]>([]);
+  const [shifts, setShifts] = useState<OutcomeSource[]>([]);
   const [plan, setPlan] = useState<OutcomePlan>();
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const line = outcomeLine(action, lines);
   useEffect(() => {
     let live = true;
-    void readOutcomeInputs(action.projectId!)
+    void readOutcomeInputs(projectId)
       .then(({ studies, notes }) => {
         if (!live) return;
         const sources = outcomeSources(action, studies, line);
@@ -67,7 +68,7 @@ function OutcomeEditor({
     return () => {
       live = false;
     };
-  }, [action.id, action.projectId, action.sources, line, action]);
+  }, [projectId, line, action]);
   if (!plan) return <p role="status">{message || 'Loading measurements…'}</p>;
   const comparison = measureActionOutcome(action, plan, shifts, line);
   const change = (delta: Partial<OutcomePlan>) => {
@@ -78,8 +79,8 @@ function OutcomeEditor({
     setSaving(true);
     setMessage('');
     try {
-      await saveOutcomePlan(action.projectId!, action.id, plan, shifts);
-      const saved = await readOutcomeInputs(action.projectId!);
+      await saveOutcomePlan(projectId, action.id, plan, shifts);
+      const saved = await readOutcomeInputs(projectId);
       setShifts(outcomeSources(action, saved.studies, line));
       setPlan(planFromNote(saved.notes.find((n) => n.id === outcomeScope(action.id))));
       setMessage('Measurement links saved.');
@@ -113,7 +114,7 @@ function OutcomeEditor({
             <option value="">Choose a saved shift</option>
             {shifts.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.facts.recoveryLoss!.fileName}
+                {s.facts.recoveryLoss.fileName}
               </option>
             ))}
           </select>

@@ -60,9 +60,9 @@ export const actionOutcomes: Capability = {
       const readings = plan && measureActionOutcome(a, plan, r.studies, lineId);
       const candidates = outcomeSources(a, r.studies, lineId).map((s) => ({
         id: s.id,
-        file: s.facts.recoveryLoss!.fileName,
+        file: s.facts.recoveryLoss.fileName,
         lossReasons: [
-          ...new Set(s.facts.recoveryLoss!.input.ledger?.map((v) => v.reasonCode || v.label) ?? []),
+          ...new Set(s.facts.recoveryLoss.input.ledger?.map((v) => v.reasonCode || v.label) ?? []),
         ],
       }));
       return {

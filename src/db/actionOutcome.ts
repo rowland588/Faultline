@@ -16,9 +16,13 @@ export const outcomeLine = (action: PaceTodoRow, lines: readonly PaceLineRow[]) 
   action.workspaceId ||
   lines.find((l) => !l.deletedAt && l.projectId === action.projectId && l.id === action.lineId)?.workspaceId;
 
+export type OutcomeSource = ToolStudy & {
+  facts: ToolStudy['facts'] & { recoveryLoss: NonNullable<ToolStudy['facts']['recoveryLoss']> };
+};
+
 export function outcomeSources(action: PaceTodoRow, studies: readonly ToolStudy[], lineId?: string) {
   return studies.filter(
-    (s) =>
+    (s): s is OutcomeSource =>
       !s.deletedAt &&
       !!s.facts.recoveryLoss &&
       !!lineId &&
