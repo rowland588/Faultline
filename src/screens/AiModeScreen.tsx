@@ -1407,9 +1407,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
       const words = r.ok ? r.says : r.why;
       const kept = r.ok && r.data && typeof r.data === 'object' && 'blobKey' in r.data ? r.data as KeptMedia : null;
-      const film = r.ok && r.data && typeof r.data === 'object' && 'about' in r.data && !('blobKey' in r.data) ? r.data as { id: string; title: string; about: string } : null;
+      const libraryFilm = r.ok && r.data && typeof r.data === 'object' && 'about' in r.data && !('blobKey' in r.data) ? r.data as { id: string; title: string; about: string } : null;
       if (kept) setLibraryClip(kept);
-      if (film) setLibraryClip({ id: film.id, kind: 'video', title: film.title, about: film.about, blobKey: '', mime: 'video/mp4', at: 0 });
+      if (libraryFilm) setLibraryClip({ id: libraryFilm.id, kind: 'video', title: libraryFilm.title, about: libraryFilm.about, blobKey: '', mime: 'video/mp4', at: 0 });
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(r.ok && r.show?.kind === 'artifact' ? { artifactId: r.show.id } : {}),
         ...(r.ok ? { used: [usedOf({ call, title: cap?.title ?? 'Make a film or an animation', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } : {}) });
       if (r.ok && r.show?.kind === 'artifact' && shownNow.current) showWork(artifactRef(r.show.id, r.show.label), { made: true });
