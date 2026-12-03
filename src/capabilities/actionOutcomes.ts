@@ -49,6 +49,9 @@ export const actionOutcomes: Capability = {
   allowed: anyone,
   validate: (raw) => checkObject(raw, { actionId: ID('the action') }),
   async run(ctx, input: { actionId?: string }) {
+    if (!ctx.conversationId && !input.actionId) {
+      return { ok: true, says: 'Open the project to see its measured action outcomes.', refs: [] };
+    }
     const r = await records(ctx);
     if (!r.ok) return r;
     const tasks = r.tasks.filter((a) => !input.actionId || input.actionId === a.id);

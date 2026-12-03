@@ -81,6 +81,12 @@ describe('Luna action outcome permissions and evidence', () => {
       input: { actionId: 'action', baselineId: 'before', baselineDate: '2025-01-05', metric: 'oee' },
     };
     const read = { id: 'read', name: 'action_outcomes', input: { actionId: 'action' } };
+    const client = { ...ctx, level: 'client' as const };
+    const unscoped = { ...client, conversationId: undefined };
+    expect(await runCall(unscoped, { ...read, input: {} }, { confirmed: false }))
+      .toMatchObject({ ok: true, says: 'Open the project to see its measured action outcomes.', refs: [] });
+    expect((await runCall(unscoped, read, { confirmed: false })).ok).toBe(false);
+    expect((await runCall(client, read, { confirmed: false })).ok).toBe(true);
     expect((await runCall(ctx, link, { confirmed: false })).ok).toBe(false);
     expect((await runCall({ ...ctx, level: 'client' }, link, { confirmed: true })).ok).toBe(false);
     expect((await runCall(ctx, { ...read, input: { actionId: 'private' } }, { confirmed: false })).ok).toBe(
