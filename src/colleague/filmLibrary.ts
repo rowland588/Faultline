@@ -1,36 +1,52 @@
-/* Films Luna already knows, from The Factory Science channel.
- * YouTube's public feed only publishes the latest fifteen.
- * What each film is comes from its title and the channel's own description, not from a guess. */
-
-export interface LibraryFilm {
-  id: string;
-  title: string;
-  about: string;
-  url: string;
-  thumb: string;
-}
-
-export const FACTORY_SCIENCE: readonly LibraryFilm[] = [
-  { id: 'tNbFTmBGlcE', title: 'Industry 3.0 VS Industry 4.0', about: 'The change from people moving the work by hand to machines that run on live data.', url: 'https://www.youtube.com/watch?v=tNbFTmBGlcE', thumb: 'https://i.ytimg.com/vi/tNbFTmBGlcE/hqdefault.jpg' },
-  { id: 'lX9LcehIu68', title: 'Sensors for Industrial Internet of Things (IIoT)', about: 'Temperature, pressure and vibration sensors, and why an industrial system cannot see without them.', url: 'https://www.youtube.com/watch?v=lX9LcehIu68', thumb: 'https://i.ytimg.com/vi/lX9LcehIu68/hqdefault.jpg' },
-  { id: '8uIe8Z4yvVs', title: 'OT-IT integration and communication protocols', about: 'How the machines on the floor are connected to the systems that store and read the data.', url: 'https://www.youtube.com/watch?v=8uIe8Z4yvVs', thumb: 'https://i.ytimg.com/vi/8uIe8Z4yvVs/hqdefault.jpg' },
-  { id: 'qBW0BkqG1Tk', title: 'Gateway for IIoT', about: 'A gateway that lets machines on different protocols talk to one another.', url: 'https://www.youtube.com/watch?v=qBW0BkqG1Tk', thumb: 'https://i.ytimg.com/vi/qBW0BkqG1Tk/hqdefault.jpg' },
-  { id: 'gNxWJ3gO-zw', title: 'Torque Checking System — Key Modules', about: 'The hardware in a torque checking system.', url: 'https://www.youtube.com/watch?v=gNxWJ3gO-zw', thumb: 'https://i.ytimg.com/vi/gNxWJ3gO-zw/hqdefault.jpg' },
-  { id: 'Jmx3P0jdGnU', title: 'Bolts and Brilliance: Achieving Excellence in Every Turn', about: 'Torque checking so a fastener is tight enough, and not too tight.', url: 'https://www.youtube.com/watch?v=Jmx3P0jdGnU', thumb: 'https://i.ytimg.com/vi/Jmx3P0jdGnU/hqdefault.jpg' },
-  { id: '1Nvzq4vrQxQ', title: 'Paperless Maintenance — Data Story', about: 'Moving maintenance off paper so the record is kept as the work is done.', url: 'https://www.youtube.com/watch?v=1Nvzq4vrQxQ', thumb: 'https://i.ytimg.com/vi/1Nvzq4vrQxQ/hqdefault.jpg' },
-  { id: 'oR0BhKCov6I', title: 'Operational Technology — An Overview', about: 'What operational technology is, as distinct from the office systems.', url: 'https://www.youtube.com/watch?v=oR0BhKCov6I', thumb: 'https://i.ytimg.com/vi/oR0BhKCov6I/hqdefault.jpg' },
-  { id: '7EuSC7U2CWU', title: 'Acatech Industry 4.0 Maturity Assessment Levels', about: 'The Acatech levels, from a factory that is connected through to one that runs itself.', url: 'https://www.youtube.com/watch?v=7EuSC7U2CWU', thumb: 'https://i.ytimg.com/vi/7EuSC7U2CWU/hqdefault.jpg' },
-  { id: 'odQ0yohsg80', title: 'Industry 4.0 Foundation Program — Key Deliveries', about: 'What the Industry 4.0 foundation program sets out to deliver.', url: 'https://www.youtube.com/watch?v=odQ0yohsg80', thumb: 'https://i.ytimg.com/vi/odQ0yohsg80/hqdefault.jpg' },
-  { id: 'Ge6iAdsYkQk', title: 'Industrial IoT Platform — Program Outcomes', about: 'What a person is meant to be able to do after the Industrial IoT certification.', url: 'https://www.youtube.com/watch?v=Ge6iAdsYkQk', thumb: 'https://i.ytimg.com/vi/Ge6iAdsYkQk/hqdefault.jpg' },
-  { id: 'eT36YO5vkG0', title: 'Industry 4.0 Foundation Program — How it works', about: 'How the Industry 4.0 foundation program is run.', url: 'https://www.youtube.com/watch?v=eT36YO5vkG0', thumb: 'https://i.ytimg.com/vi/eT36YO5vkG0/hqdefault.jpg' },
-  { id: 'heWQg1gFU9A', title: 'Product as a Service', about: 'Selling the use of a product rather than the product itself.', url: 'https://www.youtube.com/watch?v=heWQg1gFU9A', thumb: 'https://i.ytimg.com/vi/heWQg1gFU9A/hqdefault.jpg' },
-  { id: 'Fu0VwewO2Gk', title: 'Downtime Data Story', about: 'A story told from downtime data, not a count of this line.', url: 'https://www.youtube.com/watch?v=Fu0VwewO2Gk', thumb: 'https://i.ytimg.com/vi/Fu0VwewO2Gk/hqdefault.jpg' },
-  { id: 'OnYQBbGfHJc', title: 'Automated Torque Checking System', about: 'A torque check that runs without a person on every fastener.', url: 'https://www.youtube.com/watch?v=OnYQBbGfHJc', thumb: 'https://i.ytimg.com/vi/OnYQBbGfHJc/hqdefault.jpg' },
-];
+/* What each Factory Science film is, taken from the channel's own description.
+ * The video file is not here. YouTube refused the copy. */
+export const FACTORY_SCIENCE = [
+  { id: 'Vy_OQTP-1XU', title: "15 Roles in Digital Team. E4 Jobs & Skills for Industrial Digital", about: "In this video, from my experience of hundreds of industry 4.0 projects at Maxbyte, I am sharing the 15 roles required for successful industry digital transformation." },
+  { id: '7EuSC7U2CWU', title: "Acatech Industry 4.0 Maturity Assessment Levels", about: "Explore Acatech Industry 4.0 Maturity Assessment Levels in this insightful video! Gain a deep understanding of the stages organizations go through in adopting Industry 4.0 technologies. Discover\u2026" },
+  { id: 'ZsX99Usy98M', title: "Assembly Line Automation", about: "In this week \"Smart and Sustainable Tech Series\", we discuss on how Assembly Line Automation works, the implementation approach, demo, benefits and much more. Subscribe \"Industry X.0 Daily\"\u2026" },
+  { id: 'urZWxNW-1QA', title: "Augmented Reality (AR) Based Remote Assistance & Expert Capture", about: "Are you looking for a way to help manage your business more effectively? Do you need help with a technical issue but don\u2019t have the time or expertise to solve it? Augmented Reality (AR) Based\u2026" },
+  { id: 'OnYQBbGfHJc', title: "Automated Torque Checking System", about: "Explore our Automated Torque Checking System designed to revolutionize precision and efficiency in torque measurement. Our system ensures accurate torque monitoring in real-time, enhancing\u2026" },
+  { id: '8bvngIdMNqA', title: "Autonomous Mobile Robots for Kanban System", about: "In this week \"Smart and Sustainable Tech Series\", we discuss on how Autonomous Mobile Robots for Kanban system works, the implementation approach, demo, benefits and much more. Subscribe \"Industry\u2026" },
+  { id: 'Jmx3P0jdGnU', title: "Bolts and Brilliance: Achieving Excellence in Every Turn", about: "Torque checking systems ensure proper tightening of fasteners, preventing damage and ensuring assembly integrity in different industries. In this video, Karthikeyan V, our Technical Director of\u2026" },
+  { id: 'b-0EAD6hF_s', title: "Camera Based Quality Inspection", about: "In this video, we\u2019ll be discussing Camera Based Quality Inspection (CBQI). CBQI is a technique that can be used for quality control in the manufacturing industry. We\u2019ll be discussing the benefits\u2026" },
+  { id: 'fgQL8vFIGNk', title: "Close to Customers as much as possible with Industry 4.0", about: "\"Close to customers as much as possible with industry 4.0\" thought leadership from Anoop Thampy Director at Dopag India Pvt Ltd. This Industry X.0 Indicator podcast is hosted by Ramshankar C S CEO\u2026" },
+  { id: 'qY1lNyar0b8', title: "Data Driven Enterprise Using Power BI", about: "In this week \"Smart and Sustainable Tech Series\", we discuss on how Data driven Enterprise using power BI works, the implementation approach, demo, benefits and much more. Subscribe \"Industry X.0\u2026" },
+  { id: 'nLgYu96zvKQ', title: "Digital Job Card", about: "Digital job card is a solution to digitize the job card for machine operator. It provides options to planning team to assign jobs with work instruction & manufacturing product details and track\u2026" },
+  { id: 'Fu0VwewO2Gk', title: "Downtime Data Story", about: "Explore how data-driven strategies mitigate downtime risks, enhance productivity, and increase efficiency across industries. Join us on a journey through crucial insights and case studies,\u2026" },
+  { id: 'qkm92MDetFU', title: "E1 Introducing new series on jobs & skills for industrial digital revolution", about: "E1 Introducing new series on jobs & skills for industrial digital revolution" },
+  { id: 'eUm0WqhgekU', title: "Extended Reality Technologies", about: "Dive into the exciting world of Extended Reality (XR) in this informative video! Discover how XR seamlessly blends the virtual and physical realms through Augmented Reality (AR), Virtual Reality\u2026" },
+  { id: 'qBW0BkqG1Tk', title: "Gateway for IIoT", about: "Smart devices need smart gateways! In the manufacturing industry, we need to bridge communication gaps, increase data accessibility, and enable intelligent operations within complex and\u2026" },
+  { id: 'tNbFTmBGlcE', title: "Industry 3.0 VS Industry 4.0", about: "Industry 3.0 vs. Industry 4.0: A Manufacturing Revolution This video illustrates the transition from manual, labor-intensive approaches to intelligent solutions. Industry 3.0: Primarily relied on\u2026" },
+  { id: 'eT36YO5vkG0', title: "Industry 4 0 Foundation Program - How Does it Works", about: "Experience, learn and start to adapt the industry 4.0 transformation approach to transforming current traditional manufacturing towards connected, visible, transparent, predictable and autonomous\u2026" },
+  { id: 'dnbksgA3NN4', title: "Industry 4.0 Mobile App Store", about: "In this video of Smart & Sustainable Tech Series, we will demonstrate how the industry 4.0 mobile application can be integrated into your operations to improve efficiency, productivity, and cost\u2026" },
+  { id: 'enatfoZUsPE', title: "Industry 4.0 Value Chains & Competent Teams! E3 - Jobs & Skills for Industrial Digital", about: "Disclaimer: Please note no copyright infringement is intended, and I do not own nor claim to own any of the videos/ photos used in this video." },
+  { id: '6u59rmv3OfU', title: "Jetson I4.0 Prediction. E2 Jobs & Skills for Industrial Digital", about: "Disclaimer: Please note no copyright infringement is intended, and I do not own nor claim to own any of the original Jetson show videos/ photos used in this video." },
+  { id: 'l2gsa8hbnw4', title: "Manufacturing Innovation To Accelerate Out of A Crisis", about: "Manufacturing Innovation To Accelerate Out of A Crisis" },
+  { id: 'ALscJCUjvXE', title: "MARC - Autonomous Mobile Robot", about: "Autonomous mobile robots (AMRs) are changing the industrial and automation landscape. AMRs zip around vast stacks of products, ferrying the latest purchases for shipment across the world. They are\u2026" },
+  { id: 'Pajv8a_7YTk', title: "OEE DATA MONITORING", about: "Discover real-time monitoring techniques and the importance of accurate data collection to identify bottlenecks, optimize workflows, improve overall equipment performance, Optimize production\u2026" },
+  { id: 'oR0BhKCov6I', title: "Operational Technology - An Overview", about: "Learn and Explore OT (Operational Technology) with our insightful YouTube content. Dive into the world of industrial automation, cybersecurity, and smart technologies that drive efficiency in\u2026" },
+  { id: '8uIe8Z4yvVs', title: "OT-IT integration and communication protocols", about: "Discover how OT-IT integration and communication protocols are transforming Industries into digital. OT-IT integration is restructuring industrial operations by seamlessly connecting operational\u2026" },
+  { id: 'eRNOP1er9jQ', title: "Paperless Factory", about: "A paperless factory is a manufacturing facility that uses technology to minimize the use of paper and other physical documents. In a paperless factory, all processes, from record keeping to\u2026" },
+  { id: '1Nvzq4vrQxQ', title: "Paperless Maintenance - Data Story", about: "Transition from paper to paperless - save time and environment. Paper based maintenance is a hassle that creates lot of limitations. The most significant being is the time consumed in data entry,\u2026" },
+  { id: 'MUj_2pQcTZg', title: "Part Loading and Unloading Automation", about: "In this week \"Smart and Sustainable Tech Series\", we discuss on how Part Loading and Unloading Automation works, the implementation approach, demo, benefits and much more. *Subscribe \"Industry X.0\u2026" },
+  { id: 'heWQg1gFU9A', title: "Product as a Service", about: "Transforming a Product to a Connected Product-as-a-Service would enable better customer experience, predictable revenue model and circular supply chain. Watch this video from Ramshankar C S, CEO\u2026" },
+  { id: 'd8momxawxMU', title: "Robotic Process Automation for Production", about: "In this video of Smart & Sustainable Tech Series, we take a deep dive into the world of Robotic Process Automation (RPA). Learn about how RPA can help businesses automate repetitive and\u2026" },
+  { id: '23b5RnOi5fI', title: "Self Assessment Tool for Industrial Digital Competency", about: "Digital Capability Skill Competency Level Check Where do you stand in your digital skill capability? Do you know what is the current competency level in industrial digitization? Let us help you\u2026" },
+  { id: 'lX9LcehIu68', title: "Sensors for Industrial Internet of Things (IIoT)", about: "Comprehensive Overview of Sensors for IoT Integrating IoT technologies into industrial processes such as manufacturing, logistics, energy, and agriculture relies heavily on the vital role of\u2026" },
+  { id: 'OSzcduGfuQs', title: "Smart Connected Machines", about: "For Your Smart Connected Machines Our powerful suite of software connects your engineering, manufacturing, service, and digital teams in a whole new way for productivity, flexibility, predictable\u2026" },
+  { id: 'kELrOzM3108', title: "Storage Automation", about: "In this week \"Smart & Sustainable Tech Series\" video, we\u2019re going to take a look at what storage automation is, how it works, features and how it can help you to maintain the warehouse and\u2026" },
+  { id: 'Ge6iAdsYkQk', title: "The Factory Science Certification Program on Industrial IoT Platform Program Outcomes", about: "Looking to become an expert in the rapidly growing field of Industrial IoT? Our Certification Program on Industrial IoT Platform is the perfect solution for you! In this program, you will learn\u2026" },
+  { id: 'odQ0yohsg80', title: "TheFACTORYSCIENCE Industry 4 0 Foundation Program - Key Deliveries of Industry 4 0", about: "Experience, learn and start to adapt the industry 4.0 transformation approach to transforming current traditional manufacturing towards connected, visible, transparent, predictable and autonomous\u2026" },
+  { id: 'gNxWJ3gO-zw', title: "Torque Checking System - Key Modules", about: "Building on our previous video about torque checking systems, we are now taking a closer look at the hardware that powers it. In this video Karthikeyan V, our Technical Director of Robotics and\u2026" },
+  { id: 'BwHu7gWokRY', title: "Virtual Future Factory Experience", about: "Introducing Maxbyte\u2019s Virtual Future Factory Experience to help the Manufacturing Industry to inspire and mature in Industry 4.0 transformation journey. Click here to know more:" },
+  { id: 'LPhBDf7kD7o', title: "Virtual Reality (VR) Based Safety and Training", about: "Virtual reality technology is revolutionizing the way companies approach safety training. With immersive VR simulations, employees can learn how to handle various emergency situations and practice\u2026" },
+] as const;
 
 const skip = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'film', 'video', 'about']);
 
-/** The film she already has on this subject, if the words of the ask are in its title or in what it is. */
+export interface LibraryFilm { id: string; title: string; about: string }
+
+/** A Factory Science film whose title or description contains the words of the ask. */
 export function findLibraryFilm(subject: string): LibraryFilm | undefined {
   const words = subject.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !skip.has(w));
   if (!words.length) return;
@@ -44,24 +60,4 @@ export function findLibraryFilm(subject: string): LibraryFilm | undefined {
     }
   }
   return best?.film;
-}
-
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c] as string);
-
-/** A card Luna can open: the thumbnail, what the film is, and the link. The picture stays on YouTube. */
-export function libraryCard(film: LibraryFilm): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https://i.ytimg.com; base-uri 'none'; form-action 'none'"><title>${esc(film.title)}</title><style>
-  body{margin:0;background:#07141c;color:#f4fcfa;font:18px/1.45 Inter,system-ui,sans-serif}
-  main{max-width:720px;margin:auto;padding:24px}
-  img{width:100%;border-radius:12px;background:#123}
-  .k{letter-spacing:.14em;text-transform:uppercase;color:#7ce2d1;font-size:.72rem;font-weight:700}
-  h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.1;letter-spacing:-.03em}
-  a{color:#7ce2d1}
-  </style></head><body><main>
-  <p class="k">In the library · The Factory Science</p>
-  <h1>${esc(film.title)}</h1>
-  <img src="${esc(film.thumb)}" alt="">
-  <p>${esc(film.about)}</p>
-  <p>This is not a finding about your line. <a href="${esc(film.url)}">Play it on YouTube</a></p>
-  </main></body></html>`;
 }

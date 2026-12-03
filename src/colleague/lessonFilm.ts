@@ -9,6 +9,7 @@ import type { LossEngineReport } from '../lib/lossEngine/types';
 import { methodRecords } from '../catalogue/methodIndex';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
 import { findKept, mediaLibrary, type KeptMedia } from './mediaLibrary';
+import { findLibraryFilm } from './filmLibrary';
 import { saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
@@ -226,6 +227,8 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
   } else {
     const kept = ask.subject ? findKept(await mediaLibrary(), ask.subject) : undefined;
     if (kept) return { kept, words: `I have that in the library. It is “${kept.title}”. ${kept.about} The file is on this device.` };
+    const known = ask.subject ? findLibraryFilm(ask.subject) : undefined;
+    if (known) return { words: `That is a Factory Science film, “${known.title}”. ${known.about} The video file is not on this device, so I have not played a link in its place.` };
     const plan = filmPlan(ask);
     if (!plan) return { words: `I don’t have a lesson called “${ask.subject}”, so I haven’t made a film and I haven’t invented figures. Ask for a method I teach, such as 5S or the theory of constraints, or say make a film of this once a chart is in the conversation.` };
     title = plan.title;
