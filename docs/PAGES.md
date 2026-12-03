@@ -6,6 +6,8 @@ In a long chat, Luna sends the recent exchange, attached photo references and ea
 
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
+Count-only stop entries record frequency. Timing stays the next investigation step until a duration is recorded. Mixed line summaries identify the events without durations. Idle-labour estimates need the line’s crew size and hourly wage.
+
 A new chat can retrieve the account holder’s unfinished document by operational project. The project overview names outstanding drafts. Continuing a charter uses its original draft ID, and making it a record still requires confirmation. In the room demo say “Show us an unfinished charter” for an example.
 
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.
