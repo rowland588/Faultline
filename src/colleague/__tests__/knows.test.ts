@@ -148,6 +148,6 @@ describe('what Luna is told of the files in hand', () => {
     expect(right.checked).toBe(2);
     expect(right.unsure).toEqual([]);
     const wrong = checkFigures('Line 3 carries −£31,400 of it.', [], ['What is the variance?', focus]);
-    expect(wrong.unsure).toEqual(['31,400']);
+    expect(wrong.unsure).toEqual(['−£31,400']);
   });
 });
