@@ -54,7 +54,7 @@ export interface Used {
 export type DoneAction = ColleagueAction;
 
 /** A turn of the conversation: Line Talk's own, and on the colleague's what it used and offered. */
-export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
+export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; presentationResultIds?: string[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
 
 /** A conversation's facts — the study's, with what AI Mode keeps on them. */
 /** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
@@ -290,7 +290,8 @@ export function gatewayTurns(turns: readonly ColleagueTurn[], labels: ReadonlyMa
       return [{ role: 'person', text: `${t.text?.trim() ? `${t.text.trim()} ` : ''}(photo ${label}, photoKey ${t.media?.blobKey ?? 'not on this device'})`, at, photo: label }];
     }
     const w = (t.text ?? t.heard ?? '').trim();
-    return w ? [{ role: 'person', text: t.meetingSpeaker ? '[' + t.meetingSpeaker + ', explicitly identified] ' + w : w, at }] : [];
+    const resultContext = t.presentationResultIds?.length ? '\n[Selected from the earlier answer: saved results ' + t.presentationResultIds.join(', ') + ']' : '';
+    return w ? [{ role: 'person', text: (t.meetingSpeaker ? '[' + t.meetingSpeaker + ', explicitly identified] ' + w : w) + resultContext, at }] : [];
   });
 }
 

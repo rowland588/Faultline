@@ -6,6 +6,8 @@ In a long chat, Luna sends the recent exchange, attached photo references and ea
 
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
+Choosing a table, graph, report or complete pack on an earlier answer uses that answer’s figures. Choosing an existing graph opens it again. A missing source prompts a fresh analysis.
+
 A new chat can retrieve the account holder’s unfinished document by operational project. The project overview names outstanding drafts. Continuing a charter uses its original draft ID, and making it a record still requires confirmation. In the room demo say “Show us an unfinished charter” for an example.
 
 Luna home and the empty #/ai entry have no Back arrow. A Luna detail opened from the former site hub returns to Luna home. Named records keep their normal history.

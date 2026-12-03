@@ -4,8 +4,8 @@
  * would like it — chips, same idea as conversational documents (SOP vs work instruction). If they already named the form, it just
  * does that. Every figure is the app's. Pure. */
 
-import type { DataResult } from '../lib/data/outputs';
-import type { Used } from './conversation';
+import { chartNow, type Chart, type DataResult } from '../lib/data/outputs';
+import type { ColleagueTurn, Used } from './conversation';
 
 export type PresentForm = 'graphs' | 'table' | 'report';
 
@@ -95,6 +95,39 @@ export function presentLead(reply: string, offering: boolean): string {
 
 export function presentOffered(suggestions: readonly string[] | undefined): boolean {
   return !!suggestions?.some(s => s === PRESENT_CHIPS[0] || s === 'Show that as a graph');
+}
+
+/** Keep an offered format tied to the reply whose figures the person selected. */
+export function offeredResults(reply?: ColleagueTurn, history: readonly ColleagueTurn[] = []): string[] | undefined {
+  if (!reply || !presentOffered(reply.suggestions)) return undefined;
+  if (reply.presentationResultIds) return reply.presentationResultIds;
+  // Older clarification turns predate saved result references. Follow only consecutive clarification replies.
+  if (reply.byCode && reply.text === PRESENT_ASK) {
+    const index = history.findIndex(t => t.id === reply.id);
+    for (let i = index - 1; i >= 0; i--) {
+      const earlier = history[i];
+      if (earlier.struck || earlier.kind !== 'reply') continue;
+      if (earlier.byCode && earlier.text === PRESENT_ASK && !earlier.presentationResultIds) continue;
+      return offeredResults(earlier) ?? [];
+    }
+  }
+  return [...new Set((reply.used ?? []).filter(step => step.status === 'done')
+    .flatMap(step => step.refs.filter(ref => ref.kind === 'result').map(ref => ref.id)))];
+}
+
+export function presentationOutputs<T extends {results: DataResult[]; charts: Chart[]}>(outputs: T, ids?: readonly string[]): T {
+  if (!ids) return outputs;
+  const selected = new Set(ids);
+  return {...outputs, results: outputs.results.filter(r => selected.has(r.id)),
+    charts: outputs.charts.filter(c => c.versions.length && selected.has(chartNow(c).resultId))};
+}
+
+export function formatSelection(text: string): typeof PRESENT_CHIPS[number] | undefined {
+  const answer = command(text).toLowerCase().replace(/,? (?:please|thanks)$/, '').trim();
+  if (/^(?:(?:show|give) (?:me|us) )?(?:(?:as |in )?(?:the |a ))?(?:graphs?|charts?)$/i.test(answer)) return 'Graphs';
+  if (/^(?:(?:show|give) (?:me|us) )?(?:(?:as |in )?(?:the |a ))?table$/i.test(answer)) return 'A table';
+  if (/^(?:(?:show|give) (?:me|us) )?(?:(?:as |in )?(?:the |a ))?(?:written )?report$/i.test(answer)) return 'A report';
+  if (/^(?:all formats|all of (?:them|it))$/i.test(answer)) return 'All formats';
 }
 
 /** Resolve direct requests to present existing visuals locally. Tailored analysis stays with the model. */

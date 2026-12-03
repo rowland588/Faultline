@@ -115,8 +115,6 @@ const clarification = await page.locator('.ai-turn.is-colleague').last().innerTe
 ok(/graph/i.test(clarification) && /table/i.test(clarification) && /report/i.test(clarification) && clarification.includes('?')
   && asks.length === beforeGraph && await chartCount() === beforeChoice, 'A spoken-style yes after multiple formats asks which one, with no extra chart or model call');
 await page.locator('.ai-sug', { hasText: 'Graphs' }).last().click();
-await page.waitForFunction(() => /graphs?/i.test((document.querySelector('.ai-box')?.value ?? '')), { timeout: 4000 }).catch(() => undefined);
-await page.getByRole('button', { name: 'Send', exact: true }).click();
 await answered(5);
 ok(asks.length === beforeGraph, '3 Graphs — drawn in the app, no gateway');
 ok((await page.locator('[data-chart]').count()) >= 1, '3 Graphs — a chart from the app’s result');
@@ -144,14 +142,36 @@ const stored = await page.evaluate(async () => {
   const result = chat.facts.results.find(r => r.title === 'Top losses');
   return { id: chat.id, result: result.id, chart: chat.facts.charts.find(c => c.versions.at(-1).resultId === result.id).id };
 });
+const firstOffer = page.locator('.ai-turn.is-colleague').filter({hasText:'Jam led the minutes at Hull.'}).first();
+const beforeOlderTable = asks.length;
+await firstOffer.getByRole('button', {name: 'A table', exact: true}).click();
+await answered(7);
+const tableReply = await page.locator('.ai-turn.is-colleague').last().innerText();
+ok(/Here it is as a table.*Top losses/i.test(tableReply) && asks.length === beforeOlderTable,
+  'Choosing a table on an earlier answer opens its original Top losses result after the weekly result exists');
+const chartsBeforeReopening = await chartCount();
+await firstOffer.getByRole('button', {name:'Graphs', exact:true}).click();
+await answered(8);
+ok((await page.locator('.ai-turn.is-colleague').last().innerText()).includes('Top losses')
+  && await chartCount() === chartsBeforeReopening && asks.length === beforeOlderTable,
+  'Choosing Graphs on the original answer reopens the existing graph and saves no duplicate');
+await firstOffer.getByRole('button', {name:'A report', exact:true}).click();
+await answered(9);
+const reportChart = await page.evaluate(async id => {
+  const {getStudy} = await import('/src/db.ts');
+  const study = await getStudy(id);
+  return study.facts.reports.at(-1)?.sections.find(section => section.kind === 'chart')?.chartId;
+}, stored.id);
+ok(reportChart === stored.chart && asks.length === beforeOlderTable, 'The saved report cites the original loss chart after a newer weekly chart');
 plan = [calls(['pack', 'build_report', { title: 'Packing line downtime', form: 'presentation', delivery: 'pack', sections: [
   { kind: 'finding', heading: 'Jams led the recorded downtime', text: 'Jams accounted for 33 minutes. Film accounted for 25 minutes.', evidence: [stored.result] },
   { kind: 'chart', heading: 'Recorded downtime by cause', chartId: stored.chart },
   { kind: 'recommendation', heading: 'Where to investigate', text: 'Observe the next bagger jam to establish its cause.', by: 'luna' },
 ]}]), then('The pack is ready.')];
-await send('All of it please Luna, use the ranked downtime results');
+await firstOffer.getByRole('button', {name:'All formats', exact:true}).click();
 const pack = page.locator('[data-analysis-pack]').last();
 await pack.waitFor();
+ok(asks.some(a => a.turns?.some(turn => turn.role === 'person' && turn.text?.startsWith('All formats') && turn.text.includes(stored.result))), 'The full pack model request identifies the figures from the chosen answer');
 for (const name of ['Charts', 'Written brief', 'Animated walkthrough', 'Board presentation']) {
   await pack.getByRole('button', {name, exact:true}).click();
   ok(await pack.getByRole('region', {name, exact:true}).isVisible(), name + ' opens its view');
