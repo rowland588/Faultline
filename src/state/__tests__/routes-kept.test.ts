@@ -14,7 +14,7 @@ const P = 'p1', W = 'w1';
 /** [address, the page it opens, the parts the page reads from it] */
 const KEPT: [string, string, Record<string, string | undefined>?][] = [
   /* one home, the factory (23 October): #/ and its old addresses open it */
-  ['', 'home'], ['#/', 'home'], ['#/start', 'story'], ['#/methods', 'story'], ['#/design', 'story'],
+  ['', 'home'], ['#/', 'home'], ['#/start', 'home'], ['#/methods', 'home'], ['#/design', 'home'],
   ['#/room', 'room'], ['#/guide', 'guide'], ['#/s/tok', 'share', { id: 'tok' }],
   ['#/portfolio', 'portfolio'], ['#/projects', 'projects'], ['#/snags', 'quickSnags'],
   [`#/lines/${W}`, 'lineHome', { wsId: W }], [`#/lines/${W}/programs/report`, 'lineProgramsReport', { wsId: W }],
@@ -66,7 +66,7 @@ describe('every address the app answers today still opens its page (docs/STRUCTU
   });
 
   it('keeps the query on every page — ?open=, ?project=, ?line=, ?view= ride along', () => {
-    for (const [hash] of KEPT.filter(([h]) => h.startsWith('#/') && !['#/methods', '#/design'].includes(h))) {
+    for (const [hash] of KEPT.filter(([h]) => h.startsWith('#/') && !['#/start', '#/methods', '#/design'].includes(h))) {
       const r = parseRoute(`${hash}?open=x&project=${P}&line=l1&view=lines`);
       expect(r.query.get('open'), hash).toBe('x');
       expect(r.query.get('project'), hash).toBe(P);

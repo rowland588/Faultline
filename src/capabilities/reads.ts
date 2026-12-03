@@ -9,7 +9,7 @@ import { problemMachine } from '../snag/place';
  * lib/storyPick); tool_records the studies' own sentences (lib/studyLinks studyLine, studyTitle, studyHref). */
 import {
   listAllPaceTodos, allPaceLines, ensureProjects, getProject, getWorkspace, listAllAssets, listAllPrograms, listAllSnags, listAllStandards,
-  listAllStudies, listObservations, listSnagAssets, listStandardsForLine, listStudies, listStudiesForLine, listWorkspaces, projectsOnWorkspace,
+  listAllStudies, listObservations, listSnagAssets, listStandardsForLine, listStudies, listStudiesForLine, listWorkspaces, projectsOnWorkspace, projectWalkIds,
 } from '../db';
 import type { Project, Workspace } from '../types';
 import type { Snag } from '../snag/types';
@@ -57,7 +57,7 @@ export const find: Capability = {
   validate: raw => checkObject(raw, { words: { kind: 'string', label: 'what to look for', required: true, max: 120 }, client: { kind: 'string', label: 'the client', max: 120 } }),
   allowed: anyone,
   async run(ctx, input: { words: string; client?: string }): Promise<CapResult> {
-    const [ws, std, snags, assets, jobLines, projects] = await Promise.all([listWorkspaces(), listAllStandards(), listAllSnags(), listAllAssets(), allPaceLines(), liveProjects()]);
+    const [ws, std, snags, assets, jobLines, projects, walkIds] = await Promise.all([listWorkspaces(), listAllStandards(), listAllSnags(), listAllAssets(), allPaceLines(), liveProjects(), projectWalkIds()]);
     /* a client named: only the lines that name it, and what is on them (lib/clientStory linesOfClient) */
     /* NONE NAMED: THE CUSTOMER IN HAND'S, as every page of the app shows it (22 November, capabilities/hand) — never another
        customer's lines, projects or problems, and never an archived customer's. It used to search every customer's. */
@@ -71,7 +71,7 @@ export const find: Capability = {
     const mine = <T extends { workspaceId?: string | null; projectId?: string | null }>(xs: T[]): T[] => input.client
       ? xs.filter(x => x.workspaceId ? ids.has(x.workspaceId) : !!x.projectId && projectIds.has(x.projectId))
       : anyOutOfHand(hand) ? xs.filter(x => inHand(hand, x)) : xs;
-    const places = placesOf({ ws: lines, std: mine(std), snags: mine(snags), assets: mine(assets), jobLines, projects: projs });
+    const places = placesOf({ ws: lines, walkIds, std: mine(std), snags: mine(snags), assets: mine(assets), jobLines, projects: projs });
     const hits = jumpTo(input.words, input.client ? places.filter(p => p.kind !== 'page' && p.kind !== 'tool') : places, 12);
     if (!hits.length) return { ok: true, says: `Nothing found for “${input.words}”${input.client ? ` among ${input.client}’s lines` : ''}.`, data: [], refs: [] };
     const idOf = (p: Place): string => p.problemId ?? decodeURIComponent(route(p.href).split('?')[0].split('/').filter(Boolean)[1] ?? route(p.href));

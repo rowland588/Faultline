@@ -39,10 +39,14 @@ describe('a screen that is about one record never arrives without its id', () =>
 
 describe('the ordinary routes still parse', () => {
   const cases: [string, Record<string, unknown>][] = [
-    /* one home, the factory — #/ and #/room alike (23 October) */
+    /* The product home and the saved operations routes have independent destinations. */
     ['#/',                          { name: 'home' }],
     ['#/room',                      { name: 'room' }],
-    ['#/start',                     { name: 'story' }],
+    ['#/start?present=1',           { name: 'home' }],
+    ['#/methods',                   { name: 'home' }],
+    ['#/methods/dmaic',             { name: 'methodPage', key: 'dmaic' }],
+    ['#/design',                    { name: 'home' }],
+    ['#/start',                     { name: 'home' }],
     ['#/guide',                     { name: 'guide' }],
     ['#/portfolio',                 { name: 'portfolio' }],
     ['#/projects',                  { name: 'projects' }],

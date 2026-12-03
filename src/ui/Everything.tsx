@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { nav } from '../state/useRoute';
 import { setLunaPanel } from '../colleague/lunaPanel';
 import { Icon } from './Icon';
+import { isHolding } from '../lib/visits';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
 import { listAllStudies, onDataChange } from '../db';
@@ -28,6 +29,7 @@ import { onEverything } from '../colleague/environment';
 import { PRODUCT, COLLEAGUE } from '../lib/product';
 import { FINDS, PLACES, openAccount, placeWords, type Place } from './everythingPlaces';
 import { matches } from '../lib/findWords';
+import { lineSearchView } from '../lib/jumpTo';
 
 /* the places, and the words each is found by: ui/everythingPlaces */
 export { PLACES } from './everythingPlaces';
@@ -79,16 +81,17 @@ function Everything({ onClose }: { onClose: () => void }) {
   })), [studies, lines, words, cs]);
   const talks = useMemo(() => studies.filter(s => cs.ready && cs.record(s) && isConversation(s)).slice(0, words ? 30 : 4).map(s => ({ id: s.id, label: conversationTitle(factsOfConversation(s), 'A conversation'), at: s.updatedAt, client: cs.all ? cs.whose(s) : '' })), [studies, words, cs]);
   const places = recentPlaces().filter(p => cs.ready && (p.kind === 'line' ? cs.line(lineIdFromPlace(p.to)) : cs.project(projectIdFromPlace(p.to)))).slice(0, 4).map(p => ({ ...p, client: cs.all ? p.kind === 'line' ? cs.lineClient(lineIdFromPlace(p.to)) : cs.whose({ projectId: projectIdFromPlace(p.to) }) : '' }));
+  const onlyLines = lineSearchView(q);
+  const namedLineHref = (id: string) => lineHref(id, onlyLines === 'overview' ? undefined : onlyLines);
   const shown = {
-    /* the ten, and — only once something is typed — what is found by typing alone (people, templates, the account) */
-    places: [...PLACES, ...(words ? FINDS : [])].filter(p => has(placeWords(p))),
-    lines: lines.filter(l => cs.ready && cs.line(l.id) && has(`${l.name} ${l.lineType ?? ''} ${l.areaName ?? ''}`)).slice(0, words ? 12 : 6),
-    projects: projects.filter(p => cs.ready && cs.project(p.id) && has(p.name)).slice(0, words ? 12 : 5),
-    work: recentWork.filter(w => has(`${w.label} ${w.kind} ${w.on ?? ''}`)).slice(0, words ? 12 : 6),
-    talks: talks.filter(t => has(t.label)),
+    places: onlyLines ? [] : [...PLACES, ...(words ? FINDS : [])].filter(p => has(placeWords(p))),
+    lines: lines.filter(l => cs.ready && !isHolding(l) && cs.line(l.id) && (onlyLines || has([l.name, l.siteName, l.areaName, l.lineType, cs.lineClient(l.id)].filter(Boolean).join(' ')))).slice(0, words ? 12 : 6),
+    projects: onlyLines ? [] : projects.filter(p => cs.ready && cs.project(p.id) && has(p.name)).slice(0, words ? 12 : 5),
+    work: onlyLines ? [] : recentWork.filter(w => has(`${w.label} ${w.kind} ${w.on ?? ''}`)).slice(0, words ? 12 : 6),
+    talks: onlyLines ? [] : talks.filter(t => has(t.label)),
   };
   const firstPlace = shown.places[0];
-  const first = shown.lines[0] ? lineHref(shown.lines[0].id) : shown.projects[0] ? `/project/${shown.projects[0].id}` : firstPlace && firstPlace.to !== 'account' ? firstPlace.to : shown.work[0]?.to;
+  const first = shown.lines[0] ? namedLineHref(shown.lines[0].id) : shown.projects[0] ? `/project/${shown.projects[0].id}` : firstPlace && firstPlace.to !== 'account' ? firstPlace.to : shown.work[0]?.to;
   const nothing = cs.ready && words && !shown.places.length && !shown.lines.length && !shown.projects.length && !shown.work.length && !shown.talks.length;
 
   return (
@@ -136,7 +139,7 @@ function Everything({ onClose }: { onClose: () => void }) {
             {shown.lines.length > 0 && (
               <section aria-label="Lines">
                 <p className="evy-k">Lines</p>
-                <ul className="evy-rows">{shown.lines.map(l => <li key={l.id}><button type="button" className="evy-row" onClick={() => go(lineHref(l.id))} data-everything-line={l.id}><b>{l.name}</b><span className="sub">{[cs.all ? cs.lineClient(l.id) : '', l.areaName, l.lineType].filter(Boolean).join(' · ') || 'Line'}</span></button></li>)}</ul>
+                <ul className="evy-rows">{shown.lines.map(l => <li key={l.id}><button type="button" className="evy-row" onClick={() => go(namedLineHref(l.id))} data-everything-line={l.id}><b>{l.name}</b><span className="sub">{[cs.all ? cs.lineClient(l.id) : '', l.siteName, l.areaName, l.lineType].filter(Boolean).join(' · ') || 'Line'}</span></button></li>)}</ul>
               </section>
             )}
             {shown.projects.length > 0 && (

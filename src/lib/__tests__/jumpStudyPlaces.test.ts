@@ -13,6 +13,11 @@ describe('saved uses in record search', () => {
     expect(first.href).toBe('#/capability/one'); expect(first.sub).toContain('Packing A'); expect(first.sub).toContain('Filler');
     expect(jumpTo('Sealer', places)[0].href).toBe('#/capability/two');
   });
+  it('shows production lines by site and excludes holding and private project walk workspaces', () => {
+    const places = placesOf({ ws: [{ ...line, siteName: 'Hull' }, { ...line, id: 'holding', lineType: 'Not yet placed' }, { ...line, id: 'walk' }], walkIds: new Set(['walk']), std: [], snags: [], assets: [], jobLines: [], projects: [] });
+    expect(jumpTo('factory', places).map(p => p.href)).toEqual(['#/lines/line-a']);
+    expect(jumpTo('Hull', places, 12, 'lines').map(p => p.href)).toEqual(['#/lines/line-a']);
+  });
   it('omits deleted uses and uses on lines outside the supplied scope', () => {
     const gone = { ...study('gone', 'Deleted use', 'Filler'), deletedAt: 2 };
     const places = placesOf({ ws: [line], std: [], snags: [], assets: [], jobLines: [], projects: [], studies: [gone, study('foreign', 'Other client use', 'Sealer', 'line-b')] });

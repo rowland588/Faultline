@@ -287,8 +287,8 @@ export function linesGroup(projectId: string, lines: RailLineOf[], here: string,
    each scope now (Tools), listed by their kind (src/catalogue/registry); lines
    and projects are one tap away in the context bar's switcher. */
 
-/** The way up — from a line or a project to the factory. */
-export const upLine = (): RailLine => ({ key: 'up', label: 'Factory', to: '/room', on: false, state: 'n', bare: true, icon: 'arrowUp' });
+/** The shared home for work opened from a line or project. */
+export const upLine = (project = false): RailLine => ({ key: 'up', label: project ? 'Projects' : 'Luna', to: project ? '/projects' : '/', on: false, state: 'n', bare: true, icon: 'arrowUp' });
 
 /** THE MENU — ONE, NEVER CHANGING (Rowland, 23 October: "I literally start using it and I've got no
  *  idea where I am"; the shape chosen: one home, a fixed menu). Factory · Projects · Problems · Actions ·
@@ -306,13 +306,12 @@ export function menuGroups(here: string, kind: 'factory' | 'line' | 'project', p
   return [{
     lines: [
       // Workspaces first; optional assistance follows the work.
-      { key: 'home', label: 'Factory', to: '/room', on: (f && FACTORY_PAGES.has(here) && here !== 'tools') || (kind === 'line' && !named), state: 'n', bare: true, icon: 'home' },
+      { key: 'home', label: 'Luna', to: '/', on: here === 'luna', state: 'n', bare: true, icon: 'home' },
       ...placed('home'),
       plain('tools', 'Tools', '/tools', f ? here : '', 'chart'),
       plain('allactions','Actions','/actions',f ? here : '', 'list'),
       { ...plain('projects', 'Projects', '/projects', here, 'board'), on: (f && here === 'projects') || (kind === 'project' && !named), n: projects || undefined },
       ...placed('projects'),
-      { key: 'luna', label: 'Luna', to: '/', on: here === 'luna', state: 'n', bare: true, icon: 'spark' },
     ],
   }, ...(kind === 'project' ? [{ foot: true, lines: [{ key: 'reports', label: 'Project reports', on: false, state: 'n' as const, bare: true, icon: 'list' as const }] }] : [])];
 }
@@ -335,7 +334,7 @@ export function menuBar(groups: RailGroup[], plus = true): RailLine[] {
   const all = groups.flatMap(g => g.lines);
   /* the place you are in lights the bar's line it sits under — Factory for a line, Projects for a project */
   const lit = all.find(l => l.key === 'place' && l.on)?.under;
-  const by = (k: string) => { const l = all.find(x => x.key === k); return l && lit === k ? { ...l, on: true } : l; };
+  const by = (k: string) => { const l = all.find(x => x.key === k); return l && lit === k && k !== 'home' ? { ...l, on: true } : l; };
   const five = [by('home'), by('tools'), ...(plus ? [plusLine()] : []), by('allactions')].filter((l): l is RailLine => !!l);
   return [...five, { key: 'more', label: 'More', on: !five.some(l => l.on) && all.some(l => l.on && (l.key !== 'place' || !!l.under)), state: 'n', icon: 'grip' }];
 }
@@ -463,7 +462,7 @@ function commissioningGroups(o: Parameters<typeof projectGroups>[0], p: string, 
     : [{ key: 'machinelist', label: `Machines (${ms.length})`, to: `${p}/machines`, on: o.here.startsWith('machine:'), state: ms.some(m => m.state === 'r') ? 'r' : 'w', sub: true, late: ms.reduce((n, m) => n + (m.late ?? 0), 0) || undefined, icon: 'machine' as const }];
   const inMore = ['materials', 'tools', 'notes', 'details'];
   return [
-    { lines: [upLine()] },
+    { lines: [upLine(true)] },
     { label: o.name, lines: [
       { ...job, label: 'Now', icon: 'home' as const, on: o.here === 'job' },
       under(plain('now', 'Now', `${p}/now`, o.here, 'home')),
@@ -497,7 +496,7 @@ function methodGroups(o: Parameters<typeof projectGroups>[0], p: string, job: Ra
   const more = (l: RailLine): RailLine => ({ ...l, sub: true, inMore: true });
   const secondary = ['journey', 'notes', 'details'];
   return [
-    { lines: [upLine()] },
+    { lines: [upLine(true)] },
     { label: o.name, lines: [
       job,
       plain('actions', 'Actions', `${p}/actions`, o.here, 'list'),
@@ -531,7 +530,7 @@ export function projectGroups(o: {
     const extra = ['actions', 'problems', 'tools', 'details', 'method', 'journey', 'notes', 'lines'];
     const more = (l: RailLine): RailLine => ({ ...l, sub: true, inMore: true });
     return [
-      { lines: [upLine()] },
+      { lines: [upLine(true)] },
       { label: o.name, lines: [
         { ...job, label: 'DMAIC', on: o.here === 'job' },
         { key: 'preports', label: 'Reports', on: o.here === 'reports', state: 'n', bare: true, icon: 'list' },
@@ -572,7 +571,7 @@ export function projectGroups(o: {
     ];
   }
   return [
-    { lines: [upLine()] },
+    { lines: [upLine(true)] },
     { label: o.name, lines: [job, ...own] },
     { lines: [
       /* the journey — what we did and what we are doing next, between two dates (docs/JOURNEY.md) */

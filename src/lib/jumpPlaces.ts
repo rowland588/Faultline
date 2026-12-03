@@ -11,11 +11,13 @@ import { kindOfRecord } from '../colleague/recordKind';
 import { isConversation } from '../colleague/conversation';
 import type { Standard } from '../tools/linestandard/standard';
 import { machinesOnLine, type JobLine } from './lineRecords';
+import { isHolding } from './visits';
 import { productionLines } from './lines';
 import { TOOL_PLACES, type Place } from './jumpTo';
 
 export interface PlacesIn {
   ws: readonly Workspace[];
+  walkIds?: ReadonlySet<string>;
   std: readonly Standard[];
   studies?: readonly ToolStudy[];
   snags: readonly Snag[];
@@ -26,15 +28,15 @@ export interface PlacesIn {
   whose?: { line: (id: string) => string; project: (id: string) => string };
 }
 
-export function placesOf({ ws, std, snags, assets, jobLines, projects, studies = [], whose }: PlacesIn): Place[] {
-  const lines = productionLines(ws);
+export function placesOf({ ws, walkIds, std, snags, assets, jobLines, projects, studies = [], whose }: PlacesIn): Place[] {
+  const lines = productionLines(ws).filter(w => !isHolding(w) && !walkIds?.has(w.id));
   const name = new Map(ws.map(w => [w.id, w.name]));
   const sub = (...p: (string | undefined)[]) => { const s = p.filter(Boolean).join(' · '); return s ? { sub: s } : {}; };
   const of = (id: string) => whose?.line(id) || undefined;
   /* the machines on each line, as the line's page lists them (lib/lineRecords machinesOnLine) */
   const machines = lines.flatMap(w => machinesOnLine(w, assets, jobLines).map(a => ({ a, w })));
   return [
-    ...lines.map(w => ({ kind: 'line' as const, label: w.name, ...sub(of(w.id), w.lineType), href: `#/lines/${w.id}` })),
+    ...lines.map(w => ({ kind: 'line' as const, label: w.name, ...(w.siteName && { site: w.siteName }), ...sub(of(w.id), w.siteName, w.areaName, w.lineType), href: `#/lines/${encodeURIComponent(w.id)}` })),
     ...projects.map(p => ({ kind: 'job' as const, label: p.name, ...sub(whose?.project(p.id) || undefined), href: `#/project/${p.id}` })),
     ...std.filter(s => !s.deletedAt && s.workspaceId && name.has(s.workspaceId)).map(s => ({ kind: 'product' as const, label: s.product, ...sub(of(s.workspaceId as string), name.get(s.workspaceId as string)), href: s.capacity?.stations.length ? `#/w/${s.workspaceId}/standards/${s.id}?at=balance` : `#/w/${s.workspaceId}/standards/${s.id}` })),
     ...machines.map(({ a, w }) => ({ kind: 'machine' as const, label: a.name, ...sub(of(w.id), w.name), href: `#/lines/${encodeURIComponent(w.id)}/machine/${encodeURIComponent(a.name)}` })),

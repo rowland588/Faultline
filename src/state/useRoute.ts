@@ -63,13 +63,6 @@ export function parseRoute(hash: string): Route {
   const [path, qs] = raw.split('?');
   const query = new URLSearchParams(qs || '');
   const segs = path.split('/').filter(Boolean);
-  /* ONE HOME, THE FACTORY (Rowland, 23 October: "What's the point of home? ... The control room, is
-     it required? ... I literally start using it and I've got no idea where I am"; the shape chosen:
-     one home, a fixed menu). #/ is the factory — every project and line at once, what was the control
-     room, which keeps its address #/room; the front door that stood at #/ is gone (its start a project
-     is on Projects, its tools on Tools, its places carried on on the Factory page). */
-  /* HOME IS THE STORY (8 November, docs/STORY.md S5): #/ is the client's story, the page opened in front of them; the board
-     of lines is the Factory's LINES tab at #/room (its old address kept — every link to the control room still lands on it). */
   if (segs.length === 0) return { name: 'home', query };
   if (segs[0] === 'room') return { name: 'room', query };
   /* AN AREA OF THE FACTORY (9 November, lib/areas): a group of its lines, by the words on them — ?site=…&area=… (&client=) */
@@ -108,13 +101,8 @@ export function parseRoute(hash: string): Route {
   /* PROGRAMS FROM THE CONTROL ROOM — every line's, planned and proved, no
      job needed (docs/BLUEPRINT.md, Stage 2). ?line= opens it on one line. */
   if (segs[0] === 'programs') return { name: 'linePrograms', query };
-  /* METHODS OF YOUR OWN and THE STUDIO (#/methods, #/design) were deleted
-     with the method builder on 20 October (docs/DIRECTION.md): an old link
-     to either lands on the factory — the Story at #/story since Faultline made #/ Luna's (11 November) — as the front door's old address #/start does. */
-  /* A METHOD'S OWN PAGE (docs/METHODS.md §15): #/methods/:key — the eight methods, each with its picture and what every step means */
   if (segs[0] === 'methods' && segs[1]) return { name: 'methodPage', key: decodeURIComponent(segs[1]), query };
-  if (segs[0] === 'methods' || segs[0] === 'design') return { name: 'story', query: new URLSearchParams() };
-  if (segs[0] === 'start') return { name: 'story', query };
+  if (segs[0] === 'start' || segs[0] === 'methods' || segs[0] === 'design') return { name: 'home', query: new URLSearchParams() };
   /* A VIDEO STUDY (docs/VIDEO.md): footage uploaded, read for the work at
      each station, reviewed, worked out as a line balance and put on paper.
      /video is every one; /video/:id one of them. */
@@ -350,7 +338,7 @@ export const nav = (to: string | { page: string; [key: string]: unknown }): void
     const { page, ...params } = to;
     const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
     if (page === 'home') {
-      hash = '#/room';
+      hash = '#/';
     } else if (page === 'projects') {
       hash = '#/projects' + (qs ? '?' + qs : '');
     } else if (page === 'projectDashboard') {

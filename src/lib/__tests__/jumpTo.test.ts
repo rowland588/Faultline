@@ -30,6 +30,20 @@ describe('search across records (7 November)', () => {
     expect(jumpTo('film', places).map(p => p.problemId)).toEqual(['p1']);
     expect(jumpTo('guide', places).map(p => p.problemId)).toEqual(['p2']);
   });
+  it('offers actual named lines for factory and lines, with no link to another home', () => {
+    const direct: Place = { kind: 'line', label: 'Cellox A', sub: 'Hull · Packing', site: 'Hull', href: '#/lines/a' };
+    const indexed = [...TOOL_PLACES, ...places, direct];
+    for (const request of ['Factory', 'lines', 'sites']) {
+      expect(jumpTo(request, indexed).map(p => p.href)).toEqual(['#/lines/a', '#/lines/7']);
+    }
+    expect(jumpTo('Hull', indexed, 12, 'lines')).toEqual([direct]);
+    const elsewhere: Place = { kind: 'line', label: 'Hull', site: 'York', href: '#/lines/b' };
+    expect(jumpTo('Hull', [...indexed, elsewhere], 12, 'site')).toEqual([direct]);
+    expect(jumpTo('add a machine', indexed).map(p => p.href)).toEqual(['#/lines/a?view=machines', '#/lines/7?view=machines']);
+    expect(jumpTo('rename a line', indexed)[0].href).toBe('#/lines/a?view=setup');
+    expect(TOOL_PLACES.filter(p => ['#/', '#/room', '#/factory', '#/programs'].includes(p.href))).toEqual([]);
+    expect(TOOL_PLACES.some(p => p.href === '#/factory/data')).toBe(true);
+  });
   it('lists no problem until something is typed, and never by letters scattered through it', () => {
     expect(jumpTo('', places).some(p => p.kind === 'problem')).toBe(false);
     expect(jumpTo('wfsj', places).some(p => p.kind === 'problem')).toBe(false);

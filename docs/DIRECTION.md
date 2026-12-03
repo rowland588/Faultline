@@ -10,6 +10,8 @@ Discovery and new product development belong here. Luna can help frame an opport
 
 Voice is the primary way to ask. Layouts, models, templates and method sequences are design choices that can evolve. Keep established method requirements when someone chooses that method. Choose a deliverable for what the person needs to do or learn. Measure success by the decision or work the person can complete and, where requested, the outcome Luna can subsequently verify.
 
+Luna has one home. A named site, area, line, machine, action or project is work that Luna can open. General navigation, account settings and voice keep people inside that product. The home screen has no parent arrow. Older two-mode navigation examples below are historical.
+
 ## How the demo evolves
 
 Whenever a new or materially improved user capability can be demonstrated, update the integrated “Luna, show them” demo in the same release. Show an ordinary request, the real operation on safe example material, and the resulting decision, artifact or action. For tracking, change the example source and show the refreshed result. Identify prepared media as a sample. Keep the opening tour short by replacing a weaker example or offering the new example as a spoken follow-up.

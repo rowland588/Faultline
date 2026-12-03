@@ -2,9 +2,8 @@
  * use this path; the destination still comes from the app's scoped find capability. */
 import type { CapRef } from '../capabilities/types';
 
-export type NavigationIntent = { kind: 'section'; label: string; href: string } | { kind: 'project'; name: string };
+export type NavigationIntent = { kind: 'section'; label: string; href: string } | { kind: 'project' | 'line'; name: string } | { kind: 'lines' | 'site'; query: string };
 const SECTIONS: Record<string, { label: string; href: string }> = {
-  factory: { label: 'Factory', href: '/room' }, lines: { label: 'Lines', href: '/room' },
   projects: { label: 'Projects', href: '/projects' }, tools: { label: 'Tools', href: '/tools' },
   actions: { label: 'Actions', href: '/actions' }, problems: { label: 'Problems', href: '/snags' },
 };
@@ -14,17 +13,29 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 export function navigationIntent(words: string, onProjectsPage = false): NavigationIntent | null {
   const said = clean(words.replace(/^luna[,\s]+/i, ''));
   const lead = '(?:open|go to|show|take me to)';
+  const directory = new RegExp(`^${lead}\\s+(?:the\\s+)?(?:factory(?: floor)?|(?:production )?lines|sites)(?:\\s+(?:page|list))?$`, 'i');
+  if (directory.test(said)) return { kind: 'lines', query: '' };
+  const site = new RegExp(`^${lead}\\s+(?:the\\s+)?site\\s+(?:(?:called|named)\\s+)?(.+)$`, 'i').exec(said);
+  if (site) return { kind: 'site', query: clean(site[1]) };
+  const line = new RegExp(`^${lead}\\s+(?:the\\s+)?(?:production\\s+)?line\\s+(?:(?:called|named)\\s+)?(.+)$`, 'i').exec(said);
+  if (line && !/^(?:page|list)$/i.test(line[1])) return { kind: 'line', name: clean(line[1]) };
+  const section = new RegExp(`^${lead}\\s+(?:the\\s+)?(projects|tools|actions|problems)(?:\\s+(?:page|list))?$`, 'i').exec(said)?.[1]?.toLowerCase();
+  if (section && SECTIONS[section]) return { kind: 'section', ...SECTIONS[section] };
   const via = new RegExp(`^${lead}\\s+(?:the\\s+)?projects?(?:\\s+page)?[,\\s]+(?:then\\s+|and\\s+)?(?:go to|find|open|show|select)\\s+(.+?)(?:[,\\s]+(?:and\\s+)?open\\s+it)?$`, 'i').exec(said);
   const direct = new RegExp(`^${lead}\\s+(?:the\\s+)?project\\s+(?:called\\s+|named\\s+)?(.+)$`, 'i').exec(said);
   const follow = onProjectsPage ? /^(?:go to|find|open|select)\s+(.+?)(?:[,\s]+(?:and\s+)?open\s+it)?$/i.exec(said) : null;
   const name = clean(via?.[1] ?? direct?.[1] ?? follow?.[1] ?? '');
   if (name && norm(name) !== 'list' && norm(name) !== 'page') return { kind: 'project', name };
-  const section = new RegExp(`^${lead}\\s+(?:the\\s+)?(factory|lines|projects|tools|actions|problems)(?:\\s+(?:page|list))?$`, 'i').exec(said)?.[1]?.toLowerCase();
-  return section && SECTIONS[section] ? { kind: 'section', ...SECTIONS[section] } : null;
+  return null;
 }
 
-export function projectMatches(name: string, refs: readonly CapRef[]): CapRef[] {
-  const projects = refs.filter(r => r.kind === 'project' && !!r.href);
-  const exact = projects.filter(r => norm(r.label) === norm(name));
-  return exact.length ? exact : projects.filter(r => norm(r.label).includes(norm(name)));
+export function recordMatches(kind: 'project' | 'line', name: string, refs: readonly CapRef[]): CapRef[] {
+  const records = refs.filter(r => r.kind === kind && !!r.href);
+  const exact = records.filter(r => norm(r.label) === norm(name));
+  if (exact.length) return exact;
+  if (kind === 'line') {
+    const numbered = records.filter(r => norm(r.label) === `line ${norm(name)}`);
+    if (numbered.length) return numbered;
+  }
+  return records.filter(r => norm(r.label).includes(norm(name)));
 }

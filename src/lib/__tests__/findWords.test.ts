@@ -31,7 +31,7 @@ describe('every everyday job is found by the words a person would type', () => {
   const found = (q: string): string[] => [...PLACES, ...FINDS].filter(p => matches(placeWords(p), q)).map(p => p.key);
   const jobs: [string, string][] = [
     ['archive client', 'customers'], ['archive a customer', 'customers'], ['bring a customer back', 'customers'], ['unarchive', 'customers'], ['add a customer', 'customers'], ['new client', 'customers'],
-    ['add a line', 'setup'], ['add machine', 'setup'], ['new area', 'setup'], ['rename a line', 'setup'],
+    ['add a line', 'add-line'], ['new area', 'add-area'],
     ['raise a problem', 'problems'], ['who owes what', 'actions'], ['late actions', 'actions'],
     ['reports', 'library'], ['download a pdf', 'library'],
     ['connect a file', 'connections'], ['connectors', 'connections'], ['sharepoint', 'connections'], ['excel', 'connections'], ['send email', 'connections'], ['outlook', 'connections'],
@@ -46,9 +46,9 @@ describe('every everyday job is found by the words a person would type', () => {
     ['open artifacts', 'luna'], ['html dashboard', 'luna'],
   ];
   it.each(jobs)('“%s” finds %s', (q, key) => { expect(found(q)).toContain(key); });
-  it('the places shown before anything is typed are the ten they were — what is only found by typing is not among them', () => {
-    expect(PLACES.map(p => p.key)).toEqual(['story', 'machines', 'projects', 'problems', 'actions', 'tools', 'library', 'setup', 'customers', 'connections']);
-    expect(FINDS.map(p => p.key)).toEqual(['line-recovery', 'luna', 'people', 'templates', 'standing-jobs', 'account']);
+  it('keeps named admin tasks accessible and removes the old general Factory destinations', () => {
+    expect(PLACES.map(p => p.key)).toEqual(['machines', 'projects', 'problems', 'actions', 'tools', 'library', 'customers', 'connections']);
+    expect(FINDS.map(p => p.key)).toEqual(['add-line', 'add-area', 'line-recovery', 'luna', 'people', 'templates', 'standing-jobs', 'account']);
   });
   it('remind me tomorrow is Luna’s, not Faultline Actions', () => {
     expect(found('remind me tomorrow')).toContain('luna');

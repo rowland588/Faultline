@@ -57,6 +57,7 @@ import { isEnvRoute } from '../colleague/environment';
 import { CloudPanel } from '../cloud/CloudPanel';
 import { EverythingHost } from './Everything';
 import { LogoMark } from './Logo';
+import { openAccount } from './everythingPlaces';
 import { SyncChip } from './SyncChip';
 import { Sheet, SheetRow } from './Sheet';
 import { openSearch } from './JumpTo';
@@ -503,7 +504,7 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
           <p className="nv-rail-tag">{PRODUCT.line}</p>
         </div>
         <RailList groups={bar ? [] : menu} go={go} />
-        <SyncChip onOpen={() => nav('/room')} />
+        <SyncChip onOpen={openAccount} />
       </aside>
       {/* the scope's tabs under the page's title when the page has a header (ui/tabsSlot — minimal v2), else where they always were */}
       {tabs.length > 0 && (() => {

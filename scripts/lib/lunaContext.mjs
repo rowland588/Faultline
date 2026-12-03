@@ -52,3 +52,13 @@ export async function openLunaConversations(page) {
   await page.getByRole('menuitem', { name: /^Conversations/ }).click();
   await page.waitForTimeout(400);
 }
+
+/** Open a destination in the visible Luna sidebar using its summary, on desktop or in the phone drawer. */
+export async function openLunaSection(page, section) {
+  const drawer = page.locator('[data-luna-drawer]:visible');
+  if (!await drawer.count()) await openLunaConversations(page);
+  const details = drawer.locator(`[data-luna-${section}]:visible > details`);
+  const summary = details.locator(':scope > summary');
+  await summary.waitFor();
+  if (!await details.evaluate(node => node.open)) await summary.click();
+}

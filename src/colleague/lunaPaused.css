@@ -1,0 +1,11 @@
+.luna-paused {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .85rem;
+  min-height: 65svh;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+.luna-paused .luna-paused-orb { width: 4.5rem; height: 4.5rem; }
+.luna-paused h1, .luna-paused p { margin: 0; }

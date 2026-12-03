@@ -14,7 +14,7 @@ import { openStartVisit } from './StartVisit';
 
 export function ClientSwitch({ cs, here = [], onGoTo }: {
   cs: ClientScope;
-  /** The clients of the line or project the page is of — another chosen there goes to that client's Lines tab, never left on a page
+  /** The clients of the line or project the page is of — another chosen there opens that client’s named work in Luna, never left on a page
    *  the bar no longer says. */
   here?: readonly string[];
   /** On a phone this button stands where Go to ▾ stood (no room for both) — its menu offers Go to as well. */
@@ -24,7 +24,7 @@ export function ClientSwitch({ cs, here = [], onGoTo }: {
   const mayAdd = useCanStartProjects();
   const id = useId();
   if (!cs.several) return null;
-  const pick = (c: string) => { m.setOpen(false); setActiveClient(c); if (c && here.length && !here.includes(c)) nav('/room'); };
+  const pick = (c: string) => { m.setOpen(false); setActiveClient(c); if (c && here.length && !here.includes(c)) nav('/ai?find=work'); };
   const now = cs.client || 'All clients';
   return (
     <div className="part-menu nv-client" ref={m.box} data-client-switch={cs.client}>
