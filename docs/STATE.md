@@ -1,4 +1,8 @@
 # Luna — current state, 2 December 2026
+## Luna sidebar · 3 December 2026
+
+New chat, Projects and Artifacts appear first. Recent chats can be searched. Library and Schedules open on demand.
+
 ## Luna home navigation · 3 December 2026
 
 Luna home has no parent arrow. An earlier Factory visit cannot make it a destination on the main screen. A desktop and phone browser fixture covers history across reloads.
