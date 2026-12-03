@@ -4,6 +4,8 @@
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
 
+A pasted handover can supply a relevant passage from its middle. Successive location corrections accompany the original mention. Asking what a named colleague said leaves the plan and records untouched.
+
 Questions about an uploaded document use the ordinary conversation. An explicit conversion request can start a draft. When Luna offers several presentation formats she reads the options aloud. A bare “yes” leaves the format open until the user chooses.
 
 Choosing a table, graph, report or complete pack on an earlier answer uses that answer’s figures. Choosing an existing graph opens it again. A missing source prompts a fresh analysis.

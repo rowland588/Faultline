@@ -237,6 +237,9 @@ export async function demoAnswer(
       { role: 'person' as const, text: definition, at: 'first' },
       { role: 'colleague' as const, text: 'Is it on Line A?', at: 'check' },
       { role: 'person' as const, text: 'Sorry, Line B.', at: 'correction' },
+      { role: 'colleague' as const, text: 'Line B.', at: 'heard' },
+      { role: 'person' as const, text: 'Final correction: Line C.', at: 'final' },
+      { role: 'colleague' as const, text: 'Understood.', at: 'confirmed' },
       ...Array.from({ length: 80 }, (_, i) => ({
         role: i % 2 ? 'person' as const : 'colleague' as const, text: 'Shift handover logged.', at: String(i),
       })),
@@ -244,11 +247,13 @@ export async function demoAnswer(
     ];
     const selected = conversationWindow(example).turns;
     const source = selected.find(t => t.at === 'first');
+    const final = selected.find(t => t.at === 'final');
     return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
       { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
       { label: 'Correction in the same exchange', value: selected.find(t => t.at === 'correction')?.text ?? 'Correction unavailable' },
+      { label: 'Final correction', value: final?.text ?? 'Final correction unavailable' },
       { label: 'Follow-up after 80 messages', value: question },
-    ] }, words: source ? 'In this example you named the machine eighty messages ago. I can still use your words: “' + source.text + '”' : 'I would ask which machine you meant.' };
+    ] }, words: source && final ? 'Eighty messages ago you told me, “' + source.text + '” You then updated its location. Your last words on that were, “' + final.text + '”' : 'I would ask you to confirm the machine and its location.' };
   }
   if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
     return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [

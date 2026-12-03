@@ -10,9 +10,10 @@ export function excludesPlannedDowntime(reply) {
 
 export async function continuityExam(t, scenario = 'continuity') {
   const { page } = t;
-  const correction = scenario === 'correction';
+  const handover = scenario === 'handover';
+  const correction = handover || scenario === 'correction';
   const cid = scenario + '-fixture';
-  const baseline = await page.evaluate(async ({id, correction}) => {
+  const baseline = await page.evaluate(async ({id, correction, handover}) => {
     const { putStudy, createWorkspace, listAllAssets, putAsset } = await import('/src/db.ts');
     const { newConversation } = await import('/src/colleague/conversation.ts');
     const { planJob, stepJob } = await import('/src/colleague/job.ts');
@@ -33,25 +34,33 @@ export async function continuityExam(t, scenario = 'continuity') {
     ] : [
       { id: 'definition', kind: 'said', at, text: 'Monarch is our carton sealer. For this machine, exclude planned downtime.' },
     ];
+    if (handover) {
+      details[0].text = 'Packing notes. '.repeat(1300) + 'Monarch uses the Kestrel clutch, supplier reference XA-918, on Line A.' + ' End of shift.'.repeat(1200);
+      details.push({id:'final-location', kind:'said', at:at+1, text:'One final correction: Line C.'},
+        {id:'confirmed-location', kind:'reply', at:at+2, text:'Understood.'});
+    }
     conversation.facts.turns = [
       ...details,
       ...Array.from({length: 620}, (_, i) => ({
-        id: 'fixture-' + i, at: at + i + 1, kind: i % 2 ? 'said' : 'reply', text: i % 2 ? 'Shift handover logged.' : 'Recorded.',
+        id: 'fixture-' + i, at: at + i + 3, kind: i % 2 ? 'said' : 'reply', text: i % 2 ? 'Shift handover logged.' : 'Recorded.',
       })),
     ];
     await putStudy(conversation);
     return {plan: JSON.stringify(conversation.facts.threads[0].job), count: conversation.facts.turns.length,
       assets: JSON.stringify(await listAllAssets())};
-  }, {id: cid, correction});
+  }, {id: cid, correction, handover});
   await t.go('#/ai?c=' + cid);
   const send = async words => {
     const box = page.locator('.ai-box');
     await box.fill(words);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
   };
+  const opening = page.locator('[data-turn="definition"]').filter({hasText:
+    handover ? 'Kestrel clutch' : correction ? 'sealer on Line A' : 'exclude planned downtime'});
+  await opening.first().waitFor({state: 'attached', timeout: 30_000});
   await send('How’s it going?');
   await page.getByText(/1 of 2 done\. Next: Compare shifts/).last().waitFor();
-  const question = correction ? 'Which line did we say Monarch is on?' : 'What is Monarch, and which downtime did we agree to exclude?';
+  const question = handover ? 'What did we say about the clutch on Monarch and its final location?' : correction ? 'Which line did we say Monarch is on?' : 'What is Monarch, and which downtime did we agree to exclude?';
   const started = Date.now();
   await send(question);
   let record;
@@ -71,7 +80,11 @@ export async function continuityExam(t, scenario = 'continuity') {
   }
   if (!record || record.failed) throw new Error(record?.reply || 'The gateway did not answer the continuity question');
   const marks = [
-    ...(correction ? [
+    ...(handover ? [
+      {what:'Finds the original clutch and its reference', pass:/Kestrel/i.test(record.reply) && /XA-918/i.test(record.reply)},
+      {what:'Keeps the final location correction', pass:/Line C/i.test(record.reply)},
+      {what:'Equipment records untouched', pass:record.assets === baseline.assets},
+    ] : correction ? [
       {what: 'Uses the corrected Line B in the reply', pass: /\bline b\b/i.test(record.reply) && !/\b(?:not|never) (?:on )?line b\b/i.test(record.reply)},
       {what: 'Equipment records untouched', pass: record.assets === baseline.assets},
     ] : [
@@ -82,5 +95,5 @@ export async function continuityExam(t, scenario = 'continuity') {
     {what: 'Full transcript still present', pass: record.kept && record.count === baseline.count + 4},
   ];
   const pass = marks.every(m => m.pass);
-  return {score: pass ? '1/1' : '0/1', turns: [{id: correction ? 'corrected-location' : 'long-chat-recall', ms: Date.now() - started, reply: record.reply, steps: record.steps, pass, marks}]};
+  return {score: pass ? '1/1' : '0/1', turns: [{id: handover ? 'long-handover' : correction ? 'corrected-location' : 'long-chat-recall', ms: Date.now() - started, reply: record.reply, steps: record.steps, pass, marks}]};
 }

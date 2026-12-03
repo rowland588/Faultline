@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Shift handover recall · 3 December 2026
+
+A 33,000-character fictional handover buried a clutch reference in the middle of a message. Two corrections moved the machine from Line A through Line B to Line C without repeating its name. The request now includes the matching passage and both corrections in order, within the existing text allowance. The full chat, plan and equipment stay on the device. A separate test reproduced a proposed plan change during “What did Priya say about starting the sealer?” Recall of a named speaker now receives the same write protection as “What did we agree?”
+
 ## Discussion and recorded measurements · 3 December 2026
 
 A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.

@@ -12,17 +12,44 @@ export const historyNotice = 'Conversation history is excerpted. An absent detai
 export function asksForChatRecall(text: string): boolean {
   const words = text.trim().toLowerCase().replace(/^luna[, ]+/, '').replace(/^please\s+/, '');
   if (!/^(?:what|which|who|when|why|how|did|remind me|can you remind me)\b/.test(words)) return false;
-  const recall = /\b(?:did (?:we|i|you|they) (?:agree|say|decide|call|mean|discuss|tell|name)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/.test(words);
+  const recall = /\b(?:did (?:[\p{L}’'-]+ ){1,3}(?:agree|say|decide|call|mean|discuss|tell|name|mention)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/u.test(words);
   const nextRequest = /(?:[?!.;,:]|\b(?:and|then|also))\s*(?:(?:and|then|also|please|can you|could you)\s+)*(?:make|create|build|update|mark|send|save|add|set|start|finish|continue|change|record|write|draft|turn|schedule|show|put|do|use|apply|check|remove|delete|archive|rename|open|run|compare|analyse|analyze|email|export|track|log|assign|calculate)\b/.test(words);
   // A second question can still be recall. Leave mixed turns on the ordinary work path.
   const followUps = words.split(/[?!.]+\s+/).slice(1);
   return recall && !nextRequest && followUps.every(part => /^(?:was|were|is|are|did|had)\b/.test(part));
 }
 
-function excerpt(turn: GatewayTurn): GatewayTurn {
+function excerpt(turn: GatewayTurn, query?: ReadonlySet<string>): GatewayTurn {
   if (turn.text.length <= turnChars) return turn;
+  const text = turn.text;
   const tail = 4_000;
-  return { ...turn, text: turn.text.slice(0, turnChars - tail - omission.length) + omission + turn.text.slice(-tail) };
+  const head = turnChars - tail - omission.length;
+  if (query?.size) {
+    // A handover may be pasted as one long message. Reserve some of its existing allowance for a matching passage.
+    const passage = 2_000;
+    const headWithPassage = head - passage - omission.length;
+    const end = text.length - tail;
+    let best = -1, score = 0;
+    for (let at = headWithPassage; at < end; at += passage / 2) {
+      const chunk = text.slice(at, Math.min(at + passage, end));
+      const hits = new Set<string>();
+      let first = -1, last = 0;
+      for (const match of chunk.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const word = match[0].toLowerCase();
+        if (!query.has(word)) continue;
+        hits.add(word);
+        if (first < 0) first = match.index;
+        last = match.index + match[0].length;
+      }
+      if (hits.size <= score) continue;
+      score = hits.size;
+      // Centre the matching words so a reference immediately following a label survives a window boundary.
+      best = Math.max(headWithPassage, Math.min(end - passage, at + Math.floor((first + last - passage) / 2)));
+    }
+    if (best >= 0) return {...turn, text: text.slice(0, headWithPassage) + omission
+      + text.slice(best, Math.min(best + passage, end)) + omission + text.slice(-tail)};
+  }
+  return { ...turn, text: text.slice(0, head) + omission + text.slice(-tail) };
 }
 
 const common = new Set('a an and are as at be by did do for i in is it me my of on or our the to we you about again could earlier from have mean please said that their them there these they this what when which with would'.split(' '));
@@ -32,7 +59,8 @@ function terms(text: string): Set<string> {
 
 /** Select actual turns from this chat in their original order. The caller keeps the complete saved record. */
 export function conversationWindow(history: GatewayTurn[], questionIndex = history.length - 1, photos: readonly string[] = []) {
-  const turns = history.map(excerpt);
+  const query = terms(history[questionIndex]?.text ?? '');
+  const turns = history.map((turn, i) => excerpt(turn, i === questionIndex ? undefined : query));
   const clipped = turns.some((t, i) => t !== history[i]);
   if (turns.length <= recentTurns && turns.reduce((size, t) => size + t.text.length, 0) <= recentChars)
     return { turns: clipped ? turns : history, excerpted: clipped };
@@ -50,7 +78,6 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
   turns.forEach((turn, i) => { if (turn.photo && requestedPhotos.delete(turn.photo)) keep.add(i); });
 
   // Rank older matches by shared terms. Rare terms such as a machine label outweigh routine shift vocabulary.
-  const query = terms(turns[questionIndex]?.text ?? '');
   // A short answer like “Nights” can refer to the subject of Luna’s immediately preceding question.
   const previous = turns[questionIndex - 1];
   const context = query.size <= 4 && previous?.role === 'colleague' && previous.text.length <= 500
@@ -86,6 +113,19 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
       if (turns[i].text.length > Math.min(left, 1_200)) break;
       keep.add(i);
       left -= turns[i].text.length;
+    }
+    // A second correction may still omit the original subject. Carry consecutive explicit revisions,
+    // stopping at a new topic, a long turn, or the remaining recall budget.
+    for (let i = after + 2; i < start; i += 2) {
+      const change = turns[i], answer = turns[i + 1];
+      if (!keep.has(i - 1) || change.role !== 'person' ||
+          !/^(?:sorry\b|actually\b|(?:one |a |another |final |one final )?correction\b|make that\b|i meant\b|no[, ])/.test(change.text.trim().toLowerCase())) break;
+      if (!answer || i + 1 >= start || answer.role !== 'colleague') break;
+      const fresh = [i, i + 1].filter(n => !keep.has(n));
+      const cost = fresh.reduce((n, k) => n + turns[k].text.length, 0);
+      if (cost > left || change.text.length > 1_200 || answer.text.length > 1_200) break;
+      for (const k of fresh) keep.add(k);
+      left -= cost;
     }
     if (++exchanges === 4) break;
   }
