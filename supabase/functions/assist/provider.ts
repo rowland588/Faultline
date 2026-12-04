@@ -2,7 +2,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
 import OpenAI from "npm:openai@6.16.0";
 import { grokMessage, grokRequest, type GrokResponse, type ModelRequest } from "./grokProtocol.ts";
 
-const provider = Deno.env.get("LUNA_PROVIDER") || "claude";
+export const provider = Deno.env.get("LUNA_PROVIDER") || "claude";
 export const keyForProvider = (selected: string) => selected === "claude" ? Deno.env.get("ANTHROPIC_API_KEY") : selected === "grok" ? Deno.env.get("XAI_API_KEY") : undefined;
 export const providerKey = keyForProvider(provider);
 export const modelSetting = (name: string, selected = provider) => selected === "grok" && name === "ASSIST_COLLEAGUE_TOOLS" ? "all" : Deno.env.get(name);
