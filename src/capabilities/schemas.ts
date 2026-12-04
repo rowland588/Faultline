@@ -45,8 +45,8 @@ const FIELD = obj({
    property is shared by the two question tools. */
 const DERIVE = {
   type: 'array', maxItems: 4,
-  description: 'Derive in this query, never work_out per group: actual/target by line = sum both, ratio a:0 b:1; month change = sum by month, change and pct_change a:0. Also difference, product, share, running, running_share, rank.',
-  items: obj({ as: str('Its name', 60), op: { type: 'string', enum: ['ratio', 'difference', 'product', 'share', 'change', 'pct_change', 'running', 'running_share', 'rank'] }, a: { type: ['integer', 'string'], description: 'A measure’s position (0 first) or a derived name' }, b: { type: ['integer', 'string'] } }, ['as', 'op', 'a']),
+  description: 'Derive in this query, never work_out per group: actual as a percentage of target by line = sum both, ratio a:0 b:1 format:percent; month change = sum by month, change and pct_change a:0. Also difference, product, share, running, running_share, rank.',
+  items: obj({ as: str('Its name', 60), op: { type: 'string', enum: ['ratio', 'difference', 'product', 'share', 'change', 'pct_change', 'running', 'running_share', 'rank'] }, a: { type: ['integer', 'string'], description: 'A measure’s position (0 first) or a derived name' }, b: { type: ['integer', 'string'] }, format: { type: 'string', enum: ['percent'], description: 'For a ratio requested as a percentage. Omit for rates such as packs per hour.' } }, ['as', 'op', 'a']),
 };
 
 /* PARTS OF A DATE AS COLUMNS (22 November 2026 — docs/LUNA-ANALYSIS.md, G4 slice A2; lib/workbook/parts): "are Mondays worse?",
