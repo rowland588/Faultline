@@ -70,6 +70,10 @@ describe('voiceCommand and isEcho', () => {
     expect(voiceCommand('stop the filler when it jams')).toBeNull();
   });
   it('its own voice coming back is told from the person', () => {
+    expect(isEcho('there are several figures in the report', 'There are several different figures in the report.')).toBe(true);
+    expect(isEcho('check a different machine on the line', 'Check a machine on the line.')).toBe(false);
+    expect(isEcho('the carton sealer is not running', 'The carton sealer is running.')).toBe(false);
+    expect(isEcho('the sealer is running', 'The sealer is not running.')).toBe(false);
     expect(isEcho('the wrapper film breaks twice', 'Line 7 has two open problems: the wrapper film breaks twice a shift.')).toBe(true);
     expect(isEcho('no I meant line three', 'Line 7 has two open problems: the wrapper film breaks twice a shift.')).toBe(false);
   });

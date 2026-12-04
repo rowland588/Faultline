@@ -15,7 +15,7 @@
 import { agreesWithUnit, figureToken, holdShare, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from './figureEvidence';
 import type { QueryResult } from '../workbook/query';
 
-export interface ResultSource { kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
+export interface ResultSource { workspaceId?: string; kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
 export interface DataResult {
   id: string;
   title: string;
@@ -26,6 +26,12 @@ export interface DataResult {
   at: number;
   /** The result this one was asked from ("now just Line 2"). */
   from?: string;
+}
+
+export function resultLineId(result: DataResult): string | undefined {
+  if (result.source.workspaceId) return result.source.workspaceId;
+  const id = result.source.kind === 'dataset' && /^(?:stops|production|tests|problems):(.+)$/.exec(result.source.id);
+  return id && id[1] !== 'all' ? id[1] : undefined;
 }
 
 export type ChartType = 'bar' | 'column' | 'line' | 'pie' | 'pareto';
@@ -72,7 +78,7 @@ export interface ReportSection {
   /** Who it is from: a recommendation is a view. */
   by?: 'luna' | 'person';
 }
-export interface ConvReport { delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number }
+export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number }
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
 

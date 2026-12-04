@@ -11,7 +11,7 @@ import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
-import { artifactRef, dashboardFromChat, dashboardRequest, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
+import { artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
@@ -1098,9 +1098,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       vUpTo = n.upTo;
       spokenSoFar.current = w;
     };
+    const savedReportNames = new Set<string>();
+    const interruptedMessage = (why: string) => savedReportNames.size
+      ? 'Saved: ' + [...savedReportNames].join(', ') + '. Luna could not finish the reply.' : why;
     try {
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
+      // A spoken retry can arrive as a new user turn after the report itself was saved.
+      const originalRequest = [...before].reverse().find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said') &&
+        !/^(?:luna[, ]+)?(?:please\s+)?(?:retry|(?:try|ask|send) (?:it |that )?again)(?:[, ]+please)?[.!?]*$/i.test((t.text ?? t.heard ?? '').trim()));
+      let reportNumber = 0;
+      let assignmentNumber = 0;
       const {request, writing, site, note} = authorBrief(latestWords, asked);
       const turnContext = () => ({...ctx(), readingWords: latestWords});
       const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
@@ -1207,7 +1215,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
             call = { ...call, input: { ...(call.input as Record<string, unknown>), form: 'presentation' } };
           }
-          let r = await runCall({...turnContext(), ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          const reportOperation = call.name === 'build_report' && originalRequest ? originalRequest.id + ':' + reportNumber : undefined;
+          const actionOperation = call.name === 'assign_action' && originalRequest ? originalRequest.id + ':' + assignmentNumber : undefined;
+          let r = await runCall({...turnContext(), reportOperation, actionOperation, ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          if (r.ok && call.name === 'build_report') {
+            reportNumber++;
+            for (const ref of r.refs) if (ref.kind === 'convreport') savedReportNames.add(ref.label);
+          }
+          if (r.ok && actionOperation) assignmentNumber++;
           if (r.ok && file && file.kind === 'record' && call.name === 'read_record') {
             const record = await getStudy(file.id);
             const fields = record?.facts.docValues;
@@ -1346,12 +1361,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           else if (voiceRef.current.speakOn && end.reply) reopen(true);
         }
       } else {
-        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: end.why, timing: end.timing }));
+        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: interruptedMessage(end.why), timing: end.timing }));
         if (spokenNow && voiceOn.current && !speechCut.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(end.offline ? 'No signal — I will answer when it is back.' : 'I could not answer that just now — say it again when you are ready.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
       }
     } catch (e) {
       console.warn('AI Mode could not ask', e);
-      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: 'Luna could not answer just now — ask again. What you said is kept.' }));
+      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: interruptedMessage('Luna could not answer just now — ask again. What you said is kept.') }));
     } finally {
       for (const [, res] of waits.current) res(false);
       waits.current.clear();
@@ -2627,7 +2642,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in Faultline</summary><CreateAction sources={[
           {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
           ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
-        ]} context={actionContext} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
+        ]} context={{...actionContext, workspaceId:(outs && findingLine(made, outs)) || actionContext?.workspaceId}} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
         {/* RECEIPTS (W3): a write that went in without a card — said yes to before, or inside the agreed investigation — one line
             each, what landed and where; a card only for what was asked */}
         {cards.filter(u => u.auto && u.status === 'done').map(u => (

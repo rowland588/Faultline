@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Field-test repairs · 4 December 2026
+
+Luna can propose a named action on a line with a saved result as evidence. The confirmation names the owner and line, and the action is stored in the same tracker as an action created by hand. Creating an action from a saved chart also follows its source line. A repeated report operation after a connection failure returns the stored report. Voice playback recognises the tested omission in “several different figures” while preserving stop commands and negative corrections.
+
 ## Opening graphs and media from a fresh session · 3 December 2026
 
 Opening the graphics fixture from a fresh browser exposed a circular module import between the media capability and document authoring. The media capability now loads the lesson-film renderer when a film is requested. The graphics fixture verified multi-chart answers, saved dashboards and reopening a dashboard on a phone.
