@@ -1444,9 +1444,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (recap) {
       const fresh = await getStudy(cid);
       const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
-      const result = await savedHandover({...ctx(), conversationId:cid}, scope ?? cur?.scope ?? {}, recap);
+      const result = await savedHandover({...ctx(), conversationId:cid}, scope ?? cur?.scope ?? {}, recap)
+        .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
       await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,
-        ...(result.refs.length ? {used:[{callId:uid(), name:'saved_handover', title:'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
+        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
       if (hall) setHallGlass(result.words);
       if (spokenNow && voiceOn.current) {
         vMove({type:'reply-words'}); setSaying(result.words);

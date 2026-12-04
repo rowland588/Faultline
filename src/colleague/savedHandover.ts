@@ -12,6 +12,7 @@ export const handoverScopeQuestion = 'Which line or project would you like the h
 type Target = {line?:string; project?:string; kind?:'line'|'project'};
 export function handoverRequest(words: string, awaitingScope = false): Target | null {
   const s = words.trim().replace(/^luna[, ]+/i, '').replace(/[?.!]+$/, '').trim();
+  if (/^what did we find,? what did we agree to do,? and (?:show me|what(?:'s| is)) the evidence$/i.test(s)) return {};
   const named = /^(?:where did we (?:get to|leave off)|where are we|give me (?:a |the )?handover) (?:on|for|with) (line [a-z0-9-]+)$/i.exec(s);
   if (named) return {line:named[1]};
   if (awaitingScope && /^line [a-z0-9-]+$/i.test(s)) return {line:s};
@@ -38,8 +39,9 @@ export async function savedHandover(ctx: CapCtx, scope: {lineId?:string; project
   const hand = await handScope();
   let lineId = scope.lineId;
   if (target.line) {
+    const name = target.line.toLowerCase();
     const matches = productionLines(await listWorkspaces()).filter(l => hand.line(l.id)
-      && (!client || customerKey(l.clientName ?? '') === client) && l.name.trim().toLowerCase() === target.line!.toLowerCase());
+      && (!client || customerKey(l.clientName ?? '') === client) && l.name.trim().toLowerCase() === name);
     if (matches.length !== 1) return reply(matches.length ? 'More than one line has that name. Open the line you mean and ask again.' : 'I could not find that line in the current customer.');
     lineId = matches[0].id;
   }
