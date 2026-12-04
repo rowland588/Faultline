@@ -72,7 +72,7 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
-import { modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
+import { keyForProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
@@ -273,7 +273,7 @@ type ColleagueOut = Record<string, unknown>;
    of the refused round are not the answer). The finished answer is the same object either way, checked the same. */
 type ColleagueSay = (e: { delta: string } | { restart: true }) => void;
 type ColleagueMsg = { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
-async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay): Promise<ColleagueOut> {
+async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay, initialSettings = LUNA): Promise<ColleagueOut> {
   /* WHAT EACH REQUEST COST, IN ITS PARTS (12 November, supabase/ASSIST_USAGE_DETAIL.sql — Rowland: "measure model used, input
      tokens, output tokens, cached input tokens, cost per request, cost per conversation … usage by customer"). The row keeps the
      cache reads and writes apart, the conversation, the customer in hand, whether it was spoken, the round and how long it took.
@@ -287,7 +287,7 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
     round += 1;
     const p = usageParts(usage);
     const base = { user_id: userId, task: usageTask, model, input_tokens: p.fresh + p.read + p.write5m + p.write1h, output_tokens: p.out, cost_micros: costMicros(model, usage), ok };
-    const detail = { ...base, cache_read_tokens: p.read, cache_write_tokens: p.write5m, cache_write_1h_tokens: p.write1h, conversation_id: first.conversationId ?? null, client: first.client ?? null, spoken: first.spoken === true, round: (first.pending?.carry.rounds.length ?? 0) + round, ms, tools_mode: request.fast ? "none" : LUNA.tools, cache_ttl: request.cacheTTL };
+    const detail = { ...base, cache_read_tokens: p.read, cache_write_tokens: p.write5m, cache_write_1h_tokens: p.write1h, conversation_id: first.conversationId ?? null, client: first.client ?? null, spoken: first.spoken === true, round: (first.pending?.carry.rounds.length ?? 0) + round, ms, tools_mode: request.fast ? "none" : initialSettings.tools, cache_ttl: request.cacheTTL };
     const { error: noFast } = await admin.from("assist_usage").insert({ ...detail, fast_chat: request.fast, model_tier: request.tier, ended: ended ?? null, effort: request.effort });
     if (!noFast) return;
     const { error } = await admin.from("assist_usage").insert(detail);
@@ -304,7 +304,7 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
   }
   let ask = first;
   let answerFast = false;
-  let settings = LUNA;
+  let settings = initialSettings;
   try {
     for (let tries = 0; tries < 3; tries++) {
       const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, settings, usageTask === "colleague-check");
@@ -369,20 +369,22 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
     const detail = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
     if (e instanceof Anthropic.RateLimitError) return { ok: false, why: "AI Mode is busy — ask again in a minute. What you said is kept." };
     if (e instanceof Anthropic.AuthenticationError) return { off: true, why: "AI Mode's key is not accepted, so it cannot answer just now — Manual Mode does everything meanwhile." };
+    if (usageTask === "colleague-check" && e && typeof e === "object" && "status" in e && typeof e.status === "number")
+      return { ok: false, why: `The exam provider returned HTTP ${e.status}. Check its model access, credits and service status.` };
     console.error("colleague failed", detail);
     return { ok: false, why: "AI Mode could not answer just now — ask again. What you said is kept." };
   }
 }
 
 /* the colleague's answer whole, as JSON — the plain path, unchanged */
-async function answerColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Promise<Response> {
-  return json(await colleagueAnswer(client, admin, userId, first, usageTask));
+async function answerColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", settings = LUNA): Promise<Response> {
+  return json(await colleagueAnswer(client, admin, userId, first, usageTask, undefined, settings));
 }
 
 /* THE COLLEAGUE'S ANSWER AS IT IS WRITTEN — server-sent events: `{ delta }` the words as they come (a few at a time, never more
    often than every 60 ms), `{ restart: true }` when a round is asked again here, then ONE final event holding exactly the object
    the plain path returns. The allowance, the audit, the schemas' refusal and the figures' check are the same code. */
-function streamColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Response {
+function streamColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", settings = LUNA): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream({
     async start(ctrl) {
@@ -394,7 +396,7 @@ function streamColleague(client: ModelClient, admin: Admin, userId: string, firs
         held += e.delta;
         /* the first words go at once — later tokens may wait up to 60 ms so the stream is not a letter a packet */
         if (firstDelta || Date.now() - lastAt >= 60) { firstDelta = false; flush(); }
-      });
+      }, settings);
       flush();
       put(out);
       if (open) { try { ctrl.close(); } catch { /* gone */ } }
@@ -481,7 +483,6 @@ Deno.serve(async (req) => {
     const { data: keys } = await admin.from("push_keys").select("cron_key").eq("id", 1).single();
     const real = (keys as { cron_key?: string } | null)?.cron_key ?? "";
     if (real.length < 20 || real === "SET-ME" || checkKey !== real) return json({ ok: false, why: "no" }, 401);
-    if (!KEY) return json({ off: true, why: "No key is saved for the assistant." });
     let body: Record<string, unknown> = {};
     try { body = (await req.json()) ?? {}; } catch { /* no body */ }
     /* THE COLLEAGUE CHECKED WITH THE REAL MODEL (11 November, docs/LUNA-EVAL.md): the same task by the same code — the same
@@ -503,10 +504,17 @@ Deno.serve(async (req) => {
       const left = allowance(rows ?? [], Date.now(), CHECK_LIMIT, COLLEAGUE_ALLOWANCE_WORDS);
       if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
       /* the check asks as the app does — streamed when the app's ask is */
-      const examClient = modelClient(KEY, 0);
-      if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check");
-      return answerColleague(examClient, admin, who, read.ask, "colleague-check");
+      if (body.checkProvider !== undefined && body.checkProvider !== "grok")
+        return json({ ok: false, why: "Unknown exam provider." }, 400);
+      const selected = body.checkProvider === "grok" ? "grok" : undefined;
+      const key = selected ? keyForProvider(selected) : KEY;
+      if (!key) return json({ off: true, why: "No API key is configured for the requested exam provider." });
+      const settings = selected ? lunaModelSettings(name => modelSetting(name, selected)) : LUNA;
+      const examClient = modelClient(key, 0, selected);
+      if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check", settings);
+      return answerColleague(examClient, admin, who, read.ask, "colleague-check", settings);
     }
+    if (!KEY) return json({ off: true, why: "No key is saved for the assistant." });
     if (body.task !== "talk") return json({ ok: false, why: "The check asks a talk or the colleague only.", rules: await rulesPrint(), colleague: await colleaguePrint() }, 400);
     const read = readAsk(body);
     if (!read.ok) return json({ ok: false, why: read.why, rules: await rulesPrint() }, 400);

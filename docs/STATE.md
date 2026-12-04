@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Saved handovers and Grok testing · 4 December 2026
+
+Chat and voice can read back an active project's saved finding, unfinished documents, and open actions with owners. Line handovers link the latest tool record and open tracker items. The real-model exam offers a Grok-only run through its authenticated gateway with the same shared allowance. A short provider check must receive a Grok model ID before the synthetic exam starts.
+
 ## Workbook explanations · 4 December 2026
 
 A purpose question on one attached workbook uses its recorded description or an interpretation grounded in populated columns and report formulas. Numeric queries count blank and unusable cells in the excluded rows for each measure. Re-reads preserve cached Excel text with XML attributes. The underlying customer workbook is held outside the repository.

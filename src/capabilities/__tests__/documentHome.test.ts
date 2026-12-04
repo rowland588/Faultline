@@ -73,6 +73,10 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     await db.putStudy(newConversation({ id: 'next-day', at: NOW + 1, name: 'Shift handover', thread: { id: 'subject', title: 'Bagger', scope: { projectId: pid } } }));
     const next = (name: string, input: unknown, extra: Partial<CapCtx> = {}) => runCall(
       { now: NOW + 2, conversationId: 'next-day', ...extra }, { id: 'second-' + name, name, input }, { confirmed: true });
+    const {savedHandover} = await import('../../colleague/savedHandover');
+    const handover = await savedHandover({now:NOW+2,conversationId:'next-day'},{projectId:pid});
+    expect(handover.words).toMatch(/Unfinished: .*charter/i);
+    expect(handover.refs.some(r => r.id === pid)).toBe(true);
     const state = await next('draft_state', {projectId: pid});
     expect(state.ok && JSON.stringify(state.data)).toContain('Priya Shah');
     const reused = await next('start_draft', {kind: 'doc', key: 'charter', projectId: pid});

@@ -106,6 +106,7 @@ import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
 import { enterConversationMode } from '../colleague/lunaPanel';
 import { forSpeech, isEcho, isEchoTail, nextChunks, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { handoverRequest, savedHandover, handoverScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, projectMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
@@ -1436,6 +1437,22 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         vMove({ type: 'reply-words' }); setSaying(words);
         speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       }
+      return true;
+    }
+    const previous = turns.filter(t => !t.struck).slice(-1)[0];
+    const recap = handoverRequest(text, previous?.kind === 'reply' && previous.text === handoverScopeQuestion);
+    if (recap) {
+      const fresh = await getStudy(cid);
+      const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
+      const result = await savedHandover({...ctx(), conversationId:cid}, scope ?? cur?.scope ?? {}, recap)
+        .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
+      await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,
+        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
+      if (hall) setHallGlass(result.words);
+      if (spokenNow && voiceOn.current) {
+        vMove({type:'reply-words'}); setSaying(result.words);
+        speak(result.words, finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });
+      } else if (voiceRef.current.speakOn) speak(result.words, reopen);
       return true;
     }
     const actFirst = conversationAct(text, todayISO());

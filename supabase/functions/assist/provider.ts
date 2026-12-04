@@ -3,12 +3,13 @@ import OpenAI from "npm:openai@6.16.0";
 import { grokMessage, grokRequest, type GrokResponse, type ModelRequest } from "./grokProtocol.ts";
 
 const provider = Deno.env.get("LUNA_PROVIDER") || "claude";
-export const providerKey = provider === "claude" ? Deno.env.get("ANTHROPIC_API_KEY") : provider === "grok" ? Deno.env.get("XAI_API_KEY") : undefined;
-export const modelSetting = (name: string) => provider === "grok" && name === "ASSIST_COLLEAGUE_TOOLS" ? "all" : Deno.env.get(name);
+export const keyForProvider = (selected: string) => selected === "claude" ? Deno.env.get("ANTHROPIC_API_KEY") : selected === "grok" ? Deno.env.get("XAI_API_KEY") : undefined;
+export const providerKey = keyForProvider(provider);
+export const modelSetting = (name: string, selected = provider) => selected === "grok" && name === "ASSIST_COLLEAGUE_TOOLS" ? "all" : Deno.env.get(name);
 
-export function modelClient(apiKey: string, maxRetries?: number) {
-  if (provider === "claude") return new Anthropic({ apiKey, maxRetries });
-  if (provider !== "grok") throw new Error("Unknown LUNA provider");
+export function modelClient(apiKey: string, maxRetries?: number, selected = provider) {
+  if (selected === "claude") return new Anthropic({ apiKey, maxRetries });
+  if (selected !== "grok") throw new Error("Unknown LUNA provider");
   const model = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
   const api = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1", maxRetries: 0, timeout: 110000 });
   type Params = Parameters<Anthropic["beta"]["messages"]["create"]>[0];
