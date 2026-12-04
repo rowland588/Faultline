@@ -44,16 +44,21 @@ describe('every source asked one way', () => {
   });
 
   it('replays one committed report operation after a lost acknowledgement, while a new request can make another copy', async () => {
-    const {reg,ctx,db} = await seed();
+    const {reg,ctx,db,data} = await seed();
+    const savedReports = async () => {
+      const chat = await db.getStudy('conv');
+      if (!chat) throw new Error('Missing fixture conversation');
+      return data.outputsOfConversation(chat).reports;
+    };
     const input = {title:'Packing handover',sections:[{kind:'text',heading:'Guide',text:'Check the carton guide.'}]};
     const build = (key:string, id:string) => reg.runCall(ctx({reportOperation:key}),{id,name:'build_report',input},{confirmed:false});
     const replies = await Promise.all([build('turn-one:0','call1'),build('turn-one:0','retry')]);
     expect(replies.every(reply => reply.ok)).toBe(true);
     const again = await build('turn-one:0','fresh-call');
     expect(again.ok && again.says).toContain('Already saved');
-    expect((await db.getStudy('conv'))?.facts.reports).toHaveLength(1);
+    expect(await savedReports()).toHaveLength(1);
     await build('turn-two:0','another');
-    expect((await db.getStudy('conv'))?.facts.reports).toHaveLength(2);
+    expect(await savedReports()).toHaveLength(2);
   });
 
   it('replays a confirmed finding assignment once and refuses a different line or a read-only user', async () => {
