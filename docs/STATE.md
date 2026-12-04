@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Grok workbook comparison · 4 December 2026
+
+[First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. A funded repeat is still needed to verify model tool choice.
+
 ## Grok evaluation allowance · 4 December 2026
 
 The authenticated exam counts responses by the model that served them. Grok and Claude share the daily exam spend ceiling and monthly budget. Unidentified historical models count toward either provider's response limit.
