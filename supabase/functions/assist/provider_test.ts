@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 Deno.test('the background and streaming clients carry tool results through the xAI SDK', async () => {
   const previous = Deno.env.get('LUNA_PROVIDER');
   const fetcher = globalThis.fetch;
-  Deno.env.set('LUNA_PROVIDER', 'grok');
+  Deno.env.set('LUNA_PROVIDER', 'claude');
   try {
     const response = {model: 'grok-4.7', status:'completed', output:[{type:'message',content:[{type:'output_text',text:'Ready',annotations:[{type:'url_citation',url:'https://example.org/fixture'}]}]}],
       usage:{input_tokens:10,output_tokens:1}};
@@ -20,8 +20,9 @@ Deno.test('the background and streaming clients carry tool results through the x
       const events = [{type:'response.output_text.delta',delta:'Ready'}, {type:'response.completed',response}];
       return new Response(events.map(e => 'data: '+JSON.stringify(e)+'\n\n').join(''), {headers:{'Content-Type':'text/event-stream'}});
     };
-    const {modelClient} = await import('./provider.ts');
-    const client = modelClient('fixture');
+    const {modelClient, modelSetting} = await import('./provider.ts');
+    assert.equal(modelSetting('ASSIST_COLLEAGUE_TOOLS', 'grok'), 'all');
+    const client = modelClient('fixture', 0, 'grok');
     const params = {model:'claude-placeholder',system:'Use the job records',max_tokens:80,tools:[{type:'web_search_20250305' as const,name:'web_search' as const,max_uses:3}],messages:[
       {role:'assistant' as const,content:[{type:'tool_use' as const,name:'plan_job',id:'saved',input:{}}]},
       {role:'user' as const,content:[{type:'tool_result' as const,tool_use_id:'saved',content:'Done'}]},
