@@ -29,7 +29,10 @@ export function workbookPurpose(profile: WorkbookProfile, description?: string):
     reading = 'The saved description for this workbook is “' + description.trim() + '”.';
   } else if (output && groups.length && cost && target && variance) {
     const labour = labels.some(name => /\b(?:labour|labor|staff|operator|agency)\b/i.test(name));
-    reading = `This looks like a production performance and ${labour ? 'labour cost' : 'cost'} workbook. It can help you see how actual performance compares with target and investigate differences by ${new Intl.ListFormat('en-GB').format(groups.map(x => x.toLowerCase()))}.`;
+    const dimensions = groups.map(name => name.toLowerCase());
+    const last = dimensions.pop();
+    const breakdown = dimensions.length ? dimensions.join(', ') + ' and ' + last : last;
+    reading = `This looks like a production performance and ${labour ? 'labour cost' : 'cost'} workbook. It can help you see how actual performance compares with target and investigate differences by ${breakdown}.`;
   } else if (minutes && reasons) {
     reading = 'This workbook records durations by reason. It can show which recorded reasons account for the most time.';
   } else {
