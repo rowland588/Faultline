@@ -214,7 +214,11 @@ const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
 for (const [chapter,title] of [[3,'Turn a loss into a recovery project'],[8,'Choose a tool for the question'],[9,'Create a lesson people can use'],[6,'Give the next shift a useful handover'],[10,'Track what changes']]) {
   await lessons.selectOption(String(chapter));
   await demo.getByRole('heading',{name:title}).waitFor();
-  if (chapter === 3) await demo.getByText('Who owns the open actions on this line?', {exact:true}).waitFor();
+  if (chapter === 3) {
+    const readback = demo.locator('[data-doc-section=readback]');
+    await readback.getByRole('heading', {name:/Who owns the open actions on this line/}).waitFor();
+    await readback.getByText(/Example after confirmation:.*Priya/).waitFor();
+  }
   ok(await demo.locator('.room-demo-screen').count()>0,'tutorial has a worked example for '+title);
 }
 await lessons.selectOption('2');

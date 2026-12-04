@@ -5,7 +5,7 @@ import { productionLines } from '../lib/lines';
 import { customerKey } from '../lib/customers';
 import { uid } from '../lib/ids';
 import { accessibleProject } from './projectDashboardWatch';
-import { customerOfFolder, folderIdOf, folderTitle, type LunaFolderFacts } from './lunaFolder';
+import { customerOfChat, customerOfFolder, folderIdOf, folderTitle, type LunaFolderFacts } from './lunaFolder';
 
 export const handoverScopeQuestion = 'Which line or project would you like the handover for?';
 export const actionScopeQuestion = 'Which line or project should I check for open actions?';
@@ -59,8 +59,8 @@ export async function savedHandover(ctx: CapCtx, scope: {lineId?:string; project
   const folder = folderId ? await accessibleProject(folderId) : undefined;
   if (folderId && !folder) return reply('This project is unavailable in the current customer.');
   const facts = folder?.facts as LunaFolderFacts | undefined;
-  const client = folder && customerKey(customerOfFolder(folder));
   const hand = await handScope();
+  const client = customerKey((folder && customerOfFolder(folder)) || (chat && customerOfChat(chat, hand.lineClient)));
   let lineId = scope.lineId;
   if (target.line) {
     const name = target.line.toLowerCase();

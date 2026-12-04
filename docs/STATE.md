@@ -6,6 +6,8 @@ Ask “Who owns the open actions on Cellox B?” or “What actions are open on 
 
 Grok completed the [funded synthetic workbook comparison](https://github.com/rowland588/Faultline/actions/runs/47364131489) with 6/6 questions, 31/31 marks and 3/3 record checks. The percentage query succeeded without per-line calculator calls. See [provider handover](LUNA-GROK-HANDOVER.md) for the action exam and the remaining cutover checks.
 
+The public search and sharing descriptions, install manifest, crawler guide and offline FAQ now describe Luna and distinguish on-device work from connected services. Customer-stamped chats resolve same-name lines inside their own customer even when the global view shows all customers.
+
 ## Grok workbook comparison · 4 December 2026
 
 [First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. The funded repeat is recorded above.

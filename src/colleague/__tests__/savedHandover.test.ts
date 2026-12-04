@@ -19,7 +19,7 @@ describe('returning to the work without a model', () => {
     expect(handoverRequest('What actions are open on this line?')).toEqual({kind:'line',actionsOnly:true});
     expect(handoverRequest('Who owns the open actions on Cellox B and why are they late?')).toBeNull();
     expect((await savedHandover({now:0},{},{actionsOnly:true})).words).toBe(actionScopeQuestion);
-    expect((await savedHandover({now:0},{},handoverRequest('Remind me tomorrow', 'actions')!)).unrecognised).toBe(true);
+    expect((await savedHandover({now:0},{},handoverRequest('Remind me tomorrow', 'actions') ?? {})).unrecognised).toBe(true);
   });
   it('reads the selected project and excludes unrelated work', async () => {
     const {savedHandover} = await import('../savedHandover');
@@ -31,6 +31,24 @@ describe('returning to the work without a model', () => {
     const read = await savedHandover({now:Date.now()},{projectId:project.id},{actionsOnly:true});
     expect(read.words).toContain('Inspect the guide');
     expect(read.words).not.toContain('Different assignment');
+  });
+  it('uses the customer of the conversation when two factories have a line of the same name', async () => {
+    const {savedHandover, handoverRequest} = await import('../savedHandover');
+    const {newConversation} = await import('../conversation');
+    const {addLineToFactory} = await import('../../lib/lines');
+    const {putStudy, putPaceTodo} = await import('../../db');
+    for (const [clientName, owner] of [['North Foods', 'Priya'], ['South Foods', 'Jack']]) {
+      const line = await addLineToFactory('Cellox B', undefined, undefined, {clientName});
+      await putPaceTodo({id:line.id, workspaceId:line.id, standalone:true, what:'Check the guide', who:owner,
+        where:'', when:'', why:'', state:'todo', createdAt:1, updatedAt:1});
+    }
+    await putStudy(newConversation({id:'north-chat', at:1, name:'Visit', client:'North Foods'}));
+    const target = handoverRequest('Cellox B', 'actions');
+    expect(target).toBeTruthy();
+    const answer = await savedHandover({now:10, conversationId:'north-chat'}, {}, target ?? {});
+    expect(answer.words).toContain('Check the guide — Priya');
+    expect(answer.words).not.toContain('Jack');
+    expect(answer.words).toContain('1 open');
   });
   it('reads an undated open action and its owner, excludes completed work and asks when names collide', async () => {
     const {savedHandover} = await import('../savedHandover');
