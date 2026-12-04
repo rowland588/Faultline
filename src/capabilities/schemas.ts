@@ -250,7 +250,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   },
   {
     name: 'compose_project_tools', kind: 'write',
-    description: 'Save the agreed tool set to the linked Luna project. Use available catalogue IDs for its method.',
+    description: 'Save the agreed tool set on the linked Luna project. Any openable catalogue tool, by id (FC-012), registry key or exact label — not only the method’s defaults. Replaces the saved set. Use it in the same request as start_project when the person names the tools or asks you to do an analysis.',
     input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
   },
   {
@@ -367,7 +367,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   // ── Writes: shown as a card, run only when the person confirms ───────────────
   {
     name: 'assign_action', kind: 'write',
-    description: 'Assign an actual action to a named person on a line. When asked to act on a finding, supply its saved result ID. Ask for any missing owner or ambiguous line. A discussion creates no action.',
+    description: 'Assign an actual action to a named person on a line. When asked to act on a finding, supply its saved result ID. Ask for any missing owner or ambiguous line. A discussion creates no action. For a team action tracker, call this once for each action they name, then they use Actions. Read overdue_actions for what is already open. Never delete an action.',
     input_schema: obj({what:str('The work requested',600),owner:str('The person responsible',120),lineId:str('The line ID',80),resultId:str('Evidence result from this conversation',80),due:str('Due date YYYY-MM-DD',10)}, ['what','owner']),
   },
   {
@@ -403,13 +403,14 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'start_project',
     kind: 'write',
-    description: 'Start a project on one or more lines with one of the app\'s methods. If they also ask to work inside it, use work_within with the returned projectId for its own confirmation.',
+    description: 'Start a project on one or more lines with one of the app\'s methods. If they also ask to work inside it, use work_within with the returned projectId for its own confirmation. When they name tools, or ask you to do an analysis, pass those openable catalogue ids in toolIds — they are saved on the Luna project in this same confirmation.',
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
       linkToLuna: { type: 'boolean', description: 'When adding a method to the current Luna project, use its existing project identity after confirmation.' },
       program: { type: 'string', enum: ['line-recovery'], description: 'For an underperforming line or requested recovery, use line-recovery with DMAIC. Recovery starts with Loss Engine.' },
       lineIds: { type: 'array', items: { type: 'string', maxLength: 80 }, minItems: 1, maxItems: 8, description: 'The lines it is on' },
+      toolIds: { type: 'array', items: { type: 'string', maxLength: 80 }, maxItems: 20, description: 'Openable catalogue tools to add, by id, key or exact label' },
     }, ['name', 'method', 'lineIds']),
   },
   {

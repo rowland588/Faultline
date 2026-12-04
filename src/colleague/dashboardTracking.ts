@@ -146,6 +146,12 @@ export async function freezeDashboard(_cid: string, id: string) {
   await patchHtmlArtifact(id, a => ({ ...a, tracking: 'snapshot', updatedAt: Date.now() }));
 }
 
+/** They asked for the dashboard to keep updating, not for a one-off picture. */
+export function wantsLiveTracking(words: string): boolean {
+  return /\b(?:continuous(?:ly)?|keep tracking|live tracking|ongoing|track(?:ing)? changes|as (?:it|the data|the file) changes)\b/i.test(words)
+    || (/\btrack\b/i.test(words) && /\b(?:kpis?|dashboard)\b/i.test(words));
+}
+
 export function trackingAnswer(words: string, pending: boolean): boolean | undefined {
   const said = words.trim().toLowerCase().replace(/^(?:hey )?luna[, ]+/, '').replace(/[.!?]+$/, '').trim();
   if (/^(?:(?:yes[, ]+|please )?(?:track (?:it|this|changes|this dashboard)|(?:make|keep) (?:it|this dashboard) live|turn (?:on )?tracking(?: on)?))(?: please)?$/.test(said)) return true;

@@ -87,16 +87,17 @@ function heldIn(v: unknown, out: number[], measured: MeasuredFigure[], depth = 0
        a rate, a share, a change — so it lends itself, and where it is a fraction of one it lends the percentage it is said as
        (0.0312 is "3.1%", −0.25 is "25% down", 1.2 is "120%"). It lends NO share of its own column: a share of shares is nobody's
        figure. */
-    const derived = Array.isArray(o.derived) ? o.derived as { fraction?: unknown }[] : [];
+    const derived = Array.isArray(o.derived) ? o.derived as { fraction?: unknown; op?: unknown; format?: unknown }[] : [];
     const firstDerived = (o.measures as unknown[]).length - derived.length;
+    const asPercent = (d: { fraction?: unknown; op?: unknown; format?: unknown } | undefined, v: number) =>
+      !!d?.fraction && (d.op !== 'ratio' || d.format === 'percent' || Math.abs(v) <= 2);
     (o.measures as unknown[]).forEach((m, mi) => {
       const vals = groups.map(g => (Array.isArray(g.values) && typeof g.values[mi] === 'number' ? g.values[mi] as number : null));
       if (derived.length && mi >= firstDerived) {
-        if (derived[mi - firstDerived]?.fraction) {
-          for (const x of vals) if (x !== null) holdShare(x * 100, out, measured);
-          const t = Array.isArray(o.totals) ? o.totals[mi] : null;
-          if (typeof t === 'number' && Number.isFinite(t)) holdShare(t * 100, out, measured);
-        }
+        const spec = derived[mi - firstDerived];
+        for (const x of vals) if (x !== null && asPercent(spec, x)) holdShare(x * 100, out, measured);
+        const t = Array.isArray(o.totals) ? o.totals[mi] : null;
+        if (typeof t === 'number' && Number.isFinite(t) && asPercent(spec, t)) holdShare(t * 100, out, measured);
         return;
       }
       if (typeof m !== 'string' || !/^(sum of |count of |rows$)/i.test(m)) return;

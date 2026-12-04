@@ -199,6 +199,15 @@ describe('a year is not a figure — but a number with its thousands marked is n
     expect(checkFigures('August carries 30% of the rejects.', [{ data }], []).unsure).toEqual([]);
     /* a derived figure that is not a fraction lends itself only: a rank of 2 is not "200%" */
     expect(checkFigures('That is 200% of plan.', [{ data: { ...data, groups: [{ key: ['x'], values: [1, 1, null, null, 2] }], totals: [1, 1, null, null, null] } }], []).unsure).toEqual(['200%']);
+    /* a ratio well above one is the ratio, not a percentage, unless its format says percent */
+    const wide = {
+      measures: ['sum of Packs', 'sum of Target', 'packs a target'], groupsTotal: 1,
+      groups: [{ key: ['Line 1'], values: [9, 2, 4.5] }],
+      totals: [9, 2, 4.5],
+      derived: [{ as: 'packs a target', op: 'ratio', a: 'sum of Packs', b: 'sum of Target', fraction: true }],
+    };
+    expect(checkFigures('That is 450% of target.', [{ data: wide }], []).unsure).toEqual(['450%']);
+    expect(checkFigures('The ratio is 4.5.', [{ data: wide }], []).unsure).toEqual([]);
   });
 });
 

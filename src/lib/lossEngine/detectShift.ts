@@ -16,6 +16,6 @@ export function probeLossShift(text: string): { ok: boolean; refused: string[] }
   const headers = text.trim().split(/\r?\n/)[0]?.split(/[,;\t]/) ?? [];
   const p = parseLossShiftCsv(text, guessMapping(headers));
   if (p.refused.some(r => /empty/i.test(r))) return { ok: false, refused: p.refused };
-  const hasShift = p.facts.sigmaMinutes > 0 && p.facts.goodPacks > 0;
+  const hasShift = p.facts.sigmaMinutes > 0 && !p.refused.some(r => /good_packs|sigma_minutes/.test(r));
   return { ok: hasShift, refused: p.refused };
 }

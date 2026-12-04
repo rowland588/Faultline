@@ -65,7 +65,10 @@ export function grokMessage(response: GrokResponse) {
     } else if (item.type === 'function_call' && response.status === 'completed') {
       if (item.status && item.status !== 'completed') throw new Error('Grok returned an unfinished function call');
       if (!item.name || !item.call_id) throw new Error('Incomplete Grok function call');
-      content.push({ type: 'tool_use', id: item.call_id, name: item.name, input: JSON.parse(item.arguments ?? '') });
+      let input: unknown = {};
+      try { input = item.arguments ? JSON.parse(item.arguments) : {}; }
+      catch { input = {}; }
+      content.push({ type: 'tool_use', id: item.call_id, name: item.name, input });
       if (ended !== 'refusal') ended = 'tool_use';
     }
   }

@@ -9,7 +9,7 @@ import { filmRequest } from '../colleague/lessonFilm';
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
-import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
+import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
@@ -308,7 +308,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation key={open.key} id={open.id} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall}
+        <Conversation key={open.key} id={open.id} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -332,7 +332,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation key={open.key} id={open.id} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
@@ -379,7 +379,7 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen, dock, shown = true, hall, onHallExit, folderId }: {
+function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   /** A Luna work folder this new chat is started in — never a Faultline 6M/PDCA project. */
   folderId?: string;
@@ -394,6 +394,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /** Conversation mode — Luna Hall: voice-first full viewport (docs/LUNA-ROOM.md §5 C1). */
   hall?: boolean;
   onHallExit?: () => void;
+  /** The page beside Luna, when the person says “this line” or “this project” and names neither. */
+  pageLineId?: string;
+  pageProjectId?: string;
 }) {
   const screenRef = useRef(screen); screenRef.current = screen;
   const barSlot = useLunaBarSlot(!dock && shown);
@@ -1195,7 +1198,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, query the file’s measure columns. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1328,8 +1331,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         } else if (!end.stopped && !stopAsk.current && dashboardAsked(request)) {
           try {
             const saved = await dashboardFromChat(cid, rid);
-            dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
-            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !saved.artifact.tracking } : {}) });
+            let trackingLive = !!saved?.artifact.tracking;
+            if (saved && wantsLiveTracking(request) && saved.artifact.recipe && !trackingLive) {
+              try {
+                await refreshDashboard(ctx(), cid, saved.artifact.id, true);
+                trackingLive = true;
+                dashboardSaid = `I saved “${saved.artifact.title}” in Artifacts and turned tracking on. The figures come from the connected data. I’ll refresh them while the dashboard is open.`;
+              } catch (e) {
+                dashboardSaid = savedDashboardWords(saved) + (e instanceof DashboardLinkNeeded ? ' ' + e.message : '');
+              }
+            } else dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !trackingLive } : {}) });
             if (saved && shownNow.current && !visualDismissed.current) showWork(artifactRef(saved.artifact.id, saved.artifact.title), { made: true });
           } catch {
             dashboardSaid = 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
@@ -1444,7 +1456,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (recap) {
       const fresh = await getStudy(cid);
       const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
-      const result = await savedHandover({...ctx(), conversationId:cid}, scope ?? cur?.scope ?? {}, recap)
+      const threadScope = scope ?? cur?.scope ?? {};
+      const pageLine = pageLineId;
+      const pageProject = pageProjectId;
+      const handoverScope = recap.kind === 'line' && !recap.line && pageLine
+        ? { lineId: pageLine }
+        : recap.kind === 'project' && !recap.project && pageProject
+          ? { projectId: pageProject }
+          : threadScope;
+      const result = await savedHandover({...ctx(), conversationId:cid}, handoverScope, recap)
         .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
       if ('unrecognised' in result && result.unrecognised) return false;
       await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,

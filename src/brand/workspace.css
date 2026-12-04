@@ -322,7 +322,7 @@ html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose,html[dat
 @media (min-width:720px){ .pl-card .line-use-go{order:4} .pl-card .line-use-finding{order:5} }
 /* a problem's row as MinLine's: its priority a small sentence-case tag, where it stands said plainly beside its cost */
 .pl-card .qsl-prio{text-transform:none;letter-spacing:0;border-radius:var(--radius-xs)}
-.pl-card .preg-right .qsl-state{padding:0;border:0;background:transparent;box-shadow:none;font-size:var(--t-detail);font-weight:500;color:var(--muted)}
+.pl-card .preg-right .qsl-state{padding:0;border:0;background:transparent;box-shadow:none;font-size:var(--t-detail);font-weight:500}
 .pl-card .preg-right .qsl-state::before{display:none}
 /* the top bar at a desk, nearer MinTopBar: Back and Ask Luna as their icons (each still named for a screen reader), the search wider */
 @media (min-width:1100px){

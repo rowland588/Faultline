@@ -557,7 +557,7 @@ export class SheetBuilder {
   async drain(): Promise<void> { const p = this.pending; this.pending = []; await Promise.all(p); }
 
   /** One column's cells, chunk by chunk, read back and written again as `fn` leaves them — its counts made again from what is written. */
-  private async rewrite(s: Slot, fn: (kinds: Int8Array, vals: Float64Array, n: number) => void): Promise<void> {
+  private async rewrite(s: Slot, fn: (kinds: Int8Array, vals: Float64Array, n: number, rows: Int32Array) => void): Promise<void> {
     s.c = { number: 0, text: 0, date: 0, bool: 0, error: s.c.error, blank: 0 };
     s.min = Infinity; s.max = -Infinity; s.sum = 0; s.sq = 0; s.few = new Set(); s.wd = undefined; s.distinct = new Map(); s.nums = new Set(); s.numRepeat = false;
     for (let ch = 0; ch < this.chunk; ch += 1) {
@@ -568,7 +568,9 @@ export class SheetBuilder {
       const u = b ? unpackChunk(b) : null;
       const kinds = new Int8Array(n), vals = new Float64Array(n);
       if (u) { kinds.set(u.kinds.subarray(0, n)); vals.set(u.vals.subarray(0, n)); }
-      fn(kinds, vals, n);
+      const rows = new Int32Array(n);
+      new Uint8Array(rows.buffer).set(new Uint8Array(rb.buffer, rb.byteOffset, n * 4));
+      fn(kinds, vals, n, rows);
       for (let i = 0; i < n; i += 1) {
         const k = kinds[i], v = vals[i];
         if (k === Kind.Num || k === Kind.Date) {
@@ -582,7 +584,7 @@ export class SheetBuilder {
     }
   }
 
-  async finish(o: { mergedDown?: Set<number> } = {}): Promise<Built> {
+  async finish(o: { merges?: { col: number; fromRow: number; toRow: number }[] } = {}): Promise<Built> {
     if (this.header < 0) this.decide();
     if (this.pend.length) { const held = this.pend; this.pend = []; for (const h of held) this.data(h); }
     this.flush();
@@ -609,19 +611,29 @@ export class SheetBuilder {
       sl.typed = { as, ...(as === 'number' && unit ? { unit } : {}), left };
       if (pct >= conv * 0.9 && conv) sl.pct = sl.c.number;
     }
-    /* A NAME WRITTEN ONCE, THEN LEFT BLANK (or merged down its rows): the opening columns of a table where each name is written once
-       with blanks under it are filled down, so every row carries its line, its product, its week */
+    /* A NAME WRITTEN ONCE, THEN LEFT BLANK: the opening text columns of a table where each name is written once with blanks under it
+       are filled down. A vertical merge fills only the rows inside that rectangle — a later blank, including a number, stays blank.
+       A merge on one table is not applied to a later table on the sheet unless that table's own rows sit inside the rectangle. */
     const firstNum = Math.min(Infinity, ...real.filter(sl => sl.c.number > 0).map(sl => sl.col));
+    const filledDown = new Map<number, number>();
     if (this.header > 0 && this.rows >= 4) for (const sl of real) {
       const blanks = this.rows - (sl.c.number + sl.c.text + sl.c.date + sl.c.bool + sl.c.error);
-      const merged = !!o.mergedDown?.has(sl.col) && sl.c.text >= 1;
-      const onceEach = sl.c.text >= 2 && sl.c.number === 0 && sl.c.date === 0 && !!sl.distinct && sl.distinct.size >= sl.c.text * 0.9 && sl.first && sl.col < firstNum && blanks >= this.rows * 0.4;
-      if (!blanks || (!merged && !onceEach)) continue;
-      let lk = Kind.Blank as number, lv = 0, filled = 0;
-      await this.rewrite(sl, (kinds, vals, n) => {
-        for (let i = 0; i < n; i += 1) { if (kinds[i] === Kind.Blank) { if (lk !== Kind.Blank) { kinds[i] = lk; vals[i] = lv; filled += 1; } } else { lk = kinds[i]; lv = vals[i]; } }
+      const spans = (o.merges ?? []).filter(m => m.col === sl.col && m.toRow > m.fromRow);
+      const onceEach = !spans.length && sl.c.text >= 2 && sl.c.number === 0 && sl.c.date === 0 && !!sl.distinct && sl.distinct.size >= sl.c.text * 0.9 && sl.first && sl.col < firstNum && blanks >= this.rows * 0.4;
+      if (!blanks || (!spans.length && !onceEach)) continue;
+      let lk = Kind.Blank as number, lv = 0, lastRow = 0, filled = 0;
+      await this.rewrite(sl, (kinds, vals, n, rows) => {
+        for (let i = 0; i < n; i += 1) {
+          const row = rows[i];
+          if (kinds[i] === Kind.Blank) {
+            const cover = spans.length
+              ? lk !== Kind.Blank && spans.some(m => lastRow >= m.fromRow && lastRow <= m.toRow && row > lastRow && row <= m.toRow)
+              : onceEach && lk !== Kind.Blank;
+            if (cover) { kinds[i] = lk; vals[i] = lv; filled += 1; }
+          } else { lk = kinds[i]; lv = vals[i]; lastRow = row; }
+        }
       });
-      sl.filledDown = filled;
+      if (filled) filledDown.set(sl.col, filled);
     }
     const str = this.strings.list;
     const columns = this.order.slice().sort((a, b) => a.col - b.col).map((s): ColumnProfile => {
@@ -642,7 +654,8 @@ export class SheetBuilder {
         if (s.pct >= n * 0.9) out.percent = true;
       }
       if (s.typed) out.typed = s.typed;
-      if (s.filledDown) out.filledDown = s.filledDown;
+      const down = filledDown.get(s.col) ?? 0;
+      if (down) out.filledDown = down;
       if (s.group && s.base) { out.group = s.group; out.base = s.base; if (s.groups) out.groups = s.groups; }
       if (s.formula) out.formula = s.formula;
       if (s.errors.size) out.errors = Object.fromEntries([...s.errors].map(([id, n]) => [str[id] ?? '#?', n]));
@@ -654,7 +667,7 @@ export class SheetBuilder {
         const variants = [...by.values()].filter(g => g.length > 1).sort((a, b) => b.reduce((t, x) => t + x[1], 0) - a.reduce((t, x) => t + x[1], 0)).slice(0, 5);
         if (variants.length) out.variants = variants;
       } else if (s.c.text) { out.distinctCapped = true; }
-      const textOnce = s.distinct && s.c.text >= 3 && !s.c.number && s.distinct.size === s.c.text && !s.filledDown;
+      const textOnce = s.distinct && s.c.text >= 3 && !s.c.number && s.distinct.size === s.c.text && !down;
       const numOnce = s.nums && !s.numRepeat && s.c.number >= 3 && !s.c.text;
       if (textOnce || numOnce) out.unique = true;
       return out;
@@ -798,10 +811,10 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
       for await (const t of entryText(src, e, { signal: opts.signal, onRead: x => opts.onProgress?.({ stage: s.name, done: before + x, total }) })) { sc.feed(t); await b.drain(); }
       sc.end();
       const stopped = !!opts.signal?.stopped;
-      /* a cell merged DOWN a column: its name stands for every row it covers */
-      const mergedDown = new Set<number>();
-      for (const m of tagsOf(sc.tail, 'mergeCell')) { const [a, z] = (m.attrs('ref') ?? '').split(':'); if (!z) continue; const A = cellRef(a), Z = cellRef(z); if (A.col === Z.col && Z.row > A.row) mergedDown.add(A.col); }
-      const f = await b.finish({ mergedDown });
+      /* a cell merged DOWN a column: its value stands only for the rows the rectangle covers */
+      const merges: { col: number; fromRow: number; toRow: number }[] = [];
+      for (const m of tagsOf(sc.tail, 'mergeCell')) { const [a, z] = (m.attrs('ref') ?? '').split(':'); if (!z) continue; const A = cellRef(a), Z = cellRef(z); if (A.col === Z.col && Z.row > A.row) merges.push({ col: A.col, fromRow: A.row, toRow: Z.row }); }
+      const f = await b.finish({ merges });
       const hidden = new Set<number>();
       for (const c of tagsOf(sc.head, 'col')) if (/^(1|true)$/.test(c.attrs('hidden') ?? '')) for (let i = Number(c.attrs('min')) - 1; i < Number(c.attrs('max')) && i < 16_384; i += 1) hidden.add(i);
       for (const c of f.columns) c.hidden = hidden.has(c.slot);
@@ -825,7 +838,7 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
       /* SEVERAL TABLES ON ONE SHEET: each later one is a table of its own, named by the title above it */
       /* (a table may itself be followed by another, found only as it is finished — so they are walked, not listed) */
       for (let c = b.child, k = 0; c; c = c.child, k += 1) {
-        const cf = await c.finish({ mergedDown });
+        const cf = await c.finish({ merges });
         let name = `${s.name} › ${c.title || `table ${k + 2}`}`;
         for (let n = 2; profiles.some(x => x.name === name) || sheets.some(x => x.name === name); n += 1) name = `${s.name} › ${c.title || `table ${k + 2}`} (${n})`;
         profiles.push({ index: c.sheet, name, state: s.state, hiddenColumns: [], merged: 0, tables: [], headerRow: cf.headerRow, above: c.above, rows: c.rows, blankRows: c.blankRows, chunks: cf.chunks, columns: cf.columns,

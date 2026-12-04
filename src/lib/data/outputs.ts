@@ -246,8 +246,12 @@ function heldNumbers(rs: readonly DataResult[], measured: MeasuredFigure[]): num
     for (let mi = 0; mi < res.measures.length; mi++) {
       const vals = res.groups.map(g => numOf(g.values[mi]));
       if (mi >= firstDerived) {
-        const pct = !!res.derived?.[mi - firstDerived]?.fraction;
-        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) holdShare(v * 100, out, measured); }
+        const spec = res.derived?.[mi - firstDerived];
+        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) {
+          out.push(v);
+          const pct = !!spec?.fraction && (spec.op !== 'ratio' || spec.format === 'percent' || Math.abs(v) <= 2);
+          if (pct) holdShare(v * 100, out, measured);
+        }
         continue;
       }
       const shown = vals.reduce<number>((s, v) => s + (v ?? 0), 0);
