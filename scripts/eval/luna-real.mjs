@@ -130,7 +130,7 @@ if (SUITE === 'grok-access') {
 }
 
 // Confirm the live route and its reported model before paying for a multi-turn fixture.
-if (grokExam) {
+if (grokExam || SUITE === 'grok-hello') {
   const probe = await fetch(GATEWAY, {
     method: 'POST', headers: {'content-type':'application/json', authorization:`Bearer ${ANON}`, apikey:ANON, 'x-check-key':KEY},
     signal: AbortSignal.timeout(120000),
@@ -142,6 +142,7 @@ if (grokExam) {
   fs.writeFileSync(path.join(OUT, 'grok-preflight.json'), JSON.stringify(record,null,2));
   console.log('Grok preflight', JSON.stringify(record));
   if (!passed) process.exit(2);
+  if (SUITE === 'grok-hello') process.exit(0);
 }
 
 const results = [];
