@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Composer and test environment · 4 December 2026
+
+The Luna composer places the dictation microphone directly to the left of Talk on desktop and mobile.
+
+Rowland reports that production uses the Supabase Free plan. Memory pressure is a suspected constraint on larger tests. Check resource metrics and logs from the test window before identifying the bottleneck. The composer layout check uses isolated browser fixtures.
+
 ## Field-test repairs · 4 December 2026
 
 Luna can propose a named action on a line with a saved result as evidence. The confirmation names the owner and line, and the action is stored in the same tracker as an action created by hand. Creating an action from a saved chart also follows its source line. A repeated report operation after a connection failure returns the stored report. Voice playback recognises the tested omission in “several different figures” while preserving stop commands and negative corrections.
