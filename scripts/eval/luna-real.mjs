@@ -116,6 +116,19 @@ async function runExamPage() {
   }, SUITE);
 }
 
+if (SUITE === 'grok-access') {
+  const response = await fetch(GATEWAY, {
+    method:'POST', headers:{'content-type':'application/json',authorization:`Bearer ${ANON}`,apikey:ANON,'x-check-key':KEY},
+    signal:AbortSignal.timeout(30000), body:JSON.stringify({task:'grok-model-access'}),
+  });
+  const answer = await response.json();
+  const verified = response.ok && answer.ok === true && typeof answer.model === 'string' && !!answer.model.trim();
+  const result = {verified, requested:answer.requested, model:answer.model, reason:answer.why};
+  fs.writeFileSync(path.join(OUT,'grok-access.json'), JSON.stringify(result,null,2));
+  console.log('Grok model catalogue:', JSON.stringify(result));
+  process.exit(verified ? 0 : 2);
+}
+
 // Confirm the live route and its reported model before paying for a multi-turn fixture.
 if (grokExam) {
   const probe = await fetch(GATEWAY, {

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Grok model access · 4 December 2026
+
+The authenticated exam can ask xAI whether the chat gateway’s configured model is available to its key. The catalogue lookup generates no answer and the inference exam retains its shared allowance.
+
 ## Saved handovers and Grok testing · 4 December 2026
 
 Chat and voice can read back an active project's saved finding, unfinished documents, and open actions with owners. Line handovers link the latest tool record and open tracker items. The real-model exam offers a Grok-only run through its authenticated gateway with the same shared allowance. A short provider check must receive a Grok model ID before the synthetic exam starts.

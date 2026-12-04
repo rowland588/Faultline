@@ -72,7 +72,7 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
-import { keyForProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
+import { checkGrokModel, keyForProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
@@ -485,6 +485,7 @@ Deno.serve(async (req) => {
     if (real.length < 20 || real === "SET-ME" || checkKey !== real) return json({ ok: false, why: "no" }, 401);
     let body: Record<string, unknown> = {};
     try { body = (await req.json()) ?? {}; } catch { /* no body */ }
+    if (body.task === "grok-model-access") return json(await checkGrokModel());
     /* THE COLLEAGUE CHECKED WITH THE REAL MODEL (11 November, docs/LUNA-EVAL.md): the same task by the same code — the same
        instructions, schemas, refusals and audit — asked by the evaluation harness, which runs the real app in a test browser and
        sends its colleague asks here with the database's key. Nothing is written to anyone's records: the capabilities run in the
