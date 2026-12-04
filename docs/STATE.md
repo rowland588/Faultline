@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## One request can start the work · 4 December 2026
+
+Luna can start a project and add the openable catalogue tools named in the same confirmation. An analysis request recommends the tools and, once the line and method are known, offers to start that project and do the study from the connected file. A team action tracker is the existing Actions list: late work is read back with undated work ahead of a far date, and each new action is still one confirmed card. A dashboard of the KPIs in the connected file, or of the KPIs named, is saved by the app. Asking for continuous tracking turns that tracking on. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+A merged cell fills only the rows inside its rectangle. A downtime workbook written with Excel’s default namespace is read. A shift that made zero good packs is a real shift. A ratio above 2 is not vouched for as a percentage unless the column is a percentage. A sync that cannot settle an edit leaves this device’s copy and says an edit was replaced. “This line” and “this project” use the page the person is on. The state word on a line card keeps its state colour.
+
 ## Action handover and provider checkpoint · 4 December 2026
 
 Ask “Who owns the open actions on Cellox B?” or “What actions are open on this project?” in ordinary chat or by voice. A read of the scoped tracker supplies the count, first three tasks, owners and available due dates. The reply links the work and can ask for a line or project. It uses no model request. The example appears in the room tour’s recovery project. Requests that ask whether an action is worthwhile stay read-only. Action and problem due dates and reminders reject impossible calendar dates before a write.

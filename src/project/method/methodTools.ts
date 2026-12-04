@@ -75,6 +75,17 @@ export function openable(h: ToolHow): AppTool | undefined {
 /** Where a row opens, and where New starts it: the tool's page, or a mode's own page inside it (a document's list, /doc/charter). */
 export const openAt = (h: ToolHow): string | undefined => openable(h)?.to;
 
+/** An openable catalogue tool named by id (FC-012), registry key, or its exact label. */
+export function openToolId(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const id = /^fc-?\d{1,3}$/i.test(trimmed) ? `FC-${trimmed.replace(/\D/g, '').padStart(3, '0')}` : trimmed;
+  const direct = howTool(id);
+  if (direct.how !== 'unknown' && openable(direct)) return direct.entry.id;
+  const tool = APP_TOOLS.find(t => t.key === trimmed || t.id === id || t.label.toLowerCase() === trimmed.toLowerCase());
+  return tool && openable(howTool(tool.id)) ? tool.id : undefined;
+}
+
 /** Match the actual kind within a shared tool (e.g. a charter and a control plan are both documents). */
 export function matchesMethodTool(id: string, study: import('../../lib/study').ToolStudy): boolean {
   const t = openable(howTool(id));

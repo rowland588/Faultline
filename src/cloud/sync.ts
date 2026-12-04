@@ -980,8 +980,15 @@ export async function syncNow(): Promise<void> {
       const remoteClock = Number(r.updated_at);
       const key = sentKey(kind, id);
       /* Written only if nothing was saved here since the row was read; else
-         read it again and merge again (a few times — an edit a second). */
-      const still = (cur: Record<string, unknown> | undefined) => (cur ? map.clock(cur) : -1) === localClock || tries >= 3;
+         read it again and merge again. After three tries the row kept changing:
+         leave this device's copy and say so. Forcing the cloud copy on top
+         used to replace an edit and still report the sync as finished. */
+      if (tries >= 3) {
+        if (localRow) overwritten.push({ kind, id, title: titleOf(localRow), at: Date.now() });
+        tr(`pull ${kind} ${short(id)} left as it is: it kept changing while syncing`);
+        return;
+      }
+      const still = (cur: Record<string, unknown> | undefined) => (cur ? map.clock(cur) : -1) === localClock;
       let lostHere = false;
 
       if (localRow) {

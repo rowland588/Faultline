@@ -17,6 +17,17 @@ export interface SheetData { name: string; rows: CellValue[][] }
 
 const parse = (xml: string): Document => new DOMParser().parseFromString(xml, 'application/xml');
 
+/** Default-namespaced OOXML (the xmlns on workbook, styles and relationships) is invisible to
+ *  querySelector. getElementsByTagName matches the local name in the browser and in jsdom. */
+function tagged(root: Document | Element, tag: string): Element[] {
+  return Array.from(root.getElementsByTagName(tag));
+}
+function attr(el: Element, name: string): string | null {
+  const local = name.includes(':') ? name.slice(name.indexOf(':') + 1) : name;
+  return el.getAttribute(name)
+    ?? el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', local);
+}
+
 /** "BC7" -> 54 (zero-based column index). */
 function colIndex(ref: string): number {
   let n = 0;
@@ -48,14 +59,14 @@ function dateStyles(zip: Record<string, Uint8Array>): Set<number> {
   if (!f) return out;
   const doc = parse(strFromU8(f));
   const custom = new Map<number, string>();
-  doc.querySelectorAll('numFmts > numFmt').forEach(el => {
+  tagged(doc, 'numFmt').forEach(el => {
     const id = Number(el.getAttribute('numFmtId'));
     const code = el.getAttribute('formatCode') ?? '';
     if (Number.isFinite(id)) custom.set(id, code);
   });
-  const xfs = doc.querySelector('cellXfs');
+  const xfs = tagged(doc, 'cellXfs')[0];
   if (!xfs) return out;
-  Array.from(xfs.children).forEach((xf, i) => {
+  tagged(xfs, 'xf').forEach((xf, i) => {
     const id = Number(xf.getAttribute('numFmtId') ?? 0);
     if (DATE_FMT_IDS.has(id)) { out.add(i); return; }
     const code = custom.get(id);
@@ -91,7 +102,7 @@ function sheetPaths(zip: Record<string, Uint8Array>): { name: string; path: stri
   const rels = new Map<string, string>();
   const relFile = zip['xl/_rels/workbook.xml.rels'];
   if (relFile) {
-    parse(strFromU8(relFile)).querySelectorAll('Relationship').forEach(r => {
+    tagged(parse(strFromU8(relFile)), 'Relationship').forEach(r => {
       const id = r.getAttribute('Id'); let t = r.getAttribute('Target') ?? '';
       if (!id) return;
       t = t.replace(/^\//, '').replace(/^xl\//, '');
@@ -100,10 +111,9 @@ function sheetPaths(zip: Record<string, Uint8Array>): { name: string; path: stri
   }
 
   const out: { name: string; path: string }[] = [];
-  wb.querySelectorAll('sheets > sheet').forEach((sh, i) => {
+  tagged(wb, 'sheet').forEach((sh, i) => {
     const name = sh.getAttribute('name') ?? `Sheet${i + 1}`;
-    // r:id is namespaced; getAttribute with the prefix works across parsers
-    const rid = sh.getAttribute('r:id') ?? sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rid = attr(sh, 'r:id') ?? attr(sh, 'id');
     const path = (rid && rels.get(rid)) || `xl/worksheets/sheet${i + 1}.xml`;
     if (zip[path]) out.push({ name, path });
   });

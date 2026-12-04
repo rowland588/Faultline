@@ -1,7 +1,7 @@
 import { shiftComparison, type ShiftWatch } from './projectShiftWatch';
 import './lunaProject.css';
 import { LunaDashboardKpis } from './LunaDashboardKpis';
-import { howTool, openable } from '../project/method/methodTools';
+import { howTool, openable, openAt } from '../project/method/methodTools';
 import { methodToolHref } from '../lib/methodPlacement';
 import { filesInHand } from './filesInHand';
 import { saysOf } from './knows';
@@ -56,7 +56,9 @@ function ProjectFindings({ id, folder, editable, openTool }: { id: string; folde
       {selected.length > 0 && <div className="luna-project-tools" aria-label="Selected tools">{selected.map(key => {
         const phases = data.method.sections.filter(s => s.tools.includes(key));
         const match = howTool(key), tool = openable(match);
-        if (!phases.length || !tool || match.how === 'unknown') return null;
+        if (!tool || match.how === 'unknown') return null;
+        const own = openAt(match) ?? tool.to;
+        if (!phases.length) return <button className="luna-tool-card" key={key} type="button" onClick={() => openTool(methodToolHref(own, id))}>{match.entry.name}</button>;
         const launch = (section: string) => openTool(methodToolHref(tool.to, id, { method: data.method.key, section }, false));
         if (phases.length === 1) return <button className="luna-tool-card" key={key} type="button" onClick={() => launch(phases[0].name)}>{match.entry.name}</button>;
         return <details key={key} className="luna-tool-phases"><summary className="luna-tool-card">{match.entry.name}</summary>

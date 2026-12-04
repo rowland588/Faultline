@@ -92,7 +92,7 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
   const body = rows.slice(1);
   const refused: string[] = [];
   let sigmaMinutes = 0;
-  let goodPacks = 0;
+  let goodPacks: number | undefined;
   let rejectPacks: number | undefined;
   let ratePerMin: number | undefined;
   let breaksMinutes: number | undefined;
@@ -146,11 +146,12 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
   }
 
   if (!sigmaMinutes) refused.push('No sigma_minutes in the file.');
-  if (!goodPacks) refused.push('No good_packs in the file.');
+  /* Zero good packs is a shift that made nothing. Missing is not the same as zero. */
+  if (goodPacks === undefined) refused.push('No good_packs in the file.');
 
   return {
     headers, rows: body, mapping,
-    facts: { sigmaMinutes, goodPacks, rejectPacks, ratePerMin, breaksMinutes, plannedCoMinutes, plannedCleanMinutes },
+    facts: { sigmaMinutes, goodPacks: goodPacks ?? 0, rejectPacks, ratePerMin, breaksMinutes, plannedCoMinutes, plannedCleanMinutes },
     ledger, refused,
   };
 }

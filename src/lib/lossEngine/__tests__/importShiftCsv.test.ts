@@ -39,4 +39,17 @@ describe('loss engine CSV import', () => {
     expect(r.money.contributionPence).toBe(FIXTURE_V32_EXPECT.contributionPence);
     expect(r.money.scrapPence).toBe(FIXTURE_V32_EXPECT.scrapPence);
   });
+
+  it('accepts a shift that made zero good packs', () => {
+    const p = parseLossShiftCsv('sigma_minutes,good_packs\n480,0\n');
+    expect(p.refused).toEqual([]);
+    expect(p.facts.goodPacks).toBe(0);
+    expect(p.facts.sigmaMinutes).toBe(480);
+  });
+
+  it('refuses a file that has no good packs column', () => {
+    const p = parseLossShiftCsv('sigma_minutes,minutes\n480,12\n');
+    expect(p.refused.some(r => /good_packs/.test(r))).toBe(true);
+    expect(p.facts.goodPacks).toBe(0);
+  });
 });

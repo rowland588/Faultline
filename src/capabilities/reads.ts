@@ -168,14 +168,18 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:0
 const actionRef = (a: ProjectAction): CapRef => (a.todoId ? {kind:'action',id:a.todoId,label:a.what,href:`/actions?open=${encodeURIComponent(a.todoId)}`} : a.snagId ? problemRef({ id: a.snagId, what: a.what })
   : { kind: 'action', id: a.key, label: a.what, href: a.project ? `/project/${a.project.id}/actions` : '/actions' });
 
-/** A spoken handover includes the actual work, including actions without a due date. */
-function handoverActions(rows: ProjectAction[]) {
-  const first = [...rows].sort((a, b) => Number(b.late) - Number(a.late)
-    || (a.due || '9999').localeCompare(b.due || '9999') || a.key.localeCompare(b.key)).slice(0, 3);
+/** A spoken handover includes the actual work. Late first, then actions with no due date, then the nearest dates.
+ *  Undated work is not dropped behind a far date. Twelve are said; the rest are counted. */
+export function handoverActions(rows: ProjectAction[]) {
+  const ranked = [...rows].sort((a, b) => Number(b.late) - Number(a.late)
+    || Number(!!a.due) - Number(!!b.due)
+    || (a.due || '').localeCompare(b.due || '') || a.key.localeCompare(b.key));
+  const shown = ranked.slice(0, 12);
+  const more = rows.length - shown.length;
   return {
-    words: rows.length ? `${plural(rows.length, 'open action')}.${rows.length > first.length ? ' First three by due date:' : ''} ` + first.map(a =>
-      `${a.what} — ${a.who || 'owner unassigned'}${a.due ? ', due ' + niceDay(a.due) : ''}.`).join(' ') : 'No open actions are recorded.',
-    refs: first.map(actionRef),
+    words: rows.length ? `${plural(rows.length, 'open action')}. ` + shown.map(a =>
+      `${a.what} — ${a.who || 'owner unassigned'}${a.due ? ', due ' + niceDay(a.due) : ''}.`).join(' ') + (more ? ` And ${more} more.` : '') : 'No open actions are recorded.',
+    refs: shown.map(actionRef),
   };
 }
 

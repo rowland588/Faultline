@@ -65,9 +65,13 @@ export function chartWorth(said: string, steps: readonly Used[], results: Readon
 
 /** An explicit instruction to create a dashboard can also accompany fresh analysis. */
 export function dashboardAsked(words: string): boolean {
-  if (!/\b(?:html\s+)?dashboard\b/i.test(words) || /\b(?:no|without|skip|don['’]?t|do not|instead of|rather than)\b/i.test(words)) return false;
+  const kpiTrack = /\bkpis?\b/i.test(words) && /\b(?:dashboard|track(?:ing)?|monitor|continuous)\b/i.test(words);
+  if (!kpiTrack && !/\b(?:html\s+)?dashboard\b/i.test(words)) return false;
+  if (/\b(?:no|without|skip|don['’]?t|do not|instead of|rather than)\b/i.test(words)) return false;
+  if (kpiTrack && !/\bdashboard\b/i.test(words)) return true;
   const command = words.trim().replace(/^(?:hey\s+)?(?:luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '');
-  if (/^(?:make|create|build|turn|convert|export|put|save|give)\b/i.test(command)) return true;
+  if (/^(?:make|create|build|generate|track|monitor|turn|convert|export|put|save|give|set(?:\s+up)?)\b/i.test(command)) return true;
+  if (/^(?:i\s+)?(?:want|need)\b/i.test(command)) return true;
   return /^(?:show|analyse|analyze|compare|plot|graph|chart)\b.+\b(?:as|into|in|on)\s+(?:an?\s+)?(?:interactive\s+|animated\s+)?(?:html\s+)?dashboard\b/i.test(command);
 }
 
