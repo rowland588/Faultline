@@ -68,6 +68,10 @@ describe('every source asked one way', () => {
     const resultId = (q.data as {resultId:string}).resultId;
     const assign = (id:string, confirmed:boolean, lineId?:string, readOnly=false) => reg.runCall(ctx({actionOperation:'request-one:0',level:readOnly?'client':'owner'}),
       {id,name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,...(lineId?{lineId}:{})}},{confirmed});
+    const dated = (due:string) => reg.previewCall(ctx(),{id:'dated',name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,due}});
+    expect((await dated('2028-02-29')).ok).toBe(true);
+    expect((await dated('2027-02-29')).ok).toBe(false);
+    expect((await dated('2026-04-31')).ok).toBe(false);
     expect((await assign('a',false)).ok).toBe(false);
     expect((await assign('a',true,undefined,true)).ok).toBe(false);
     const other=await lines.addLineToFactory('Other fixture line');

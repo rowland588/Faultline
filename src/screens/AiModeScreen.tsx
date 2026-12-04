@@ -106,7 +106,7 @@ import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
 import { enterConversationMode } from '../colleague/lunaPanel';
 import { forSpeech, isEcho, isEchoTail, nextChunks, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
-import { handoverRequest, savedHandover, handoverScopeQuestion } from '../colleague/savedHandover';
+import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, projectMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
@@ -1440,14 +1440,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       return true;
     }
     const previous = turns.filter(t => !t.struck).slice(-1)[0];
-    const recap = handoverRequest(text, previous?.kind === 'reply' && previous.text === handoverScopeQuestion);
+    const recap = handoverRequest(text, previous?.kind === 'reply' && (previous.text === actionScopeQuestion ? 'actions' : previous.text === handoverScopeQuestion));
     if (recap) {
       const fresh = await getStudy(cid);
       const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
       const result = await savedHandover({...ctx(), conversationId:cid}, scope ?? cur?.scope ?? {}, recap)
         .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
+      if ('unrecognised' in result && result.unrecognised) return false;
       await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,
-        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
+        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:recap.actionsOnly ? 'Open actions' : 'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
       if (hall) setHallGlass(result.words);
       if (spokenNow && voiceOn.current) {
         vMove({type:'reply-words'}); setSaying(result.words);
@@ -2102,7 +2103,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     ...(!hall ? [{ label: 'Conversation mode', hint: 'full screen — speak only', run: () => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }) }] : []),
   ];
   const hintText = listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
-    : waitingCard ? `Faultline is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
+    : waitingCard ? `Luna is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
     : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
     : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
     : 'Nothing is changed until you tap Do it on a card.';

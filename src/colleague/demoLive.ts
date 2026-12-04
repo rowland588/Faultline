@@ -146,6 +146,7 @@ export function projectView(category: string): ConvReport {
     sections: [
       { id: 'finding', kind: 'finding', heading: 'Loss Engine', text: group.category + ' · ' + group.mins + ' measured minutes. Where the time sits.', evidence: ['demo-loss-minutes'] },
       { id: 'action', kind: 'recommendation', heading: 'Action for Priya · packing line', text: 'Observe the next stop at the ' + lead.asset.toLowerCase() + '.', by: 'luna' },
+      { id: 'readback', kind: 'text', heading: 'Who owns the open actions on this line?', text: 'Example after confirmation: Observe the next stop at the ' + lead.asset.toLowerCase() + ' — Priya.' },
       { id: 'check', kind: 'recommendation', heading: 'Check', text: 'Compare the next week on the same basis.', by: 'luna' },
     ],
   };

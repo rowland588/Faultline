@@ -35,7 +35,8 @@ export function discussionOnly(text: string): boolean {
     if (/^(?:please[, ]+)?(?:do not|don't|never) (?:record|save|change|create|log|send|update|write|add|delete|remove|assign|mark)\b/.test(clause)
         || /\b(?:do not|don't) (?:record|save|change|create|log|send|update|write) (?:anything|any records?|any actions?)(?: yet| for now| please)?$/.test(clause)
         || /^(?:(?:let's|let us|can we|could we|i want to|i'd like to) )?(?:just |only )?(?:discuss|talk (?:about|through)|think (?:about|through))\b/.test(clause)
-        || /^(?:what (?:would|might) happen if|what if|suppose (?:we|the|a|an|it)|should we|would it (?:help|matter|make sense) if)\b/.test(clause)) {
+        || /^(?:what (?:would|might) happen if|what if|suppose (?:we|the|a|an|it)|should we|would it (?:help|matter|make sense) if|(?:could|might) we consider)\b/.test(clause)
+        || /^(?:(?:could|might) we (?:perhaps )?|do we (?:need|want) to )(?:assign|record|log|raise|add|save|change|send)\b/.test(clause)) {
       discuss = true;
     } else if (/^(?:and |now |please )*(?:(?:can|could|would) you |i (?:want|need) you to )?(?:make|create|build|record|log|add|change|raise|send|save|update|set|mark|write|start|assign)\b/.test(clause)) {
       discuss = false;

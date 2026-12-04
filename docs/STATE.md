@@ -1,8 +1,14 @@
 # Luna — current state, 2 December 2026
 
+## Action handover and provider checkpoint · 4 December 2026
+
+Ask “Who owns the open actions on Cellox B?” or “What actions are open on this project?” in ordinary chat or by voice. A read of the scoped tracker supplies the count, first three tasks, owners and available due dates. The reply links the work and can ask for a line or project. It uses no model request. The example appears in the room tour’s recovery project. Requests that ask whether an action is worthwhile stay read-only. Action and problem due dates and reminders reject impossible calendar dates before a write.
+
+Grok completed the [funded synthetic workbook comparison](https://github.com/rowland588/Faultline/actions/runs/47364131489) with 6/6 questions, 31/31 marks and 3/3 record checks. The percentage query succeeded without per-line calculator calls. See [provider handover](LUNA-GROK-HANDOVER.md) for the action exam and the remaining cutover checks.
+
 ## Grok workbook comparison · 4 December 2026
 
-[First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. A funded repeat is still needed to verify model tool choice.
+[First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. The funded repeat is recorded above.
 
 ## Grok evaluation allowance · 4 December 2026
 

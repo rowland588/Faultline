@@ -173,7 +173,7 @@ function handoverActions(rows: ProjectAction[]) {
   const first = [...rows].sort((a, b) => Number(b.late) - Number(a.late)
     || (a.due || '9999').localeCompare(b.due || '9999') || a.key.localeCompare(b.key)).slice(0, 3);
   return {
-    words: rows.length ? `${plural(rows.length, 'open action')}. ` + first.map(a =>
+    words: rows.length ? `${plural(rows.length, 'open action')}.${rows.length > first.length ? ' First three by due date:' : ''} ` + first.map(a =>
       `${a.what} — ${a.who || 'owner unassigned'}${a.due ? ', due ' + niceDay(a.due) : ''}.`).join(' ') : 'No open actions are recorded.',
     refs: first.map(actionRef),
   };
@@ -230,7 +230,7 @@ export const overdueActions: Capability = {
     const closing = actionsClosing(mine).text;
     const says = `${input.who ? `${input.who}: ` : ''}${closing} ${soon.length ? `${plural(soon.length, 'more')} due by ${niceDay(until)}.` : `Nothing else due by ${niceDay(until)}.`}`;
     const said = (a: ProjectAction) => ({ what: a.what, kind: a.kind, who: a.who || 'nobody yet', ...(a.due ? { due: niceDay(a.due) } : {}), ...(a.where ? { where: a.where } : {}), ...(a.project ? { project: a.project.name } : {}), ...(a.priority ? { priority: PRIORITY_WORD[a.priority] } : {}) });
-    return { ok: true, says, data: { late: late.map(said), soon: soon.map(said) }, refs: [...refs, ...[...late, ...soon].slice(0, 20).map(actionRef)] };
+    return { ok: true, says, data: { ...(input.projectId && !input.who ? {handover:handoverActions(rows)} : {}), late: late.map(said), soon: soon.map(said) }, refs: [...refs, ...[...late, ...soon].slice(0, 20).map(actionRef)] };
   },
 };
 

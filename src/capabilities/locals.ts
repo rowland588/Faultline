@@ -8,7 +8,7 @@ import { getStudy, patchStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
 import { uid } from '../lib/ids';
 import { addDays, daysBetween, niceDay, todayISO } from '../lib/weeks';
-import { checkObject, DAY_PATTERN, ID } from './check';
+import { checkObject, ID } from './check';
 import { anyone } from './access';
 import { HOW_SAID, REMINDERS_EVENT, REMINDERS_KEY, TIMERS_EVENT, TIMERS_KEY, type CapCtx, type CapRef, type CapResult, type Capability, type ColleagueThread, type DeviceTimer, type HowKnown, type LunaReminder, type ThreadScope } from './types';
 
@@ -138,7 +138,7 @@ export function readReminders(): LunaReminder[] {
 export const remindMe: Capability = {
   name: 'remind_me', title: 'Remind me', kind: 'local',
   validate: raw => checkObject(raw, {
-    when: { kind: 'string', label: 'the day', required: true, max: 10, pattern: DAY_PATTERN, patternSays: 'A day is written YYYY-MM-DD, e.g. 2026-11-25.' },
+    when: { kind: 'day', label: 'the day', required: true },
     what: { kind: 'string', label: 'what to remind them of', required: true, max: 200 },
   }),
   allowed: anyone,

@@ -17,7 +17,7 @@ import { uid } from '../lib/ids';
 import { COLORS } from '../lib/useProjects';
 import { isoDay, niceDay } from '../lib/weeks';
 import { PRIORITY_WORD } from '../lib/snagsReport';
-import { checkObject, DAY_PATTERN, ID } from './check';
+import { checkObject, ID } from './check';
 import { mayEdit, mayStartProjects } from './access';
 import { HOW_SAID, type CapCtx, type CapResult, type Capability, type HowKnown } from './types';
 import { lineRef, notFound, problemRef, projectRef } from './util';
@@ -25,7 +25,7 @@ import { alikeProblems, alikeProjects } from './understand';
 
 type Priority = 'low' | 'high' | 'critical';
 const PRIORITIES: readonly Priority[] = ['low', 'high', 'critical'];
-const DAY = { kind: 'string' as const, label: 'the day', max: 10, pattern: DAY_PATTERN, patternSays: 'A day is written YYYY-MM-DD, e.g. 2026-11-14.' };
+const DAY = { kind: 'day' as const, label: 'the day' };
 
 /** How it is known, in the problem's own words — "Reported by the operators — not yet measured." */
 export const HOW_WORDS: Record<Exclude<HowKnown, 'verified'>, string> = {
