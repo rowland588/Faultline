@@ -1780,10 +1780,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (r.ok) {
           if (r.show) showWork(r.show);
           const pack = ask.name === 'workbook_pack';
-          const words = pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says;
+          const profile = r.data as {purpose?: string; purposeIdentified?: boolean} | undefined;
+          if (ask.name === 'workbook_profile' && !profile?.purposeIdentified) return false;
+          const purpose = ask.name === 'workbook_profile' ? profile?.purpose : undefined;
+          const words = purpose ?? (pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says);
           const sug = pack ? [] : ((r.data as { suggestions?: string[]; look?: boolean } | undefined)?.look ? [(await import('../lib/workbook/lookPack')).PACK_OFFER, ...((r.data as { suggestions?: string[] }).suggestions ?? [])] : []);
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(sug.length ? { suggestions: sug } : {}),
-            used: [usedOf({ call, title: pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+            used: [usedOf({ call, title: purpose ? 'Explain the workbook' : pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: purpose ? 'read' : 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+          if (purpose) speakReply(words);
           return true;
         }
       }

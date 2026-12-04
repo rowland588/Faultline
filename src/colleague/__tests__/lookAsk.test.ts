@@ -4,6 +4,10 @@ import { lookAsked, startWith } from '../lookAsk';
 import { PACK_OFFER } from '../../lib/workbook/lookPack';
 
 describe('about a workbook’s first look, answered in code', () => {
+  it('answers a purpose question locally and leaves a compound request to the model', () => {
+    expect(lookAsked('What is this workbook actually for?')).toEqual({name:'workbook_profile',input:{}});
+    expect(lookAsked('What is this workbook for and can you compare it with last week?')).toBeNull();
+  });
   it('a pack asked for, and nothing else', () => {
     for (const s of [PACK_OFFER, 'make this a pack', 'Make it into a pack please', 'Can you make me a pack', 'Yes please, make a pack', 'put that in a board pack', 'give me a pack of this for them'])
       expect(lookAsked(s), s).toEqual({ name: 'workbook_pack', input: {} });

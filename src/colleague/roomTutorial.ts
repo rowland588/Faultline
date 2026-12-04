@@ -16,7 +16,7 @@ export const roomLessons = [
     match: /connect|source files?|upload|sharepoint|onedrive/i,
     example: 'Read this packing stop log',
     voice:
-      'I take the data. A workbook you hand me, or a source you connect, such as SharePoint. These five stops are in. This is demo data. Ready to work.',
+      'I take the data. A workbook you hand me, or a source you connect, such as SharePoint. This demo workbook is a downtime log. The five stops show where time was lost, so we can decide what to investigate first.',
   },
   {
     id: 'losses',

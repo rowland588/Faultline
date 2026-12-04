@@ -477,7 +477,7 @@ export class SheetBuilder {
         s.formulas += 1; this.formulas += 1;
         if (!s.formula && c.f) s.formula = c.f.slice(0, 160);
         if (c.f) this.follow(c.f);
-        if (c.v === undefined) { s.noValue += 1; this.noValue += 1; }
+        if (c.v === undefined && c.text === undefined) { s.noValue += 1; this.noValue += 1; }
       }
       if (c.t === 's' && c.v !== undefined) { kind = Kind.Str; val = Number(c.v); }
       else if (c.t === 'inlineStr') { if (c.text) { kind = Kind.Str; val = this.strings.id(c.text); } }
@@ -485,7 +485,7 @@ export class SheetBuilder {
       else if (c.t === 'b') { if (c.v !== undefined) { kind = Kind.Bool; val = c.v === '1' ? 1 : 0; } }
       else if (c.t === 'e') { if (c.v !== undefined) { kind = Kind.Err; val = this.strings.id(c.v); } }
       else if (c.t === 'd') { const ms = Date.parse(c.v ?? ''); if (Number.isFinite(ms)) { kind = Kind.Date; val = ms; } }
-      else if (c.v !== undefined && c.v !== '') {
+      else if (c.v !== undefined && c.v.trim() !== '') {
         const n = Number(c.v);
         if (Number.isFinite(n)) {
           /* a TIME that is time lost or taken (an elapsed format, or a heading that says so) is minutes to add up, not a date */

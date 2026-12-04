@@ -13,7 +13,7 @@ import type { CapCtx, ColleagueWorkbook } from '../types';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbc-'));
 const file = join(dir, 'Plant 2 downtime.xlsx');
-let exp: { rows: number; minutesByReason: Record<string, number>; minutesText: number; bagLine3Minutes: number; firstBagLine3Row: number };
+let exp: { rows: number; minutesByReason: Record<string, number>; minutesText: number; minutesBlank: number; bagLine3Minutes: number; firstBagLine3Row: number };
 beforeAll(() => { execFileSync('node', ['scripts/workbook/make-workbook.mjs', file, '12000'], { stdio: 'ignore' }); exp = JSON.parse(readFileSync(`${file}.expected.json`, 'utf8')); }, 60_000);
 beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); vi.resetModules(); });
 
@@ -43,7 +43,7 @@ describe('a workbook asked in the conversation', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     /* with no sheet: THE MAP — every sheet in a line, the connections found from the values */
-    expect(r.says).toMatch(/THE MAP — 3 sheets/);
+    expect(r.says).toMatch(/THE MAP — 3 worksheets/);
     expect(r.says).toMatch(/- “Downtime”: 12,000 rows, header row 3; columns \(9\): Date, Shift, Line, Machine, Reason, Minutes/);
     expect(r.says).toMatch(/- “Products”: 50 rows/);
     expect(r.says).toMatch(/- “Lookups” \(hidden\)/);
@@ -58,7 +58,7 @@ describe('a workbook asked in the conversation', () => {
     expect(d.says).toMatch(/“Downtime” — 12,000 rows of data under the header in row 3 \(above it: Line downtime log — Plant 2\)/);
     expect(d.says).toMatch(/F “Minutes” — number, \d+ blank, \d+ not numbers/);
     expect(d.says).toMatch(/C “Line” — text, .*written more than one way: “Line 3” ×[\d,]+ \/ “line 3 ” ×\d+/);
-    expect(d.says).toMatch(/worked out by formulas \(\d+ with no saved value\)/);
+    expect(d.says).toMatch(/worked out by formulas \(\d+ read as blank\)/);
     expect(d.says).not.toMatch(/=F\d+\*60/);
   }, 60_000);
 
@@ -74,7 +74,7 @@ describe('a workbook asked in the conversation', () => {
     expect(d.groups[0].key[0]).toBe(top[0]);
     expect(Math.abs(d.groups[0].values[0] - top[1])).toBeLessThan(1e-6);
     expect(r.says).toMatch(/Downtime: 12,000 of 12,000 rows matched, in 8 groups of Reason\. Worked by the app over every row\./);
-    expect(r.says).toMatch(new RegExp(`sum of Minutes: ${exp.minutesText} cells not used — not a number \\(e\\.g\\. Downtime!F\\d+`));
+    expect(r.says).toMatch(new RegExp(`sum of Minutes: ${exp.minutesText + exp.minutesBlank} cells not used — not a number \\(e\\.g\\. Downtime!F\\d+`));
     const f = await run('query_workbook', { sheet: 'Downtime', filters: [{ column: 'Reason', op: 'eq', value: 'Bag presentation' }, { column: 'Line', op: 'eq', value: 'line 3' }], measures: [{ op: 'sum', column: 'Minutes' }] });
     if (f.ok) { expect(Math.abs((f.data as { totals: number[] }).totals[0] - exp.bagLine3Minutes)).toBeLessThan(1e-6); expect(f.says).toMatch(/matched 2 spellings, taken together/); }
   }, 60_000);
