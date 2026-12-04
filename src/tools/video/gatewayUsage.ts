@@ -71,11 +71,23 @@ const NAMING: AllowanceWords = {
 /** May this person ask again today? Counted over the last 24 hours of their
  *  own answers, by number and by cost — each task its own allowance, said in
  *  its own words (Line Talk's answers: lib/talkAssist TALK_ALLOWANCE). */
-export function allowance(rows: readonly { at: string | number; cost_micros: number | null }[], now: number, limit: Allowance, say: AllowanceWords = NAMING): { ok: boolean; why?: string; used: Allowance } {
+export function allowance<T extends {at: string | number; cost_micros: number | null}>(rows: readonly T[], now: number, limit: Allowance, say: AllowanceWords = NAMING, countsAsCall?: (row: T) => boolean): { ok: boolean; why?: string; used: Allowance } {
   const since = now - 86_400_000;
   const mine = rows.filter(r => (typeof r.at === 'number' ? r.at : Date.parse(r.at)) > since);
-  const used = { calls: mine.length, micros: mine.reduce((n, r) => n + (r.cost_micros ?? 0), 0) };
+  const used = { calls: countsAsCall ? mine.filter(countsAsCall).length : mine.length, micros: mine.reduce((n, r) => n + (r.cost_micros ?? 0), 0) };
   if (used.calls >= limit.calls) return { ok: false, why: say.calls(limit.calls), used };
   if (used.micros >= limit.micros) return { ok: false, why: say.spent((limit.micros / 1e6).toFixed(2)), used };
   return { ok: true, used };
+}
+
+/** Exam calls are limited per provider. Spend includes ALL exam providers. Legacy unidentified models count for either. */
+export function examAllowance(rows: readonly {at: string | number; cost_micros: number | null; model: string | null}[], now: number, limit: Allowance, provider: string) {
+  const words = {
+    calls: (n: number) => `The ${provider} exam has used its ${n} responses in the last 24 hours.`,
+    spent: (usd: string) => `The exams have reached their shared $${usd} allowance for the last 24 hours.`,
+  };
+  return allowance(rows, now, limit, words, row => {
+    const family = /^(claude|grok)(?:[.-]|$)/i.exec(row.model ?? '')?.[1].toLowerCase();
+    return !family || family === provider;
+  });
 }

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Grok evaluation allowance · 4 December 2026
+
+The authenticated exam counts responses by the model that served them. Grok and Claude share the daily exam spend ceiling and monthly budget. Unidentified historical models count toward either provider's response limit.
+
 ## Grok model access · 4 December 2026
 
 The authenticated exam can ask xAI whether the chat gateway’s configured model is available to its key. The catalogue lookup generates no answer and the inference exam retains its shared allowance.

@@ -72,11 +72,11 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
-import { checkGrokModel, keyForProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
+import { checkGrokModel, keyForProvider, provider as configuredProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
-import { allowance, costMicros, lunaDailyAllowance, usageParts } from "./video/gatewayUsage.ts";
+import { allowance, examAllowance, costMicros, lunaDailyAllowance, usageParts } from "./video/gatewayUsage.ts";
 import { VISION_LIMITS, VISION_SCHEMA, VISION_SYSTEM, checkLabels, visionUser, type LabelEvent, type LabelFrame } from "./video/visionCore.ts";
 import { STORY_SCHEMA, STORY_SYSTEM, checkStoryAnswer, readStoryAsk, storyUser, unsureStory } from "./story/storyAssist.ts";
 import { BRIEF_ALLOWANCE_WORDS, BRIEF_ASKS_SCHEMA, BRIEF_ASKS_SYSTEM, BRIEF_OFF, BRIEF_READ_SCHEMA, BRIEF_READ_SYSTEM, briefAsksUser, briefReadUser, checkAsks, checkBriefText, readBrief, readBriefPages } from "./story/briefAssist.ts";
@@ -497,17 +497,17 @@ Deno.serve(async (req) => {
       const { data: sup } = await admin.from("profiles").select("id").eq("is_super", true).limit(1).maybeSingle();
       const who = (sup as { id?: string } | null)?.id;
       if (!who) return json({ ok: false, why: "No administrator to keep the check's cost under." }, 400);
-      const month = await monthLeft(admin);
-      if (!month.ok) return json({ ok: false, code: month.spent === undefined ? "budget_unavailable" : "monthly_budget", why: month.why });
-      const since = new Date(Date.now() - 86_400_000).toISOString();
-      const { data: rows, error: noUsage } = await admin.from("assist_usage").select("at, cost_micros").eq("user_id", who).eq("task", "colleague-check").gte("at", since);
-      if (noUsage) return json({ ok: false, code: "budget_unavailable", why: "Luna could not check the exam allowance. Try again later." }, 503);
-      const left = allowance(rows ?? [], Date.now(), CHECK_LIMIT, COLLEAGUE_ALLOWANCE_WORDS);
-      if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
-      /* the check asks as the app does — streamed when the app's ask is */
       if (body.checkProvider !== undefined && body.checkProvider !== "grok")
         return json({ ok: false, why: "Unknown exam provider." }, 400);
       const selected = body.checkProvider === "grok" ? "grok" : undefined;
+      const month = await monthLeft(admin);
+      if (!month.ok) return json({ ok: false, code: month.spent === undefined ? "budget_unavailable" : "monthly_budget", why: month.why });
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const { data: rows, error: noUsage } = await admin.from("assist_usage").select("at, cost_micros, model").eq("user_id", who).eq("task", "colleague-check").gte("at", since);
+      if (noUsage) return json({ ok: false, code: "budget_unavailable", why: "Luna could not check the exam allowance. Try again later." }, 503);
+      const left = examAllowance(rows ?? [], Date.now(), CHECK_LIMIT, selected ?? configuredProvider);
+      if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
+      /* the check asks as the app does — streamed when the app's ask is */
       const key = selected ? keyForProvider(selected) : KEY;
       if (!key) return json({ off: true, why: "No API key is configured for the requested exam provider." });
       const settings = selected ? lunaModelSettings(name => modelSetting(name, selected)) : LUNA;

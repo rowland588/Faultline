@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allowance, costMicros } from '../gatewayUsage';
+import { examAllowance, allowance, costMicros } from '../gatewayUsage';
 
 describe('what naming the work costs, and the day’s allowance', () => {
   it('prices an answer by its model — cache reads at a tenth — and an unknown model as the dearest', () => {
@@ -68,4 +68,17 @@ describe('the gateway’s copies', () => {
     expect(allowance(rows, now, { calls: 1, micros: 1e9 }, { calls: n => `${n} answers`, spent: u => `$${u} spent` })).toMatchObject({ ok: false, why: '1 answers' });
     expect(allowance(rows, now, { calls: 9, micros: 100 }, { calls: n => `${n} answers`, spent: u => `$${u} spent` })).toMatchObject({ ok: false, why: '$0.00 spent' });
   });
+});
+
+it('counts Grok and Claude exam responses separately and all billed costs together', () => {
+  const now = Date.now();
+  const limit = {calls: 2, micros: 300};
+  const claude = {at:now, model:'claude-opus', cost_micros:100};
+  const grok = {...claude, model:'grok-4.7'};
+  const unknown = {...claude, model:null};
+  expect(examAllowance([claude,claude],now,limit,'grok')).toMatchObject({ok:true,used:{calls:0,micros:200}});
+  expect(examAllowance([claude,claude],now,limit,'claude').ok).toBe(false);
+  expect(examAllowance([claude,claude,grok],now,limit,'grok')).toMatchObject({ok:false,used:{calls:1,micros:300}});
+  expect(examAllowance([grok,unknown],now,limit,'grok').ok).toBe(false);
+  expect(examAllowance([grok,{...unknown,at:now-86400000}],now,limit,'grok').ok).toBe(true);
 });
