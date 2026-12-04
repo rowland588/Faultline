@@ -1,6 +1,7 @@
 /* ACCEPTANCE — client-office Luna (27 November): walk in, Hello Luna, then ask about their data.
  * Typed is enough (voice is luna-conversation-mode.mjs). Gateway played by the script; every figure from the seeded stops.
  *   node scripts/acceptance/luna-client-office.mjs   (SMOKE_BASE, as smoke) */
+import { actionsExam } from '../eval/actions.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
@@ -226,4 +227,11 @@ const actions = await assigned();
 ok(actions.length===1 && actions[0].who==='Priya' && actions[0].workspaceId===L2 &&
   actions[0].sources?.some(ref=>ref.kind==='result' && ref.id===stored.result),
   'the reopened action has its owner, original line and saved result');
+const checkAction = {what:'Inspect the carton guide', owner:'Priya'};
+plan = [calls(['hypothetical','assign_action',checkAction]),then('Inspecting the carton guide could help explain repeated jams.'),
+  calls(['instructed','assign_action',checkAction]),then('Saved the action for Priya.')];
+const beforeCheck = asks.length;
+const exam = await actionsExam(t);
+for (const turn of exam.turns) for (const mark of turn.marks) ok(mark.pass, turn.id + ' — ' + mark.what);
+ok(asks.length === beforeCheck + 4 && !plan.length, 'the reopened tracker answers the follow-up without an API request');
 await t.finish('Site losses: choose the measure, investigate the evidence, then reopen the complete presentation pack.');

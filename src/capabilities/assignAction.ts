@@ -6,7 +6,7 @@ import { selectedActionLine } from '../lib/projectActionLine';
 import type { ActionSource } from '../lib/actionSources';
 import { currentThread, factsOfConversation } from '../colleague/conversation';
 import { mayEdit } from './access';
-import { checkObject, DAY_PATTERN, ID } from './check';
+import { checkObject, ID } from './check';
 import { conversation } from './draftStore';
 import { readOutOfHand } from './hand';
 import type { CapCtx, Capability } from './types';
@@ -55,7 +55,7 @@ export const assignAction: Capability = {
     what:{kind:'string',label:'the action to take',required:true,max:600},
     owner:{kind:'string',label:'the person responsible',required:true,max:120},
     lineId:ID('the line'), resultId:ID('the supporting result'),
-    due:{kind:'string',label:'the due date',pattern:DAY_PATTERN,max:10},
+    due:{kind:'day',label:'the due date'},
   }),
   allowed: async (ctx, input:Assignment) => {
     const place = await placement(ctx,input);

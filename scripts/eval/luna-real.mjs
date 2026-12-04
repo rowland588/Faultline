@@ -28,6 +28,7 @@
  * and why, the time each ask took) and prints the score. Completed exams exit 0 at any score. An interrupted measurement exits 2. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { actionsExam } from './actions.mjs';
 import { discussionExam } from './discussion.mjs';
 import { continuityExam } from './continuity.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
@@ -150,7 +151,7 @@ for (let run = 1; run <= RUNS; run++) {
   await freshDevice();
   asks = [];
   const t0 = Date.now();
-  const fixture = SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
+  const fixture = SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
   const kept = fixture ? await fixture(t, SUITE).catch(error => {
     console.error(SUITE + ' fixture:', error.message);
     return null;

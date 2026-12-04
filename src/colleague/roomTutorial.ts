@@ -34,7 +34,7 @@ export const roomLessons = [
     match: /project|recovery|dmaic|actions?/i,
     example: 'Start a Line Recovery project',
     voice:
-      'I open the project. This is Line Recovery. I do not hand you a chart and leave. The finding stays with the action and the check. Tell me who owns the next step. I show you the action, the line and the evidence, then save it when you confirm. When you come back, ask where we left off. I can read the saved finding and open actions back to you.',
+      'I open the project. This is Line Recovery. I do not hand you a chart and leave. The finding stays with the action and the check. Tell me who owns the next step. I show you the action, the line and the evidence, then save it when you confirm. When you come back, ask “Who owns the open actions on this line?” I read the current tracker, including the owner and any agreed due date.',
   },
   {
     id: 'tracker',

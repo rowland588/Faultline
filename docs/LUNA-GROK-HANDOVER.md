@@ -55,3 +55,11 @@ Run the **Luna real-model exam** workflow on main with provider **grok**, suite 
 Use suite `grok-access` for a read-only xAI model catalogue check from the production Supabase gateway. It uses that gateway’s own credential and configured model. Inference quality, billing credit and workbook performance are measured separately.
 
 For the first metered test, `grok-hello` requests one simple reply and checks its model ID. It uses the same check allowance as the full exam.
+
+## Commissioning checkpoint · 4 December 2026
+
+Grok 4.7 [passed the six workbook questions](https://github.com/rowland588/Faultline/actions/runs/47364131489), all 31 marks and the three saved-record checks. Luna recorded $0.75 including the greeting, 16 exam requests and 2.3 minutes. [Claude on the same fixture](https://github.com/rowland588/Faultline/actions/runs/47196806250) used $0.51, 13 requests and 1.3 minutes. Three Grok queries needed a retry. The live chat provider is Claude.
+
+Use the existing Luna real-model exam workflow with `provider=grok`, `suite=actions`, `runs=1` for the next funded comparison. It opens an isolated synthetic line, discusses a possible action, inspects the tracker before approving one specific action, then reopens the chat and asks who owns the work. The exam checks row identity, wording, owner, line, earlier tasks and problems, and the link back to the saved action. The last answer comes from application code. The same scenario runs with a scripted model in `scripts/acceptance/luna-client-office.mjs`. Paid runs use the existing colleague-check allowance. Check the turn marks inside the run: a completed exam can have incorrect answers.
+
+Before switching, also verify interruption and resumption on the intended phone and headset, then check a representative background job and a real media delivery with its recorded cost. The workbook result established analytical performance on one fixture.
