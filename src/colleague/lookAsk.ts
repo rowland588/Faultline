@@ -12,7 +12,7 @@
  * Anything longer, or said another way, goes to Luna, who has the same two capabilities. This only DECIDES; the screen runs the call. Pure. */
 import { PACK_OFFER } from '../lib/workbook/lookPack';
 
-export interface LookAsk { name: 'workbook_pack' | 'read_workbook_as'; input: Record<string, unknown> }
+export interface LookAsk { name: 'workbook_pack' | 'read_workbook_as' | 'workbook_profile'; input: Record<string, unknown> }
 /** The chip offered under a look that found no table: one a sheet. */
 export const startWith = (sheet: string): string => `Start with “${sheet}”`;
 
@@ -22,6 +22,7 @@ const PACK = /^(yes[,. ]*)?(please[,. ]*)?((can|could) (you|we) |i'?d like (you 
 export function lookAsked(said: string): LookAsk | null {
   const s = said.trim();
   if (!s || s.length > 140) return null;
+  if (/^(?:luna[, ]+)?(?:what(?: is|[’']s) (?:this|the|my) (?:workbook|spreadsheet) (?:actually )?(?:for|about|used for)|what is the purpose of (?:this|the|my) (?:workbook|spreadsheet))[?.!]*$/i.test(s)) return { name: 'workbook_profile', input: {} };
   if (s === PACK_OFFER || PACK.test(s)) return { name: 'workbook_pack', input: {} };
   if (/^(?:(?:please )?(?:read|count|include|use|take|show)(?: it (?:on|with|over))? (?:every|all)(?: (?:of )?the)? rows?|include them(?: all)?|(?:put|have|count) them in|every row)(?: please)?[.!]?$/i.test(s)) return { name: 'read_workbook_as', input: { everyRow: true } };
   if (/^(?:leave them out(?: again)?|(?:read|count) (?:it )?as the reports do|(?:on )?the reports[’']? basis|(?:take|leave) them (?:back )?out)(?: please)?[.!]?$/i.test(s)) return { name: 'read_workbook_as', input: { everyRow: false } };

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Workbook explanations · 4 December 2026
+
+A purpose question on one attached workbook uses its recorded description or an interpretation grounded in populated columns and report formulas. Numeric queries count blank and unusable cells in the excluded rows for each measure. Re-reads preserve cached Excel text with XML attributes. The underlying customer workbook is held outside the repository.
+
 ## Composer and test environment · 4 December 2026
 
 The Luna composer places the dictation microphone directly to the left of Talk on desktop and mobile.
