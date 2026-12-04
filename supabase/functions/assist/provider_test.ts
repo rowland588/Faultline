@@ -43,3 +43,27 @@ Deno.test('the background and streaming clients carry tool results through the x
     if (previous === undefined) Deno.env.delete('LUNA_PROVIDER'); else Deno.env.set('LUNA_PROVIDER',previous);
   }
 });
+
+Deno.test('catalogue check uses the configured Grok model and performs only a read', async () => {
+  const fetcher = globalThis.fetch;
+  const key = Deno.env.get('XAI_API_KEY'), model = Deno.env.get('LUNA_GROK_MODEL');
+  try {
+    Deno.env.set('XAI_API_KEY', 'fixture');
+    Deno.env.set('LUNA_GROK_MODEL', 'grok-fixture');
+    const {checkGrokModel} = await import('./provider.ts');
+    globalThis.fetch = async (input, init) => {
+      const r = new Request(input, init);
+      assert.equal(r.method,'GET');
+      assert.equal(r.url,'https://api.x.ai/v1/models/grok-fixture');
+      assert.equal(r.headers.get('authorization'),'Bearer fixture');
+      return Response.json({id:'grok-fixture-001'});
+    };
+    assert.deepEqual(await checkGrokModel(), {ok:true,requested:'grok-fixture',model:'grok-fixture-001'});
+    globalThis.fetch = async () => new Response(null,{status:403});
+    assert.equal((await checkGrokModel()).ok,false);
+  } finally {
+    globalThis.fetch=fetcher;
+    for (const [k,v] of [['XAI_API_KEY',key],['LUNA_GROK_MODEL',model]] as const)
+      if (v === undefined) Deno.env.delete(k); else Deno.env.set(k,v);
+  }
+});

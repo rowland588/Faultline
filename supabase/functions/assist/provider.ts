@@ -7,10 +7,30 @@ export const keyForProvider = (selected: string) => selected === "claude" ? Deno
 export const providerKey = keyForProvider(provider);
 export const modelSetting = (name: string, selected = provider) => selected === "grok" && name === "ASSIST_COLLEAGUE_TOOLS" ? "all" : Deno.env.get(name);
 
+const grokModel = () => Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
+
+/** Ask the xAI model catalogue about the exact model the live gateway would request. */
+export async function checkGrokModel() {
+  const requested = grokModel();
+  const key = keyForProvider("grok");
+  if (!key) return { ok: false, requested, why: "The chat gateway has no xAI key configured." };
+  try {
+    const response = await fetch("https://api.x.ai/v1/models/" + encodeURIComponent(requested), {
+      headers: { Authorization: "Bearer " + key }, redirect: "error", signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return { ok: false, requested, why: "xAI model lookup returned HTTP " + response.status + "." };
+    const model = await response.json();
+    if (typeof model?.id !== "string" || !model.id.trim()) return { ok: false, requested, why: "xAI returned no model ID." };
+    return { ok: true, requested, model: model.id };
+  } catch {
+    return { ok: false, requested, why: "The xAI model catalogue could not be read. Try again later." };
+  }
+}
+
 export function modelClient(apiKey: string, maxRetries?: number, selected = provider) {
   if (selected === "claude") return new Anthropic({ apiKey, maxRetries });
   if (selected !== "grok") throw new Error("Unknown LUNA provider");
-  const model = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
+  const model = grokModel();
   const api = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1", maxRetries: 0, timeout: 110000 });
   type Params = Parameters<Anthropic["beta"]["messages"]["create"]>[0];
   const params = (request: Params) => grokRequest(request as unknown as ModelRequest, model) as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming;

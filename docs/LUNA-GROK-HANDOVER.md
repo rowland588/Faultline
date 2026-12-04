@@ -51,3 +51,7 @@ A read-only comparison of production database metadata found all mapped columns 
 ## Trial without changing live chat
 
 Run the **Luna real-model exam** workflow on main with provider **grok**, suite **analysis**, runs **1**. The authenticated examination uses the server’s xAI key and the shared colleague-check allowance. Its preflight records the returned model ID or refusal. The six questions use the existing manufacturing fixture and scoring. Compare the saved score and tool evidence with the Claude baseline before extending the trial to packing, web search and jobs. A provider refusal or an exhausted allowance leaves the comparison incomplete.
+
+Use suite `grok-access` for a read-only xAI model catalogue check from the production Supabase gateway. It uses that gateway’s own credential and configured model. Inference quality, billing credit and workbook performance are measured separately.
+
+For the first metered test, `grok-hello` requests one simple reply and checks its model ID. It uses the same check allowance as the full exam.
