@@ -357,7 +357,7 @@ async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | unde
 
 /* ------------------------------------------------------------------ a question of any source, for the other capabilities (dig.ts) */
 export interface SourceField { name: string; type: string; distinct?: number; unique?: boolean }
-export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
+export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; workspaceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
 
 /** What a source holds, field by field (its type, how many values) — the sheet's when it is a workbook. */
 export async function fieldsOfSource(ctx: CapCtx, source: string, sheet?: string): Promise<{ ok: true; fields: SourceField[]; sheet?: string; name: string } | { ok: false; why: string }> {
@@ -393,13 +393,13 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.name, miss, sh.columns.map(cl => cl.name), []) };
     const sides = await resolveLookupSides(ctx, q.lookups);
     if ('why' in sides) return { ok: false, why: sides.why };
-    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
   }
   const sides = await resolveLookupSides(ctx, q.lookups);
   if ('why' in sides) return { ok: false, why: sides.why };
   const miss = missingFields(r.dataset, q);
   if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.dataset.name, miss, r.dataset.fields.map(f => f.name), r.dataset.limits) };
-  try { return { ok: true, result: runTable(r.dataset, q, sides), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
+  try { return { ok: true, result: runTable(r.dataset, q, sides), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
 }
 
 /** A RESULT IN FULL (22 November, docs/LUNA-ANALYSIS.md A5). A result is kept with its first sixty groups and was asked for fifty
@@ -661,7 +661,7 @@ export const queryData: Capability = {
     }
     const kept: DataResult = {
       id: `R${uid().slice(0, 6)}`, title, at: ctx.now, query: { ...q, ...(sheetName ? { sheet: sheetName } : {}) },
-      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id } : {}) },
+      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}) },
       result: { ...result, groups: keptGroups(result.groups, GROUPS_KEPT, !!result.top) },
       ...(from ? { from } : {}),
     };
@@ -788,6 +788,11 @@ function readSections(v: unknown): Partial<ReportSection>[] | string {
   }
   return out;
 }
+function savedReportReceipt(report: ConvReport): CapResult {
+  const ref = {kind: 'convreport' as const, id: report.id + '@' + report.version, label: report.title, href: ''};
+  return {ok:true, says:'Already saved “' + report.title + '”.', refs:[ref], show:ref, data:{reportId:report.id, version:report.version}};
+}
+
 export const buildReport: Capability = {
   name: 'build_report', title: 'Build the report', kind: 'local',
   validate: raw => {
@@ -811,6 +816,9 @@ export const buildReport: Capability = {
     if (!c.ok) return c;
     const o = outputsOf(c.s);
     const res = resultMap(o), ch = chartMap(o);
+    const operation = ctx.reportOperation;
+    const previous = operation && o.reports.find(report => report.savedOperations?.includes(operation));
+    if (previous) return savedReportReceipt(previous);
     let r = input.reportId ? o.reports.find(x => x.id === input.reportId) : undefined;
     if (input.reportId && !r) return { ok: false, why: `There is no report ${input.reportId} in this conversation.` };
     const said: string[] = [];
@@ -851,7 +859,14 @@ export const buildReport: Capability = {
       r = { ...r, form: 'presentation', delivery: 'pack' };
     }
     const final = { ...r, ...(ctx.documentBasis ? {sourceNote:ctx.documentBasis} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
-    await writeOutputs(c.s.id, x => ({ reports: [...x.reports.filter(y => y.id !== final.id), final] }));
+    let committed = final;
+    await writeOutputs(c.s.id, x => {
+      const existing = operation && x.reports.find(report => report.savedOperations?.includes(operation));
+      if (existing) { committed = existing; return {}; }
+      if (operation) final.savedOperations = [...(final.savedOperations ?? []), operation];
+      return { reports: [...x.reports.filter(y => y.id !== final.id), final] };
+    });
+    if (committed !== final) return savedReportReceipt(committed);
     const flagged = final.sections.filter(s => s.unbacked?.length);
     return { ok: true, says: `${said.join(' ')} — ${final.form} “${final.title}” [report ${final.id}] v${final.version}, ${plural(final.sections.length, 'section')}: ${final.sections.map(s => `${s.heading} [${s.id}, ${s.kind}]`).join('; ') || 'none yet'}.${flagged.length ? ` Check this on ${flagged.map(s => `“${s.heading}” (${s.unbacked?.join(', ')})`).join('; ')} — figures not in its results.` : ''} The person downloads it from its card in the conversation.`, refs: [{ kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }], show: { kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }, data: { reportId: final.id, version: final.version } };
   },

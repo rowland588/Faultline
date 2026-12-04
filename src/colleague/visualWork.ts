@@ -2,7 +2,7 @@ import type { CapRef } from '../capabilities/types';
 import { outputsOfConversation } from '../capabilities/data';
 import { getStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
-import { chartNow, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
+import { chartNow, resultLineId, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
 import { factsOfConversation, turnsOfConversation, type ColleagueTurn } from './conversation';
 import { replyChartItems } from './autoChart';
 import { activeClientNow } from '../lib/activeClient';
@@ -11,6 +11,32 @@ import { getStandingArtifact, metricsFromResults, saveHtmlArtifact } from './htm
 
 export type WorkRef = CapRef | { kind: 'visuals' | 'artifact'; id: string; label: string; href: '' };
 export interface VisualOutputs { results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; reports: readonly ConvReport[]; by?: string }
+
+/** Follow the exact chart version the person was looking at when filing its action. */
+export function findingLine(refs: readonly CapRef[], outputs: VisualOutputs): string | undefined {
+  const results = new Set<string>();
+  for (const ref of refs) {
+    const [id, version] = ref.id.split('@');
+    if (ref.kind === 'result') results.add(id);
+    if (ref.kind === 'chart') {
+      const chart = outputs.charts.get(id);
+      const spec = chart && (version ? chart.versions[Number(version)-1] : chartNow(chart));
+      if (spec) {
+        results.add(spec.resultId);
+        if (spec.compareResultId) results.add(spec.compareResultId);
+      }
+    }
+    if (ref.kind === 'convreport') {
+      const report = outputs.reports.find(r => r.id === id);
+      for (const section of report?.sections ?? []) for (const evidence of section.evidence ?? []) results.add(evidence);
+    }
+  }
+  const lines = new Set([...results].map(id => {
+    const result = outputs.results.get(id);
+    return result && resultLineId(result);
+  }));
+  return lines.size === 1 ? [...lines][0] : undefined;
+}
 
 export function requestByReply(turns: readonly ColleagueTurn[]) {
   const requests = new Map<string, string>();

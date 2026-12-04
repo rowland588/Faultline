@@ -366,6 +366,11 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   },
   // ── Writes: shown as a card, run only when the person confirms ───────────────
   {
+    name: 'assign_action', kind: 'write',
+    description: 'Assign an actual action to a named person on a line. When asked to act on a finding, supply its saved result ID. Ask for any missing owner or ambiguous line. A discussion creates no action.',
+    input_schema: obj({what:str('The work requested',600),owner:str('The person responsible',120),lineId:str('The line ID',80),resultId:str('Evidence result from this conversation',80),due:str('Due date YYYY-MM-DD',10)}, ['what','owner']),
+  },
+  {
     name: 'raise_problem',
     kind: 'write',
     description: 'Raise a problem on a line, the way the app\'s Problem form does, saying how it is known.',

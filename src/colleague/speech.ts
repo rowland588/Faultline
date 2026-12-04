@@ -125,6 +125,10 @@ function matchesPlayback(h: string[], s: string[]): boolean {
       const spokenGap = s.slice(start + prefix, end - suffix);
       if (heardGap.length <= 1 && spokenGap.length <= 1 &&
           heardGap.every(word => echoFillers.has(word)) && spokenGap.every(word => echoFillers.has(word))) return true;
+      // “Several different figures” can be transcribed as “several figures”.
+      // Keep “a different machine” and other meaningful corrections audible.
+      if (!heardGap.length && spokenGap.length === 1 && spokenGap[0] === 'different' &&
+          /^(several|many|multiple|various)$/.test(h[prefix - 1])) return true;
     }
   }
   return false;

@@ -74,6 +74,7 @@ plan = [
 await send('What are the top losses in the current site?');
 await answered(2);
 const discovery = page.locator('.ai-turn.is-colleague').last();
+await discovery.getByRole('button',{name:'Jam',exact:true}).waitFor();
 ok(asks.length > beforeLoss && (await discovery.locator('.ai-sug').allTextContents()).join('|') === 'Jam|Film|Label', 'discovery offers only the losses present in the queried site records');
 plan = [
   calls(['detail', 'query_data', { source: `stops:${L2}`, title: 'Loss events by reason and day', groupBy: ['category', 'day'], measures: [{ op: 'sum', column: 'minutes' }] }]),
@@ -206,4 +207,23 @@ const beforePresent = asks.length;
 await send('Luna, show me it all in a structured presentation');
 await page.locator('[data-luna-present]').waitFor();
 ok(asks.length === beforePresent, 'the conversation reopens the existing presentation without rebuilding its figures');
+await t.go('#/ai?c=' + encodeURIComponent(stored.id));
+const assignment = {what:'Check the bagger guide',owner:'Priya',resultId:stored.result};
+const assigned = () => page.evaluate(async what => (await (await import('/src/db.ts')).listAllPaceTodos()).filter(a=>a.what===what), assignment.what);
+plan = [calls(['discuss-action','assign_action',assignment]),then('We can discuss it without assigning anyone.')];
+await send('What if Priya checked the bagger guide? Just discuss the idea.');
+await page.getByText('We can discuss it without assigning anyone.',{exact:true}).waitFor();
+ok(!(await assigned()).length,'discussing an action leaves the tracker untouched');
+plan = [calls(['assign-guide','assign_action',assignment]),then('Priya has the guide check.')];
+await send('Assign Priya an action on Line 2 to check the bagger guide. Use the jam finding as evidence.');
+const approval = page.locator('[data-card="assign_action"][data-card-status="waiting"]');
+await approval.waitFor();
+ok(/Priya/.test(await approval.innerText()) && /Line 2/.test(await approval.innerText()) && !(await assigned()).length, 'owner and line are visible before the confirmed write');
+await approval.getByRole('button',{name:'Do it',exact:true}).click();
+await page.getByText('Priya has the guide check.',{exact:true}).waitFor();
+await page.reload();
+const actions = await assigned();
+ok(actions.length===1 && actions[0].who==='Priya' && actions[0].workspaceId===L2 &&
+  actions[0].sources?.some(ref=>ref.kind==='result' && ref.id===stored.result),
+  'the reopened action has its owner, original line and saved result');
 await t.finish('Site losses: choose the measure, investigate the evidence, then reopen the complete presentation pack.');
