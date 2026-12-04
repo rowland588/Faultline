@@ -2351,11 +2351,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
                 placeholder={listening ? 'Listening — talk…' : 'Ask Luna…'} aria-label="Ask Luna"
                 onChange={e => { const er = ear.current; if (er) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
-              <button type="button" className={'ai-tb ai-mic ai-mic-in' + (listening ? ' is-on' : '')} aria-pressed={listening}
-                aria-label={listening ? 'Stop listening' : 'Talk into the box'} title={listening ? 'Stop listening' : 'Talk into the box'}
-                onClick={() => { if (listening) void stopListening(); else startListening(); }}>
-                <Icon name={listening ? 'stop' : 'mic'} size="1.25em" />
-              </button>
             </div>
             <div className="ai-tools">
               <div className="ai-attach" ref={attachRef}>

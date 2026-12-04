@@ -17307,7 +17307,6 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
 .ai-type:focus-within { border-color: var(--brand); box-shadow: var(--elev), 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
 .ai-compose.is-on .ai-type { border-color: var(--brand); }
 .ai-box-wrap { position: relative; display: flex; align-items: flex-end; }
-.ai-box-wrap .ai-mic-in { display: none; }
 .ai-type .ai-box { display: block; width: 100%; min-height: 44px; max-height: 220px; margin: 0; padding: 10px 10px 4px; border: 0; outline: none; box-shadow: none; background: transparent; color: var(--ink); resize: none; line-height: 1.5; font: inherit; font-size: var(--t-body); overflow-y: auto; text-overflow: clip; }
 .ai-type .ai-box::placeholder { opacity: 1; }
 .ai-voice-l { display: none; }
@@ -17627,10 +17626,6 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
   .ai-list-b { width: 44px; padding: 0; justify-content: center; font-size: 0; }
   .ai-list-b .icon { font-size: var(--t-body); }
   .ai-timer-l { display: none; }
-  /* compose — fewer icons at 360px: mic in the box, one Talk, Hall in More (header) */
-  .ai-box-wrap .ai-mic-in { display: inline-flex; position: absolute; right: 2px; bottom: 2px; }
-  .ai-type .ai-box { padding-right: 48px; }
-  .ai-tools .ai-mic-bar { display: none; }
   .ai-tools .ai-tb.ai-conversation { display: none; }
   .ai-tb.ai-voice { width: auto; min-width: 44px; height: 44px; padding: 0 12px; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--brand); font-size: var(--t-label); font-weight: 600; }
   .ai-voice-l { display: inline; }
@@ -17645,9 +17640,8 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
   .luna-panel .ai-tools .ai-voice { display: inline-flex; width: auto; min-width: 44px; height: 44px; padding: 0 14px; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--brand); font-size: var(--t-label); font-weight: 600; align-items: center; justify-content: center; }
   .luna-panel .ai-voice-l { display: inline; }
   /* Luna product (24 November): Talk on the compose row at a desk — same as a phone, not buried in More */
-  html[data-luna-product] .ai-box-wrap .ai-mic-in { display: inline-flex; position: absolute; right: 2px; bottom: 2px; }
-  html[data-luna-product] .ai-type .ai-box { padding-right: 48px; }
-  html[data-luna-product] .ai-tools .ai-mic-bar { display: none; }
+  .luna-panel .ai-tools .ai-mic-bar,
+  html[data-luna-product] .ai-tools .ai-mic-bar { display: inline-flex; }
   html[data-luna-product] .ai-tools .ai-voice { display: inline-flex; width: auto; min-width: 44px; height: 44px; padding: 0 14px; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--brand); font-size: var(--t-label); font-weight: 600; align-items: center; justify-content: center; }
   html[data-luna-product] .ai-voice-l { display: inline; }
   html[data-luna-product] .ai-tools .ai-tb.ai-conversation { display: none; }
