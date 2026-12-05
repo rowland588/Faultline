@@ -477,6 +477,24 @@ export const draftNoun = (d: Pick<ColleagueDraft, 'kind'>): string => ({ calc: '
 /** The draft's values as they were made — kept on the draft so a later make changes only what changed since. */
 export const madeSnapshot = (d: ColleagueDraft): Record<string, DraftValue> => plain(d);
 
+/** Unfinished document drafts kept on this project in another conversation. The turn is told these
+ *  before it can start a second copy or call one complete while a required field is empty. */
+export function carriedDraftLines(drafts: readonly ColleagueDraft[], method?: string): string[] {
+  const open = drafts.filter(d => d.kind === 'doc' && d.status === 'draft');
+  const shown = open.slice(0, 4);
+  const methodBit = method ? ` Saved method: ${method}.` : '';
+  const lines = shown.map(d => {
+    const need = missing(d);
+    const still = need.length
+      ? `Still missing: ${need.map(f => f.label).join(', ')}.`
+      : 'Every required field is filled. Do not call it complete until make_record has saved it.';
+    return `Unfinished on this project [draft ${d.id}]: ${d.title} (${d.key}).${methodBit} ${still} Continue with fill_draft (draftId ${d.id}). Do not start a second ${d.key} unless the person asks.`;
+  });
+  const rest = open.length - shown.length;
+  if (rest > 0) lines.push(`And ${rest} more unfinished ${rest === 1 ? 'document' : 'documents'} on this project. draft_state with the projectId lists them.`);
+  return lines;
+}
+
 /** A draft as the colleague is told it — the fields captured (with how known), what is missing, the metrics. */
 export function draftSaid(d: ColleagueDraft): string {
   if (d.kind === 'factory') return factoryDraftSaid(d);

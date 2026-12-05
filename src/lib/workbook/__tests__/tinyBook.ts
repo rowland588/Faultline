@@ -18,10 +18,14 @@ const cell = (r: number, c: number, v: TinyCell): string => {
   if (typeof v === 'object') return `<c r="${ref}" s="1"><v>${(v.at - EXCEL0) / 86_400_000}</v></c>`;
   return typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
 };
-const sheetXml = (rows: TinyCell[][]): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((row, i) => `<row r="${i + 1}">${row.map((v, c) => cell(i + 1, c, v)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+const sheetXml = (rows: TinyCell[][], merges: string[] = []): string => {
+  const body = rows.map((row, i) => `<row r="${i + 1}">${row.map((v, c) => cell(i + 1, c, v)).join('')}</row>`).join('');
+  const merged = merges.length ? `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${esc(ref)}"/>`).join('')}</mergeCells>` : '';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData>${merged}</worksheet>`;
+};
 
 /** The workbook's bytes: a sheet a name, in order, each a grid with its headings on the first row. */
-export function tinyBook(sheets: Record<string, TinyCell[][]>): Uint8Array {
+export function tinyBook(sheets: Record<string, TinyCell[][]>, opts?: { merges?: Record<string, string[]> }): Uint8Array {
   const names = Object.keys(sheets);
   const NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const files: Record<string, string> = {
@@ -31,13 +35,13 @@ export function tinyBook(sheets: Record<string, TinyCell[][]>): Uint8Array {
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_n, i) => `<Relationship Id="rId${i + 1}" Type="${NS}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${names.length + 1}" Type="${NS}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/></numFmts><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>',
   };
-  names.forEach((n, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = sheetXml(sheets[n]); });
+  names.forEach((n, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = sheetXml(sheets[n], opts?.merges?.[n] ?? []); });
   return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
 }
 
 /** The workbook read by the app's own reader into a store in memory. */
-export async function readTiny(sheets: Record<string, TinyCell[][]>, name = 'tiny.xlsx'): Promise<{ p: WorkbookProfile; store: MemoryStore }> {
-  const b = tinyBook(sheets);
+export async function readTiny(sheets: Record<string, TinyCell[][]>, name = 'tiny.xlsx', opts?: { merges?: Record<string, string[]> }): Promise<{ p: WorkbookProfile; store: MemoryStore }> {
+  const b = tinyBook(sheets, opts);
   const store = new MemoryStore();
   const src: ByteSource = { size: b.length, read: async (s, e) => b.subarray(s, e) };
   const p = await readWorkbook(src, store, { id: 'tiny', name });

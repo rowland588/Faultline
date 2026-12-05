@@ -189,6 +189,17 @@ describe('the ear', () => {
     expect(ear.listening).toBe(false);
   });
 
+  it('drops an interim playback echo before Android restarts recognition', () => {
+    const ear = make(true);
+    ear.start();
+    last().say('these are the results', false);
+    ear.discardPlayback();
+    last().end();
+    vi.advanceTimersByTime(500);
+    last().say('show me the costs');
+    expect(ear.cut().words).toBe('Show me the costs.');
+  });
+
   it('a session ended with words still forming keeps them', () => {
     const ear = make();
     ear.start();

@@ -160,7 +160,7 @@ const def: CalcDef = {
         'An approximation for a steady state, exact only for the simplest queue (random arrivals, random times, one machine). It is within about 10% of the truth below 90% utilisation and understates the wait above it — a guide, not a forecast.',
         'Utilisation must be below 100%. A station asked for more than it can do has no steady queue, only a growing pile.',
         'Nameplate speed understates utilisation: the process time must be the effective one, with the stops and slow running in. The variabilities need tens of timed cycles or arrivals, not a handful.',
-        'One station is not a line: each station’s departures feed the next. For a whole line with real stop patterns and buffers a simulation is the tool (FC-047, not built).',
+        'One station is not a line. Two machines and one buffer are the line simulation calculator. A longer line is still not this.',
         'Cutting variability at a station that is not the bottleneck shortens that station’s queue — not the line’s output.',
       ],
       money,

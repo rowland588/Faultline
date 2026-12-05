@@ -17,10 +17,12 @@
  * The pure parts (the phrases, the decisions, the silent sound, what each part says) are tested with fakes; the parts
  * that touch the phone take what they use as an `env`, so a test hands them a fake phone. */
 
+import { briefJobClose, SPOKEN_WORD_CAP, wordCount } from './job';
+
 /* ================================================================ said back: yes or no */
 
 /** The whole phrases that answer a waiting card — nothing else does. */
-export const YES_PHRASES = ['yes do it', 'do it', 'go ahead'] as const;
+export const YES_PHRASES = ['yes do it', 'do it', 'go ahead', 'yes send it', 'send it'] as const;
 export const NO_PHRASES = ['no', 'not now'] as const;
 
 /** Words as compared: lower case, punctuation gone, one space between words. */
@@ -39,13 +41,18 @@ export function spokenAnswer(words: string): { answer: 'yes' | 'no'; said: strin
 }
 
 /** What is said on a card while it waits and Conversation is on — the words that answer it. */
-export const SAY_TO_ANSWER = 'Or say “yes, do it” or “not now”.';
+export const SAY_TO_ANSWER = 'Or say “yes, do it”, “yes, send it” or “not now”.';
 
-/** The words spoken when a card is waiting and Conversation is on: what was said so far, what will happen, the ask. */
-export function cardPrompt(before: string, card: { title: string; preview?: string }): string {
+/** The words spoken when a card is waiting and Conversation is on: what was said so far, what will happen, the ask.
+ *  The ask stays. A long reply in front of it is cut to the ear cap, the same way a spoken reply is. */
+export function cardPrompt(before: string, card: { title: string; preview?: string; name?: string }): string {
   const what = (card.preview ?? '').trim() || card.title.trim();
   const parts = [before.trim(), what].filter(Boolean).map(p => p.replace(/[.!?…]*$/, '.'));
-  return [...parts, 'Shall I do it?'].join(' ');
+  const ask = card.name === 'send_email' || /send this email/i.test(card.title) ? 'Shall I send it?' : 'Shall I do it?';
+  const lead = parts.join(' ');
+  const room = SPOKEN_WORD_CAP - wordCount(ask);
+  const kept = room > 0 ? briefJobClose(lead, room) : '';
+  return [kept, ask].filter(Boolean).join(' ');
 }
 
 /** G5 — the job’s one card: a short ear-friendly line for several writes, not every field. */
@@ -119,6 +126,8 @@ export const realEnv = (): FloorEnv => ({
 
 interface WakeLockSentinelLike { released?: boolean; release(): Promise<void>; addEventListener?(t: 'release', f: () => void): void }
 interface WakeLockLike { request(type: 'screen'): Promise<WakeLockSentinelLike> }
+interface MediaSessionArtwork { src: string; sizes: string; type: string }
+interface MediaMetadataInit { title: string; artist?: string; artwork?: MediaSessionArtwork[] }
 interface MediaSessionLike {
   setActionHandler(action: string, handler: (() => void) | null): void;
   metadata?: unknown;
@@ -135,12 +144,23 @@ interface Win {
   SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown;
   speechSynthesis?: { getVoices(): { lang: string; name: string }[]; addEventListener?(t: string, f: () => void): void; removeEventListener?(t: string, f: () => void): void };
   AudioContext?: unknown; webkitAudioContext?: unknown;
-  MediaMetadata?: new (m: { title: string; artist?: string }) => unknown;
+  MediaMetadata?: new (m: MediaMetadataInit) => unknown;
+  location?: { origin: string };
 }
 
 const nav = (e: FloorEnv) => (e.navigator ?? {}) as Nav;
 const doc = (e: FloorEnv) => (e.document ?? {}) as Doc;
 const win = (e: FloorEnv) => (e.window ?? {}) as Win;
+
+/** Lock screen and headset notifications — the pulse F on lime, same as the install icon. */
+export function mediaSessionArtwork(env: FloorEnv = realEnv()): MediaSessionArtwork[] {
+  const origin = win(env).location?.origin ?? '';
+  const base = origin || '';
+  return [
+    { src: `${base}/icon-192.png`, sizes: '192x192', type: 'image/png' },
+    { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png' },
+  ];
+}
 
 export interface Abilities { recognition: boolean; synthesis: boolean; wakeLock: boolean; mediaSession: boolean; sound: boolean }
 
@@ -212,6 +232,21 @@ export class ScreenKeeper {
     return this.state;
   }
 
+  /** Release the lock while Conversation stays on — Luna parked or the app out of sight. */
+  suspend(): void {
+    const l = this.lock;
+    this.lock = null;
+    if (l) void l.release().catch(() => undefined);
+    if (this.wanted) this.set(doc(this.env).visibilityState === 'hidden' ? 'away' : 'off');
+    else this.set('off');
+  }
+
+  /** Hold again after suspend when Luna is back on screen. */
+  resume(): Promise<KeepState> {
+    if (!this.wanted) return Promise.resolve(this.state);
+    return this.take();
+  }
+
   /** Let the screen sleep again. */
   letGo(): void {
     this.wanted = false;
@@ -260,6 +295,7 @@ interface AudioLike { loop: boolean; volume: number; src: string; play(): Promis
  *  phone's media while Conversation is on, all taken off when it ends. */
 export class HeadsetButton {
   private on = false;
+  private wired = false;
   private audio: AudioLike | null = null;
   private url = '';
   private state: ButtonState = 'off';
@@ -270,20 +306,36 @@ export class HeadsetButton {
 
   get now(): ButtonState { return this.state; }
 
-  /** Take the button. Returns the state; 'needs-tap' when the phone wants a touch before a sound may play. */
-  async take(): Promise<ButtonState> {
+  /** The media session's handlers and lock-screen title — taken off so Android drops its notification. */
+  private clearMediaSession(): void {
     const ms = nav(this.env).mediaSession;
-    if (!ms || typeof ms.setActionHandler !== 'function') { this.set('unsupported'); return this.state; }
-    this.on = true;
+    if (!ms) return;
+    for (const a of BUTTON_ACTIONS) { try { ms.setActionHandler(a, null); } catch { /* not offered */ } }
+    try { ms.playbackState = 'none'; ms.metadata = null; } catch { /* nothing to clear */ }
+    this.wired = false;
+  }
+
+  /** Wire play · pause · next · metadata — again after suspend when Luna is back in sight. */
+  private wireMediaSession(): boolean {
+    const ms = nav(this.env).mediaSession;
+    if (!ms || typeof ms.setActionHandler !== 'function') return false;
     let any = false;
     for (const a of BUTTON_ACTIONS) {
-      try { ms.setActionHandler(a, () => { if (this.on) this.press(); }); any = true; } catch { /* this action is not offered */ }
+      try { ms.setActionHandler(a, () => { if (this.on) this.press(); }); any = true; } catch { /* not offered */ }
     }
-    if (!any) { this.on = false; this.set('unsupported'); return this.state; }
+    if (!any) return false;
     try {
       const M = win(this.env).MediaMetadata;
-      if (M) ms.metadata = new M({ title: 'The app — AI Mode', artist: 'Press to talk' });
+      if (M) ms.metadata = new M({ title: 'Luna', artist: 'Press to talk', artwork: mediaSessionArtwork(this.env) });
     } catch { /* no title on the lock screen */ }
+    this.wired = true;
+    return true;
+  }
+
+  /** Take the button. Returns the state; 'needs-tap' when the phone wants a touch before a sound may play. */
+  async take(): Promise<ButtonState> {
+    if (!this.wireMediaSession()) { this.set('unsupported'); return this.state; }
+    this.on = true;
     return this.wake();
   }
 
@@ -309,14 +361,25 @@ export class HeadsetButton {
     return this.state;
   }
 
+  /** Stop the silent sound and drop the media notification — Conversation preference may stay on. */
+  suspend(): void {
+    if (!this.on) return;
+    this.clearMediaSession();
+    const a = this.audio;
+    if (a) { try { a.pause(); a.removeAttribute?.('src'); a.load?.(); } catch { /* gone */ } }
+    this.set('off');
+  }
+
+  resume(): Promise<ButtonState> {
+    if (!this.on) return Promise.resolve(this.state);
+    if (!this.wired && !this.wireMediaSession()) { this.set('unsupported'); return Promise.resolve(this.state); }
+    return this.wake();
+  }
+
   /** Let the button go: the actions taken off, the sound stopped. */
   letGo(): void {
     this.on = false;
-    const ms = nav(this.env).mediaSession;
-    if (ms) {
-      for (const a of BUTTON_ACTIONS) { try { ms.setActionHandler(a, null); } catch { /* not offered */ } }
-      try { ms.playbackState = 'none'; ms.metadata = null; } catch { /* nothing to clear */ }
-    }
+    this.clearMediaSession();
     const a = this.audio;
     this.audio = null;
     if (a) { try { a.pause(); a.removeAttribute?.('src'); a.load?.(); } catch { /* gone */ } }

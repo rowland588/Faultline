@@ -110,10 +110,9 @@ function fakeCloud() {
 }
 
 let cloud: ReturnType<typeof fakeCloud>['c'];
-async function boot() {
+async function boot(f = fakeCloud()) {
   vi.resetModules();
   vi.stubGlobal('indexedDB', new IDBFactory());
-  const f = fakeCloud();
   cloud = f.c;
   vi.doMock('../client', () => ({ cloudConfigured: true, supabase: f.client }));
   const db = await import('../../db');
@@ -125,6 +124,57 @@ const I = (id: string, what: string) => ({ id, projectId: 'p1', testId: 't1', ki
 
 describe('a sync pass', () => {
   beforeEach(() => { vi.unstubAllGlobals(); });
+
+  it.each(['a3', 'eight-d'] as const)('restores %s evidence placement and linked actions on another device', async method => {
+    const network = fakeCloud();
+    const first = await boot(network);
+    const project = await first.db.createProject('Wrapper investigation', '#000', undefined, undefined, 'board', method);
+    const workspace = await first.db.createWorkspace('Wrapper line');
+    await first.db.addPaceLine({projectId: project.id, workspaceId: workspace.id, name: workspace.name, key: workspace.id});
+    const { methodByKey } = await import('../../lib/methods');
+    const { methodPhaseOf, methodStandardView } = await import('../../lib/methodPlacement');
+    const { methodAnswerItems, methodAnswerValues, answerScope } = await import('../../lib/methodSheet');
+    const { trackWorksheetAction, worksheetAnswers } = await import('../../project/method/worksheetActions');
+    const phase = { projectId: project.id, method, section: methodByKey(method)!.sections[1].name, standardView: 'balance' as const };
+    await first.db.putStudy({id:'run', tool:'capability', name:'First run', projectId: project.id, workspaceId: workspace.id, facts:{},
+      uses:[], startedAt:1, updatedAt:1, createdAt:1}, phase);
+    await first.db.putStandard({id:'map', projectId: project.id, workspaceId: workspace.id, product:'Cartons', marks:[], sort:1, createdAt:1, updatedAt:1}, phase);
+    const field = method === 'a3' ? 'counter' : 'act@1';
+    await first.db.putTestItem({ ...I('draft', 'Reset the timing'), projectId: project.id, testId: answerScope(method, field), kind: 'note' });
+    const actionId = await trackWorksheetAction(project.id, method, 1);
+    await first.sync.syncNow();
+    expect(first.sync.syncStatus()).toMatchObject({state:'idle', unsent:0, refused:[]});
+    const sourcePart = method === 'a3' ? 'a3:counter@1' : 'eight-d:act@1';
+    const action = cloud.rows('pace_todos').find(r => r.id === actionId);
+    expect(action).toMatchObject({project_id:project.id, workspace_id:workspace.id, sources:[{
+      kind:'result', part:'faultline:method-source:v1:' + sourcePart, href:expect.stringContaining('worksheetRow=1'),
+    }]});
+
+    const second = await boot(network);
+    await second.sync.syncNow();
+    const notes = await second.db.listTestItems(project.id);
+    expect(methodPhaseOf(notes, method, 'study', 'run')).toBe(phase.section);
+    expect(methodPhaseOf(notes, method, 'standard', 'map')).toBe(phase.section);
+    expect(methodStandardView(notes, method, 'map')).toBe('balance');
+    expect((await second.db.listStandards(project.id))[0].workspaceId).toBe(workspace.id);
+    expect((await second.db.listStudies(project.id))[0].workspaceId).toBe(workspace.id);
+    const [restored] = await second.db.listPaceTodos(project.id);
+    expect(restored).toMatchObject({id:actionId, workspaceId:workspace.id, sources:[{kind:'method', id:project.id, part:sourcePart}]});
+    expect(await (await import('../../project/method/worksheetActions')).trackWorksheetAction(project.id, method, 1)).toBe(actionId);
+    await second.db.putPaceTodo({...restored, state:'done', outcome:'Queue cleared'});
+    const { attachMethodEvidence } = await import('../../db/methodEvidence');
+    const movedTo = methodByKey(method)!.sections[2].name;
+    await attachMethodEvidence({...phase, section:movedTo}, 'study', 'run');
+    await second.sync.syncNow();
+    await first.sync.syncNow();
+    const again = await first.db.listTestItems(project.id);
+    expect(methodPhaseOf(again, method, 'study', 'run')).toBe(movedTo);
+    const tracker = await first.db.listPaceTodos(project.id);
+    expect(tracker).toHaveLength(1);
+    expect(worksheetAnswers(method, methodAnswerValues(methodAnswerItems(again, project.id, method)), tracker))
+      .toMatchObject({[field]:expect.stringContaining('Reset the timing'), 'tracked@1':actionId, 'actstate@1':'done', 'actoutcome@1':'Queue cleared'});
+    expect(first.sync.syncStatus()).toMatchObject({state:'idle', unsent:0, refused:[]});
+  }, 45000);
 
   it('one row the cloud refuses holds back only itself', async () => {
     const { db, sync } = await boot();
@@ -400,6 +450,53 @@ describe('mergeRows — a study’s facts, one level down (docs/BUILD.md, 2b)', 
     expect(out.row.facts).toEqual({ shift: 3 });
     expect(out.lost).toEqual(['facts']);
   });
+  it('a walk’s stops from two devices are all kept once each stop has an id', async () => {
+    const { mergeRows } = await import('../sync');
+    const { stampWalkFacts, walkStopId } = await import('../../lib/walk');
+    const filler = { at: 10, how: 'said' as const, area: 'The filler' };
+    const capper = { at: 20, how: 'said' as const, area: 'The capper' };
+    const labeler = { at: 30, how: 'said' as const, area: 'The labeler' };
+    expect(walkStopId(filler)).toBe(walkStopId({ ...filler }));
+    expect(walkStopId(capper)).not.toBe(walkStopId(filler));
+    expect(walkStopId({ id: 'kept', ...filler })).toBe('kept');
+    const bare = mergeRows({ facts: { walk: [filler] } }, { facts: { walk: [filler, labeler] } }, { facts: { walk: [filler, capper] } }, false, ['facts']);
+    expect((bare.row.facts as { walk: { area: string }[] }).walk.map(s => s.area)).toEqual(['The filler', 'The capper']);
+    const base = { facts: stampWalkFacts({ walk: [filler] }) };
+    const mine = { facts: stampWalkFacts({ walk: [filler, labeler] }) };
+    const theirs = { facts: stampWalkFacts({ walk: [filler, capper] }) };
+    for (const mineNewer of [true, false]) {
+      const out = mergeRows(base, mine, theirs, mineNewer, ['facts']);
+      expect((out.row.facts as { walk: { id: string; area: string }[] }).walk.map(s => s.area)).toEqual(['The filler', 'The capper', 'The labeler']);
+      expect(out.lost).toEqual([]);
+      expect(out.ours).toBe(true);
+    }
+  });
+  it('names added in the room on two devices are all kept, and a name taken off stays off', async () => {
+    const { mergeRows } = await import('../sync');
+    const added = mergeRows({ facts: { room: ['Sarah — quality'] } }, { facts: { room: ['Sarah — quality', 'Priya — engineering'] } }, { facts: { room: ['Sarah — quality', 'Jason — maintenance'] } }, false, ['facts']);
+    expect(added.row.facts).toEqual({ room: ['Sarah — quality', 'Jason — maintenance', 'Priya — engineering'] });
+    expect(added.lost).toEqual([]);
+    const cleared = mergeRows({ facts: { room: ['Sarah — quality'] } }, { facts: { room: ['Sarah — quality', 'Jason — maintenance'] } }, { facts: { room: [] } }, true, ['facts']);
+    expect((cleared.row.facts as { room: string[] }).room).toEqual(['Jason — maintenance']);
+  });
+  it('a note’s lines and its photo from two devices are all kept', async () => {
+    const { mergeRows } = await import('../sync');
+    const { talkMediaKeys } = await import('../../tools/talk/talk');
+    const photo = { id: 'p', at: 2, kind: 'photo', media: { blobKey: 'photo-1', mime: 'image/jpeg' } };
+    const said = { id: 'a', at: 1, kind: 'said', text: 'The filler is slow' };
+    const base = { turns: [said, photo] };
+    const out = mergeRows(
+      { facts: base },
+      { facts: { turns: [...base.turns, { id: 'b', at: 3, kind: 'said', text: 'Labeler is down' }] } },
+      { facts: { turns: [...base.turns, { id: 'c', at: 4, kind: 'said', text: 'Capper jammed' }] } },
+      false,
+      ['facts'],
+    );
+    const turns = (out.row.facts as { turns: { id: string; kind?: string; media?: { blobKey: string; mime: string } }[] }).turns;
+    expect(turns.map(t => t.id)).toEqual(['a', 'p', 'c', 'b']);
+    expect(talkMediaKeys({ turns: turns as never }).map(file => file.key)).toEqual(['photo-1']);
+    expect(out.lost).toEqual([]);
+  });
   it('a column not named nested still goes whole to the newer, as before', async () => {
     const { mergeRows } = await import('../sync');
     const out = mergeRows({ agreed: { a: 1, b: 1 } }, { agreed: { a: 2, b: 1 } }, { agreed: { a: 1, b: 2 } }, false, ['facts']);
@@ -454,5 +551,85 @@ describe('a push never lands over somebody else\'s write (the cloud\'s rev)', ()
     expect((await db.listTests('p1')).find(x => x.id === 't1')?.result).toBe('theirs, newer');
     expect(sync.syncStatus().overwritten?.map(o => o.id)).toEqual(['t1']);
     expect(sync.syncStatus().unsent).toBe(0);
+  });
+});
+
+describe('a note reaches the other signed-in device', () => {
+  const waitFor = async (has: () => Promise<boolean>) => {
+    for (let i = 0; i < 40; i++) {
+      if (await has()) return;
+      await new Promise(resolve => setTimeout(resolve, 15));
+    }
+    throw new Error('the photo did not arrive');
+  };
+  it('keeps both devices’ lines, stops, room names, and the photograph', async () => {
+    const network = fakeCloud();
+    const phone = await boot(network);
+    await phone.db.putBlob('photo-1', new Blob(['img'], { type: 'image/jpeg' }));
+    const at = 1_700_000_000_000;
+    await phone.db.putStudy({
+      id: 'note1', tool: 'talk', name: 'Walk',
+      facts: {
+        colleague: true, note: true,
+        turns: [
+          { id: 't-phone', at, kind: 'said', text: 'The filler is slow' },
+          { id: 't-photo', at: at + 1, kind: 'photo', media: { blobKey: 'photo-1', mime: 'image/jpeg' } },
+        ],
+        walk: [{ at, how: 'said', area: 'The filler' }],
+        position: { at, how: 'said', area: 'The filler' },
+        room: ['Sarah — quality'],
+      } as never,
+      uses: [], startedAt: at, createdAt: at, updatedAt: at,
+    });
+    await phone.sync.syncNow();
+    expect(phone.sync.syncStatus()).toMatchObject({ state: 'idle', unsent: 0 });
+    const up = cloud.rows('studies').find(row => row.id === 'note1');
+    const upWalk = (up?.facts as { walk?: { id?: string; area?: string }[] } | undefined)?.walk ?? [];
+    expect(upWalk[0]?.area).toBe('The filler');
+    expect(upWalk[0]?.id).toMatch(/^w/);
+    expect(cloud.objects.has('photo-1')).toBe(true);
+
+    const tablet = await boot(network);
+    await tablet.sync.syncNow();
+    await waitFor(() => tablet.db.hasBlob('photo-1'));
+    const arrived = await tablet.db.getStudy('note1');
+    expect(arrived?.facts.turns?.map(turn => turn.id).sort()).toEqual(['t-phone', 't-photo']);
+
+    await tablet.db.patchStudy('note1', cur => ({
+      facts: {
+        ...cur.facts,
+        turns: [...(cur.facts.turns ?? []), { id: 't-tablet', at: at + 20, kind: 'said', text: 'Capper jammed' }],
+        walk: [...((cur.facts as { walk?: unknown[] }).walk ?? []), { at: at + 20, how: 'said', area: 'The capper' }],
+        room: [...((cur.facts as { room?: string[] }).room ?? []), 'Jason — maintenance'],
+      } as never,
+    }));
+    await tablet.sync.syncNow();
+
+    await phone.db.patchStudy('note1', cur => ({
+      facts: {
+        ...cur.facts,
+        turns: [...(cur.facts.turns ?? []), { id: 't-phone-2', at: at + 30, kind: 'said', text: 'Labeler is down' }],
+        walk: [...((cur.facts as { walk?: unknown[] }).walk ?? []), { at: at + 30, how: 'said', area: 'The labeler' }],
+        room: [...((cur.facts as { room?: string[] }).room ?? []), 'Priya — engineering'],
+      } as never,
+    }));
+    await phone.sync.syncNow();
+
+    const merged = cloud.rows('studies').find(row => row.id === 'note1')?.facts as {
+      turns: { id: string; media?: { blobKey?: string } }[];
+      walk: { area: string }[];
+      room: string[];
+    };
+    expect(merged.turns.map(turn => turn.id).sort()).toEqual(['t-phone', 't-phone-2', 't-photo', 't-tablet']);
+    expect(merged.walk.map(stop => stop.area)).toEqual(['The filler', 'The capper', 'The labeler']);
+    expect(merged.room).toEqual(['Sarah — quality', 'Jason — maintenance', 'Priya — engineering']);
+    expect(merged.turns.find(turn => turn.id === 't-photo')?.media?.blobKey).toBe('photo-1');
+    expect(phone.sync.syncStatus().unsent).toBe(0);
+
+    await tablet.sync.syncNow();
+    const back = await tablet.db.getStudy('note1');
+    expect(back?.facts.turns?.map(turn => turn.id).sort()).toEqual(['t-phone', 't-phone-2', 't-photo', 't-tablet']);
+    expect((back?.facts as { walk?: { area: string }[] }).walk?.map(stop => stop.area)).toEqual(['The filler', 'The capper', 'The labeler']);
+    expect(await tablet.db.hasBlob('photo-1')).toBe(true);
   });
 });

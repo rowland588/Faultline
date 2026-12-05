@@ -43,6 +43,47 @@ describe('every source asked one way', () => {
     expect(no.ok && (no.data as { answered: boolean }).answered).toBe(false);
   });
 
+  it('replays one committed report operation after a lost acknowledgement, while a new request can make another copy', async () => {
+    const {reg,ctx,db,data} = await seed();
+    const savedReports = async () => {
+      const chat = await db.getStudy('conv');
+      if (!chat) throw new Error('Missing fixture conversation');
+      return data.outputsOfConversation(chat).reports;
+    };
+    const input = {title:'Packing handover',sections:[{kind:'text',heading:'Guide',text:'Check the carton guide.'}]};
+    const build = (key:string, id:string) => reg.runCall(ctx({reportOperation:key}),{id,name:'build_report',input},{confirmed:false});
+    const replies = await Promise.all([build('turn-one:0','call1'),build('turn-one:0','retry')]);
+    expect(replies.every(reply => reply.ok)).toBe(true);
+    const again = await build('turn-one:0','fresh-call');
+    expect(again.ok && again.says).toContain('Already saved');
+    expect(await savedReports()).toHaveLength(1);
+    await build('turn-two:0','another');
+    expect(await savedReports()).toHaveLength(2);
+  });
+
+  it('replays a confirmed finding assignment once and refuses a different line or a read-only user', async () => {
+    const {reg,ctx,db,w,lines} = await seed();
+    const q = await reg.runCall(ctx(),call('query_data',{source:'stops:'+w.id,title:'Lost minutes by category',groupBy:['category'],measures:[{op:'sum',column:'minutes'}]}),{confirmed:false});
+    if (!q.ok) throw new Error(q.why);
+    const resultId = (q.data as {resultId:string}).resultId;
+    const assign = (id:string, confirmed:boolean, lineId?:string, readOnly=false) => reg.runCall(ctx({actionOperation:'request-one:0',level:readOnly?'client':'owner'}),
+      {id,name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,...(lineId?{lineId}:{})}},{confirmed});
+    const dated = (due:string) => reg.previewCall(ctx(),{id:'dated',name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,due}});
+    expect((await dated('2028-02-29')).ok).toBe(true);
+    expect((await dated('2027-02-29')).ok).toBe(false);
+    expect((await dated('2026-04-31')).ok).toBe(false);
+    expect((await assign('a',false)).ok).toBe(false);
+    expect((await assign('a',true,undefined,true)).ok).toBe(false);
+    const other=await lines.addLineToFactory('Other fixture line');
+    expect((await assign('a',true,other.id)).ok).toBe(false);
+    expect(await db.listAllPaceTodos()).toHaveLength(0);
+    expect((await assign('a',true)).ok).toBe(true);
+    expect((await assign('b',true)).ok).toBe(true);
+    const saved=await db.listAllPaceTodos();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({what:'Check the infeed',who:'Priya',workspaceId:w.id,sources:expect.arrayContaining([expect.objectContaining({kind:'result',id:resultId})])});
+  });
+
   it('a graph, then percentages, then a category out, then back to the original — each a version', async () => {
     const { reg, ctx, w, db } = await seed();
     const q = await reg.runCall(ctx(), call('query_data', { source: `stops:${w.id}`, title: 'Downtime by category', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] }), { confirmed: false });
@@ -356,5 +397,54 @@ describe('a result asked again by the app’s own code (a join’s side in full,
     const { reg, ctx } = await seed();
     const r = await reg.runCall(ctx(), call('build_report', { title: 'Notes', op: 'add', sections: [{ kind: 'text', heading: 'One', text: 'First.' }, { kind: 'text', heading: 'Two', text: 'Second.' }] }), { confirmed: false });
     expect(r.ok && r.says).toMatch(/2 sections: One \[S\w+, text\]; Two \[S\w+, text\]/);
+  });
+});
+
+describe('a chat sees only its files — a Luna project sees its library too (24 November)', () => {
+  it('another chat’s file is not listed and not read', async () => {
+    const { data, db, reg, ctx } = await seed();
+    const { newConversation } = await import('../../colleague/conversation');
+    await db.putStudy(newConversation({ id: 'other', at: 1, name: 'Other' }));
+    const secret = await data.registerFile(ctx({ conversationId: 'other' }), { fileId: 'wb-secret', fileName: 'secret.xlsx', kind: 'workbook', bytes: 10, status: 'ready' });
+    await data.registerFile(ctx(), { fileId: 'wb-mine', fileName: 'mine.xlsx', kind: 'workbook', bytes: 10, status: 'ready' });
+    const l = await reg.runCall(ctx(), call('list_sources', {}), { confirmed: false });
+    expect(l.ok && l.says).toContain('“Mine”');
+    expect(l.ok && l.says).not.toContain('“Secret”');
+    const q = await reg.runCall(ctx(), call('query_data', { source: secret?.id, title: 't', measures: [{ op: 'count' }] }), { confirmed: false });
+    expect(q.ok).toBe(false);
+    if (!q.ok) expect(q.why).toMatch(/not in this chat/);
+  });
+
+  it('a chat in a Luna project can use the project’s library, not another project’s', async () => {
+    const { data, db, reg, ctx } = await seed();
+    const { newConversation } = await import('../../colleague/conversation');
+    const { newLunaFolder } = await import('../../colleague/lunaFolder');
+    await db.putStudy(newLunaFolder({ id: 'p1', at: 1, name: 'Line 7', client: 'Acme Foods' }));
+    await db.putStudy(newLunaFolder({ id: 'p2', at: 1, name: 'Other', client: 'Acme Foods' }));
+    await db.putStudy(newConversation({ id: 'in-p', at: 2, name: 'In', folderId: 'p1', client: 'Acme Foods' }));
+    const lib = await data.registerFile(ctx({ conversationId: 'in-p' }), { fileId: 'wb-lib', fileName: 'project.xlsx', kind: 'workbook', bytes: 10, status: 'ready', folderId: 'p1' });
+    const other = await data.registerFile(ctx({ conversationId: 'other' }), { fileId: 'wb-p2', fileName: 'elsewhere.xlsx', kind: 'workbook', bytes: 10, status: 'ready', folderId: 'p2' });
+    await db.putStudy(newConversation({ id: 'sib', at: 3, name: 'Sib', folderId: 'p1', client: 'Acme Foods' }));
+    const listed = await reg.runCall(ctx({ conversationId: 'sib' }), call('list_sources', {}), { confirmed: false });
+    expect(listed.ok && listed.says).toContain('“Project”');
+    expect(listed.ok && listed.says).not.toContain('“Elsewhere”');
+    const ok = await reg.runCall(ctx({ conversationId: 'sib' }), call('query_data', { source: lib?.id, title: 't', measures: [{ op: 'count' }] }), { confirmed: false });
+    expect(ok.ok && ok.says).toMatch(/was read on another device|no row matches|t \[result/);
+    const no = await reg.runCall(ctx({ conversationId: 'sib' }), call('query_data', { source: other?.id, title: 't', measures: [{ op: 'count' }] }), { confirmed: false });
+    expect(no.ok).toBe(false);
+    if (!no.ok) expect(no.why).toMatch(/not in this chat or this project/);
+  });
+
+  it('a chat not in a project does not see a project library', async () => {
+    const { data, db, reg, ctx } = await seed();
+    const { newConversation } = await import('../../colleague/conversation');
+    const { newLunaFolder } = await import('../../colleague/lunaFolder');
+    await db.putStudy(newLunaFolder({ id: 'p1', at: 1, name: 'Line 7', client: 'Acme Foods' }));
+    await db.putStudy(newConversation({ id: 'in-p', at: 2, name: 'In', folderId: 'p1', client: 'Acme Foods' }));
+    await data.registerFile(ctx({ conversationId: 'in-p' }), { fileId: 'wb-lib', fileName: 'project.xlsx', kind: 'workbook', bytes: 10, status: 'ready', folderId: 'p1' });
+    await data.registerFile(ctx(), { fileId: 'wb-mine', fileName: 'mine.xlsx', kind: 'workbook', bytes: 10, status: 'ready' });
+    const listed = await reg.runCall(ctx(), call('list_sources', {}), { confirmed: false });
+    expect(listed.ok && listed.says).toContain('“Mine”');
+    expect(listed.ok && listed.says).not.toContain('“Project”');
   });
 });

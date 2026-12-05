@@ -1,0 +1,28 @@
+/* MEDIA — one ability. A film or an animation is a piece she makes and keeps in Artifacts.
+ * A lesson she teaches, the calculated OEE example, or the chart already in the conversation.
+ * Not the prepared demo clip, and not one film reused for every ask. */
+import { anyone } from './access';
+import { checkObject } from './check';
+import type { Capability } from './types';
+
+export const makeMedia: Capability = {
+  name: 'make_media',
+  title: 'Make a film or an animation',
+  kind: 'local',
+  validate: raw => checkObject(raw, {
+    subject: { kind: 'string', label: 'what it is about', max: 120 },
+    of: { kind: 'enum', label: 'of the chart already here', values: ['this'] },
+  }),
+  allowed: anyone,
+  async run(ctx, input: { subject?: string; of?: 'this' }) {
+    if (!ctx.conversationId) return { ok: false, why: 'A film is made in a conversation.' };
+    // The lesson builder also creates documents through the capability registry. Load it once the registry is ready.
+    const { makeLessonFilm } = await import('../colleague/lessonFilm');
+    const made = await makeLessonFilm(ctx.conversationId, { subject: input.subject?.trim() ?? '', ofThis: input.of === 'this' });
+    if (made.kept) return { ok: true, says: made.words, refs: [], data: made.kept };
+    if (made.film) return { ok: true, says: made.words, refs: [], data: made.film };
+    if (!made.artifact) return { ok: false, why: made.words };
+    const show = { kind: 'artifact' as const, id: made.artifact.id, label: made.artifact.title, href: `/ai?work=artifact:${encodeURIComponent(made.artifact.id)}` };
+    return { ok: true, says: made.words, refs: [show], show, data: { artifactId: made.artifact.id } };
+  },
+};

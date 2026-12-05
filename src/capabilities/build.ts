@@ -12,8 +12,10 @@
  * Locals change only the conversation's draft (facts.drafts on the AI Mode conversation): nothing is a record until the person
  * says yes to make_record's card. Pure work is in ./drafts. */
 import { getProject, getStudy, getWorkspace, listAllStandards, patchStudy, putStudy } from '../db';
-import { conversation, draftIn, draftsOf, putDraft, writeDrafts } from './draftStore';
+import { conversation, draftIn, draftsOf, projectDocumentDrafts, putDraft, writeDrafts } from './draftStore';
 import { charterHome, charterRoute } from './documentHome';
+import { docDefOf } from '../tools/doc/custom';
+import { valuesOf } from '../tools/doc/doc';
 import { factoryPreview, factoryState, makeFactory } from './factoryBuild';
 import type { ToolStudy } from '../lib/study';
 import { studyHref } from '../lib/studyLinks';
@@ -29,6 +31,7 @@ import {
 import type { CapCtx, CapRef, CapResult, Capability, ColleagueDraft, ColleagueThread, DraftField, DraftKind } from './types';
 import { lineRef, plural, projectRef } from './util';
 import { alikeRecords, destinationOf, modeOf, recordSaid } from './understand';
+import { readOutOfHand } from './hand';
 
 /* ------------------------------------------------------------------ the conversation's drafts (./draftStore) */
 
@@ -96,10 +99,11 @@ export const startDraft: Capability = {
     const had = draftsOf(c.s).find(x => x.status === 'draft' && x.kind === input.kind && x.key === input.key && x.scope.lineId === sc.scope.lineId && x.scope.projectId === sc.scope.projectId);
     /* one charter a project: an existing one is carried on, two are asked between, never a third started (./documentHome) */
     if (input.kind === 'doc' && input.key === 'charter' && sc.scope.projectId && !had) {
-      const home = await charterHome(sc.scope.projectId, draftsOf(c.s));
+      const older = await projectDocumentDrafts(ctx, c.s, sc.scope.projectId);
+      const home = await charterHome(sc.scope.projectId, [...draftsOf(c.s), ...older.map(row => row.d)]);
       const pName = (await getProject(sc.scope.projectId))?.name ?? 'The project';
       if (home.state === 'many' || (home.state === 'one' && !home.draft)) return { ok: false, why: `No second charter was started. ${charterRoute(home, pName)}` };
-      if (home.state === 'one' && home.draft) return { ok: true, says: `${pName} already has its charter “${home.draft.title}” — carrying on with it rather than starting a second. ${missingSaid(home.draft)}`, data: { draftId: home.draft.id, fields: fieldsForColleague(fieldsOf(home.draft)), missing: missing(home.draft).map(f => f.name), again: true }, refs: [] };
+      if (home.state === 'one' && home.draft) return { ok: true, says: `${pName} already has its charter “${home.draft.title}” — carrying on with it rather than starting a second. ${missingSaid(home.draft)}`, data: { draftId: home.draft.id, projectId: sc.scope.projectId, fields: fieldsForColleague(fieldsOf(home.draft)), missing: missing(home.draft).map(f => f.name), again: true }, refs: [] };
     }
     if (had) return { ok: true, says: `“${had.title}” (${tool}) is already being built here — carrying on with it rather than starting a second. ${missingSaid(had)}`, data: { draftId: had.id, fields: fieldsForColleague(fieldsOf(had)), missing: missing(had).map(f => f.name), again: true }, refs: [] };
     const d: ColleagueDraft = {
@@ -108,6 +112,42 @@ export const startDraft: Capability = {
     };
     await writeDrafts(c.s.id, cur => [...cur, d]);
     return { ok: true, says: `Started “${d.title}” (${tool}) as a draft — nothing is kept as a record until you say so. ${missingSaid(d)}`, data: { draftId: d.id, fields: fieldsForColleague(fields), missing: missing(d).map(f => f.name) }, refs: [] };
+  },
+};
+
+/** Bring a saved document into the conversation without copying or replacing the record. */
+export const resumeDocument: Capability = {
+  name: 'resume_document', title: 'Continue a document', kind: 'local',
+  validate: raw => checkObject(raw, { studyId: ID('the document', true) }),
+  allowed: anyone,
+  async run(ctx, input: { studyId: string }): Promise<CapResult> {
+    const outOfHand = await readOutOfHand(input, ctx);
+    if (outOfHand) return { ok: false, why: outOfHand };
+    const c = await conversation(ctx);
+    if (!c.ok) return c;
+    const s = await getStudy(input.studyId);
+    if (!s || s.deletedAt || s.tool !== 'doc') return { ok: false, why: 'That document is not on this device any more.' };
+    const access = await mayEdit(ctx, s.projectId);
+    if (!access.ok) return access;
+    const def = docDefOf(s);
+    if (!def) return { ok: false, why: 'This document has no editable definition here.' };
+    const existing = draftsOf(c.s).find(d => d.studyId === s.id && (d.kind === 'doc' || d.kind === 'custom'));
+    if (existing) return { ok: true, says: `Continue “${s.name}” with fill_draft (draftId ${existing.id}). It updates this saved record as fields are filled.`, data: { draftId: existing.id, studyId: s.id, fields: fieldsForColleague(fieldsOf(existing)) }, refs: [{ kind: 'study', id: s.id, label: s.name, href: studyHref(s) }] };
+    const raw = valuesOf(def, s.facts.docValues);
+    const entries: ColleagueDraft['values'] = {};
+    for (const [field, value] of Object.entries(raw)) {
+      if (value === undefined) continue;
+      entries[field] = { value: Array.isArray(value) ? value.map(row => ({ ...row.c })) : value, how: 'unknown', at: ctx.now };
+    }
+    const custom = s.facts.customDef;
+    const d: ColleagueDraft = {
+      id: uid(), kind: custom ? 'custom' : 'doc', key: custom ? CUSTOM_KEY : def.key, ...(custom ? { structure: custom } : {}), title: s.name,
+      scope: { ...(s.workspaceId ? { lineId: s.workspaceId } : {}), ...(s.projectId ? { projectId: s.projectId } : {}) },
+      values: entries, madeValues: Object.fromEntries(Object.entries(entries).map(([k, e]) => [k, e.value])), status: 'made', studyId: s.id, at: ctx.now,
+    };
+    await writeDrafts(c.s.id, cur => [...cur, d]);
+    const ref: CapRef = { kind: 'study', id: s.id, label: s.name, href: studyHref(s) };
+    return { ok: true, says: `Continue the saved document “${s.name}” with fill_draft (draftId ${d.id}). Its existing fields are in hand; only fields changed in the conversation are written back.`, data: { draftId: d.id, studyId: s.id, fields: fieldsForColleague(fieldsOf(d)), captured: captured(d).map(x => ({ field: x.field.name, value: x.entry.value })) }, refs: [ref], show: ref };
   },
 };
 
@@ -120,7 +160,7 @@ export const fillDraftCap: Capability = {
   validate: raw => {
     const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
     const { values, ...rest } = o;
-    const head = checkObject(rest, { draftId: ID('the draft', true) });
+    const head = checkObject(rest, { draftId: ID('the draft', true), projectId: ID('the project') });
     if (!head.ok) return head;
     if (!Array.isArray(values) || !values.length) return { ok: false, why: 'Give the values said — a list of { field, value, how }.' };
     if (values.length > 30) return { ok: false, why: 'Give at most 30 values at once.' };
@@ -135,11 +175,11 @@ export const fillDraftCap: Capability = {
       if (x.said !== undefined && typeof x.said !== 'string') return { ok: false, why: 'What was said is words.' };
       items.push({ field: x.field.trim(), value: x.value, how: x.how, ...(typeof x.said === 'string' ? { said: x.said } : {}) });
     }
-    return { ok: true, input: { draftId: head.input.draftId, values: items } };
+    return { ok: true, input: { draftId: head.input.draftId, ...(head.input.projectId ? {projectId: head.input.projectId} : {}), values: items } };
   },
   allowed: anyone,
-  async run(ctx, input: { draftId: string; values: FillItem[] }): Promise<CapResult> {
-    const got = await draftIn(ctx, input.draftId);
+  async run(ctx, input: { draftId: string; projectId?: string; values: FillItem[] }): Promise<CapResult> {
+    const got = await draftIn(ctx, input.draftId, input.projectId);
     if (!got.ok) return got;
     if (got.d.kind === 'factory') return { ok: false, why: 'A factory draft is filled with add_to_factory_draft — its sites, areas, lines and machines.' };
     const r = fillDraft(got.d, input.values, ctx.now);
@@ -309,12 +349,14 @@ export const createSheet: Capability = {
 
 export const draftState: Capability = {
   name: 'draft_state', title: 'What is captured', kind: 'read',
-  validate: raw => checkObject(raw, { draftId: ID('the draft') }),
+  validate: raw => checkObject(raw, { draftId: ID('the draft'), projectId: ID('the project') }),
   allowed: anyone,
-  async run(ctx, input: { draftId?: string }): Promise<CapResult> {
+  async run(ctx, input: { draftId?: string; projectId?: string }): Promise<CapResult> {
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const all = draftsOf(c.s);
+    const local = draftsOf(c.s).filter(d => !input.projectId || d.scope.projectId === input.projectId);
+    const older = await projectDocumentDrafts(ctx, c.s, input.projectId);
+    const all = [...local, ...older.map(row => row.d).filter(d => d.status === 'draft' || d.id === input.draftId)];
     const list = input.draftId ? all.filter(d => d.id === input.draftId) : all;
     if (!list.length) return input.draftId ? { ok: false, why: 'There is no draft with that id in this conversation.' } : { ok: true, says: 'Nothing is being built in this conversation yet.', data: [], refs: [] };
     const factories = new Map<string, { says: string; data: unknown }>();
@@ -322,7 +364,7 @@ export const draftState: Capability = {
     return {
       ok: true, says: list.map(d => factories.get(d.id)?.says ?? draftSaid(d)).join('\n'),
       data: list.map(d => factories.get(d.id)?.data ?? ({
-        draftId: d.id, title: d.title, kind: d.kind, key: d.key, status: d.status, ...(d.studyId ? { studyId: d.studyId } : {}),
+        draftId: d.id, projectId: d.scope.projectId, title: d.title, kind: d.kind, key: d.key, status: d.status, ...(d.studyId ? { studyId: d.studyId } : {}),
         captured: captured(d).map(x => ({ field: x.field.name, value: x.entry.value, how: x.entry.how, ...(x.entry.earlier?.length ? { earlier: x.entry.earlier.map(e => e.value) } : {}) })),
         missing: missing(d).map(f => f.name),
         ...(d.kind === 'custom' ? { metrics: metricsOf(d).map(m => ({ name: m.metric.name, ...(m.value !== undefined ? { value: m.value, said: m.said } : { waitsOn: m.missing }) })) } : {}),
@@ -343,14 +385,14 @@ async function standardFor(d: ColleagueDraft): Promise<string | undefined> {
 
 export const makeRecord: Capability = {
   name: 'make_record', title: 'Make it a record', kind: 'write',
-  validate: raw => checkObject(raw, { draftId: ID('the draft', true) }),
-  async allowed(ctx: CapCtx, input: { draftId: string }) {
-    const got = await draftIn(ctx, input.draftId);
+  validate: raw => checkObject(raw, { draftId: ID('the draft', true), projectId: ID('the project') }),
+  async allowed(ctx: CapCtx, input: { draftId: string; projectId?: string }) {
+    const got = await draftIn(ctx, input.draftId, input.projectId);
     if (!got.ok) return got;
     return mayEdit(ctx, got.d.scope.projectId);
   },
-  async preview(ctx, input: { draftId: string }) {
-    const got = await draftIn(ctx, input.draftId);
+  async preview(ctx, input: { draftId: string; projectId?: string }) {
+    const got = await draftIn(ctx, input.draftId, input.projectId);
     if (!got.ok) return got.why;
     const d = got.d;
     if (d.kind === 'factory') return factoryPreview(d);
@@ -373,8 +415,8 @@ export const makeRecord: Capability = {
     const got2 = captured(d);
     return `Make a ${toolTitle(d.kind, d.key, d.structure)} ${draftNoun(d)} called “${d.title}” ${dest}, with ${got2.length ? got2.map(x => `${x.field.label.toLowerCase()} ${x.words}`).join('; ') : 'nothing filled in yet'}.${need.length ? ` Still missing: ${need.map(f => f.label).join(', ')}.` : ''}${twinSaid}`;
   },
-  async run(ctx, input: { draftId: string }): Promise<CapResult> {
-    const got = await draftIn(ctx, input.draftId);
+  async run(ctx, input: { draftId: string; projectId?: string }): Promise<CapResult> {
+    const got = await draftIn(ctx, input.draftId, input.projectId);
     if (!got.ok) return got;
     const d = got.d;
     if (d.kind === 'factory') return makeFactory(ctx, got.s, d);

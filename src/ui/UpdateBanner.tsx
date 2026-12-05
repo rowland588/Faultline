@@ -40,7 +40,7 @@ export function UpdateBanner() {
     finally { setBusy(false); }
   };
   return <div className="upd" role="status">
-    <span className="upd-txt">{message || 'A new version of Faultline is ready.'}</span>
+    <span className="upd-txt">{message || 'A new version of Luna is ready.'}</span>
     <button className="upd-btn" disabled={busy} onClick={() => void install()}>{busy ? 'Updating…' : 'Update now'}</button>
     <button className="upd-x" onClick={() => setReady(false)} aria-label="Dismiss"><Icon name="close" size="0.85em" /></button>
   </div>;

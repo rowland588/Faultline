@@ -1,5 +1,6 @@
 name: Full release verification
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   core:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/ui-review-improvements'
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements'
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: core
@@ -43,12 +44,12 @@ jobs:
       shard-index: ${{ matrix.shard }}
       shard-count: 6
   sync:
-    needs: verify
+    needs: core
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: sync
   release:
-    if: always()
+    if: always() && needs.core.result != 'skipped'
     needs: [core, verify, sync]
     runs-on: ubuntu-latest
     steps:
@@ -59,8 +60,6 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          assert all(j['result'] in ('success', 'skipped') for j in results.values()), results
-          if any(j['result'] == 'success' for j in results.values()):
-              assert all(j['result'] == 'success' for j in results.values()), results
+          assert all(j['result'] == 'success' for j in results.values()), results
           print('Full release gate passed: core, every screen/story/report, all 40 fuzz seeds and two-device sync.')
           PYCODE

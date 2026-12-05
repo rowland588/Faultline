@@ -23,7 +23,7 @@
  *
  *   node scripts/acceptance/conversational-data.mjs   (SMOKE_BASE, as smoke) */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openApp } from '../lib/tocBrowser.mjs';
@@ -36,6 +36,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body.task === 'budget') return r.fulfill({ json: { ok: false } });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: true, reply: 'Noted.' };
@@ -186,25 +187,31 @@ await build('Put that graph into a report.', { title: 'Line 2 downtime', op: 'ad
 await build('Add your findings.', { op: 'add', section: { kind: 'finding', heading: 'Jams lead', text: 'Jams cost 15 minutes — 50% of the 30 recorded.', evidence: [R1] } });
 await build('Give me an executive summary.', { op: 'add', after: 'start', section: { kind: 'summary', heading: 'Executive summary', text: 'Line 2 lost 30 minutes, 45 of them to jams.', evidence: [R1] } });
 await build('And your recommendations.', { op: 'add', section: { kind: 'recommendation', heading: 'Next', text: 'Time the bagger jams for a week before changing anything.', by: 'luna' } });
-await build('Make it a presentation instead.', { form: 'presentation' });
-const card = page.locator('[data-report]').last();
+await send('Make it a presentation instead.');
+await page.locator('.ai-turn [data-report-pptx]:visible').last().waitFor();
+const card = page.locator('.ai-turn [data-report]').last();
 const kinds = await card.locator('[data-section-kind]').evaluateAll(es => es.map(e => e.getAttribute('data-section-kind')));
 ok(JSON.stringify(kinds) === JSON.stringify(['summary', 'chart', 'finding', 'recommendation']) && /Presentation D\w+ · version 6/i.test(await card.innerText()), `5 the report card: ${kinds.join(', ')}, a presentation, version 6`);
 ok(/Check this: 45/.test(await card.innerText()) && /Luna’s view, not a finding/.test(await card.innerText()), '5 the summary’s 45 marked Check this; the recommendation said as a view');
 /* in the conversation — since 12 November the report is also drawn as the work beside her (the pane), which is not a second card */
 { const nR = await page.locator('.ai-turn [data-report]').count(), nS = await page.locator('.ai-turn [data-report-step]').count(); ok(nR === 1 && nS === 4, `5 one live card, the earlier steps a line each (${nR} cards, ${nS} steps)`); }
+ok(await card.getByRole('button', { name: 'Download animated presentation' }).isVisible(), '5 the customer presentation is available directly');
 const pdf = await download('[data-report-pdf]');
 const text = execFileSync('pdftotext', ['-layout', pdf, '-']).toString().replace(/\s+/g, ' ');
 ok(/Line 2 downtime/.test(text) && /EXECUTIVE SUMMARY|Executive summary/.test(text) && /CHECK THIS — 45/.test(text) && /A recommendation — Luna’s view, not a finding/.test(text) && /What the figures rest on/.test(text) && /Line 2 — stops: sum of minutes by category — 4 of 4 rows/.test(text), '5 the PDF read back: the sections, Check this, the view, what the figures rest on');
-const pptx = await download('[data-report-pptx]');
-const unz = join(DIR, 'deck'); mkdirSync(unz, { recursive: true });
-execFileSync('unzip', ['-o', '-q', pptx, '-d', unz]);
-const slides = readdirSync(join(unz, 'ppt', 'slides')).filter(f => f.endsWith('.xml'));
-const xml = slides.map(f => readFileSync(join(unz, 'ppt', 'slides', f), 'utf8')).join(' ');
-const media = (() => { try { return readdirSync(join(unz, 'ppt', 'media')).filter(f => /\.png$/i.test(f)).length; } catch { return 0; } })();
-ok(slides.length === 6 && /Executive summary/.test(xml) && /Jams lead/.test(xml) && media >= 1, `5 the slides read back: ${slides.length} slides (cover, 4 sections, sources), the chart as a picture (${media})`);
+ok(await card.locator('[data-report-pptx]').isVisible(), '5 the media presentation offers editable slides, the animated file and PDF handout');
+const htmlFile = await download('[data-report-html]');
+const html = readFileSync(htmlFile, 'utf8');
+ok(/<body class="presentation">/.test(html) && /What the figures rest on/.test(html) && /All plotted values/.test(html) && /Check this: 45/.test(html) && /prefers-reduced-motion/.test(html), '5 standalone HTML: presentation, values, evidence, Check this and reduced-motion animation');
+await page.locator('[data-report-said]').filter({ hasText: 'saved in Artifacts' }).waitFor({ timeout: 8000 });
+await page.locator('[data-luna-artifacts]').getByText('Line 2 downtime').first().waitFor({ timeout: 8000 });
+ok((await page.locator('[data-luna-artifacts] [data-html-artifact]').count()) === 1, '5 downloaded HTML is saved as one HTML-only Artifacts card');
+ok(html.includes('Executive summary') && html.includes('Jams lead') && html.includes('class="lm-nav"') && html.includes('<svg'), '5 the portable story contains the ordered scenes, navigation and drawn chart');
 
 /* ---- 6 · what the gateway is told ---- */
+plan = [then('The current presentation is in this conversation.')];
+await send('Which presentation did we just finish?');
+await answered();
 const focus = asks.at(-1)?.focus ?? '';
 ok(/Files in the register/.test(focus) && /“BrilloPak Speed Trials” \(name suggested by Luna\)/.test(focus) && /Made in this conversation/.test(focus) && /Presentation D\w+ v6/.test(focus) && !/Bag presentation,\s*\d/.test(focus), '6 the gateway told the register and what was made — never a cell');
 

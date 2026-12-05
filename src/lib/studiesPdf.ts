@@ -1,3 +1,5 @@
+import { immediateLossSays } from './lossEngine/reportSays';
+import { runLossEngine } from './lossEngine';
 import { preloadTalkPictures, talkStudyBlocks } from './report/talkPaper';
 /* A STUDY ON PAPER — one study, or every one a list shows (docs/AUDIT.md,
  * bar 3). Rowland, 13 October: "I find that I'm always asking for reports, or
@@ -23,7 +25,7 @@ import { shareWords, type RunsFigures, type FaultsFigures, type RateFigures } fr
 import { fewerThan } from './ie/dist';
 import type { AgreedReadings } from './study';
 import { chooseDensity, pour, type Block, type Density, type Frame } from './report/flow';
-import { SIZE, font, gap, label, rows, text, wrap } from './report/blocks';
+import { SIZE, box, font, gap, label, rows, text, wrap } from './report/blocks';
 import { streamBlocks } from './report/streamTable';
 import { changeoverBlocks } from './report/changeoverTable';
 import { agreedFor as agreedForChangeover, mustComeIn, changeoverSays, extrapolationSays, figuresOf, ladderOf, moneyOf } from '../tools/changeover/changeover';
@@ -108,6 +110,39 @@ export interface StudiesPaper {
   records?: { actions: ({ id: string; deletedAt?: number } & ActionLike)[]; fixes: ({ id: string; deletedAt?: number } & FixLike)[] };
   /** A document's world and photos (tools/doc): the project's records it reads and its pictures made small — read before the paper is poured. */
   doc?: DocPaperExtras;
+}
+
+/** The study page's own picture, rasterised before the paper is poured. Absent means this print did not prepare one, and the older drawing stands. */
+const paperPics = new WeakMap<ToolStudy, { dataUrl: string; width: number; height: number }[]>();
+
+/** Place the same SVG the study page and the slide use. A part the browser cannot draw is left out; the limits stay in the words. */
+export async function preloadStudyPictures(studies: readonly ToolStudy[]): Promise<void> {
+  const { svgToPng } = await import('./data/chartSvg');
+  const { studySvg, svgDocuments } = await import('./data/studyPicture');
+  for (const s of studies) {
+    if (paperPics.has(s)) continue;
+    const picture = s.tool === 'chart' ? 'control' : s.tool === 'capability' ? 'capability' : undefined;
+    if (!picture) continue;
+    const pic = studySvg(s, picture);
+    if ('why' in pic) { paperPics.set(s, []); continue; }
+    const out: { dataUrl: string; width: number; height: number }[] = [];
+    for (const doc of svgDocuments(pic.svg)) {
+      try {
+        const png = await svgToPng(doc);
+        out.push({ dataUrl: png.dataUrl, width: png.width, height: png.height });
+      } catch { /* this browser could not draw the part; the words still name the limits */ }
+    }
+    paperPics.set(s, out);
+  }
+}
+
+function pictureBlocks(s: ToolStudy): Block[] {
+  const ready = paperPics.get(s) ?? [];
+  if (!ready.length) return [text({ text: 'The study’s own picture is not on this paper.', size: 8.5, colour: MUTED, after: 4 })];
+  return ready.map(p => box(f => f.w * (p.height / p.width) + 6, (f, y) => {
+    const h = f.w * (p.height / p.width);
+    try { f.doc.addImage(p.dataUrl, 'PNG', f.x, y, f.w, h); } catch { /* the limits in the words still print */ }
+  }));
 }
 
 /** A row of figures across the page — the strip as the paper draws it. */
@@ -259,8 +294,14 @@ function capabilityFigures(s: ToolStudy): Block[] {
       return [String(h.head), String(h.n), `${h.mean.toFixed(f.dp)}${u}`, h.n >= 2 ? h.sd.toFixed(f.dp + 1) : '—', `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(f.dp)}${u}`];
     }), [0.12, 0.16, 0.22, 0.22, 0.28], i => w.far?.head === w.heads[i].head && (w.anova?.p ?? 1) < 0.05));
   }
-  const hist = histBlock(f, a);
-  if (hist) { out.push(label('How the readings spread')); out.push(hist); const sp = spreadSays(f, a.unit); if (sp) out.push(text({ text: sp, size: 8, colour: MUTED, after: 4 })); }
+  out.push(label('How the readings spread'));
+  if (paperPics.has(s)) {
+    out.push(...pictureBlocks(s));
+  } else {
+    const hist = histBlock(f, a);
+    if (hist) out.push(hist);
+  }
+  { const sp = spreadSays(f, a.unit); if (sp) out.push(text({ text: sp, size: 8, colour: MUTED, after: 4 })); }
   /* every reading, in the order taken — outside in red, struck said */
   const outsideIds = new Set(f.outside.map(o => o.id));
   out.push(label('The readings, in the order taken'));
@@ -371,17 +412,26 @@ function chartBlocks(s: ToolStudy): Block[] {
   }
   if (!f.pre && f.centre !== undefined && f.ucl !== undefined && f.lcl !== undefined) {
     out.push(label(f.provisional ? 'The chart — limits provisional' : `The chart — limits set from ${a.kind === 'xbar' ? 'subgroups' : 'readings'} ${f.from?.from}–${f.from?.to}`));
-    const lines = [
-      ...(a.lower !== undefined && !f.shortRun ? [{ v: a.lower, label: 'spec', dash: true }] : []), ...(a.upper !== undefined && !f.shortRun ? [{ v: a.upper, label: 'spec', dash: true }] : []),
-      { v: f.ucl, label: 'UCL', red: true }, { v: f.lcl, label: 'LCL', red: true }, { v: f.centre, label: 'centre' },
-    ];
-    out.push(pointsBlock(f, lines, v => v.toFixed(dp)));
-    if (f.spreadUcl !== undefined && f.points.some(p => p.spread !== undefined)) {
-      out.push(label(a.kind === 'xmr' ? 'The moving range' : a.subgroup && a.subgroup > 10 ? 'The standard deviation in each subgroup' : 'The range in each subgroup'));
-      out.push(barsBlock(f.points.map(p => ({ v: p.spread ?? 0, ...(f.spreadUcl !== undefined && (p.spread ?? 0) > f.spreadUcl ? { out: true } : {}) })), [{ v: f.spreadUcl, label: 'UCL', red: true }], v => v.toFixed(dp)));
+    if (paperPics.has(s)) {
+      out.push(...pictureBlocks(s));
+      out.push(text({ text: `UCL ${f.ucl.toFixed(dp)} · LCL ${f.lcl.toFixed(dp)} · centre ${f.centre.toFixed(dp)}`, size: 8, colour: MUTED, after: 4 }));
+      if (f.spreadUcl !== undefined && f.points.some(p => p.spread !== undefined)) out.push(label(a.kind === 'xmr' ? 'The moving range' : a.subgroup && a.subgroup > 10 ? 'The standard deviation in each subgroup' : 'The range in each subgroup'));
+    } else {
+      const lines = [
+        ...(a.lower !== undefined && !f.shortRun ? [{ v: a.lower, label: 'spec', dash: true }] : []), ...(a.upper !== undefined && !f.shortRun ? [{ v: a.upper, label: 'spec', dash: true }] : []),
+        { v: f.ucl, label: 'UCL', red: true }, { v: f.lcl, label: 'LCL', red: true }, { v: f.centre, label: 'centre' },
+      ];
+      out.push(pointsBlock(f, lines, v => v.toFixed(dp)));
+      if (f.spreadUcl !== undefined && f.points.some(p => p.spread !== undefined)) {
+        out.push(label(a.kind === 'xmr' ? 'The moving range' : a.subgroup && a.subgroup > 10 ? 'The standard deviation in each subgroup' : 'The range in each subgroup'));
+        out.push(barsBlock(f.points.map(p => ({ v: p.spread ?? 0, ...(f.spreadUcl !== undefined && (p.spread ?? 0) > f.spreadUcl ? { out: true } : {}) })), [{ v: f.spreadUcl, label: 'UCL', red: true }], v => v.toFixed(dp)));
+      }
     }
   }
-  if (f.pre) out.push(pointsBlock(f, [{ v: f.pre.nominal + f.pre.t, label: 'red above', red: true }, { v: f.pre.nominal + f.pre.t / 2, label: 'green to', dash: true }, { v: f.pre.nominal - f.pre.t / 2, label: 'green from', dash: true }, { v: f.pre.nominal - f.pre.t, label: 'red below', red: true }], v => v.toFixed(dp)));
+  if (f.pre) {
+    if (paperPics.has(s)) out.push(...pictureBlocks(s));
+    else out.push(pointsBlock(f, [{ v: f.pre.nominal + f.pre.t, label: 'red above', red: true }, { v: f.pre.nominal + f.pre.t / 2, label: 'green to', dash: true }, { v: f.pre.nominal - f.pre.t / 2, label: 'green from', dash: true }, { v: f.pre.nominal - f.pre.t, label: 'red below', red: true }], v => v.toFixed(dp)));
+  }
   if (f.cusum) {
     out.push(label('The CUSUM — since when'));
     out.push(text({ text: f.cusum.signal !== undefined ? `${said.since ?? ''}. K ${f.cusum.k.toFixed(dp)}${u}, H ${f.cusum.h.toFixed(dp)}${u}.` : `No drift found against the target: K ${f.cusum.k.toFixed(dp)}${u}, H ${f.cusum.h.toFixed(dp)}${u}.`, size: 8.5, colour: INK2, after: 4 }));
@@ -795,6 +845,12 @@ export function studyBlocks(p: StudiesPaper, item: StudyPaperItem, i: number, d:
 }
 function studyBlocksCore(p: StudiesPaper, { s, where }: StudyPaperItem, i: number, d: Density = 'comfortable'): Block[] {
   const out: Block[] = [];
+  const loss = s.facts.recoveryLoss;
+  if (loss) {
+    const summary = immediateLossSays(runLossEngine(loss.input));
+    return [label('Loss Engine'), text({ text: [where, loss.fileName].filter(Boolean).join(' · ') }),
+      ...summary.lines.map(line => text({ text: line, size: SIZE.small }))];
+  }
   const e = studyEvidence(s, [], p.standards, p.ctx);
   out.push(text({ text: e.title, size: SIZE.h2, style: 'bold', before: i ? gap(d, 'l') : 0, after: 2 }));
   out.push(text({ text: where, size: 8, colour: MUTED, after: 1 }));
@@ -859,6 +915,7 @@ function blocksOf(p: StudiesPaper, d: Density): Block[] {
 /** Draw the studies into `doc` (A4 portrait), every page footed. */
 export async function drawStudies(doc: jsPDF, p: StudiesPaper): Promise<void> {
   /* the pictures the studies carry, made small before the paper is poured (lib/report/attachPaper) */
+  await preloadStudyPictures(p.items.map(i => i.s));
   await preloadAttachPictures(p.items.map(i => i.s));
   await preloadToolProblems();
   await preloadTalkPictures(p.items.map(i=>i.s));

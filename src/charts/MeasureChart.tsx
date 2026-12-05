@@ -131,6 +131,7 @@ export function MeasureChart({ series, who }: {
       </div>
 
       <svg
+        className="luna-figure"
         viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block', touchAction: 'none' }}
         role="img"
         aria-label={`${who?.name ?? ''} ${measure.name}${unit ? ` in ${unit}` : ''}, ${points.length} reading${points.length === 1 ? '' : 's'}${target == null ? ', no target set' : `, against a target of ${num(target)}`}`}

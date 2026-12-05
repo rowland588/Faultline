@@ -51,17 +51,19 @@ const send = async words => { await page.locator('.ai-box').fill(words); await p
 const lineName = await page.evaluate(async id => (await (await import('/src/db.ts')).getWorkspace(id))?.name, sd.wsId);
 await t.go(`#/lines/${encodeURIComponent(sd.wsId)}`, 2500);
 ok((await page.locator('.nv-top .ai-door').count()) === 1 && /Ask Luna/.test(await t.words('.nv-top .ai-door')), '1 Ask Luna is in the top bar');
-await page.locator('.nv-top .ai-door').click(); await page.waitForTimeout(2000);
+await page.locator('.nv-top .ai-door').click();
+await page.waitForFunction(name => document.querySelector('[data-luna-panel] [data-ai-title]')?.textContent?.trim() === name, lineName);
 /* since W2 (docs/LUNA-WORKSPACE.md) the door opens Luna BESIDE the page, the line page staying the work; Full screen is AI Mode's page */
 ok(page.url().includes(`#/lines/${encodeURIComponent(sd.wsId)}`) && (await page.locator('[data-luna-panel] [data-ai]').count()) === 1, `1 the door opens Luna beside the line's page (${page.url().split('#')[1]})`);
 ok((await t.words('[data-luna-panel] [data-ai-title]')) === lineName, '1 beside the line, a new conversation starts on it');
 await page.locator('[data-luna-full]').click(); await page.waitForTimeout(2000);
 ok(page.url().includes(`#/ai?line=${encodeURIComponent(sd.wsId)}`) && (await page.locator('[data-luna-panel]').count()) === 0, `1 Full screen opens AI Mode on the line (${page.url().split('#')[1]})`);
-/* since F2 (11 November) the page opens on the conversation alone: the context one tap away (Show context), its Parked and Sources folds */
-ok((await page.locator('.ai[data-ai-slot="page"] .ai-ctx').isVisible()) === false && (await page.locator('.ai[data-ai-slot="page"] .ai-list').isVisible()) === false, '1 calm: the conversation alone at first — the context and the conversations one tap away');
+/* since F2 (11 November) the page opens on the conversation alone: the context one tap away (Side panel), its Parked and Sources folds */
+ok((await page.locator('.ai[data-ai-slot="page"] .ai-ctx').isVisible()) === false, '1 calm: the context one tap away');
+ok((await page.locator('.ai.is-list[data-ai-slot="page"] .ai-list').isVisible()), '1 chats rail is open on a desk — past conversations one click');
 await openLunaContext(page); await openLunaFolds(page);
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await t.words('[data-ai-title]')) === lineName, `1 a new conversation starts on ${lineName}`);
-ok((await page.locator('.ai-empty .ai-sug').count()) === 2, '1 the empty conversation offers two concise starting examples');
+ok((await page.locator('.ai-empty .ai-sug').count()) === 0 && (await page.locator('.ai-empty .luna-globe').count()) === 1 && (await page.locator('.ai-empty-g').count()) === 0, '1 empty: the globe only — no name, no suggestion chips');
 
 /* ---- 2 · a question answered through a read ---- */
 plan = [
@@ -169,6 +171,8 @@ if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-1440.png` });
 /* ---- 5 · the switch ---- */
 await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
 /* the Account sheet's Luna row, calm since 20 November: its name and On or Off at its right */
+const preferences = page.locator('[data-fold="acct-yours"] .fold-toggle');
+if (await preferences.getAttribute('aria-expanded') === 'false') await preferences.click();
 const lunaRow = page.locator('.sheet .sheet-row', { has: page.locator('.sheet-row-value', { hasText: /^On$/ }) }).filter({ hasText: /^Luna/ });
 ok((await lunaRow.count()) === 1, '5 the Account sheet says Luna — On');
 await lunaRow.click(); await page.waitForTimeout(600);
@@ -185,16 +189,13 @@ await page.goto(convUrl); await page.waitForTimeout(2500);
 const past = await page.evaluate(() => [...document.querySelectorAll('.ai *, .nv-top *')].filter(e => e instanceof HTMLElement && e.offsetParent !== null && e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 4).map(e => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`));
 ok((await t.wide()) <= 0 && past.length === 0, `6 nothing off the side at 390 (${await t.wide()} px${past.length ? ` — ${past.join(', ')}` : ''})`);
 ok(await page.locator('.ai-strip').isVisible() && /parked/.test(await t.words('.ai-strip')), `6 the strip says what it is on and what is parked: "${await t.words('.ai-strip')}"`);
-const small = await page.evaluate(() => [...document.querySelectorAll('.ai-main button, .nv-top .ai-door')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent?.trim().slice(0, 30) || b.getAttribute('aria-label')));
+const small = await page.evaluate(() => [...document.querySelectorAll('.nv-top button, .nv-top a.nv-env-lines, .ai-compose .ai-tb, .ai-compose .ai-send, .ai-compose .ai-plus')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).map(b => b.textContent?.trim().slice(0, 30) || b.getAttribute('aria-label')));
 ok(small.length === 0, `6 every press 44 px or more${small.length ? ` — ${small.join(' · ')}` : ''}`);
-/* Luna keeps navigation; the composer sits immediately above the phone bar. */
+/* Luna product home: no factory phone bar — the composer sits on the screen's foot. */
 const box = await page.locator('.ai-compose').boundingBox();
-const phoneBar = await page.locator('.nv-bar').boundingBox();
-ok(!!box && !!phoneBar && box.y + box.height <= phoneBar.y + 1 && box.y + box.height >= phoneBar.y - 6 && phoneBar.y + phoneBar.height <= 845, `6 the composer sits above reachable phone navigation (${box ? Math.round(box.y + box.height) : '—'}; bar ${phoneBar ? Math.round(phoneBar.y) : '—'})`);
-/* the phone's bar across the whole width, its five presses an equal share each, as on every other page (20 November — Rowland,
-   on Luna's page: the bar's controls sat bunched at the left, the right of the screen empty) */
-const barParts = await page.evaluate(() => { const bar = document.querySelector('.nv-bar'); const w = innerWidth; const kids = [...(bar?.children ?? [])].filter(k => getComputedStyle(k).display !== 'none').map(k => k.getBoundingClientRect()); return { n: kids.length, right: kids.length ? Math.round(kids[kids.length - 1].right) : 0, w, even: kids.length > 1 && Math.max(...kids.map(k => k.width)) - Math.min(...kids.map(k => k.width)) <= 2 }; });
-ok(barParts.n === 5 && barParts.right >= barParts.w - 8 && barParts.even, `6 the bar's five presses share the whole width (the last ends at ${barParts.right} of ${barParts.w})`);
+const vh = await page.evaluate(() => innerHeight);
+ok(!!box && box.y + box.height <= vh && box.y + box.height >= vh - 120, `6 the composer sits on the foot of the screen (${box ? Math.round(box.y + box.height) : '—'} of ${vh})`);
+ok((await page.locator('.nv.is-env .nv-bar:visible').count()) === 0, '6 Luna’s product shell — no factory phone bar around her');
 await page.locator('.ai-plus').click(); await page.waitForTimeout(300);
 const menu = await page.locator('[data-attach-menu] [role=menuitem]').allInnerTexts();
 /* four rows, the last ONE Connect (21 November — Rowland: "one click, one button. Connect. And then what am I connecting to?"): it was Connect to Microsoft (20 November); the sheet behind it asks — a link, or Microsoft 365 (colleague/ConnectSheet, file-link.mjs, microsoft-files.mjs) */

@@ -18,7 +18,7 @@ const KIND: Record<Place['kind'], string> = { line: 'Line', job: 'Project', prod
 export const OPEN_SEARCH = 'faultline:open-search';
 export const openSearch = () => window.dispatchEvent(new Event(OPEN_SEARCH));
 
-export function JumpTo() {
+export function JumpTo({ showButton = true }: { showButton?: boolean }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
@@ -63,9 +63,9 @@ export function JumpTo() {
 
   return (
     <>
-      <button type="button" className="nv-jump" onClick={() => setOpen(true)} aria-label="Search lines, machines, problems, projects and tools (Ctrl K)">
+      {showButton && <button type="button" className="nv-jump" onClick={() => setOpen(true)} aria-label="Search lines, machines, problems, projects and tools (Ctrl K)">
         <Icon name="search" size="1.05em" /><span className="nv-jump-l">Search lines, machines, problems, projects and tools</span><kbd className="nv-jump-k">⌘K</kbd>
-      </button>
+      </button>}
       {open && (
         <div className="jt-scrim" onClick={() => setOpen(false)}>
           <div className="jt" role="dialog" aria-modal="true" aria-label="Jump to" onClick={e => e.stopPropagation()}>

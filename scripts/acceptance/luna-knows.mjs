@@ -1,7 +1,7 @@
 /* ACCEPTANCE — ASKED WITH NOTHING ATTACHED (21 November 2026, docs/LUNA-AGENT.md G3 — Rowland: "Luna linked to data … no more analysis,
  * Luna knows everything. Ask her a question").
  *
- * The foundation of "she already knows": a file Luna is linked to is hers to answer from in ANY conversation of its customer — the
+ * The foundation of "she already knows": a file Luna is linked to is hers to answer from in any conversation of its project — the
  * person does not attach it again, name its sheet or say where it is. This story proves the machinery, the gateway played by the
  * script (whether she uses it unprompted is the real-model measure, LUNA-AGENT §3). The workbook is the generator's, with its own
  * totals; the cloud's `link` function is played.
@@ -41,6 +41,8 @@ await t.seed();
 await page.evaluate(async () => {
   const db = await import('/src/db.ts');
   const { liveProductionLines } = await import('/src/lib/lines.ts');
+  const { newLunaFolder } = await import('/src/colleague/lunaFolder.ts');
+  await db.putStudy(newLunaFolder({ id: 'packing-review', at: Date.now(), name: 'Packing review', client: 'Branston' }));
   for (const w of await liveProductionLines(await db.listWorkspaces())) await db.patchWorkspaceRecord(w.id, { clientName: 'Branston', siteName: 'Lincoln' });
 });
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type', 'access-control-allow-methods': 'POST, OPTIONS',
@@ -66,7 +68,7 @@ const finished = async (n, ms = 30000) => {
   await page.waitForTimeout(600);
 };
 const newConversation = async () => {
-  await page.getByRole('button', { name: 'New conversation' }).filter({ visible: true }).first().click().catch(async () => {
+  await page.getByRole('button', { name: /New (chat|conversation)/ }).filter({ visible: true }).first().click().catch(async () => {
     await page.locator('.ai-head-acts').getByRole('button', { name: /^More/ }).click(); await page.getByRole('menuitem', { name: /New conversation/ }).first().click();
   });
   await page.waitForTimeout(1200);
@@ -75,7 +77,7 @@ const conversations = () => page.evaluate(async () => (await (await import('/src
 const n2 = x => Math.round(x * 100) / 100;
 
 /* ---- 1 · read by its link, in one conversation ---- */
-await t.go('#/ai', 3000);
+await t.go('#/ai?folder=packing-review', 3000);
 await page.locator('.ai-plus').click(); await page.locator('[data-connect-open]').click(); await page.locator('[data-connect-to="link"]').click(); await page.locator('[data-link-sheet]').waitFor({ timeout: 10000 });
 await page.locator('[data-link-url]').fill(LINK);
 const b1 = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
@@ -159,6 +161,7 @@ ok(made.unsure.includes('12,345'), `3b …and, said again, is marked for the per
 const ask = (input, conv) => page.evaluate(async ({ input }) => { const reg = await import('/src/capabilities/registry.ts'); const d = await import('/src/db.ts'); const c = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0]; const r = await reg.runCall({ now: Date.now(), level: 'owner', conversationId: c?.id }, { id: 'x', name: 'query_data', input }, { confirmed: false }); return r.ok ? `OK: ${r.says}` : r.why; }, { input, conv });
 const Q = { source: src?.id, sheet: 'Shift report', title: 'Variance £ by line', groupBy: ['Line'], measures: [{ op: 'sum', column: 'Variance £' }] };
 await page.evaluate(async () => { await (await import('/src/lib/customers.ts')).addCustomer('Cobb Foods', 'York'); });   /* …and it is the one in hand */
+await t.go('#/ai', 800);
 await newConversation();
 plan = [() => ({ ok: true, reply: 'Nothing of that is in hand here.' })];
 const b4 = bodies.length;
@@ -172,6 +175,10 @@ await page.evaluate(async () => { await (await import('/src/lib/customers.ts')).
 const archived = await ask(Q);
 ok(!archived.startsWith('OK:') && /Branston, which is archived/.test(archived), `4 archived, it is refused as archived: “${archived.slice(0, 170)}”`);
 await page.evaluate(async () => { await (await import('/src/lib/customers.ts')).continueCustomer('Branston'); (await import('/src/lib/activeClient.ts')).setActiveClient('Branston'); });
+await t.go('#/ai?folder=packing-review', 800);
+await newConversation();
+await send('Which project am I in?');
+await finished(1);
 const back = await ask(Q);
 ok(back.startsWith('OK:') && /Line 3: -?26,69[12]/.test(back), '4 continued and in hand again, it answers again');
 
@@ -182,7 +189,7 @@ await page.evaluate(async () => {
   for (const x of (await d.listAllStudies()).filter(y => y.tool === 'source')) { const keys = (x.facts.docPhotos ?? []).filter(e => e.field === 'workbook-file').map(e => e.blobKey); if (keys.length) await deleteBlobs(keys); }
 });
 await page.reload(); await page.waitForTimeout(3000);
-await t.go('#/ai', 2500);
+await t.go('#/ai?folder=packing-review', 2500);
 await newConversation();
 plan = [() => ({ ok: true, reply: 'Noted.' })];
 const b5 = bodies.length;
@@ -198,4 +205,4 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
 ok((await t.wide()) <= 1, '6 the phone: nothing off the side');
 
-await t.finish('Asked with nothing attached, accepted: in a new conversation Luna is told the files she is linked to for the customer in hand and what each SAYS — its headline, every figure the generator’s — so a question it answers needs no step; the app answers anything finer from the file by its id alone, every figure checked; never from another customer’s or an archived customer’s; and on a device that never read the file she still knows what it says.');
+await t.finish('Asked with nothing attached, accepted: in a new conversation Luna is told the files shared in that project and what each SAYS — its headline, every figure the generator’s — so a question it answers needs no step; the app answers anything finer from the file by its id alone, every figure checked; never from another customer’s or an archived customer’s; and on a device that never read the file she still knows what it says.');

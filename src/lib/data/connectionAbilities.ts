@@ -3,7 +3,7 @@
 import type { SourceKind } from './sources';
 
 /** How the UI and describe_connection name a connection — manual is a document whose pages were read in code on a machine. */
-export type ConnectionKind = SourceKind | 'manual';
+export type ConnectionKind = SourceKind | 'manual' | 'loss_shift';
 
 export interface ConnectionAbility { label: string; /** capability name, when Luna uses one */ cap?: string }
 
@@ -50,6 +50,7 @@ const MANUAL: ConnectionProfile = {
     { label: 'List procedures with steps and pages', cap: 'list_procedures' },
     { label: 'Draft a PM list from OEM intervals', cap: 'draft_pm_list' },
     { label: 'Make an SOP or task instruction', cap: 'make_procedure' },
+    { label: 'Draft an SOP from a chat upload', cap: 'make_procedure_from_source' },
     { label: 'Make a planned maintenance log', cap: 'make_pm_list' },
   ],
   cannot: [
@@ -62,17 +63,36 @@ const MANUAL: ConnectionProfile = {
 const DOCUMENT: ConnectionProfile = {
   kind: 'document',
   can: [
+    { label: 'Get a first look when it attaches', cap: undefined },
+    { label: 'Read what it is and the facts the app can hold', cap: 'document_look' },
     { label: 'See what is in the register about it', cap: 'list_sources' },
     { label: 'Name it and say what it is about', cap: 'name_source' },
+    { label: 'Search what it says, with pages', cap: 'find_in_document' },
+    { label: 'Draft an SOP, work instruction or training pack from it', cap: 'make_procedure_from_source' },
   ],
   cannot: [
-    'Search inside it unless it was kept as a machine manual (PDF read in the app)',
+    'Invent site facts the file does not say',
     'Change the file itself',
-    'Change a record without your yes on a card',
+    'Change a factory record without your yes on a card',
   ],
 };
 
-const BY_KIND: Record<ConnectionKind, ConnectionProfile> = { workbook: WORKBOOK, table: TABLE, document: DOCUMENT, manual: MANUAL };
+const LOSS_SHIFT: ConnectionProfile = {
+  kind: 'loss_shift',
+  can: [
+    { label: 'See how columns map', cap: 'map_dataset' },
+    { label: 'Confirm mapping on a card', cap: 'confirm_mapping' },
+    { label: 'Run the Loss Engine', cap: 'run_loss_engine' },
+    { label: 'Narrate the immediate loss report', cap: 'narrate_loss_report' },
+  ],
+  cannot: [
+    'Invent minutes, packs or pounds — every figure is run_loss_engine',
+    'Sum labour and contribution together',
+    'Change the CSV on disk',
+  ],
+};
+
+const BY_KIND: Record<ConnectionKind, ConnectionProfile> = { workbook: WORKBOOK, table: TABLE, document: DOCUMENT, manual: MANUAL, loss_shift: LOSS_SHIFT };
 
 export function connectionKindOf(o: { kind: SourceKind; manual?: boolean }): ConnectionKind {
   if (o.kind === 'workbook' || o.kind === 'table') return o.kind;

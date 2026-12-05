@@ -2,10 +2,11 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import type { CapRef } from '../capabilities/types';
+import type { WorkRef } from './visualWork';
 import { artifactPreview, canPresentOnScreen } from './conversationArtifact';
 
 export interface ConversationArtifactProps {
-  work: CapRef | null;
+  work: WorkRef | null;
   preview: string;
   open: boolean;
   onOpen: () => void;
@@ -19,7 +20,7 @@ export function ConversationArtifactStrip(p: ConversationArtifactProps) {
   if (!p.work && !p.preview.trim()) return null;
   const title = p.work?.label ?? 'What Luna is working on';
   const line = artifactPreview(p.preview, p.work ? `Open ${p.work.label}` : '');
-  const presentId = p.work && canPresentOnScreen(p.work) ? p.work.id.split('@')[0] : undefined;
+  const presentId = p.work && (p.work.kind === 'convreport' || p.work.kind === 'report') && canPresentOnScreen(p.work) ? p.work.id.split('@')[0] : undefined;
   return (
     <aside
       className={'lc-artifact' + (p.open ? ' is-open' : '')}

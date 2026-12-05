@@ -20,7 +20,7 @@
  *
  *   node scripts/acceptance/ai-build.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
-import { openLunaContext, openLunaFolds, openLunaConversations } from '../lib/lunaContext.mjs';
+import { openLunaContext, openLunaFolds } from '../lib/lunaContext.mjs';
 import { paper as pressPaper } from '../lib/pageHeader.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
@@ -32,6 +32,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body?.task === 'budget') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false }) });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: false, why: 'nothing planned' };
@@ -205,12 +206,7 @@ await page.evaluate(() => localStorage.removeItem('faultline.access.force'));
 
 /* ---- the phone: the panel's sheet ---- */
 await page.setViewportSize({ width: 390, height: 844 });
-await t.go(`#/ai?line=${encodeURIComponent(sd.wsId)}`, 1500);
-await page.locator('.ai-conv').first().click().catch(() => undefined);
-await openLunaConversations(page);   /* on a phone Conversations is in Luna's menu in the top bar (20 November, one header) */
-await page.waitForTimeout(500);
-const firstConv = page.locator('.sheet .ai-conv').last();
-if (await firstConv.count()) { await firstConv.click(); await page.waitForTimeout(1500); }
+/* Continue on the same draft after resizing, as on a rotated or narrowed device. */
 await page.locator('.ai-strip').click(); await page.waitForTimeout(700);
 const built = page.locator('.sheet [data-ctx-built]');
 ok((await built.count()) === 1 && (await t.wide()) <= 0, `phone: Being built in the context sheet, nothing off the side (${await t.wide()} px)`);

@@ -1,3 +1,4 @@
+import { LunaGlobe } from './LunaGlobe';
 /* CONVERSATION MODE — Luna Hall, voice-first, nearly blank (23 November; docs/LUNA-ROOM.md §5 C1; docs/VOICE.md §4).
  *
  * Rowland: whole screen nearly blank, futuristic, minimal chrome — speak only on TV. The same engine as AI Mode and VoiceMode:
@@ -6,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 import { onPulse } from './voice';
-import { VOICE_SAID, type VoiceState } from './speech';
+import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
 import { VoiceSettings } from './VoiceMode';
 import type { AudioRoute, VoicePrefs } from './voicePrefs';
 import { ConversationArtifactStrip, type ConversationArtifactProps } from './ConversationArtifact';
@@ -24,8 +25,12 @@ export interface ConversationModeProps {
   setPrefs: (p: Partial<VoicePrefs>) => void;
   heardTick: number;
   cardWaiting: boolean;
+  /** A note is taking speech down. The screen says so. She does not answer each phrase. */
+  takingDown?: boolean;
   card?: ReactNode;
   thread?: ReactNode;
+  work?: ReactNode;
+  preview?: ReactNode;
   onTap: () => void;
   onInterrupt: () => void;
   onMute: () => void;
@@ -37,7 +42,7 @@ export interface ConversationModeProps {
 const BARS = 24;
 
 export function ConversationMode(p: ConversationModeProps) {
-  const orb = useRef<HTMLDivElement>(null);
+  const orb = useRef<HTMLSpanElement>(null);
   const bars = useRef<HTMLDivElement>(null);
   const level = useRef(0);
   const history = useRef<number[]>(Array(BARS).fill(0));
@@ -77,9 +82,7 @@ export function ConversationMode(p: ConversationModeProps) {
   const speaking = p.state === 'speaking' || p.state === 'preparing';
   const live = p.state === 'listening' || p.state === 'transcribing' || p.state === 'interrupted';
   const thinking = p.state === 'processing' || p.state === 'preparing' || p.state === 'initialising' || p.state === 'recovering';
-  const said = p.cardWaiting && !speaking
-    ? 'Waiting for your word — say “yes, do it” or “not now”'
-    : VOICE_SAID[p.state];
+  const said = voiceStatus(p.state, !!p.takingDown, p.cardWaiting && !speaking);
   const glassText = (p.reply.trim() || p.saying.trim());
   const showGlass = glassText.length > 0 || !!p.card;
   const words = live ? p.heard : (p.saying.trim() ? p.saying : p.reply);
@@ -101,17 +104,12 @@ export function ConversationMode(p: ConversationModeProps) {
         </div>
       </header>
 
+      {p.work}
       <div className="lc-bg" aria-hidden />
 
       <div className={`lc-stage${thinking ? ' is-thinking' : ''}`}>
         <button type="button" className="lc-orb-b" onClick={speaking ? p.onInterrupt : p.onTap} aria-label={speaking ? 'Interrupt Luna' : p.state === 'idle' ? 'Talk' : 'Luna is listening'} data-voice-orb>
-          <div className={`lc-orb vm-orb is-${p.state}`} ref={orb}>
-            <span className="lc-flutter f1" aria-hidden />
-            <span className="lc-flutter f2" aria-hidden />
-            <span className="lc-flutter f3" aria-hidden />
-            <span className="vm-ring r1" /><span className="vm-ring r2" /><span className="vm-ring r3" />
-            <span className="vm-core" />
-          </div>
+          <LunaGlobe className="lc-orb vm-orb" size="stage" state={p.state} globeRef={orb} />
         </button>
 
         <p className="lc-state" role="status" aria-live="polite" data-voice-said>{said}</p>
@@ -121,7 +119,7 @@ export function ConversationMode(p: ConversationModeProps) {
         </div>
 
         {live && (
-          <p className="lc-heard" data-voice-words>{words || 'Say what you need — pause and Luna answers.'}</p>
+          <p className="lc-heard" data-voice-words>{words || voiceHeardHint(!!p.takingDown)}</p>
         )}
 
         {showGlass && (
@@ -131,6 +129,7 @@ export function ConversationMode(p: ConversationModeProps) {
           </div>
         )}
 
+        {p.preview}
         {p.note && <p className="lc-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 

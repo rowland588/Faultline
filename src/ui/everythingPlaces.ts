@@ -26,10 +26,12 @@ export const PLACES: Place[] = [
   /* the customers themselves (21 November — Rowland: "Can't find archive client?") */
   { key: 'customers', label: 'Customers', to: '/factory?customer=manage', icon: 'people', says: 'Add, archive or continue a customer (client)', words: 'customers clients business company new unarchive restore bring back reinstate put away finished' },
   /* the business's own systems Luna reads (docs/DATA-CONNECTIONS.md) — a place of its own since 20 November (Rowland: "Where is the connector … for Luna") */
-  { key: 'connections', label: 'Data connections', to: '/factory/data', icon: 'cloud', says: 'The business’s own systems Luna reads', words: 'connect connection link file sharepoint onedrive microsoft excel workbook spreadsheet csv mes erp import data' },
+  { key: 'connections', label: 'Data connections', to: '/factory/data', icon: 'cloud', says: 'The business’s own systems Luna reads', words: 'connect connector connectors connection link file sharepoint onedrive microsoft excel workbook spreadsheet csv mes erp import data send email outlook mail' },
 ];
 
 export const FINDS: Place[] = [
+  { key: 'line-recovery', label: 'Line recovery', to: '/projects?new=1&program=line-recovery', icon: 'board', says: 'A program for an underperforming line or several lines', words: 'underperforming line improve performance recovery pack bottleneck losses problems capacity' },
+  { key: 'luna', label: 'Luna', to: '/ai', icon: 'spark', says: 'Ask Luna — make a report, send it, remind you tomorrow, schedules, artifacts', words: 'luna ask colleague remind reminder tomorrow make report send conversation voice schedules schedule every morning daily briefing artifacts dashboard html' },
   { key: 'people', label: 'People', to: '/business', icon: 'people', says: 'Who is in the business and what each may do — invite someone', words: 'invite team member user roles permission access staff colleague' },
   { key: 'templates', label: 'My templates', to: '/templates', icon: 'document', says: 'Your own sheets and frameworks, at any customer', words: 'template framework checklist reuse' },
   { key: 'standing-jobs', label: 'Standing briefings', to: '/factory?standing=1', icon: 'document', says: 'Briefings on a schedule — every Monday, what moved', words: 'standing job weekly briefing monday digest what moved schedule automated' },

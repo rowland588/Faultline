@@ -1,6 +1,506 @@
-# Faultline — current state, 22 November 2026
+# Luna — current state, 2 December 2026
 
-## HANDOFF — 23 November 2026 (19:35 Europe/London) — read this first if you are picking the work up
+## She keeps what a new business is · 5 December 2026
+
+When a customer is named, the visit starts on one card. She then asks one thing that was not said: where it is, what the business is, what it makes, or how the product is made. What he confirms is kept on that customer's story. A changed wording is struck and kept, never deleted. She is told it on the next turn. An old factory with lines and nothing kept is left quiet. A walk still takes each place from him. A process step is not a place and not a line. A method project still waits for a real line and a card. A number still comes from the app. Nothing of another customer is read. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note reaches the other device · 5 December 2026
+
+A note’s words, photographs, and walk stops reach the other signed-in device. Two devices adding lines keep both. Two devices adding stops keep both. A photograph’s file follows the note. Where the person is now is the later place. Two devices naming who is in the room keep both names, and a name one device took off stays off. A line that is only a place asks “Keep this as where I am?”. Yes sets that place. Not now leaves the words. The sentence alone does not set the place. The sound is not kept. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## She looks up a machine or a business when asked · 5 December 2026
+
+When he asks, on a walk, what a machine can do, she looks up the maker and the model he read. She says what the maker publishes, including its rated capacity, and names the page. That rating is the maker's figure. It is not a reading from this factory. The serial is the plate on that one machine. It is not put in the search unless he asks. The model or the serial is kept on the machine only if he asks, on a card.
+
+When he asks her to learn a business they are heading to, she looks up the name he gave. She says who they are, what they make, and the sites the pages name. Each point names its page. She does not invent a site, a product, or a figure. She does not write their process, add a machine, start a visit, or start a project. She offers two next steps: start a project, or go deeper on one part. A file, a private figure, and a customer he did not ask about stay out of the search.
+
+Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## She starts from the work · 5 December 2026
+
+She starts from the work. A premade study, chart, calculator, or method is an instrument. She uses one when it is the right instrument. When none is, she builds the sheet, the document, or the field, and waits for a yes. The app works out every metric. A step, a place, or a machine that was not named is not added.
+
+When this factory's records and the method library do not hold what the trade says, she looks it up in public terms. A page is what was published. It is not this factory's number, machine, or process step. She names the source. She never invents one. A customer name, a file, and a private figure stay out of the search. If the search is not on the request, she says she cannot look it up.
+
+Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## Record the room is a button and a sentence · 5 December 2026
+
+Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The same note carries on · 5 December 2026
+
+Writing, the room, and a factory walk stay in one note. Moving between them does not start another. Done for now stops the microphone and leaves the note in Notes. Opening that note again adds to it, including weeks later. Each day is named in the note, and the list shows the first day and the last. Where I am sets the place for later photos. A spoken line is not read as a place. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note opens as its own desk · 5 December 2026
+
+New note opens a desk, not the Ask Luna page. It asks what to keep. Three controls stay on the screen: Take down the room, Take a photo, and a line to write. End note stops the microphone and leaves the note in Notes. Take down the room keeps each phrase in the note. The screen says Taking this down. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note takes it down until Luna is addressed · 5 December 2026
+
+A note in the sidebar holds writing, pictures, and what the phone heard. She does not answer, spend, or start a job until the line addresses her, or asks for a document, a report, a reminder, or a send. The screen says Taking this down. The phone keeps the words. Faultline does not keep the sound. A document is made from what is already in the note. She may tidy wording. She does not add a figure, a time, or a name that was not written there. The list calls it a walk when there is a place or a picture, a meeting when someone is named, and both when both are true. An ordinary new chat still answers. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## Luna’s light is one instrument · 5 December 2026
+
+The morning room stays pale. The bar’s line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon. The globe is the same glass at every size: a deep core, a fine grid, and one bright ring. Listening keeps the sea. Thinking and getting ready take the under-way indigo, and the screen still says the word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The factory’s state colours are unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A present section says Updating while its figures are asked again · 5 December 2026
+
+While a report section is asked again, Present shows the word Updating beside the under-way colour. The word goes when the ask finishes, including when the ask stops early. The report’s content security policy is unchanged. The phone target remains under 3 seconds. A slow network does not fail the cue. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A spoken reply stops at eighty words · 5 December 2026
+
+What is said out loud, after the reply is cleaned, stops at eighty words. The screen may still show the 160-word close. The question on a confirmation card still ends with “Shall I do it?” or “Shall I send it?”. On a phone, the composer, the Factory line list, Actions, a capability study’s primary controls, and Present are at least 44px tall. No new colour and no new corner. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A Luna project is told the line’s open records · 5 December 2026
+
+When the Luna folder is visible, the conversation is told that customer’s open problems, today’s actions, and the newest study on up to four lines. The study is named. No figure is given. Further lines are counted, not listed. Another customer’s lines stay out. If the folder is not visible, that standing picture stays out. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The study paper uses the same picture as the slide · 5 December 2026
+
+A capability histogram and a control chart on the study paper are the study’s own picture, the same one the slide draws, placed as an image because the paper cannot hold the drawing itself. When that picture was prepared and is missing, the paper says so and does not draw a different graph. A paper that was never prepared still draws the older bars, so it is not blank. Ticks, rejects, faults, and rate stay as bars. The control-chart words stay on the paper. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A workbook names what it did not turn into numbers · 5 December 2026
+
+A workbook reply names a pivot’s row, column, filter, and value fields, and still answers from the source rows. A chart sentence says the series is the cells already read, or that the chart is in the file and was not redrawn. Comments are the cell and the text. They are never added up, and no author is named. A macro with a name is named and never run. A macro project with no names says the names were not read and it was not run. `.xls` and `.xlsb` stay refused. The cloud copy stays 50 MB. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## An unfinished draft stays with the project · 5 December 2026
+
+A new conversation about a project is told the unfinished document drafts already on it: which draft, which required fields are still empty, and the saved method. She carries on with that draft. She does not start a second one unless asked, and she does not call it complete while a required field is empty. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour already shows an unfinished charter. This change was not given a new scene.
+
+## Pictures on the slide · 5 December 2026
+
+A busy ranking is drawn as its largest eight categories, and the ones left out are named. A time series stays in order and is not cut. Hours and a share are separate charts. Measures in the same unit sit side by side. A result already grouped by line is one chart per line. A control chart or a capability plot on a study is that same picture on the slide. A live dashboard can be limited to a period or a line, and each control asks the saved questions again. The downloaded HTML is the picture of that view. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene. Showing the period and line controls needs a connected workbook with a date and a line, and this change does not invent one.
+
+## Grok serves the chat · 5 December 2026
+
+Live chat uses Grok 4.7. A greeting through the configured provider returned grok-4.7 ([handover](https://github.com/rowland588/Faultline/actions/runs/47508916315)). The parked-job worker was refreshed on the same code and the same secret. Claude stays in the repo. Set `LUNA_PROVIDER=claude` to switch back.
+
+A greeting and a simple read ask Grok to think less. An investigation still uses high reasoning and every capability. A simple read sends the core capabilities, because Grok has no tool search. The ledger prices the published Grok rates and prefers the cost xAI reports. Web search, citations, photographs and structured answers stay. Requests are not stored on xAI. Figures stay the code's. Paid image and video generation stay off.
+
+## A job adapts and finishes · 5 December 2026
+
+One request with several outcomes is one job. When a step’s result changes the rest of the work, she plans again with the same goal and keeps the steps already done. The carry-on line no longer tells her to repeat steps that already ran. The last go runs its last steps, then one close ask turns them into the answer while time remains. An analysis she was asked to do is started in that same turn; the card is the yes. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+## One request can start the work · 4 December 2026
+
+Luna can start a project and add the openable catalogue tools named in the same confirmation. An analysis request recommends the tools and, once the line and method are known, offers to start that project and do the study from the connected file. A team action tracker is the existing Actions list: late work is read back with undated work ahead of a far date, and each new action is still one confirmed card. A dashboard of the KPIs in the connected file, or of the KPIs named, is saved by the app. Asking for continuous tracking turns that tracking on. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+A merged cell fills only the rows inside its rectangle. A downtime workbook written with Excel’s default namespace is read. A shift that made zero good packs is a real shift. A ratio above 2 is not vouched for as a percentage unless the column is a percentage. A sync that cannot settle an edit leaves this device’s copy and says an edit was replaced. “This line” and “this project” use the page the person is on. The state word on a line card keeps its state colour.
+
+## Action handover and provider checkpoint · 4 December 2026
+
+Ask “Who owns the open actions on Cellox B?” or “What actions are open on this project?” in ordinary chat or by voice. A read of the scoped tracker supplies the count, first three tasks, owners and available due dates. The reply links the work and can ask for a line or project. It uses no model request. The example appears in the room tour’s recovery project. Requests that ask whether an action is worthwhile stay read-only. Action and problem due dates and reminders reject impossible calendar dates before a write.
+
+Grok completed the [funded synthetic workbook comparison](https://github.com/rowland588/Faultline/actions/runs/47364131489) with 6/6 questions, 31/31 marks and 3/3 record checks. The percentage query succeeded without per-line calculator calls. See [provider handover](LUNA-GROK-HANDOVER.md) for the action exam and the remaining cutover checks.
+
+The public search and sharing descriptions, install manifest, crawler guide and offline FAQ now describe Luna and distinguish on-device work from connected services. Customer-stamped chats resolve same-name lines inside their own customer even when the global view shows all customers.
+
+## Grok workbook comparison · 4 December 2026
+
+[First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. The funded repeat is recorded above.
+
+## Grok evaluation allowance · 4 December 2026
+
+The authenticated exam counts responses by the model that served them. Grok and Claude share the daily exam spend ceiling and monthly budget. Unidentified historical models count toward either provider's response limit.
+
+## Grok model access · 4 December 2026
+
+The authenticated exam can ask xAI whether the chat gateway’s configured model is available to its key. The catalogue lookup generates no answer and the inference exam retains its shared allowance.
+
+## Saved handovers and Grok testing · 4 December 2026
+
+Chat and voice can read back an active project's saved finding, unfinished documents, and open actions with owners. Line handovers link the latest tool record and open tracker items. The real-model exam offers a Grok-only run through its authenticated gateway with the same shared allowance. A short provider check must receive a Grok model ID before the synthetic exam starts.
+
+## Workbook explanations · 4 December 2026
+
+A purpose question on one attached workbook uses its recorded description or an interpretation grounded in populated columns and report formulas. Numeric queries count blank and unusable cells in the excluded rows for each measure. Re-reads preserve cached Excel text with XML attributes. The underlying customer workbook is held outside the repository.
+
+## Composer and test environment · 4 December 2026
+
+The Luna composer places the dictation microphone directly to the left of Talk on desktop and mobile.
+
+Rowland reports that production uses the Supabase Free plan. Memory pressure is a suspected constraint on larger tests. Check resource metrics and logs from the test window before identifying the bottleneck. The composer layout check uses isolated browser fixtures.
+
+## Field-test repairs · 4 December 2026
+
+Luna can propose a named action on a line with a saved result as evidence. The confirmation names the owner and line, and the action is stored in the same tracker as an action created by hand. Creating an action from a saved chart also follows its source line. A repeated report operation after a connection failure returns the stored report. Voice playback recognises the tested omission in “several different figures” while preserving stop commands and negative corrections.
+
+## Opening graphs and media from a fresh session · 3 December 2026
+
+Opening the graphics fixture from a fresh browser exposed a circular module import between the media capability and document authoring. The media capability now loads the lesson-film renderer when a film is requested. The graphics fixture verified multi-chart answers, saved dashboards and reopening a dashboard on a phone.
+
+## Percentages and measured quantities · 3 December 2026
+
+A synthetic stop log recorded 30 minutes of jams and 90 of film stops. Both chat and report checks accepted a claim of 30% jams. They now distinguish the raw duration from its calculated 25% share. A quoted 0.3% is already a percentage and cannot be silently multiplied into 30%.
+
+## Reports and spoken measurements · 3 December 2026
+
+The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it. When results share a timestamp, the latest saved result wins. A direct report request also takes its evidence from the previous measured answer when that answer has no format choices.
+
+In an approved fixture study the recorder accepted a measurement in grams as a seal temperature. The conversation now passes the operator’s actual words to the tool. Where the numeric reading has an explicit recognised unit and the target study requires a different one, Luna’s recorder requests clarification. Browser records confirm the grams request left the temperature study unchanged and the subsequent 181 °C request added one reading.
+
+## Shift handover recall · 3 December 2026
+
+A 33,000-character fictional handover buried a clutch reference in the middle of a message. Two corrections moved the machine from Line A through Line B to Line C without repeating its name. The request now includes the matching passage and both corrections in order, within the existing text allowance. The full chat, plan and equipment stay on the device. A separate test reproduced a proposed plan change during “What did Priya say about starting the sealer?” Recall of a named speaker now receives the same write protection as “What did we agree?”
+
+## Discussion and recorded measurements · 3 December 2026
+
+A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
+
+The [two-turn real-model exam](https://github.com/rowland588/Faultline/actions/runs/47203072163) passed 2/2 in four requests: read_record for the hypothetical, then add_readings once on instruction. It used the fixture study’s actual temperature limits and retained every prior reading.
+
+## Luna intelligence examination · 3 December 2026
+
+The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.
+
+A graph request alone leaves the loss measure open. The saved choices now include measured workbook results, and the model receives the choice labels and matching result references for a spoken follow-up.
+
+The simulated microphone could discard “the sealer is not running” as an echo of “the sealer is running.” Approximate playback matches now tolerate filler words while preserving a changed machine, quantity or negation.
+
+An informational question about an uploaded file now stays a question. Explicit requests to convert that file still create the requested format. The browser voice fixture also confirmed that a negated correction interrupted playback and was sent once. The live six-question [workbook exam](https://github.com/rowland588/Faultline/actions/runs/47196806250) scored 31/31 across 13 requests. Each answer used the workbook tool. The fixture retained one workbook and zero project, problem or tool-study creations.
+
+The presentation fixture reproduced an unwanted graph when “yes please” followed four format choices. Luna now asks which format, with no chart or model request until the user chooses. The format choices are spoken as well as printed. A second recall question (“Was it Line B?”) leaves the plan untouched, while an explicit instruction in a second sentence can still update it.
+
+The browser reproduced a stale presentation selection: a table chosen on an earlier reply lost its source after a weekly analysis. Format selections now carry the result references of the originating reply. The packing retest was cut short by the independent 80-answer gateway allowance on turn eight. No more paid runs during this window. [Incomplete run](https://github.com/rowland588/Faultline/actions/runs/47203708748)
+
+The second packing run correctly treated a supplier change as unproven; its grader misread “not proven yet”. It also exposed a tool description promising to price stops without crew and wage inputs. Synthetic count-only jams had advanced the timing step and produced zero lost minutes. Count-only and mixed records are now checked through task_state, the line readback and the report tile.
+
+**Open for the next examination block.** The [packing exam](https://github.com/rowland588/Faultline/actions/runs/47197947947) scored 11/15 turns and 48/52 turn marks. The fixture saved the corrected stop and the problem on the correct line. Its fresh conversation missed the earlier charter draft and no charter was saved. Investigate the scope and ownership of drafts across conversations, how the project method is selected, and why the assistant declared the charter complete. Re-run with synthetic records. Keep this result separate from the six-question workbook exam.
+
+**Project document recovery, in review.** The synthetic next-day test resumes an unfinished charter on the same operational project, using its original draft ID. The original chat reflects the changed deadline. The saved record retains Priya as sponsor, the target and the deadline. A different account, unrelated project and read-only edit are exercised separately. The initial packing result was 5/13 final record checks. Its saved project method was DMAIC even though the assistant later called it Performance 6M. The exam’s “no draft to read” message also fired for a draft with zero required fields missing. The six-question workbook score is independent. The packing readiness mark now checks the reply against the draft’s actual required fields. Its historical score remains as recorded. A project creation receipt returns its saved method and identifies the separate work-within confirmation.
+
+The packing run said “Performance (6M)” for a saved DMAIC project. Replaying line_state exposed the cause: its projects list named the planning model. The read capabilities now use the shared project method label, including “Line recovery · DMAIC” for a recovery project. A regression exercises both lookups.
+
+[PR 140](https://github.com/rowland588/Faultline/pull/140) reached Vercel READY and the public version endpoint served 5cf1100b. [PR 141](https://github.com/rowland588/Faultline/pull/141) merged after the project draft and scope checks passed; deployment follows that merge.
+
+A fixture using a signed workbook variance exposed two false figure confirmations: reversing the sign still passed, and documented minutes could support the same number in pounds. Chat and report checks now preserve explicit signs and recognise common explicit measure units. The report also rejects adding group averages into an invented total. A matching number inside a line name or product label is evidence only for the label where it appears. Unlabelled measures still need interpretation.
+
+An attributed meeting turn (“Maya speaking, what if we recorded 181 grams?”) allowed a proposed write into an already approved study. Local intent now uses the actual request while the model transcript retains Maya’s attribution. A direct request to add the measured value still records it. Explicit “do not log that reading” and “should we …?” keep the active records untouched.
+
+## Luna conversations · 3 December 2026
+
+In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+
+## Luna sidebar · 3 December 2026
+
+New chat, Projects and Artifacts appear first. Recent chats can be searched. Library and Schedules open on demand.
+
+## Luna home navigation · 3 December 2026
+
+Luna home has no parent arrow. An earlier Factory visit cannot make it a destination on the main screen. A desktop and phone browser fixture covers history across reloads.
+
+
+## Media is an ability · 3 December 2026
+
+`make_media` is a capability. A film or an animation is a new piece in Artifacts: a lesson she teaches, the calculated OEE example, or the chart in the conversation. The prepared demo clip is not this.
+
+“Make me an educational video on OEE” builds a playable film in Artifacts. The figures are an example shift from the loss engine: 390 minutes available, 71.8% OEE, 5,500 packs short. The caption says the same numbers. It is labelled a teaching example, not the line. “Make a film of this” uses the chart already in the conversation. The prepared demo clip is not this.
+
+Opening a chart, a report or a briefing now leads with the calculated finding and the bars that carry it. The full picture, the labels and the exact values stay one step underneath. The same figures. A film is still not made from the ask.
+
+The room story now opens with who she is: a partner, not a report. Then the data, the chart, the recovery project, the HTML she keeps, the training and the briefing. She still says when the figures stop. The old film still does not open the room.
+
+Luna, play the demo. She says hold on, and the prepared packing-line records land in the result table. Then the chart, then the training steps, then the shift briefing, each one taking the screen. The old educational film does not open the room. The figures are still the fictional stops.
+
+The demo chapters that used drawn stand-ins now render the app’s own result table, chart and report. The film, the document and the tracker were already live. The spoken script and the fictional packing-line stops are unchanged.
+
+Each chapter of the live demo now puts the view beside what Luna says: the film, the document, the dashboard, the stop log, the ranked chart, the records, the recovery project, the capacity comparison, one lesson slide, the handover and the follow-up rule. The chapter names and the spoken script are unchanged. The figures are still the fictional packing-line stops.
+
+The word in the globe was white on the bright face, so it vanished. It is dawn navy now, on the door, the voice stage, a TV, and the empty conversation. The line under that globe is the same word, not a second one.
+
+On the front door, the voice stage and a TV presentation, “Luna” sits inside the globe and shimmers. Chat marks stay unnamed. On a wide screen the stage globe is larger and spins faster, and it swells with her voice while she is speaking. The report on a TV keeps a globe of its own in the corner, driven by the same speaking events.
+
+The same globe breathes on the front door, in the conversation and on the voice stage. A light at the centre and a halo move only when the person has not asked for reduced motion. While she is listening or speaking, that breath gives way to the real voice level. Measure and Pareto charts keep their verified colours and gain a quiet paper ground. The video frame carries the same sea light. Her own voice is live: `/api/luna-speak` on production answers with the key present.
+
+## Her own voice · 2 December 2026
+
+Spoken replies use the library voice `luna` through `/api/luna-speak`. The key stays in `XAI_API_KEY` on the server. Production has the key. A chosen phone voice, a missing key, or a failed sentence still uses the phone’s text-to-speech.
+
+## Conversation voice · 2 December 2026
+
+Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
+
+## Briefing source and phone charts · 2 December 2026
+
+Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series. A manual dashboard refresh during an active read queues one forced check afterwards.
+
+## Cost variance visuals · 2 December 2026
+
+Multi-chart replies compare plotted ranges and preserve the signed source values. Direct presentation requests reuse saved results in a separate HTML artifact. The room demo supports the same briefing request using its stop log.
+
+Account → Preferences → Your name saves the name Luna uses for the signed-in person in greetings and conversation context.
+
+Returning meeting chats check previous attendance. Identified speakers are kept on their turns for later same-chat recall. Existing unlabelled turns remain unlabelled.
+
+On an identifiable topic, a completed conversation that consulted one catalogue method and saved a report makes the method available as an unverified suggestion on this device. Luna can also reuse a catalogue method after a signed-in person reports that it helped on a matching manufacturing topic. Personal method feedback stays on the current browser. Room feedback uses isolated sample storage.
+
+Both room invitations start the automatic showcase. Luna finishes by inviting questions. Spoken audience follow-ups use the isolated demo context.
+
+Manufacturing OpEx coaching now has a method-selection record for the colleague gateway and a revised bottleneck example in the room demo. Check deployment and real-model performance separately.
+
+
+**2 December · Product direction.** The [current vision](DIRECTION.md) covers discovery, creation and follow-up, with one entry point through Luna. It includes the room demo release rule and the smaller-pack discovery evaluation awaiting a real run.
+
+**Multi-step jobs** · Each gateway round receives the actual outcomes of its tool calls before the model plans another step. Job writes proposed together retain their shared approval card. Later rounds use the existing job approval rules. The figure checker derives shares only from sums and counts, including when all groups fit in the result.
+
+**Provider and library handover** · [Grok handover](LUNA-GROK-HANDOVER.md) maps provider responsibilities, reusable operational worksheets and the visual assignment. Check the branch and deployment before assuming these changes are live.
+
+**Audience showcase** · “Luna, show them” plays a prepared OEE film, extracts a draft SOP from the included sample document, and builds an interactive HTML KPI tracker. The initial sequence hands over to audience questions. Additional examples remain selectable. No client connection or paid video generation is used for the film.
+
+Luna’s room demonstration uses an isolated packing stop log. A spoken invitation opens its ranked losses, record drill-down and spoken handover flow. The handover is an independent HTML artifact.
+
+
+Jarvis authorised on 1 December. Luna is the product brand. Choosing a method uses the existing project identity and atomically saves the method with its lines. Previous method projects are surfaced in the same project list. Project records, drawer ordering and explicit optional customer are in development on luna/jarvis-projects. Every Line Recovery starts with Loss Engine (Rowland, 1 December). The branch embeds shift import in recovery, keeps the calculated shift with its project and line, and reads it into the DMAIC report. The Luna project owns its method, findings and customer report. Its default customer PDF includes saved Loss Engine shifts under Measure, with the source filename, time basis and separate monetary effects. The overview includes method tools by phase, visit observations, a reversible archive and same-line OEE tracking against a chosen shift. The fixture in scripts/acceptance/loss-engine-import.mjs exercises founding through the capability gateway, the confirmation boundary, manual import, report and dashboard. Project conversations can found a recovery, request a method tool set on a confirmation card and ask for OEE against the saved baseline. HTML and report navigation is project-scoped. Live workbook/dashboard KPIs can be tracked in project overview. The Excel fixture retains its baseline and reads the revised source. Voice can open project management. Rowland decided that “delete this project” archives the whole project and is reversible. Voice archive and restore have dedicated confirmation cards.
+
+
+PR #94 includes confirmed project visit notes from conversation, read-only and archive controls in Project overview, and opening chosen tools with Luna available. Release status must be checked against production version.json.
+
+**1 December · intelligence and media development.** A general request for training on spotting capacity bottlenecks builds a visual lesson from the existing line-capacity model. Tailored briefs continue through the current Claude authoring path. Desktop and phone HTML rendering was checked with fictional data. Provider research, clip costs and the OEE video acceptance criteria are in [LUNA branding and media direction](LUNA-BRAND-AND-MEDIA.md). Grok account integration is pending.
+
+**Knowledge-based authoring · 1 December.** A topic alone is a complete brief for a general lesson or presentation. The release branch produced an animated HTML presentation and a ten-slide PowerPoint from “Make me a presentation explaining the Theory of Constraints” in the fixture browser, without an attachment. That example uses the method catalogue. A separate topic exercised model-authored content with a simulated gateway. For questions about a particular line, machine or incident, use the relevant observations and records. For current public information, retrieve the sources, identify what they support and link them in the output. The release branch offers Claude native web search for unfamiliar or current public topics, retains provider citations, and includes search fees in usage. The comparable offline exam excludes web search. Production browsing with the organisation’s Claude account still needs verification.
+
+## Historical handoff — Jarvis / Luna Projects vision · 30 November 2026 (Europe/London)
+
+On 30 November the Jarvis vision was documentation only. Rowland authorised implementation on 1 December. The current release branch and production status are recorded above. Read `docs/LUNA-JARVIS-HANDOFF.md` for the decisions.
+
+| | Truth |
+|---|---|
+| **Locked 30 Nov** | Jarvis **enhances** live Luna; **Projects** drawer (Claude parity); optional customer on project; project world + standing KPI watch; agent competency = orchestrate + monitor + client outputs |
+| **Live on 30 November** | Flat **Workspaces** (`lunaFolder`), Artifacts, capabilities G1–G7, keep-up, live HTML dashboards — see `docs/LUNA-PRODUCT.md` |
+| **Then pending** | Projects navigation, project metadata and dashboard release |
+| **Docs** | `docs/LUNA-JARVIS/*.md` — locked decisions, build plan, scenarios, audit log |
+| **Reference story** | Lower cost per pack: intake → tools → *Are we improving?* → client HTML |
+
+Historical note from 30 November: client week incoming; conversational agent bar (Claude-class) with **code-worked figures**. Next: his **go** on J0 (law in `LUNA-PRODUCT.md` / `DIRECTION.md`) or J1 (drawer).
+
+---
+
+**Loss Engine v3 · Phase 1 manual path · 27 November (live).** Rowland GO: deterministic **`runLossEngine`** (`src/lib/lossEngine/`, spec `knowledge/specs/faultline-loss-engine-v3.md`, §2.2 vitest) + manual UI merged **#90** + **#91** → **`main` at `10652f7c`**: Line Settings **Line economics** (`LineEconomicsGuide`, `lossEngineEconomics` version stub), line **Performance** tab → CSV import → confirm mapping → immediate loss report (`LinePerformancePanel`, labour · contribution · scrap kept apart). Proof: `runLossEngine.test.ts`, `importShiftCsv.test.ts`, `scripts/acceptance/loss-engine-import.mjs`, `loss-engine-v32-shift.csv`. Build plan: Project store `internal/loss-engine-build-plan.md`. **Vercel production READY** — `/version.json` **`10652f7c`** **`built` 22:14 UTC** (22:14 Europe/London). **Next:** Luna Phase 3 attach pipeline (PR **#92**, on a branch until merged), cloud jsonb sync migration.
+
+**Loss Engine v3 · Phase 3 Luna pipeline · 27 November (on a branch, not live).** First action on production file attach in AI Mode: shift CSV detected (`lib/lossEngine/detectShift`), stored on the conversation as **`lossShifts`** (`colleague/lossPipeline.ts` before downtime attach). Capabilities **`map_dataset`**, **`confirm_mapping`**, **`run_loss_engine`**, **`narrate_loss_report`** (`capabilities/lossEngine.ts`) — every figure from **`runLossEngine`**; narration checked against **`narrativeFigurePool`**. Proof: `detectShift.test.ts`, `narrativeFigures.test.ts`, `lossEngineCaps.test.ts`. Branch **`cursor/loss-engine-v3-luna-3c58`** → PR **#92**. Remaining: browser acceptance for attach on `#/ai`; cloud sync of `lossShifts` on talk studies.
+
+**HANDOFF — Luna standing Artifacts · 27 November (live).** Dashboards, HTML reports and generated output are independent records (`facts.lunaArtifact`), not tied to the chat that made them. Artifacts cards show title, when made and key metrics. Chat is the birthplace only; deleting it lifts leftover copies then removes the chat. Dashboards with a recipe regenerate from data Luna already has on open (remote fetch only while live tracking). Ask Luna to make or open them (`list_artifacts`, `open_artifact`) — she understands the ask; no phrase detector. Conversation mode opens the pane over the hall (`data-conversation-artifact-pane`). Proof: `htmlArtifacts.test.ts`, `capabilities.test.ts` (customer isolation), `luna-projects.mjs`, `luna-conversation-mode.mjs`, `luna-live-dashboard.mjs`. **Live on production at `ace59119`** (PR #86) — Vercel **READY** **`dpl_4kbbkagW4kW2xaMRJP8FEjnaTr6y`**; `/version.json` **`ace59119`** **`built` 16:39 UTC** (16:39 Europe/London). Assist **v101** + **colleague-job v19** via [Deploy server functions #82](https://github.com/rowland588/Faultline/actions/runs/46033596436). Try on `#/ai`: make a dashboard from a look, then ask her to open it, or open ☰ → Artifacts. Unattended monitoring while the app is closed remains future work.
+
+**Luna Intelligent Document Processing · 27 November (live).** Rowland’s list as Luna’s built-in intelligence, not a menu: attach a PDF or Word file in the chat and she reads it. Classification and commercial facts are code (`lib/document/look`, `document_look`). A tender names what it is, the facts held, and what is not in the file. Offer a report / table / SOP only if they did not name the form. Missing fields named, never invented. Confirm before any write. WHO YOU ARE includes this honestly; “Tell me what you are” goes to Luna, not a canned line. Reuses attach, firstLook’s contract, `make_procedure_from_source`, sources, keep-up, conversational docs. CSV / images / .txt stay the factory sheet. Proof: `look.test.ts`, `documents.test.ts`, `luna-idp.mjs`. **Live on production at `35a5fb60`** (PR #89) — Vercel **READY** **`dpl_FXTUMe4sA1B2N1NmKb3974a6nUfK`**; `/version.json` **`35a5fb60`** **`built` 15:55 UTC** (15:55 Europe/London). Assist **v100** + **colleague-job v18** via [Deploy server functions #81](https://github.com/rowland588/Faultline/actions/runs/46026592978). Try on `#/ai`: attach a tender PDF, read the look, ask what is missing. Remaining: OCR of picture-only scans; keep a chat PDF onto a named machine by asking.
+
+**Luna independent schedules · 27 November 2026 (live).** Schedules are first-class jobs in Luna’s ☰ drawer (what, when, who, last run, next run). Chat is only where a schedule was born. The person asks her in ordinary language — not a trigger list; she uses `send_email` with a rhythm when that is what they meant. Confirm card, then the job lives in Schedules. Confirmed email continues while the app is shut through Resend (`standing-job`): a conversation report is sent as it stands; a briefing with no frozen message rebuilds from synced lines and open problems. Outlook is not used for a schedule. Honest if Resend or the domain is unset. Reminders belong to the signed-in person. **Live on production at `3489a29a`** (PR #88) — Vercel **READY** **`dpl_6SE7rKrrK9sckj5NJqn44UntjBjA`**. Assist [Deploy server functions #80](https://github.com/rowland588/Faultline/actions/runs/46024425725); IDP then deployed **assist v100** ([#81](https://github.com/rowland588/Faultline/actions/runs/46026592978)). `standing-job` was unchanged (**v7**, 25 November). Proof: `acts.test.ts`, `mail.test.ts`, `remind.test.ts`, `schedule.test.ts`, `luna-conversation-acts.mjs`, `standing-job.mjs`. Try on `#/ai`, with a customer in hand: *Could you email jane@… that downtime chart every morning?* Confirm card, then ☰ → Schedules. Remaining: workbook re-run from cloud bytes; overnight remind while shut; a live Resend send still needs the domain and sending key.
+
+**Luna standing colleague · 27 November (on main, not this PR).** Two gaps on `#/ai`, without keyword routing: (1) **who she is / what she can do** is Luna in her own words (`COLLEAGUE_SYSTEM` WHO YOU ARE) — personal assistant and companion, linked to this customer’s data; lookup, compare weeks, top losses, training/SOP/WI, reports, graphs, reminders, schedules, artifacts; honest about what she cannot. Hello and small talk stay short in the app; identity is not a classifier. (2) **Workspace owns data** — an upload or connector starts in the chat; she files it into a named workspace (`move_into_workspace`) from the intent, not a magic phrase; a chat in a workspace talks only about that workspace’s data; keep-up re-reads keep the folder; archived customers never included; the drawer uses the same path. Proof: `hello.test.ts`, `lunaWorkspace.test.ts`, `acts.test.ts`, `keepUp.test.ts`, `luna-fast-chat.mjs`, `luna-projects.mjs`. On `main` at `23fc8739`.
+
+**Luna client-office conversation · 27 November (live).** Rowland (GO): walk into a client office, Luna on `#/ai`. “Hello, Luna” — she meets them as a person (warm, short, Jarvis), not a dead Hello and not a menu of lines. Empty Luna stays orb + name + box. Then “show me top losses” / “what happened last week compared to the week before”: she starts work on the customer in hand’s data and asks how they would like it (Graphs, a table, a report) unless they already named the form. Choosing Graphs draws the app’s result. Every figure is the app’s; hello never swallows a data ask. **Live on production at `e208f67e`** (PR #85) — Vercel **READY** **`dpl_EB7yudKkLBUzJDcx7tUP4dhYoLaJ`**; `/version.json` **`e208f67e`** **`built` 14:48 UTC** (14:48 Europe/London). Assist [Deploy server functions #78](https://github.com/rowland588/Faultline/actions/runs/46017177686). Same day (voice): the goal is not triggers — meeting, a data ask, and “how would you like it” must come from her colleague voice and the model, not a classifier of magic phrases. This ship still has `presentAsk` / fast-chat guards so hello does not swallow a look-up; **do not add more phrase detectors**. Identity and workspace filing go through her voice and `move_into_workspace`, not a phrase detector. Proof: `presentAsk.test.ts`, `hello.test.ts`, `luna-client-office.mjs`. Try on `#/ai`: **Hello Luna** → **show me top losses** → **Graphs** → **what happened last week compared to the week before as a graph**.
+
+**Luna conversational documents W1 · 27 November (on a branch, not live).** Rowland (voice): Luna is conversational — no extra clicks. “Make me a training document for X” (library method or general knowledge, honestly labelled; site-specific X asks for a source). A **chat-uploaded** PDF/doc → SOP / work instruction / training / slides via `make_procedure_from_source` (that file’s pages, not a machine manual). Format chips only when ambiguous. Hello/fast-chat do not swallow these asks. Proof: `conversationalDocs.test.ts`, `manuals.test.ts`, `luna-knowledge-documents.mjs`. Branch `cursor/luna-conversational-docs-w1-6fb5`.
+
+**Luna abilities W1 · 27 November (live).** Conversation follow-up chips when the model omits `Suggestions:` (`colleague/followUpSuggestions`); warmer colleague rules; cache-safe turn depth notes for pending rounds, jobs and second look (`colleagueTurnDepth` on gateway); richer leg hand-over (`carryOnNote`); second look when a job report step leaves plan steps open; job close prefixes the goal in `briefJobClose`. Stacks with **Sonnet read tier** (`modelTier`). **Merged on `main` at `908e1ce7`** (PR #83); **assist v95** via [Deploy server functions #76](https://github.com/rowland588/Faultline/actions/runs/45990603378); Vercel follows `main`. Plan: Cursor store `docs/luna-abilities-elevation.md`. Proof: unit tests above + `checks` on PR.
+
+**Luna work first words · 26 November (T-65).** A real question still builds files, Today and what-stands-now for its first gateway round (G3a/G3b), in parallel, started while photos and selected files are read. Later rounds of that same answer reuse the first focus unless the subject moved (`set_focus` and kin). Figure check still runs. No new surface. Proof: `colleagueAsk.test.ts` (pending `list_problems` reuses; `set_focus` rebuilds), `luna-fast-chat.mjs`. On a branch until merged.
+
+**Luna API cost slice · 27 November (live).** Tool search default when `ASSIST_COLLEAGUE_TOOLS` is unset (PR #81, `6331044b`); chit-chat in the app (`colleague/hello`). **Sonnet read tier** (PR #82, **`980811ed`**) — `colleague/modelTier` routes clear read-only status/list asks to `ASSIST_COLLEAGUE_READ_MODEL` (Sonnet 5.5); investigation, reports, writes, jobs and unsure → Opus. **`assist_usage.model_tier`** applied on Supabase. **Assist v94** + **colleague-job v12** via [Deploy server functions #75](https://github.com/rowland588/Faultline/actions/runs/45986824245) on merge push (`supabase/functions/**`). Vercel follows `main`. Revert tools: secret `ASSIST_COLLEAGUE_TOOLS=all`; override read model: `ASSIST_COLLEAGUE_READ_MODEL`. **Real-model A/B:** `docs/LUNA-EVAL.md` §3 — if **$3** check cap blocks, re-run when the rolling window has headroom.
+
+**Luna first words · 26 November.** A hello, thanks or goodbye on `#/ai` is answered in the app (`colleague/hello`) — no gateway, no files, no Today briefing. First words are the turn. **Live on production at `a897dddd`** (PR #79) — Vercel **READY** **`dpl_6L5Q1Azdb7japVkFJqovMLZFpLnm`**; `/version.json` **`a897dddd`** **`built` 22:18 UTC** (22:18 Europe/London). Assist **v92** (Haiku + first SSE flush). Proof: `hello.test.ts`, `luna-fast-chat.mjs`, `luna-conversation-mode.mjs`. Not a fake: it never claims a figure or a look-up.
+
+
+
+**Further reading · 26 November.** The 5S guide names Hirano and Osada in their own Further reading section, on the chat card, in HTML, on paper and on slides. The books are not inside the Workshop lesson.
+
+**Guide in chat · 26 November.** A written guide’s chat card opens with the first lesson — its purpose, the branching map and the short lead — and later lessons expand on that card. The person does not have to open a pane or export HTML to start reading. On a desk the full document still sits beside the conversation.
+
+**Slide paths · 26 November.** Training slides draw the same observation → change → check branches as the screen, HTML and paper, laid out for 16:9 so the labels stay readable. Lesson words follow at a fixed size, split across slides when needed, instead of shrinking a whole lesson onto one card. Written guides no longer label each lesson as Text.
+
+**Teaching brief · 26 November.** The general 5S guide opens with the purpose of workplace organisation and a branching observation → change → check map with a review decision. Each lesson gives a short lead and opens its full explanation on request. Two-row Observation / Change to try / Check tables in other subjects generate diagrams from their own wording. Native, HTML, paper and slides carry the same paths. Real workshop work starts with an authorised observation. A separate, explicitly requested illustrated 5S exercise teaches one handover decision with a fictional kit. The books are identified as further reading. Existing same-edition previews and downloads update their opening without overwriting the author’s saved text.
+
+**Visual management in training · 26 November.** The opening 5S exercise uses an illustrated three-part change kit. Inspect the empty guide position, reveal the disposition and follow the response to release. A proportional comparison sits next to the teaching observations. Other topics can render a supplied standard, abnormality and owner response or a same-unit comparison. The updated HTML, native guide, PDF and slides share the kit and measured example.
+
+**Grounded training guides · 26 November.** The full 5S curriculum covers workplace organisation, the five practices, cross-shift ownership, a performance comparison and a transferable workshop. The bench is a labelled practice example. Other library guides include method decisions, alternatives, worked interpretations and challenge questions. When a brief refers to a particular workplace Luna asks for its source. The writing session uses selected photo bytes, the user’s account of the work, or the contents of an identified accessible file. A named file has to be read before a site document is saved. The document carries its basis on screen and in downloads.
+
+**Illustrated guides · 26 November.** Luna carries the same teaching illustrations into the document reader, Artifacts, standalone HTML, PDF and slides. 5S uses an illustrated packing bench before and after a reset. SMED shows the good-pack boundaries and DMAIC shows what each phase establishes. Other method guides draw their input, method and interpretation from their saved sections. Bespoke briefs can use illustrated sequences and comparison tables. Previous HTML guides gain the lead illustration when the saved report edition is still available.
+
+**Knowledge documents · 26 November.** An empty Luna chat can produce manufacturing guidance with the existing report capability. Standard training topics can draw directly on the method library. Custom briefs use the Claude gateway. Written documents export to Artifacts by report identity and keep their sections and practice material. The browser acceptance script exercises 5S, SMED and a custom shift-handover response fixture.
+
+**26 November 2026 · Luna visual workspace.** Luna now opens a completed set of visuals together on desktop. A typed or spoken dashboard request turns the chosen reply’s chart versions and report sections into a saved, self-contained HTML file. The receipt and the Artifacts drawer reopen its in-app preview. On a phone the receipt stays in chat until opened. For replayable data queries Luna offers tracking. Yes checks the original sources and enables live updates in the viewer. For a one-off upload Luna asks for the workbook URL before enabling tracking. A live HTML download opens that authenticated dashboard. Unattended workbook revisions retain their original chat and folder. Live dashboards are a core capability in the Luna product brief. The workbook acceptance test runs in the full gate and in a dedicated check on relevant pull requests.
+
+
+**Luna fixture exams · 25 November.** The unchanged six-question analysis exam passed 6/6, with all 31 marks and all three saved-record checks. The live check ledger recorded 13 successful calls ($1.050802). The packing retest saved the right project, charter and line records. Its final team edit was interrupted by the shared $25 monthly ceiling, leaving the team empty. Both exams together cost $2.182014. The runner distinguishes daily and monthly refusals, and workbook results identify the unit of a row count. See [exam results](LUNA-CONNECTOR-INTELLIGENCE-20261124.md).
+
+**Luna conversation layout · 25 November.** Workbook receipts use the same message column and blue globe as other replies. The header, voice surfaces and Luna launchers share the landing globe. Saved avatars stay still. The file link acceptance checks the rendered bubble at 390, 820 and 1845 pixels.
+
+
+**Luna graphs in chat · 25 November.** Plural graph requests cover each distinct grouped result from the turn. Saved and older replies support animated views, a guided sequence and exact values. Faultline task and evidence controls are under Use in Faultline.
+
+
+**Luna conversation and workbook receipts · 25 November.** A recognised spoken interruption silences the current reply and its queued sentences. Conversation listens on speakers by default. A native workbook upload now produces one ready message while the indexed data stays available for analysis.
+
+
+**OneDrive and SharePoint file URLs · 25 November.** The Microsoft screen accepts a pasted workbook URL directly. Public links use the ordinary file reader. For a private Microsoft link the signed-in Faultline edge function forwards a short-lived delegated access token only to the Microsoft Graph shared-content endpoint. It does not store the token or forward it to the redirected download server. The source keeps the original link and a marker so unattended server checks skip private files. Private personal accounts require the Microsoft registration to support personal accounts.
+
+
+**Microsoft connection test · 25 November.** Graph identity, OneDrive root listing and named SharePoint libraries have distinct checks. A guest can verify an invited site without a personal OneDrive. Microsoft errors keep their code, message and request ID. The deprecated drive/recent endpoint is unused.
+
+
+## Luna owner access to archived workbooks · 25 November
+
+The authenticated Faultline owner can ask for a named customer's Excel file or open Library → Archived customer files. The chosen file is kept by reference for follow-up analysis and charts in that chat. Its customer, workspace and archive status stay intact. “Email me” uses the signed-in address. Explicit owner contact lookup accepts a customer name. Background mail and routine file suggestions continue to respect archives. Regression coverage includes a real XLSX, a lookup after role revocation, recipient attribution and the server scheduler's archive filter.
+
+
+## Luna illustrated presentations · 25 November 2026
+
+Luna’s existing report builder can make a customer presentation with a calculated chart finding and an illustrated process. A process section uses the supplied sequence, including repeated steps. The customer format is an animated HTML story, with one scene on screen, navigation, playback and the full evidence. The same sequence prints in the optional PDF handout. The drawings and motion run locally. The graphics acceptance story exercises the report capability, phone and desktop views, reduced motion and offline exports.
+
+## 25 November 2026 · Connector onboarding
+
+The [owner and customer setup guide](MICROSOFT-ONBOARDING.md) gives Rowland the Opex Elevate registration steps and the customer a separate sign-in path. The owner checklist is available to the Faultline super administrator. Contractors invited as guests can sign in to the customer’s specific Microsoft directory and open their SharePoint site by URL. Data connections and Luna’s file picker explain which organisational account, file access or mailbox a customer needs. Microsoft business account setup opens on Microsoft’s site. Faultline registration is separate from customer sign-in and tenant approval. Outlook’s setup link requests mail consent. A shared file can be opened without a provider account when its link permits anonymous reading. Production feeds name the export permissions or API details to ask the system owner for.
+
+## 25 November 2026 · Luna outbound email
+
+Owner-confirmed one-off messages, charts and reports support Resend. Daily and weekly customer mail runs through Supabase while the app is closed. The existing Outlook one-off option remains available. See [Luna mail](LUNA-MAIL.md) for the sender, IONOS DNS, Supabase secret, delivery status and verification. Production sending depends on the owner verifying the domain and installing the sending key.
+
+## Luna’s Claude API costs, 25 November 2026
+
+The interactive gateway and server jobs use the same Claude routing and daily allowance in microdollars. Lightweight greetings use Haiku. Work, photos, analysis and pending tool rounds retain the work model. The evaluation gateway caches temporary history for five minutes and avoids replaying ambiguous paid failures. The independent synthetic checks have a Claude Batch API runner with resumable results. Spend baselines and operating instructions are in `docs/AI-COST.md` and `docs/LUNA-EVAL.md`.
+
+
+## Repository housekeeping, 25 November 2026
+
+GitHub checks, the local gate and the production build use `npm run lint`. The acceptance checklist includes the six saved project and report journeys listed in `CLAUDE.md`. Personal screenshot and probe scripts are kept out of version control. The maintained browser checks are in `scripts/acceptance/` and `scripts/audit/`.
+
+GitHub marks the full release check as skipped when its core job did not run. When it runs, every phase must succeed before it reports a pass.
+
+## Browser installation, 25 November 2026
+
+Faultline captures the one-time browser install offer at startup. The public sign-in page and Account both offer Install Faultline. Browsers without a current native offer show the appropriate install instructions. Installation is separate from the existing app update action.
+
+## Project methods and tool evidence — 25 November 2026
+
+A project starts with its chosen method, handover date where applicable, and factory lines in a single local transaction. The selected method takes precedence over old setup flags. A project started from a line keeps that line through the method guide. The creation form collapses the other methods after selection and fits above phone navigation.
+
+Phases retain separate tool runs, typed findings and linked actions. Existing work can be attached explicitly. The customer report includes the project’s own worksheet, dated observations, current Line Talk documents and action outcomes. Theory of Constraints pairs measured losses with capacity from the same line. The project export limits spreadsheet data to that project. The scope and verification of Line Recovery are recorded separately below.
+
+The method dashboard and customer paper distinguish recorded work from a suggested next worksheet. A measured trial can exist before a worksheet is complete. Phase reviews, handover, action owners and outcomes are reported from their saved records. A3 and 8D countermeasures can become tracked actions and reopen their source finding. Older project line names resolve within the customer, with a choice when the name is ambiguous.
+
+A prepared recovery carries its DMAIC phase through the tool's own creation screen. Repeated runs retain their individual dates and values. The customer paper connects the selected source to its action, owner and observed outcome. A later trial can only support sustained improvement when the recorded checks support it. The browser workflows `project-tool-journeys`, `recovery-phase-report` and `project-action-customer-paper` exercise normal menus, reopen saved work and inspect the downloaded PDF.
+
+## Faultline field workflow audit — 25 November 2026
+
+Followed a written problem through Define, the Problems register, cause investigation, assigned action and customer PDF. Recovery uses its own charter, cases, register entries and evidence. Missing readings, untested causes and scheduled checks carry their recorded state. The customer can see which changes were tried and which have evidence of a sustained gain. Two recoveries on the same physical line retain distinct statements and exports. Same-named factory lines retain their identities when opened together, and customer-specific area reports retain their customer through the download. The regression scripts are `line-recovery`, `recovery-customer-journey`, `line-recovery-site` and `unfiled-work`. They exercise saved browser records and downloaded paper. Production schema was inspected read-only. No schema migration was required.
+
+
+Reading the downloaded customer paper exposed two more faults. A free-text observation could inherit shift, machine and loss figures from the whole line. A saved Line Talk could appear as a count of turns. The investigation now attributes measurements only where the records match its scope. The full report carries the current saved Line Talk documents, their sections, actions and referenced photographs.
+
+## Faultline line recovery program — 25 November 2026
+
+**Same client/site, several lines — follow-up verification (25 November):** Recovery creation now requires a factory line and creates a DMAIC project. Its main screen is the five DMAIC phases with seven direct actions inside them; the detailed method workspace remains secondary. The main project tabs are DMAIC, Reports and More, with no generic Program tab. The tasks open Problems, capacity, loss count, stops Pareto, 6M, Actions and Analysis in context. ISO 13053-1:2011 and ASQ DMAIC are the source, cited in docs/LINE-RECOVERY.md. The form selects one line at a time by default so each line gets its own project and report; a deliberate several-line option remains for one combined project. From a recovery, a shortcut offers another line at the same client and named site and preselects it. The whole-project customer report opens directly, with the DMAIC evidence report from the phase workspace and a selected-line report for multi-line projects. Recovery is classified separately from 6M, so 6M lists do not show recovery projects; the customer report names Line recovery · DMAIC and uses the current brand palette on paper. Both separate projects feed the same client Factory control room, now available behind one fold directly on Factory rather than two nested folds. The browser acceptance `line-recovery-site.mjs` verifies separate reports, same control room, client/site isolation, an actual PDF download and phone fit; `line-recovery.mjs` keeps the multi-line option covered. No schema or calculation changed. A missing baseline is reported honestly rather than described as a line at target.
+
+Projects now offers **Start line recovery** for one or several underperforming lines. It starts a project with a saved programme key and the DMAIC improvement method, then opens seven steps: agree the gap, record problems, measure the line, count losses, prove causes, make changes, check and hold. The programme switches between selected lines and opens existing capacity, loss count, timed stops/Pareto, Problems, 6M, Actions, Analysis and control chart with the right context. The project phase report is available from the start. It records no false completion state and duplicates no tracker or factory line. Reopening the project returns to the programme. The core tool gap check found no new calculator needed to start this engagement; a cross-line baseline/outcome client summary is still a report gap. `docs/LINE-RECOVERY.md` holds the programme and boundaries; `line-recovery.mjs` covers the desktop/phone route.
+
+## Luna interactive chart exploration — 25 November 2026
+
+Luna's saved-result charts have an Explore chart control. A category slider highlights the actual plotted point and reads its full name, exact value, optional comparison/difference and target; Play points advances through categories until paused. On narrow phones the focused category is also marked in the full-label list. This is a view over the existing calculated result: no result, evidence, export value or report figure changes. SVG/PNG/PDF/PPTX remain complete static snapshots; the on-screen presentation keeps its existing entrance motion. `chartLayout.test.ts` and `luna-graphics.mjs` cover point focus, scrubbing and the exports.
+
+## Luna visual detail and spoken navigation — 25 November 2026
+
+Luna's line, column, pie and Pareto charts now show a full-label, exact-value list on phones while retaining the scrollable graphic; pie entries include their share of the positive values actually shown. Standalone HTML report charts keep their original drawing width so long labels are not squeezed and show the complete plotted-value table without a tap. This improves data graphics, not image or illustration generation. Explicit spoken or typed routes such as “Luna, open Projects, go to Packing week, open it” go through the scoped project search and open one matching project; ambiguous or missing names open Projects with an honest reply. “Open Projects” followed by “Go to Packing week, open it” works as two turns. Voice stays available over the destination page. `luna-voice-bar.mjs` and `luna-graphics.mjs` cover desktop and phone; `voiceNavigation.test.ts`, `chartLayout.test.ts` and `reportHtml.test.ts` cover matching and complete values.
+
+## Luna Artifacts and HTML — 25 November 2026
+
+Artifacts is now first and open at the Luna root and inside a workspace. It contains saved HTML only, scoped to the active customer; uploaded Excel stays in Library, while report and chart cards stay in their conversations. Each HTML card opens, downloads, renames and deletes with Undo. A report or presentation has one Download menu with PDF, slides and standalone HTML; HTML download also saves its file in Artifacts. The HTML has its chart SVG, all plotted values held in the saved result, evidence and source notes, and marks unsupported figures; presentation motion respects reduced-motion settings. It is built from structured saved output with escaped text, not arbitrary AI-written markup. A browser journey also exposed a report evidence fault: when a section named one result, the checker could silently add an unrelated result with the same number and clear “Check this.” Explicit evidence now stays authoritative; automatic source filling applies only when none was named. Dashboard regeneration from live data and independent artifact storage remain future work. `reportHtml.test.ts` checks escaping, evidence and output; the conversational-data browser journey downloads and reads back the HTML.
+
+## Luna connector and intelligence follow-up — 24 November 2026
+
+See `docs/LUNA-CONNECTOR-INTELLIGENCE-20261124.md`. PR #43 shipped saved-document continuation and connector repairs; PR #45 shipped one-query rate/change guidance and preserved completed calculation results when an answer is interrupted. Supabase `assist` v82 is ACTIVE and the matching Vercel deployment `dpl_FHsEPUbEE3Lbbei4BNG7GhRM6FYW` is READY. PR #46 makes partial chart scope explicit in the app and exported image; its production build follows the merge. Microsoft sign-in, Graph pagination, safe next-page URL handling, file timeouts, uncertain Outlook send wording, production freshness warnings and scoped proactive connection health are shipped. A real-model packing exam before the record change scored 14/15 turns and 12/13 saved-record checks; Luna's failure was adding a team to an already-saved charter. `resume_document` now lets `fill_draft` update that record without a duplicate; focused tests pass. `microsoft-files.mjs`, `file-link.mjs` and `production-data.mjs` passed with fixture services. A subsequent analysis exam scored 4/6 turns: one correct answer used an extra calculation and the last hit the $3 check allowance. The check allowance is a **rolling 24 hours**: the 25 November 00:00 UTC rerun was refused at the gateway on all turns because the prior $3.018 was still in its window; it is invalid as an intelligence score. Check capacity begins to return around 25 November 22:49 UTC. No shared Microsoft Application ID, production connection or production row exists yet; a real tenant or MES/ERP integration remains to prove. A fresh real-model exam is required before claiming a percentage improvement.
+
+## Luna capability and quality audit — 24 November 2026
+
+Read `docs/LUNA-AUDIT-20261124.md` for the measured capability inventory, functional evidence, live usage, schedule incident, gaps and next product opportunities. Production's `standing-job` Edge Function had advanced beyond the repository copy; this change restores the live source to `supabase/functions/standing-job/index.ts`. Two new migrations repair the null cron URL and placeholder key, then restore hourly ticks. A manual `pg_net` invocation returned HTTP 200 with no enabled schedules, and the scheduled 22:05 UTC tick succeeded after the 21:05 failure. The cloud marks due jobs and can push a notification; the device still builds briefing content and sends Outlook mail. Do not claim unattended delivery.
+
+The audit also found a hidden Talk button on desktop when Luna sat beside a Faultline page; the panel CSS now exposes it. `scripts/acceptance/luna-voice-bar.mjs` passes the desktop and 390px phone flow with simulated speech.
+
+## Luna globe — 24 November 2026
+
+Luna’s empty page now has a larger gridded sphere and slow orbit lines on desktop and phone. It uses the existing Sunrise colours and respects reduced motion. This is a visual change to the empty page; her conversation and voice state indicators retain their state behaviour.
+
+## Luna graphics and presentation — 24 November 2026
+
+The 24 November Luna graphics release makes long charts grow to fit all categories and wrap their titles/findings; full labels and exact numbers are under **All values and labels**. Android-sized bar charts get a full-label bar list. Presentations open as a cover and one section per slide, with keyboard, swipe and button navigation, animations that respect reduced motion, and Talk on demand. PDF adds all chart values as text; PowerPoint adds value slides after a chart. `scripts/acceptance/luna-graphics.mjs` verifies the last category in both exports and the desktop/phone flow. This is presentation polish; live-data dashboards and unattended scheduled delivery remain open product work.
+
+## Luna product completion work — 24 November 2026
+
+Branch `codex/luna-product-completion-20261124` builds on Cursor's `LUNA-PRODUCT.md` brief. The drawer now calls Luna's data folders **Workspaces**; chat and file menus move data with customer checks. **Artifacts** lists saved reports and charts from all conversations in the current customer; a report opens in its conversation, and removing a chat with outputs hides the chat while keeping its outputs. **Schedules** now exposes the existing standing jobs in Luna with daily and weekly creation, Run now, Pause/Resume and Remove. The briefings run when Luna opens and is due. `runDueStandingJobs` no longer rewrites an already processed period on every data-change event.
+
+The server `standing-job` Edge Function still counts jobs only. Sending reports automatically while the app is closed, independently stored artifacts, and dashboards rebuilt from live numbers still need backend design and implementation. `docs/LUNA-PRODUCT.md` distinguishes those limits. Do not call this feature set fully autonomous in a release note.
+
+Verification: `npx tsc --noEmit`, ESLint on changed components, `lunaFolder.test.ts`, `standingJob.test.ts`, and `scripts/acceptance/luna-projects.mjs` on desktop and phone with a fixture Supabase URL. The browser fixture needs `SMOKE_SUPABASE_REF` to match the host in `VITE_SUPABASE_URL`.
+
+## HANDOFF — 24 November 2026 (Europe/London) — read this first if you are picking the work up
+
+**Luna’s product shape (24 November, Rowland voice — housekeeping to the vision):** she **acts**, not just answers; **Artifacts** are the home of what she makes; Luna’s folders are **workspaces**, not projects; her voice is **natural and feminine**. Canonical page: **`docs/LUNA-PRODUCT.md`**. Also `DIRECTION.md` (top), `CLAUDE.md` first section, `LUNA-AGENT.md`, `LUNAR-ENVIRONMENT.md`, `LUNA-LOOK.md`, `PAGES.md`, `AI-MODE.md`. **This is documents (and one code comment).** No drawer rename, no Artifacts page, no Schedules list shipped in this change.
+
+| On the live screen | Still to build |
+|---|---|
+| ☰ **Workspaces** / **New workspace**; chats and files can be moved between folders with customer checks (`luna-projects.mjs`) | Refresh a workspace from connected data without opening Luna |
+| **Artifacts** lists independent HTML records (title, when made, key metrics); chat is the birthplace; dashboards regenerate from data Luna already has | Unattended dashboard monitoring while the app is closed |
+| **Schedules** lists daily and weekly briefings with Run now, Pause/Resume and Remove; due jobs run when Luna opens | Server execution and delivery while the app is closed |
+| Device female British TTS; colleague copy | Further voice quality and latency work |
+
+**Word collision:** **workspace** on Luna’s screen = named data folder. A **personal Luna** (SaaS plan) is that person’s home — never labelled workspace. Faultline **Projects** (`#/projects`) stay methods. Factory `workspaces` stay lines.
+
+**Stale docs flagged (banners, not deleted):** `LUNA-AGENTIC-NEXT.md` (G5/G6/A4–A9 listed missing — they shipped); `LUNA-WORKSPACE.md` / `LUNA-FIRST.md` (10 Nov frame proposals); `LUNA-PLATFORM.md` (“not yet the front door”); `LUNA-NEXT.md` (analyst path); `LUNA-BRAND.md` (product named LUNA — reversed 13 Nov); `LUNAR-ENVIRONMENT.md` (LUNAR as product name). Tenant plan in the agent store disambiguates personal Luna vs workspace.
+
+**Luna conversation intelligence (24 November, Rowland — how she talks, how she sounds, make a report / send it / remind me tomorrow):** on the Luna product only (`#/ai`). (1) Colleague, not a report — first words sooner (`phrases` does not join the first sentence except a one-word stub such as *Yes.*; `warmVoice` + `speechSynthesis.resume()` on phone PWA). (2) Voice quality: on-device / Samsung voices ranked first; **MediaSession still fully cleared on leave** — not regressed. (3) Conversation acts in code: *Remind me tomorrow* (`remind_me`, shown on her page, never a Faultline action, never G6); *make a report* (`build_report` from this conversation’s chart or figures); *send this report to jane@…* (`send_email` confirm card, “yes, send it”). Spec `docs/LUNA-ACTS.md`. Proof: `acts.test.ts`, `remind.test.ts`, `delivery.test.ts`, `luna-conversation-acts.mjs`. **Live on production at `3a2de00d`** (PR #36, parent `857ad927`) — Vercel **READY** **`dpl_GtRXQPjcUCPRYHAtxQYV4XseVota`**; `/version.json` **`3a2de00d`** **`built` 17:23 UTC** (17:23 Europe/London). GitHub `checks` green on `15527ffe`; rebase onto G6 `edad2614` then merge. G6 was not rebuilt.
+
+**G6 parked jobs overnight (24 November, Rowland — what’s next for Luna, the next elevation):** a job handed over at five is done by morning. Shut the app with an open job — Luna parks it (`handToServer`), queues `luna_server_jobs` (one open row per thread, twelve-hour deadline, 24 gateway rounds), and kicks `colleague-job` as the owner. Cron every fifteen minutes continues. **`plan_job` and `job_step` run on the server** against the snapshot; a read that needs this device waits; a write is never run. In the morning the conversation has her finished answer, or how far she got — no “carry on” (`data-server-job`, Read it · OK). Keepup is unchanged. **Not built:** Microsoft poll, server `readQuietly`, workbook bytes in cloud storage, server-side writes. Proof: `serverJob.test.ts`, `luna-g6-job.mjs`. Docs: `LUNA-G6-SERVER.md`, `LUNA-AGENT.md` G6, `PAGES.md`. **Live on production at `edad2614`** (PR #35) — Vercel **READY** **`dpl_42WVhgU5aGp6HPaV5Ah2oErLXErS`**; `/version.json` **`edad2614`** **`built` 17:08 UTC** (17:08 Europe/London). Deploy server functions **#58** green — **`assist` v79**, **`colleague-job` v2**. GitHub `checks` and `release` green on that commit. Current production also serves this as an ancestor of **`3a2de00d`**.
+
+**Luna work folders (24 November, Rowland — keep Luna as simple as ChatGPT/Claude):** a Luna **work folder** you start from Luna (`New project` in the ☰ drawer — **live copy**; the product word is **workspace**, being built, `docs/LUNA-PRODUCT.md`) — its chats and its document library. A chat in that folder sees the library plus its own files. A chat not in a folder sees only itself (messages, uploads, graphs, papers, attachments). Nothing from another chat or folder leaks in. Never a Faultline 6M/PDCA/catalogue tool. Customer guard still holds: a folder lives under the customer in hand; never mix; archived out. Stored as a talk study marked `facts.lunaFolder` (`colleague/lunaFolder`); a chat keeps `facts.folderId`; a file in the library keeps `facts.source.folderId`. Isolation is `sourcesForChat` / `filesInScope`. Luna product only (`html[data-luna-product]`, `#/ai`). Proof: `lunaFolder.test.ts`, `data.test.ts` (isolation), `luna-projects.mjs` (desk + phone), `lunar-environment`. Docs: `PAGES.md`, `LUNAR-ENVIRONMENT.md`, `LUNA-LOOK.md`. **Live on production at `79ae326e`** (PR #34) — Vercel **READY** **`dpl_FS4EyuxpFqkbs6LztSy9LhcH7HCj`**; `/version.json` **`79ae326e`** **`built` 14:59 UTC** (14:59 Europe/London). GitHub `checks` and `release` green on that commit.
+
+**Luna ChatGPT hamburger drawer (24 November, Rowland screenshot):** env **☰** opens a **left drawer** — New chat at the foot, **Chats**, **Projects** (Luna work folders — not Faultline 6M/PDCA — **live heading**; **Workspaces** being built), **Library** (this chat’s files, or the open folder’s). **Artifacts** and **Schedules** are not in the drawer. **Back to Faultline** at the drawer foot, out of the way. Desk keeps the same rail. Luna product env only (`#/ai`). Proof: `lunar-environment` (☰ opens chats). Docs: `PAGES.md`, `LUNAR-ENVIRONMENT.md`, `LUNA-LOOK.md`. **On `main` at `fd926e04`** (PR #33). Vercel production not yet read back.
+
+**Everything destinations are the factory page (24 November, Rowland — Everything and connections still open wrong):** every Everything destination is the app’s own page in the main view — Data connections `#/factory/data`, Microsoft `#/factory/data?ms=1`, a file by its link `#/factory/data?link=1`, Problems, Actions, Tools, and the rest — never a work-pane iframe or a bottom sheet over Luna. Microsoft and A link are Data connections’ own views (`data-ms-page` / `data-link-page`), Back the factory page. Luna’s ＋ Connect stays the overlay column (`data-env-column`). `?link=1` on `#/ai` still opens that sheet; on Data connections it does not. Proof: `lunar-environment` `microsoft-files` `file-link` `luna-mail` `luna-work-pane`. Docs: `PAGES.md`, `LUNAR-ENVIRONMENT.md`. **On `main` at `72f808b2`** (PR #32). Vercel production not yet read back.
+
+**Connect to Microsoft is the factory page (24 November, Rowland — unhappy how connections are presented):** Data connections stays `#/factory/data`. **Connect to Microsoft** is `#/factory/data?ms=1` — its own header and the way back, never a drawer. Luna’s ＋ › **Connect** stays the overlay **column** (`ui/Sheet` `data-env-column`) from T-47 — not a new overlay. Presentation and routing only. Proof: `production-data.mjs`, `microsoft-files.mjs`, `file-link.mjs`, `luna-mail.mjs`, `lunar-environment.mjs`. Docs: `PAGES.md`, `DATA-CONNECTIONS.md`, `CONNECTED-LUNA.md`. **On `main` at `459865a2`** (PR #31) — GitHub `checks` green. Vercel production not yet read back.
+
+**Luna overlay columns (24 November, T-47):** Settings, Recent work, Connect, Account and phone chats on Luna env sit as a **full-height column** (`ui/Sheet` `data-env-column`) — never a bottom overlay over the empty orb. The work pane is opaque paper and a real column (empty hero gone while it is open; chats rail kept — the two-column work rule no longer wraps the pane under her). **Data connections from Everything stays `#/factory/data`** (already on `main` at `b592f7e5` — not duplicated). **Live on production at `3651eda7`** (feature **`79e4f27d`**, PR #30) — Vercel **READY** **`dpl_GtXp7iF7j3G9beXgoC1dUbEN3CHh`**; `/version.json` **`3651eda7`** at **12:23 UTC** (12:23 Europe/London). `lunar-environment.mjs` passed (work column 662×848, Settings/Connect columns, phone chats column; Data connections still `#/factory/data`). Docs: `PAGES.md`, `LUNAR-ENVIRONMENT.md`, `LUNA-LOOK.md`.
+
+**Send this email (24 November, Rowland GO):** Luna may send the conversation’s latest chart (else report) to a looked-up person on a **confirm card** (`send_email` / Graph `Mail.Send`). Connect Outlook on Data connections. One Entra tick Rowland must grant: **Mail.Send** (delegated). Spec `docs/LUNA-MAIL.md`. **On `main` at `0b536e1e`** (PR #29) — Vercel not yet read back. Entra Application ID cannot be set from the repo.
+
+**Luna ChatGPT chrome (24 November, Rowland — still hates Luna chrome):** env bar is thin — **chats icon** (one click to past conversations), discreet **Back to Faultline**, Settings (at most four items), avatar. **No Everything** on the first screen (⌘. and Settings). Desk empty: **conversations sidebar** open by default (`fl-ai-list`, ChatGPT left rail). Phone: chats icon opens the list as a sheet. Empty: huge alive orb + Luna + box — no chips, no ⋯ dump of capabilities. Empty-hero on `main` (`e51f38d1`). **Live on `main` at `d56ca9bb`** (PR #28, parent `6b8942eb`) — `GATE_ONLY=lunar-environment` passed. **Follow-up (24 November, Rowland — Everything and connections still open wrong):** done — see the handoff at the top of this section (`72f808b2`, PR #32).
+
+**Luna Sunrise branding restored (24 November, Rowland phone):** `workspace.css` no longer remaps Sunrise `--lu-*` tokens to minimal v2 olive; `:root` in `styles.css` carries the eight November sky hues again so `html[data-luna-product]` shows the morning-sky gradient, warm horizon and large rising orb (phone empty ≥120px). Env bar **Luna** chip is the **pulse F** (`LogoMark`), not the spark orb; **Back to Faultline** still uses the same mark. Headset **MediaSession** metadata includes `icon-192.png` / `icon-512.png` artwork (`floor.ts` `mediaSessionArtwork`). Manual factory routes unchanged (minimal v2, no `data-luna-product`). **Live on `main` at `369c5173`** (parent `87fd52e1`) — fast gate `GATE_ONLY=lunar-environment` 9 passed, 0 failed. PR `#27` closed (branch matched `main` after rebase; not a merge commit). Docs: `PAGES.md`, `LUNA-LOOK.md`.
+
+**Luna phone empty + voice lifecycle (24 November, Rowland):** On the phone env (`#/`, `#/ai`, no turns) the conversation is one full-height column — hero scrolls, compose docked, no location strip, Now strip, floor line or desk suggestion chips (`AiModeScreen` `envPhoneEmpty`, `data-ai-empty`, `lunar-environment.mjs` step 8). **Voice (Android media notification, 24 November):** Conversation preference may stay on, but **hardware stops** when Luna is parked (`shown` false), the tab goes hidden, `pagehide`/`beforeunload`, or you leave an env route — `pauseVoiceHardware` suspends wake lock, speech recognition and **fully clears MediaSession** (metadata, handlers, silent loop — not only `playbackState`) so Android’s notification drops; `resume` re-wires with Luna artwork (`colleague/floor` `suspend`/`resume`). **Smoke harness:** `scripts/lib/smokeRef.mjs` reads the Supabase project ref from `.env.local` / `VITE_SUPABASE_URL` so acceptance sign-in matches the dev server.
+
+**Luna product Sunrise (23 November, Rowland — wow on env routes):** `data-luna-product` only when AI Mode is on and the route is an env route (`lunaProductTheme.ts`, `isEnvRoute`); Manual Faultline pages stay minimal v2 with no document-level Luna theme. Sunrise under `html[data-luna-product]` in `styles.css`. Docs: `DIRECTION.md` two-product law.
 
 **Production gate (23 November, evening):** Vercel **ERROR** on **`2ace29ed`** / **`6ecdb1a3`** (C1) — **vitest** (date `min`/`max` in `runTable` after A7; workbook test vs CSV A9) and **eslint 61 > 59** (AiMode hall hooks). **Fixed on `main` at `5debcb5d`** — Vercel production **READY** **`dpl_3XRt5TJxaBkPXurcfDYp4kEEffGF`**; `/version.json` **`5debcb5d`** (19:44 UTC). **`assist` v76** already carries A7–A9 schemas.
 
@@ -9,7 +509,15 @@
 **G6 slice 1 (23 November, Rowland said go):** `docs/LUNA-G6-SERVER.md` — design for server jobs and the cloud data path. **Shipped:**
 hourly `keepup` edge function (`supabase/functions/keepup`), `LUNA_G6_KEEPUP.sql` (live: `luna_link_checks`, `luna_server_news`,
 cron `faultline-luna-keepup` at `0 * * * *`, read-back counts 0/0), device UI `data-server-keepup` in `KeepUpNews`. **Proof:**
-`serverKeepUp.test.ts`, `luna-g6-keepup.mjs`. **Not built:** parked job loop on server, Microsoft poll, server `readQuietly`.
+`serverKeepUp.test.ts`, `luna-g6-keepup.mjs`.
+
+**G6 slice 2 (23–24 November, Rowland — parked job overnight):** `LUNA_G6_JOBS.sql`, `colleague-job` cron every 15 minutes,
+`luna_server_jobs`, device hand-off on hide/`pagehide` (`shouldHandOff`, `handToServer`), immediate JWT kick,
+overnight bound (`SERVER_JOB_MS` 12 h, 24 rounds — not the device’s 10 min), `plan_job`/`job_step` on the server,
+`data-server-job` in `ServerJobNews` (finished answer or how far she got). Gateway legs via
+`assist/colleague/serverJobLeg.ts`. **First machinery** live on `main` at `434b8e5e` (feature `f040af76`). **Overnight loop
+live** on production at **`edad2614`** (PR #35) — `assist` v79, `colleague-job` v2. **Proof:** `serverJob.test.ts`, `luna-g6-job.mjs`. **Not built:** Microsoft poll, server
+`readQuietly`, workbook bytes in cloud storage, server-side writes.
 
 **Abilities map (23 November):** `docs/LUNA-ABILITIES.md` — by connection type (Excel, PDF/manual, in-app records, reports), what Luna
 can do today, edit limits, meeting/TV slices M1–M5, and how users should discover abilities. **P1 shipped:** `describe_connection`
@@ -41,19 +549,19 @@ and later (**`2ace29ed`** A7–A9, **`6ecdb1a3`** C1 Luna Hall) failed Vercel **
 on `main` in `5debcb5d`** — same three files. **Read-back 19:46 UTC:** Vercel production **READY** **`dpl_3XRt5TJxaBkPXurcfDYp4kEEffGF`**
 · `/version.json` **`5debcb5d`** · **`built` 19:44 UTC** — includes **G4 A7–A9**, **C1** `#/ai/conversation`, not stuck on **`76a61b6d`**.
 
-**Everything is released: nothing waits on a branch.** A new session branches from `main`. Check:
+**Production is released** (conversation acts `3a2de00d` and ancestors). **This vision-docs alignment waits on its branch until merged** — it does not change a screen. After it lands, a new session branches from `main`. Check:
 `git fetch origin && git log --oneline origin/main -1`.
 
 ### 1. What is live
 
-**`main` head (23 November, ~19:46 UTC):** **`5debcb5d`** (production gate fix; includes **`6ecdb1a3`** C1, **`2ace29ed`** G4 A7–A9).
+**`main` head (24 November, Europe/London):** conversation acts **`3a2de00d`** (PR #36) on G6 **`edad2614`** (PR #35); G6 live-handoff **`aa82f0e2`**. **Live production is `3a2de00d`**.
 App: `https://faultline.opexelevate.co.uk`; `/version.json` names the commit Vercel production serves.
 
-| Read-back | Status (23 Nov, Europe/London ≈ 19:46 UTC) |
+| Read-back | Status (24 Nov, Europe/London ≈ 17:26 UTC) |
 |---|---|
-| **Vercel production** | **READY** on **`5debcb5d`** — **`dpl_3XRt5TJxaBkPXurcfDYp4kEEffGF`**; `/version.json` **`5debcb5d270e45c0272ba60dca6acec160f5d782`** at **19:44 UTC** (19:44 Europe/London). |
-| **Deploy server functions** | **#53** green on **`34a88e70`** (17:45 UTC) — **`assist` v75** — F1 **`colleagueFastChat`**, A4 **`query_data`**, M2–M3 **`resolve_report_section`** / **`patch_report`** on the gateway. **#54** green on **`2ace29ed`** (18:30 UTC) — **`assist` v76** — G4 A7–A9 schemas (`run_analysis` / spread measures). |
-| **Gateway drift** | **`node scripts/sync-assist.mjs`** on **`512eb89a`** — **no diff** (gateway copies match `src`). |
+| **Vercel production** | **READY** on **`3a2de00d`** — **`dpl_GtRXQPjcUCPRYHAtxQYV4XseVota`**; `/version.json` **`3a2de00d5e87f77754654a6c47bb44ba8f79fd0f`** **`built` 17:23 UTC** (17:23 Europe/London). Includes Luna conversation acts (PR #36) and G6 parked jobs (PR #35). |
+| **Deploy server functions** | **#58** green on **`edad2614`** (16:57 UTC) — **`assist` v79**, **`colleague-job` v2** — overnight job loop (JWT kick, 12 h / 24 rounds, `plan_job` / `job_step` on the server). Keepup **v1** unchanged. Previous: **#54** `assist` v76 (A7–A9). |
+| **Gateway drift** | **`node scripts/sync-assist.mjs`** on **`edad2614`** — **no diff** (deploy #58 step passed). |
 
 Previous full read-back: **14:32 UTC 22 November** (`62e0c6d3`), deploy **#38**, `assist` 61→62. The **Daily full gate** (#19)
 red on `540168f2` remains the first job (below).
@@ -157,27 +665,23 @@ send every ask to the deployed `assist` function through its check door (`docs/L
 
 ### 6. The build list from here — Luna's intelligence (`docs/LUNA-AGENT.md`, `docs/LUNA-ANALYSIS.md`)
 
-Rowland's direction is the first section of `CLAUDE.md`: the path is Luna linked to the data, graded as an AGENT — jobs
-finished alone, not questions answered. **Built and live:** G1 (a job taken and finished), G2a and G2b (she keeps up and reads
-a changed file herself), G3a and G3b (she already knows what her files say and how the customer stands), the second look at her
-own answer, the customer held by the code, and of G4 the slices A1, A2, A3, A5 and A6.
+Rowland's direction is the first section of `CLAUDE.md` and **`docs/LUNA-PRODUCT.md`**: the path is Luna linked to the data, graded as an AGENT — jobs
+finished alone, not questions answered — and as of 24 November she **acts** (schedules, overnight, remind, report, send), **workspaces** not projects, **Artifacts** the home of what she makes. **Built and live:** G1–G7 (G6 parked jobs, G7 weekly digest at Set up), G4 A1–A9, conversation acts, Luna work folders (drawer still says Projects).
 
 | Next | What | Where it is designed |
 |---|---|---|
+| **Workspaces on screen** | Rename ☰ **Projects** → **Workspaces** / **New workspace**; upload or connector starts in chat; person names it and moves it in | `docs/LUNA-PRODUCT.md` §3 — **being built** |
+| **Artifacts** | Home for dashboards and reports she makes — a card: title, when made, key metrics; chat is the birthplace | `docs/LUNA-PRODUCT.md` §2 — **live** (`ace59119`, PR #86). Unattended monitoring while the app is closed is still to build |
+| **Visible schedules** | “Run this report, send it to this person, daily” — first-class jobs in Luna › Schedules; Resend while shut | `docs/LUNA-PRODUCT.md` §1 — **live** (`3489a29a`, PR #88) |
 | **Proof next — job exam on the real model** | **Built 22–23 November:** *Check this* fixes and **160-word** `briefJobClose` on `colleagueAsk`. **12:15 UTC:** 13/14 (191 words). **14:11 UTC:** `--runs 3` blocked — allowance spent ($3 rolling cap). **Next:** one clean 14/14 run, then pass^3 when dollars are back. | `docs/LUNA-AGENT.md` §6 |
-| **A9** | A CSV or TSV read as a table like a workbook — **half-designed, no code** (§8) | `docs/LUNA-ANALYSIS.md` §2 |
-| **A4** | One engine for every source: lookups and calcs for `query_data`, a lookup that reaches another source | the same |
-| **A7** | Median, percentiles and spread — exact, or refused beyond a stated cap | the same |
-| **A8** | A relationship through the Analysis tool's own code, fed by a kept result (`run_analysis` with `resultId`) | the same |
-| A5's remainder | Weeks compared by their end date when two results are joined | the same, A5 |
+| A5's remainder | Weeks compared by their end date when two results are joined | `docs/LUNA-ANALYSIS.md` |
 | The engine | Effort by kind of turn (a change of effort throws away the cached conversation — read the audit's row 3 before trying); telling her the budget; a richer hand-over between goes | `docs/LUNA-AGENT.md` §5a rows 3, 4, 10 |
 | `read_record` | It reads one sentence, not the record — and a tool's paper is drawn by closures, so there is no text of a record to hand her yet; that model has to be made first | §5a row 9 |
 | Instructions v2 | Her instructions rewritten as a way of working, held beside the first and A/B'd on the real model — never swapped in blind | §5a row 7 |
-| **G2's remainder** | The cloud noticing a changed file on a schedule while the app is shut, and telling the phone | `docs/LUNA-AGENT.md` §4 |
-| **G5 · G6 · G7** | One yes for a plan · works when the app is shut (design first: it needs the data she reads in the cloud) · standing jobs | the same |
+| **G6 remainder** | Microsoft poll, server `readQuietly`, workbook bytes in cloud storage, server-side writes | `docs/LUNA-G6-SERVER.md` |
 
-Nothing here is started without Rowland's go beyond what he has already asked for: *"make Luna as intelligent as possible"*
-(21 November) covers the list above in that order; a new direction is his to give.
+The 24 November voice **is** the go for workspaces, Artifacts and visible schedules as the product. Schedules are live (drawer home + unattended Resend). Artifacts are live (independent records; regenerate on open). Unattended monitoring while the app is closed is still to build.
+*"make Luna as intelligent as possible"* (21 November) still covers the agent ladder. A new direction is his to give.
 
 ### 7. What a new agent will trip over
 
@@ -204,6 +708,7 @@ Nothing here is started without Rowland's go beyond what he has already asked fo
 - **Push the branch after every commit.** A restart has wiped unpushed work before. Commits here are plain sentences in the
   house voice; nothing names a model.
 - **The task list of the last session** is not in the repo; this section replaces it.
+- **Workspace means three things.** On Luna’s screen it is a named data folder (`docs/LUNA-PRODUCT.md`). In SaaS plans a “Luna workspace” was the person’s home — that is **personal Luna**, never labelled workspace. In the database `workspaces` are **lines**. Faultline **Projects** are methods. The live ☰ heading is still **Projects**.
 
 ### 8. Half-designed, no code: a CSV as a table (G4 slice A9)
 

@@ -242,7 +242,7 @@ await page.keyboard.press('Escape');
 await page.goto(`${BASE}/#/lines/${line1}`); await page.waitForTimeout(2000); await openLineMore(page);
 if (OUT) await page.screenshot({ path: `${OUT}/f-8-line-jobs.png` });
 const jobsSec = (await page.getByRole('region', { name: 'Projects on this line' }).innerText()).replace(/\s+/g, ' ');
-ok(/Line 1 performance Performance \(6M\)/.test(jobsSec), `19 Line 1's page: its job — ${jobsSec}`);
+ok(/Line 1 performance PDCA/.test(jobsSec), `19 Line 1's page: its job — ${jobsSec}`);
 await page.goto(`${BASE}/#/room`); await page.waitForTimeout(2500);
 ok(!/Projects: Line 1 performance/.test(await page.locator('.fac-card', { hasText: 'Line 1' }).first().innerText()), '20 the Factory line card omits project detail already available on the line');
 if (OUT) await page.screenshot({ path: `${OUT}/f-5-control-jobs.png` });

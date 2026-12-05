@@ -1,3 +1,6 @@
+import { LunaGlobe } from '../colleague/LunaGlobe';
+import { FactoryLineChoice } from './FactoryLineChoice';
+import { RecordReturnContext, useRecordReturn } from './recordProjectReturn';
 import { ActionRecordHost } from './ActionRecord';
 /* ONE FRAME. Rowland, 5 October: "too many doors opening… what's home is
  * home, really home, or the project home? it's just messy."
@@ -48,7 +51,7 @@ import { LunaChanged } from '../colleague/LunaChanged';
 import { CaseBar } from '../colleague/CaseFile';
 import { deskWide, lunaPanel, setLunaPanel, useLunaPanel } from '../colleague/lunaPanel';
 import { useAiMode } from '../colleague/aiMode';
-import { isEnvRoute, openEverything } from '../colleague/environment';
+import { isEnvRoute } from '../colleague/environment';
 /* Luna's home says when the cloud refused work or a file is too big, as the Story and the Lines page do — it is the first page now, and
    trouble with the backup must never be silent (found by the two-device sync, 12 November). Nothing is drawn when all is well. */
 import { CloudPanel } from '../cloud/CloudPanel';
@@ -87,12 +90,12 @@ function projectOf(route: Route, chainProject?: string): string | undefined {
   if (route.wsId) return chainProject;
   /* 6M opened as a TOOL (src/tools/sixm) sits in its line, never in a project's frame — its address carries the 6M, not a project to wear */
   if (route.name === 'sixmTool') return undefined;
-  if (route.name === 'paceReport') return route.query.get('project') ?? undefined;
+  if (route.name === 'paceReport' || route.name === 'quickSnags') return route.query.get('project') ?? undefined;
   /* A TOOL'S PAGE INSIDE A PROJECT carries it (lib/inProject; docs/PROJECTS.md,
      P2): the rail's tools open with ?project=, and the page keeps the
      project's rail. Outside one, the control room's, as before. */
   if (TOOL_LISTS.has(route.name)) return route.query.get(PROJECT_KEY) ?? undefined;
-  if (route.name === 'home' || route.name === 'room' || route.name === 'start' || route.name === 'projects' || route.name === 'share' || route.name === 'quickSnags' || RECORDS.has(route.name)) return undefined;
+  if (route.name === 'home' || route.name === 'room' || route.name === 'start' || route.name === 'projects' || route.name === 'share' || RECORDS.has(route.name)) return undefined;
   return route.id;
 }
 
@@ -108,31 +111,36 @@ const RECORDS = new Set<Route['name']>(['study', 'videoStudy', 'talk']);
  *  video study and a talk since 21 October (docs/PROJECTS.md, P2): made
  *  inside a project, it is the project's and opens in it. `undefined` while
  *  it is read; '' when it is on no project. */
-function useRecordProject(kind: 'standard' | 'study' | 'sixm' | undefined, id?: string): { project: string; line?: string } | undefined {
-  const [got, setGot] = useState<{ id: string; project: string; line?: string } | null>(null);
+function useRecordProject(kind: 'standard' | 'study' | 'sixm' | undefined, id?: string, balanceId?: string) {
+  const key = kind && id ? [kind, id, balanceId].join(':') : '';
+  const [got, setGot] = useState<{ key: string; id: string; kind: 'standard' | 'study' | 'sixm'; project: string; line?: string }>();
   useEffect(() => {
     let live = true;
+    let sequence = 0;
     if (!kind || !id) return;
     const load = () => void (async () => {
-      const r = kind === 'sixm'
+      const current = ++sequence;
+      const balance = kind === 'standard' && balanceId ? await getStudy(balanceId) : undefined;
+      const timing = balance?.tool === 'balance' && balance.standardId === id && !balance.deletedAt ? balance : undefined;
+      const r = timing ?? (kind === 'sixm'
         ? { projectId: '', workspaceId: (await loadPaceLines(id)).find(row => row.workspaceId)?.workspaceId }
-        : await (kind === 'standard' ? getStandard(id) : getStudy(id));
-      if (live) setGot({ id, project: r?.projectId ?? '', line: r?.workspaceId ?? undefined });
+        : await (kind === 'standard' ? getStandard(id) : getStudy(id)));
+      if (live && current === sequence) setGot({ key, id: timing?.id ?? id, kind: timing ? 'study' : kind, project: r?.projectId ?? '', line: r?.workspaceId ?? undefined });
     })();
     load();
     const off = onDataChange(load);
     return () => { live = false; off(); };
-  }, [kind, id]);
-  return kind && id && got?.id === id ? { project: got.project, line: got.line } : undefined;
+  }, [kind, id, key, balanceId]);
+  return key && got?.key === key ? got : undefined;
 }
 
 export function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const { projects, archived, loading } = useProjects();
   const chain = useWsChain(route.wsId);
   const lines = useFactoryLines();
-  const product = route.name === 'lineStandards' ? route.id : undefined;
+  const product = route.name === 'lineStandards' ? route.id : route.name === 'standard' ? route.lineId : undefined;
   const record = product ? 'standard' : route.name === 'sixmTool' && route.id ? 'sixm' : RECORDS.has(route.name) && route.id ? 'study' : undefined;
-  const recordOf = useRecordProject(record, product ?? route.id);
+  const recordOf = useRecordProject(record, product ?? route.id, product && route.query.get('at') === 'work' ? route.query.get('study') ?? undefined : undefined);
   /* a record: its own project or none; a line's list of its products: the
      project it was opened in, or none */
   const projectIdOf = record ? recordOf?.project || undefined
@@ -149,6 +157,8 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   /* THE SCOPE (lib/scope; docs/STRUCTURE.md §5): the factory, a line or a project — or Home */
   const naturalScope: Scope = scopeOf(route, { projectId: project ? projectId : undefined, lineId: recordOf?.line });
   const toolWorkspace = inToolWorkspace(route);
+  const recordReturn = useRecordReturn(toolWorkspace ? undefined : project, recordOf?.kind === 'sixm' ? undefined : recordOf?.kind, recordOf?.id, recordOf?.line, lines.find(l => l.id === recordOf?.line)?.name);
+  const registerLine = route.name === 'quickSnags' ? route.query.get('line') : undefined;
   const scope: Scope = toolWorkspace ? { kind: 'factory' } : naturalScope;
   const jobHere = useHere(route, project);
   const here = toolWorkspace ? 'tools' : scope.kind === 'project' ? (hereIn(route, 'project') === 'tools' ? 'tools' : jobHere) : hereIn(route, scope.kind);
@@ -165,10 +175,11 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
      page; never with AI Mode off. Closed, the frame is exactly as before. */
   const panel = useLunaPanel();
   const aiOn = useAiMode();
-  /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): at the front of Faultline, with AI Mode on, Luna is the page — no menu, no tabs, the bar a
-     quiet one, Everything one tap away */
+  /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): at the front of Faultline, with AI Mode on, Luna is the page — no menu, no tabs, a thin
+     bar (☰ chats drawer, Settings, you); Factory tools can be opened from a project or record search */
   const env = isEnvRoute(route, aiOn);
-  const lunaHere = aiOn && panel !== 'closed' && !env;
+  // The briefing shares Luna’s navigation but its main area contains the briefing, so replies need a panel.
+  const lunaHere = aiOn && panel !== 'closed' && (!env || route.name === 'today');
   /* on a phone, going to another page while Luna fills the screen brings the page to the front, Luna a bar at the foot — the person
      went there to see it (the floor: one thing at a time) */
   const pageHash = useHash();
@@ -179,7 +190,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
     if (lunaPanel() === 'open' && !deskWide()) setLunaPanel('min');
   }, [pageHash]);
   return (
-    <div className={'nv' + (env ? ' is-env' : '') + (lunaHere ? ` has-luna is-luna-${panel}` : '') + (!env && scope.kind === 'line' ? ' has-place' : '')}>
+    <RecordReturnContext.Provider value={recordReturn}><div className={'nv' + (env ? ' is-env' : '') + (lunaHere ? ` has-luna is-luna-${panel}` : '') + (!env && scope.kind === 'line' ? ' has-place' : '')}>
       <ScopeFrame env={env} clientScope={naturalScope} workspace={toolWorkspace ? 'Tools' : route.name === 'allActions' ? 'Actions' : undefined} scope={scope} project={project} projects={projects} lines={lines} here={env ? 'luna' : here} toolName={toolName} toolTo={toolTo} toolId={tool?.id} wsId={route.wsId} reading={!!reading} area={areaCrumbs(route)} />
       <main className="nv-main">{env && <CloudPanel />}{lunaHere && <CaseBar scope={scope} />}{lunaHere && <LunaChanged route={route} />}{children}</main>
       {lunaHere && (
@@ -187,19 +198,19 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
           <LunaSlot kind="panel" className="luna-slot-panel" />
           {panel === 'min' && (
             <button type="button" className="luna-min" data-luna-min onClick={() => setLunaPanel('open')}>
-              <span className="luna-min-orb" aria-hidden><Icon name="spark" size={14} /></span>
-              <span className="luna-min-l">Luna</span><span className="luna-min-s">tap to talk</span>
+              <LunaGlobe className="luna-min-orb" /><span className="luna-min-s">tap to talk</span>
             </button>
           )}
         </aside>
       )}
       <ActionRecordHost />
-      <QuickSnagHost wsId={route.wsId ?? (scope.kind === 'line' ? scope.wsId : undefined)} projectId={scope.kind === 'project' ? projectId : ''} />
+      <FactoryLineChoice />
+      <QuickSnagHost wsId={route.wsId ?? registerLine ?? (scope.kind === 'line' ? scope.wsId : undefined)} projectId={scope.kind === 'project' ? projectId : ''} />
       <ProblemPanelHost />
       {/* START A VISIT (docs/CONSULTANT-WORKSPACE.md C3) — one sheet, opened from the home, the client menu and the Story */}
       <StartVisitHost />
       <EverythingHost />
-    </div>
+    </div></RecordReturnContext.Provider>
   );
 }
 
@@ -241,10 +252,10 @@ function ScopeFrame({ scope, project, projects, lines, here, toolName, toolTo, t
     <>
       <ContextBar env={env} workspace={workspace} clientScope={clientScope} scope={scope} page={shown === workspace ? undefined : shown} tool={area?.report ? 'Area report' : toolName && toolName !== shown ? toolName : undefined} toolTo={area?.report ? undefined : toolTo} toolId={toolId} projects={all} lines={lines} projectId={scope.kind === 'project' ? project?.id : undefined}
         onLines={scope.kind === 'project' && !toolName ? onLines : undefined} />
-      {reading ? <NavChrome groups={[]} bar={[]} />
+      {!env && (reading ? <NavChrome groups={[]} bar={[]} />
         : scope.kind === 'project' && project ? <ProjectNav key={project.id} project={project} here={here} wsId={wsId} onPage={said} />
-          : scope.kind === 'line' ? <><LineNav key={scope.wsId} wsId={scope.wsId} name={lines.find(l => l.id === scope.wsId)?.name ?? 'This line'} here={here} projects={projects} onPage={g => setPage(bar(g))} />{!env && <LinePlacePanel wsId={scope.wsId} lines={lines} />}</>
-            : <FactoryNav projects={projects} here={here} area={area} onPage={g => setPage(bar(g))} />}
+          : scope.kind === 'line' ? <><LineNav key={scope.wsId} wsId={scope.wsId} name={lines.find(l => l.id === scope.wsId)?.name ?? 'This line'} here={here} projects={projects} onPage={g => setPage(bar(g))} /> <LinePlacePanel wsId={scope.wsId} lines={lines} /></>
+            : <FactoryNav projects={projects} here={here} area={area} onPage={g => setPage(bar(g))} />)}
     </>
   );
 }
@@ -354,6 +365,7 @@ function MethodNav(p: NavProps & { method: 'board' | 'tree' }) {
   const late = (counts.board?.late ?? 0) + (counts.materials?.late ?? 0) + (counts.checks?.late ?? 0);
   const groups = withJobStudy(projectGroups({ projectId: p.project.id, name: p.project.name, model: p.method, here: p.here, counts, late,
     lines: p.lines, notes: p.notes, tools: { pareto: !!p.project.pareto, tree: p.method !== 'tree' && !!p.project.leverTree }, wsId: p.wsId,
+    programKey: p.project.programKey,
     ...(method ? { method } : {}) }), p.wsId, p.here);
   return <NavChrome groups={groups} project={p.project} model={p.model} kind="project" onPage={p.onPage} />;
 }
@@ -487,7 +499,6 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
         <div className="nv-rail-head">
           <button type="button" className="nv-rail-brand" onClick={() => nav('/')} aria-label={`${PRODUCT.name} — home`}>
             <LogoMark size={34} id="rail" />
-            <span className="nv-rail-name">{PRODUCT.mark}</span>
           </button>
           <p className="nv-rail-tag">{PRODUCT.line}</p>
         </div>
@@ -516,9 +527,6 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
       {more && (
         <Sheet open onClose={() => setMore(false)} title="Menu">
           <div className="nv-sheet">
-            {/* EVERYTHING on a phone lives here (20 November — one header on Luna's page): its button left her top bar, which now holds
-                her one menu; this More wears the same icon, so the screen shows that icon once */}
-            <SheetRow icon="grip" label="Everything" hint="every page, line, project and record" onClick={() => { setMore(false); openEverything(); }} />
             <SheetRow label="Search lines, machines and records" onClick={() => { setMore(false); openSearch(); }} />
             <RailList groups={menu} go={go} />
           </div>

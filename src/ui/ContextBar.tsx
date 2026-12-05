@@ -8,13 +8,14 @@
  * project, found by typing — is its own button, Go to ▾ (27 October: the name was the switcher, and a
  * tap meant to go to the line opened a list instead). The mark is Home. */
 import { PRODUCT } from '../lib/product';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { goBack, nav } from '../state/useRoute';
-import { canGoBack, onTrail } from '../state/navHistory';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { goBack, nav, parseRoute, useRoute } from '../state/useRoute';
+import { previousPageHash, onTrail } from '../state/navHistory';
 import type { Project, Workspace } from '../types';
 import { matchScore, type Scope } from '../lib/scope';
 import { LogoMark } from './Logo';
 import { Icon } from './Icon';
+import { RecordReturnContext } from './recordProjectReturn';
 import { AccountMenu } from './AccountMenu';
 import { ForYouButton } from './ForYou';
 import { JumpTo } from './JumpTo';
@@ -23,17 +24,17 @@ import { QuickSnagButton } from '../snag/QuickSnag';
 import { Sheet } from './Sheet';
 import { lineHref } from './rail';
 import { AiDoor } from '../colleague/AiDoor';
-import { EverythingButton } from './Everything';
 import { ClientSwitch } from './ClientSwitch';
 import { VisitBadge } from './VisitBadge';
 import { setActiveClient, useClientScope, type ClientScope } from '../lib/activeClient';
+import { openChats } from '../colleague/environment';
 
-/** Where Luna's page draws her menu on a phone — in the environment's bar, so the phone has one header. */
+/** Where Luna's page draws her slim Settings menu — in the environment's bar (desk and phone). */
 export const LUNA_BAR_SLOT = 'nv-luna-slot';
 
 export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines, projectId, onLines, env = false, workspace, clientScope }: {
   workspace?: 'Tools' | 'Actions'; clientScope?: Scope;
-  /** THE ENVIRONMENT's bar (docs/LUNAR-ENVIRONMENT.md): the mark, the client, search, Everything, you — no crumbs, no Go to, no doors. */
+  /** THE ENVIRONMENT's bar (docs/LUNAR-ENVIRONMENT.md): ☰ (left drawer — chats, Projects, Library), Settings, you — Factory tools in the drawer foot; no Everything, no crumbs, no Go to. */
   env?: boolean;
   scope: Scope;
   /** The page of the scope you are on — the rail's line that is on. */
@@ -51,6 +52,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   /** In a project, the lines it is on — said after its name, each one tap to the line. */
   onLines?: { label: string; to: string }[];
 }) {
+  const recordReturn = useContext(RecordReturnContext);
   const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? 'Factory'
     : scope.kind === 'line' ? lines.find(l => l.id === scope.wsId)?.name ?? 'A line'
       : projects.find(p => p.id === scope.projectId)?.name ?? 'A project');
@@ -58,7 +60,15 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const home = workspace === 'Actions' ? '/actions' : workspace === 'Tools' ? '/tools' : scope.kind === 'line' ? lineHref(scope.wsId) : scope.kind === 'project' ? `/project/${scope.projectId}` : '/room';
   const [open, setOpen] = useState(false);
   const under = scope.kind === 'line' || scope.kind === 'project';
-  const back = useCanGoBack();
+  const route = useRoute();
+  const previous = usePreviousPage();
+  const back = !!previous;
+  const lunaHome = (route.name === 'home' || route.name === 'ai')
+    && !['c', 'line', 'project', 'folder', 'work'].some(key => route.query.get(key));
+  const previousRoute = previous && parseRoute(previous).name;
+  const previousWasHub = previousRoute === 'room' || previousRoute === 'factory' || previousRoute === 'overview' || previousRoute === 'story';
+  const toLunaHome = previousWasHub || !back;
+  const backLabel = toLunaHome ? 'Luna home' : 'Back — to the page you were on';
   /* THE CLIENT YOU ARE IN (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — named and switched beside the mark when the lines name
      more than one; Go to ▾ offers that client's lines and projects only */
   const cs = useClientScope();
@@ -72,25 +82,17 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   useEffect(() => { if (follow) setActiveClient(follow); }, [placeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (env) return (
     <header className="nv-top is-env">
-      <button type="button" className="nv-mark" onClick={() => nav('/')} aria-label={`${PRODUCT.name} — Luna`}>
-        <LogoMark size={28} id="nv" />
-        <span className="nv-name">{PRODUCT.mark}</span>
+      {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
+      <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Menu" title="Chats" data-ai-list-b data-ai-chats>
+        <Icon name="menu" size={20} />
       </button>
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       <VisitBadge cs={cs} />
-      {/* THE WAY OUT (13 November — Rowland: "I end up being on the main Luna interface, and then I can't get off it to get back into
-          the lines"): Back to the page you were on, when there is one, and the lines themselves — always there, always with its word */}
-      {back && <button type="button" className="nv-back" onClick={() => goBack('/room')} aria-label="Back — to the page you were on" title="Back to the page you were on" data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
-      <a className="nv-env-lines" href="#/room" data-env-lines aria-label="Lines — the factory's lines and their tools"><Icon name="home" size="1.1em" /><span>Lines</span></a>
+      {/* THE WAY BACK (13 November): to the page you were on, when there is one. Factory tools lives in the drawer foot — out of the way. */}
+      {!lunaHome && <button type="button" className="nv-back" onClick={() => toLunaHome ? nav('/') : goBack('/')} aria-label={backLabel} title={backLabel} data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
-      <JumpTo />
-      {/* ONE HEADER ON A PHONE (20 November — Rowland: "the way Luna, More, F, Lines etc looks messy and almost the same thing — combine
-          the header into one"): Luna's own row under this bar is gone on a phone; her one menu (her conversations and settings) is drawn
-          HERE by her page (screens/AiModeScreen, a portal into this slot). Everything gives its place to it on a phone — it is the first
-          row of the bottom bar's More, which wears the same icon, so the screen shows that icon once. */}
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
-      <EverythingButton />
-      <ForYouButton />
+      <JumpTo showButton={false} />
       <AccountMenu />
       {open && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
     </header>
@@ -99,7 +101,6 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
     <header className="nv-top">
       <button type="button" className="nv-mark" onClick={() => nav('/')} aria-label={`${PRODUCT.name} — home`}>
         <LogoMark size={28} id="nv" />
-        <span className="nv-name">{PRODUCT.mark}</span>
       </button>
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       {/* THE VISIT IN HAND (lib/visits, C3) — Business B · Visit 11 Nov ▾, its page and End the visit */}
@@ -112,8 +113,8 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
         {under && <><button type="button" className="nv-crumb nv-up" onClick={() => nav(scope.kind === 'project' ? '/projects' : '/room')} aria-label={scope.kind === 'project' ? 'Back to Projects' : 'Back to the factory'}><Icon name="chevronLeft" size={14} /><span className="nv-up-l">{scope.kind === 'project' ? 'Projects' : 'Factory'}</span></button><span className="nv-sep" aria-hidden>›</span></>}
         {/* THE PLACE, A CRUMB YOU CAN TAP (Rowland, 27 October: "Where is factory? Pick a line. I didn't pick a
             line") — its name opens its first page; picking another line or project is Go to ▾, said so */}
-        <button type="button" className={'nv-here' + (under ? '' : ' is-factory')} onClick={() => nav(home)} aria-label={`${name} — its first page`}>
-          <span className="nv-job-l">{name}</span>
+        <button type="button" className={'nv-here' + (under ? '' : ' is-factory')} onClick={() => nav(recordReturn?.to ?? home)} aria-label={recordReturn?.label ?? `${name} — its first page`} title={recordReturn?.label}>
+          <span className="nv-job-l">{recordReturn?.short ?? name}</span>
         </button>
         {onLines && onLines.length > 0 && onLines.length <= 2 && (
           <span className="nv-on">on {onLines.map((l, i) => <span key={l.to}>{i > 0 && ', '}<button type="button" className="nv-crumb nv-on-line" onClick={() => nav(l.to)} aria-label={`${l.label} — the line this project is on`}>{l.label}</button></span>)}</span>
@@ -198,8 +199,8 @@ function Switcher({ scope, projects, lines, cs, onClose }: { scope: Scope; proje
 }
 
 /** Whether this session has a page to go back to — follows the trail as the page moves (state/navHistory). */
-function useCanGoBack(): boolean {
-  const [can, setCan] = useState(canGoBack);
-  useEffect(() => onTrail(() => setCan(canGoBack())), []);
-  return can;
+function usePreviousPage(): string | undefined {
+  const [previous, setPrevious] = useState(previousPageHash);
+  useEffect(() => onTrail(() => setPrevious(previousPageHash())), []);
+  return previous;
 }

@@ -1,7 +1,7 @@
 /* SET UP › DATA CONNECTIONS (11 November, docs/DATA-CONNECTIONS.md — Rowland: "Production data connectivity is a core platform capability
  * … Luna should connect directly to the customer's production systems wherever possible").
  *
- * One calm page (docs/DESIGN.md): what this is and how the connections stand, one primary (Add a connection), then one list — each
+ * One calm product page (docs/DESIGN.md): what this is and how the connections stand, one primary (Add a connection), then one list — each
  * connection its name, its kind and line, and its health in words. A connection opened (?c=) shows what to give the business's system
  * (where to send, the token — shown ONCE when made, never again), its key for a pull (straight to the cloud's vault), its latest rows,
  * and, in folds, the mapping and Bring in a file or sample — the app's own import path through the same core the ingest function runs.
@@ -22,7 +22,9 @@ import { Icon } from '../ui/Icon';
 import { offerUndo } from '../ui/Undo';
 import { PRODUCT } from '../lib/product';
 import { productionDataOn, PRODUCTION_DATA_HELD } from '../lib/production/switch';
-import { MicrosoftCard, MicrosoftConnectSheet } from './MicrosoftConnect';
+import { MicrosoftCard, MicrosoftConnectSheet, OutlookCard } from './MicrosoftConnect';
+import { ConnectLink } from '../colleague/ConnectSheet';
+import { holdLink } from '../lib/fileLink/pending';
 
 const KIND_WORD: Record<string, string> = { push: 'Your system sends', pull: `${PRODUCT.name} fetches` };
 /** The sentence after the word — the word is already beside it, in its colour. */
@@ -39,11 +41,8 @@ export function DataConnectionsScreen() {
   const [rows, setRows] = useState<ProductionRecordRow[]>([]);
   const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState<{ id: string; token: string; sent: boolean } | null>(null);
-  /* CONNECT TO MICROSOFT (20 November, docs/CONNECTED-LUNA.md C2): the sheet with the steps — opened here, or by Luna's ＋ (?ms=1) */
-  const [msOpen, setMsOpen] = useState(() => route.query.get('ms') === '1');
-  /* the link arriving while the page is already open (the set-up's link followed in the same tab) opens the sheet too */
-  const msAsked = route.query.get('ms') === '1';
-  useEffect(() => { if (msAsked) setMsOpen(true); }, [msAsked, route.query]);
+  /* CONNECT TO MICROSOFT / A LINK (24 November): each is this page’s own view — never a drawer over Luna.
+     Microsoft when ?ms=1 or ?mail=1; a file by its link when ?link=1. */
   const load = useCallback(async () => {
     const [c, l, r] = await Promise.all([listConnections(), listWorkspaces(), listProduction()]);
     setConns(c); setLines(l.filter(w => !w.archived)); setRows(r);
@@ -56,6 +55,37 @@ export function DataConnectionsScreen() {
     : conns.length ? `${conns.length} connection${conns.length === 1 ? '' : 's'} to your own systems — ${rows.length.toLocaleString('en-GB')} production row${rows.length === 1 ? '' : 's'} kept on your lines as system data${failing ? `, ${failing} failing` : ''}.`
       : `None yet. Connect your MES, ERP or monitoring system and its production figures land on your lines as system data — what your system recorded, kept apart from what is measured or said — so ${PRODUCT.name} can answer why a line missed target.`;
   const conn = (conns ?? []).find(c => c.id === open);
+  const msOpen = route.query.get('ms') === '1' || route.query.get('mail') === '1';
+  const closeMs = useCallback(() => { if (msOpen) navReplace(here()); }, [msOpen]);
+  useEffect(() => {
+    if (!msOpen) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMs(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [msOpen, closeMs]);
+
+  const linkAsked = route.query.get('link') === '1';
+
+  if (msOpen) {
+    return (
+      <div className="wrap qsl dc-page" data-page="data-connections" data-ms-page>
+        <PageHeader eyebrow="FACTORY · SET UP" title="Connect to Microsoft" back={{ to: here(), label: 'Data connections' }}
+          says={<span className="sub">Use your organisation’s Microsoft account to connect.</span>} />
+        {/* ?ms=1&id=… — the link the automatic set-up prints (public/microsoft-setup.sh): this page, the Application ID in hand */}
+        <MicrosoftConnectSheet ownerSetup={route.query.get('setup') === '1'} outlook={route.query.get('mail') === '1'} approval={route.query.get('approval') === '1'} offered={route.query.get('id') ?? undefined} />
+      </div>
+    );
+  }
+
+  if (linkAsked && !conn && !adding) {
+    return (
+      <div className="wrap qsl dc-page" data-page="data-connections" data-link-page>
+        <PageHeader eyebrow="FACTORY · SET UP" title="Open a file URL" back={{ to: '/factory/data', label: 'Data connections' }}
+          says={<span className="sub">Open a file shared from OneDrive, SharePoint, Google Drive or Dropbox.</span>} />
+        <ConnectLink onPick={(file, origin) => { holdLink(file, origin); nav('/ai'); }} />
+      </div>
+    );
+  }
 
   return (
     <div className="wrap qsl dc-page" data-page="data-connections">
@@ -68,21 +98,26 @@ export function DataConnectionsScreen() {
       {!conn && !adding && (
         <section className="dc-group" aria-labelledby="dc-files-h">
           <h2 className="dc-h" id="dc-files-h">Files</h2>
-          <MicrosoftCard onOpen={() => setMsOpen(true)} />
+          <div className="dc-files">
+          <MicrosoftCard onOpen={() => nav('/factory/data?ms=1')} />
           {/* A LINK (21 November, docs/CONNECTED-LUNA.md X1b — Rowland: "I'm not a business, so I can't do the SharePoint thing … connect
-              to a URL and extract"; then "one button. Connect."): nothing to set up — Connect opens the link beside Luna */}
+              to a URL and extract"; then "one button. Connect."): nothing to set up — Connect opens this page’s own form */}
           <section className="ms-card dc-link-card" aria-label="A link" data-link-card>
             <span className="ms-card-ic" aria-hidden><Icon name="link" size="1.3em" /></span>
             <span className="ms-card-b">
-              <b className="ms-card-t">A link <StateTag tone="g">Ready</StateTag></b>
-              <span className="sub">A file shared from OneDrive, SharePoint, Google Drive or Dropbox. Nothing to set up.</span>
+              <b className="ms-card-t">Open a file URL <StateTag tone="g">Ready</StateTag></b>
+              <span className="sub">Paste an Excel or document link. The file owner controls access.</span>
             </span>
-            <button type="button" className="btn" onClick={() => nav('/ai?link=1')} data-link-card-open>Connect</button>
+            <button type="button" className="btn" onClick={() => nav('/factory/data?link=1')} data-link-card-open>Connect</button>
           </section>
+          </div>
         </section>
       )}
-      {/* ?ms=1&id=… — the link the automatic set-up prints (public/microsoft-setup.sh): the sheet open with the Application ID in hand */}
-      <MicrosoftConnectSheet open={msOpen} offered={route.query.get('id') ?? undefined} onClose={() => { setMsOpen(false); if (route.query.get('ms')) navReplace(here()); }} />
+
+      {!conn && !adding && <section className="dc-group" aria-labelledby="dc-email-h">
+        <h2 className="dc-h" id="dc-email-h">Email</h2>
+        <OutlookCard onSetup={() => nav('/factory/data?ms=1&mail=1')} />
+      </section>}
 
       {shown && <TokenOnce shown={shown} name={(conns ?? []).find(c => c.id === shown.id)?.name ?? ''} onDone={() => setShown(null)} />}
 
@@ -171,8 +206,8 @@ function AddConnection({ lines, onCancel, onMade }: { lines: Workspace[]; onCanc
         <button type="button" role="radio" aria-checked={kind === 'pull'} className={`chip${kind === 'pull' ? ' is-on' : ''}`} onClick={() => setKind('pull')}>{PRODUCT.name} fetches</button>
       </div>
       <p className="sub">{kind === 'push'
-        ? 'Your MES, ERP or integration tool posts JSON rows or a CSV to Luna with a token made here.'
-        : 'Luna asks your system’s web address for its rows on a schedule, with a key kept only in the cloud’s vault.'}</p>
+        ? 'You need permission to configure an export in your MES, ERP or integration tool. Faultline gives you an address and token for sending JSON or CSV.'
+        : 'Ask your system administrator for an HTTPS data endpoint that Faultline can reach and a read-only API key if it requires one.'}</p>
       <label className="dc-field">Name<input className="text-input" value={name} maxLength={120} placeholder="e.g. MES shift totals" aria-label="The connection’s name" onChange={e => setName(e.target.value)} /></label>
       <label className="dc-field">The system<input className="text-input" value={system} maxLength={80} placeholder="e.g. SAP, the MES" aria-label="The system" onChange={e => setSystem(e.target.value)} /></label>
       <label className="dc-field">Its line, for rows that name none

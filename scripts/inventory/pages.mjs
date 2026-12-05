@@ -24,17 +24,16 @@ export const PAGES = (sd, cap) => [
   /* THE Faultline ENVIRONMENT (11 November, docs/LUNAR-ENVIRONMENT.md): with AI Mode on, #/ is Luna at the centre — no menu, the bar Faultline's
      with Everything; the Story moved to #/story and the consultant's home to #/clients */
   { name: 'The Faultline environment — Luna at the centre', path: '#/', must: [
-    { what: 'Luna keeps the normal menu, with no unrelated scope tabs', sel: '.nv-rail .nv-ri.is-on', text: /^Luna$/, desk: true },
-    { what: 'the bar names the product, Faultline', sel: '.nv-top .nv-name', text: /^Faultline$/, desk: true },
-    /* on a phone the word gives way (13 November): the mark stays, named Faultline to a screen reader, and Lines keeps its word — the way out mattered more than the name (Rowland: "I can't get off … to get back into the lines") */
-    { what: 'the mark, named Faultline', sel: '.nv-top .nv-mark[aria-label^="Faultline"]', n: 1, phone: true },
-    { what: 'the way out — Lines, with its word', sel: '[data-env-lines]', text: /^Lines$/ },
-    /* 20 November — one header on a phone (Rowland: "the way Luna, More, F, Lines etc looks messy … combine the header into one"): Everything
-       left the PHONE's top bar for the first row of the bottom bar's More (the same icon, drawn once), and Luna's one menu — her
-       conversations, voice and settings — took its place; her own row under the bar is gone. A desk is as it was. */
-    { what: 'Everything, one tap away', sel: '[data-everything-open]', n: 1, desk: true },
-    { what: 'one header: Luna’s menu in the bar, with her name', sel: '.nv-top [data-luna-menu] .part-menu-b', text: /Luna/, n: 1, phone: true },
-    { what: 'the bar’s More at the foot — the menu, the search and Everything', sel: '.nv-bar .nv-bi', text: /^More$/, n: 1, phone: true },
+    { what: 'Luna product shell — no factory menu or scope tabs', sel: '.nv.is-env', n: 1 },
+    { what: 'Sunrise product look on the document', sel: 'html[data-luna-product="on"]', n: 1, desk: true },
+    { what: '☰ in one click — ChatGPT hamburger', sel: '.nv-top [data-ai-chats]', n: 1 },
+    { what: 'conversations sidebar (desk — ChatGPT left rail, 24 November)', sel: '.ai.is-list .ai-list', desk: true },
+    { what: 'Projects — Luna engagements', sel: '[data-luna-projects]', text: /Projects/, desk: true },
+    { what: 'New project — start a Luna data folder from Luna', sel: '[data-luna-new-project]', text: /New project/, desk: true },
+    { what: 'Library — this chat’s files, or a project’s', sel: '[data-luna-library]', desk: true },
+    { what: 'Chats — existing conversations', sel: '[data-luna-chats]', desk: true },
+    { what: 'New chat at the drawer foot', sel: '[data-ai-new]', text: /^New chat$/, desk: true },
+    { what: 'Settings — a short menu, never the capability dump', sel: '.nv-top [data-luna-menu] .part-menu-b', n: 1 },
     { what: 'Luna’s conversation is the page', sel: '[data-ai-slot="page"]', n: 1 },
     { what: 'her box', sel: '.ai-compose', n: 1 },
   ] },
@@ -82,12 +81,27 @@ export const PAGES = (sd, cap) => [
      the business's own systems, each with its health in words; one opened says where to send and its latest rows */
   { name: 'Data connections', path: '#/factory/data', must: [
     { what: 'Microsoft 365 — SharePoint and OneDrive, its stage in a word and its one button (Set up · Connect · Manage) opening its steps (20 November, docs/CONNECTED-LUNA.md C2)', sel: '[data-ms-card] [data-ms-connect]', text: /^(Set up|Connect|Manage)$/ },
-    { what: 'A link — Ready, nothing to set up: Connect opens the link beside Luna (21 November, docs/CONNECTED-LUNA.md X1b)', sel: '[data-link-card] [data-link-card-open]', text: /^Connect$/ },
+    { what: 'Outlook — Connect Outlook (or set up Microsoft first) so Luna can send on a confirm card (24 November, docs/LUNA-MAIL.md)', sel: '[data-ms-outlook-card] [data-ms-outlook]', text: /^(Connect Outlook|Set up Microsoft first)$/ },
+    { what: 'A link — Ready, nothing to set up: Connect opens this page’s own form (24 November — never a sheet over Luna)', sel: '[data-link-card] [data-link-card-open]', text: /^Connect$/ },
     { what: 'its title and its one sentence', sel: '[data-page="data-connections"] .part-head h1', text: /^Data connections$/ },
     { what: 'the Factory\'s Set up tab lit', sel: '.nv-tabs .nv-tab.is-on', text: /^Set up$/ },
     /* ON since 15 November (lib/production/switch; held 12–15 November): how the connections stand, and Add a connection */
     { what: 'how the connections stand, in one sentence', sel: '[data-dc-says]', text: /connections? to your own systems|^None yet\. Connect your MES/ },
     { what: 'a connection a row, its health in words', sel: '[data-connection] [data-dc-health]', n: 1 },
+  ] },
+  { name: 'Connect to Microsoft', path: '#/factory/data?ms=1', must: [
+    { what: 'its title — a factory product page, never a drawer (24 November)', sel: '[data-page="data-connections"] .part-head h1', text: /^Connect to Microsoft$/ },
+    { what: 'the way back to Data connections', sel: '.part-back', text: /Data connections/ },
+    { what: 'the work or school account needed to connect', sel: '[data-ms-hero-says]', text: /work or school account/ },
+    { what: 'where to get an account', sel: '[data-ms-sheet] .ms-help summary', text: /Need a Microsoft work or school account/ },
+    { what: 'use an existing device ID supplied by Faultline', sel: '[data-ms-device] > summary', text: /supplied by Faultline/ },
+    { what: 'customer IT approval', sel: '[data-ms-approval] > summary', text: /Get IT approval/ },
+    { what: 'where it stands in a word', sel: '[data-ms-sheet] [data-ms-stage]', text: /Not set up|Ready|Connected/ },
+  ] },
+  { name: 'Open a file URL', path: '#/factory/data?link=1', must: [
+    { what: 'its title — a factory product page, never a drawer (24 November)', sel: '[data-page="data-connections"] .part-head h1', text: /^Open a file URL$/ },
+    { what: 'the way back to Data connections', sel: '.part-back', text: /Data connections/ },
+    { what: 'the link form on this page, never a sheet over Luna', sel: '[data-link-page] [data-link-sheet]' },
   ] },
   { name: 'A data connection', path: '#/factory/data?c=seed-conn-mes', must: [
     { what: 'its health, its word beside it', sel: '[data-dc-health-one]', text: /Healthy\s+2 rows/ },
@@ -99,7 +113,7 @@ export const PAGES = (sd, cap) => [
     { what: 'Data connections, one line saying how they stand', sel: '[data-dc-door]', text: /Data connections\s*(\d+ connections? to your own systems|Connect your MES)/ },
   ] },
   { name: 'Today', path: '#/today', must: [
-    { what: 'the compatible briefing belongs to Factory; Today is no longer a menu destination', sel: '.nv-rail .nv-ri.is-on', text: /^Factory$/, desk: true },
+    { what: 'Luna product shell when AI Mode is on — no factory rail', sel: '.nv.is-env', n: 1, desk: true },
     { what: 'the greeting', sel: '[data-today] .pace-title', text: /^Good (morning|afternoon|evening)$/ },
     { what: 'the briefing — one to three things that want you, each a door', sel: '[data-brief]', n: 1 },
     { what: 'Luna\'s box (AI Mode on) — first, before the briefing (11 November, F1)', sel: '[data-today-luna] [data-today-ask]' },
@@ -236,6 +250,16 @@ export const PAGES = (sd, cap) => [
   ] },
   /* A LINE'S MACHINES — a tab of their own (27 October — Rowland: "I don't see your machine page"), each name opening its page */
   /* THE LINE'S ACTION TRACKER (7 November, src/line/actions): every problem on the line a row, its Gantt drawn from the rows */
+  { name: 'A line — Performance', path: `#/lines/${sd.line7WsId}?view=performance`, must: [
+    { what: 'Performance — import door', sel: '[data-line-performance]', n: 1 },
+    { what: 'line economics status in words', sel: '[data-le-economics-check]' },
+    { what: 'Import shift file', sel: '[data-le-import] [data-le-file]' },
+  ] },
+  { name: 'A line — Line economics', path: `#/lines/${sd.line7WsId}?view=setup`, must: [
+    { what: 'Line economics guide', sel: '[data-line-economics]', n: 1 },
+    { what: 'economics status in words', sel: '[data-le-status]' },
+    { what: 'Save line economics version', sel: '[data-le-save]' },
+  ] },
   { name: 'A line — its action tracker', path: `#/lines/${sd.wsId}?view=actions`, must: [
     /* Actions is its own line tab; the legacy problem tracker is honestly labelled inside it. */
     { what: 'Actions lit among the line\u2019s tabs', sel: '.nv-tabs .nv-tab[aria-current="page"] .nv-tab-l', text: /^Actions$/ },
@@ -291,7 +315,7 @@ export const PAGES = (sd, cap) => [
        Factory and lights it; the bar is Factory › the line, a crumb, beside Go to ▾; the line's tabs have Machines */
     { what: 'the menu names the line under Factory, lit', sel: '.nv-rail .nv-ri.is-place.is-on', desk: true },
     { what: 'the bar — the line a crumb, and Go to ▾ the picker', sel: '.nv-top .nv-goto', text: /^Go to/ },
-    { what: 'its tabs — Overview · Machines · Problems · Programs · Tools · Set up', sel: '.nv-tabs .nv-tab', n: 6 },
+    { what: 'its tabs — Overview · Machines · Problems · Programs · Tools · Performance · Set up', sel: '.nv-tabs .nv-tab', n: 7 },
     /* SIMPLER (10 November — Rowland: "Too busy … Tools obvious. Continue obvious"): Carry on under the tiles, every record in use one tap
        into itself; everything after the machines in one fold, More about this line, shut by default — the inventory opens every shut .fold
        first, so the parts inside it (Time a stop beside Stops timed, the stopwatch among the tools, Eyes on the line) are still checked here */
@@ -637,23 +661,25 @@ export const PAGES = (sd, cap) => [
   ] },
   { name: 'AI Mode — Luna', path: '#/ai', must: [
     /* 8 November, docs/AI-MODE.md: the colleague — the conversation, its context and its door */
-    /* a desk only since 20 November: on a phone her name is in the top bar (Luna ▾ — the phone line below), and the row that said only "Luna" under it is gone; a conversation's own title still has its row there (lunar-environment.mjs, tiny-navigation.mjs) */
-    { what: 'her name over the conversation — Luna (12 November: said once, not LUNA over Luna; LUNA stays over a conversation of its own title)', sel: '.ai-title', text: /Luna|./, desk: true },
-    { what: 'the empty conversation saying what it does', sel: '.ai-empty-h', text: /Ask Luna/ },
-    { what: 'two starting suggestions', sel: '.ai-empty .ai-sug', n: 2 },
+    /* a desk only since 20 November: on a phone her name is in the top bar (Luna ▾ — the phone line below), and the row that said only "Luna" under it is gone; a conversation's own title still has its row there (lunar-environment.mjs, tiny-navigation.mjs).
+       24 November empty env: the calm header hides the title row — the hero's name stands for it until the first turn. */
+    { what: 'the empty conversation is the globe, with no written name', sel: '.ai-empty .luna-globe' },
     { what: 'the box with Send', sel: '.ai-type' },
     /* 9 November, the box as a chat's: ＋ for a photo taken, photos or a factory document, and the round Send */
     { what: '＋ — a photo taken, photos or a factory document', sel: '.ai-type .ai-plus' }, { what: 'the round Send', sel: '.ai-type .ai-send' },
-    { what: 'the greeting over the empty conversation', sel: '.ai-empty-g', text: /^Good (morning|afternoon|evening)/ },
-    { what: 'Everything in the bar — the environment has no door to Luna, she is the page (11 November; the door stays on every other page)', sel: '[data-everything-open]', desk: true },
-    { what: 'on a phone her menu is in the bar, one header (20 November; Everything is in the bar’s More at the foot)', sel: '.nv-top [data-luna-menu] .part-menu-b', text: /Luna/, phone: true },
-    /* Phase 4, on the floor: Speak replies, Conversation, Sounds and Before you walk the floor sit under it */
-    { what: 'More ▾ — the voice and the floor check', sel: '.ai-head-acts .part-menu-b' },
-    /* 11 November, F2 — AI Mode calm: the conversation alone at first; the earlier conversations and the context each one tap away */
-    { what: 'Conversations — the earlier conversations one tap away', sel: '[data-ai-list-b]', desk: true },
-    { what: 'Show context — what it is on, being built, parked and the sources one tap away', sel: '[data-ai-ctx-b]', text: /Show context/, desk: true },
+    { what: 'Luna product shell — not the factory rail', sel: '.nv.is-env', desk: true },
+    { what: '☰ in one click (24 November — ChatGPT hamburger, not buried in ⋯)', sel: '.nv-top [data-ai-chats]', n: 1 },
+    { what: 'conversations sidebar on a desk', sel: '.ai.is-list .ai-list', desk: true },
+    { what: 'Workspaces, Library and Chats in the desk rail', sel: '[data-luna-drawer]', desk: true },
+    { what: 'New project — a Luna data folder from Luna', sel: '[data-luna-new-project]', text: /New project/, desk: true },
+    { what: 'Artifacts home for saved charts and reports', sel: '[data-luna-artifacts]', desk: true },
+    { what: 'Schedules — first-class jobs (what, when, who, last, next)', sel: '[data-luna-schedules]', desk: true },
+    { what: 'Settings in the thin bar', sel: '.nv-top [data-luna-menu] .part-menu-b', n: 1 },
+    /* 24 November — empty Luna env: Talk on the compose row, not in More */
+    { what: 'Talk on the compose row', sel: '.ai-tools .ai-voice', text: /Talk/, desk: true },
   ] },
   { name: 'How AI Mode is used', path: '#/ai/usage', must: [
+    { what: 'Luna product shell — thin bar, no factory menu', sel: '.nv.is-env', n: 1, desk: true },
     /* 8 November, docs/AI-MODE.md §9 (phase 5b): what it costs, what the colleague did, candidates for code — the seed has no
        cloud, so the page says it is not signed in and reads what the device holds */
     { what: 'the AI MODE eyebrow', sel: '.part-head .pace-eyebrow', text: /AI MODE/ },

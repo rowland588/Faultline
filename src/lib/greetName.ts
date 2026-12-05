@@ -4,7 +4,13 @@
 import { firstName } from './brand';
 import { myName } from './forYou';
 
-export function greetName(email?: string | null): string {
+export function accountName(value: unknown): string {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
+}
+
+export function greetName(email?: string | null, preferred?: unknown): string {
+  const chosen = accountName(preferred);
+  if (chosen) return chosen;
   const brand = firstName();
   if (brand) return brand;
   const said = myName().trim().split(/\s+/)[0];

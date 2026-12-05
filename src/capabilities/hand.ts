@@ -7,7 +7,7 @@
  * matters this much belongs in the code:
  *
  *   readOutOfHand   every READ a capability makes is looked at before it runs (capabilities/registry runCall): the line, project,
- *                   department, study, document, problem or source it names must be the customer in hand's — or everyone's, when
+ *                   department, study, document, problem, source or artifact it names must be the customer in hand's — or everyone's, when
  *                   all clients are shown — and never an archived customer's. Refused in words that say whose it is and how to
  *                   reach it; never a figure, never a name of what was found.
  *   handScope       the same scope every page of the app filters by (lib/activeClient clientScope), read once — for the readers that
@@ -16,6 +16,8 @@
  * What it leaves alone, on purpose: WRITES — each waits for the person's yes on a card that names where it will land, so the person
  * decides; and a record that is nobody's (a conversation, a template of the person's own, a draft) — it belongs to no customer and
  * is refused to none. */
+import { canReviewCustomers } from './ownerReview';
+import type { CapCtx } from './types';
 import { getProject, getSnag, getStudy, getWorkspace } from '../db';
 import { chosenClient, clientScope, type ClientScope, type Placed } from '../lib/activeClient';
 import { archivedKeys, customerKey, customersOf } from '../lib/customers';
@@ -49,7 +51,7 @@ const sourcePlace = (v: unknown): { line?: string; study?: string } => {
 /** WHY A READ MAY NOT BE MADE — or nothing. `input` is the capability's validated input: every place and record it names is looked
  *  up, and the first that is another customer's (or an archived customer's) refuses the read. A name that is no record is left to
  *  the capability to say. */
-export async function readOutOfHand(input: unknown): Promise<string | undefined> {
+export async function readOutOfHand(input: unknown, ctx?: CapCtx): Promise<string | undefined> {
   if (!input || typeof input !== 'object') return undefined;
   const o = input as Record<string, unknown>;
   const src = sourcePlace(o.source);
@@ -58,30 +60,39 @@ export async function readOutOfHand(input: unknown): Promise<string | undefined>
   const studies = [idOf(o.studyId), idOf(o.documentId), idOf(o.standardId), src.study].filter((x): x is string => !!x);
   const problems = [idOf(o.problemId)].filter((x): x is string => !!x);
   const sourceIds = [idOf(o.sourceId)].filter((x): x is string => !!x);
-  if (!lines.length && !projects.length && !studies.length && !problems.length && !sourceIds.length) return undefined;
+  const artifactIds = [idOf(o.artifactId)].filter((x): x is string => !!x);
+  if (!lines.length && !projects.length && !studies.length && !problems.length && !sourceIds.length && !artifactIds.length) return undefined;
   for (const id of sourceIds) {
     const st = await getStudy(id);
     const { sourceOf } = await import('../lib/data/sources');
     const src = st ? sourceOf(st) : undefined;
     if (!src) continue;
     const { standingNow, notInHandSaid } = await import('./data');
-    const standing = await standingNow(src);
+    const standing = await standingNow(src, ctx);
     if (!standing.in) return notInHandSaid(src, standing as Extract<typeof standing, { in: false }>);
   }
-  if (!lines.length && !projects.length && !studies.length && !problems.length) return undefined;
+  if (!lines.length && !projects.length && !studies.length && !problems.length && !artifactIds.length) return undefined;
   const s = await handScope();
   if (!anyOutOfHand(s)) return undefined;
+  for (const id of artifactIds) {
+    const st = await getStudy(id);
+    const whose = st && !st.deletedAt ? ((st.facts as { client?: string }).client ?? '') : '';
+    if (!st || !whose || await canReviewCustomers(ctx)) continue;
+    const gone = archivedKeys(s.archived);
+    if (gone.has(customerKey(whose))) return outOfHandSaid(st.name, whose, s);
+    if (s.filtering && customerKey(whose) !== customerKey(s.client)) return outOfHandSaid(st.name, whose, s);
+  }
   for (const id of lines) {
     const w = await getWorkspace(id);
     const whose = w ? s.lineClient(id) : '';
-    if (w && whose && !s.line(id)) return outOfHandSaid(w.name, whose, s);
+    if (w && whose && !s.line(id) && !await canReviewCustomers(ctx)) return outOfHandSaid(w.name, whose, s);
   }
   for (const id of projects) {
     const p = await getProject(id);
     const whose = p ? s.projectClients(id) : [];
-    if (p && whose.length && !s.project(id)) return outOfHandSaid(p.name, whose.join(', '), s);
+    if (p && whose.length && !s.project(id) && !await canReviewCustomers(ctx)) return outOfHandSaid(p.name, whose.join(', '), s);
   }
-  const placed = async (name: string, r: Placed): Promise<string | undefined> => { const whose = s.whose(r); return whose && !s.record(r) ? outOfHandSaid(name, whose, s) : undefined; };
+  const placed = async (name: string, r: Placed): Promise<string | undefined> => { const whose = s.whose(r); return whose && !s.record(r) && !await canReviewCustomers(ctx) ? outOfHandSaid(name, whose, s) : undefined; };
   for (const id of studies) {
     const st = await getStudy(id);
     const no = st && !st.deletedAt ? await placed(st.name, { workspaceId: st.workspaceId, projectId: st.projectId }) : undefined;

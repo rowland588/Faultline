@@ -15,9 +15,15 @@ export const HOW_SAID: readonly Exclude<HowKnown, 'verified'>[] = ['observed', '
 
 /** `chart` and `convreport`: a chart or a report made in the conversation (lib/data/outputs), its id `C…@version` / `D…@version` — drawn as a card
  *  in the conversation, never a chip that opens a page. */
-export interface CapRef { kind: 'line' | 'machine' | 'project' | 'problem' | 'study' | 'story' | 'action' | 'report' | 'page' | 'chart' | 'convreport' | 'result'; id: string; label: string; href: string }
+export interface CapRef { kind: 'line' | 'machine' | 'project' | 'problem' | 'study' | 'story' | 'action' | 'report' | 'page' | 'chart' | 'convreport' | 'result' | 'artifact'; id: string; label: string; href: string }
 
 export interface CapCtx {
+  /** Set by the authoring session from material actually available for this brief. */
+  actionOperation?: string;
+  reportOperation?: string;
+  documentBasis?: string;
+  documentPurpose?: 'training';
+  callId?: string;
   email?: string;
   /** The person's name on the actions (lib/forYou myName). */
   me?: string;
@@ -29,9 +35,13 @@ export interface CapCtx {
   /** The level the screen already knows for this person (cloud/access useAccess), which wins when given — e.g. the AI screen
    *  open on a project they were invited to as a client. */
   level?: Access;
+  /** Project for which the screen resolved level. */
+  levelProjectId?: string;
   /** When the person's latest words were heard (their turn's time) — a live measurement stamps an event at the moment it was said,
    *  not when the reply came back (docs/AI-OPERATING.md §4). */
   saidAt?: number;
+  /** The operator's own words for this turn, used to check a proposed measurement against its study. */
+  readingWords?: string;
 }
 
 /** `show` — the record or page the work is in, opened in AI Mode's work pane beside the conversation (lib/pane; docs/AI-OPERATING.md):
@@ -96,6 +106,8 @@ export interface ColleagueThread {
   awaiting?: ColleagueAwaiting;
   /** A job Luna has taken on (21 November, docs/LUNA-AGENT.md) — the goal and her own plan of it, kept up as she works. */
   job?: ColleagueJob;
+  /** G6 (23 November): the person left with this job open — the server may carry it on while the app is shut (docs/LUNA-G6-SERVER.md). */
+  handToServer?: boolean;
 }
 /** A JOB (21 November — Rowland: "it's not just about reading files and spouting out numbers … fully agentic"): a piece of work Luna
  *  takes and finishes. The goal in the person's words and HER OWN plan of it — a few steps she wrote, each to do · doing · done ·
@@ -114,6 +126,20 @@ export interface ColleagueAwaiting { tool: string; op: string; does: string; han
 /** A workbook attached in AI Mode (docs/WORKBOOKS.md) — its summary only; its cells stay in this device's private storage. */
 export interface ColleagueWorkbook { id: string; name: string; bytes: number; at: number; status: 'reading' | 'ready' | 'partial' | 'failed' | 'interrupted'; why?: string; sheets?: { name: string; state: string; rows: number; columns: number }[]; seconds?: number }
 export interface ColleagueImport { id: string; name: string; at: number; lineId?: string; columns: { reason: string; minutes?: string; count?: string; line?: string; date?: string }; rows: { category: string; mins?: number; events?: number; line?: string; at?: number }[]; skipped: string[] }
+/** Shift production CSV for Loss Engine v3 — read in code on attach in Luna. */
+export interface ColleagueLossShift {
+  id: string;
+  name: string;
+  at: number;
+  lineId?: string;
+  client?: string;
+  raw?: string;
+  headers: string[];
+  mapping: import('../lib/lossEngine/importShiftCsv').LossImportMapping;
+  mappingConfirmed?: boolean;
+  parsedFacts?: { sigmaMinutes: number; goodPacks: number };
+  report?: import('../lib/lossEngine/types').LossEngineReport;
+}
 /** A TASK the person is taking through to an outcome (10 November — Rowland: "The user describes the work. Faultline works out how to
  *  support it."): its goal in their words, its kind (capabilities/task ROUTES), its line, the tools it goes through in order (keys),
  *  and when it began — a step's progress is never stored, it is read from the line's records each time. */
@@ -233,3 +259,8 @@ export interface FactoryDraftBody {
 export interface DeviceTimer { id: string; label: string; endsAt: number }
 export const TIMERS_KEY = 'faultline.timers';
 export const TIMERS_EVENT = 'faultline-timers';
+
+/** A Luna reminder (remind_me) — a day, kept on this device, shown on her page. Never a Faultline action. Belongs to the signed-in person. */
+export interface LunaReminder { id: string; what: string; due: string; at: number; conversationId?: string; ownerId?: string }
+export const REMINDERS_KEY = 'faultline.lunaReminders';
+export const REMINDERS_EVENT = 'faultline-luna-reminders';

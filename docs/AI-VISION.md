@@ -1,5 +1,7 @@
 > **History.** This is the AI-platform direction of 18–19 October, ended by Rowland on 20 October (`docs/DIRECTION.md`, which overrides it). Nothing in it is a rule or a plan now; it is kept as the record of what was tried and why it stopped. Do not read it first.
 
+For current product intent and the demonstration rule, read [Luna’s product direction](DIRECTION.md). Earlier shell and provider decisions record the design at the time. Use the release handoff to check implementation status.
+
 # Faultline, AI-first — the review
 
 **Asked 18 October 2026** (Rowland's brief: *"If I were designing Faultline

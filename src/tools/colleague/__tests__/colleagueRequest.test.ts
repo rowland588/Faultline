@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { CAPABILITY_SCHEMAS } from '../../../capabilities/schemas';
+import { allowance, costMicros, lunaDailyAllowance } from '../../video/gatewayUsage';
+import { colleagueReply, readColleagueAsk, readContent, type ColleagueAsk } from '../colleagueAssist';
+import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from '../colleagueRequest';
+
+const defaults = lunaModelSettings(() => undefined);
+/** Tool names on a request. The social reply has no tools, and a tool entry is a union. */
+function listedTools(params: object): string[] {
+  const tools = 'tools' in params ? params.tools : undefined;
+  if (!Array.isArray(tools)) return [];
+  return tools.flatMap(tool => {
+    if (!tool || typeof tool !== 'object' || !('name' in tool) || typeof tool.name !== 'string') return [];
+    return [tool.name];
+  });
+}
+function input(text: string): ColleagueAsk {
+  const r = readColleagueAsk({
+    turns: [{ role: 'person', text, at: '09:00' }], focus: 'Private customer production figures', today: 'Monday',
+  });
+  if (!r.ok) throw new Error(r.why);
+  return r.ask;
+}
+
+describe('Claude request cost and capability routing', () => {
+  it('a literal greeting uses Haiku with only the greeting', () => {
+    const r = lunaClaudeRequest(input('Good morning, Luna!'), CAPABILITY_SCHEMAS, defaults);
+    expect(r.tier).toBe('social');
+    expect(r.model).toBe('claude-haiku-5-5');
+    expect(r.params).not.toHaveProperty('tools');
+    expect(r.params).not.toHaveProperty('fallbacks');
+    expect(r.params.messages).toEqual([{ role: 'user', content: 'Good morning, Luna!' }]);
+    expect(JSON.stringify(r.params)).not.toContain('Private customer');
+    expect(r.cacheTTL).toBeNull();
+  });
+
+  it('simple read-only questions use Sonnet with full tools; mixed or investigative work stays on Opus', () => {
+    const read = lunaClaudeRequest(input('What is open on line 7?'), CAPABILITY_SCHEMAS, defaults);
+    expect(read.tier).toBe('read');
+    expect(read.model).toBe('claude-sonnet-5-5');
+    expect(read.params).toHaveProperty('tools');
+    const ask = input('Hello, what does the line data tell us?');
+    const r = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults);
+    expect(r.tier).toBe('opus');
+    expect(r.model).toBe(defaults.work);
+    expect(r.params).toHaveProperty('tools');
+    expect(JSON.stringify(r.params.messages)).toContain(ask.focus);
+    const about = lunaClaudeRequest(input('What can you do?'), CAPABILITY_SCHEMAS, defaults);
+    expect(about.tier).toBe('opus');
+    expect(about.model).toBe(defaults.work);
+    expect(about.params).toHaveProperty('tools');
+    expect(JSON.stringify(about.params.messages)).toContain(ask.focus);
+    const how = lunaClaudeRequest(input('How are you?'), CAPABILITY_SCHEMAS, defaults);
+    expect(how.model).toBe('claude-haiku-5-5');
+    expect(how.params).not.toHaveProperty('tools');
+    const withImage = { ...input('Thanks'), images: [{ photo: 'P1', data: 'AAAA' }] };
+    expect(lunaClaudeRequest(withImage, CAPABILITY_SCHEMAS, defaults).fast).toBe(false);
+  });
+
+  it('offers bounded public search in Claude and keeps exams offline with five-minute history', () => {
+    const ask = input('Review the line data.');
+    const user = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults);
+    const exam = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, defaults, true);
+    expect('tools' in user.params && user.params.tools).toContainEqual({ type: 'web_search_20250305', name: 'web_search', max_uses: 3 });
+    expect(JSON.stringify(exam.params)).not.toContain('web_search_20250305');
+
+    expect(JSON.stringify(exam.params.messages)).toContain('"cache_control":{"type":"ephemeral"}');
+    expect(JSON.stringify(user.params.messages)).toContain('"ttl":"1h"');
+    expect(lunaModelSettings(() => undefined, 'high').effort).toBe('high');
+  });
+
+  it('keeps retrieved citations and charges only the searches the provider reports', () => {
+    const blocks = [{ type: 'web_search_tool_result', content: [] }, { type: 'text', text: 'Retrieved answer.', citations: [{ type: 'web_search_result_location', url: 'https://example.org/paper' }] }];
+    expect(readContent(blocks)).toEqual(blocks);
+    expect(colleagueReply(blocks).reply).toContain('https://example.org/paper');
+    expect(costMicros(defaults.work, { server_tool_use: { web_search_requests: 2 } })).toBe(20000);
+  });
+
+  it('offers research on a named unfamiliar concept and falls back honestly if browsing is disabled', () => {
+    const unknown = input('Is the Velorin seven-drum theorem an established manufacturing method?');
+    const live = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, defaults);
+    expect(JSON.stringify(live.params)).toContain('web_search_20250305');
+    expect(JSON.stringify(live.params.system)).toContain('ask for its spelling or context');
+    expect(JSON.stringify(live.params.system)).toContain("not this factory's number");
+    expect(JSON.stringify(live.params.system)).toContain('The work comes first');
+    expect(JSON.stringify(live.params.system)).toContain('rated capacity');
+    expect(JSON.stringify(live.params.system)).toContain('they asked you to learn');
+    const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
+    expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
+    expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');
+    expect(JSON.stringify(blocked.params.system)).toContain('method_knowledge');
+    expect(searchUnavailable(Object.assign(new Error('Web search is not enabled for the organization'), { status: 400 }))).toBe(true);
+    expect(searchUnavailable(Object.assign(new Error('Rate limit reached'), { status: 429 }))).toBe(false);
+  });
+
+  it('on Grok uses one configured model, thinks hard on the work, and sends a simple read less', () => {
+    const grok = lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_TOOLS' ? 'all' : undefined, 'low', 'grok');
+    expect(grok).toMatchObject({ work: 'grok-4.7', read: 'grok-4.7', social: 'grok-4.7', effort: 'high', tools: 'all' });
+    expect(lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_MODEL' ? 'claude-opus-5-5' : undefined, 'low', 'grok').work).toBe('grok-4.7');
+    expect(lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_SOCIAL_MODEL' ? 'grok-4.3' : undefined, 'low', 'grok').social).toBe('grok-4.3');
+    const hello = lunaClaudeRequest(input('Good morning, Luna!'), CAPABILITY_SCHEMAS, grok);
+    expect(hello.model).toBe('grok-4.7');
+    expect(hello.effort).toBe('low');
+    expect(hello.params).not.toHaveProperty('tools');
+    expect(hello.params).not.toHaveProperty('betas');
+    const read = lunaClaudeRequest(input('What is open on line 7?'), CAPABILITY_SCHEMAS, grok);
+    expect(read.tier).toBe('read');
+    expect(read.effort).toBe('low');
+    expect(read.params).not.toHaveProperty('betas');
+    const readNames = listedTools(read.params);
+    expect(readNames).toContain('list_problems');
+    expect(readNames).not.toContain('query_workbook');
+    const work = lunaClaudeRequest(input('Why did line 7 miss target?'), CAPABILITY_SCHEMAS, grok);
+    expect(work.model).toBe('grok-4.7');
+    expect(work.effort).toBe('high');
+    expect(work.params.output_config).toEqual({ effort: 'high' });
+    const workNames = listedTools(work.params);
+    expect(workNames.length).toBeGreaterThan(readNames.length);
+    expect(workNames).toContain('query_workbook');
+  });
+
+  it('adds a cache-safe depth note on pending rounds without changing effort', () => {
+    const ask = input('Carry on with the report.');
+    const pending = { carry: { v: 1 as const, rounds: [], content: [], refused: [] }, results: [] };
+    const r = lunaClaudeRequest({ ...ask, pending }, CAPABILITY_SCHEMAS, defaults);
+    expect(r.effort).toBe('low');
+    expect(JSON.stringify(r.params.messages)).toMatch(/DEPTH FOR THIS TURN/i);
+  });
+
+  it('both job paths express an eight-dollar daily cap in microdollars', () => {
+    const limit = lunaDailyAllowance(() => undefined);
+    const now = new Date().toISOString();
+    expect(limit).toEqual({ calls: 120, micros: 8_000_000 });
+    expect(allowance([{ at: now, cost_micros: 8_000_000 }], Date.parse(now), limit).ok).toBe(false);
+    expect(lunaDailyAllowance(name => name.endsWith('_USD') ? '0.25' : undefined).micros).toBe(250_000);
+  });
+});

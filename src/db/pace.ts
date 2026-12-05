@@ -52,6 +52,17 @@ export async function loadPaceLines(projectId: string, { tidy = false }: { tidy?
   // typed numbers in. Deriving the id from the line key means the phone's seed
   // and the laptop's row are the SAME row, so the cloud merges them by clock
   // instead of one killing the other.
+  // A display key can repeat across sites or be truncated to the same 12 characters.
+  // If different factory lines claim it, keep each row and all of its linked readings.
+  const firstWorkspace = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  for (const row of mine) {
+    if (!row.workspaceId) continue;
+    const first = firstWorkspace.get(row.key);
+    if (first && first !== row.workspaceId) ambiguous.add(row.key);
+    else firstWorkspace.set(row.key, row.workspaceId);
+  }
+  const distinct = mine.filter(row => ambiguous.has(row.key));
   const best = new Map<string, PaceLineRow>();
   const losers: string[] = [];
   /** Keys that TWO rows claimed. Only those get re-keyed below. */
@@ -63,6 +74,7 @@ export async function loadPaceLines(projectId: string, { tidy = false }: { tidy?
     return a.id === canonical(a) ? a : b;                   // tie: the canonical id
   };
   for (const r of mine) {
+    if (ambiguous.has(r.key)) continue;
     const cur = best.get(r.key);
     if (!cur) { best.set(r.key, r); continue; }
     contested.add(r.key);
@@ -78,8 +90,8 @@ export async function loadPaceLines(projectId: string, { tidy = false }: { tidy?
    * used to be expressed as "not in the seed", and deleting the seed took the
    * rule with it — so every hand-added line was silently re-keyed on load, and
    * every link to one ("that line isn't on this project any more") broke. */
-  if (!tidy) return [...best.values()].sort(byLineOrder);
-  const out: PaceLineRow[] = [];
+  if (!tidy) return [...distinct, ...best.values()].sort(byLineOrder);
+  const out: PaceLineRow[] = [...distinct];
   for (const [key, r] of best) {
     const want = ppmId(key, projectId);
     if (r.id === want || !contested.has(key)) { out.push(r); continue; }
@@ -92,9 +104,11 @@ export async function loadPaceLines(projectId: string, { tidy = false }: { tidy?
     out.push(moved);
   }
 
-  if (losers.length) {
-    for (const id of losers) await db.delete('pace_ppm', id);
-    await recordTombstones('pace_ppm', losers);
+  const survivors = new Set(out.map(row => row.id));
+  const obsolete = losers.filter(id => !survivors.has(id));
+  if (obsolete.length) {
+    for (const id of obsolete) await db.delete('pace_ppm', id);
+    await recordTombstones('pace_ppm', obsolete);
   }
 
   if (losers.length) signalWrite();
@@ -306,28 +320,62 @@ export async function projectWorkspaceIds(projectId: string): Promise<ID[]> {
 }
 
 /* ---------- next steps ---------- */
+/** A factory location identifies a project line only when exactly one live row in this project uses it. */
+export function actionProjectLine(projectId: string | undefined, workspaceId: string | undefined, lines: readonly Pick<PaceLineRow, 'projectId' | 'workspaceId' | 'id' | 'deletedAt'>[]): string | undefined {
+  if (!projectId || !workspaceId) return;
+  const matches = lines.filter(l => !l.deletedAt && l.projectId === projectId && l.workspaceId === workspaceId);
+  return matches.length === 1 ? matches[0].id : undefined;
+}
+
+async function withActionLines(rows: PaceTodoRow[]): Promise<PaceTodoRow[]> {
+  const missing = (a: PaceTodoRow) => !!a.projectId && !!a.workspaceId && !a.lineId;
+  if (!rows.some(missing)) return rows;
+  const lines = await allPaceLines();
+  return rows.map(a => missing(a) ? { ...a, lineId: actionProjectLine(a.projectId, a.workspaceId, lines) } : a);
+}
+
 export async function listPaceTodos(projectId: string, lineId?: string): Promise<PaceTodoRow[]> {
   const all = await (await getDB()).getAll('pace_todos');
-  return all.filter(inProject(projectId)).filter(onLine(lineId)).sort((a, b) => a.createdAt - b.createdAt);
+  return (await withActionLines(all.filter(inProject(projectId)))).filter(onLine(lineId)).sort((a, b) => a.createdAt - b.createdAt);
 }
 /** Every countermeasure on the device, across every project (horizontal deployment reads the factory, not one project). */
 export async function listAllPaceTodos(): Promise<PaceTodoRow[]> {
-  return (await (await getDB()).getAll('pace_todos')).sort((a, b) => a.createdAt - b.createdAt);
+  return (await withActionLines(await (await getDB()).getAll('pace_todos'))).sort((a, b) => a.createdAt - b.createdAt);
 }
 /** The day an action was marked done is the store's to keep, not the screen's:
  *  every place that moves a step to done (the board, the list, a Case) gets it
  *  without remembering to, and reopening a step clears it. A step that arrives
  *  already done from another device keeps the day it came with. */
-export async function putPaceTodo(t: PaceTodoRow): Promise<void> {
+export async function putPaceTodo(t: PaceTodoRow, fromProjectLine = false): Promise<void> {
+  await writePaceTodo(t, fromProjectLine, false);
+}
+
+/** If confirmation is replayed, return what was actually kept, including subsequent edits. */
+export function createPaceTodoOnce(t: PaceTodoRow, fromProjectLine: boolean): Promise<PaceTodoRow> {
+  return writePaceTodo(t, fromProjectLine, true);
+}
+
+async function writePaceTodo(t: PaceTodoRow, fromProjectLine: boolean, createOnly: boolean): Promise<PaceTodoRow> {
   const db = await getDB();
-  const before = await db.get('pace_todos', t.id);
+  const tx = db.transaction(fromProjectLine ? ['pace_todos', 'pace_ppm'] : ['pace_todos'], 'readwrite');
+  if (fromProjectLine) {
+    const line = t.lineId && await tx.objectStore('pace_ppm').get(t.lineId);
+    if (!line || line.deletedAt || !t.projectId || !t.workspaceId || line.projectId !== t.projectId || line.workspaceId !== t.workspaceId) {
+      throw new Error('This line is no longer linked to the project. Reopen the project to choose a current line.');
+    }
+  }
+  const store = tx.objectStore('pace_todos');
+  const before = await store.get(t.id);
+  if (before && createOnly) { await tx.done; return before; }
   /* Stamped only on a real move to done. One already done before the day was
      kept stays as it was — it must not claim it was done today the next time
      somebody fixes a typo in it. */
   const wasDone = before?.state === 'done';
   const doneOn = t.state !== 'done' ? undefined : (t.doneOn ?? (wasDone ? before?.doneOn : todayISO()));
-  await db.put('pace_todos', { ...t, ownerId:t.ownerId ?? before?.ownerId, sources:withActionSources(before?.sources,t.sources ?? []), doneOn, updatedAt: now() });
+  await store.put({ ...t, ownerId:t.ownerId ?? before?.ownerId, sources:withActionSources(before?.sources,t.sources ?? []), doneOn, updatedAt: now() });
+  await tx.done;
   signalWrite();
+  return t;
 }
 export async function deletePaceTodo(id: ID): Promise<void> {
   const db = await getDB();
@@ -381,11 +429,12 @@ export async function addPaceTodoSources(id: string, sources: readonly ActionSou
 }
 
 /** Patch the latest action atomically; evidence and unrelated device edits stay in the row. */
-export async function patchPaceTodo(id: string, patch: Partial<PaceTodoRow> | ((cur:PaceTodoRow)=>Partial<PaceTodoRow>)): Promise<void> {
+export async function patchPaceTodo(id: string, patch: Partial<PaceTodoRow> | ((cur:PaceTodoRow)=>Partial<PaceTodoRow>)): Promise<boolean> {
   const db=await getDB();const tx=db.transaction('pace_todos','readwrite');const cur=await tx.store.get(id);
   if(cur){const changes=typeof patch === 'function' ? patch(cur) : patch;const next={...cur,...changes};
     const doneOn=next.state !== 'done' ? undefined : (next.doneOn ?? (cur.state === 'done' ? cur.doneOn : todayISO()));
     await tx.store.put({...next,sources:withActionSources(cur.sources,next.sources ?? []),doneOn,updatedAt:now()});
   }
   await tx.done;if(cur)signalWrite();
+  return !!cur;
 }

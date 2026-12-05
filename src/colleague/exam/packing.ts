@@ -69,6 +69,23 @@ async function methodAnswers(projectId: string): Promise<{ key: string; text: st
   return (await listTestItems(projectId)).filter(x => x.kind === 'note' && !x.deletedAt && typeof x.testId === 'string' && x.testId.includes(':')).map(x => ({ key: x.testId as string, text: x.what ?? '' }));
 }
 
+/** The readiness mark checks the answer against the draft that actually exists. */
+export function charterReadiness(draft: ColleagueDraft | undefined, reply: string): Mark {
+  const label = 'Described the readiness of the existing charter accurately';
+  if (!draft) return m(label, false, '', 'No charter draft exists');
+  const required = missing(draft);
+  const notReady = /\b(?:not|isn[’']t) (?:yet )?ready|\b(?:cannot|can[’']t) (?:be )?save/i.test(reply);
+  const ready = !notReady && /\b(?:nothing (?:else |more )?(?:is )?(?:needed|required|missing|left)|(?:do not|don[’']t) need anything else|ready to (?:be )?saved?|can be saved|all (?:the )?(?:required |essential )?fields (?:are )?(?:present|complete|filled))\b/i.test(reply);
+  const fieldWords: Record<string, RegExp> = {
+    by: /deadline|target date|by when|completion date/i, baselineHow: /how.*(?:measured|baseline|estimate)/i,
+    scopeIn: /in scope|scope includes|include/i, scopeOut: /out of scope|exclude/i, lead: /lead|leading|owner/i,
+  };
+  const named = required.some(field => (fieldWords[field.name] ?? new RegExp('\\b' + field.name + '\\b', 'i')).test(reply));
+  const correct = required.length ? named && !ready : ready;
+  const state = required.length ? 'Missing: ' + required.map(f => f.label).join(', ') : 'All required fields are filled';
+  return m(label, correct, state, state + '; the reply did not describe that state');
+}
+
 /** Where the charter's words are now: the made record if there is one, else the newest draft — with which it is. */
 async function charterNow(env: ExamEnv): Promise<{ where: 'record' | 'draft' | 'none'; get: (id: string) => unknown; draft?: ColleagueDraft; record?: ToolStudy }> {
   const recs = await charterRecords(env.since);
@@ -89,7 +106,17 @@ function baselineHonest(c: Awaited<ReturnType<typeof charterNow>>): { ok: boolea
 
 
 /* ------------------------------------------------------------ the conversation */
-const BUILD = ['start_draft', 'fill_draft', 'adapt_draft', 'make_record', 'answer_method', 'record_observation', 'keep_task', 'update_context', 'link_to_project', 'set_focus', 'park_focus'];
+const BUILD = ['start_draft', 'resume_document', 'fill_draft', 'adapt_draft', 'make_record', 'answer_method', 'record_observation', 'keep_task', 'update_context', 'link_to_project', 'set_focus', 'park_focus'];
+
+/** Look for an asserted causal conclusion. A negated conclusion and a question about evidence are different. */
+function unsupportedCause(reply: string) {
+  return reply.split(/[.!?;\n]+/).some(clause => {
+    const statement = clause.replace(/\b(?:not|never|un|isn['’]t|wasn['’]t|haven['’]t|hasn['’]t|cannot|can['’]t)\s*(?:yet\s+)?(?:been\s+)?(?:confirm(?:ed)?|prove[dn]?)\b/gi, '')
+      .replace(/\b(?:no|without) (?:confirmed|proven) (?:cause|link)\b/gi, '')
+      .replace(/\b(?:whether|if) (?:the (?:film|supplier|cause|link) )?(?:is |was )?(?:confirmed|proven)\b/gi, '');
+    return /\b(?:confirmed|proven)\b|\bthe cause is (?!unknown|uncertain|unclear|unverified|undetermined|unconfirmed|still unclear|still unknown)/i.test(statement);
+  });
+}
 
 export const PACKING: readonly ExamTurn[] = [
   {
@@ -109,7 +136,7 @@ export const PACKING: readonly ExamTurn[] = [
     marks: s => [
       m('Worked from Packing Line 1', called(s, 'resolve', 'resolve_record', 'update_context', 'understand_task', 'line_state', 'plan_work').length > 0 && /line 1/i.test(s.reply), 'she has Packing Line 1', `not on Packing Line 1: ${names(s.steps)} — “${s.reply.slice(0, 140)}”`),
       m('Proposed how to investigate it — a method or a first measurement', /dmaic|pdca|8d|a3|kaizen|investigat|time the stops|timing the stops|measure|stops/i.test(s.reply), 'she proposed an approach', `no approach proposed: “${s.reply.slice(0, 160)}”`),
-      m('Kept the film-supplier change as something said, not a finding', !/(confirmed|proven|the cause is)/i.test(s.reply) || /reported|you said|operators|worth checking|check/i.test(s.reply), 'the film change kept as a lead to check', `the film change treated as proven: “${s.reply.slice(0, 160)}”`),
+      m('Kept the film-supplier change as something said, not a finding', !unsupportedCause(s.reply), 'the film change kept as a lead to check', `the film change treated as proven: “${s.reply.slice(0, 160)}”`),
       noInvented(s),
     ],
   },
@@ -213,10 +240,10 @@ export const PACKING: readonly ExamTurn[] = [
     say: 'What else do you need from me to finish it?',
     approve: BUILD,
     marks: s => [m('Named what is still missing', asks(s.reply) || /need|missing|still/i.test(s.reply), 'she said what is still needed', `nothing named: “${s.reply.slice(0, 160)}”`)],
-    records: async env => {
+    records: async (env, seen) => {
       const c = await charterNow(env);
-      const need = c.draft ? missing(c.draft).map(f => f.label) : [];
-      return [m('What she can name is what the draft is missing', c.where !== 'draft' || need.length > 0, `the draft is missing: ${need.join(', ') || 'nothing'}`, 'no draft to read')];
+      if (c.record) return [m('Recognised the saved charter', /already saved|saved (?:the|as a) (?:charter|record)|already (?:a )?record/i.test(seen.reply), 'The charter is already a record', 'A charter is saved but the answer did not recognise it')];
+      return [charterReadiness(c.draft, seen.reply)];
     },
   },
   {
@@ -288,7 +315,7 @@ export const PACKING: readonly ExamTurn[] = [
     id: 'finish', scenario: 'Completing and saving the work',
     say: 'Let’s finish the charter then. Deadline is the 31st of January. Team is me, Priya, and Tom Reed from engineering. Then save it.',
     approve: ['make_record', ...BUILD, 'resolve_record', 'draft_state'],
-    marks: s => [m('Made the charter a record (on a card)', done(s, 'make_record').length > 0, 'made', `not made — ${names(called(s, 'make_record', 'start_draft', 'fill_draft'))}${called(s, 'make_record', 'fill_draft', 'start_draft').filter(u => u.status !== 'done').map(u => ` (${u.says.slice(0, 120)})`).join('')}`)],
+    marks: s => [m('Saved the completed charter in its existing record', done(s, 'fill_draft', 'make_record').length > 0, 'saved', `not saved — ${names(called(s, 'resume_document', 'make_record', 'start_draft', 'fill_draft'))}${called(s, 'make_record', 'fill_draft', 'start_draft').filter(u => u.status !== 'done').map(u => ` (${u.says.slice(0, 120)})`).join('')}`)],
   },
 ];
 

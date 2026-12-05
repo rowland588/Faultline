@@ -44,10 +44,11 @@ await setup.getByLabel('Starts', { exact: true }).fill('06:00');
 await setup.getByLabel('Ends', { exact: true }).fill('14:00');
 await setup.getByLabel('Days breaks, minutes', { exact: true }).fill('30');
 await setup.getByLabel('Days breaks, minutes', { exact: true }).press('Tab');
-await setup.getByLabel('Days breaks, minutes', { exact: true }).blur();
+// The plan is rendered from WorkspaceProvider after the IndexedDB transaction commits.
+await setup.locator('.shift-plan').filter({ hasText: /450/ }).waitFor();
 await p.reload(); await p.locator('.line-details-form').waitFor();
 const shifts = await p.evaluate(async id => (await (await import('/src/db.ts')).getWorkspace(id)).shifts, id);
-ok(shifts.some(s => s.name === 'Days' && s.start === '06:00' && s.end === '14:00' && s.breakMin === 30), 'shift times and breaks save together and survive reload');
+ok(shifts.some(s => s.name === 'Days' && s.start === '06:00' && s.end === '14:00' && s.breakMin === 30), `shift times and breaks save together and survive reload (${JSON.stringify(shifts)})`);
 
 const use = async (name, machine) => {
   await t.go(`#/lines/${id}?view=tools`);

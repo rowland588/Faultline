@@ -1,8 +1,8 @@
 /* Connect to Microsoft (docs/CONNECTED-LUNA.md X1): the PKCE challenge against RFC 7636's own example, the ID check, Microsoft's words
  * said short, the files offered, the token renewed and forgotten, a download carrying where it came from, a newer version found. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { base64url, challengeOf, claimsOf, said, validClientId, accessToken, session, signOut, setClientId, clientId, clientIdFrom, explain, lastAccount } from '../auth';
-import { download, itemOf, newerThan, offered, shown } from '../graph';
+import { validMicrosoftTenant, base64url, challengeOf, claimsOf, said, validClientId, accessToken, session, signOut, signIn, setClientId, clientId, clientIdFrom, explain, lastAccount } from '../auth';
+import { checkFilesConnection, download, itemOf, libraries, myFiles, newerThan, offered, shown, sites } from '../graph';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -57,6 +57,18 @@ describe('the files offered', () => {
 });
 
 describe('the token on this device', () => {
+  it('opens the Microsoft window before any awaited PKCE work, so the click is still a user gesture', async () => {
+    setClientId('1a2b3c4d-1234-5678-9abc-1234567890ab');
+    vi.stubGlobal('location', { origin: 'https://faultline.example' });
+    const win = { closed: false, location: { href: '' }, close() { this.closed = true; } };
+    const open = vi.fn(() => win);
+    vi.stubGlobal('window', { open, setInterval, clearInterval });
+    const pending = signIn();
+    expect(open).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(win.location.href).toContain('login.microsoftonline.com'));
+    win.closed = true;
+    await expect(pending).rejects.toThrow('closed before it finished');
+  });
   it('is used while good, renewed a minute before it ends, forgotten when renewal fails', async () => {
     setClientId('1a2b3c4d-1234-5678-9abc-1234567890ab');
     store.set('faultline.ms.session', JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: Date.now() + 10 * 60_000 }));
@@ -72,6 +84,39 @@ describe('the token on this device', () => {
     expect(await accessToken()).toBeNull();
     expect(session()).toBeNull();
     signOut();
+  });
+});
+
+describe('Microsoft Graph pages', () => {
+  it('shows files from every page of a folder, with the same delegated token', async () => {
+    store.set('faultline.ms.session', JSON.stringify({ access: 'A1', expiresAt: Date.now() + 10 * 60_000 }));
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify(url.includes('skiptoken')
+        ? { value: [{ id: '2', name: 'June.xlsx', file: {}, parentReference: { driveId: 'D1' } }] }
+        : { value: [{ id: '1', name: 'May.xlsx', file: {}, parentReference: { driveId: 'D1' } }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/drive/root/children?$skiptoken=NEXT' }), { status: 200 });
+    }));
+    expect((await myFiles()).map(x => x.name)).toEqual(['June.xlsx', 'May.xlsx']);
+    expect(calls).toHaveLength(2);
+    expect(calls.every(x => x.init?.headers && (x.init.headers as Record<string, string>).authorization === 'Bearer A1')).toBe(true);
+  });
+  it('does not send a delegated token to a foreign next-page address', async () => {
+    store.set('faultline.ms.session', JSON.stringify({ access: 'A1', expiresAt: Date.now() + 10 * 60_000 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ value: [], '@odata.nextLink': 'https://example.net/collect' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(myFiles()).rejects.toThrow('outside Microsoft Graph');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+  it('also follows pages of SharePoint sites and their document libraries', async () => {
+    store.set('faultline.ms.session', JSON.stringify({ access: 'A1', expiresAt: Date.now() + 10 * 60_000 }));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.includes('/sites?')
+        ? url.includes('skiptoken') ? { value: [{ id: 's2', displayName: 'Quality' }] } : { value: [{ id: 's1', displayName: 'Operations' }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/sites?search=*&$skiptoken=NEXT' }
+        : url.includes('skiptoken') ? { value: [{ id: 'd2', name: 'Work instructions' }] } : { value: [{ id: 'd1', name: 'Documents' }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/sites/s1/drives?$skiptoken=NEXT' }
+    ), { status: 200 })));
+    expect((await sites('')).map(x => x.name)).toEqual(['Operations', 'Quality']);
+    expect((await libraries({ id: 's1', name: 'Operations' })).map(x => x.name)).toEqual(['Documents', 'Work instructions']);
   });
 });
 
@@ -117,4 +162,66 @@ describe('ready to connect (20 November — "it needs to be ready to connect")',
     signOut();
     expect(lastAccount()).toBe('');
   });
+});
+
+it('uses the customer directory when a guest token is renewed', async () => {
+  setClientId('1a2b3c4d-1234-5678-9abc-1234567890ab');
+  store.set('faultline.ms.session', JSON.stringify({ tenant: 'factory.onmicrosoft.com', access: 'old', refresh: 'refresh', expiresAt: 0 }));
+  const post = vi.fn(async () => new Response(JSON.stringify({access_token:'new',expires_in:3600})));
+  vi.stubGlobal('fetch',post);
+  expect(await accessToken()).toBe('new');
+  expect(post.mock.calls[0]).toContain('https://login.microsoftonline.com/factory.onmicrosoft.com/oauth2/v2.0/token');
+  expect(validMicrosoftTenant('factory.sharepoint.com')).toBe(false);
+  expect(validMicrosoftTenant('factory.com/other')).toBe(false);
+});
+
+describe('Microsoft connection checks', () => {
+  it('keeps a verified sign-in usable for SharePoint when the account has no personal OneDrive', async () => {
+    store.set('faultline.ms.session', JSON.stringify({ access: 'A', expiresAt: Date.now() + 600_000 }));
+    const paths: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      if (path === '/v1.0/me') return Response.json({ id: 'me', displayName: 'Consultant' });
+      if (path === '/v1.0/me/drive/root/children') return Response.json({ error: { code: 'BadRequest', message: 'Tenant has no SharePoint Online license.' } }, { status: 400, headers: { 'request-id': 'test-request' } });
+      if (path === '/v1.0/sites/client.sharepoint.com:/sites/Test') return Response.json({ id: 'site', displayName: 'Customer' });
+      if (path === '/v1.0/sites/site/drives') return Response.json({ value: [{ id: 'drive', name: 'Documents' }] });
+      throw new Error('Unexpected Graph URL');
+    });
+    const home = await checkFilesConnection('', false);
+    expect(home.account).toBe('Consultant');
+    expect(home.warning).toContain('Tenant has no SharePoint Online license.');
+    expect(home.warning).toContain('test-request');
+    paths.length = 0;
+    expect((await checkFilesConnection('https://client.sharepoint.com/sites/Test', true)).access).toContain('1 visible document library');
+    expect(paths).not.toContain('/v1.0/me/drive/root/children');
+    expect(paths).not.toContain('/v1.0/me/drive/recent');
+  });
+
+  it('does not report site access when Microsoft refuses to list the document libraries', async () => {
+    store.set('faultline.ms.session', JSON.stringify({ access: 'A', expiresAt: Date.now() + 600_000 }));
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ id: 'me' }))
+      .mockResolvedValueOnce(Response.json({ id: 'site' }))
+      .mockResolvedValueOnce(Response.json({ error: { code: 'accessDenied', message: 'Access denied' } }, { status: 403 })));
+    await expect(checkFilesConnection('https://client.sharepoint.com/sites/Test', true)).rejects.toThrow(/403.*accessDenied/);
+  });
+});
+
+it('renews private file access through the common authority without using or replacing the business session', async () => {
+  setClientId('11111111-2222-3333-4444-555555555555');
+  store.set('faultline.ms.session', JSON.stringify({ access: 'work', expiresAt: Date.now() + 600_000 }));
+  store.set('faultline.ms.session.fileLink', JSON.stringify({ access: 'expired', refresh: 'link-refresh', expiresAt: 1 }));
+  const request = vi.fn().mockResolvedValue(Response.json({ access_token: 'file-access', expires_in: 1200 }));
+  vi.stubGlobal('fetch', request);
+  expect(await accessToken(true)).toBe('file-access');
+  const [url, options] = request.mock.calls[0];
+  expect(url).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token');
+  const scopes = new URLSearchParams(options.body).get('scope')?.split(' ');
+  expect(scopes).toContain('Files.Read.All');
+  expect(scopes).not.toContain('Mail.Send');
+  expect(scopes).not.toContain('Sites.Read.All');
+  expect(await accessToken()).toBe('work');
+  signOut();
+  expect(session(true)).toBeNull();
 });

@@ -1,5 +1,7 @@
 # Workbooks in the conversation (10 November)
 
+On attachment Luna now acknowledges the workbook by name and asks what to do with it. Analysis, sheet profiles and period comparisons are available when requested. Large workbooks that stay on this device and partially readable workbooks are identified in the receipt. Multiple workbooks produce one acknowledgement. Progress disappears when reading finishes.
+
 Rowland, 10 November: *"Attach an Excel workbook to the conversation and start talking to Faultline about the business information inside
 it. The complexity belongs in the infrastructure, not in the user's experience."* — for genuinely large manufacturing workbooks, 50 MB and
 far beyond, through the chat's existing attach control.
@@ -88,8 +90,8 @@ tabs reading two workbooks at once, each right; an old .xls refused in words; th
 - **A phone.** Measured on a laptop-sized machine only; a phone has much less memory and storage. Not measured.
 - **Formulas are not recalculated** — the value Excel saved is used and said to be Excel's; a formula with no saved value counts as blank and
   is counted. A workbook saved by a program that saves no values (some exports) is said to have formulas with no saved value.
-- **Not read:** pivot tables' own layouts (their source data is), external links' targets, data connections, a Power Pivot data model,
-  macros, charts, comments — each listed by the profile. `.xls` and `.xlsb` are refused in words.
+- **Not read:** pivot tables' own layouts (their source data is; the reply names the row, column, and filter fields), external links' targets, data connections, a Power Pivot data model,
+  macros (named, never run), charts (named; a series is drawn only from cells already read, otherwise the chart is in the file and not redrawn), comments (listed with their cells, never added up) — each listed by the profile. `.xls` and `.xlsb` are refused in words. The cloud copy stays 50 MB.
   Cell colours painted by hand ARE read since 13 November (last section); colours set by a rule, and font colours, are not.
 - **The header** is found as the first row that is mostly words with data under it, and said; a sheet laid out differently (headers of
   numbers such as years, several tables on one sheet) may be read with the wrong header — the profile says the row it used and the colleague
@@ -124,7 +126,7 @@ case in `scripts/workbook/make-hourly-workbook.mjs` (made-up figures) and `first
   metric because I can see the way everything flows towards it"*). The reader follows each sheet's formulas to the COLUMNS of other
   sheets they use (`SheetProfile.drawsOn` — `SUMIFS('RAW data'!$M:$M, …)` counts one for that column, said by its heading; a range more
   than six columns wide is a lookup and left out) and reads what each pivot table adds up (`WorkbookProfile.pivotSums`, from the data
-  fields' names; layouts still not read). The first look says it beside each result column ("24 formulas on Board report draw on it")
+  fields' names; the layout's row, column, and filter fields are named, and the layout is still not a second set of numbers). The first look says it beside each result column ("24 formulas on Board report draw on it")
   and leads with the one the reports plainly rest on — three uses or more and twice the next — asking the person to confirm; when two
   columns are used about equally (the real 17 MB workbook: 229 against 230) it falls back to the rows filled and still asks. It will not
   help where summaries are typed-in numbers, and a shared formula is counted once, not once a cell.

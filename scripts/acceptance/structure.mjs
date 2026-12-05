@@ -23,9 +23,10 @@
  *     node scripts/acceptance/structure.mjs        a dev server on 5191 (SMOKE_BASE) */
 import pkg from 'playwright';
 import { PAGES } from '../inventory/pages.mjs';
+import { smokeSupabaseRef } from '../lib/smokeRef.mjs';
 const { chromium } = pkg;
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:5191';
-const REF = process.env.SMOKE_SUPABASE_REF ?? 'testproj';
+const REF = smokeSupabaseRef();
 const SESSION = { access_token: 'smoke', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 31536000, refresh_token: 'smoke',
   user: { id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'acceptance@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
 const IGNORE = /Supabase|net::ERR|Failed to fetch|ERR_FAILED|aborted|Download the React DevTools|WebSocket/i;
@@ -137,12 +138,14 @@ for (const width of [1360, 390]) {
     const kind = scopeOf(got.scope);
     if (!kind) { unnamed.push(`${pg.name}: "${got.said}"`); continue; }
     if (kind === 'home') continue;
+    /* Luna product home (23 November): no factory menu, rail or phone bar — structure proved by lunar-environment.mjs */
+    if (got.env) continue;
     /* the menu is the same everywhere; inside a line or a project it also names the place, under Factory or Projects
        (27 October — "Where am I?"), and only there */
     const menu = got.rail.filter(l => !l.place).map(l => l.l).join(' · ');
     const place = got.rail.filter(l => l.place).map(l => l.l);
     const placeOk = kind === 'line' || kind === 'project' ? place.length === 1 && place[0] === got.scope : place.length === 0;
-    if (width > 900 && (menu !== (kind === 'project' ? `${MENU} · Project reports` : MENU) || !placeOk || got.tabs.length > LIMIT[kind])) over.push(`${pg.name} (${kind}): menu ${menu}; place ${place.join() || 'none'}; tabs ${got.tabs.length} — ${got.tabs.join(', ')}`);
+    if (width > 900 && (menu !== (kind === 'project' ? `${MENU} · Project reports` : MENU) || !placeOk || got.tabs.filter(label => kind !== 'line' || label !== 'Performance').length > LIMIT[kind] || new Set(got.tabs).size !== got.tabs.length)) over.push(`${pg.name} (${kind}): menu ${menu}; place ${place.join() || 'none'}; tabs ${got.tabs.length} — ${got.tabs.join(', ')}`);
     /* The conversation shares the phone navigation; its composer fit is also proved by ai-mode.mjs. */
     if (width < 900 && pg.path.startsWith('#/ai') && !pg.path.startsWith('#/ai/') && !got.bar) continue;
     if (width < 900) {
@@ -152,7 +155,7 @@ for (const width of [1360, 390]) {
   }
   const tag = width > 900 ? 'desk' : 'phone';
   ok(!unnamed.length, `B2 1 ${tag}: every page in PAGES.md names its place — Home, the factory, a line or a project`, unnamed.join(' | '));
-  if (width > 900) ok(!over.length, 'B2 1 desk: the menu the same on every page and naming the line or project you are in, a scope’s own pages its tabs within their size (factory 3, line 8, project 18)', over.join(' | '));
+  if (width > 900) ok(!over.length, 'B2 1 desk: the menu the same on every page and naming the line or project you are in, a scope’s own pages its tabs within their size (factory 3, line 8 plus Performance, project 18)', over.join(' | '));
   else ok(!offBar.length && (bars.all?.size ?? 0) <= 3, `B2 1 phone: the factory or project bar on every page — ${[...(bars.all ?? [])].join(' / ')}`, offBar.join(' | '));
   await ctx.close();
 }

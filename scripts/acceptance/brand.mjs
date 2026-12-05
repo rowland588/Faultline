@@ -22,7 +22,10 @@ await page.evaluate(async id => { const db = await import('/src/db.ts'); const w
 
 /* ---- 1 · said once ---- */
 await t.go('#/story', 3000);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 await page.locator('.sheet-row', { hasText: 'Your brand' }).click(); await page.waitForTimeout(600);
 const name = page.getByLabel('Your name', { exact: true }), biz = page.getByLabel('Your business', { exact: true });
 ok((await name.inputValue()) === 'Rowland Glew' && (await biz.inputValue()) === 'Streamline Synergy', '1 the sheet offers Rowland Glew · Streamline Synergy');
@@ -32,7 +35,10 @@ await page.locator('input[aria-label="Choose a logo"]').setInputFiles('public/to
 ok((await page.locator('.brand-logo').count()) === 1, '1 a logo chosen is shown');
 await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(1500);
 await page.reload(); await page.waitForTimeout(2500);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 ok(/Rowland Glew · Streamline Synergy/.test(await page.locator('.sheet-row', { hasText: 'Your brand' }).innerText()), '1 kept after a reload — the row says Rowland Glew · Streamline Synergy');
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 
@@ -47,12 +53,15 @@ const dir = mkdtempSync(join(tmpdir(), 'brand-'));
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 300000 }), linePaper(page, 'everything')]);
 const file = join(dir, 'package.pdf'); await dl.saveAs(file);
 const pkg = t.norm(execFileSync('pdftotext', ['-raw', '-l', '2', file, '-'], { encoding: 'utf8' }));
-ok(/For Northfield Foods/.test(pkg) && /Prepared by Rowland Glew, Streamline Synergy/.test(pkg) && /Operational improvement for food manufacturers · rowland@streamlinesynergy\.co\.uk/.test(pkg) && /Made with Faultline/.test(pkg),
-  '3 the package\'s cover: For Northfield Foods · Prepared by Rowland Glew, Streamline Synergy · the strapline and contact · Made with Faultline');
+ok(/For Northfield Foods/.test(pkg) && /Prepared by Rowland Glew, Streamline Synergy/.test(pkg) && /Operational improvement for food manufacturers · rowland@streamlinesynergy\.co\.uk/.test(pkg) && /Made with Luna/.test(pkg),
+  '3 the package\'s cover: For Northfield Foods · Prepared by Rowland Glew, Streamline Synergy · the strapline and contact · Made with Luna');
 
 /* ---- 4 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 }); await t.go('#/story', 2500);
-await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
+await page.locator('.acct-btn').click();
+if (await page.locator('[data-fold="acct-yours"] .fold-toggle').getAttribute('aria-expanded') === 'false') {
+  await page.locator('[data-fold="acct-yours"] .fold-toggle').click();
+}
 await page.locator('.sheet-row', { hasText: 'Your brand' }).click(); await page.waitForTimeout(600);
 ok((await page.getByLabel('Your name', { exact: true }).isVisible()) && (await t.wide()) <= 1, '4 the phone: the sheet fits, nothing off the side');
 
@@ -63,12 +72,10 @@ ok((await page.getByLabel('Your name', { exact: true }).isVisible()) && (await t
   await t.go('#/room', 1500); await page.reload(); await page.waitForTimeout(3000);   /* a fresh page: no sheet left open by the steps above */
   ok((await page.locator('.build-stamp').count()) === 0, 'update: the Lines page no longer carries the build line');
   await page.locator('.acct-btn').click(); await page.waitForTimeout(1200);
-  const secs = (await page.locator('.sheet .acct-sec').allInnerTexts()).map(x => x.trim().toLowerCase());
-  /* calm since 20 November (Rowland: "clean up the profile section, very busy"): you, one line a row, then one heading — App and
-     backup — over Update and the backup; it was three headings and a sentence under every row (13 November) */
-  ok(secs.length === 1 && secs[0] === 'app and backup' && (await page.locator('.sheet .acct-who').count()) === 1, `update: the Account sheet calm — you, your rows, then App and backup (${secs.join(' · ')})`);
+  ok(await page.locator('.acct-who + [data-acct-update] button').isVisible(), 'update is the first action below the account identity');
+  ok(await page.locator('.acct-backup:not([open])').count() === 1, 'backup diagnostics start closed');
   const up = await t.words('[data-acct-update]');
-  ok(/^Update Faultline Build \d{4}-\d\d-\d\d/.test(up), `update: Update Faultline, with the build this device is on — "${up}"`);
+  ok(/^Update Luna Build \d{4}-\d\d-\d\d/.test(up), `update: Update Luna, with the build this device is on — "${up}"`);
   const solid = await page.locator('.sheet').evaluate(e => getComputedStyle(e).backgroundColor);
   ok(solid === 'rgb(255, 255, 255)' && (await t.wide()) <= 1, `update: the sheet is solid (${solid}), nothing off the side`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);

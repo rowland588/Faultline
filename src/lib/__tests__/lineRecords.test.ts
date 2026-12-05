@@ -133,7 +133,7 @@ describe('how a line\'s program was proved', () => {
     expect(proofOf(programs[3], [])).toEqual({ word: 'Signed off by hand — nothing said shows it', tone: 'a' });
     expect(proofOf(programs[4], [])).toBeUndefined();
     /* a paper that cannot see the job's tests still says a test proved it */
-    expect(proofOf(programs[0], undefined)?.word).toBe('Proved by its test in Commission');
+    expect(proofOf(programs[0], undefined)).toMatchObject({unavailable: true, word: expect.stringContaining('access to the archived project')});
   });
   it('the line\'s programs report carries it under each proved one', () => {
     const r = lineProgramsReading([{ id: 'ws-7', name: 'Line 7', machines: [], programs }], T, { tests: [test], studies: [study] });
@@ -188,4 +188,10 @@ describe('a project\'s stage-only programs on its line', () => {
     expect(tile({ n: 3, proved: 1, late: 0, onStage: 2 }).of).toBe('of 3 · 2 more on a project’s Commission');
     expect(tile({ n: 0, proved: 0, late: 0 }).of).toBe('no program planned on the line');
   });
+});
+
+it('the line report distinguishes six untimed events from one timed stop', () => {
+  const base: LineReading = {name:'Fixture', problems:{open:0, late:0, critical:0}, programs:{n:0, proved:0, late:0}, stops:{n:6, minutes:0, untimed:6}, day:{missing:['its speed']}, jobs:0};
+  expect(lineTiles(base)[2]).toMatchObject({k:'Stops counted', v:'6', of:expect.stringContaining('no duration')});
+  expect(lineTiles({...base, stops:{n:7, untimed:6, minutes:12}})[2]).toMatchObject({v:'12 min', of:expect.stringMatching(/1 stop,.*6 more counted/)});
 });

@@ -32,7 +32,7 @@ const IGNORE = /Supabase|net::ERR|Failed to fetch|ERR_FAILED|aborted|Download th
 let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -79,6 +79,7 @@ ok(/#\/project\/[^/]+/.test(page.url()), '2 the project made and opened', page.u
 const projectAt = page.url().match(/#\/project\/[^/?]+/)[0];
 await go(projectAt);
 ok((await menu()).join(' · ') === `${MENU} · Project reports` && (await lit()).join() === 'Line 4 new case packer' && (await place()).join() === 'Line 4 new case packer', '2 inside it, the same menu, the project named under Projects and lit', `${(await menu()).join(' · ')} | ${(await lit()).join()}`);
+await page.locator('.nv-tabs .nv-tab.is-on').waitFor();
 const ptabs = await tabs();
 /* The project's daily work and machine work have five clear destinations. */
 ok(ptabs.map(t => t.replace(/\d.*$/, '').trim()).join(' · ') === 'Now · Machines · Problems · Reports · More' && await tabOn() === 'Now', '2 its own pages as tabs — Now · Machines · Problems · Reports · More, Now on', `${ptabs.join(' · ')} [${await tabOn()}] ${page.url()}`);
@@ -98,7 +99,7 @@ await go('#/factory');
 await page.locator('li.fac-line[data-line="Line 9"] a.fac-line-name').click(); await page.waitForTimeout(1200);
 ok(/#\/lines\//.test(page.url()), '3 a line opened from Lines', page.url());
 const ltabs = await tabs();
-ok(ltabs.join(' · ') === 'Overview · Machines · Problems · Actions · Programs · Tools · Reports · Settings' && await tabOn() === 'Overview', '3 its own pages as tabs, Overview on (Machines its own, 27 October)', ltabs.join(' · '));
+ok(ltabs.join(' · ') === 'Overview · Machines · Problems · Actions · Programs · Tools · Performance · Reports · Settings' && await tabOn() === 'Overview', '3 its own pages as tabs, Overview on (Machines its own, 27 October)', ltabs.join(' · '));
 ok((await menu()).join(' · ') === MENU && (await lit()).join() === 'Line 9', '3 the same menu, the line named under Factory and lit', (await lit()).join());
 ok(/^Factory › Line 9/.test(await bar()), '3 the bar starts with the way back: ‹ Factory', await bar());
 await scopePage(page, 'Programs'); await page.waitForTimeout(900);

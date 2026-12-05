@@ -77,7 +77,7 @@ ok((await pane.getAttribute('data-work-kind')) === 'chart' && /Jam 15/.test(alt 
 const CH = await page.evaluate(async () => { const d = await import('/src/db.ts'); const s = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0]; return s?.facts?.charts?.[0]?.id ?? ''; });
 let D = '';
 const build = async (words, input) => { plan = [() => calls(['b', 'build_report', { ...(D ? { reportId: D } : {}), ...input }])(), b => { D = D || result(b)?.data?.reportId; return then('Done.')(); }]; await send(words); await answered(); };
-await build('Put it in a report.', { title: 'Line 2 downtime', op: 'add', section: { kind: 'chart', heading: 'Where the time goes', chartId: CH } });
+await build('Build a report titled Line 2 downtime, starting with the chart called Where the time goes.', { title: 'Line 2 downtime', op: 'add', section: { kind: 'chart', heading: 'Where the time goes', chartId: CH } });
 await build('Add the finding.', { op: 'add', section: { kind: 'finding', heading: 'Jams lead', text: 'Jams cost 15 minutes — 50% of the 30 recorded.', evidence: [R1] } });
 const doc = page.locator('[data-work-made] [data-report-doc]');
 const docText = await doc.innerText().catch(() => '');
@@ -113,7 +113,7 @@ ok(/Bagger/.test(mac) && /on Line 2/.test(mac) && /Bags not opening on the Bagge
 ok((await page.locator('[data-work-context="line"]').count()) === 1, '5 the line under them');
 await page.locator('[data-wctx-open-machine]').click();
 await page.waitForTimeout(2000);
-ok(/\/lines\/[^/]+\/machine\/Bagger/.test((await page.locator('[data-work]').getAttribute('data-work-href')) ?? ''), '5 the machine opens its own page as the work');
+ok(/\/lines\/[^/]+\/machine\/Bagger/.test(new URL(page.url()).hash) && (await page.locator('[data-work-frame]').count()) === 0, '5 the machine opens its own page — not a framed overlay');
 
 /* ---- 6 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 });

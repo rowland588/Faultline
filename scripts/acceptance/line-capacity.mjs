@@ -250,6 +250,7 @@ await page.locator('.vc-says').first().waitFor({ timeout: 10000 }).catch(() => {
   ok(!!t.short && drawn.includes('L I N E C A P A C I T Y') && drawn.includes(t.short), `7 the card at the line: "${t.short}"`);
   await page.keyboard.press('Escape');
 
+  await page.waitForFunction(() => !document.querySelector('.ls-print-card') && !history.state?.flPanel);
   /* and The SMED into this product › opens it */
   await go(CAP);
   try { await page.locator('.shc-go').click(); } catch (error) {

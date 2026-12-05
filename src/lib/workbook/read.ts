@@ -2,8 +2,9 @@
  * defined names, tables), each sheet's rows streamed into the column store with its profile built as it goes (the header row found, each
  * column's type, blanks, errors, formulas and those Excel saved no value for, repeated rows, the same name written differently, hidden
  * columns, merged cells), the links between sheets, and what is in the file but is not read (pivot tables, external links, connections, a
- * data model, macros, charts) — listed, never silently ignored. Nothing is recalculated: a formula's value is the one Excel saved. */
-import { zipIndex, entryText, entryString, ZipError, type ByteSource, type ZipEntry } from './zip';
+ * data model, macros, charts, comments) — named, never silently ignored, and never a second set of figures. Nothing is recalculated: a
+ * formula's value is the one Excel saved. A chart's saved picture is not a figure either. */
+import { zipIndex, entryText, entryString, entryChunks, ZipError, type ByteSource, type ZipEntry } from './zip';
 import { SheetScanner, SharedStringsScanner, tagsOf, colName, cellRef, type RawRow, type RawCell } from './xml';
 import { CHUNK, Kind, chunkKey, rowsKey, packChunk, unpackChunk, putJson, type WorkbookStore } from './store';
 import { textNumber, textDate, isTotalLabel, DURATION, NAMING, UNIT } from './textCells';
@@ -12,6 +13,7 @@ import { fillWords } from './colours';
 import { criteriaOf } from './criteria';
 import { weekOf, weekNames, type WorkWeek } from './week';
 import { isTabularName, tabularBytesFrom } from './csv';
+import { chartDetail, commentLines, commentsDetail, macroDetail, macroNames, pivotDetail, pivotLayout, spanOf } from './aside';
 
 export const PROFILE_VERSION = 1;
 /** Whole numbers kept a column, for the links between sheets. */
@@ -477,7 +479,7 @@ export class SheetBuilder {
         s.formulas += 1; this.formulas += 1;
         if (!s.formula && c.f) s.formula = c.f.slice(0, 160);
         if (c.f) this.follow(c.f);
-        if (c.v === undefined) { s.noValue += 1; this.noValue += 1; }
+        if (c.v === undefined && c.text === undefined) { s.noValue += 1; this.noValue += 1; }
       }
       if (c.t === 's' && c.v !== undefined) { kind = Kind.Str; val = Number(c.v); }
       else if (c.t === 'inlineStr') { if (c.text) { kind = Kind.Str; val = this.strings.id(c.text); } }
@@ -485,7 +487,7 @@ export class SheetBuilder {
       else if (c.t === 'b') { if (c.v !== undefined) { kind = Kind.Bool; val = c.v === '1' ? 1 : 0; } }
       else if (c.t === 'e') { if (c.v !== undefined) { kind = Kind.Err; val = this.strings.id(c.v); } }
       else if (c.t === 'd') { const ms = Date.parse(c.v ?? ''); if (Number.isFinite(ms)) { kind = Kind.Date; val = ms; } }
-      else if (c.v !== undefined && c.v !== '') {
+      else if (c.v !== undefined && c.v.trim() !== '') {
         const n = Number(c.v);
         if (Number.isFinite(n)) {
           /* a TIME that is time lost or taken (an elapsed format, or a heading that says so) is minutes to add up, not a date */
@@ -557,7 +559,7 @@ export class SheetBuilder {
   async drain(): Promise<void> { const p = this.pending; this.pending = []; await Promise.all(p); }
 
   /** One column's cells, chunk by chunk, read back and written again as `fn` leaves them — its counts made again from what is written. */
-  private async rewrite(s: Slot, fn: (kinds: Int8Array, vals: Float64Array, n: number) => void): Promise<void> {
+  private async rewrite(s: Slot, fn: (kinds: Int8Array, vals: Float64Array, n: number, rows: Int32Array) => void): Promise<void> {
     s.c = { number: 0, text: 0, date: 0, bool: 0, error: s.c.error, blank: 0 };
     s.min = Infinity; s.max = -Infinity; s.sum = 0; s.sq = 0; s.few = new Set(); s.wd = undefined; s.distinct = new Map(); s.nums = new Set(); s.numRepeat = false;
     for (let ch = 0; ch < this.chunk; ch += 1) {
@@ -568,7 +570,9 @@ export class SheetBuilder {
       const u = b ? unpackChunk(b) : null;
       const kinds = new Int8Array(n), vals = new Float64Array(n);
       if (u) { kinds.set(u.kinds.subarray(0, n)); vals.set(u.vals.subarray(0, n)); }
-      fn(kinds, vals, n);
+      const rows = new Int32Array(n);
+      new Uint8Array(rows.buffer).set(new Uint8Array(rb.buffer, rb.byteOffset, n * 4));
+      fn(kinds, vals, n, rows);
       for (let i = 0; i < n; i += 1) {
         const k = kinds[i], v = vals[i];
         if (k === Kind.Num || k === Kind.Date) {
@@ -582,7 +586,7 @@ export class SheetBuilder {
     }
   }
 
-  async finish(o: { mergedDown?: Set<number> } = {}): Promise<Built> {
+  async finish(o: { merges?: { col: number; fromRow: number; toRow: number }[] } = {}): Promise<Built> {
     if (this.header < 0) this.decide();
     if (this.pend.length) { const held = this.pend; this.pend = []; for (const h of held) this.data(h); }
     this.flush();
@@ -609,19 +613,29 @@ export class SheetBuilder {
       sl.typed = { as, ...(as === 'number' && unit ? { unit } : {}), left };
       if (pct >= conv * 0.9 && conv) sl.pct = sl.c.number;
     }
-    /* A NAME WRITTEN ONCE, THEN LEFT BLANK (or merged down its rows): the opening columns of a table where each name is written once
-       with blanks under it are filled down, so every row carries its line, its product, its week */
+    /* A NAME WRITTEN ONCE, THEN LEFT BLANK: the opening text columns of a table where each name is written once with blanks under it
+       are filled down. A vertical merge fills only the rows inside that rectangle — a later blank, including a number, stays blank.
+       A merge on one table is not applied to a later table on the sheet unless that table's own rows sit inside the rectangle. */
     const firstNum = Math.min(Infinity, ...real.filter(sl => sl.c.number > 0).map(sl => sl.col));
+    const filledDown = new Map<number, number>();
     if (this.header > 0 && this.rows >= 4) for (const sl of real) {
       const blanks = this.rows - (sl.c.number + sl.c.text + sl.c.date + sl.c.bool + sl.c.error);
-      const merged = !!o.mergedDown?.has(sl.col) && sl.c.text >= 1;
-      const onceEach = sl.c.text >= 2 && sl.c.number === 0 && sl.c.date === 0 && !!sl.distinct && sl.distinct.size >= sl.c.text * 0.9 && sl.first && sl.col < firstNum && blanks >= this.rows * 0.4;
-      if (!blanks || (!merged && !onceEach)) continue;
-      let lk = Kind.Blank as number, lv = 0, filled = 0;
-      await this.rewrite(sl, (kinds, vals, n) => {
-        for (let i = 0; i < n; i += 1) { if (kinds[i] === Kind.Blank) { if (lk !== Kind.Blank) { kinds[i] = lk; vals[i] = lv; filled += 1; } } else { lk = kinds[i]; lv = vals[i]; } }
+      const spans = (o.merges ?? []).filter(m => m.col === sl.col && m.toRow > m.fromRow);
+      const onceEach = !spans.length && sl.c.text >= 2 && sl.c.number === 0 && sl.c.date === 0 && !!sl.distinct && sl.distinct.size >= sl.c.text * 0.9 && sl.first && sl.col < firstNum && blanks >= this.rows * 0.4;
+      if (!blanks || (!spans.length && !onceEach)) continue;
+      let lk = Kind.Blank as number, lv = 0, lastRow = 0, filled = 0;
+      await this.rewrite(sl, (kinds, vals, n, rows) => {
+        for (let i = 0; i < n; i += 1) {
+          const row = rows[i];
+          if (kinds[i] === Kind.Blank) {
+            const cover = spans.length
+              ? lk !== Kind.Blank && spans.some(m => lastRow >= m.fromRow && lastRow <= m.toRow && row > lastRow && row <= m.toRow)
+              : onceEach && lk !== Kind.Blank;
+            if (cover) { kinds[i] = lk; vals[i] = lv; filled += 1; }
+          } else { lk = kinds[i]; lv = vals[i]; lastRow = row; }
+        }
       });
-      sl.filledDown = filled;
+      if (filled) filledDown.set(sl.col, filled);
     }
     const str = this.strings.list;
     const columns = this.order.slice().sort((a, b) => a.col - b.col).map((s): ColumnProfile => {
@@ -642,7 +656,8 @@ export class SheetBuilder {
         if (s.pct >= n * 0.9) out.percent = true;
       }
       if (s.typed) out.typed = s.typed;
-      if (s.filledDown) out.filledDown = s.filledDown;
+      const down = filledDown.get(s.col) ?? 0;
+      if (down) out.filledDown = down;
       if (s.group && s.base) { out.group = s.group; out.base = s.base; if (s.groups) out.groups = s.groups; }
       if (s.formula) out.formula = s.formula;
       if (s.errors.size) out.errors = Object.fromEntries([...s.errors].map(([id, n]) => [str[id] ?? '#?', n]));
@@ -654,7 +669,7 @@ export class SheetBuilder {
         const variants = [...by.values()].filter(g => g.length > 1).sort((a, b) => b.reduce((t, x) => t + x[1], 0) - a.reduce((t, x) => t + x[1], 0)).slice(0, 5);
         if (variants.length) out.variants = variants;
       } else if (s.c.text) { out.distinctCapped = true; }
-      const textOnce = s.distinct && s.c.text >= 3 && !s.c.number && s.distinct.size === s.c.text && !s.filledDown;
+      const textOnce = s.distinct && s.c.text >= 3 && !s.c.number && s.distinct.size === s.c.text && !down;
       const numOnce = s.nums && !s.numRepeat && s.c.number >= 3 && !s.c.text;
       if (textOnce || numOnce) out.unique = true;
       return out;
@@ -696,6 +711,23 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   const entries = await zipIndex(src);
   const by = new Map(entries.map(e => [e.name.replace(/^\//, ''), e]));
   const get = async (name: string): Promise<string | undefined> => { const e = by.get(name); return e ? entryString(src, e) : undefined; };
+  const bytesOf = async (name: string, max = 2_000_000): Promise<Uint8Array | undefined> => {
+    const e = by.get(name);
+    if (!e) return undefined;
+    const parts: Uint8Array[] = [];
+    let n = 0;
+    for await (const c of entryChunks(src, e)) {
+      if (n >= max) break;
+      const take = n + c.length > max ? c.subarray(0, max - n) : c;
+      parts.push(take);
+      n += take.length;
+      if (n >= max) break;
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const part of parts) { out.set(part, o); o += part.length; }
+    return out;
+  };
   if (!by.has('xl/workbook.xml')) {
     if (by.has('xl/workbook.bin')) throw new ZipError('This is a binary workbook (.xlsb). Save it as .xlsx in Excel and attach that.');
     throw new ZipError('This zip holds no Excel workbook.');
@@ -722,16 +754,27 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
     if (Number.isInteger(local) && m) filters.set(local, { ref, row: Number(m[1]) });
   }
 
-  /* what is in the file but is not read — said, never ignored */
+  /* what is in the file but is not read — named, never ignored, never a second set of figures */
   const notRead: WorkbookProfile['notRead'] = [];
   const count = (re: RegExp): ZipEntry[] => entries.filter(e => re.test(e.name));
+  const caches = new Map<string, string>();
   for (const e of count(/^xl\/pivotCache\/pivotCacheDefinition\d+\.xml$/)) {
-    const x = await get(e.name); const src2 = x ? tagsOf(x, 'worksheetSource')[0] : undefined;
+    const x = await get(e.name); if (x) caches.set(e.name, x);
+    const src2 = x ? tagsOf(x, 'worksheetSource')[0] : undefined;
     notRead.push({ what: 'A pivot table’s cache', detail: `${e.name.split('/').pop()} — built from ${src2 ? `${src2.attrs('sheet') ?? src2.attrs('name') ?? '?'}${src2.attrs('ref') ? `!${src2.attrs('ref')}` : ''}` : 'a source not named in the file'}. Its summary is not read; ask the same question of its source data instead.` });
   }
   const pivotFiles = count(/^xl\/pivotTables\/pivotTable\d+\.xml$/);
-  const pivots = pivotFiles.length;
-  if (pivots) notRead.push({ what: 'Pivot tables', detail: `${pivots} — their layouts are not read; their source data is.` });
+  for (const e of pivotFiles.slice(0, 40)) {
+    const x = await get(e.name);
+    if (!x) { notRead.push({ what: 'A pivot table', detail: `${e.name.split('/').pop()} — its layout is not read; ask the source rows.` }); continue; }
+    const rel = await get(relsOf(e.name));
+    const target = rel ? tagsOf(rel, 'Relationship').find(r => /pivotCacheDefinition/.test(r.attrs('Type') ?? ''))?.attrs('Target') : undefined;
+    const cacheName = target ? resolve(e.name, target) : undefined;
+    const cache = cacheName ? caches.get(cacheName) ?? await get(cacheName) : undefined;
+    if (cache && cacheName) caches.set(cacheName, cache);
+    notRead.push({ what: 'A pivot table', detail: pivotDetail(pivotLayout(x, cache)) });
+  }
+  if (pivotFiles.length > 40) notRead.push({ what: 'Pivot tables', detail: `${pivotFiles.length - 40} more — their layouts are not read; their source data is.` });
   /* what each pivot adds up — the name of its data fields, the summary's word taken off ("Sum of X" → X) */
   const summed = new Map<string, number>();
   for (const e of pivotFiles.slice(0, 200)) {
@@ -747,11 +790,25 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   const conn = await get('xl/connections.xml');
   if (conn) for (const c of tagsOf(conn, 'connection')) notRead.push({ what: 'A data connection', detail: `${c.attrs('name') ?? 'unnamed'} — not refreshed or followed; only what Excel saved is read.` });
   if (count(/^xl\/model\//).length) notRead.push({ what: 'A data model (Power Pivot)', detail: 'Its tables are not read.' });
-  if (by.has('xl/vbaProject.bin')) notRead.push({ what: 'Macros', detail: 'Not run and not read.' });
-  const charts = count(/^xl\/charts\/chart\d+\.xml$/).length;
-  if (charts) notRead.push({ what: 'Charts', detail: `${charts} — not read; their data is.` });
-  const comments = count(/^xl\/(comments\d+|threadedComments\/threadedComment\d+)\.xml$/).length;
-  if (comments) notRead.push({ what: 'Comments', detail: `${comments} part${comments === 1 ? '' : 's'} — not read.` });
+  if (by.has('xl/vbaProject.bin')) {
+    const bin = await bytesOf('xl/vbaProject.bin');
+    notRead.push({ what: 'Macros', detail: macroDetail(bin ? macroNames(bin) : []) });
+  }
+  const commentParts = count(/^xl\/(comments\d+|threadedComments\/threadedComment\d+)\.xml$/);
+  if (commentParts.length) {
+    const lines: { cell: string; text: string }[] = [];
+    let more = 0;
+    for (const e of commentParts) {
+      if (lines.length >= 40) { more += 1; continue; }
+      const x = await get(e.name);
+      if (!x) continue;
+      const found = commentLines(x.length > 400_000 ? x.slice(0, 400_000) : x);
+      const room = 40 - lines.length;
+      lines.push(...found.slice(0, room));
+      if (found.length > room || x.length > 400_000) more += found.length > room ? found.length - room : 1;
+    }
+    notRead.push({ what: 'Comments', detail: commentsDetail(lines, more) });
+  }
 
   /* tables, by sheet */
   const tables: WorkbookProfile['tables'] = [];
@@ -798,10 +855,10 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
       for await (const t of entryText(src, e, { signal: opts.signal, onRead: x => opts.onProgress?.({ stage: s.name, done: before + x, total }) })) { sc.feed(t); await b.drain(); }
       sc.end();
       const stopped = !!opts.signal?.stopped;
-      /* a cell merged DOWN a column: its name stands for every row it covers */
-      const mergedDown = new Set<number>();
-      for (const m of tagsOf(sc.tail, 'mergeCell')) { const [a, z] = (m.attrs('ref') ?? '').split(':'); if (!z) continue; const A = cellRef(a), Z = cellRef(z); if (A.col === Z.col && Z.row > A.row) mergedDown.add(A.col); }
-      const f = await b.finish({ mergedDown });
+      /* a cell merged DOWN a column: its value stands only for the rows the rectangle covers */
+      const merges: { col: number; fromRow: number; toRow: number }[] = [];
+      for (const m of tagsOf(sc.tail, 'mergeCell')) { const [a, z] = (m.attrs('ref') ?? '').split(':'); if (!z) continue; const A = cellRef(a), Z = cellRef(z); if (A.col === Z.col && Z.row > A.row) merges.push({ col: A.col, fromRow: A.row, toRow: Z.row }); }
+      const f = await b.finish({ merges });
       const hidden = new Set<number>();
       for (const c of tagsOf(sc.head, 'col')) if (/^(1|true)$/.test(c.attrs('hidden') ?? '')) for (let i = Number(c.attrs('min')) - 1; i < Number(c.attrs('max')) && i < 16_384; i += 1) hidden.add(i);
       for (const c of f.columns) c.hidden = hidden.has(c.slot);
@@ -825,7 +882,7 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
       /* SEVERAL TABLES ON ONE SHEET: each later one is a table of its own, named by the title above it */
       /* (a table may itself be followed by another, found only as it is finished — so they are walked, not listed) */
       for (let c = b.child, k = 0; c; c = c.child, k += 1) {
-        const cf = await c.finish({ mergedDown });
+        const cf = await c.finish({ merges });
         let name = `${s.name} › ${c.title || `table ${k + 2}`}`;
         for (let n = 2; profiles.some(x => x.name === name) || sheets.some(x => x.name === name); n += 1) name = `${s.name} › ${c.title || `table ${k + 2}`} (${n})`;
         profiles.push({ index: c.sheet, name, state: s.state, hiddenColumns: [], merged: 0, tables: [], headerRow: cf.headerRow, above: c.above, rows: c.rows, blankRows: c.blankRows, chunks: cf.chunks, columns: cf.columns,
@@ -899,6 +956,16 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   try {
     await normalise({ store, profiles, str: strings.list, id: t => strings.id(t), epoch, make: names => { const b = new SheetBuilder((extra.alloc as () => number)(), store, strings, dates, epoch); b.preset(names); return b; } });
   } catch (e) { console.warn('the workbook’s shapes could not be read', e); }
+
+  /* a chart is named, and redrawn only when every cell it plots is a cell this read already took — never from the picture Excel saved in the chart */
+  const spans = profiles.filter(s => !s.derived).map(spanOf);
+  const chartFiles = count(/^xl\/charts\/chart\d+\.xml$/);
+  for (const e of chartFiles.slice(0, 12)) {
+    const x = await get(e.name);
+    const n = /chart(\d+)\.xml$/.exec(e.name)?.[1];
+    notRead.push({ what: 'A chart', detail: x ? chartDetail(n ? `chart ${n}` : 'a chart', x, spans) : 'in the file and not redrawn. Its part could not be read.' });
+  }
+  if (chartFiles.length > 12) notRead.push({ what: 'Charts', detail: `${chartFiles.length - 12} more — in the file and not redrawn.` });
 
   /* the strings kept in chunks */
   const stringChunks = Math.ceil(strings.list.length / STRING_CHUNK);

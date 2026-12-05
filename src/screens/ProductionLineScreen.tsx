@@ -23,6 +23,7 @@ import { problemMachine } from '../snag/place';
 import { calcToolOf, isCalcTool } from '../catalogue/calcTools';
 import { openProblem } from '../snag/ProblemPanel';
 import { Icon } from '../ui/Icon';
+import { LinePerformancePanel } from '../line/performance/LinePerformancePanel';
 import { lineHref } from '../ui/rail';
 import { LineActions } from '../line/actions/LineActions';
 import { APP_TOOLS } from '../catalogue/registry';
@@ -52,7 +53,7 @@ import { nav, navReplace } from '../state/useRoute';
 import { StartTogether } from '../line/StartTogether';
 import { canStartTogether } from '../lib/startStudy';
 import { getWorkspace, listAllSnags, listObservations, listSnagAssets, listStandardsForLine, listStudiesForLine, listWorkspaces, onDataChange, projectsOnWorkspace, patchWorkspaceRecord } from '../db';
-import { methodOf } from '../lib/planModel';
+import { projectMethodLabel } from '../lib/planModel';
 import { useCanStartProjects } from '../cloud/access';
 import { dualOf, lineFacts, linesSaid, productionLines } from '../lib/lines';
 import { WorkspaceProvider } from '../state/WorkspaceProvider';
@@ -159,22 +160,27 @@ export function toolUsesOf(t: LineTool, d: Parameters<typeof toolSaysOf>[1]) {
 /** A LINE'S STOPS, the last four weeks — the count, the minutes (overlaps on
  *  one machine counted once, as every Pareto counts them) and the machine
  *  that stopped the most; the words the Stops timed row says. */
-export function stopsOf(obs: Observation[]): { n: number; minutes: number; worst?: string; says?: string; tone: 'n' } {
-  const now = Date.now();
-  const recent = between(obs, now - 4 * WEEK, now).filter(o => o.durationMs > 0 || o.timing === 'instant');
-  const n = recent.length;
-  if (!n) return { n: 0, minutes: 0, tone: 'n' as const };
+export function stopsOf(obs: Observation[], now = Date.now()) {
+  const recent = between(obs, now - 4 * WEEK, now + 1).filter(o => o.durationMs > 0 || o.timing === 'instant');
+  const duration = recent.filter(o => o.durationMs > 0);
+  const count = (rows: Observation[]) => rows.reduce((total, o) => total + Math.max(1, o.count || 1), 0);
+  const n = count(recent);
+  const untimed = n - count(duration);
   const byMachine = new Map<string, Observation[]>();
-  for (const o of recent) byMachine.set(o.asset, [...(byMachine.get(o.asset) ?? []), o]);
-  const worst = [...byMachine.entries()].map(([asset, os]) => ({ asset, min: stopMinutes(os) })).sort((a, b) => b.min - a.min)[0];
-  const mins = Math.round(stopMinutes(recent));
-  return { n, minutes: mins, ...(worst && worst.min >= 1 ? { worst: worst.asset.trim() || 'whole line' } : {}), tone: 'n' as const, says: `${mins} min lost in ${n} stop${n === 1 ? '' : 's'}${worst && worst.min >= 1 ? ` — the ${worst.asset.trim() || 'whole line'} most, ${Math.round(worst.min)} min` : ''}` };
+  for (const o of duration) byMachine.set(o.asset, [...(byMachine.get(o.asset) ?? []), o]);
+  const worst = [...byMachine.entries()].map(([asset, os]) => ({asset, min:stopMinutes(os)})).sort((a, b) => b.min - a.min)[0];
+  const machine = worst && worst.min >= 1 ? (worst.asset.trim() || 'whole line') : undefined;
+  const minutes = Math.round(stopMinutes(duration));
+  const timed = n - untimed;
+  const recorded = timed ? `${minutes} min lost in ${timed} stop${timed === 1 ? '' : 's'}${machine ? ` — the ${machine} most, ${Math.round(worst.min)} min` : ''}` : '';
+  const counted = untimed ? `${untimed} stop${untimed === 1 ? '' : 's'} counted${timed ? ' without a duration' : ', no duration recorded'}` : '';
+  return {n, untimed, minutes, worst:machine, tone:'n' as const, says:[recorded, counted].filter(Boolean).join('. ') || undefined};
 }
 
 /** A LINE'S PAGES (docs/STRUCTURE.md §5.1, B2): its overview — everything, as before — and, on
  *  ?view=, one of its pages alone: the tools used on it, its projects, its set-up. */
-export type LineView = 'overview' | 'machines' | 'actions' | 'tools' | 'reports' | 'logs' | 'projects' | 'setup';
-export const LINE_VIEWS: readonly LineView[] = ['overview', 'machines', 'actions', 'tools', 'reports', 'logs', 'projects', 'setup'];
+export type LineView = 'overview' | 'machines' | 'actions' | 'tools' | 'reports' | 'logs' | 'projects' | 'performance' | 'setup';
+export const LINE_VIEWS: readonly LineView[] = ['overview', 'machines', 'actions', 'tools', 'reports', 'logs', 'projects', 'performance', 'setup'];
 
 export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string; view?: LineView }) {
   const [line, setLine] = useState<Workspace | null | undefined>(undefined);
@@ -274,7 +280,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
   const spread = spreadSentences(useYokoten(wsId) ?? undefined);
   const reading: LineReading | undefined = line ? {
     name: line.name, problems: probs, programs: { n: kit?.programs.length ?? 0, proved: kit?.proved ?? 0, late: kit?.late ?? 0, onStage: onStage.length },
-    stops: { n: stops.n, minutes: stops.minutes, ...(stops.worst ? { worst: stops.worst } : {}) }, day: lineDay(line), jobs: jobIds.length,
+    stops, day: lineDay(line), jobs: jobIds.length,
     /* the line's check logs (src/tools/checks): a tile once it has one */
     ...(checkCounts.logs ? { checks: checkCounts } : {}),
     ...(looked ? { looking: lookingReading(line.name, looked.looking) } : {}),
@@ -327,7 +333,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
           right: p.testOn ? `${late(p) ? 'test was ' : 'test '}${niceDay(p.testOn)}` : 'no test day', tone: late(p) ? 'r' : p.testOn ? 'w' : 'a' })),
         tools: [...(stops.says ? [{ label: 'Stops timed', says: stops.says }] : []),
           ...allUses.filter(x => x.says).map(x => ({ label: `${x.tool} · ${x.place}`, says: x.says as string, ...(x.tone ? { tone: x.tone } : {}) }))],
-        jobs: jobs.map(p => { const v = jobViews?.get(p.id); return { name: p.name, method: methodOf(p).label, ...(v?.onTarget ? { verdict: v.onTarget.word, tone: v.onTarget.tone } : {}) }; }),
+        jobs: jobs.map(p => { const v = jobViews?.get(p.id); return { name: p.name, method: projectMethodLabel(p), ...(v?.onTarget ? { verdict: v.onTarget.word, tone: v.onTarget.tone } : {}) }; }),
       });
       await deliverPdf(doc, pdfFileName(line.name, 'line report', today));
     } catch (e) {
@@ -376,7 +382,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
       <button type="button" className="pl-tool is-stops" onClick={() => nav(`/w/${wsId}/${stops.n ? 'analyse' : 'capture'}`)}>
         <b>Stops timed</b>
         {stops.says && <span className={'pl-tool-says ie-tone is-' + stops.tone}>{stops.says}</span>}
-        <span className="sub">{stops.n ? `The last four weeks — where the time goes, ranked by ${line.packsPerMin ? 'what it costs' : 'minutes lost'}` : 'None yet — the stopwatch, and the Pareto of what the stops cost'}</span>
+        <span className="sub">{stops.n ? (stops.n === stops.untimed ? 'The last four weeks — ranked by frequency' : 'The last four weeks — ranked by minutes recorded') : 'Record stops to see which losses recur'}</span>
         <span className="pl-tool-go" aria-hidden>›</span>
       </button>
       {/* THE STOPWATCH, BESIDE WHAT IT RECORDS (27 October: off the line's header) */}
@@ -421,6 +427,9 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
           {dual.madeOf.length > 0 && dual.partOf.length > 0 && ' · '}
           {dual.partOf.length > 0 && <>Part of {dual.partOf.map((w, i) => <span key={w.id}>{i > 0 ? ' and ' : ''}<a href={`#/lines/${w.id}`}>{w.name}</a></span>)}</>}
         </p>
+      )}
+      {view === 'performance' && line && (
+        <LinePerformancePanel workspace={line} wsId={wsId} may={!!may} />
       )}
       {view === 'setup' && may && <WorkspaceProvider wsId={wsId}><WorkspaceSettings bare direct linePage /></WorkspaceProvider>}
       {view === 'setup' && may && (
@@ -800,7 +809,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
               {jobs.map(p => (
                 <li key={p.id}>
                   <button type="button" className="pl-job" onClick={() => nav(`/project/${p.id}`)}>
-                    <b>{p.name}</b><span className="sub">{methodOf(p).label}</span><span className="pl-tool-go" aria-hidden>›</span>
+                    <b>{p.name}</b><span className="sub">{projectMethodLabel(p)}</span><span className="pl-tool-go" aria-hidden>›</span>
                     <JobVerdict v={jobViews?.get(p.id)} />
                   </button>
                 </li>

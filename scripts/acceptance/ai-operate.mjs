@@ -28,6 +28,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body?.task === 'budget') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false }) });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: false, why: 'nothing planned' };
@@ -80,9 +81,9 @@ await round('I want to time the stops on this line', [
 ], 'start_measurement');
 ok((await page.locator('[data-card="start_measurement"]').first().innerText()).includes('without asking each time'), '1 the one card says what happens from now — captured without asking each time');
 ok((await page.locator('[data-measure]').count()) === 1 && /Stops timed on/.test(await t.words('[data-measure]')), `1 the strip says the measurement is running: "${(await t.words('[data-measure]')).slice(0, 70)}"`);
-ok((await page.locator('[data-work]').getAttribute('data-work-href')) === `/w/${sd.wsId}/capture`, '1 the work pane shows the line’s own capture screen');
-const capTxt = await frameText();
-ok(capTxt.length > 40 && (await frame()?.locator('.nv-rail, .nv-top').count()) === 0, '1 the real page in its frame, with no menu or top bar of its own');
+await page.waitForURL('**/#/w/' + sd.wsId + '/capture');
+ok(await page.locator('[data-luna-full]').isVisible(), '1 the actual capture page opens with Luna beside it');
+ok(await page.locator('.nv-main').innerText().then(text => text.length > 40), '1 the capture screen is rendered in the main view');
 const obs0 = await db(async id => (await (await import('/src/db.ts')).listObservations(id)).length, sd.wsId);
 await round('The wrapper has stopped — film break', [
   () => ({ ok: true, reply: '', calls: [{ id: 'e1', name: 'capture_event', input: { event: 'stopped', machine: 'Wrapper', reason: 'Film break' } }], assistant: { v: 1 } }),
@@ -108,6 +109,9 @@ ok((await rows.count()) === 2 && /taken back/.test(await rows.nth(1).innerText()
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 await page.locator('[data-measure-end]').click(); await page.waitForTimeout(800);
 ok((await page.locator('[data-measure]').count()) === 0, '1 End stops it — the strip goes');
+
+await page.locator('[data-luna-full]').click();
+await page.waitForURL('**/#/ai?c=*');
 
 /* ---- 2 · FILL and ANALYSE ---- */
 const cap = sd.studyId;
@@ -184,7 +188,7 @@ ok(asks.every(a => a.task === 'colleague'), '5 one colleague: every answer from 
 
 /* ---- 6 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800);
-await page.locator('[data-work-show]').click().catch(() => undefined); await page.waitForTimeout(500);
+if (await page.locator('[data-work-show]').isVisible()) await page.locator('[data-work-show]').click(); await page.waitForTimeout(500);
 const pane = await page.locator('[data-work]').boundingBox();
 ok(!!pane && pane.width >= 380 && (await page.locator('.ai-work-back').isVisible()), '6 on a phone the work fills the screen with the way back to the conversation');
 await page.locator('.ai-work-back').click(); await page.waitForTimeout(400);

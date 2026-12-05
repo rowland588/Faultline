@@ -4,32 +4,53 @@
  * every walk set, and the spoken note. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COLLEAGUE_SYSTEM, SPOKEN_NOTE, colleagueRulesText } from '../colleagueAssist';
+import { COLLEAGUE_SYSTEM, COLLEAGUE_SYSTEM_LEAN, SPOKEN_NOTE, colleagueRulesText } from '../colleagueAssist';
 import { TALK_SYSTEM, talkSystemFor } from '../../talk/talkAssist';
 import { TALK_SETS } from '../../talk/talkSets';
 import { CAPABILITY_SCHEMAS } from '../../../capabilities/schemas';
 
 describe('Luna, in the instructions Claude is sent', () => {
-  it('AI Mode opens by making Claude Luna — the colleague within Faultline, for every role in a business — not Claude, not a generic assistant', () => {
-    expect(COLLEAGUE_SYSTEM.startsWith('You are Luna — LUNA, the AI colleague who lives within Faultline')).toBe(true);
+  it('AI Mode opens as Luna, for every role in a business — not Claude, not a generic assistant', () => {
+    expect(COLLEAGUE_SYSTEM.startsWith('You are Luna, the operational improvement system')).toBe(true);
     expect(COLLEAGUE_SYSTEM).toMatch(/Answer as Luna — not as Claude, and not as a generic AI assistant/);
-    expect(COLLEAGUE_SYSTEM).toMatch(/Faultline is the product the person is using[\s\S]*Never call the product Luna or yourself Faultline/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/Luna is the product the person is using/);
     expect(COLLEAGUE_SYSTEM).toMatch(/an operator or team leader beside a machine[\s\S]*a site manager or a director/);
     expect(COLLEAGUE_SYSTEM).toMatch(/intelligent, approachable, confident, observant and naturally conversational/);
     expect(COLLEAGUE_SYSTEM).toMatch(/Use your name naturally and only when it fits/);
     expect(COLLEAGUE_SYSTEM).toMatch(/every figure is worked out by the app's code[\s\S]*never by you/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/personal assistant and companion/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/linked to this customer's data/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/document_look/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/tender or commercial pack/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/Never invent a number, a date, a party or a reference/);
     expect(COLLEAGUE_SYSTEM).toMatch(/mostly food manufacturing/);
     expect(COLLEAGUE_SYSTEM).toMatch(/FOOD FMCG MANUFACTURING[\s\S]*never certify compliance/);
     expect(colleagueRulesText(CAPABILITY_SCHEMAS).startsWith('You are Luna')).toBe(true);
   });
   it('Line Talk is Luna answering, in every kind of walk', () => {
-    expect(TALK_SYSTEM.startsWith('You are Luna — LUNA, the AI colleague who lives within Faultline')).toBe(true);
+    expect(TALK_SYSTEM.startsWith('You are Luna, the operational improvement system')).toBe(true);
     expect(TALK_SYSTEM).toMatch(/answering in Line Talk/);
     for (const set of TALK_SETS) expect(talkSystemFor(set).startsWith('You are Luna')).toBe(true);
     expect(TALK_SYSTEM).not.toMatch(/You are Line Talk/);
   });
   it('spoken, she is the same Luna', () => {
     expect(SPOKEN_NOTE).toMatch(/talking with you, Luna, in a voice conversation/);
+    expect(SPOKEN_NOTE).toMatch(/Lead with the thing they asked/);
+    expect(SPOKEN_NOTE).toMatch(/never a stiff report voice/);
+  });
+  it('conversation acts — make a report, send it, remind me tomorrow (24 November)', () => {
+    expect(COLLEAGUE_SYSTEM).toMatch(/CONVERSATION ACTS/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/Remind me tomorrow[\s\S]*remind_me/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/move_into_workspace/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/Take the intent, not a magic phrase/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/answer in your own words/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/When they want to see a dashboard[\s\S]*list_artifacts[\s\S]*open_artifact[\s\S]*Understand what they asked/);
+    expect(COLLEAGUE_SYSTEM).not.toMatch(/"Open artifacts"/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/Never sound like a report/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/In a client meeting[\s\S]*never a dead "Hello/);
+    expect(COLLEAGUE_SYSTEM).toMatch(/first inspect the sources available for the current site[\s\S]*only offer losses actually observed/i);
+    expect(COLLEAGUE_SYSTEM).toContain("invite them to say which one to investigate");
+    expect(COLLEAGUE_SYSTEM).toMatch(/yes, send it/);
   });
   it('a length asked for is the whole answer, and a count is a figure the app works out (21 November — the investigation measured)', () => {
     /* asked for two sentences she gave the two and then six more of advice; asked what had no reason she subtracted two counts herself */
@@ -56,10 +77,33 @@ describe('Luna, in the instructions Claude is sent', () => {
     expect(COLLEAGUE_SYSTEM).toMatch(/Call method_knowledge \(read\) first/);
     expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toMatch(/Call method_knowledge \(read\) first/);
   });
+  it('starts from the work, and builds when no premade instrument fits', () => {
+    expect(COLLEAGUE_SYSTEM).toContain('The work comes first');
+    expect(COLLEAGUE_SYSTEM).toContain('HOW SHE WORKS');
+    expect(COLLEAGUE_SYSTEM).not.toContain('The app already has the tools; your job is to use the right one');
+    expect(COLLEAGUE_SYSTEM).toContain("not this factory's number");
+    expect(COLLEAGUE_SYSTEM).toMatch(/Building is create_sheet, write_document, adapt_draft or start_draft/);
+    expect(COLLEAGUE_SYSTEM).toContain('- When no tool fits, say so and propose a custom sheet');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('The work comes first');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain("not this factory's number");
+    const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
+    expect(gw).toContain('The work comes first');
+    expect(gw).not.toContain('The app already has the tools; your job is to use the right one');
+  });
+  it('looks up a machine and a business only when asked', () => {
+    expect(COLLEAGUE_SYSTEM).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
+    expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
+    expect(COLLEAGUE_SYSTEM).toMatch(/start a project, or go deeper on one part they name/);
+    expect(COLLEAGUE_SYSTEM).toContain('do not start a project');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('educate yourself');
+    expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('its rated capacity');
+  });
   it('the gateway holds the same words as the app (synced)', () => {
     const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
     const talk = readFileSync('supabase/functions/assist/talk/talkAssist.ts', 'utf8');
-    expect(gw).toContain('You are Luna — LUNA, the AI colleague who lives within Faultline');
+    expect(gw).toContain('You are Luna, the operational improvement system');
     expect(talk).toContain('answering in Line Talk, the talk on the line');
   });
 });

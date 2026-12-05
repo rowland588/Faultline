@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import {
-  adaptDraft, applyDraft, baseFields, captured, changedSinceMade, fieldsOf, fillableTools, fillDraft, madeSnapshot, metricsOf, missing, SMED_FIELDS, toRecord,
+  adaptDraft, applyDraft, baseFields, captured, carriedDraftLines, changedSinceMade, fieldsOf, fillableTools, fillDraft, madeSnapshot, metricsOf, missing, SMED_FIELDS, toRecord,
 } from '../drafts';
 import type { ColleagueDraft, DraftKind } from '../types';
 import { calcByKey } from '../../tools/calc/registry';
@@ -66,6 +66,22 @@ describe('the field maps are read from the definitions', () => {
     expect([...kinds].sort()).toEqual(['calc', 'check', 'doc', 'scored', 'smed']);
     expect(fillableTools().some(t => t.key === 'fmea' || t.key === 'pugh')).toBe(false);
     expect(baseFields('calc', 'no-such')).toBeUndefined();
+  });
+  it('an unfinished charter on the project is named, with what it still needs and the saved method', () => {
+    const charter = draft('doc', 'charter', { id: 'ch-1', title: 'Bagger charter', values: { sponsor: { value: 'Priya Shah', how: 'reported', at: NOW } } });
+    const [line] = carriedDraftLines([charter], 'Line recovery · DMAIC');
+    expect(line).toContain('draft ch-1');
+    expect(line).toContain('Saved method: Line recovery · DMAIC');
+    expect(line).toContain('Still missing:');
+    expect(line).not.toMatch(/Still missing:.*Sponsor/);
+    expect(line).toContain('Do not start a second charter');
+    const done = draft('doc', 'not-a-document', { id: 'ch-2', title: 'Notes' });
+    expect(carriedDraftLines([done])[0]).toContain('Do not call it complete until make_record has saved it');
+    const many = [0, 1, 2, 3, 4].map(i => draft('doc', 'charter', { id: `c${i}`, title: `Charter ${i}` }));
+    const lines = carriedDraftLines(many);
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toBe('And 1 more unfinished document on this project. draft_state with the projectId lists them.');
+    expect(carriedDraftLines([draft('calc', 'oee')])).toEqual([]);
   });
 });
 
@@ -282,5 +298,13 @@ describe('the capabilities: start, fill, ask, make', () => {
     expect(doc?.agreed?.doc?.def).toBe('custom');
     expect(doc?.facts.customDef?.title).toBe('Downtime capture sheet');
     expect((await import('../../tools/doc/doc')).docSays(doc as never).text).toContain('Share of the shift down: 10%');
+    await db.putStudy(conv.newConversation({ id: 'conv2', at: NOW + 1000, name: 'AI continued' }));
+    const continued = await reg.runCall({ now: NOW + 1000, conversationId: 'conv2' }, { id: 'resume-custom', name: 'resume_document', input: { studyId: doc?.id } }, { confirmed: false });
+    expect(continued.ok).toBe(true);
+    const resumedId = (continued as { data: { draftId: string } }).data.draftId;
+    expect((await reg.runCall({ now: NOW + 2000, conversationId: 'conv2' }, { id: 'change-custom', name: 'fill_draft', input: { draftId: resumedId, values: [{ field: 'planned', value: 500, how: 'reported' }] } }, { confirmed: false })).ok).toBe(true);
+    const revised = await db.getStudy(doc?.id ?? '');
+    expect(revised?.facts.docValues?.planned).toBe(500);
+    expect((revised?.facts.docValues?.stops as { c: Record<string, string | number> }[]).map(x => x.c.what)).toEqual(['Film', 'Jam']);
   }, 60_000);
 });

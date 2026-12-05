@@ -1,3 +1,11 @@
+## 5 December — one instrument, the morning kept
+
+The room stays the pale morning. The bar’s coloured line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon, not four coloured clouds. The globe is the same glass at every size: a deep core, a fine grid, one bright ring and two quiet ones. Listening keeps the sea. Thinking, getting ready and reconnecting take the under-way indigo, and the screen still says that word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The thinking ring turns slowly. Motion still stops when the person asks for less of it. The factory’s five state colours are unchanged, and a figure still sits on paper.
+
+## 25 November — Luna’s globe across the app
+
+The empty Luna page uses a larger blue and turquoise sphere with a fine latitude/longitude grid and three slow orbital lines. The room stays pale and uncluttered, and the globe is larger on a phone so it is legible there. CSS motion stops for reduced-motion users. The same blue globe appears in the conversation header, replies, the compact voice bar, both full-screen voice surfaces and launchers. Small saved avatars stay still. Voice movement responds to the current listening, thinking and speaking state.
+
 ## 17 November — Pop selected by Rowland
 
 Rowland explicitly rejected the existing branding, colours and button shapes and asked for an aesthetically coherent identity with as few controls as possible. This supersedes the 13 November palette/style restriction and the Sunrise/Aurora appearance below. Names remain **Faultline** (product), **Luna** (assistant), by **Opex Elevate**.
@@ -85,7 +93,9 @@ words heard and said (`colleague/VoiceMode`), not raw microphone loudness. Reduc
 
 ## Where it lives
 
-The AURORA block at the end of `src/styles.css`, on `html[data-luna]` (set on every signed-in page by `main.tsx`) and the voice parts;
+**23 November — two products in one install:** the full **Sunrise** morning sky (`html[data-luna-product]`, set only on Luna env routes with AI Mode on — `#/`, `#/ai`, Today, conversation, present, exam, usage via `colleague/lunaProductTheme.ts`) is Luna’s product home. **24 November:** Luna’s sky tokens (`--lu-sky`, `--lu-gold`, …) stay the twelve-November hex palette on `html[data-luna-product]` — `workspace.css` must not remap them to minimal v2 olive. **ChatGPT chrome (same day, Rowland):** thin env bar — **☰** (hamburger, one click), Settings, avatar; **no Everything** on the first screen; **conversations sidebar** on a desk (☰ opens the same **left drawer** on a phone — New chat, Chats, **Projects** as Luna work folders not Faultline 6M — **live heading; the word on screen becomes Workspaces, being built**, `docs/LUNA-PRODUCT.md` — **Library** of this chat’s files or the open folder’s; **Back to Faultline** at the foot); empty is a **huge alive orb**, the name Luna, the box — no chips. **Artifacts** and **Schedules** are not in the drawer yet. **How things open:** Settings / Connect sit as a **full-height column**, ☰ as a **left drawer**, never a bottom sheet over the orb; the work pane is opaque paper beside her, never a glass strip under the hero. **Manual Faultline** keeps **minimal v2** (`src/brand/workspace.css` on `:root`) with no document theme attribute; Luna beside a line in her panel stays compact.
+
+The SUNRISE block at the end of `src/styles.css`, on `html[data-luna-product]` and the voice parts;
 the house tokens are redefined there so every part follows. Contrast: text 15.9 : 1 on the ground; state colours 5 : 1 or better on the
 ground and on daylight. Left to do: the grids and boards (SMED, value stream, line standard) onto daylight; the tools list's many Open
 buttons quieter.

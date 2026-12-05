@@ -15,6 +15,10 @@ their SharePoint and OneDrive, and the figures their production systems record �
 Luna works with and what a person opens to see the working (`docs/AI-MODE.md`, `docs/AI-OPERATING.md`). What changes is the order of
 the work: connecting Luna to the business's information comes before adding tools.
 
+**Luna (this plan) is the data-connection product; Faultline is Manual Mode** — two products in one install (`docs/DIRECTION.md`, 23 November).
+**24 November:** an upload or live connector **starts in the chat**; the person can name a **workspace** and move it in
+(`docs/LUNA-PRODUCT.md`). Live machinery is Luna work folders (`colleague/lunaFolder`); the drawer says **Workspaces**.
+
 The rules that do not change: every figure is worked out by the app's code, never by the model; a file's cells are never sent to the
 AI service, only the answers the code works out (`docs/WORKBOOKS.md`); every figure says where it came from (the file, the sheet, the
 version, the day it was read); nothing is written back to a business's system; one client's information is never visible to another
@@ -24,16 +28,20 @@ version, the day it was read); nothing is written back to a business's system; o
 
 | Part | Where | Since |
 |---|---|---|
-| A workbook attached to Luna, read on the device — any size, its headings, totals, months, weeks and the business's own checks read in code, the first look and the pack made with no AI request | `src/lib/workbook/`, `docs/WORKBOOKS.md`, `ai-first-look.mjs`, `workbook-*.mjs` | 10–16 November |
+| A workbook attached to Luna, read on the device within the reader's file limit — its headings, totals, months, weeks and the business's own checks read in code, the first look and the pack made with no AI request | `src/lib/workbook/`, `docs/WORKBOOKS.md`, `ai-first-look.mjs`, `workbook-*.mjs` | 10–16 November |
 | The workbook kept for the person's other devices (the very bytes, carried by the sync) | `src/lib/workbook/carry`, `workbook-devices.mjs` | 16 November |
 | Files registered as Luna's sources, by name, never guessed between | `list_sources`, `resolve_source`, `docs/CONVERSATIONAL-DATA.md` | 10 November |
 | The business's production systems — push by token, pull on a schedule, a CSV through the same core; Luna's *why did we miss target* worked out in code | `docs/DATA-CONNECTIONS.md`, Set up › Data connections (`#/factory/data`), `production-data.mjs` | 11 November |
 | A factory's documents (PDF, Word) read in code — a machine's manual, the PM list from it | `docs/ASSET-DOCUMENTS.md`, `machine-manual.mjs` | 13 November |
+| Send this email to John — confirm card, Graph Mail.Send from the signed-in mailbox | `docs/LUNA-MAIL.md`, `send_email`, Connect Outlook on Data connections | 24 November |
+
+**Connection and intelligence check, 24 November:** `docs/LUNA-CONNECTOR-INTELLIGENCE-20261124.md` records the live setup state and tests. Microsoft sign-in now opens its popup during the press, Graph follows paged folders/sites/libraries and refuses a foreign next-page URL, and uncertain Outlook responses ask the user to check Sent Items. Luna names old or failed production feeds. Fixture browser journeys for Microsoft, shared links and production ingest passed; no shared Microsoft Application ID or live production connection is configured yet.
 
 **Where to find it (20 November).** Data connections had become a shut fold at the foot of Factory › Set up. It is now: Luna's ＋ ›
-**Connect to Microsoft** (which opens Data connections with the steps below); a place of its own in Everything; and Set up's *Data
-connections* section, open on arrival at a desk. On the page, the **Microsoft 365 — SharePoint and OneDrive** card says *Not connected
-yet* and its **Connect to Microsoft** opens the same steps (`src/screens/MicrosoftConnect.tsx`, proved by `production-data.mjs` 0b).
+**Connect** › Microsoft 365 (a full-height column on Luna, `data-env-column`); a place of its own in Everything; and Set up's *Data
+connections* section, open on arrival at a desk. On the page, the **SharePoint and OneDrive** card says *Not set up* and **Set up**
+opens **Connect to Microsoft as its own factory page** (`#/factory/data?ms=1`, `src/screens/MicrosoftConnect.tsx`, proved by
+`production-data.mjs` 0b) — never a sheet over the list.
 
 ## The Excel system — what Luna can do with a business's spreadsheets (20 November)
 
@@ -62,12 +70,13 @@ model, not only scripts.
 
 **X1 — A file from SharePoint or OneDrive (built 20 November).** Luna's ＋ › **Connect to Microsoft** (since 21 November: ＋ › **Connect** › *Microsoft 365* — one Connect row, X1b): not registered — said, with
 the way to the steps; registered — **Sign in with Microsoft** in Microsoft's own window (OAuth 2.0 with PKCE, `src/lib/microsoft/auth`;
-the token kept on this device only, renewed by its refresh token, forgotten on Sign out); then **Recent · My files · SharePoint** (a site
+the token kept on this device only, renewed by its refresh token, forgotten on Sign out); then **My files · SharePoint** (a site
 found by name, its library, folders opened in place), only the files Faultline can read offered (`src/lib/microsoft/graph`,
 `src/colleague/MicrosoftPicker`). A file chosen is **downloaded to the device and read by the same reader as an upload** — the first look,
 the customer's reading, the comparison with last month, the pack — and kept in the register with **where it came from** (the drive, the
-item, its version `eTag`, its address and path). Read-only scopes (`User.Read`, `Files.Read.All`, `Sites.Read.All`); nothing written to
-Microsoft 365. Proved by `src/lib/microsoft/__tests__/microsoft.test.ts` (10, the PKCE challenge against RFC 7636's own example) and
+item, its version `eTag`, its address and path). Read-only file scopes (`User.Read`, `Files.Read.All`, `Sites.Read.All`); nothing written
+to files. **Send this email (24 November):** `Mail.Send` is asked only on **Connect Outlook** (`docs/LUNA-MAIL.md`) — a confirm card, never
+a silent send. Proved by `src/lib/microsoft/__tests__/microsoft.test.ts` (10, the PKCE challenge against RFC 7636's own example) and
 `scripts/acceptance/microsoft-files.mjs` (20 checks, Microsoft played: registered, signed in, a real workbook from OneDrive read with no
 request to the gateway, its origin kept, SharePoint found, a 403 said, signed out, the phone). **Not provable here:** a real tenant's
 sign-in and admin consent.
@@ -78,9 +87,9 @@ out — a personal OneDrive, Google Drive or Sheets, Dropbox, a SharePoint file 
 that gives a file — is read by pasting its link. **One button** (Rowland, shown the first sheet, which explained itself at length:
 *"Don't make this complex … I should just have one click, one button. Connect. And then what am I connecting to? And I connect … I want
 simplicity, not complexity"*): Luna's ＋ has ONE row for everything not on the device, **Connect**; its sheet
-(`colleague/ConnectSheet`) asks one thing, *What are you connecting to?* — **A link**, or **Microsoft 365** (X1's picker, unchanged
+(`colleague/ConnectSheet` — on Luna a full-height column, `data-env-column`) asks one thing, *What are you connecting to?* — **A link**, or **Microsoft 365** (X1's picker, the same column
 behind it); A link is one box and one button, **Connect**; what cannot be connected is said when it happens, never before; how to get a
-link and who can read it are one fold, *Help*, shut. (Set up › Data connections › *A link*, **Ready** — its Connect opens the same box.
+link and who can read it are one fold, *Help*, shut. (Set up › Data connections › *A link*, **Ready** — its Connect opens the same box on this page (`#/factory/data?link=1`), never a sheet over Luna.
 A link pasted into Luna's own box and sent is read the same way.) **Connect** sends the link to Luna's cloud — the `link` function (`supabase/functions/link`), because a browser may not read another site's download —
 which fetches the file and passes the bytes straight back; it is **read on the device exactly as an upload is** (the first look worked in
 code, no request to the AI service) and kept in the register with where it came from: the link, the service and the **fingerprint of its
@@ -209,5 +218,5 @@ browser's sign-in for about a day; after that it is one press, usually with noth
 
 ## What waits
 
-Writing back to a business's files; e-mail and calendars; any machine or sensor (CLAUDE.md, *measured by people, not by sensors* — a
+Writing back to a business's files; unattended e-mail and calendars; any machine or sensor (CLAUDE.md, *measured by people, not by sensors* — a
 connection reads what the business's own systems already record). Each would be its own decision of Rowland's.

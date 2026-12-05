@@ -11,12 +11,17 @@ name: Luna real-model exam
 on:
   workflow_dispatch:
     inputs:
+      provider:
+        description: 'Model to examine with the existing shared check allowance'
+        type: choice
+        default: configured
+        options: [configured, grok]
       runs:
         description: 'How many runs of the exam'
         required: true
         default: '1'
       suite:
-        description: 'Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
+        description: 'Use grok-access for a model catalogue check without generating an answer or grok-hello for one metered greeting. Use actions for discussion, confirmation and saved tracker recall. Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
         required: true
         default: 'bagger'
 
@@ -69,11 +74,17 @@ jobs:
           echo "::error::The dev server did not start"; exit 1
 
       - name: The exam, against the live model
+        shell: bash
         env:
+          LUNA_EXAM_PROVIDER: ${{ inputs.provider }}
+          EXAM_RUNS: ${{ inputs.runs }}
+          EXAM_SUITE: ${{ inputs.suite }}
           SMOKE_BASE: http://127.0.0.1:5191
         run: |
-          node scripts/eval/luna-real.mjs "$RUNNER_TEMP/eval-out" --runs "${{ github.event.inputs.runs }}" --suite "${{ github.event.inputs.suite }}" | tee "$RUNNER_TEMP/exam.txt"
+          status=0
+          node scripts/eval/luna-real.mjs "$RUNNER_TEMP/eval-out" --runs "$EXAM_RUNS" --suite "$EXAM_SUITE" | tee "$RUNNER_TEMP/exam.txt" || status=$?
           { echo '## Luna — real-model exam'; echo '```'; cat "$RUNNER_TEMP/exam.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       - name: Keep the results
         if: always()

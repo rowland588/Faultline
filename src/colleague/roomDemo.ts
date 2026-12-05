@@ -1,0 +1,558 @@
+import { asksWhichLoss, briefingRequest } from './presentAsk';
+import { conversationWindow } from './conversationWindow';
+import { attendanceQuestion } from './meetingMemory';
+import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
+import { methodKnowledge } from '../capabilities/methodKnowledge';
+import { makeShowcaseSop, saveShowcaseTracker, type Kpi, type TrackerReadings } from './roomShowcase';
+import { lessonAt, roomLessons } from './roomTutorial';
+import type { Observation } from '../types';
+import { paretoFromLog } from '../lib/paretoFromLog';
+import { reportHtml } from '../lib/data/reportHtml';
+import type { Chart, ConvReport, DataResult } from '../lib/data/outputs';
+import { uid } from '../lib/ids';
+import { runTable, type Dataset } from '../lib/data/table';
+import type { Query } from '../lib/workbook/query';
+import { invokeColleague } from './colleagueAsk';
+import { saveRoomArtifact } from './htmlArtifacts';
+
+const start = Date.UTC(2026, 10, 9);
+export const period = '9–13 November 2026';
+const events: [number, number, string, string, number][] = [
+  [0, 8, 'Jams', 'Bagger', 8],
+  [1, 10, 'Film', 'Wrapper', 20],
+  [2, 14, 'Jams', 'Bagger', 25],
+  [3, 9, 'Labels', 'Labeller', 12],
+  [4, 11, 'Film', 'Wrapper', 5],
+];
+export const demoStops: Observation[] = events.map(([day, hour, category, asset, mins], i) => {
+  const at = start + day * 86400000 + hour * 3600000;
+  return {
+    id: 'D0' + (i + 1),
+    workspaceId: 'room-demo',
+    asset,
+    category,
+    startedAt: at,
+    durationMs: mins * 60000,
+    createdAt: at,
+    updatedAt: at,
+    timing: 'stopwatch',
+    count: 1,
+    media: [],
+  };
+});
+const ranking = paretoFromLog(demoStops, start, start + 5 * 86400000, () => 'Packing line');
+if (!ranking?.rows.length) throw new Error('The demo log needs measured stops.');
+export const ranked = ranking;
+export const minutes = (r: Observation) => r.durationMs / 60000;
+export const stamp = (r: Observation) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(r.startedAt);
+export const entries = (category: string) =>
+  demoStops.filter((r) => r.category === category).sort((a, b) => b.durationMs - a.durationMs);
+const introduceToRoom = /^(?:hey[, ]+)?(?:luna[, ]+)?(?:please )?(?:introduce yourself to|meet|say hello to) (?:our |my |the |this )?(?:team|guests|customers?|people in the room|room|everyone)[.!?]*$/i;
+
+export function demoStart(words: string) {
+  const s = words.trim().replace(/[.!?]+$/, '');
+  return (
+    introduceToRoom.test(s) ||
+    /\bshow (?:them|the team|the room|the audience)$/i.test(s) ||
+    /\bshow (?:us|everyone|the team) what you can do\b/i.test(s) ||
+    /\b(?:start|run|play|give|launch|open) (?:us |them )?(?:a |the |your )?(?:live |room )?demo(?:nstration)?\b/i.test(
+      s,
+    ) ||
+    /\broom (?:full of|of) people\b.*\bwhat you can do\b/i.test(s)
+  );
+}
+
+/** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+export function demoVoiceChoice(words: string) {
+  const s = words.trim().replace(/[.!?]+$/, '');
+  return briefingRequest(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+    s,
+  );
+}
+export type RoomDemo = {
+  view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis';
+  conversation?: { question: string; answer: string }[];
+  analysis?: { question: string; rows: { label: string; value: string }[] };
+  readings?: TrackerReadings;
+  editedMetric?: Kpi;
+  kpi: Kpi;
+  extraReading: boolean;
+  lesson: number;
+  playing: boolean;
+  selected: string;
+  words: string;
+  artifact?: string;
+  session: string;
+};
+const introduction =
+  'Hi everyone. This is a demo packing line. Here is where it lost time. ' +
+  ranked.rows.map((r) => r.category + ' accounted for ' + r.mins + ' minutes').join('. ') +
+  '. Which loss shall we look at?';
+export const startDemo = (): RoomDemo => ({
+  view: 'tutorial',
+  kpi: 'Downtime',
+  extraReading: false,
+  lesson: 0,
+  playing: true,
+  selected: ranked.rows[0].category,
+  words: roomLessons[0].voice,
+  session: uid(),
+});
+const log: Dataset = {
+  id: 'stops:room-demo',
+  name: 'Demo packing stop log',
+  kind: 'stops',
+  fields: [
+    { name: 'loss', type: 'text', means: 'recorded reason' },
+    { name: 'machine', type: 'text', means: 'asset' },
+    { name: 'day', type: 'text', means: 'weekday in English' },
+    { name: 'minutes', type: 'number', unit: 'min', means: 'recorded duration' },
+  ],
+  rows: demoStops.map((r) => [
+    r.category,
+    r.asset,
+    new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(r.startedAt),
+    minutes(r),
+  ]),
+  refs: demoStops.map((r) => r.id),
+  limits: ['No cost rate, output or cause study is recorded.'],
+};
+
+// The model may propose a query. Only the in-memory demo table can execute it.
+async function audienceQuestion(state: RoomDemo, question: string, signal?: AbortSignal): Promise<RoomDemo> {
+  const fallback = {
+    ...state,
+    words:
+      'I can explore the demo minutes by weekday, machine or loss. I also have the original stop log. Which would you like to see?',
+  };
+  const at = new Date().toISOString();
+  try {
+    const answer = await invokeColleague(
+      {
+        task: 'colleague',
+        spoken: true,
+        today: 'Audience demonstration using fictional records only.',
+        turns: [
+          ...(state.conversation ?? []).flatMap(turn => [
+            { role: 'person' as const, text: turn.question, at },
+            { role: 'colleague' as const, text: turn.answer, at },
+          ]),
+          { role: 'person', text: question, at },
+        ],
+        focus:
+          'You are meeting prospective customers. Speak briefly and warmly as Luna. Follow their question, use names only when offered, and ask one useful follow-up when appropriate. For general manufacturing or product questions answer conversationally. Demonstrable examples include ' +
+          roomLessons.map(lesson => lesson.title).join(', ') +
+          '. The film is prepared. Avoid claims about prices, guarantees, permissions, completed actions or customer-specific findings. Only fictional evidence is available. For any quantitative demo finding issue a query; if unsupported explain the limitation. Only use query_data on stops:room-demo. Fields are loss (Jams, Film, Labels), machine (Bagger, Wrapper, Labeller), day (English weekday) and minutes. Current loss is ' +
+          state.selected +
+          '. Return one measure (sum, avg, min, max of minutes, or count), optional groupBy, filters and order. Do not access other sources. If unsupported, request no tool.',
+      },
+      undefined,
+      signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    );
+    if (!answer.ok) return fallback;
+    if (!answer.calls?.length) {
+      const reply = answer.reply.trim();
+      if (!reply || /\b(?:how (?:many|much time|long)|minutes?|percentage|average|total|recorded stops?)\b/i.test(question)) return fallback;
+      return { ...state, playing: false, words: reply, conversation: [
+        ...(state.conversation ?? []), { question, answer: reply },
+      ].slice(-4) };
+    }
+    if (answer.calls.length !== 1) return fallback;
+    const call = answer.calls[0];
+    if (!call.input || typeof call.input !== 'object') return fallback;
+    const q = call.input as Record<string, unknown>;
+    if (
+      call.name !== 'query_data' ||
+      q.source !== log.id ||
+      !Array.isArray(q.measures) ||
+      q.measures.length !== 1
+    )
+      return fallback;
+    const measure = q.measures[0];
+    if (
+      !measure ||
+      !['count', 'sum', 'avg', 'min', 'max'].includes(measure.op) ||
+      (measure.op !== 'count' && measure.column !== 'minutes')
+    )
+      return fallback;
+    // Reject unsupported operations rather than silently dropping part of the question.
+    if (
+      Object.keys(q).some(
+        (k) => !['source', 'title', 'groupBy', 'filters', 'order', 'measures', 'limit'].includes(k),
+      )
+    )
+      return fallback;
+    const result = runTable(log, q as unknown as Query);
+    if (!result.rowsMatched) return { ...state, words: 'There are no matching stops in the demo log.' };
+    const rows = result.groups.map((g) => ({
+      label: g.key.join(' · ') || 'Matching stops',
+      value:
+        Number(g.values[0]).toLocaleString('en-GB', { maximumFractionDigits: 2 }) +
+        (measure.op === 'count' ? ' stops' : ' min'),
+    }));
+    if (!rows.length) return fallback;
+    return {
+      ...state,
+      view: 'analysis',
+      analysis: { question, rows },
+      words:
+        rows.map((r) => r.label + ', ' + r.value).join('. ') +
+        '. That uses ' +
+        result.rowsMatched +
+        ' matching records from the demo log.',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function demoAnswer(
+  state: RoomDemo,
+  words: string,
+  signal?: AbortSignal,
+): Promise<RoomDemo | null> {
+  const s = words
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?]+$/, '');
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) (?:an? )?unfinished charter|how do you resume a charter)$/.test(s)) {
+    return {...state, view: 'analysis', playing: false, analysis: {question: 'Example · picking up a project tomorrow', rows: [
+      {label: 'First meeting', value: 'Packing Line 1 · Bagger downtime · Sponsor: Priya Shah'},
+      {label: 'Next meeting', value: 'Open the same project and ask what its draft still needs.'},
+      {label: 'Save', value: 'Give the remaining details and confirm. The project keeps one charter.'},
+    ]}, words: 'Suppose we finish today with Priya sponsoring the bagger investigation and its charter still in draft. Tomorrow you can ask me to pick it up in a new chat in that project. I can read what is already there and ask for the missing details before you confirm the save.'};
+  }
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) a long chat|how do you follow a long conversation)$/.test(s)) {
+    const definition = 'Monarch is our carton sealer.';
+    const question = 'What did we mean by Monarch?';
+    const example = [
+      { role: 'person' as const, text: definition, at: 'first' },
+      { role: 'colleague' as const, text: 'Is it on Line A?', at: 'check' },
+      { role: 'person' as const, text: 'Sorry, Line B.', at: 'correction' },
+      { role: 'colleague' as const, text: 'Line B.', at: 'heard' },
+      { role: 'person' as const, text: 'Final correction: Line C.', at: 'final' },
+      { role: 'colleague' as const, text: 'Understood.', at: 'confirmed' },
+      ...Array.from({ length: 80 }, (_, i) => ({
+        role: i % 2 ? 'person' as const : 'colleague' as const, text: 'Shift handover logged.', at: String(i),
+      })),
+      { role: 'person' as const, text: question, at: 'now' },
+    ];
+    const selected = conversationWindow(example).turns;
+    const source = selected.find(t => t.at === 'first');
+    const final = selected.find(t => t.at === 'final');
+    return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
+      { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
+      { label: 'Correction in the same exchange', value: selected.find(t => t.at === 'correction')?.text ?? 'Correction unavailable' },
+      { label: 'Final correction', value: final?.text ?? 'Final correction unavailable' },
+      { label: 'Follow-up after 80 messages', value: question },
+    ] }, words: source && final ? 'Eighty messages ago you told me, “' + source.text + '” You then updated its location. Your last words on that were, “' + final.text + '”' : 'I would ask you to confirm the machine and its location.' };
+  }
+  if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
+    return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
+      { label: 'Example chat', value: 'John and Rebecca attended the last discussion.' },
+      { label: 'On return', value: attendanceQuestion(['John', 'Rebecca']) },
+    ] }, words: 'When you reopen a meeting chat, I check who has returned. Here’s an example. ' + attendanceQuestion(['John', 'Rebecca']) };
+  if (/^(?:luna[, ]+)?(?:how do you learn|show (?:me|us) how you learn|do you learn from feedback)$/.test(s)) {
+    const method = await methodKnowledge.run({ now: Date.now() }, { id: 'changeover.smed' });
+    const memory = new Map<string, string>();
+    const store = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value), removeItem: (key: string) => memory.delete(key) };
+    if (method.ok) learnFromMethodFeedback('demo', 'That approach worked', [
+      { id: 'question', kind: 'typed', at: 0, text: 'How could we improve changeovers?' },
+      { id: 'reply', kind: 'reply', at: 1, used: [{ name: 'method_knowledge', title: 'Read method', at: 1, callId: 'demo', kind: 'read', status: 'done', says: method.says, refs: [] }] },
+    ], store);
+    const recalled = practiceHint('demo', 'How should another site investigate a changeover?', store);
+    return { ...state, view: 'analysis', playing: false, analysis: { question: 'Learning from feedback', rows: [
+      { label: 'Example feedback', value: 'That approach worked' },
+      { label: 'Method considered at the next site', value: recalled ? 'SMED' : 'No method recalled' },
+    ] }, words: recalled ? 'Here’s a worked example. A team says the changeover method helped. At a different site I can consider SMED again. I still need to observe their changeover to see whether it fits.' : 'I could not recall a method in this example.' };
+  }
+  if (
+    s === 'add a demo reading' ||
+    (lessonAt(state.lesson).id === 'tracker' && /(?:add|update|refresh).*(?:week|reading|data)/.test(s))
+  )
+    return {
+      ...state,
+      extraReading: true,
+      readings: undefined,
+      editedMetric: undefined,
+      words:
+        'The new week is on the chart. You can change the measure, add another reading below, or save the tracker.',
+    };
+  if (lessonAt(state.lesson).id === 'tracker' && /good output|yield|downtime/.test(s))
+    return {
+      ...state,
+      kpi: /downtime/.test(s) ? 'Downtime' : 'Good output',
+      readings: undefined,
+      editedMetric: undefined,
+      extraReading: false,
+      playing: false,
+      words: 'Here are the weekly readings for that measure.',
+    };
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
+    await saveShowcaseTracker(state);
+    return { ...state, playing: false, words: 'I saved the working demo tracker in Artifacts.' };
+  }
+  if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'sop' && /^(?:luna[, ]+)?(?:please )?(?:save|keep)\b/.test(s)) {
+    const doc = await makeShowcaseSop(state.session);
+    await saveRoomArtifact(doc.report, doc.html);
+    return {
+      ...state,
+      playing: false,
+      words: 'I saved the draft SOP to Artifacts with its source references.',
+    };
+  }
+  const chapter = (index: number, playing: boolean): RoomDemo => ({
+    ...state,
+    view: 'tutorial',
+    lesson: index,
+    playing,
+    words: lessonAt(index).voice,
+  });
+  if (
+    /^(?:luna[, ]+)?(?:next|next chapter|next lesson|carry on|continue|resume|resume (?:the )?(?:tour|tutorial)|keep going)$/.test(
+      s,
+    )
+  ) {
+    const index = state.lesson + 1;
+    if (state.view === 'tutorial' && lessonAt(state.lesson).id === 'tracker' && !state.extraReading)
+      return {
+        ...state,
+        extraReading: true,
+        readings: undefined,
+        editedMetric: undefined,
+        words:
+          'Here is the new week. The headline and chart changed together. This HTML file also works on its own.',
+      };
+    if (index >= roomLessons.length)
+      return {
+        ...state,
+        view: 'overview',
+        playing: false,
+        words:
+          'That’s the demonstration. What would you like to ask me?',
+      };
+    return chapter(index, true);
+  }
+  if (/^(?:previous|back one|previous chapter|previous lesson)$/.test(s))
+    return chapter(Math.max(0, state.lesson - 1), false);
+  if (/^(?:pause|pause (?:the )?(?:tour|tutorial|demo))$/.test(s))
+    return { ...state, playing: false, words: 'Paused. Ask a question or say continue.' };
+  if (/^(?:restart|start over|(?:start|restart|show) (?:the )?(?:tour|tutorial))$/.test(s))
+    return chapter(0, true);
+  const topic = s.match(
+    /^(?:(?:luna[, ]+)?(?:skip to|jump to|teach me about|tell me about|how (?:can|do) (?:you|i)|show (?:me|us)(?: how (?:you|to))?)) (.+)$/,
+  );
+  const requested = roomLessons.findIndex(
+    (l) =>
+      l.example.toLowerCase() === s ||
+      (['video', 'sop', 'tracker'].includes(l.id) &&
+        /make|build|turn|create|show|play/.test(s) &&
+        l.match.test(s)) ||
+      (!!topic && (topic[1] === l.id || l.match.test(topic[1]))),
+  );
+  if (requested >= 0 && !['losses', 'evidence', 'handover'].includes(lessonAt(requested).id))
+    return chapter(requested, false);
+  state = { ...state, playing: false };
+
+  if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
+  if (asksWhichLoss(s))
+    return { ...state, view: 'overview', words: 'The demo stop log measures lost time in minutes. ' + introduction };
+  if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
+    return { ...state, view: 'overview', words: introduction };
+  if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))
+    return chapter(requested, false);
+  const categories = ranked.rows;
+  const ordinal = ['first', 'second', 'third'].findIndex((w) => s.includes(w));
+  const pick =
+    categories.find((c) =>
+      new RegExp('\\b' + c.category.toLowerCase().replace(/s$/, '') + 's?\\b').test(s),
+    ) ?? categories[ordinal];
+  const selected = pick?.category ?? state.selected;
+  const group = categories.find((c) => c.category === selected);
+  if (!group) return { ...state, view: 'overview', selected: categories[0].category, words: introduction };
+  const records = entries(selected);
+  const lead = records[0];
+  const detail =
+    group.category +
+    ' accounted for ' +
+    group.mins +
+    ' minutes across ' +
+    group.events +
+    ' recorded ' +
+    (group.events === 1 ? 'stop' : 'stops') +
+    '. The longest was ' +
+    minutes(lead) +
+    ' minutes on the ' +
+    lead.asset.toLowerCase() +
+    '.';
+  const next = { ...state, selected };
+  // A question about Luna is a conversation, even when it mentions cost, a report or a cause.
+  if (/^(?:luna[, ]+)?(?:who are you|what (?:are you|can you|do you|would you)|how (?:would|could|can|do) you|why (?:should|would) we|can you|could you|what would that|do you|does luna|how much (?:are you|would that|does (?:luna|it)))\b/.test(s)
+    && !/\b(?:per hour|minutes|percent|how many|how long|(?:make|save|create) (?:me |us )?(?:an? |the |this )?(?:handover|report))\b/.test(s))
+    return audienceQuestion(next, words, signal);
+  if (/£|\b(?:cost|money|pounds|rate|per hour)\b/.test(s)) {
+    const rate = s.match(/(?:£\s*|\b)(\d+(?:\.\d{1,2})?)\s*(?:pounds?\s*)?(?:per|an?|\/)\s*hour\b/);
+    return {
+      ...next,
+      words: rate
+        ? 'At your assumed £' +
+          rate[1] +
+          ' per hour, ' +
+          group.mins +
+          ' minutes of ' +
+          selected.toLowerCase() +
+          ' represents ' +
+          new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(
+            (Number(rate[1]) * group.mins) / 60,
+          ) +
+          '. This is an estimate.'
+        : 'The demo records minutes. What hourly rate should I use for ' +
+          selected.toLowerCase() +
+          '? You can say “60 pounds per hour”.',
+    };
+  }
+  const briefing = briefingRequest(s);
+  if (briefing || /\b(?:handover|hand.?off|shift lead|save (?:it|this)|artifact|report)\b/.test(s)) {
+    const at = Date.now();
+    const result: DataResult = {
+      id: 'demo-stops',
+      title: 'Recorded downtime',
+      at,
+      source: { kind: 'dataset', id: 'demo-stop-log', name: 'Demo packing stop log' },
+      query: { groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] },
+      result: {
+        sheet: 'Demo stop log',
+        rowsScanned: demoStops.length,
+        rowsMatched: demoStops.length,
+        groupBy: ['category'],
+        measures: ['Minutes'],
+        totals: [ranked.totalMins],
+        groupsTotal: categories.length,
+        groups: categories.map((c) => ({
+          key: [c.category],
+          values: [c.mins],
+          rows: c.events,
+          refs: entries(c.category).map((r) => r.id),
+        })),
+        notes: [],
+        skipped: [],
+      },
+    };
+    const chart: Chart = {
+      id: 'demo-loss-ranking',
+      at,
+      versions: [
+        { resultId: result.id, type: 'bar', measure: 0, title: 'Recorded downtime by loss', unit: 'min' },
+      ],
+    };
+    const report: ConvReport = {
+      id: state.session + (briefing ? '-briefing-' : '-') + selected,
+      title: (briefing ? 'Demo shift briefing · ' : 'Demo shift handover · ') + selected,
+      version: 1,
+      at,
+      updated: at,
+      form: briefing ? 'presentation' : 'report',
+      sections: [
+        { id: 'summary', kind: 'summary', heading: 'Packing line · ' + period, text: detail },
+        { id: 'ranking', kind: 'chart', heading: 'Site losses', chartId: chart.id },
+        {
+          id: 'records',
+          kind: 'text',
+          heading: 'Source · demo stop log',
+          text: records
+            .map((r) => r.id + ' · ' + stamp(r) + ' UTC · ' + r.asset + ' · ' + minutes(r) + ' min')
+            .join('\n'),
+        },
+        {
+          id: 'next-shift',
+          kind: 'recommendation',
+          heading: 'Next shift',
+          text:
+            'Observe the next ' +
+            selected.toLowerCase() +
+            ' stop on the ' +
+            lead.asset +
+            '. Record what happened immediately before it stopped and check the pattern against the log.',
+          by: 'luna',
+        },
+      ],
+    };
+    const html = await reportHtml({
+      report,
+      results: new Map([[result.id, result]]),
+      charts: new Map([[chart.id, chart]]),
+      printed: 'Demo data · ' + period,
+    }).text();
+    await saveRoomArtifact(report, html);
+    return {
+      ...next,
+      view: 'handover',
+      artifact: html,
+      words: briefing ? 'The shift briefing is in Artifacts. Each slide uses the same demo stop log.' :
+        'I’ve saved the demo handover in Artifacts. It includes the loss ranking, the stops behind it and one check for the next shift. What would you like to ask this line?',
+    };
+  }
+  if (/\b(?:original|evidence|source|record|log|prove)\b/.test(s))
+    return {
+      ...next,
+      view: 'record',
+      words:
+        'Here is the demo stop log for ' +
+        selected.toLowerCase() +
+        '. ' +
+        lead.id +
+        ' records ' +
+        minutes(lead) +
+        ' minutes on ' +
+        stamp(lead) +
+        ', UTC.',
+    };
+  if (/\b(?:why|cause)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words:
+        detail +
+        ' The log records when it stopped. We would need an observation at the machine to establish why.',
+    };
+  if (/\b(?:percent|percentage|share|proportion)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words:
+        group.category +
+        ' accounted for ' +
+        Math.round((group.mins / ranked.totalMins) * 100) +
+        ' percent of recorded downtime. That is ' +
+        group.mins +
+        ' of ' +
+        ranked.totalMins +
+        ' minutes.',
+    };
+  if (pick || /\b(?:deep|deeper|largest|longest|top|biggest)\b/.test(s))
+    return {
+      ...next,
+      view: 'detail',
+      words: detail + ' Shall I show the original records or make a shift handover?',
+    };
+  if (/\b(?:total|altogether|overall)\b/.test(s))
+    return {
+      ...next,
+      view: 'overview',
+      words:
+        'The demo line recorded ' +
+        ranked.totalMins +
+        ' minutes across ' +
+        ranked.totalStops +
+        ' stops during the week.',
+    };
+  return audienceQuestion(state, words, signal);
+}

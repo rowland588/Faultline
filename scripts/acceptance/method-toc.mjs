@@ -74,7 +74,7 @@ for (const i of [0, 1, 2, 3, 4]) { const tx = await text(i + 1); ok(tx.includes(
 /* ---- 3 tools fall in ---- */
 ok(/This project's Line capacity is read here/.test(await text(1)) && /This project's Loss count is read here/.test(await text(2)), '3 the project’s Line capacity and Loss count are read — said on the cards');
 await card(2).getByRole('button', { name: 'Open Loss count' }).click(); await page.waitForTimeout(1200);
-ok(page.url().includes(P) && /loss/i.test(page.url()), `3 the card opens the Loss count in the project (${page.url().split('#')[1]})`);
+ok(await page.evaluate(async projectId => { const id = location.hash.split('/').pop()?.split('?')[0]; return !!id && (await (await import('/src/db.ts')).getStudy(id))?.projectId === projectId; }, P) && /loss/i.test(page.url()), `3 the card opens the Loss count in the project (${page.url().split('#')[1]})`);
 
 /* ---- 4 the questions, kept ---- */
 await go(`#/project/${P}`, 2000);
@@ -86,7 +86,7 @@ await box('Identify the constraint', 'The constraint').fill('Wrapper'); await bo
 await box('Go again', 'Where the constraint is now').fill('Packer'); await box('Go again', 'Where the constraint is now').blur(); await page.waitForTimeout(500);
 await go(`#/project/${P}`, 2200);
 ok((await box('Identify the constraint', 'The constraint').inputValue()) === 'Wrapper', '4 the answer is kept after a reload');
-ok(/Under way: 1 of 2 written/.test(norm(await sec('Identify the constraint').locator('.pace-sec-sub').first().innerText())), '4 the section counts what is written, in words');
+ok(/1 of 2 questions written/.test(norm(await sec('Identify the constraint').locator('.pace-sec-sub').first().innerText())), '4 the section counts what is written, in words');
 
 /* ---- 5 going again ---- */
 const goAgain = page.getByRole('button', { name: /^Go again — start pass 2 at Packer/ });

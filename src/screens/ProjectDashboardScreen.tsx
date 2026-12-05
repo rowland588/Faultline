@@ -34,7 +34,7 @@ import { PaceSuccess } from './PaceSuccess';
 import { MeasureChart } from '../charts/MeasureChart';
 import { usePaceLines } from '../lib/usePaceLines';
 import { NowBody } from '../project/now/NowScreen';
-import { sixmTiles, type SixMFigures } from '../lib/sixmLean';
+import { sixmFigures, sixmTiles, type SixMFigures } from '../lib/sixmLean';
 import type { FishboneData } from '../lib/fishbone';
 import type { ProblemView } from '../lib/problems';
 import type { PaceTodoRow } from '../db/rows';
@@ -73,7 +73,7 @@ import { statusOfAction, treeStanding, withTrackerRows, bindSources, type TreeSt
 import { LABEL as TREE_WORD, useTreeNodes } from './TreeStatic';
 import type { PaceLineRow } from '../db';
 import type { Project } from '../types';
-import { methodOf, planModel } from '../lib/planModel';
+import { projectMethodLabel, planModel } from '../lib/planModel';
 import { useTesting } from '../lib/useTesting';
 import { useStanding } from '../lib/useStanding';
 import { Verdict } from '../ui/Verdict';
@@ -898,7 +898,7 @@ export function ProjectDashboardScreen({ projectId }: { projectId: string }) {
           {lens === 'overview' && (
             <p className="cw-handover">
               <span className="sub">
-                {methodOf(project).label}
+                {projectMethodLabel(project)}
                 {project.lead && <> · led by <b>{project.lead}</b></>}
                 {/* No "4 late" here: the band's tile says it, once. A 6M or
                     tree job has no band, so it still says it here. */}
@@ -1141,10 +1141,10 @@ function useSixMFigures(project: Project | undefined | null, probs: { problems: 
     if (!project || planModel(project) !== 'board' || probs.loading || !probs.data || stepsLoading) return;
     let live = true;
     const data = probs.data;
-    void Promise.all([import('../lib/sixmReportPdf'), import('../lib/sixmLean')]).then(([R, L]) => {
+    void import('../lib/sixmReport').then(({ sixmReport }) => {
       if (!live) return;
       const now = Date.now();
-      setFig(L.sixmFigures(R.sixmReport({ project: { name: project.name, ...(project.lead ? { lead: project.lead } : {}) }, data, problems: probs.problems, todos: steps, now })));
+      setFig(sixmFigures(sixmReport({ project: { name: project.name, ...(project.lead ? { lead: project.lead } : {}) }, data, problems: probs.problems, todos: steps, now })));
     });
     return () => { live = false; };
   }, [project, probs.problems, probs.data, probs.loading, steps, stepsLoading]);

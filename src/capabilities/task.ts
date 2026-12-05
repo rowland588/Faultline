@@ -15,6 +15,7 @@
  *
  * Every figure is the tool's own (its sentence); nothing is worked out here but counts and days. Nothing is written but the
  * conversation's own subject. */
+import { hasLabour } from '../lib/cost';
 import { getWorkspace, listCases, listObservations, listStandardsForLine, listStudiesForLine, listAllSnags, patchStudy } from '../db';
 import type { Observation, Workspace } from '../types';
 import type { ToolStudy } from '../lib/study';
@@ -46,14 +47,14 @@ export const SIXM = { key: 'sixm', label: '6M — the root cause', href: (lineId
  *  activity's own tools in order, each with what the tool is for. */
 export const ROUTES: Record<string, RouteStep[]> = {
   losttime: [
-    { key: 'stops', why: 'where the line’s time goes — every stop timed with its machine and reason, ranked by minutes and priced' },
+    { key: 'stops', why: 'where the line’s time goes — every stop timed with its machine and reason, ranked by minutes' },
     { key: 'losses', why: 'where a whole shift’s planned time went — breakdowns, changeovers, slow running, short stops and rejects, in packs and pounds' },
     { key: 'linebalance', why: 'which machine holds the line — so the minutes that cost output are the constraint’s, not every stop alike' },
     { key: 'reliability', why: 'once one machine stands out, how often it fails and how long it takes to get it running again' },
     { key: 'sixm', why: 'the biggest loss worked to its root cause, with countermeasures and proof on the same number' },
   ],
   downtime: [
-    { key: 'stops', why: 'every stop timed with its machine and reason, ranked by minutes and priced' },
+    { key: 'stops', why: 'every stop timed with its machine and reason, ranked by minutes' },
     { key: 'losses', why: 'what the stops cost a shift against everything else that took its time' },
     { key: 'reliability', why: 'the machine that stops most, watched for failures and repair times' },
     { key: 'sixm', why: 'the worst stop worked to its root cause' },
@@ -107,7 +108,7 @@ export const routeOfTask = (task: Pick<ColleagueTask, 'kind' | 'steps'>): RouteS
 
 /* ------------------------------------------------------------------ what the line holds, step by step */
 
-export type StepStatus = 'known' | 'old' | 'missing';
+export type StepStatus = 'known' | 'old' | 'missing' | 'counted';
 export interface TaskStep {
   key: string; label: string; why: string; href: string;
   status: StepStatus;
@@ -142,14 +143,18 @@ function stepOn(r: RouteStep, d: { line: Workspace; standards: Standard[]; studi
   const { label, href } = stepTool(r.key, d.line.id);
   const base = { key: r.key, label, why: r.why, href };
   if (r.key === STOPS_TOOL.key) {
-    const st = stopsOf(d.obs);
-    const newest = d.obs.reduce((m, o) => Math.max(m, o.startedAt), 0);
+    const st = stopsOf(d.obs, now);
+    const available = d.obs.filter(o => !o.deletedAt && o.startedAt <= now && (o.durationMs > 0 || o.timing === 'instant'));
+    const latestDuration = available.reduce((m, o) => o.durationMs > 0 ? Math.max(m, o.startedAt) : m, 0);
+    const pricing = hasLabour(d.line) ? 'idle labour can be priced from the recorded crew and hourly wage' : 'pricing idle labour needs the crew size and hourly wage';
+
+    const newest = available.reduce((m, o) => Math.max(m, o.startedAt), 0);
     const days = newest ? daysSince(now, newest) : undefined;
     /* stops older than the four weeks read are on the line, but say nothing now */
-    const n = d.obs.length;
-    return { ...base, n, ...(days !== undefined ? { days } : {}), status: !n ? 'missing' : st.n ? 'known' : 'old',
-      ...(st.says ? { finding: `the last four weeks: ${st.says}` } : n ? { finding: `${plural(n, 'stop')} timed, none in the last four weeks` } : {}),
-      ...(since !== undefined && newest >= since ? { sinceTask: true } : {}) };
+    const n = available.length;
+    return { ...base, why: base.why + ' (' + pricing + ')', n, ...(days !== undefined ? { days } : {}), status: !n ? 'missing' : !st.n ? 'old' : st.n === st.untimed ? 'counted' : 'known',
+      ...(st.says ? { finding: `the last four weeks: ${st.says}` } : n ? { finding: `${plural(n, 'stop record')} on file, none in the last four weeks` } : {}),
+      ...(since !== undefined && latestDuration > 0 && latestDuration >= since ? { sinceTask: true } : {}) };
   }
   if (r.key === SIXM.key) {
     const open = d.cases.filter(c => c.status !== 'closed');
@@ -177,18 +182,20 @@ export function nextStep(steps: readonly TaskStep[]): TaskStep | undefined {
   return steps.find(s => s.status !== 'known') ?? steps.find(s => s.key === SIXM.key) ?? steps[steps.length - 1];
 }
 
-const STATUS_WORD: Record<StepStatus, string> = { known: 'known', old: 'old', missing: 'not done' };
+const STATUS_WORD: Record<StepStatus, string> = { known: 'known', old: 'old', missing: 'not done', counted: 'counts only' };
 const ago = (d?: number) => (d === undefined ? '' : d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
 
 /** The evidence and the next step said as a colleague would: what is known (in each tool's words), what is old, what is missing,
  *  then the next step and why. */
 export function evidenceSays(ev: LineEvidence, next: TaskStep | undefined): string {
   const known = ev.steps.filter(s => s.status === 'known');
+  const counted = ev.steps.find(s => s.status === 'counted');
   const old = ev.steps.filter(s => s.status === 'old');
   const missing = ev.steps.filter(s => s.status === 'missing');
   return [
     `${ev.line.name}: ${ev.problems || 'no open problems'}.`,
-    known.length ? `Known: ${known.map(s => `${s.label} — ${s.finding ?? 'recorded'}${s.days !== undefined ? ` (${ago(s.days)})` : ''}`).join('; ')}.` : 'Nothing on the line bears on this yet.',
+    known.length ? `Known: ${known.map(s => `${s.label} — ${s.finding ?? 'recorded'}${s.days !== undefined ? ` (${ago(s.days)})` : ''}`).join('; ')}.` : counted ? '' : 'Nothing on the line bears on this yet.',
+    counted?.finding ? counted.finding + '.' : '',
     old.length ? `Old (more than ${STALE_DAYS} days): ${old.map(s => `${s.label}${s.days !== undefined ? `, ${ago(s.days)}` : ''}`).join('; ')}.` : '',
     missing.length ? `Not done on this line: ${missing.map(s => s.label).join(', ')}.` : '',
     next ? `Next: ${next.label} — ${next.why}.${next.status === 'old' ? ' What is there is old, so do it again.' : ''}` : '',

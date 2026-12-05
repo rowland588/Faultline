@@ -1,8 +1,8 @@
 /* AI MODE, OUT LOUD — the colleague's replies spoken by the phone's own voice, and a conversation held hands-free.
  *
- * SPEAK REPLIES: each reply read out with the browser's speech synthesis — a British English voice where the device has
- * one — its markdown taken out first; stopped the moment the person starts talking or taps the microphone. Nothing goes
- * to a server: the voice is the device's.
+ * SPEAK REPLIES: Luna's own library voice when the server has it (colleague/lunaSpeak);
+ * otherwise the phone's speech synthesis. Markdown is taken out first. Stopped
+ * the moment the person starts talking or taps the microphone.
  * CONVERSATION: after a reply is spoken, the microphone opens again (tools/talk/hearing, as Line Talk listens) so the
  * person can answer without touching the phone — while the screen is on. A phone stops listening when it locks or the
  * app goes out of sight, and the screen says so; the words said so far stay in the box. */
@@ -22,11 +22,41 @@ export function speakable(text: string): string {
     .trim();
 }
 
-interface Synth { speak(u: SpeechSynthesisUtterance): void; cancel(): void; getVoices(): SpeechSynthesisVoice[]; speaking: boolean }
+interface Synth { speak(u: SpeechSynthesisUtterance): void; cancel(): void; getVoices(): SpeechSynthesisVoice[]; speaking: boolean; paused?: boolean; resume?: () => void }
 const synth = (): Synth | undefined => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis as unknown as Synth : undefined);
 
 /** Whether this device can speak at all. */
 export const canSpeak = (): boolean => !!synth() && typeof SpeechSynthesisUtterance !== 'undefined';
+
+/** Saved preference value for Luna's own library voice (api/luna-speak), not a phone voice. */
+export const LUNA_VOICE = 'xai:luna';
+/** No saved voice, or her own voice explicitly: use the library voice when the server has armed it. */
+export const prefersLunaVoice = (voiceURI?: string): boolean => !voiceURI || voiceURI === LUNA_VOICE;
+
+export type LunaSpeaker = (
+  words: string,
+  speed: number,
+  hooks: { onPulse: () => void },
+) => { cancel: () => void; result: Promise<'done' | 'fail' | 'cut'> };
+
+let lunaSpeaker: LunaSpeaker | null = null;
+/** Arm or disarm her own voice. Null keeps the phone's text-to-speech, which is what tests and offline use. */
+export function setLunaSpeaker(s: LunaSpeaker | null): void { lunaSpeaker = s; }
+export const lunaSpeakerOn = (): boolean => !!lunaSpeaker;
+
+/** Wake the phone’s TTS so the first words of a reply start at once (Chrome on Android pauses speechSynthesis after a quiet spell).
+ *  Voices are also listed here — on Android they often arrive only after getVoices() has been called once. Does not speak. */
+export function warmVoice(): void {
+  const s = synth();
+  if (!s) return;
+  try { void s.getVoices(); } catch { /* no voices yet */ }
+  try { if (s.paused && typeof s.resume === 'function') s.resume(); } catch { /* nothing to resume */ }
+  void import('./lunaSpeak').then(m => m.armLunaVoice()).catch(() => undefined);
+}
+
+const wakeSynth = (s: Synth): void => {
+  try { if (s.paused && typeof s.resume === 'function') s.resume(); } catch { /* Chrome Android pause bug */ }
+};
 
 /* LUNA'S VOICE IS A WOMAN'S (10 November; 23 November — British natural/neural female first, men's voices last): a browser keeps its
    own list of voices, and the first British one is often a man's (Windows' "Microsoft George"), so a female voice is looked for by
@@ -104,15 +134,20 @@ export function speak(text: string, onDone?: (finished: boolean) => void): void 
 }
 
 /** One piece said, cutting only the piece being said (never the queue) — the queue's own step. */
-function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }): void {
+function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }, opts?: { deviceOnly?: boolean }): void {
   const s = synth();
   /* the words as a person says them (colleague/delivery spokenForm): units, ranges, dates, the trade's abbreviations, LUNA */
   const words = spokenForm(speakable(text));
+  const pref = chosen();
+  if (!opts?.deviceOnly && lunaSpeaker && words && prefersLunaVoice(pref.voiceURI)) {
+    sayWithLuna(text, words, pref, onDone, how);
+    return;
+  }
   if (!s || !words || typeof SpeechSynthesisUtterance === 'undefined') { onDone?.(false); return; }
+  wakeSynth(s);
   if (current) cancelCurrent();
   const u = new SpeechSynthesisUtterance(words.slice(0, 4000));
   const voices = s.getVoices();
-  const pref = chosen();
   const mine = pref.voiceURI ? voices.findIndex(v => v.voiceURI === pref.voiceURI) : -1;
   const i = mine >= 0 ? mine : pickVoice(voices);
   if (i >= 0) { u.voice = voices[i]; u.lang = voices[i].lang; } else u.lang = 'en-GB';
@@ -138,6 +173,37 @@ function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind
   u.onend = () => end(current === u);
   u.onerror = () => end(false);
   s.speak(u);
+}
+
+/** Her own voice for this sentence. A failure (not a stop) falls back to the phone, once. */
+function sayWithLuna(text: string, words: string, pref: { rate?: number; pitch?: number }, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }): void {
+  const speaker = lunaSpeaker;
+  if (!speaker) { sayOne(text, onDone, how, { deviceOnly: true }); return; }
+  if (current) cancelCurrent();
+  const mark = {} as SpeechSynthesisUtterance;
+  let done = false;
+  let dropped = false;
+  const end = (finished: boolean) => {
+    if (done) return;
+    done = true;
+    if (current === mark) { current = null; cutShort = null; if (!(finished && how?.more && more())) { speakingNow = false; tell(false); } }
+    onDone?.(finished);
+  };
+  said = [...said.filter(x => Date.now() - x.at < 60_000), { at: Date.now(), text: words }];
+  current = mark;
+  if (!speakingNow) { speakingNow = true; tell(true); }
+  const d = deliveryOf(words, { rate: baseRate(pref), pitch: basePitch(pref), kind: how?.kind ?? 'conversation', last: how?.last ?? true });
+  const turn = speaker(words, d.rate, { onPulse: () => { for (const f of pulses) f(); } });
+  cutShort = () => { dropped = true; turn.cancel(); end(false); };
+  void turn.result.then(status => {
+    if (dropped || done) return;
+    if (status === 'fail') {
+      if (current === mark) { current = null; cutShort = null; }
+      sayOne(text, onDone, how, { deviceOnly: true });
+      return;
+    }
+    if (status === 'done') end(true);
+  });
 }
 
 /* ── A QUEUE OF PIECES (9 November, docs/VOICE.md): a reply said sentence by sentence as it is written, so the first is heard

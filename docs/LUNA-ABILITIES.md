@@ -5,7 +5,7 @@ users experience — like ChatGPT or Claude giving an agent abilities. We have n
 report, a PDF, an SOP — what are the limits? Can it be edited through conversation? In a meeting on a TV, pointing at something on
 the report and saying it must change — she must change it immediately.*
 
-**Read this with:** `docs/LUNA-AGENT.md` (the ladder and G1–G7), `docs/CONNECTED-LUNA.md` (what connects), `docs/AI-OPERATING.md`
+**Read this with:** `docs/LUNA-PRODUCT.md` (24 November — she acts; workspaces; Artifacts), `docs/LUNA-AGENT.md` (the ladder and G1–G7), `docs/CONNECTED-LUNA.md` (what connects), `docs/AI-OPERATING.md`
 (how she runs tools), `docs/WORKBOOKS.md` (Excel). **In code:** every approved ability is a **capability** in `src/capabilities/`;
 what each manufacturing tool can and cannot do lives in `src/capabilities/intel/tools.ts` and is exposed as `tool_intel` and
 `tool_guide`.
@@ -19,7 +19,7 @@ Nothing in this document is a build mandate until Rowland says go. It is the map
 | Layer | What it is | Where it lives |
 |---|---|---|
 | **Connection** | Data or information linked to the customer in hand — a file, a document on a machine, a line’s records, a production feed, Microsoft 365 | `lib/data/sources`, attach control, Data connections, `lib/production` |
-| **Ability** | One typed operation Luna may call — read, query, fill, measure, report, write on a card | `src/capabilities/registry.ts` (~123 capabilities) |
+| **Ability** | One typed operation Luna may call — read, query, fill, measure, report, write on a card | `src/capabilities/registry.ts` (134 capabilities on 24 November: 61 read, 33 local, 40 write, including `resume_document`) |
 | **Outcome** | What the person gets — an answer, a record, a pack, a paper beside the conversation, a page opened in the work pane | Same records and PDFs as Manual Mode |
 
 **The person does not “use a capability”.** They ask; Luna picks abilities. Like Claude or ChatGPT tool use, the **catalogue of
@@ -44,8 +44,9 @@ engines), and every change to a record waits for a yes on a card unless a job or
 | `query_workbook` | Ask filters, groups, measures, derive, top, having, joins — **every figure from rows** |
 | `workbook_rows` | Show source rows and cell refs behind a finding |
 | `work_look` / `read_workbook_as` | First look; correct how the site reads the file (headings row, column meaning, rows to leave out); **kept for that customer’s next read** |
-| `workbook_pack` | Lay the look out as PDF/slides on the conversation (code only) |
+| `workbook_pack` | Lay the look out as a report on the conversation; its card downloads PDF, slides or standalone HTML (code only) |
 | `query_data` / `build_report` | Ask results from the workbook in a living report; add/replace sections; refresh from data (`build_report`) |
+| **Tracked HTML dashboard** | Save graphs in Artifacts. With consent, re-run their data queries on open and while viewing. Connect an uploaded workbook by its original URL. Keep the last checked figures when the source is unavailable. |
 | `dig` / `variance` / `change` | What moved between looks or periods |
 
 **Cannot today:** Change cells in the Excel file; recalculate Excel formulas; edit a pack PDF pixel-by-pixel by pointing at a chart.
@@ -69,8 +70,9 @@ says** (`build_report` `replace` with new evidence). Not: “change cell M14 in 
 | **Workbook pack PDF** | On conversation | From `workbook_pack`; extend with `build_report` | Edit **sections and findings** in the conversational report; download again — not in-place PDF annotation |
 
 **SOP / work instruction limit today:** Luna can **create** an SOP or task instruction from a named manual procedure (steps = manual
-quotes + pages). She cannot **reword** steps freely or certify compliance. Changing an existing SOP is: open the document record
-(`show_work`) and edit in Manual Mode, or describe changes and use `fill_draft` / `make_record` if wired to that doc kind.
+quotes + pages). She cannot **reword** steps freely or certify compliance. An existing structured document, including a charter, can be
+continued through `resume_document` (record id) → `fill_draft` (returned draft id), changing only named fields. Other documents can
+still be opened with `show_work` for Manual Mode editing.
 
 **Next:** `update_document_section` (draft block → card → same writer Line Talk uses); link procedure docs to check logs.
 
@@ -99,9 +101,10 @@ floor, Weibull data entry) — Luna **opens the page** and `handover` says what 
 
 | Connection | Today | Abilities when live |
 |---|---|---|
-| OneDrive / SharePoint file (X1) | Device read same as upload | Same workbook/manual path after pick |
+| OneDrive / SharePoint file (X1) | Device read same as upload; paged folders, sites and libraries; newer version by eTag | Same workbook/manual path after pick; a real tenant still needs an Entra Application ID and consent |
+| Outlook mail | Confirmed `send_email` through Graph `Mail.Send` on this device | No unattended send; an uncertain Graph response asks the person to check Sent Items before retrying |
 | Scheduled folder (X5) | Design | `keepUp` notices + standing headlines (G2, G3) |
-| Production API (`production` caps) | Where built | `query_data` over datasets; same customer guard |
+| Production API (`production` caps) | Push/pull and `production_gap`; source age and failed-connection warnings | `query_data` over datasets; same customer guard; no live production connection configured as of 24 November |
 
 ---
 
@@ -142,7 +145,7 @@ not September.”*
 | **M2 · Pointing** | **Built 23 November** — `resolve_report_section` (read) and `lib/data/reportPoint.ts`: speech maps to section id (headings, “the chart”, month names like October); sections listed in `focusText` when Present is on |
 | **M3 · Patch** | **Built 23 November** — `patch_report` (local): focus + merged `query` → re-ask → replace section → chart version → report version; `sessionFocus` version updated; stored reading still `read_workbook_as` on a card |
 | **M4 · Present mode** | **Built 23 November** — `#/ai/present?reportId=&c=` and **Put on screen** on the newest report or pack card: TV-sized fullscreen (large type, charts as drawn), voice unchanged (`spoken: true`, mic on the present surface, streaming); cast = HDMI / Chrome Cast / TV browser on that URL (`scripts/acceptance/luna-room.mjs`) |
-| **M5 · Latency** | Optimistic UI: section marked “updating…” while query runs; voice line when done — target &lt;3 s for a section swap on phone |
+| **M5 · Latency** | **Built 5 December** — while `patch_report` re-asks, the section on Present shows **Updating** beside the under-way colour. The word goes when the new section is drawn. The report’s content security policy is unchanged. The phone target remains under 3 seconds for a section swap; a slow network does not fail the cue if it stayed up for the wait. |
 
 **Acceptance (built):** `scripts/acceptance/luna-room.mjs` — report on Present, voice says use October not September; `patch_report` updates the chart; figure matches the workbook query; Present hash unchanged.
 
@@ -202,7 +205,7 @@ From `docs/DIRECTION.md` and `docs/LUNA-AGENT.md` §5:
 | **PDF manual** | `find_in_document` | SOP via `make_procedure_doc` | Handover to page; M3 for conversation docs later |
 | **Line Talk PDF** | Read on page | Already a PDF | `build_report`-style section edit (planned) |
 | **Study / line data** | `read_record`, tools | `make_report` | Change record via fill caps; regenerate paper |
-| **Conversational report** | `query_data` behind sections | PDF/slides from card | **`build_report` today**; **M2–M3 for pointing** |
+| **Conversational report** | `query_data` behind sections | PDF/slides/standalone HTML from card | **`build_report` today**; **M2–M3 for pointing** |
 
 ---
 

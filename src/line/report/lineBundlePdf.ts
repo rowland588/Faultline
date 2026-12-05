@@ -29,7 +29,7 @@ import { leanActions, leanBand, leanClosing, leanHead, leanInsights, leanTiles }
 import { bandPage, type LeanTone } from '../../lib/lean';
 import { listRows } from '../../lib/lineReportPdf';
 import { programsBlocks } from '../../lib/programsReportPdf';
-import { studyBlocks, type StudiesPaper } from '../../lib/studiesPdf';
+import { preloadStudyPictures, studyBlocks, type StudiesPaper } from '../../lib/studiesPdf';
 import { preloadAttachPictures } from '../../lib/report/attachPaper';
 import { preloadToolProblems } from '../../lib/report/toolProblemsPaper';
 import { productLeanBlocks } from '../../tools/linebalance/capacityPaperPdf';
@@ -285,6 +285,7 @@ function blocksOf(p: LineBundlePaper, d: Density): Block[] {
 
 export async function drawLineBundle(doc: jsPDF, p: LineBundlePaper): Promise<void> {
   /* the pictures the ticked studies carry (docs/ATTACHMENTS.md), read before the paper is poured */
+  await preloadStudyPictures(p.bundle.parts.flatMap(pt => pt.items.flatMap(it => (it.study ? [it.study] : []))));
   await preloadAttachPictures(p.bundle.parts.flatMap(pt => pt.items.flatMap(it => (it.study ? [it.study] : []))));
   await preloadToolProblems();
   await preloadTalkPictures(p.bundle.parts.flatMap(pt=>pt.items.flatMap(it=>it.study ? [it.study] : [])));

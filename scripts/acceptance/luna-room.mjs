@@ -55,6 +55,7 @@ const asks = [];
 let plan = [];
 await page.route('**/functions/v1/assist', async r => {
   const body = r.request().postDataJSON();
+  if (body.task === 'budget') return r.fulfill({ json: { ok: false } });
   asks.push(body);
   const next = plan.shift();
   const answer = next ? next(body) : { ok: true, reply: 'Noted.' };
@@ -110,12 +111,11 @@ plan = [
 await page.locator('[data-voice-open]').click();
 await waitVoice('listening');
 const beforeVoice = asks.length;
+const voiceRequest = page.waitForRequest(r => r.url().includes('/functions/v1/assist') && r.method() === 'POST' && r.postDataJSON()?.spoken === true);
 await say('what stands out in that workbook for the TV');
-await page.waitForTimeout(2800);
-ok(asks.length >= beforeVoice, '2 voice sent a spoken turn');
-const voiceAsk = asks.find((a, i) => i >= beforeVoice && a.spoken === true);
-ok(voiceAsk?.spoken === true, '2 spoken:true on the voice request');
+await voiceRequest;
 await answered();
+ok(asks.slice(beforeVoice).some(a => a.spoken === true), '2 the spoken workbook question reached the gateway');
 
 ok(R1, '2 query kept from the voice ask');
 
@@ -189,7 +189,8 @@ await waitVoice('listening', 8000);
 await say('That chart is wrong — use October not September');
 await page.waitForTimeout(3200);
 await answered(60000);
-ok(plan.length === 0, `5 gateway finished (${asks.length - beforePresent} asks)`);
+const patched = asks.slice(beforePresent).flatMap(body => body.pending?.results ?? []).find(result => result.id === 'p');
+ok(patched?.ok === true, `5 report amendment executed: ${patched?.says ?? patched?.why ?? 'no tool result'}`);
 await page.waitForFunction(ver => {
   const el = document.querySelector('[data-luna-present]');
   const v = Number(el?.getAttribute('data-report-version') ?? 0);

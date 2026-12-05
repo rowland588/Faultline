@@ -37,7 +37,7 @@ const SECTIONS = {
   'DMAIC': ['Define', 'Measure', 'Analyse', 'Improve', 'Control'],
 };
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -82,7 +82,7 @@ for (const m of ORDER.filter(x => x !== 'Stage gate')) {
 await go(made['DMAIC']);
 await page.waitForSelector('.pmethod'); await openMethodSections(page);
 /* DMAIC's tools may all be built (1 November: the documents, registers and analyses) — so the honesty is read across every method made here, DMAIC's rows first */
-const readRows = () => page.locator('.pmethod .lt-li').evaluateAll(els => els.map(e => ({ what: e.querySelector('.lt-what')?.textContent ?? '', where: e.querySelector('.lt-where')?.textContent ?? '', btn: !!e.querySelector('button.btn') })));
+const readRows = () => page.locator('.pmethod .lt-li').evaluateAll(els => els.map(e => ({ what: e.querySelector('.lt-what')?.textContent ?? '', where: e.querySelector('.lt-where')?.textContent ?? '', opens: !!e.querySelector('button.lt-row'), btn: !!e.querySelector('button.btn') })));
 let rows = await readRows();
 for (const m of Object.keys(made)) {
   if (rows.some(r => /Not built yet|Specified|Research/i.test(r.where))) break;
@@ -90,7 +90,7 @@ for (const m of Object.keys(made)) {
 }
 const notYet = rows.filter(r => /Not built yet|Specified|Research/i.test(r.where));
 ok(rows.length > 20 && notYet.every(r => !r.btn), `3 a tool not built says so and has no New (${notYet.length} of ${rows.length}; with every default tool built none is left to show — methodTools.test.ts holds the not-built word)`);
-ok(rows.filter(r => /^A mode of /.test(r.where)).every(r => r.btn), '3 a mode names the tool it lives in and has New');
+ok(rows.filter(r => /^A mode of /.test(r.where)).every(r => r.opens), '3 every available mode opens its tool');
 ok(rows.some(r => r.where === 'Built' && r.btn), '3 a built tool is a row with New');
 
 /* 3b — the project's tabs are its own: Overview · Actions · Problems · Tools · Reports · More, never the
@@ -144,9 +144,10 @@ ok(/DMAIC · \d+/.test(kinds) && /Stage gate · \d+/.test(kinds), '4b the Projec
 ok((await page.locator('.proj-list li.part-row', { hasText: 'Line 7 seal failures' }).first().innerText()).includes('DMAIC'), '4b a method project’s row names its method');
 await go(`#/project/${sd.methodProjectId}`);
 await page.waitForSelector('.pmethod'); await openMethodSections(page);
-const usedRows = await page.locator('.pmethod .lt-li', { hasText: '1 use in this project' }).count();
-ok(usedRows >= 1 && /1 tool used here/.test(await page.locator('.pmethod').innerText()), `4b the seeded study counted on the method's rows (${usedRows} rows say 1 use) and on its sections`);
-ok(/1 use of tools in this project/.test(flat(await page.locator('.pmethod .pace-lede').innerText())), '4b the header says how many uses', await page.locator('.pmethod .pace-lede').innerText());
+const other = page.locator('[data-fold^="method-other-evidence-"]');
+await other.locator('.fold-toggle').click();
+ok((await other.getByText('Seal temperature — jaw 2', { exact: false }).count()) > 0, '4b the legacy study is visible among saved project records without an assigned phase');
+ok(/1 saved record/.test(await page.locator('.pmethod .pace-lede').innerText()), '4b the header counts the saved study once');
 
 /* 5 — the stage gate and a project from before the methods */
 await go('#/projects?new=1');

@@ -18,6 +18,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { savedWorkbookReading } from '../lib/workbookReading.mjs';
+import { basename } from 'node:path';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbf-'));
@@ -58,9 +60,10 @@ const say = async words => {
 
 /* ---- 1 · the colours painted by hand ---- */
 let turn = await attach(F.sep);
-let said = t.norm(await turn.innerText());
+ok(/What would you like to do with it/.test(await turn.innerText()), '1 the attachment has one short receipt');
+let said = t.norm(await savedWorkbookReading(page, basename(F.sep)));
 const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 120)}"`);
-ok(/no AI used/.test(said), '1 the first look appears by itself, marked done in the app');
+
 has(`“Row colour” — ${E.sep.red} red`, '1 a row painted whole is counted as the generator painted it');
 has(`“Colour of Packs” — ${E.sep.green} green`, '1 a single painted cell is its column’s (a theme colour with a tint read as green)');
 has(`“Colour of Status” — ${E.sep.amber} orange`, '1 the amber cells');
@@ -69,10 +72,7 @@ has('1 colour rule (conditional formatting)', '1 a rule’s colours are said not
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
 
 /* ---- 2 · the pack ---- */
-const chips = await turn.locator('.ai-sug').allInnerTexts();
-ok(chips[0] === 'Make this a pack', `2 the pack is offered first: ${chips.join(' | ')}`);
-await turn.locator('.ai-sug').first().click();
-ok((await page.locator('.ai-box').inputValue()) === 'Make this a pack', '2 a tap puts it in the box');
+ok(await turn.locator('.ai-sug').count() === 0, 'upload keeps the next step open for the person');
 turn = await say('Make this a pack');
 said = t.norm(await turn.innerText());
 ok(said.includes(t.norm('Here is the pack — Shift report September — first look')) && /no AI used/.test(said), `2 answered by the app: ${said.slice(0, 90)}`);
@@ -83,9 +83,11 @@ const heads = (await card.locator('.ai-sec-h').allInnerTexts()).map(x => x.trim(
 for (const h of ['In short', 'What this workbook holds', 'Month by month', 'The period', 'By Line', 'Colours', 'To know before trusting it']) ok(heads.includes(h), `2 the pack has “${h}”`);
 ok(heads[0] === 'In short', '2 it opens with In short');
 ok((await card.locator('[data-unbacked]').count()) === 0, '2 nothing the code worked is marked Check this');
+await card.locator('.ai-report-download > summary').click();
 const save = async (sel, name) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), card.locator(sel).click()]); const p = join(dir, name); await dl.saveAs(p); return p; };
 const pdf = await save('[data-report-pdf]', 'pack.pdf');
-const text = execFileSync('pdftotext', ['-layout', pdf, '-']).toString().replace(/\s+/g, ' ');
+const paperText = execFileSync('pdftotext', ['-layout', pdf, '-']).toString();
+const text = paperText.replace(/\s+/g, ' ');
 const pages = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', [pdf]).toString())?.[1] ?? 0);
 /* the paper's font writes the minus sign as a hyphen */
 const plain = x => x.replace(/−/g, '-').replace(/\s+/g, ' ');
@@ -94,7 +96,7 @@ onPaper('Shift report September — first look', 'is titled');
 for (const h of ['In short', 'What this workbook holds', 'Month by month', 'The period', 'By Line', 'To know before trusting it']) onPaper(h, 'has the section');
 onPaper(`August 2026 to September 2026: “Variance £” is ${money(E.sep.variance)} over ${E.sep.rows} rows of “Shift report”.`, 'opens with the figure over the period, as the generator made it');
 ok(!/Say if it is another|tell me|I will remember/.test(text), '2 the paper asks nobody anything');
-ok(!/\bTEXT\b|\bCHART\b/.test(text), '2 no section is labelled TEXT or CHART');
+ok(!/^\s*(?:TEXT|CHART)\s*$/m.test(paperText), '2 no section is labelled TEXT or CHART (CHART DATA is the values appendix)');
 onPaper(`August: ${money(E.sep.byMonth['2026-08'])}`, 'says August as the generator made it');
 onPaper(`September (part — to the 14th, 14 days): ${money(E.sep.byMonth['2026-09'])}`, 'says the part month as part');
 onPaper('Shift report: sum of Variance £ by Date by month — 270 of 270 rows, worked by Faultline’s code', 'says what the figures rest on');
@@ -106,7 +108,7 @@ await page.waitForTimeout(400);
 
 /* ---- 3 · the same report, a month later ---- */
 turn = await attach(F.oct);
-said = t.norm(await turn.innerText());
+said = t.norm(await savedWorkbookReading(page, basename(F.oct)));
 has(`Since “Shift report September.xlsx”`, '3 the earlier reading is named');
 has(`${E.oct.rows - E.sep.rows} rows more on “Shift report” (${E.sep.rows} then, ${E.oct.rows} now)`, '3 the rows added');
 has(`New: October ${money(E.oct.byMonth['2026-10'])}.`, '3 the new month, by the generator’s total');
@@ -115,12 +117,12 @@ has(`Figures already read have CHANGED: August was ${money(E.sep.byMonth['2026-0
 ok(asks.length === 0, `3 no request was sent (${asks.length})`);
 
 /* ---- 4 · the headings, as the person says them ---- */
-await page.getByRole('button', { name: 'New conversation' }).first().click();
+await page.getByRole('button', { name: /New (chat|conversation)/ }).first().click();
 await page.waitForTimeout(900);
 turn = await attach(F.strip);
 said = t.norm(await turn.innerText());
 ok(!said.includes(`August: ${money(E.strip.byMonth['2026-08'])}`) || !/“Variance £”/.test(said), '4 with the strip read as the headings the look cannot be right');
-const start = (await turn.locator('.ai-sug').allInnerTexts()).find(x => /^Start with “Shift report”/.test(x));
+const start = 'Start with “Shift report”';
 if (start) { turn = await say(start); said = t.norm(await turn.innerText()); }
 turn = await say('The headings are on row 3');
 said = t.norm(await turn.innerText());

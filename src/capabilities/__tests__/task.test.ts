@@ -65,6 +65,31 @@ describe('understand_task — the task read from the line’s own evidence', () 
     expect(u.next?.key).toBe('stops');
   }, 60_000);
 
+  it('keeps the timing step open when six bagger jams were counted without a duration', async () => {
+    const { run, db, now, stop, line } = await seed();
+    await run('keep_task', {goal: 'Find the lost minutes', lineId:line.id, task:'losttime'}, now - DAY);
+    await db.addObservation({...stop(now - 5000, 'Bagger', 'Jam', 0), timing:'instant', count:6, endedAt:undefined});
+    const read = await run('task_state', {});
+    const state = data<Understood>(read);
+    expect(state.next?.key).toBe('stops');
+    expect(state.steps[0].finding).toMatch(/6 stops.*no duration/i);
+    expect(state.steps[0].sinceTask).toBeFalsy();
+    if (read.ok) expect(read.says).not.toMatch(/0 min lost|nothing on the line bears/i);
+    await db.addObservation(stop(now - 3600000, 'Filler', 'Jam', 12));
+    const mixed = data<Understood>(await run('task_state', {}));
+    expect(mixed.steps[0].finding).toMatch(/12 min.*1 stop.*6.*without.*duration/i);
+    expect(mixed.next?.key).toBe('losses');
+    expect((await db.listObservations(line.id))).toHaveLength(2);
+  }, 60_000);
+
+  it('explains what pricing timed stops requires on an uncosted and a costed line', async () => {
+    const {run, db, line} = await seed();
+    const ask = () => run('understand_task', {words:'Why are we losing production time?'});
+    expect(data<Understood>(await ask()).next?.why).toMatch(/crew.*hourly wage/i);
+    await db.updateWorkspace({...line, crew:4, labourRatePerHour:15});
+    expect(data<Understood>(await ask()).next?.why).toMatch(/idle labour.*recorded crew/i);
+  }, 60_000);
+
   it('with no line in hand it asks for the line first and keeps nothing', async () => {
     const { reg, now } = await seed();
     const r = await reg.runCall({ now }, { id: 'x', name: 'understand_task', input: { words: 'we are losing production time' } }, { confirmed: false });
@@ -94,7 +119,7 @@ describe('keep_task and task_state — the task carried through the conversation
     expect(s.steps.some(x => x.sinceTask)).toBe(false);
 
     const at = Date.now() - 1000;
-    await db.addObservation({ ...stop(at, 'Wrapper', 'Film break', 0), endedAt: undefined, timing: 'instant' });
+    await db.addObservation(stop(at, 'Wrapper', 'Film break', 5));
     const later = await run('task_state', {}, now + 2 * 60 * 60_000);
     s = data<{ steps: Step[]; next?: { key: string } }>(later);
     expect(s.steps.find(x => x.key === 'stops')).toMatchObject({ status: 'known', sinceTask: true });
