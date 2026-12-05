@@ -350,6 +350,8 @@ in this order — each step measured by the real-model runs before it is called 
 | **Keeps up by herself** | linked files and systems checked without being asked; how old her knowledge is when she answers | by hand only (Check for a newer version) |
 | **Live and human** | seconds to her first words and to the whole answer; said in a person's words, at the length asked | first words 3–5 s; an investigation 36–41 s; "two sentences" came as six |
 
+**5 December 2026.** The row above stays the speed and length measure of 21 November. The acceptance for the humanistic colleague is the person standard in `docs/LUNA-AGENT.md` (end of §3). It is eight marks, heard in one real meeting, and it is not passed.
+
 - *J1 — she is not doubted when right, and says what was asked for (done 21 November).* The figure check holds a sum's value before
   rounding and every earlier answer's working; a sum resting on nothing lends nothing. A length asked for is the whole answer. A count
   is the app's, never two counts subtracted in her head. *(An "asked once to finish" step was planned here and dropped: she does finish.)*

@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Rung 4 is a person standard · 5 December 2026
+
+Rung 4, the standing colleague, is accepted only when Rowland can say yes to eight marks after one real meeting he does not steer. Intelligent: the job comes back finished, the figures are the app's, and a gap is named. Intuitive: she names what he did not say, from the records, and why it matters. A personality: the same warm, brief, British colleague for the whole meeting, willing to challenge him once, with no invented life. Personal: his name, this customer, and something from earlier in the conversation, without being reminded. Talks like a human: he can follow her out loud, one question, then she waits. Holds a conversation: the subject can change, she comes back, and the next message builds on the last. Preemptive: once, unasked, she brings the next useful step from what she has already found, and a write still waits for his yes. Humanistic: an operator, an engineer, and a director hear the depth they need, and the facts stay the same.
+
+The job exam stays. A human-sounding wrong figure fails it. A right answer in a menu fails the person standard. The colleague prompt is not rewritten for this. The 21 November grade on the agent page stays the reading of that day. Rung 4 is not declared. The standard is `docs/LUNA-AGENT.md`, end of §3. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## She keeps what a new business is · 5 December 2026
 
 When a customer is named, the visit starts on one card. She then asks one thing that was not said: where it is, what the business is, what it makes, or how the product is made. What he confirms is kept on that customer's story. A changed wording is struck and kept, never deleted. She is told it on the next turn. An old factory with lines and nothing kept is left quiet. A walk still takes each place from him. A process step is not a place and not a line. A method project still waits for a real line and a card. A number still comes from the app. Nothing of another customer is read. Nothing is deleted, and evidence is never marked verified.
