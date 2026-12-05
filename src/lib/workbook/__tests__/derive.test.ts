@@ -29,6 +29,18 @@ describe('a rate, a difference, a product — on each group and on the totals', 
     expect(plan.notes[0]).toBe('“reject rate” is “sum of Rejects” ÷ “sum of Packs”, worked by the app on each group and on the totals — the total’s is total ÷ total, never the groups’ rates added or averaged.');
   });
 
+  it('returns requested percentages in one query while preserving numeric ratios and missing denominators', () => {
+    const request = readDerive([{ as: 'Attainment', op: 'ratio', a: 0, b: 1, format: 'percent' }]);
+    if (typeof request === 'string') throw new Error(request);
+    const groups = [g('A', 162, 150), g('B', 20, 50), g('C', 0, 0)];
+    const totals = [182, 200];
+    const { derived } = work(request, groups, totals, ['sum of Packs', 'sum of Target']);
+    expect(groups.map(row => row.values[2])).toEqual([1.08, 0.4, null]);
+    expect(groups.map(row => derivedSaid(row.values[2], derived[0]))).toEqual(['108%', '40%', undefined]);
+    expect(derivedSaid(totals[2], derived[0])).toBe('91%');
+    expect(readDerive([{ as: 'rank', op: 'rank', a: 0, format: 'percent' }])).toBe(DERIVE_HOW);
+  });
+
   it('a difference and a product; a figure may be worked from an earlier one, by its name', () => {
     const groups = lines(), totals: (number | null)[] = [100, 3500];
     work([{ as: 'good', op: 'difference', a: 'sum of Packs', b: 'sum of Rejects' }, { as: 'yield', op: 'ratio', a: 'good', b: 1 }, { as: 'cost', op: 'product', a: 0, b: 0 }], groups, totals);

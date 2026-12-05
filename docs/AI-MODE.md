@@ -16,7 +16,9 @@ person's words a lit glass bubble; a moving line while she thinks; Send an orb. 
 
 Rowland, 10 November: *"The AI assistant will be called LUNA. Luna is the female AI operational colleague within Faultline …
 This is now the permanent AI identity for Faultline: Luna."* **Faultline is the operational improvement system; Luna is its AI
-colleague.** The identity is in the instructions Claude is sent, not only on the screen: `COLLEAGUE_SYSTEM`
+colleague.** **24 November:** her product shape is `docs/LUNA-PRODUCT.md` — she **acts** (remind, report, send, overnight jobs,
+schedules); **workspaces** not projects; **Artifacts** the home of what she makes; **natural feminine** voice, a colleague not a
+report. The identity is in the instructions Claude is sent, not only on the screen: `COLLEAGUE_SYSTEM`
 (`src/tools/colleague/colleagueAssist.ts`) opens *"You are Luna, the AI colleague within Faultline … not as Claude, and not as a
 generic AI assistant"*, with her manner (intelligent, approachable, confident, observant, naturally conversational — a
 knowledgeable manufacturing colleague, never a chatbot or a character) and her name used only where it fits; Line Talk's
@@ -123,6 +125,7 @@ export interface CapCall { id: string; name: string; input: unknown }
 | local | `park_focus` | parks the current thread to come back to |
 | local | `record_observation` | a note on the current thread, saying how it is known |
 | local | `start_timer` | a timer on the device |
+| local | `remind_me` | a reminder kept on Luna’s page until its day — never a Faultline action, never G6 (`docs/LUNA-ACTS.md`) |
 | local | `open_page` | opens a page of the app |
 | local | `start_draft` | a draft of an existing tool on the conversation — never a record until made (A) |
 | local | `fill_draft` | values as said, each checked against its field, with how it is known; a correction keeps what it replaced |
@@ -139,6 +142,9 @@ export interface CapCall { id: string; name: string; input: unknown }
 | write | `replace_machine` | a machine on a line replaced: the new record in its place, the old kept with Replaced by and how that is known (F5) |
 | read | `list_templates` | the person's OWN templates — documents, check-log lists and custom sheets saved as theirs, each with what it is of, what it keeps and their note; theirs at any customer, never a customer's record (11 November, docs/CONSULTANT-WORKSPACE.md C5; `capabilities/templates`) |
 | write | `start_from_template` | a new document, check log or custom sheet started from one of them on the line (and project) given — an ordinary record of that line's customer, the template unchanged; a log needs a line; the card names the line and the customer (C5) |
+| read | `find_person` | who “John” is among People and this customer’s owners — several or none said so; never a guessed address (`docs/LUNA-MAIL.md`) |
+| read | `draft_email` | assembles “this” (latest chart, else latest report) as an email; does not send |
+| write | `send_email` | send that email through Microsoft Graph Mail.Send — **always a card**; refused without an address; a client cannot send; Outlook missing said as Connect Outlook |
 | read | `visit_state` | the visit in hand (or the latest at the client the person is in) and what has been captured on it — the problems with their money, photos, studies, stops timed, talks — read from that customer's lines only, never another's (C6, docs/CONSULTANT-WORKSPACE.md) |
 | local | `switch_client` | *"I'm back at Branston"*: the client the person is in, switched as the top bar switches it — no card, said in the reply; an unknown or archived customer refused (C6) |
 | read | `list_customers` | the customers in use and the archived, each with its site and lines, which one the person is in, and where archiving is done (21 November) |
@@ -258,8 +264,8 @@ offer it; the parts that touch the phone take an `env` so the tests hand them a 
 - **Hands-free confirm** — while a write card waits and Conversation is on, the colleague says what it has said so far
   and the card's sentence, ending **"Shall I do it?"** (`cardPrompt`), and the microphone opens. The words said back
   are matched **in code**, never by the model, on a strict list of whole phrases (`spokenAnswer`, case and punctuation
-  aside): **yes, do it · do it · go ahead** confirm; **no · not now** decline; anything else — "yes", "do it later",
-  "go ahead and check the wrapper" — answers nothing and says which words do. The card then shows **Said: yes, do it**
+  aside): **yes, do it · do it · go ahead · yes, send it · send it** confirm (the last two for `send_email`); **no · not now** decline; anything else — "yes", "do it later",
+  "go ahead and check the wrapper" — answers nothing and says which words do. A `send_email` card ends **Shall I send it?** (`cardPrompt`). The card then shows **Said: yes, do it**
   (`Used.said`, kept on the turn). The rest of the reply after the card is spoken without repeating what was said
   (`unspoken`).
 - **Before you walk the floor** (More ▾) — run when asked (`floorCheck`): microphone allowed (the permission, else the
@@ -285,9 +291,7 @@ Measured on the live database: each colleague turn sent about 50,000 input token
 108,500 characters) and the rules (`COLLEAGUE_SYSTEM`, about 37,600) — and picking the right capability among 105 gets harder with every
 one added. The gateway's switch **`ASSIST_COLLEAGUE_TOOLS`** (a Supabase function secret; nothing in the app changes):
 
-- **`all`** — the default, and what is live: every schema loaded on every turn, exactly as before (`colleagueToolsFor(…, 'all')` is
-  `colleagueTools`, and the rules are `COLLEAGUE_SYSTEM` word for word — `toolSearch.test.ts` holds both).
-- **`search`** — the API's server-side tool search (`tool_search_tool_regex_20251119`; stable on claude-opus-5-5, no beta header). A
+- **`search`** (default since 27 November, when the secret is unset) — the API's server-side tool search (`tool_search_tool_regex_20251119`; stable on claude-opus-5-5, no beta header). A
   **core** of 25 capabilities is loaded (`COLLEAGUE_CORE` in `src/tools/colleague/colleagueAssist.ts`): which record they mean (find,
   resolve, resolve_record, line_state, list_problems), what they want and how the app does it (describe_faultline, plan_work,
   understand_task, keep_task, task_state, tool_guide, tool_intel, assess_evidence), the threads (set_focus, park_focus,
@@ -295,6 +299,8 @@ one added. The gateway's switch **`ASSIST_COLLEAGUE_TOOLS`** (a Supabase functio
   capture_event, undo_capture, correct_capture, end_measurement, measurement_state — an event must go in at once, with no search between
   "the wrapper's stopped" and its capture). The other 80 are sent with `defer_loading: true` and loaded by name when the rules or
   `tool_guide` name one; a short note after the rules says so. In context: about 22,600 characters of tools against 108,500.
+- **`all`** — every schema loaded on every turn, exactly as before (`colleagueToolsFor(…, 'all')` is
+  `colleagueTools`, and the rules are `COLLEAGUE_SYSTEM` word for word — `toolSearch.test.ts` holds both). Set the secret to `all` to revert the default.
 - **`search-bm25`** — the same with the natural-language search, for comparison.
 
 What does not change under search: every call is still checked against **all** the schemas by `checkCalls` — a name not among them is

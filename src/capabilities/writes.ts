@@ -5,17 +5,20 @@
  *   start_project       — screens/ProjectsScreen New project: createProject with the next colour, the method and its plan model,
  *                         then the lines picked (lib/newProject putProjectOnLines)
  *   add_photo_to_problem — a picture on the problem's media, the same blob key (as snag/quick sendSnags carries pictures: nothing copied) */
-import { createProject, ensureProjects, getBlob, getProject, getSnag, getWorkspace, patchSnag, addSnag, setSnagsStatus } from '../db';
+import { folderIdOf, customerOfFolder, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
+import { customerKey } from '../lib/customers';
+import { getStudy, createProject, ensureProjects, getBlob, getProject, getSnag, getWorkspace, patchSnag, patchStudy, addSnag, setSnagsStatus } from '../db';
 import type { Snag, SnagStatus } from '../snag/types';
 import { dueFromInput } from '../snag/types';
 import { machineOntoLine } from '../lib/lines';
 import { methodByKey, METHODS, type MethodKey } from '../lib/methods';
-import { modelOfMethod, putProjectOnLines } from '../lib/newProject';
+import { howTool, openToolId } from '../project/method/methodTools';
+import { modelOfMethod } from '../lib/newProject';
 import { uid } from '../lib/ids';
 import { COLORS } from '../lib/useProjects';
 import { isoDay, niceDay } from '../lib/weeks';
 import { PRIORITY_WORD } from '../lib/snagsReport';
-import { checkObject, DAY_PATTERN, ID } from './check';
+import { checkObject, ID } from './check';
 import { mayEdit, mayStartProjects } from './access';
 import { HOW_SAID, type CapCtx, type CapResult, type Capability, type HowKnown } from './types';
 import { lineRef, notFound, problemRef, projectRef } from './util';
@@ -23,7 +26,7 @@ import { alikeProblems, alikeProjects } from './understand';
 
 type Priority = 'low' | 'high' | 'critical';
 const PRIORITIES: readonly Priority[] = ['low', 'high', 'critical'];
-const DAY = { kind: 'string' as const, label: 'the day', max: 10, pattern: DAY_PATTERN, patternSays: 'A day is written YYYY-MM-DD, e.g. 2026-11-14.' };
+const DAY = { kind: 'day' as const, label: 'the day' };
 
 /** How it is known, in the problem's own words — "Reported by the operators — not yet measured." */
 export const HOW_WORDS: Record<Exclude<HowKnown, 'verified'>, string> = {
@@ -130,33 +133,62 @@ export const updateProblem: Capability = {
 };
 
 /* ── start_project ── */
-interface StartIn { name: string; method: MethodKey; lineIds: string[] }
+interface StartIn { name: string; method: MethodKey; lineIds: string[]; program?: 'line-recovery'; linkToLuna?: boolean; toolIds?: string[] }
 export const startProject: Capability = {
   name: 'start_project', title: 'Start a project', kind: 'write',
   validate: raw => checkObject(raw, {
     name: { kind: 'string', label: 'the project’s name', required: true, max: 120 },
     method: { kind: 'enum', label: 'the method', values: METHODS.map(m => m.key), required: true },
+    linkToLuna: { kind: 'bool', label: 'link the new record to this Luna project' },
+    program: { kind: 'enum', label: 'the programme', values: ['line-recovery'] },
     lineIds: { kind: 'strings', label: 'the lines', required: true, min: 1, max: 8 },
+    toolIds: { kind: 'strings', label: 'the tools to add', max: 20 },
   }),
   allowed: (ctx: CapCtx) => mayStartProjects(ctx),
-  async preview(_ctx, input: StartIn) {
+  async preview(ctx, input: StartIn) {
     const [lines, twins] = await Promise.all([Promise.all(input.lineIds.map(id => getWorkspace(id))), alikeProjects(input.name, input.lineIds)]);
+    const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const id = chat && folderIdOf(chat);
+    const folder = id && input.linkToLuna !== false ? await getStudy(id) : undefined;
     const twin = twins.length ? ` Already on these lines: ${twins.slice(0, 3).map(p => `“${p.name}”`).join(', ')} — say if the work belongs in ${twins.length === 1 ? 'that one' : 'one of those'} instead.` : '';
-    return `Start a ${methodByKey(input.method)?.name ?? input.method} project called “${input.name}” on ${lines.map((w, i) => w?.name ?? `an unknown line (${input.lineIds[i]})`).join(' and ')}.${twin}`;
+    const tools = (input.toolIds ?? []).map(id => { const resolved = openToolId(id); const h = resolved ? howTool(resolved) : undefined; return h && h.how !== 'unknown' ? h.entry.name : id; });
+    return `Start a ${input.program === 'line-recovery' ? 'Loss Engine first line recovery · ' : ''}${methodByKey(input.method)?.name ?? input.method} project called “${folder?.name ?? input.name}” on ${lines.map((w, i) => w?.name ?? `an unknown line (${input.lineIds[i]})`).join(' and ')}.${folder ? ' Add this method to the current project.' : ''}${tools.length ? ` Add ${tools.join(', ')}.` : ''}${twin}`;
   },
-  async run(_ctx, input: StartIn): Promise<CapResult> {
+  async run(ctx, input: StartIn): Promise<CapResult> {
     const lines = await Promise.all(input.lineIds.map(id => getWorkspace(id)));
+    if (input.program === 'line-recovery' && input.method !== 'dmaic') return { ok: false, why: 'Line Recovery uses DMAIC. Choose DMAIC to start the programme.' };
+    const pickedTools = (input.toolIds ?? []).map(openToolId);
+    const unknownTools = (input.toolIds ?? []).filter((_, i) => !pickedTools[i]);
+    if (unknownTools.length) return { ok: false, why: `These are not openable catalogue tools: ${unknownTools.join(', ')}.` };
     const missing = input.lineIds.filter((_, i) => !lines[i]);
     if (missing.length) return { ok: false, why: `There is no line with the id ${missing.join(', ')} on this device — find each line by name first.` };
+    const chat = input.linkToLuna !== false && ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const folderId = chat && !chat.deletedAt ? folderIdOf(chat) : undefined;
+    const folder = folderId ? await getStudy(folderId) : undefined;
+    if (folderId || input.linkToLuna) {
+      if (!folder || folder.deletedAt || !isLunaFolder(folder)) return { ok: false, why: 'Start or open the Luna project before linking this work.' };
+      if ((folder.facts as LunaFolderFacts).faultlineProjectId) return { ok: false, why: 'This project already has a method. Open its overview to continue.' };
+      const client = customerKey(customerOfFolder(folder));
+      if (client && lines.some(l => customerKey(l?.clientName ?? '') !== client)) return { ok: false, why: 'Choose lines belonging to this project’s customer.' };
+    }
     /* never a second project of the same name on the same line (9 November — "never create duplicate records") */
     const twin = (await alikeProjects(input.name, input.lineIds)).find(p => p.name.trim().toLowerCase() === input.name.trim().toLowerCase());
     if (twin) return { ok: false, why: `“${twin.name}” is already a project on ${lines.length === 1 ? lines[0]?.name : 'these lines'} — nothing was started. Use that one, or give the new one a different name.` };
     /* New project's own steps: the next colour of the palette, the plan model the method needs, then the lines picked */
     const all = await ensureProjects();
-    const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method);
+    const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method, input.program, { lineIds: input.lineIds, engagementId: folder?.id });
     const picked = lines.filter((w): w is NonNullable<typeof w> => !!w);
-    await putProjectOnLines(p.id, picked);
-    return { ok: true, says: `Started “${p.name}”, a ${methodByKey(input.method)?.name ?? input.method} project on ${picked.map(w => w.name).join(' and ')}.`, data: { id: p.id }, refs: [projectRef(p), ...picked.map(lineRef)] };
+    const toolIds = [...new Set(pickedTools.filter((id): id is string => !!id))];
+    let toolsSaid = '';
+    if (toolIds.length && folder) {
+      try {
+        await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, toolIds } }));
+        toolsSaid = ` Tools saved: ${toolIds.map(id => { const h = howTool(id); return h.how === 'unknown' ? id : h.entry.name; }).join(', ')}.`;
+      } catch { toolsSaid = ' The project started. The tool set was not saved — set it again from Project overview.'; }
+    } else if (toolIds.length) toolsSaid = ' Name a Luna project for this chat before the tools can be saved on it.';
+
+    return { ok: true, says: `Started “${p.name}”, a ${methodByKey(input.method)?.name ?? input.method} project on ${picked.map(w => w.name).join(' and ')}.${toolsSaid}`, data: { id: p.id, method: p.method, ...(toolIds.length ? { toolIds } : {}), workWithinApproved: false,
+      next: 'If the person asked to work inside this investigation, offer work_within with this projectId. Starting a project grants no ongoing approval.' }, refs: [projectRef(p), ...picked.map(lineRef)] };
   },
 };
 
@@ -181,7 +213,12 @@ export const addPhotoToProblem: Capability = {
     if (!blob) return { ok: false, why: 'That photo is not on this device any more — take it again.' };
     /* the same blob key, nothing copied — as a problem's pictures travel (snag/quick sendSnags) */
     const ref = { id: uid(), kind: 'photo' as const, blobKey: input.photoKey, mime: blob.type || 'image/jpeg', capturedAt: ctx.now };
-    await patchSnag(s.id, cur => ({ media: [...(cur.media ?? []), ref], updatedAt: Date.now() }));
+    const saved = await patchSnag(s.id, cur => {
+      if (cur.deletedAt || cur.media?.some(m => m.blobKey === input.photoKey)) return {};
+      return { media: [...(cur.media ?? []), ref] };
+    });
+    if (!saved || saved.deletedAt) return notFound('problem');
+    if (!saved.media?.some(m => m.id === ref.id)) return { ok: false, why: 'That photo is already on the problem.' };
     return { ok: true, says: `The photo is on “${s.problem}”.`, refs: [problemRef(s)] };
   },
 };

@@ -15,6 +15,12 @@ import { buildView, fishboneData, type FishboneData } from '../fishbone';
 import { stepAction } from '../actions';
 import { drawSixMReport, drawSixMStatus, sixmReport, type SixMReport } from '../sixmReportPdf';
 import { sixmStatus } from '../sixmStatus';
+import { sixmFigures, sixmTiles, sixmClosing } from '../sixmLean';
+import { recoveryStory } from '../../project/recovery/reportStory';
+import type { ToolStudy } from '../study';
+import type { TalkTurn } from '../../tools/talk/talk';
+import type { TalkDoc } from '../../tools/talk/talkAssist';
+import type { TestItem } from '../testing';
 
 const NOW = Date.parse('2026-10-04T12:00:00');
 const DAY = 86_400_000;
@@ -297,6 +303,69 @@ describe('the 6M client report', () => {
     expect(r.problems[0].hold?.word).toBe('Check set');
   });
 
+  it('prints tracker-linked actions and recorded outcomes with their study, once and within the report scope', async () => {
+    const study: ToolStudy = {
+      id: 'sampling-P', name: 'Infeed observation', tool: 'sampling', projectId: 'P', workspaceId: 'W1',
+      facts: {}, uses: [{ id: 'old', kind: 'action', ref: 'both', role: 'evidence', at: NOW }],
+      startedAt: NOW, createdAt: NOW, updatedAt: NOW,
+    };
+    const source = { kind: 'study' as const, id: study.id, label: study.name, href: '/sampling/sampling-P', how: 'record' as const };
+    const todos = [
+      todo('current', 'Fit the guide', { who: 'Priya', state: 'done', outcome: 'Feed rate reached 58 ppm', sources: [{ ...source, excerpt: 'Guide moved during measurement' }, { ...source, part: 'second observation', excerpt: 'Guide moved during measurement' }, { ...source, id: 'private-other-study', excerpt: 'Wrong source excerpt' }] }),
+      todo('both', 'Check the sensor', { who: 'Sam', state: 'waiting', due: '2026-10-07', sources: [source] }),
+      todo('other', 'Other customer adjustment', { projectId: 'other-project', sources: [source] }),
+      todo('peer', 'Other line adjustment', { lineId: 'L2', sources: [source] }),
+      todo('different-kind', 'Unrelated method', { sources: [{ ...source, kind: 'method' }] }),
+    ];
+    const data = fishboneData({ lines: [line, { ...line, id: 'L2', workspaceId: 'W2' }], studies: [study, { ...study, id: 'untouched', name: 'Other saved study', uses: [] }] });
+    const report = sixmReport({ project: { id: 'P', name: 'Recovery' }, lineId: 'L1', data, problems: [], todos, now: NOW });
+    const [finding, unused] = report.evidence;
+    expect(finding.actions).toEqual([
+      { id: 'current', what: 'Fit the guide', owner: 'Priya', state: 'Done', outcome: 'Feed rate reached 58 ppm', excerpts: [{ label: 'Source excerpt', text: 'Guide moved during measurement' }] },
+      { id: 'both', what: 'Check the sensor', owner: 'Sam', state: 'Waiting', due: '7 Oct' },
+    ]);
+    expect(unused.actions).toBeUndefined();
+    expect(report.board.flatMap(group => group.rows).find(row => row.what === 'Fit the guide')?.proved).toBeUndefined();
+    const { flat } = await paper(report, (doc, r) => drawSixMReport(doc, r, 'Line recovery'));
+    for (const label of ['Linked action', 'Fit the guide', 'Priya', 'Recorded outcome', 'Feed rate reached 58 ppm', 'Guide moved during measurement', 'Waiting', 'Sam', 'Due 7 Oct']) expect(has(flat, label), label).toBe(true);
+    for (const label of ['Other customer adjustment', 'Other line adjustment', 'Wrong source excerpt', 'Proves it worked', 'NOT ON A BONE YET', 'Nothing on the board for']) expect(has(flat, label), label).toBe(false);
+  });
+
+  it('prints only current Line Talk documents owned by this project and line, including provenance, without exposing the conversation', async () => {
+    const doc = (title: string): TalkDoc => ({ title, kind: 'line-walk', sections: [{
+      heading: 'Shift handover', text: title + ' body', photos: [],
+      points: [{ basis: 'observed', text: 'Queue extends past the filler', state: 'action', owner: 'Shift lead', due: 'Friday' }],
+    }] });
+    const turn = (title: string, at: number, extra: Partial<TalkTurn> = {}): TalkTurn => ({
+      id: title, kind: 'reply', at, doc: doc(title), ...extra,
+    });
+    const talk = (id: string, turns: TalkTurn[], extra: Partial<ToolStudy> = {}): ToolStudy => ({
+      id, name: id, tool: 'talk', projectId: 'P', workspaceId: 'W1', facts: { turns }, uses: [], startedAt: NOW, createdAt: NOW, updatedAt: NOW, ...extra,
+    });
+    const privateFacts = { ...talk('internal', [turn('Private AI document', 5)]).facts, colleague: true };
+    const studies = [
+      talk('Night walk', [
+        { id: 'private', kind: 'typed', at: 1, text: 'Private raw transcript' },
+        turn('Earlier version', 10), turn('Current walk', 9, { docUpdatedAt: 11 }),
+        turn('Withdrawn draft', 12, { struck: true }),
+      ]),
+      talk('Same site', [turn('Other project', 6)], { projectId: 'P2' }),
+      talk('Peer line', [turn('Other line', 7)], { workspaceId: 'W2' }),
+      talk('Internal work', [], { facts: privateFacts }),
+      talk('Unpublished walk', [{ id: 'typed', kind: 'typed', at: 8, text: 'Secret personal note' }]),
+    ];
+    const data = fishboneData({ lines: [line, { ...line, id: 'L2', workspaceId: 'W2' }], studies });
+    const r = sixmReport({ project: { id: 'P', name: 'Recovery' }, lineId: 'L1', data, problems: [], todos: [], now: NOW });
+    expect(r.talkReports?.map(x => x.doc.title)).toEqual(['Current walk']);
+    expect(r.evidence).toEqual([]);
+    const { flat } = await paper(r);
+    for (const words of ['Current walk body', 'Shift handover', 'OBSERVED', 'Queue extends past the filler', 'Owner: Shift lead', 'Due: Friday']) expect(has(flat, words), words).toBe(true);
+    for (const words of ['Earlier version', 'Withdrawn draft', 'Other project', 'Other line', 'Private AI document', 'Private raw transcript', 'Secret personal note']) {
+      expect(has(flat, words), words).toBe(false);
+      expect(JSON.stringify(r)).not.toContain(words);
+    }
+  });
+
   it('carries a long problem on to the next page under its own "(continued)" heading — nothing cut', async () => {
     const whys = Array.from({ length: 6 }, (_, k) => ({ id: `w${k}`, text: `Answer ${k + 1}: ${'the reason goes on at some length '.repeat(6)}end${k + 1}`, grade: 'observed' as const }));
     const causes = Array.from({ length: 8 }, (_, i) => cause(`c${i}`, (['people', 'machine', 'method', 'material', 'measurement', 'environment'] as SixM[])[i % 6], `Cause ${i + 1} said plainly`, { status: 'confirmed', root: true, whys }));
@@ -315,6 +384,73 @@ describe('the 6M client report', () => {
  * docs/SIMPLE.md): where we are, why not — only the abnormal — and what is
  * being done, read off the full report's model, on one page however busy. */
 describe('the 6M status — one page', () => {
+  it('carries the project statement through both papers and its saved decisions and tool results through the full paper', async () => {
+    const note = (field: string, what: string, projectId = 'P'): TestItem => ({
+      id: field, projectId, testId: 'method:dmaic:' + field, kind: 'note', what, sort: NOW, createdAt: NOW, updatedAt: NOW,
+    });
+    const statement = 'Finished packs wait at the checkweigher every night shift.';
+    const story = recoveryStory('P', [
+      note('problem', statement), note('baseline', '18 holds across 7 night shifts'),
+      note('rv_measure_result', 'conditions'), note('rv_measure_who', 'Shift lead'),
+      note('rv_measure_note', 'Repeat the count on day shift.'), note('problem', 'Private to another site', 'P2'),
+    ], [{ id: 'study1', projectId: 'P', tool: 'chart', name: 'Holds per shift', facts: {}, uses: [], startedAt: NOW, createdAt: NOW, updatedAt: NOW }]);
+    const report = { ...build([], []), recoveryStory: story };
+    const full = await paper(report);
+    const status = await paper(report, drawSixMStatus);
+    expect(status.doc.getNumberOfPages()).toBe(1);
+    for (const p of [status, full]) {
+      expect(has(p.flat, statement)).toBe(true);
+      expect(has(p.flat, 'Private to another site')).toBe(false);
+    }
+    for (const detail of ['Measure', '18 holds across 7 night shifts', 'Passed with conditions', 'Shift lead', 'Repeat the count on day shift.', 'HOLDS PER SHIFT']) {
+      expect(has(full.flat, detail), detail).toBe(true);
+    }
+  });
+
+  it('distinguishes a missed scheduled check from a measured gain', () => {
+    const held = kase('p1', 'Package seals split', [], {
+      status: 'closed', hold: { what: 'Inspect packs', everyDays: 7, since: '2026-09-01' },
+    });
+    const r = build([held], []);
+    const figures = sixmFigures(r);
+    expect(r.problems[0].phase).toBe('proving');
+    expect(figures.held).toBe(0);
+    expect(figures.missed).toBe(1);
+    expect(sixmTiles(figures).find(t => t.k === 'Holding')).toMatchObject({ v: '0', of: '1 check missed', tone: 'r' });
+  });
+
+  it('does not mark the whole project green when only one line can be judged', () => {
+    const second = { ...line, id: 'L2', name: 'Line 2B' };
+    const data = fishboneData({ lines: [line, second], measures, periods, targets: targets.map(t => ({ ...t, value: 50 })), readings });
+    const r = sixmReport({ project: { name: 'Two lines' }, data, problems: [], todos: [], now: NOW });
+    const figures = sixmFigures(r);
+    expect(figures).toMatchObject({ measured: 1, short: 0, unjudged: 1 });
+    expect(sixmTiles(figures)[0]).toMatchObject({ tone: 'n', of: '1 line awaiting a reading or target' });
+    expect(sixmClosing(figures)).toMatchObject({ tone: 'n' });
+    expect(r.sentence).toContain('1 line awaiting a reading or target');
+  });
+
+  it.each(['target', 'reading'] as const)('does not paint a line green when its %s is missing', async missing => {
+    const data = fishboneData({ lines: [line], measures, periods, targets: missing === 'target' ? [] : targets, readings: missing === 'reading' ? [] : readings });
+    const r = sixmReport({ project: { name: 'Line recovery' }, data, problems: [], todos: [], now: NOW });
+    const full = await paper(r);
+    const status = await paper(r, drawSixMStatus);
+    for (const p of [status, full]) {
+      expect(has(p.flat, 'no line measured against a target yet')).toBe(true);
+      expect(p.said).not.toContain('At target');
+      expect(has(p.flat, 'Line 2A is at its target')).toBe(false);
+    }
+    expect(has(status.flat, 'before performance can be judged')).toBe(true);
+  });
+  it('names a recovery report and does not claim an unmeasured line met target', async () => {
+    const r = { ...build([], []), gaps: [], gapNone: 'No measure is set on Line 2A yet.' };
+    const status = await paper(r, (doc, report) => drawSixMStatus(doc, report, 'Line recovery · DMAIC'));
+    expect(has(status.flat, 'STATUS REPORT · LINE RECOVERY · DMAIC')).toBe(true);
+    expect(has(status.flat, 'performance cannot be judged')).toBe(true);
+    expect(has(status.flat, 'every line measured is at its target')).toBe(false);
+    const full = await paper(r, (doc, report) => drawSixMReport(doc, report, 'Line recovery · DMAIC'));
+    expect(has(full.flat, 'CLIENT REPORT · LINE RECOVERY · DMAIC')).toBe(true);
+  });
   it('says where the lines are, only the abnormal, and what is being done — whose and by when', async () => {
     const late = todo('a', 'Make a splice jig', { pillar: 'machine', causeRef: 'p1:c1', due: '2026-10-01', who: 'Engineering' });
     const soon = todo('b', 'Train nights on the splice', { pillar: 'people', due: '2026-10-09', who: 'Tanya' });

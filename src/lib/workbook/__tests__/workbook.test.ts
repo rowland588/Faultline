@@ -76,7 +76,7 @@ describe('a workbook read from the file, a part at a time', () => {
     for (const g of r.groups) close(g.values[0] as number, exp.minutesByReason[g.key[0]]);
     expect(r.groups.map(g => g.key[0])).toEqual(Object.entries(exp.minutesByReason).sort((a, b) => b[1] - a[1]).map(x => x[0]));
     close(r.totals[0] as number, exp.minutesTotal);
-    expect(r.skipped).toEqual([{ measure: 'sum of Minutes', count: exp.minutesText, refs: expect.arrayContaining([expect.stringMatching(/^Downtime!F\d+$/)]) }]);
+    expect(r.skipped).toEqual([{ measure: 'sum of Minutes', count: exp.minutesText + exp.minutesBlank, refs: expect.arrayContaining([expect.stringMatching(/^Downtime!F\d+$/)]) }]);
     const byLine = await runQuery(store, p, { sheet: 'Downtime', groupBy: ['Line'], measures: [{ op: 'sum', column: 'Minutes' }] });
     for (const g of byLine.groups) close(g.values[0] as number, exp.minutesByLine[g.key[0]]);
     const byMonth = await runQuery(store, p, { sheet: 'Downtime', time: { column: 'Date', by: 'month' }, measures: [{ op: 'sum', column: 'Minutes' }] });
@@ -86,7 +86,7 @@ describe('a workbook read from the file, a part at a time', () => {
     for (const g of shifts.groups) expect(g.values[0]).toBe(exp.rowsByShift[g.key[0]]);
     const packs = await runQuery(store, p, { sheet: 'Downtime', measures: [{ op: 'sum', column: 'Packs lost' }] });
     close(packs.totals[0] as number, exp.packsLost);
-    expect(packs.notes.join(' ')).toMatch(/worked out by formulas in the workbook .* the values used are the ones Excel saved; \d+ have no saved value/);
+    expect(packs.notes.join(' ')).toMatch(/worked out by formulas in the workbook .* the values used are the ones Excel saved; \d+ were read as blank/);
   });
 
   it('filters and the source rows behind a finding, each cell with its reference', async () => {
@@ -116,7 +116,7 @@ describe('a damaged or wrong file is refused in words', () => {
     await expect(readWorkbook(bytes(b.subarray(0, Math.floor(b.length / 2))), new MemoryStore(), { id: 'x', name: 'x' })).rejects.toThrow(/not a zip|cut short/);
   });
   it('not a workbook at all', async () => {
-    await expect(readWorkbook(bytes(new TextEncoder().encode('Date,Minutes\n2026-01-01,4\n'.repeat(10))), new MemoryStore(), { id: 'x', name: 'x.csv' })).rejects.toThrow(/not a zip/);
+    await expect(readWorkbook(bytes(new TextEncoder().encode('Date,Minutes\n2026-01-01,4\n'.repeat(10))), new MemoryStore(), { id: 'x', name: 'x' })).rejects.toThrow(/not a zip|no Excel workbook/);
   });
   it('stopped part way: the read is said partial, never complete', async () => {
     const signal = { stopped: false };

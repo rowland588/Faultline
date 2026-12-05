@@ -209,12 +209,17 @@ const unsent = (page) => page.evaluate(async () => {
   for (const k of SYNC_KINDS) for (const r of await db.getAll(k)) if (sent[`${k}:${r.id}`] !== MAPS[k].clock(r)) n++;
   return n + (await db.getAll('tombstones')).length;
 });
-/** Ask for a pass the way a person would — Account → Check for changes now —
+async function openSyncSettings(page) {
+  await page.getByRole('button', { name: /^Account/ }).first().click();
+  await page.locator('.acct-backup > summary').click();
+}
+
+/** Ask for a pass the way a person would — Account → App & sync → Check for changes now —
  *  and wait for it to finish. */
 async function syncViaUI(dev, { timeout = 30_000 } = {}) {
   const { page } = dev;
   const before = (await status(page)).lastSyncedAt ?? 0;
-  await page.getByRole('button', { name: /^Account/ }).first().click();
+  await openSyncSettings(page);
   await page.getByText('Check for changes now').first().click();
   await page.keyboard.press('Escape').catch(() => {});
   return waitPass(dev, before, timeout);
@@ -678,7 +683,7 @@ await run(3, 'the phone offline: films and edits, comes back; nothing lost, noth
   check(!cloud.rows('test_items').some(r => r.what === 'Seal bar runs hot on reel 3'), 'nothing reached the cloud while offline');
   check(off.state === 'error' && off.unsent > 0, 'offline, the phone says its work is waiting (not “signed out”, not “backed up”)',
     JSON.stringify({ state: off.state, error: off.error, unsent: off.unsent, pendingUp: off.pendingUp }));
-  await p.getByRole('button', { name: /^Account/ }).first().click();
+  await openSyncSettings(p);
   await p.waitForTimeout(400);
   const menu = await text(p);
   check(!/Everything on this device is backed up/.test(menu), 'the account menu does not claim it is backed up', menu.match(/(Everything[^.]*|Backup paused[^.]*|\d+ change[^.]*)/)?.[0]);
@@ -994,7 +999,7 @@ await run(8, 'a file over the 50 MB limit', async () => {
     const clip = await db.get('media', from);
     await (await import('/src/db/blobs.ts')).putBlob(to, new Blob([clip, new Uint8Array(52 * 1024 * 1024)], { type: clip.type }));
   }, [ctx.media.find(m => m.kind === 'video').blobKey, key]);
-  await p.getByRole('button', { name: /^Account/ }).first().click();
+  await openSyncSettings(p);
   await p.getByRole('button', { name: /^Make (it|them) fit$/ }).first().click();
   const fitSaid = await waitFor(async () => (await text(p)).match(/\d+ made small enough and sent[^.]*\./)?.[0], 60_000);
   check(!!fitSaid, 'Backup’s “Make them fit” re-makes a refused film and says so', fitSaid ?? (await text(p)).match(/Making[^.]*|not:[^.]*/)?.[0] ?? '(nothing said)');
@@ -1035,7 +1040,7 @@ await run(8, 'a file over the 50 MB limit', async () => {
   scn = 8;
   /* The limit raised, Repair sync: it goes. */
   cloud.maxObjectBytes = 50 * 1024 * 1024;
-  await p.getByRole('button', { name: /^Account/ }).first().click();
+  await openSyncSettings(p);
   await p.getByText('Repair sync', { exact: true }).first().click();
   const went = await waitFor(() => cloud.objects.has(`media/${small.blobKey}`), 30_000);
   check(went, 'after the limit is raised, Repair sync sends it');

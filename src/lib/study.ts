@@ -26,6 +26,7 @@ import type { VideoEvent, VideoSource } from '../tools/video/record';
 import type { FootageGone } from '../tools/video/footage';
 import type { ID } from '../types';
 import type { TalkTurn } from '../tools/talk/talk';
+import { stampWalkFacts } from './walk';
 import type { TalkSet } from '../tools/talk/talkSets';
 import type { Attachment } from './attachments';
 import type { AgreedHolds, Hold } from '../tools/hold/hold';
@@ -1231,10 +1232,17 @@ export interface Tap { id: string; at: number; who: string; activity: string; by
 /** What people put in, by tool. Every list is keyed by `id`, so two phones
  *  adding to one study both keep what they added (docs/BUILD.md, 2b). */
 export interface StudyFacts {
+  recoveryLoss?: { fileName: string; input: import('./lossEngine/types').LossEngineInput };
+  /** The catalogue mode chosen at launch. It preselects setup until the user agrees the actual design. */
+  methodEntry?: string;
+  /** Luna HTML files — independent Artifacts records, or leftover copies on a conversation until lifted. Deleted items retain a tombstone for cloud sync. */
+  htmlArtifacts?: { id: string; reportId: string; reportVersion: number; recipe?: import('../colleague/dashboardTracking').DashboardRecipe; tracking?: 'live' | 'snapshot'; refreshedAt?: number; title: string; html: string; at: number; updatedAt: number; deletedAt?: number; metrics?: { label: string; value: string }[] }[];
   /** THE STORY's chapters, oldest first (docs/STORY.md). */
   chapters?: StoryChapter[];
   /** THE STORY's visits — a day at the customer each (lib/visits, docs/CONSULTANT-WORKSPACE.md C3). */
   visits?: StoryVisit[];
+  /** What the person confirmed of this customer — where, what it is, products, and the process (lib/businessKnowledge). Struck, never deleted. */
+  business?: import('./businessKnowledge').BusinessKnowledge;
   /** FC-135 — the holds on a line's register (tools/hold): each its own entry, so two phones raising holds both keep theirs. */
   holds?: Hold[];
   readings?: StudyReading[];
@@ -1428,7 +1436,7 @@ export function listById<T extends { id: string }>(v: unknown): T[] {
  *  an older one, must not lose what the newer one put in. */
 export function factsOf(v: unknown): StudyFacts {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-  return { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
+  const facts: StudyFacts = { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
     ...(o.steps !== undefined ? { steps: listById<BalanceStep>(o.steps).map(st => ({ ...st, laps: listById<Lap>(st.laps) })) } : {}),
     ...(o.crew !== undefined ? { crew: listById<BalanceCrew>(o.crew) } : {}),
     ...(o.flow !== undefined ? { flow: listById<FlowStep>(o.flow) } : {}),
@@ -1446,4 +1454,5 @@ export function factsOf(v: unknown): StudyFacts {
     ...(o.tags !== undefined ? { tags: listById<LogTag>(o.tags) } : {}),
     ...(o.turns !== undefined ? { turns: listById<TalkTurn>(o.turns) } : {}),
     ...(o.docPhotos !== undefined ? { docPhotos: listById<DocPhoto>(o.docPhotos) } : {}) };
+  return stampWalkFacts(facts);
 }

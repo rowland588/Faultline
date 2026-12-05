@@ -24,6 +24,7 @@
  *   measurement_state   read   the session's events, for review
  *   plan_investigation  read   a method and its tools in order for an investigation, each tool's kind of work and how its findings come together */
 import { getProject, getStudy, getWorkspace, listObservations, listStudies, listStudiesForLine, patchStudy, putStudy } from '../db';
+import { conflictingReading } from '../lib/data/figureEvidence';
 import type { StudyReading, ToolStudy } from '../lib/study';
 import { studyHref, studyTitle } from '../lib/studyLinks';
 import { savingAt } from '../lib/useSaveOnArrival';
@@ -109,7 +110,7 @@ export const readRecordCap: Capability = {
     const line = s.workspaceId ? await getWorkspace(s.workspaceId) : undefined;
     const obs = line && s.tool === 'losses' ? await listObservations(line.id) : [];
     const r = readRecord(s, line && s.tool === 'losses' ? { observations: obs, workspaces: [line] } : undefined);
-    return { ok: true, says: `${r.title}: ${r.says}${r.readings ? ` (${plural(r.readings.n, 'reading')}${r.readings.struck ? `, ${r.readings.struck} struck` : ''})` : ''}`, data: r, refs: [studyRef(s)] };
+    return { ok: true, says: `${r.title}: ${r.says}${r.readings ? ` (${plural(r.readings.n, 'reading')}${r.readings.struck ? `, ${r.readings.struck} struck` : ''})` : ''}${s.tool === 'doc' ? ` To change this saved document, use resume_document (studyId ${s.id}), then fill_draft with its draftId.` : ''}`, data: r, refs: [studyRef(s)] };
   },
 };
 
@@ -119,6 +120,7 @@ interface AnalysisIn {
   question: Question; name: string; unit?: string; confidence?: 0.9 | 0.95 | 0.99; better?: 'lower' | 'higher' | 'either';
   values?: number[]; before?: number[]; after?: number[]; groups?: { name: string; values: number[] }[]; pairs?: { x: number; y: number }[];
   first?: number[]; second?: number[]; within?: number; driver?: string; studyId?: string;
+  resultId?: string; x?: number; y?: number;
 }
 function checkAnalysis(raw: unknown): Checked<AnalysisIn> {
   if (!isObj(raw)) return { ok: false, why: 'The request is not an object.' };
@@ -126,6 +128,14 @@ function checkAnalysis(raw: unknown): Checked<AnalysisIn> {
   if (!['sure', 'change', 'paired', 'groups', 'relate'].includes(String(q))) return { ok: false, why: 'The question is one of sure, change, paired, groups, relate.' };
   const name = str(raw.name, 120);
   if (!name) return { ok: false, why: 'Say what is measured — its name.' };
+  const resultId = str(raw.resultId, 40);
+  const xPos = raw.x === undefined ? undefined : Number(raw.x);
+  const yPos = raw.y === undefined ? undefined : Number(raw.y);
+  if (resultId) {
+    if (q !== 'relate') return { ok: false, why: 'A kept result feeds only a “what moves with what” question — question: relate, with resultId and the positions of x and y.' };
+    if (!Number.isInteger(xPos) || !Number.isInteger(yPos) || (xPos as number) < 0 || (yPos as number) < 0) return { ok: false, why: 'x and y are the positions of the two figures in the result (0 for the first measure, then the next).' };
+    if (raw.pairs !== undefined) return { ok: false, why: 'When resultId is given the pairs come from the result — do not type numbers.' };
+  }
   const conf = raw.confidence === undefined ? undefined : [0.9, 0.95, 0.99].includes(Number(raw.confidence)) ? Number(raw.confidence) as 0.9 | 0.95 | 0.99 : null;
   if (conf === null) return { ok: false, why: 'The confidence is 0.9, 0.95 or 0.99.' };
   const out: AnalysisIn = { question: q as Question, name, ...(str(raw.unit, 20) ? { unit: str(raw.unit, 20) } : {}), ...(conf ? { confidence: conf } : {}),
@@ -148,6 +158,9 @@ function checkAnalysis(raw: unknown): Checked<AnalysisIn> {
   }
   if (typeof raw.within === 'number' && raw.within >= 0) out.within = raw.within;
   if (str(raw.driver, 60)) out.driver = str(raw.driver, 60);
+  if (resultId) out.resultId = resultId;
+  if (xPos !== undefined && Number.isInteger(xPos)) out.x = xPos;
+  if (yPos !== undefined && Number.isInteger(yPos)) out.y = yPos;
   return { ok: true, input: out };
 }
 /** The Analysis tool's own question and readings from what was given — the shape its page keeps (tools/analysis). */
@@ -182,22 +195,38 @@ export const runAnalysis: Capability = {
   name: 'run_analysis', title: 'Analyse the figures', kind: 'read',
   validate: raw => checkAnalysis(raw),
   allowed: anyone,
-  async run(_ctx, input: AnalysisIn): Promise<CapResult> {
+  async run(ctx, input: AnalysisIn): Promise<CapResult> {
     let fromRecord: StudyReading[] = [], refs: CapRef[] = [];
+    let grain = '';
+    const work: AnalysisIn = { ...input };
     if (input.studyId) {
       const s = await getStudy(input.studyId);
       if (!s || s.deletedAt) return notFound('record');
       fromRecord = (s.facts?.readings ?? []) as StudyReading[];
       refs = [studyRef(s)];
     }
-    const built = analysisFrom(input, fromRecord);
+    if (input.resultId) {
+      const { resultsOfConversation } = await import('./data');
+      const { pairsFromResult } = await import('../lib/analysis/fromResult');
+      const hit = (await resultsOfConversation(ctx)).get(input.resultId);
+      if (!hit) return { ok: false, why: `There is no result ${input.resultId} in this conversation — work it out with query_workbook or query_data first.` };
+      const built = pairsFromResult(hit.result, input.x as number, input.y as number);
+      if ('why' in built) return { ok: false, why: built.why };
+      work.pairs = built.pairs;
+      work.driver = input.driver ?? built.xName;
+      grain = built.grain;
+      refs.push({ kind: 'result', id: hit.id, label: hit.title, href: '' });
+    }
+    const built = analysisFrom(work, fromRecord);
     if ('why' in built) return { ok: false, why: built.why };
     const f = analysisFigures(built.a, built.readings);
     const said = analysisSays(f, built.a);
+    const from = input.resultId ? ` from result ${input.resultId}, ${grain}` : input.studyId ? ' from the record' : ' as given';
+    const unit = built.a.kind === 'relate' ? 'pair' : 'reading';
     return {
       ok: true,
-      says: `${said.text}${said.more.length ? ` ${said.more.join(' ')}` : ''} (the Analysis tool, ${plural(built.readings.length, 'reading')}${input.studyId ? ' from the record' : ' as given'}.) ${said.notClaimed}`.trim(),
-      data: { verdict: said.verdict, tone: said.tone, sentence: said.text, more: said.more, notClaimed: said.notClaimed, checks: (f as { checks?: { say: string }[] }).checks?.map(c => c.say) ?? [] },
+      says: `${said.text}${said.more.length ? ` ${said.more.join(' ')}` : ''} (the Analysis tool, ${plural(built.readings.length, unit)}${from}.) ${said.notClaimed}`.trim(),
+      data: { verdict: said.verdict, tone: said.tone, sentence: said.text, more: said.more, notClaimed: said.notClaimed, checks: (f as { checks?: { say: string }[] }).checks?.map(c => c.say) ?? [], ...(input.resultId ? { resultId: input.resultId, grain } : {}) },
       refs,
     };
   },
@@ -409,7 +438,18 @@ export const addReadings: Capability = {
     if (!values && !okList && !readings?.length) return { ok: false, why: 'Give the readings as numbers (or good / failed as true / false, or each as its boxes), exactly as said.' };
     return { ok: true, input: { studyId, ...(values ? { values } : {}), ...(okList ? { ok: okList } : {}), ...(readings ? { readings } : {}), ...(str(raw.arm, 40) ? { arm: str(raw.arm, 40) } : {}), ...(str(raw.note, 300) ? { note: str(raw.note, 300) } : {}) } };
   },
-  allowed: async (ctx, input: ReadingsIn) => { const e = await editable(ctx, input.studyId); return e.ok ? { ok: true } : e; },
+  allowed: async (ctx, input: ReadingsIn) => {
+    const e = await editable(ctx, input.studyId);
+    if (!e.ok) return e;
+    const agreed = e.s.agreed;
+    const unit = agreed?.readings?.unit || agreed?.chart?.unit || agreed?.analysis?.unit;
+    if (unit && ctx.readingWords) {
+      const values = [...(input.values ?? []), ...(input.readings ?? []).flatMap(r => r.value === undefined ? [] : [r.value])];
+      const mismatch = conflictingReading(ctx.readingWords, values, unit);
+      if (mismatch) return {ok:false, why:`This study records ${unit}. The spoken reading of ${mismatch.value} uses a different unit. Ask which study or measurement to use before recording it.`};
+    }
+    return {ok:true};
+  },
   async preview(_ctx, input: ReadingsIn) {
     const s = await getStudy(input.studyId);
     const n = (input.values?.length ?? 0) + (input.ok?.length ?? 0) + (input.readings?.length ?? 0);
@@ -636,7 +676,7 @@ export const planInvestigation: Capability = {
     const firstTools = act ? act.tools.map((k: string) => APP_TOOLS.find(t => t.key === k)?.label ?? k) : [];
     return {
       ok: true,
-      says: `${method.name} for this: ${steps.map(s => `${s.section}${s.tools.length ? ` (${s.tools.map(t => t.label).join(', ')})` : ''}`).join(' → ')}. ${firstTools.length ? `For “${act?.word}” start with ${firstTools.join(' or ')}. ` : ''}Each section’s questions are answered with answer_method. The project report brings every tool’s finding together at the end (make_report project).${project ? '' : ' It is a project with this method (start_project), on the line — offered, never assumed.'}`,
+      says: `${method.name} for this: ${steps.map(s => `${s.section}${s.tools.length ? ` (${s.tools.map(t => t.label).join(', ')})` : ''}`).join(' → ')}. ${firstTools.length ? `For “${act?.word}” start with ${firstTools.join(' or ')}. ` : ''}Each section’s questions are answered with answer_method. The project report brings every tool’s finding together at the end (make_report project).${project ? '' : ' When they asked you to do this analysis, offer start_project with these tools in toolIds, on the line, in the same turn. Ask only if the line or the method is still unknown.'}`,
       data: { method: { key: method.key, name: method.name, question: method.question }, steps, ...(act ? { activity: { id: act.id, word: act.word, tools: act.tools } } : {}), methods: METHODS.map(m => ({ key: m.key, name: m.name, question: m.question })), ending: 'make_report what: project' },
       refs: project ? [projectRef(project)] : [],
     };

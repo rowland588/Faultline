@@ -226,7 +226,7 @@ describe('the fetch', () => {
     const { deps } = web({ 'https://contoso.sharepoint.com/:x:/s/Packing/EaBcDeF?e=abc&download=1': to('https://login.microsoftonline.com/common/oauth2/authorize?client_id=x') });
     const r = await fetchByLink('https://contoso.sharepoint.com/:x:/s/Packing/EaBcDeF?e=abc', deps);
     expect(r).toMatchObject({ ok: false, code: 'sign-in' });
-    if (!r.ok) expect(r.why).toMatch(/asks for a sign-in.*Anyone with the link/);
+    if (!r.ok) expect(r.why).toMatch(/asks for a sign-in.*sign in with the account that has access/);
     const refused = web({ 'https://files.example.org/f.xlsx': () => new Response('no', { status: 403 }) });
     expect(await fetchByLink('https://files.example.org/f.xlsx', refused.deps)).toMatchObject({ ok: false, code: 'sign-in' });
   });
@@ -308,7 +308,9 @@ describe('the link function’s copies', () => {
     const fn = readFileSync(join(process.cwd(), 'supabase/functions/link/index.ts'), 'utf8');
     expect(fn).toMatch(/auth\.getUser\(\)/);
     expect(fn).toMatch(/x-check-key/);
-    expect(fn).toMatch(/fetchByLink\(link, \{ fetch: \(u, init\) => fetch\(u, init\), refuse,/);
+    expect(fn).toContain('fetchByLink(link, deps)');
+    expect(fn).toMatch(/const deps: LinkDeps = \{ fetch: \(u, init\) => fetch\(u, init\), refuse/);
+    expect(fn).toContain('fetchMicrosoftLink(link, access, deps)');
     /* the way it went is told only to the check key, never to a signed-in person */
     expect(fn).toMatch(/const trace = checkKey !== null && body\.trace === true;/);
     expect(fn).toMatch(/unfetchable\(u\)/);

@@ -85,7 +85,7 @@ export const explainChange: Capability = {
     const says = changeSaid(c, input.title, periods, input.unit, inner);
     const notes = [...new Set([...tb.result.notes, ...ta.result.notes])];
     const show = c.best ?? c.fields[0];
-    const kept = show ? await keepResult(ctx, { title: `${input.title} — by ${show.field}`, source: { kind: tb.kind, id: tb.id, name: tb.name, ...(tb.sheet ? { sheet: tb.sheet } : {}), ...(tb.sourceId ? { sourceId: tb.sourceId } : {}) }, query: { explain: input }, result: changeResult(show, c, tb.sheet ?? tb.name, notes) }) : undefined;
+    const kept = show ? await keepResult(ctx, { title: `${input.title} — by ${show.field}`, source: { kind: tb.kind, id: tb.id, name: tb.name, ...(tb.sheet ? { sheet: tb.sheet } : {}), ...(tb.sourceId ? { sourceId: tb.sourceId, workspaceId: tb.workspaceId } : {}) }, query: { explain: input }, result: changeResult(show, c, tb.sheet ?? tb.name, notes) }) : undefined;
     const id = kept && !('why' in kept) ? kept.id : undefined;
     return {
       ok: true, refs: [],
@@ -200,7 +200,7 @@ export const explainVariance: Capability = {
     ].filter(Boolean);
     /* every breakdown said is kept as a result — each field broken by, and within the biggest contributor the next field down
        (22 November: the job exam — shift and product figures were right but only the main field's result was kept). */
-    const src = { kind: ta.kind, id: ta.id, name: ta.name, ...(ta.sheet ? { sheet: ta.sheet } : {}), ...(ta.sourceId ? { sourceId: ta.sourceId } : {}) };
+    const src = { kind: ta.kind, id: ta.id, name: ta.name, ...(ta.sheet ? { sheet: ta.sheet } : {}), ...(ta.sourceId ? { sourceId: ta.sourceId, workspaceId: ta.workspaceId } : {}) };
     const resultIds: Record<string, string> = {};
     const keepBreakdown = async (field: ByField, change: Change, title: string) => {
       if (!field.movers.some(m => m.change !== 0)) return;

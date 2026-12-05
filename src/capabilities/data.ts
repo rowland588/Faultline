@@ -2,7 +2,7 @@
  * about a factory, a production problem, a test, an experiment or a set of figures … ask questions, explore the information, challenge
  * the results, request graphs, build reports and change direction naturally").
  *
- *   list_sources    read   the files in the register and Faultline's own tables on a line or project, each with the id to ask it by
+ *   list_sources    read   the files this chat can use (its uploads, and a Luna project's library) and Faultline's own tables on a line or project, each with the id to ask it by
  *   resolve_source  read   which file the words mean — one, or the ones to ask between (never the newest picked silently)
  *   name_source     write  a card: a file's name (the person's or Luna's suggestion, said so), its description and what it is about
  *   source_fields   read   what a source holds — every field with its type, how many rows record it, what it cannot hold
@@ -15,6 +15,8 @@
  *   build_report    local  a report or presentation built section by section on the conversation; a finding names its results and a
  *                          figure none holds is marked Check this; the person downloads the PDF or the slides from its card
  *   outputs_state   read   the results, charts and reports in this conversation, newest first — what "that" can mean
+ *   list_artifacts  read   independent HTML dashboards and reports in Artifacts for the customer in hand
+ *   open_artifact   local  open one in the work pane — by id or title; dashboards regenerate from data Luna already has
  * Every figure is the code's. Nothing here changes a record but the register's own (by card). */
 import { getStudy, listAllStudies, patchStudy, putStudy } from '../db';
 import { getWorkspace, listWorkspaces } from '../db/workspaces';
@@ -24,20 +26,27 @@ import { listAllPrograms } from '../db/programs';
 import { listAllSnags } from '../db/walk';
 import { workbooks } from '../lib/workbook/client';
 import type { Query, QueryResult } from '../lib/workbook/query';
-import { derivedAt, derivedSaid, readDerive } from '../lib/workbook/derive';
-import { readParts } from '../lib/workbook/parts';
-import { LIMIT_MAX, blocksSaid, keptGroups, readHaving, readTop } from '../lib/workbook/groups';
-import { readOutOfHand } from './hand';
+import { derivedAt, derivedSaid } from '../lib/workbook/derive';
+import { LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
+import { canReviewCustomers } from './ownerReview';
+import { handScope, readOutOfHand } from './hand';
 import type { ToolStudy } from '../lib/study';
 import { uid } from '../lib/ids';
 import { isoDay } from '../lib/weeks';
-import { fieldCoverage, missingFields, runTable, TableError, type Dataset, type Field } from '../lib/data/table';
+import { fieldCoverage, missingFields, runTable, TableError, type Dataset, type Field, type LookupSides } from '../lib/data/table';
+import { lookupSideKey } from '../lib/data/lookup';
+import { readCalcs, readDataLookups, readDerive, readParts, readHaving, readTop } from '../lib/workbook/question';
+import type { Lookup } from '../lib/workbook/query';
 import { problemsDataset, productionDataset, readingsDataset, stopsDataset, testsDataset } from '../lib/data/datasets';
 import { listConnections, listProduction } from '../db/production';
 import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
-import { applyReportOp, chartNow, checkSection, seriesOf, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
+import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
+import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
+import { factsOfConversation, setSectionUpdating, setSessionFocus } from '../colleague/conversation';
+import { fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
 import { activeClientNow } from '../lib/activeClient';
-import { customerKey } from '../lib/customers';
+import { archivedKeys, customerKey } from '../lib/customers';
+import { getStandingArtifact, standingArtifacts, type StandingArtifact } from '../colleague/htmlArtifacts';
 import { anyone, mayEdit } from './access';
 import { conversation } from './draftStore';
 import { checkObject, ID } from './check';
@@ -72,7 +81,9 @@ export async function allSources(): Promise<Source[]> { return sourcesOf(await l
  *   in hand    with a customer chosen: that customer's files, and those that are truly no one's; with all clients shown: every customer
  *              in use; NEVER an archived customer's — kept exactly as they were, put away with the customer, back when it is continued.
  * Every reader Luna has goes through this (what she is told each turn, list_sources, resolve_source, a file asked for by its id, the
- * workbook capabilities) and so does the list beside her (colleague/LunaFiles). Nothing is deleted or rewritten by archiving. */
+ * workbook capabilities) and so does the list beside her (colleague/LunaFiles). Nothing is deleted or rewritten by archiving.
+ * IN A CHAT (24 November): only that chat's files, and when the chat is in a Luna work folder, that folder's library — never
+ * another chat's, never another project's (colleague/lunaFolder). The customer guard still holds first. */
 export interface HandNow { /** the customer chosen ('' = all shown, or only one named) */ client: string; /** archived customers, by key */ archived: Set<string>; /** customers in use, by name */ clients: string[] }
 export type SourceStanding = { in: true; customer: string } | { in: false; why: 'archived' | 'other'; customer: string };
 
@@ -109,8 +120,66 @@ export async function sourcesInHand(): Promise<Source[]> {
   const [all, h] = await Promise.all([allSources(), handNow()]);
   return all.filter(s => standingOf(s, h.ac, h.lineClient).in);
 }
+/** This chat's files (and its Luna project's library). Without a conversation, the customer in hand's — keep-up, tests. */
+export async function sourcesForChat(ctx: CapCtx): Promise<Source[]> {
+  const [all, h, scope] = await Promise.all([allSources(), handNow(), chatScopeOf(ctx)]);
+  if (!scope) return all.filter(s => standingOf(s, h.ac, h.lineClient).in);
+  const attached = filesInScope(all, scope);
+  const visible = attached.filter(s => standingOf(s, h.ac, h.lineClient).in);
+  if (!ctx.userId) return visible;
+  const selected = await selectedOwnerSource(ctx);
+  if (visible.length === attached.length && !selected) return visible;
+  if (!await canReviewCustomers(ctx)) return visible;
+  return all.filter(s => s.id === selected || fileInScope(s, scope));
+}
+/** A deliberate selection belongs to one owner's chat. Store only the source reference. */
+export async function selectedOwnerSource(ctx: CapCtx): Promise<string | undefined> {
+  if (!ctx.userId || !ctx.conversationId) return undefined;
+  const study = await getStudy(ctx.conversationId);
+  const selected = (study?.facts as { ownerSource?: { userId: string; id: string } } | undefined)?.ownerSource;
+  return selected?.userId === ctx.userId && await canReviewCustomers(ctx) ? selected.id : undefined;
+}
+
+export async function candidatesForRequest(ctx: CapCtx, opts: { words?: string; client?: string }): Promise<Source[]> {
+  const chat = await sourcesForChat(ctx);
+  if (!opts.words && !opts.client) return chat;
+  const [all, h] = await Promise.all([allSources(), handNow()]);
+  const norm = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const phrase = ' ' + norm(opts.words ?? '') + ' ';
+  const mentions = (v: string) => !!norm(v) && phrase.includes(' ' + norm(v) + ' ');
+  const whose = (s: Source) => customerOfSource(s, h.ac, h.lineClient);
+  const customers = [...new Set(all.map(whose).filter(Boolean))];
+  const named = opts.client ? [opts.client] : customers.filter(mentions);
+  const forClient = (s: Source) => named.some(c => customerKey(c) === customerKey(whose(s)));
+  const candidates = named.length ? all.filter(forClient) : all.filter(s => mentions(s.facts.fileName) || mentions(s.facts.name) || mentions(s.id));
+  const local = named.length ? chat.filter(forClient) : chat;
+  if (!candidates.some(s => !local.some(c => c.id === s.id)) || !await canReviewCustomers(ctx)) return local;
+  return named.length ? candidates : [...local, ...candidates.filter(s => !local.some(c => c.id === s.id))];
+}
+
+export async function rememberOwnerSource(ctx: CapCtx, source: Source): Promise<boolean> {
+  if (!await canReviewCustomers(ctx)) return false;
+  const conv = await conversation(ctx);
+  if (!conv.ok || conv.s.deletedAt) return false;
+  await patchStudy(conv.s.id, current => ({ facts: { ...current.facts, ownerSource: { id: source.id, userId: ctx.userId } } as ToolStudy['facts'] }));
+  return true;
+}
+
+async function chatScopeOf(ctx: CapCtx): Promise<ChatScope | undefined> {
+  if (!ctx.conversationId) return undefined;
+  const s = await getStudy(ctx.conversationId);
+  return s ? scopeOfChat(s) : { conversationId: ctx.conversationId };
+}
+export const notInChatSaid = (name: string, scope: ChatScope): string =>
+  scope.folderId
+    ? `“${name}” is not in this chat or this project’s library — nothing is read from another chat or another project.`
+    : `“${name}” is not in this chat — nothing is read from another chat.`;
 /** One file's standing now. */
-export async function standingNow(s: Source): Promise<SourceStanding> { const h = await handNow(); return standingOf(s, h.ac, h.lineClient); }
+export async function standingNow(s: Source, ctx?: CapCtx): Promise<SourceStanding> {
+  const h = await handNow();
+  const standing = standingOf(s, h.ac, h.lineClient);
+  return !standing.in && await canReviewCustomers(ctx) ? { in: true, customer: standing.customer } : standing;
+}
 /** Why a file is not used, in words — never a figure from it. */
 export const notInHandSaid = (s: Pick<Source, 'facts'>, st: Extract<SourceStanding, { in: false }>): string => (st.why === 'archived'
   ? `“${s.facts.name}” belongs to ${st.customer}, which is archived — nothing is read from an archived customer. It is kept as it was: continue ${st.customer} (Set up › Customers) to use it again.`
@@ -118,7 +187,7 @@ export const notInHandSaid = (s: Pick<Source, 'facts'>, st: Extract<SourceStandi
 
 /** A file read in the conversation put in the register — found by its contents' id and brought up to date, else made, named by its
  *  file (the person names it, or keeps a suggestion, through name_source). Placed on the line or project the conversation is on. */
-export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: string; kind: SourceFacts['kind']; bytes: number; status: SourceFacts['status']; sheets?: SourceSheet[]; notRead?: string[]; lineId?: string; projectId?: string; origin?: SourceFacts['origin']; /** The customer it is for, when the person was asked (colleague/WhoseSheet). */ client?: string; /** The record this is a NEWER VERSION of, when the reader knows it (colleague/keepUp — the file it looked at again). */ versionOf?: string }): Promise<Source | undefined> {
+export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: string; kind: SourceFacts['kind']; bytes: number; status: SourceFacts['status']; sheets?: SourceSheet[]; notRead?: string[]; lineId?: string; projectId?: string; origin?: SourceFacts['origin']; /** The customer it is for, when the person was asked (colleague/WhoseSheet). */ client?: string; /** A Luna work folder's library (colleague/lunaFolder). */ folderId?: string; /** The record this is a NEWER VERSION of, when the reader knows it (colleague/keepUp — the file it looked at again). */ versionOf?: string }): Promise<Source | undefined> {
   const had = (await allSources()).find(s => s.facts.fileId === f.fileId);
   const line = f.lineId ? await getWorkspace(f.lineId) : undefined;
   /* WHOSE IT IS — a file always has a customer where there is one: the customer the person said it is for; else its line's; else the
@@ -154,12 +223,15 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
   /* a newer version is written with the customer EXACTLY as the version before has it — so the two are one file wherever they are
      listed (lib/data/sources fileKey), and a file that was no one's does not silently become the customer in hand's */
   const whose = before ? (before.facts.client ?? '').trim() : owner;
+  const conversationId = ctx.conversationId || before?.facts.conversationId;
+  const folderId = f.folderId?.trim() || (ctx.conversationId ? folderIdOf((await getStudy(ctx.conversationId)) ?? { facts: {} }) : before?.facts.folderId);
   const facts: SourceFacts = {
     ...named, fileName: f.fileName, kind: f.kind, bytes: f.bytes, at: t, fileId: f.fileId, status: f.status,
     ...(before?.facts.description ? { description: before.facts.description, ...(before.facts.describedBy ? { describedBy: before.facts.describedBy } : {}) } : {}),
     ...(f.sheets ? { sheets: f.sheets } : {}), ...(f.notRead?.length ? { notRead: f.notRead } : {}), ...(whose ? { client: whose } : {}),
     ...(before?.facts.departmentId ? { departmentId: before.facts.departmentId } : {}), ...(before?.facts.machine ? { machine: before.facts.machine } : {}),
-    ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}),
+    ...(conversationId ? { conversationId } : {}),
+    ...(folderId ? { folderId, projectId: folderId } : {}),
     ...(f.origin ? { origin: f.origin } : {}),
   };
   const s: ToolStudy = { id: uid(), tool: 'source', name: facts.name, ...(lineId ? { workspaceId: lineId } : {}), ...(projectId ? { projectId } : {}), facts: { source: facts } as unknown as ToolStudy['facts'], uses: [], startedAt: t, createdAt: t, updatedAt: t };
@@ -189,9 +261,14 @@ async function datasetFor(id: string, ctx: CapCtx): Promise<Dataset | { why: str
     const lines = await listWorkspaces();
     const w = ref === 'all' ? undefined : lines.find(l => l.id === ref);
     if (ref !== 'all' && !w) return { why: 'There is no line with that id on this device — find it first.' };
-    return productionDataset(w ?? { id: 'all', name: 'Every line' }, await listProduction(w?.id), lines, await listConnections());
+    const rows = await listProduction(w?.id);
+    const hand = w ? undefined : await handScope();
+    return productionDataset(w ?? { id: 'all', name: 'Every line' }, hand ? rows.filter(r => hand.line(r.workspaceId)) : rows, lines, await listConnections());
   }
-  if (kind === 'problems') return problemsDataset({ id: 'all', name: 'Every line' }, await listAllSnags(), await listWorkspaces(), ctx.now);
+  if (kind === 'problems') {
+    const hand = await handScope();
+    return problemsDataset({ id: 'all', name: 'Every line' }, (await listAllSnags()).filter(s => hand.record(s)), await listWorkspaces(), ctx.now);
+  }
   if (kind === 'readings') {
     const s = await getStudy(ref);
     if (!s || s.deletedAt) return { why: 'There is no study with that id on this device.' };
@@ -218,20 +295,24 @@ async function datasetFor(id: string, ctx: CapCtx): Promise<Dataset | { why: str
   return { why: `“${id}” is not a source id — use list_sources or resolve_source for one.` };
 }
 
-async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { why: string }> {
+export async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { why: string }> {
   if (id.startsWith('file:') || id.startsWith('wb-') || !id.includes(':')) {
     const key = id.startsWith('file:') ? id.slice(5) : id;
     const all = await allSources();
     const s = all.find(x => x.id === key || x.facts.fileId === key);
     if (s) {
-      /* never an archived customer's file, nor another customer's than the one in hand — said, and nothing read from it */
-      const st = await standingNow(s);
+      const st = await standingNow(s, ctx);
       if (!st.in) return { why: notInHandSaid(s, st) };
+      const scope = await chatScopeOf(ctx);
+      if (scope && !fileInScope(s, scope) && !await canReviewCustomers(ctx)) return { why: notInChatSaid(s.facts.name, scope) };
       if (s.facts.kind === 'workbook') {
         if (s.facts.status !== 'ready' && s.facts.status !== 'partial') return { why: `“${s.facts.name}” was not read (${s.facts.status}) — attach it again to read it.` };
         return { kind: 'workbook', source: s, fileId: s.facts.fileId, name: s.facts.name };
       }
-      const d = await datasetFor(`import:${s.facts.fileId}`, ctx);
+      const originalChat = s.facts.conversationId;
+      const reader = originalChat && originalChat !== ctx.conversationId && await canReviewCustomers(ctx)
+        ? { ...ctx, conversationId: originalChat } : ctx;
+      const d = await datasetFor(`import:${s.facts.fileId}`, reader);
       return 'why' in d ? d : { kind: 'dataset', dataset: { ...d, name: s.facts.name }, source: s };
     }
     const c = await conversation(ctx);
@@ -243,9 +324,40 @@ async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { why: str
   return 'why' in d ? d : { kind: 'dataset', dataset: d };
 }
 
+/** Every lookup’s other side, resolved with the customer guard (docs/LUNA-ANALYSIS.md A4, rule 6). */
+async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | undefined): Promise<LookupSides | { why: string }> {
+  const sides: LookupSides = new Map();
+  for (const l of lookups ?? []) {
+    const key = lookupSideKey(l);
+    if (sides.has(key) || (l.source && sides.has(l.source))) continue;
+    if (l.source) {
+      const guard = await readOutOfHand({ source: l.source }, ctx);
+      if (guard) return { why: guard };
+      const r = await resolveId(l.source, ctx);
+      if ('why' in r) return { why: r.why };
+      if (r.kind === 'dataset') { sides.set(key, r.dataset); if (l.source) sides.set(l.source, r.dataset); continue; }
+      let p;
+      try { p = await (await import('../lib/workbook/carry')).profileHere(r.fileId, r.name); } catch (e) { return { why: e instanceof Error ? e.message : `“${r.name}” could not be read on this device.` }; }
+      const sheetName = l.sheet;
+      const sh = sheetName
+        ? p.sheets.find(x => x.name.toLowerCase() === sheetName.toLowerCase())
+        : p.sheets.filter(x => x.read).length === 1 ? p.sheets.find(x => x.read) : undefined;
+      if (!sh) return { why: l.sheet ? `“${r.name}” has no sheet “${l.sheet}”.` : `“${r.name}” has ${p.sheets.length} sheets — say which in the lookup’s sheet.` };
+      const rows = await workbooks().rows(r.fileId, { sheet: sh.name, limit: 5000 });
+      const fields: Field[] = rows.columns.map(n => ({ name: n, type: 'text' as const, means: '' }));
+      const cells = rows.rows.map(row => rows.columns.map(c => row.cells[c]?.value ?? null));
+      const ds: Dataset = { id: l.source, name: `${r.name} › ${sh.name}`, kind: 'stops', fields, rows: cells, refs: rows.rows.map(row => row.cells[rows.columns[0]]?.ref ?? `row ${row.row}`), limits: [] };
+      sides.set(key, ds); sides.set(l.source, ds);
+      continue;
+    }
+    if (l.sheet) continue; /* another sheet of the same workbook: resolved in runQuery */
+  }
+  return sides;
+}
+
 /* ------------------------------------------------------------------ a question of any source, for the other capabilities (dig.ts) */
 export interface SourceField { name: string; type: string; distinct?: number; unique?: boolean }
-export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
+export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; workspaceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
 
 /** What a source holds, field by field (its type, how many values) — the sheet's when it is a workbook. */
 export async function fieldsOfSource(ctx: CapCtx, source: string, sheet?: string): Promise<{ ok: true; fields: SourceField[]; sheet?: string; name: string } | { ok: false; why: string }> {
@@ -268,7 +380,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
      own check does are done HERE: only a plain question can be asked (a kept variance or change holds no measures, and used to
      throw), and one customer's records are never read while another is in hand, or once it is archived (capabilities/hand) */
   if (!Array.isArray((q as Partial<Query>).measures)) return { ok: false, why: 'it is not a plain question of a source, so it cannot be asked again as it stands' };
-  const out = await readOutOfHand({ source });
+  const out = await readOutOfHand({ source }, ctx);
   if (out) return { ok: false, why: out };
   const r = await resolveId(source, ctx);
   if ('why' in r) return { ok: false, why: r.why };
@@ -279,11 +391,15 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     if (!sh) return { ok: false, why: sheet ? `“${r.name}” has no sheet “${sheet}” — it has ${p.sheets.map(x => x.name).join(', ')}.` : `“${r.name}” has ${p.sheets.length} sheets (${p.sheets.map(x => x.name).join(', ')}) — say which.` };
     const miss = missingFields({ fields: sh.columns.map(cl => ({ name: cl.name, type: 'text' as const, means: '' })) }, q);
     if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.name, miss, sh.columns.map(cl => cl.name), []) };
-    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+    const sides = await resolveLookupSides(ctx, q.lookups);
+    if ('why' in sides) return { ok: false, why: sides.why };
+    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
   }
+  const sides = await resolveLookupSides(ctx, q.lookups);
+  if ('why' in sides) return { ok: false, why: sides.why };
   const miss = missingFields(r.dataset, q);
   if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.dataset.name, miss, r.dataset.fields.map(f => f.name), r.dataset.limits) };
-  try { return { ok: true, result: runTable(r.dataset, q), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
+  try { return { ok: true, result: runTable(r.dataset, q, sides), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
 }
 
 /** A RESULT IN FULL (22 November, docs/LUNA-ANALYSIS.md A5). A result is kept with its first sixty groups and was asked for fifty
@@ -332,7 +448,7 @@ export const listSources: Capability = {
     const name = await lineNames();
     const line = input.lineId ? await getWorkspace(input.lineId) : undefined;
     const client = input.client?.trim() || line?.clientName?.trim();
-    const hand = (await sourcesInHand()).filter(s => !client || !s.facts.client || s.facts.client.toLowerCase() === client.toLowerCase());
+    const hand = await candidatesForRequest(ctx, { client });
     /* FILES, never readings (22 November): a linked file read again each time it changed is ONE file — its earlier readings are
        kept in the register and counted in a clause, not listed as twelve files of one name */
     const older = earlierReadings(hand);
@@ -357,13 +473,30 @@ export const resolveSourceCap: Capability = {
   allowed: anyone,
   async run(ctx, input: { words: string }): Promise<CapResult> {
     const name = await lineNames();
-    const all = await sourcesInHand();
-    const r = resolveSource(all, input.words, ctx.now, name);
-    /* the files there are — a linked file once, whatever number of times it has been read again */
+    let all = await candidatesForRequest(ctx, { words: input.words });
+    const h = await handNow();
+    all = all.map(s => ({ ...s, facts: { ...s.facts, client: customerOfSource(s, h.ac, h.lineClient) } }));
+    const generic = new Set(['the', 'use', 'open', 'show', 'me', 'an', 'a', 'for', 'at', 'from', 'archived', 'customer', 's', 'excel', 'workbook', 'spreadsheet', 'file']);
+    const tokens = (v: string): string[] => v.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    const customers = new Set(all.map(s => s.facts.client || '').filter(Boolean));
+    const onlyCustomer = customers.size === 1 && [...customers].every(c => {
+      const terms = new Set(tokens(c));
+      const said = tokens(input.words);
+      return [...terms].every(t => said.includes(t)) && said.every(t => terms.has(t) || generic.has(t));
+    });
     const older = earlierReadings(all);
+    const latest = onlyCustomer ? all.filter(s => !older.has(s.id)) : [];
+    const r = latest.length > 1 ? { ask: latest.slice(0, 6) } : resolveSource(all, input.words, ctx.now, name);
+    /* the files there are — a linked file once, whatever number of times it has been read again */
     const files = all.filter(s => !older.has(s.id));
     if ('none' in r) return { ok: true, says: `No file in the register matches “${input.words}”${files.length ? ` — there ${files.length === 1 ? 'is' : 'are'} ${plural(files.length, 'file')}: ${files.slice(0, 8).map(s => `“${s.facts.name}”`).join(', ')}` : ''}. Say so; never pick one.`, refs: [], data: { match: 'none' } };
     if ('ask' in r) return { ok: true, says: `More than one file could be meant by “${input.words}”: ${r.ask.map(s => sourceSaid(s, name)).join('; ')}. Ask which, naming each — never pick one.`, refs: [], data: { match: 'ask', candidates: r.ask.map(s => ({ id: s.id, name: s.facts.name, fileName: s.facts.fileName, at: s.at })) } };
+    if (ctx.userId && ctx.conversationId) {
+      const scope = await chatScopeOf(ctx);
+      const ordinary = standingOf(r.one, h.ac, h.lineClient).in && (!scope || fileInScope(r.one, scope));
+      const conv = await conversation(ctx);
+      if (conv.ok && (!ordinary || (conv.s.facts as { ownerSource?: unknown }).ownerSource)) await rememberOwnerSource(ctx, r.one);
+    }
     const why = matchSources(all, input.words, ctx.now, name)[0]?.why ?? [];
     return { ok: true, says: `“${input.words}” is ${sourceSaid(r.one, name)} (matched by ${why.join(', ') || 'its name'}).`, refs: [], data: { match: 'one', id: r.one.id } };
   },
@@ -392,7 +525,7 @@ export const nameSource: Capability = {
   async run(ctx, input: NameIn): Promise<CapResult> {
     const s = (await allSources()).find(x => x.id === input.sourceId);
     if (!s) return { ok: false, why: 'There is no such file in the register.' };
-    const st = await standingNow(s);
+    const st = await standingNow(s, ctx);
     if (!st.in) return { ok: false, why: notInHandSaid(s, st) };
     const clash = input.name ? (await allSources()).find(x => x.id !== s.id && x.facts.name.trim().toLowerCase() === input.name?.trim().toLowerCase()) : undefined;
     if (clash) return { ok: false, why: `Another file is already called “${clash.facts.name}” (${clash.facts.fileName}) — pick a name that tells them apart.` };
@@ -422,7 +555,12 @@ export const sourceFields: Capability = {
       const sheets = input.sheet ? p.sheets.filter(s => s.name.toLowerCase() === input.sheet?.toLowerCase()) : p.sheets.filter(s => s.read);
       if (!sheets.length) return { ok: false, why: `“${r.name}” has no sheet “${input.sheet}” — it has ${p.sheets.map(s => s.name).join(', ')}.` };
       const says = sheets.map(s => `${s.name} (${s.rows.toLocaleString('en-GB')} rows): ${s.columns.map(c => `${c.name} — ${c.type}${c.counts.blank ? `, ${c.counts.blank.toLocaleString('en-GB')} blank` : ''}${c.counts.text && c.type === 'number' ? `, ${c.counts.text} words` : ''}`).join('; ')}`).join(' · ');
-      return { ok: true, says: `“${r.name}” holds — ${says}.${p.notRead.length ? ` Not read: ${p.notRead.map(x => x.what).join(', ')}.` : ''}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
+      let unread = '';
+      if (p.notRead.length) {
+        unread = ` Not read: ${p.notRead.map(x => `${x.what} — ${x.detail}`).join(' · ')}.`;
+        if (unread.length > 1500) unread = `${unread.slice(0, 1400)}…`;
+      }
+      return { ok: true, says: `“${r.name}” holds — ${says}.${unread}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
     }
     const cov = fieldCoverage(r.dataset);
     return {
@@ -435,7 +573,7 @@ export const sourceFields: Capability = {
 
 /* ── query_data ── */
 type QIn = Omit<Query, 'sheet'> & { source: string; sheet?: string; title: string; from?: string };
-const MEASURE_OPS = ['sum', 'avg', 'min', 'max', 'count', 'distinct'];
+const MEASURE_OPS = ['sum', 'avg', 'min', 'max', 'count', 'distinct', 'median', 'p10', 'p25', 'p75', 'p90', 'stdev'];
 const FILTER_OPS = ['eq', 'ne', 'in', 'gt', 'gte', 'lt', 'lte', 'between', 'contains', 'blank', 'notblank'];
 function checkQuery(raw: unknown): Checked<QIn> {
   const o = raw as Record<string, unknown> | null;
@@ -443,7 +581,7 @@ function checkQuery(raw: unknown): Checked<QIn> {
   if (typeof o.source !== 'string' || !o.source.trim()) return { ok: false, why: 'source: the source id (from list_sources or resolve_source).' };
   if (typeof o.title !== 'string' || !o.title.trim()) return { ok: false, why: 'title: what the result is, in a few words ("Downtime minutes by shift").' };
   const measures = Array.isArray(o.measures) ? o.measures as { op?: string; column?: string }[] : [];
-  if (!measures.length || measures.length > 6 || measures.some(m => !MEASURE_OPS.includes(String(m?.op)) || (m.op !== 'count' && typeof m.column !== 'string'))) return { ok: false, why: 'measures: one to six of sum, avg, min, max, count or distinct, each with its field (count may have none).' };
+  if (!measures.length || measures.length > 6 || measures.some(m => !MEASURE_OPS.includes(String(m?.op)) || (m.op !== 'count' && typeof m.column !== 'string'))) return { ok: false, why: 'measures: one to six of sum, avg, min, max, count, distinct, median, p10, p25, p75, p90 or stdev, each with its field (count may have none).' };
   const filters = Array.isArray(o.filters) ? o.filters as { column?: string; op?: string }[] : [];
   if (filters.length > 8 || filters.some(f => typeof f?.column !== 'string' || !FILTER_OPS.includes(String(f.op)))) return { ok: false, why: 'filters: up to eight, each a field and an op.' };
   const groupBy = Array.isArray(o.groupBy) ? o.groupBy.filter((g): g is string => typeof g === 'string').slice(0, 3) : [];
@@ -455,6 +593,10 @@ function checkQuery(raw: unknown): Checked<QIn> {
   /* parts of a date as fields of the question — a weekday, an hour, a quarter (lib/workbook/parts) */
   const parts = readParts(o.parts);
   if (typeof parts === 'string') return { ok: false, why: parts };
+  const lookups = readDataLookups(o.lookups);
+  if (typeof lookups === 'string') return { ok: false, why: lookups };
+  const calcs = readCalcs(o.calcs);
+  if (typeof calcs === 'string') return { ok: false, why: calcs };
   /* which groups are shown: a condition on a figure, the top few within each group (lib/workbook/groups) */
   const having = readHaving(o.having);
   if (typeof having === 'string') return { ok: false, why: having };
@@ -466,7 +608,7 @@ function checkQuery(raw: unknown): Checked<QIn> {
     ok: true,
     input: {
       source: o.source.trim(), title: o.title.trim().slice(0, 120), measures: measures as Query['measures'], filters: filters as Query['filters'], groupBy,
-      ...(derive.length ? { derive } : {}), ...(parts.length ? { parts } : {}), ...(having.length ? { having } : {}), ...(top ? { top } : {}),
+      ...(derive.length ? { derive } : {}), ...(parts.length ? { parts } : {}), ...(lookups.length ? { lookups } : {}), ...(calcs.length ? { calcs } : {}), ...(having.length ? { having } : {}), ...(top ? { top } : {}),
       ...(time ? { time: time as Query['time'] } : {}), ...(typeof o.sheet === 'string' ? { sheet: o.sheet } : {}),
       ...(order ? { order: { by: order.by as 'group', ...(typeof order.desc === 'boolean' ? { desc: order.desc } : {}) } } : {}),
       limit: typeof o.limit === 'number' ? Math.max(1, Math.min(50, Math.round(o.limit))) : DEFAULT_LIMIT,
@@ -510,17 +652,21 @@ export const queryData: Capability = {
       const fieldsOf = { fields: sh.columns.map(cl => ({ name: cl.name, type: 'text' as const, means: '' })) };
       const miss = missingFields(fieldsOf, q);
       if (miss.length) return cannot(r.name, miss, sh.columns.map(cl => cl.name), []);
-      try { result = await workbooks().query(r.fileId, { ...q, sheet: sh.name }); } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+      const sides = await resolveLookupSides(ctx, q.lookups);
+      if ('why' in sides) return { ok: false, why: sides.why };
+      try { result = await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides); } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
       srcName = r.name; sheetName = sh.name;
     } else {
       const miss = missingFields(r.dataset, q);
       if (miss.length) return cannot(r.dataset.name, miss, r.dataset.fields.map(f => f.name), r.dataset.limits);
-      try { result = runTable(r.dataset, q); } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
+      const sides = await resolveLookupSides(ctx, q.lookups);
+      if ('why' in sides) return { ok: false, why: sides.why };
+      try { result = runTable(r.dataset, q, sides); } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
       srcName = r.dataset.name;
     }
     const kept: DataResult = {
       id: `R${uid().slice(0, 6)}`, title, at: ctx.now, query: { ...q, ...(sheetName ? { sheet: sheetName } : {}) },
-      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id } : {}) },
+      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}) },
       result: { ...result, groups: keptGroups(result.groups, GROUPS_KEPT, !!result.top) },
       ...(from ? { from } : {}),
     };
@@ -557,12 +703,15 @@ const specFields = {
   unit: { kind: 'string' as const, label: 'the unit', max: 30 },
   xLabel: { kind: 'string' as const, label: 'the label along the bottom', max: 60 },
   yLabel: { kind: 'string' as const, label: 'the label up the side', max: 60 },
+  measures: { kind: 'ints' as const, label: 'the measures to draw together', min: 0, max: 5, maxItems: 6 },
+  layout: { kind: 'enum' as const, label: 'how several measures are drawn', values: ['group', 'stack', 'small'] },
+  facet: { kind: 'int' as const, label: 'which group key is its own chart (-1 keeps one chart)', min: -1, max: 3 },
 };
 function chartSays(c: Chart, results: ReadonlyMap<string, DataResult>, change: string): CapResult {
   const spec = chartNow(c);
   const s = seriesOf(spec, results);
   if ('why' in s) return { ok: false, why: s.why };
-  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${s.labels.map((l, i) => `${l} ${s.values[i] === null ? 'not recorded' : `${s.values[i]}${s.unit === '%' ? '%' : ''}`}`).join(', ')}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
+  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${seriesSaid(s)}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
 }
 
 export const makeChart: Capability = {
@@ -577,7 +726,9 @@ export const makeChart: Capability = {
     const r = res.get(input.resultId);
     if (!r) return { ok: false, why: `There is no result ${input.resultId} in this conversation — work it out with query_data first; a chart is drawn only from a result.` };
     if (input.compareResultId && !res.has(input.compareResultId)) return { ok: false, why: `There is no result ${input.compareResultId} to compare with.` };
-    const spec: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    const drafted: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    if (drafted.measures?.length) drafted.measure = drafted.measures[0];
+    const spec = fitChart(drafted, r);
     const chart: Chart = { id: `C${uid().slice(0, 6)}`, versions: [spec], at: ctx.now };
     const check = seriesOf(spec, res);
     if ('why' in check) return { ok: false, why: check.why };
@@ -605,7 +756,14 @@ export const refineChart: Capability = {
     } else {
       const { chartId: _c, back: _b, clear, ...change } = input;
       next = { ...now, ...stripUndefined(change) } as ChartSpec;
-      for (const k of clear ?? []) delete (next as unknown as Record<string, unknown>)[k];
+      for (const k of clear ?? []) {
+        delete (next as unknown as Record<string, unknown>)[k];
+        if (k === 'top') next.showAll = true;
+        if (k === 'facet') next.facet = -1;
+      }
+      if (change.top !== undefined) delete next.showAll;
+      if (change.measures?.length) next.measure = change.measures[0];
+      next = fitChart(next, res.get(next.resultId));
       if (change.resultId && !res.has(change.resultId)) return { ok: false, why: `There is no result ${change.resultId} in this conversation.` };
       if (change.compareResultId && !res.has(change.compareResultId)) return { ok: false, why: `There is no result ${change.compareResultId} to compare with.` };
     }
@@ -621,18 +779,20 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
 }
 
 /* ── build_report ── */
-interface ReportIn { reportId?: string; title?: string; form?: 'report' | 'presentation'; op?: 'add' | 'replace' | 'remove' | 'move'; sectionId?: string; after?: string; section?: Partial<ReportSection>; sections?: Partial<ReportSection>[] }
+interface ReportIn { delivery?: 'pack'; reportId?: string; title?: string; form?: 'report' | 'presentation'; op?: 'add' | 'replace' | 'remove' | 'move'; sectionId?: string; after?: string; section?: Partial<ReportSection>; sections?: Partial<ReportSection>[] }
 /* A WHOLE REPORT IN ONE STEP (22 November 2026 — the audit of 21 November, limit 5: "one report section a call … a find-out-why-and-
    report job takes eight to ten rounds where four would do"). `sections` is the report's sections in order, each added exactly as
    `op: add` adds one — the same check of every figure against the results it rests on, the same marks — so a four-section report is
    one step of hers where it was five. One section that cannot be added refuses the whole call, and nothing is kept. */
 const SECTION_FIELDS = {
-  kind: { kind: 'enum' as const, label: 'its kind', values: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text'] },
+  kind: { kind: 'enum' as const, label: 'its kind', values: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text', 'process'] },
   heading: { kind: 'string' as const, label: 'its heading', max: 140 }, text: { kind: 'string' as const, label: 'its words', max: 6000 },
   chartId: { kind: 'string' as const, label: 'the chart', max: 40 }, resultId: { kind: 'string' as const, label: 'the result', max: 40 },
+  studyId: { kind: 'string' as const, label: 'the study whose picture this is', max: 80 },
+  picture: { kind: 'enum' as const, label: 'the study picture', values: ['control', 'capability'] },
   evidence: { kind: 'strings' as const, label: 'the results it rests on', max: 10 }, by: { kind: 'enum' as const, label: 'whose view', values: ['luna', 'person'] },
 };
-export const REPORT_SECTIONS_MAX = 8;
+export const REPORT_SECTIONS_MAX = 9;
 /** `sections` checked one by one with the checker a single section has — or why not, naming which. */
 function readSections(v: unknown): Partial<ReportSection>[] | string {
   if (v === undefined || v === null) return [];
@@ -647,6 +807,11 @@ function readSections(v: unknown): Partial<ReportSection>[] | string {
   }
   return out;
 }
+function savedReportReceipt(report: ConvReport): CapResult {
+  const ref = {kind: 'convreport' as const, id: report.id + '@' + report.version, label: report.title, href: ''};
+  return {ok:true, says:'Already saved “' + report.title + '”.', refs:[ref], show:ref, data:{reportId:report.id, version:report.version}};
+}
+
 export const buildReport: Capability = {
   name: 'build_report', title: 'Build the report', kind: 'local',
   validate: raw => {
@@ -657,6 +822,7 @@ export const buildReport: Capability = {
     const c = checkObject(raw && typeof raw === 'object' ? rest : raw, {
       reportId: { kind: 'string', label: 'the report (none: a new one)', max: 40 }, title: { kind: 'string', label: 'its title', max: 140 },
       form: { kind: 'enum', label: 'report or presentation', values: ['report', 'presentation'] },
+      delivery: { kind: 'enum', label: 'all output formats together', values: ['pack'] },
       op: { kind: 'enum', label: 'what to do to a section', values: ['add', 'replace', 'remove', 'move'] },
       sectionId: { kind: 'string', label: 'the section', max: 40 }, after: { kind: 'string', label: 'after which section (start for first)', max: 40 },
       section: { kind: 'object', label: 'the section', fields: SECTION_FIELDS },
@@ -669,6 +835,9 @@ export const buildReport: Capability = {
     if (!c.ok) return c;
     const o = outputsOf(c.s);
     const res = resultMap(o), ch = chartMap(o);
+    const operation = ctx.reportOperation;
+    const previous = operation && o.reports.find(report => report.savedOperations?.includes(operation));
+    if (previous) return savedReportReceipt(previous);
     let r = input.reportId ? o.reports.find(x => x.id === input.reportId) : undefined;
     if (input.reportId && !r) return { ok: false, why: `There is no report ${input.reportId} in this conversation.` };
     const said: string[] = [];
@@ -698,8 +867,25 @@ export const buildReport: Capability = {
       if (!t.ok) return { ok: false, why: `Section ${i + 1} (“${section.heading ?? ''}”): ${t.why} Nothing was added — give the sections again with that one put right.` };
       r = t.r; said.push(t.says);
     }
-    const final = r;
-    await writeOutputs(c.s.id, x => ({ reports: [...x.reports.filter(y => y.id !== final.id), final] }));
+    if (input.delivery === 'pack' || r.delivery === 'pack') {
+      const chartResults = new Set(r.sections.flatMap(section => {
+        const chart = section.kind === 'chart' && section.chartId ? ch.get(section.chartId) : undefined;
+        return chart ? [chartNow(chart).resultId] : [];
+      }));
+      if (!chartResults.size) return { ok: false, why: 'The pack needs a chart from the saved analysis. Make the chart, then include it in the pack.' };
+      if (!r.sections.some(s => s.kind === 'finding' && s.evidence?.some(id => chartResults.has(id)))) return { ok: false, why: 'Include a written finding linked to the result shown on its chart, so the brief and presentation share the evidence.' };
+      if (r.sections.some(s => s.unbacked?.length)) return { ok: false, why: 'The pack contains an unsupported figure. Check its evidence and rebuild before presenting it.' };
+      r = { ...r, form: 'presentation', delivery: 'pack' };
+    }
+    const final = { ...r, ...(ctx.documentBasis ? {sourceNote:ctx.documentBasis} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
+    let committed = final;
+    await writeOutputs(c.s.id, x => {
+      const existing = operation && x.reports.find(report => report.savedOperations?.includes(operation));
+      if (existing) { committed = existing; return {}; }
+      if (operation) final.savedOperations = [...(final.savedOperations ?? []), operation];
+      return { reports: [...x.reports.filter(y => y.id !== final.id), final] };
+    });
+    if (committed !== final) return savedReportReceipt(committed);
     const flagged = final.sections.filter(s => s.unbacked?.length);
     return { ok: true, says: `${said.join(' ')} — ${final.form} “${final.title}” [report ${final.id}] v${final.version}, ${plural(final.sections.length, 'section')}: ${final.sections.map(s => `${s.heading} [${s.id}, ${s.kind}]`).join('; ') || 'none yet'}.${flagged.length ? ` Check this on ${flagged.map(s => `“${s.heading}” (${s.unbacked?.join(', ')})`).join('; ')} — figures not in its results.` : ''} The person downloads it from its card in the conversation.`, refs: [{ kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }], show: { kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }, data: { reportId: final.id, version: final.version } };
   },
@@ -840,6 +1026,258 @@ export const refreshReport: Capability = {
   },
 };
 
+/* ── M2 resolve_report_section / M3 patch_report (docs/LUNA-ABILITIES.md §4, docs/LUNA-ROOM.md) ── */
+function mergeQuery(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...base, ...patch };
+  if (Array.isArray(patch.filters)) {
+    const next = patch.filters as { column?: string }[];
+    const cols = new Set(next.map(f => String(f.column ?? '').toLowerCase()).filter(Boolean));
+    const kept = (Array.isArray(base.filters) ? base.filters as { column?: string }[] : []).filter(f => !cols.has(String(f.column ?? '').toLowerCase()));
+    out.filters = [...kept, ...next];
+  }
+  return out;
+}
+
+/** Part of a query_data question — merged onto what the section already rested on (patch_report, docs/LUNA-ROOM.md M3). */
+function checkQueryPatch(raw: unknown): Checked<Record<string, unknown>> {
+  if (raw === undefined || raw === null) return { ok: true, input: {} };
+  const o = raw as Record<string, unknown>;
+  if (typeof o !== 'object' || Array.isArray(o)) return { ok: false, why: 'How to ask the data again must be an object of filters, groupBy, measures, or time.' };
+  const allow = new Set(['filters', 'groupBy', 'measures', 'time', 'derive', 'parts', 'having', 'top', 'order', 'limit', 'title']);
+  const extra = Object.keys(o).filter(k => !allow.has(k));
+  if (extra.length) return { ok: false, why: `How to ask the data again has fields it does not take: ${extra.join(', ')}.` };
+  const out: Record<string, unknown> = {};
+  if (o.filters !== undefined) {
+    const filters = Array.isArray(o.filters) ? o.filters as { column?: string; op?: string }[] : [];
+    if (filters.length > 8 || filters.some(f => typeof f?.column !== 'string' || !FILTER_OPS.includes(String(f.op)))) return { ok: false, why: 'filters: up to eight, each a field and an op.' };
+    out.filters = filters;
+  }
+  if (o.groupBy !== undefined) out.groupBy = Array.isArray(o.groupBy) ? o.groupBy.filter((g): g is string => typeof g === 'string').slice(0, 3) : [];
+  if (o.measures !== undefined) {
+    const measures = Array.isArray(o.measures) ? o.measures as { op?: string; column?: string }[] : [];
+    if (!measures.length || measures.length > 6 || measures.some(m => !MEASURE_OPS.includes(String(m?.op)) || (m.op !== 'count' && typeof m.column !== 'string'))) return { ok: false, why: 'measures: one to six of sum, avg, min, max, count or distinct, each with its field.' };
+    out.measures = measures;
+  }
+  if (o.time !== undefined) {
+    const time = o.time as { column?: string; by?: string };
+    if (typeof time?.column !== 'string' || !['day', 'week', 'month', 'year'].includes(String(time.by))) return { ok: false, why: 'time: a date field and by day, week, month or year.' };
+    out.time = time;
+  }
+  const derive = readDerive(o.derive);
+  if (typeof derive === 'string') return { ok: false, why: derive };
+  if (derive.length) out.derive = derive;
+  const parts = readParts(o.parts);
+  if (typeof parts === 'string') return { ok: false, why: parts };
+  if (parts.length) out.parts = parts;
+  const having = readHaving(o.having);
+  if (typeof having === 'string') return { ok: false, why: having };
+  if (having.length) out.having = having;
+  const top = readTop(o.top);
+  if (typeof top === 'string') return { ok: false, why: top };
+  if (top) out.top = top;
+  if (o.order !== undefined) {
+    const order = o.order as { by?: unknown; desc?: unknown };
+    const mCount = Array.isArray(o.measures) ? (o.measures as unknown[]).length : 1;
+    const dCount = Array.isArray(out.derive) ? (out.derive as unknown[]).length : 0;
+    if (!(order.by === 'group' || (typeof order.by === 'number' && Number.isInteger(order.by) && order.by >= 0 && order.by < mCount + dCount))) return { ok: false, why: 'order.by is "group" or the position of a measure or derived figure.' };
+    out.order = order;
+  }
+  if (typeof o.limit === 'number') out.limit = Math.max(1, Math.min(50, Math.round(o.limit)));
+  if (typeof o.title === 'string' && o.title.trim()) out.title = o.title.trim().slice(0, 120);
+  return { ok: true, input: out };
+}
+
+export const resolveReportSectionCap: Capability = {
+  name: 'resolve_report_section', title: 'Which part of the report', kind: 'read',
+  validate: raw => checkObject(raw, {
+    reportId: { kind: 'string', label: 'the report', max: 40 },
+    sectionId: { kind: 'string', label: 'the section id if already known', max: 40 },
+    words: { kind: 'string', label: 'what the person pointed at in speech', max: 200 },
+  }),
+  allowed: anyone,
+  async run(ctx, input: { reportId?: string; sectionId?: string; words?: string }): Promise<CapResult> {
+    const c = await conversation(ctx);
+    if (!c.ok) return c;
+    const o = outputsOf(c.s);
+    const reportId = input.reportId ?? factsOfConversation(c.s).sessionFocus?.reportId;
+    if (!reportId) return { ok: false, why: 'Nothing is on screen in Present — name the report, or open Present from its card.' };
+    const report = o.reports.find(r => r.id === reportId);
+    if (!report) return { ok: false, why: `There is no report ${reportId} in this conversation.` };
+    if (!input.sectionId && !input.words?.trim()) return { ok: false, why: 'Say what they pointed at — a heading, “the chart”, or a month like October.' };
+    const res = resultMap(o), ch = chartMap(o);
+    const picked = resolveReportSection(input.words ?? '', report, res, ch, input.sectionId);
+    if (!picked.ok) return { ok: false, why: picked.ask?.length ? `${picked.why} Pick one: ${picked.ask.map(x => `${x.heading} [${x.id}]`).join('; ')}.` : picked.why };
+    const s = picked.section;
+    return { ok: true, says: `On “${report.title}”: “${s.heading}” [${s.id}, ${s.kind}] — ${picked.why}. Use this sectionId with patch_report.`, refs: [{ kind: 'convreport', id: `${report.id}@${report.version}`, label: report.title, href: '' }], data: { reportId: report.id, version: report.version, sectionId: s.id, kind: s.kind } };
+  },
+};
+
+interface PatchIn { reportId?: string; sectionId?: string; words?: string; title?: string; query?: Record<string, unknown>; section?: Partial<ReportSection> }
+export const patchReport: Capability = {
+  name: 'patch_report', title: 'Change what is on screen', kind: 'local',
+  validate: raw => {
+    const { query: rawQuery, ...rest } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const qp = checkQueryPatch(rawQuery);
+    if (!qp.ok) return qp;
+    const c = checkObject(rest, {
+      reportId: { kind: 'string', label: 'the report', max: 40 },
+      sectionId: { kind: 'string', label: 'the section', max: 40 },
+      words: { kind: 'string', label: 'what they pointed at', max: 200 },
+      title: { kind: 'string', label: 'title for the new result', max: 120 },
+      section: { kind: 'object', label: 'section words to change', fields: SECTION_FIELDS },
+    });
+    if (!c.ok) return c;
+    const q = qp.input;
+    const sec = (c.input as PatchIn).section;
+    if (!Object.keys(q).length && !sec?.text && !sec?.heading) return { ok: false, why: 'Give the new question (query) to re-ask the data, or new words for the section.' };
+    return { ok: true, input: { ...(c.input as object), query: q } };
+  },
+  allowed: anyone,
+  async run(ctx, input: PatchIn): Promise<CapResult> {
+    const c = await conversation(ctx);
+    if (!c.ok) return c;
+    const o = outputsOf(c.s);
+    const focus = factsOfConversation(c.s).sessionFocus;
+    const reportId = input.reportId ?? focus?.reportId;
+    if (!reportId) return { ok: false, why: 'No report is on screen — use Present, or name reportId.' };
+    let report = o.reports.find(r => r.id === reportId);
+    if (!report) return { ok: false, why: `There is no report ${reportId} in this conversation.` };
+    const res = resultMap(o), ch = chartMap(o);
+    const picked = resolveReportSection(input.words ?? '', report, res, ch, input.sectionId);
+    if (!picked.ok) return { ok: false, why: picked.why };
+    const sec = picked.section;
+    const base = resultBehindSection(sec, res, ch);
+    const patch: Partial<ReportSection> = { ...(input.section ?? {}) };
+    let freshId: string | undefined;
+    const reask = !!(input.query && Object.keys(input.query).length);
+    if (reask) await setSectionUpdating(patchStudy, c.s.id, { reportId: report.id, sectionId: sec.id });
+    try {
+    if (reask && input.query) {
+      if (!base) return { ok: false, why: `“${sec.heading}” has no result to re-ask — add a chart or table first, or use build_report replace.` };
+      const q0 = base.query as Record<string, unknown>;
+      const merged = mergeQuery(q0, input.query) as Omit<Query, 'sheet'> & Record<string, unknown>;
+      const title = input.title?.trim() || base.title;
+      const sheet = (q0 as { sheet?: string }).sheet ?? base.source.sheet;
+      const source = base.source.kind === 'workbook' ? base.source.sourceId ?? base.source.id : base.source.id;
+      const asked = await askSource(ctx, source, sheet, { ...merged, measures: merged.measures as Query['measures'] ?? (q0.measures as Query['measures']) });
+      if (!asked.ok) return { ok: false, why: asked.why === 'cannot' ? `This cannot be asked: ${(asked as { cannot?: unknown }).cannot ?? 'a field is missing'}` : asked.why };
+      const kept = await keepResult(ctx, { title, source: base.source, query: { ...merged, ...(sheet ? { sheet } : {}) }, result: asked.result, from: base.id });
+      if ('why' in kept) return { ok: false, why: kept.why };
+      freshId = kept.id;
+      const cur = outputsOf((await getStudy(c.s.id)) as ToolStudy);
+      const resNow = resultMap(cur);
+      const chNow = chartMap(cur);
+      if (sec.kind === 'chart' && sec.chartId) {
+        const chart = chNow.get(sec.chartId);
+        if (chart) {
+          const now = chartNow(chart);
+          const next: ChartSpec = { ...now, resultId: freshId, ...(input.title ? { title: input.title } : {}) };
+          const check = seriesOf(next, resNow);
+          if ('why' in check) return { ok: false, why: check.why };
+          const nc: Chart = { ...chart, versions: [...chart.versions, next].slice(-30) };
+          await writeOutputs(c.s.id, x => ({ charts: x.charts.map(y => (y.id === chart.id ? nc : y)) }));
+        }
+      } else if (sec.kind === 'table') patch.resultId = freshId;
+      else patch.evidence = [...new Set([...(sec.evidence ?? []), freshId])];
+      const sayFig = resultSaid(kept.result, 6);
+      if (!patch.text && (sec.kind === 'finding' || sec.kind === 'summary')) patch.text = `${sec.text ?? ''}\n${sayFig}`.trim().slice(0, 6000);
+    }
+    const cur2 = outputsOf((await getStudy(c.s.id)) as ToolStudy);
+    const t = applyReportOp(report, { op: 'replace', sectionId: sec.id, section: patch }, resultMap(cur2), chartMap(cur2), () => `S${uid().slice(0, 5)}`, ctx.now);
+    if (!t.ok) return { ok: false, why: t.why };
+    report = t.r;
+    const saved = report;
+    await writeOutputs(c.s.id, x => ({ reports: [...x.reports.filter(r => r.id !== saved.id), saved] }));
+    if (focus?.reportId === saved.id) await setSessionFocus(patchStudy, c.s.id, { reportId: saved.id, version: saved.version });
+    const ref: CapRef = { kind: 'convreport', id: `${saved.id}@${saved.version}`, label: saved.title, href: '' };
+    const freshRes = freshId ? resultMap(cur2).get(freshId) : undefined;
+    return {
+      ok: true,
+      says: `Updated “${saved.title}” [report ${saved.id}] v${saved.version}: “${sec.heading}” on screen now rests on the data asked again.${freshRes ? ` ${resultSaid(freshRes.result, 4)}` : ''}${t.says}`,
+      refs: [ref],
+      data: { reportId: saved.id, version: saved.version, sectionId: sec.id, ...(freshId ? { resultId: freshId } : {}) },
+    };
+    } finally {
+      if (reask) await setSectionUpdating(patchStudy, c.s.id);
+    }
+  },
+};
+
+const artifactRef = (a: { id: string; title: string }): CapRef => ({
+  kind: 'artifact', id: a.id, label: a.title, href: `/ai?work=artifact:${encodeURIComponent(a.id)}`,
+});
+
+export async function artifactsInHand(ctx: CapCtx, openFolder?: string): Promise<StandingArtifact[]> {
+  const [s, chat] = await Promise.all([handScope(), chatScopeOf(ctx)]);
+  let projectId = chat?.folderId;
+  if (!ctx.conversationId && openFolder) {
+    const folder = await getStudy(openFolder);
+    const facts = folder?.facts as { lunaFolder?: boolean; projectArchivedAt?: number; client?: string } | undefined;
+    if (!facts?.lunaFolder || facts.projectArchivedAt || (facts.client && (archivedKeys(s.archived).has(customerKey(facts.client)) || (s.filtering && customerKey(facts.client) !== customerKey(s.client))))) return [];
+    projectId = openFolder;
+  }
+  const gone = archivedKeys(s.archived);
+  return (await standingArtifacts()).filter(a => {
+    if ((a.folderId ?? '') !== (projectId ?? '')) return false;
+    const whose = a.client ?? '';
+    if (!whose) return !s.filtering || s.clients.length <= 1;
+    if (gone.has(customerKey(whose))) return false;
+    if (s.filtering && customerKey(whose) !== customerKey(s.client)) return false;
+    return true;
+  });
+}
+
+/* ── list_artifacts ── */
+export const listArtifacts: Capability = {
+  name: 'list_artifacts', title: 'Artifacts', kind: 'read',
+  validate: raw => checkObject(raw ?? {}, { words: { kind: 'string', label: 'words in its title', max: 120 } }),
+  allowed: anyone,
+  async run(ctx, input: { words?: string }): Promise<CapResult> {
+    const words = (input.words ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
+    const listed = (await artifactsInHand(ctx)).filter(a => !words.length || words.some(w => a.title.toLowerCase().includes(w)));
+    const said = listed.length
+      ? `Artifacts (newest first): ${listed.slice(0, 12).map(a => {
+          const when = new Date(a.at).toISOString().slice(0, 10);
+          const metrics = (a.metrics ?? []).slice(0, 3).map(m => `${m.label} ${m.value}`).join(', ');
+          return `“${a.title}” — made ${when}${metrics ? `; ${metrics}` : ''} [${a.id}]`;
+        }).join('; ')}.`
+      : 'Nothing in Artifacts yet for this customer.';
+    return {
+      ok: true,
+      refs: listed.slice(0, 12).map(artifactRef),
+      says: said,
+      data: { artifacts: listed.slice(0, 20).map(a => ({ id: a.id, title: a.title, at: a.at, metrics: a.metrics ?? [] })) },
+    };
+  },
+};
+
+/* ── open_artifact ── */
+export const openArtifact: Capability = {
+  name: 'open_artifact', title: 'Open an artifact', kind: 'local',
+  validate: raw => checkObject(raw ?? {}, { artifactId: { kind: 'string', label: 'the artifact', max: 80 }, words: { kind: 'string', label: 'words in its title', max: 120 } }),
+  allowed: anyone,
+  async run(ctx, input: { artifactId?: string; words?: string }): Promise<CapResult> {
+    const listed = await artifactsInHand(ctx);
+    let hit = input.artifactId ? listed.find(a => a.id === input.artifactId) : undefined;
+    if (!hit && input.artifactId) {
+      const named = await getStandingArtifact(input.artifactId);
+      if (named) return { ok: false, why: named.client ? `“${named.title}” is ${named.client}’s — nothing of one customer is opened while another is in hand.` : 'That artifact is not in Artifacts for this customer.' };
+      return { ok: false, why: 'There is no artifact with that id in Artifacts.' };
+    }
+    if (!hit && input.words) {
+      const w = input.words.toLowerCase();
+      const matches = listed.filter(a => a.title.toLowerCase().includes(w));
+      if (matches.length === 1) hit = matches[0];
+      else if (matches.length > 1) return { ok: true, says: `Several match “${input.words}”: ${matches.slice(0, 8).map(a => `“${a.title}” [${a.id}]`).join('; ')}. Say which.`, refs: matches.slice(0, 8).map(artifactRef) };
+      else return { ok: false, why: `There is no artifact called “${input.words}” in Artifacts for this customer.` };
+    }
+    if (!hit) hit = listed[0];
+    if (!hit) return { ok: false, why: 'There is nothing in Artifacts yet for this customer. Ask me to make an HTML dashboard from a chart or report in this chat.' };
+    const ref = artifactRef(hit);
+    return { ok: true, says: `Opening “${hit.title}” from Artifacts.`, refs: [ref], show: ref };
+  },
+};
+
 /* ── earlier_reports ── */
 export const earlierReports: Capability = {
   name: 'earlier_reports', title: 'Reports made before', kind: 'read',
@@ -861,4 +1299,4 @@ export const earlierReports: Capability = {
   },
 };
 
-export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, earlierReports];
+export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, openArtifact];

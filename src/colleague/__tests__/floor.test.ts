@@ -2,7 +2,7 @@
  * phone (wake lock, headset button, the check) with a fake phone; the voice stopped at once by barge-in. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BUTTON_ACTIONS, HeadsetButton, ScreenKeeper, abilitiesOf, buttonSaid, cardPrompt, floorCheck, jobBatchCardPrompt, keepSaid, normalise, phaseOf, pressAction,
+  BUTTON_ACTIONS, HeadsetButton, ScreenKeeper, abilitiesOf, buttonSaid, cardPrompt, floorCheck, jobBatchCardPrompt, keepSaid, mediaSessionArtwork, normalise, phaseOf, pressAction,
   reopenAfterSpeech, shouldBargeIn, silentWav, spokenAnswer, unspoken, type ButtonState, type KeepState,
 } from '../floor';
 
@@ -12,6 +12,8 @@ describe('the words that answer a card', () => {
     expect(spokenAnswer('do it')?.answer).toBe('yes');
     expect(spokenAnswer('Go ahead!')?.answer).toBe('yes');
     expect(spokenAnswer('  GO   AHEAD ')?.answer).toBe('yes');
+    expect(spokenAnswer('Yes, send it.')?.answer).toBe('yes');
+    expect(spokenAnswer('send it')?.answer).toBe('yes');
   });
   it('declines on no and not now', () => {
     expect(spokenAnswer('No.')).toEqual({ answer: 'no', said: 'No' });
@@ -34,6 +36,12 @@ describe('what is said out loud', () => {
     expect(cardPrompt('Line 3 has two late actions', { title: 'Raise a problem', preview: 'Raise “Film breaks” on Line 3, High.' }))
       .toBe('Line 3 has two late actions. Raise “Film breaks” on Line 3, High. Shall I do it?');
     expect(cardPrompt('', { title: 'Raise a problem' })).toBe('Raise a problem. Shall I do it?');
+    expect(cardPrompt("I'll send it", { title: 'Send this email', name: 'send_email', preview: 'Send this email to jane@acme.test.' }))
+      .toMatch(/Shall I send it\?$/);
+    const long = Array.from({ length: 30 }, () => 'The wrapper film broke again on the filler.').join(' ');
+    const capped = cardPrompt(long, { title: 'Raise a problem', preview: 'Raise “Film breaks” on Line 3, High.' });
+    expect(capped.endsWith('Shall I do it?')).toBe(true);
+    expect(capped.split(/\s+/).length).toBeLessThanOrEqual(80);
   });
   it('the job’s one card is said in short for the ear', () => {
     const said = jobBatchCardPrompt('Right.', 'Find why and report', [
@@ -146,11 +154,16 @@ describe('the screen kept on', () => {
     d.fire();
     await vi.waitFor(() => expect(k.now).toBe('held'));
     expect(wl.request).toHaveBeenCalledTimes(2);
+    k.suspend();
+    expect(wl.made[1].released).toBe(true);
+    expect(k.now).toBe('off');
+    d.visibilityState = 'visible';
+    expect(await k.resume()).toBe('held');
     k.letGo();
     expect(k.now).toBe('off');
-    expect(wl.made[1].released).toBe(true);
+    expect(wl.made[2].released).toBe(true);
     expect(d.count).toBe(0);
-    expect(seen).toEqual(['held', 'away', 'held', 'off']);
+    expect(seen).toEqual(['held', 'away', 'held', 'off', 'held', 'off']);
   });
   it('says plainly when the phone will not', async () => {
     const k = new ScreenKeeper({ navigator: {}, document: fakeDoc() }, () => undefined);
@@ -171,14 +184,31 @@ function fakeSession(only?: string[]) {
     setActionHandler(a: string, f: (() => void) | null) { if (only && !only.includes(a)) throw new Error('not offered'); h.set(a, f); },
   };
 }
+
+class FakeMediaMetadata {
+  constructor(readonly init: { title: string; artist?: string; artwork?: { src: string; sizes: string; type: string }[] }) {}
+}
 function fakeAudio(refuse = false) {
   return { loop: false, volume: 1, src: '', played: 0, paused: 0, play: vi.fn(async function (this: void) { if (refuse) throw new Error('needs a gesture'); }), pause: vi.fn() };
 }
 
 describe('the headset button', () => {
+  it('sets lock-screen metadata with the install icon', async () => {
+    const ms = fakeSession();
+    const env = {
+      navigator: { mediaSession: ms },
+      window: { MediaMetadata: FakeMediaMetadata, location: { origin: 'https://faultline.test' } },
+    };
+    const b = new HeadsetButton(env, () => undefined, () => undefined, () => fakeAudio());
+    await b.take();
+    const meta = ms.metadata as FakeMediaMetadata;
+    expect(meta.init.title).toBe('Luna');
+    expect(meta.init.artwork?.[0]?.src).toBe('https://faultline.test/icon-192.png');
+    expect(mediaSessionArtwork(env)[1].src).toBe('https://faultline.test/icon-512.png');
+  });
   it('a press of play, pause or next track is one press; let go clears every action and stops the sound', async () => {
     const ms = fakeSession(), audio = fakeAudio(), press = vi.fn(), seen: ButtonState[] = [];
-    const b = new HeadsetButton({ navigator: { mediaSession: ms } }, press, s => seen.push(s), () => audio);
+    const b = new HeadsetButton({ navigator: { mediaSession: ms }, window: { MediaMetadata: FakeMediaMetadata } }, press, s => seen.push(s), () => audio);
     expect(await b.take()).toBe('ready');
     expect(audio.loop).toBe(true);
     expect(audio.play).toHaveBeenCalled();
@@ -211,6 +241,24 @@ describe('the headset button', () => {
     expect(buttonSaid(b.now)).toMatch(/does not pass a headset’s button/);
     const none = new HeadsetButton({ navigator: { mediaSession: fakeSession([]) } }, () => undefined, () => undefined, () => fakeAudio());
     expect(await none.take()).toBe('unsupported');
+  });
+  it('suspends the sound, clears the media session, and wakes again', async () => {
+    const ms = fakeSession(), audio = fakeAudio();
+    const b = new HeadsetButton({ navigator: { mediaSession: ms }, window: { MediaMetadata: class { constructor(public m: unknown) { /* */ } } } }, () => undefined, () => undefined, () => audio);
+    await b.take();
+    expect(ms.metadata).toBeDefined();
+    expect(ms.h.get('play')).not.toBeNull();
+    b.suspend();
+    expect(audio.pause).toHaveBeenCalled();
+    expect(ms.playbackState).toBe('none');
+    expect(ms.metadata).toBeNull();
+    expect([...ms.h.values()].every(f => f === null)).toBe(true);
+    audio.play.mockClear();
+    expect(await b.resume()).toBe('ready');
+    expect(audio.play).toHaveBeenCalled();
+    expect(ms.h.get('play')).not.toBeNull();
+    expect(ms.metadata).toBeDefined();
+    expect(ms.playbackState).toBe('playing');
   });
   it('after it is let go, a late press does nothing', async () => {
     const ms = fakeSession(), press = vi.fn();

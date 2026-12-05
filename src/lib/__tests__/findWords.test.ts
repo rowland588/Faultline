@@ -34,15 +34,24 @@ describe('every everyday job is found by the words a person would type', () => {
     ['add a line', 'setup'], ['add machine', 'setup'], ['new area', 'setup'], ['rename a line', 'setup'],
     ['raise a problem', 'problems'], ['who owes what', 'actions'], ['late actions', 'actions'],
     ['reports', 'library'], ['download a pdf', 'library'],
-    ['connect a file', 'connections'], ['sharepoint', 'connections'], ['excel', 'connections'],
+    ['connect a file', 'connections'], ['connectors', 'connections'], ['sharepoint', 'connections'], ['excel', 'connections'], ['send email', 'connections'], ['outlook', 'connections'],
     ['start a project', 'projects'], ['capability study', 'tools'],
+    ['underperforming line', 'line-recovery'], ['line recovery pack', 'line-recovery'],
     ['invite someone', 'people'], ['roles', 'people'],
     ['my templates', 'templates'],
     ['update the app', 'account'], ['sign out', 'account'], ['logo', 'account'], ['backup', 'account'],
+    ['standing job', 'standing-jobs'], ['weekly briefing', 'standing-jobs'], ['what moved', 'standing-jobs'], ['every monday', 'standing-jobs'],
+    ['remind me tomorrow', 'luna'], ['make a report', 'luna'], ['send this report', 'luna'],
+    ['schedules', 'luna'], ['every morning', 'luna'],
+    ['open artifacts', 'luna'], ['html dashboard', 'luna'],
   ];
   it.each(jobs)('“%s” finds %s', (q, key) => { expect(found(q)).toContain(key); });
   it('the places shown before anything is typed are the ten they were — what is only found by typing is not among them', () => {
     expect(PLACES.map(p => p.key)).toEqual(['story', 'machines', 'projects', 'problems', 'actions', 'tools', 'library', 'setup', 'customers', 'connections']);
-    expect(FINDS.map(p => p.key)).toEqual(['people', 'templates', 'account']);
+    expect(FINDS.map(p => p.key)).toEqual(['line-recovery', 'luna', 'people', 'templates', 'standing-jobs', 'account']);
+  });
+  it('remind me tomorrow is Luna’s, not Faultline Actions', () => {
+    expect(found('remind me tomorrow')).toContain('luna');
+    expect(found('remind me tomorrow')).not.toContain('actions');
   });
 });

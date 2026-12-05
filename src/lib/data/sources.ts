@@ -2,6 +2,7 @@ import type { MsOrigin } from '../microsoft/graph';
 import type { LinkOrigin } from '../fileLink/link';
 import type { LookSnap } from '../workbook/sinceLast';
 import type { Reading } from '../workbook/reading';
+import type { DocumentLookKept } from '../document/look';
 
 /** Where a file came from when it was not uploaded: chosen from SharePoint or OneDrive (signed in to Microsoft), or fetched by its link. */
 export type FileOrigin = MsOrigin | LinkOrigin;
@@ -41,6 +42,9 @@ export interface SourceFacts {
   machine?: string;
   /** The conversation it came in through. */
   conversationId?: string;
+  /** A Luna work folder's document library (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */
+  folderId?: string;
+  projectId?: string;
   /** Where it came from when it was not uploaded — a file chosen from SharePoint or OneDrive (docs/CONNECTED-LUNA.md X1): its drive,
    *  item, version (eTag), address and path, so its figures say where they came from and a newer version can be checked for. Or a file
    *  fetched by its link (X1b, 21 November): the link, the service and the fingerprint of the bytes read. */
@@ -54,6 +58,8 @@ export interface SourceFacts {
      *  so Luna can say what is new in any conversation, and the reading it was compared with. */
     since?: string[]; comparedWith?: { name: string; at: number };
   };
+  /** A PDF or Word file's first look (lib/document/look) — classification and the facts the code can hold. */
+  documentLook?: DocumentLookKept;
 }
 
 export interface Source { id: string; facts: SourceFacts; lineId?: string; projectId?: string; at: number }

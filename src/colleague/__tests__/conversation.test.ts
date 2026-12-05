@@ -65,6 +65,11 @@ describe('focusText', () => {
   it('says when nothing is current', () => {
     expect(focusText([])).toMatch(/^Current: nothing yet/);
   });
+  it('says what report is on screen in Present mode (M1)', () => {
+    const f = focusText([], { present: { reportId: 'Dabc12', version: 3, title: 'Line 2 downtime', form: 'report' } });
+    expect(f).toContain('On screen (Present mode): Report Dabc12 v3 — “Line 2 downtime”');
+    expect(f).toContain('“the chart”, section headings and “on screen” mean it');
+  });
 });
 
 /* WHAT IS SENT IS NEVER CUT WITHOUT A WORD (22 November, the review): the gateway takes 12,000 characters of the context and drops the
@@ -150,8 +155,28 @@ describe('turns', () => {
     expect(g[2].text).toContain('photoKey talk-x');
     expect(g[3].text).toBe('this is the wrapper');
   });
+  it('gives a spoken loss choice the same result reference as its button, including on older conversations', () => {
+    const original: ColleagueTurn = {id: 'offer', at: 1, kind: 'reply', text: 'Film or jams?', lossChoices: [
+      {label: 'Film', resultId: 'R11', prompt: 'Investigate Film using saved result R11.'},
+      {label: 'Jams', prompt: 'Investigate Jams using saved result R22.'},
+    ]};
+    const out = gatewayTurns([original, {id: 'selection', at: 2, kind: 'said', heard: 'Jams please'}], new Map());
+    expect(out[0].text).toContain('{"label":"Jams","resultId":"R22"}');
+    expect(out[1].text).toBe('Jams please');
+    expect(original.text).toBe('Film or jams?');
+  });
   it('the unanswered are the person’s since the last answer', () => {
     expect(unansweredTurns(turns).map(t => t.id)).toEqual(['3', '4']);
+  });
+});
+
+describe('a conversation is never a Luna work folder', () => {
+  it('isConversation refuses a talk marked lunaFolder', () => {
+    expect(isConversation({ tool: 'talk', facts: { colleague: true, lunaFolder: true } as never })).toBe(false);
+    expect(isConversation(newConversation({ id: 'c', at: 1, name: 'n', folderId: 'p' }))).toBe(true);
+  });
+  it('isConversation refuses a talk marked lunaArtifact', () => {
+    expect(isConversation({ tool: 'talk', facts: { colleague: true, lunaArtifact: true } as never })).toBe(false);
   });
 });
 

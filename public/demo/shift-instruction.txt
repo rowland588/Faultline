@@ -1,0 +1,4 @@
+3.1 Shift handover
+1. Record the time and equipment ID for each unplanned stop in the shift log.
+2. Compare the shift log with the line counter and flag any missing entry.
+3. Read outstanding entries to the incoming shift lead and record their acknowledgement.

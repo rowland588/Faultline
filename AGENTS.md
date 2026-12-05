@@ -1,13 +1,19 @@
 # Working on Faultline — for any agent or person, whatever the tool
 
+The [current Luna vision](docs/DIRECTION.md) governs product decisions. For a demonstrable capability change, update the integrated room demo and exercise the example in the same release.
+
 This file is deliberately short. The rules are in **`CLAUDE.md`** (read it whole; it is not Claude-specific, it is the
 repo's law, in Rowland's words); the state is in **`docs/STATE.md`**; the product is in **`docs/DIRECTION.md`**.
 
-**Picking the work up from another agent (22 November 2026)?** Start with the **HANDOFF at the top of `docs/STATE.md`**: what is
-live and how it was proved (everything is released — nothing waits on a branch), how a release is made, the first jobs in
-order, how Luna is measured with the real model and what it costs, the build list from here, and what a new agent trips over.
-The current work is **Luna, the AI colleague, made an agent linked to the business's data** — `CLAUDE.md`'s first section,
-`docs/LUNA-AGENT.md` (the ladder and the build G1–G7) and `docs/LUNA-ANALYSIS.md` (any question of the data, slices A1–A9).
+**Picking the work up from another agent?** **Jarvis / Projects (30 Nov):** read **`docs/LUNA-JARVIS-HANDOFF.md`** first — Rowland authorised the full Jarvis build on 1 December. Luna is the product and Faultline is its integrated operational toolset. Read the current STATE entry for release status. Otherwise read the newest entries in `docs/STATE.md`. To establish what is live, compare the commit on `origin/main` with the `id` in [production version.json](https://faultline.opexelevate.co.uk/version.json). Check GitHub for open pull requests before starting new work.
+
+The 22 November handoff covers **Luna, the AI colleague linked to the business’s data** — see
+`docs/LUNA-PRODUCT.md` (24 November: she **acts**; the earlier workspace design; **Artifacts** the home of what she makes; feminine
+voice), `docs/LUNA-AGENT.md` (the ladder and the build G1–G7) and `docs/LUNA-ANALYSIS.md` (any question of the data, slices A1–A9).
+
+**25 November, Faultline projects.** The current work covers manual tools, the phases that own their saved runs, linked actions and the customer paper. A standalone tool stays independent. In a project, use the saved method, phase, line and run to place the result and return the user to their work. Read the latest entry in `docs/STATE.md` for the audited paths.
+
+**Grok provider and visual handover:** [Luna’s API contract, work library and commissioning checks](docs/LUNA-GROK-HANDOVER.md).
 
 ## The ten things people get wrong
 
@@ -23,7 +29,7 @@ The current work is **Luna, the AI colleague, made an agent linked to the busine
    build with its report, prove with an acceptance script, update the catalogue truthfully
    (`node scripts/catalogue.mjs summary --write`, `check`).
 5. **No AI in a figure; two modes over one app.** Every number on a screen or paper comes from a formula in `src/`. The AI
-   is Claude only, through the `assist` gateway. Since 8 November it may operate the app in **AI Mode** — only through
+   uses the `assist` gateway. Claude is the default. The Grok adapter must pass the funded commissioning checks before cutover. Since 8 November it may operate the app in **AI Mode** — only through
    the approved capabilities in `src/capabilities/`, as the signed-in person, every write confirmed, never deleting,
    never marking evidence verified — while **Manual Mode** stays complete without it (`docs/AI-MODE.md`).
 6. **Everything derives a cost** from the one cost model (`knowledge/MONEY.md`); a missing input is named, never

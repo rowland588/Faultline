@@ -2,9 +2,11 @@
  * the person, Not now is sent back as declined, a write the person may not make never becomes a card, the rounds stop
  * at six, the gateway off is said (src/colleague/colleagueAsk). */
 import { describe, expect, it } from 'vitest';
-import { CARRY_ON, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
+import { CARRY_ON, CLOSE_NOW, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carryOnNote, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
+import { readColleagueAsk } from '../../tools/colleague/colleagueAssist';
+import { JOB_CLOSE_WORDS, wordCount } from '../job';
 import { LOOK_AGAIN, lendsNothing } from '../figureCheck';
-import type { CapCall, CapResult } from '../../capabilities/types';
+import type { CapCall, ColleagueJob, CapResult } from '../../capabilities/types';
 
 const KINDS: Record<string, { kind: 'read' | 'write' | 'local'; title: string }> = {
   list_problems: { kind: 'read', title: 'Problems on the register' },
@@ -32,6 +34,52 @@ function rig(answers: GatewayAnswer[], o: { confirm?: boolean; allowed?: boolean
 const ask = { turns: [{ role: 'person' as const, text: 'What is open on Line 3?', at: 'now' }], focus: () => 'Current: Line 3', today: 'Sunday 8 November 2026' };
 
 describe('the client loop', () => {
+  it('can return to an earlier named machine after 620 turns without losing the latest clarification or photo', async () => {
+    const first = { role: 'person' as const, text: 'Monarch is the carton sealer.', at: 'first' };
+    const photo = { role: 'person' as const, text: 'Carton seam (photo P1)', photo: 'P1', at: 'photo' };
+    const history = Array.from({length: 620}, (_, i) => ({
+      role: i % 2 ? 'colleague' as const : 'person' as const, text: 'Shift handover logged.', at: String(i),
+    }));
+    const last = [
+      { role: 'colleague' as const, text: 'Which shift should we compare?', at: 'before' },
+      { role: 'person' as const, text: 'Nights. What did we call Monarch?', at: 'now' },
+    ];
+    const turns = [first, photo, ...history, ...last];
+    const r = rig([{ ok: true, reply: 'The carton sealer.' }]);
+    await colleagueLoop({ ...ask, turns, images: [{photo: 'P1', data: 'YQ=='}] }, r.deps);
+    const sent = r.bodies[0];
+    expect(readColleagueAsk(sent)).toMatchObject({ ok: true });
+    expect(sent.turns).toContainEqual(first);
+    expect(sent.turns).toContainEqual(photo);
+    expect(sent.turns.slice(-2)).toEqual(last);
+    expect(sent.turns.length).toBeLessThan(65);
+    expect(turns).toHaveLength(624);
+  });
+
+  it('refuses a model-proposed job update on a recall question and keeps an explicit follow-on request actionable', async () => {
+    const exercise = async (text: string) => {
+      const r = rig([{ok: true, reply: '', calls: [{id: 'j', name: 'job_step', input: {n: 2}}]}, {ok: true, reply: 'Exclude planned downtime.'}]);
+      r.deps.describe = () => ({kind: 'local', title: 'Update the plan'});
+      await colleagueLoop({...ask, turns: [{role: 'person', text, at: 'now'}]}, r.deps);
+      return r;
+    };
+    const recall = await exercise('What is Monarch, and which downtime did we agree to exclude?');
+    expect(recall.ran).toEqual([]);
+    expect(recall.steps[0].status).toBe('refused');
+    const followUp = await exercise('What did we agree about Monarch? Was it Line B?');
+    expect(followUp.ran).toEqual([]);
+    const meeting = await exercise('What did Priya say about starting the sealer?');
+    expect(meeting.ran).toEqual([]);
+    const confirm = await exercise('What did Priya say about starting the sealer? Was it Line B?');
+    expect(confirm.ran).toEqual([]);
+    const instruction = await exercise('What did Priya say about the sealer? Then mark step two done.');
+    expect(instruction.ran.map(r => r.call.name)).toEqual(['job_step']);
+    const compound = await exercise('What did we agree? I want you to mark step two done.');
+    expect(compound.ran.map(r => r.call.name)).toEqual(['job_step']);
+    const work = await exercise('What did we agree? Then mark step two done.');
+    expect(work.ran.map(r => r.call.name)).toEqual(['job_step']);
+  });
+
   it('runs a read at once and sends its result back with pending, then ends on a reply with no calls', async () => {
     const r = rig([
       { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }], assistant: { opaque: 1 } },
@@ -40,12 +88,65 @@ describe('the client loop', () => {
     const end = await colleagueLoop(ask, r.deps);
     /* every figure checked on the device (docs/LUNA-NEXT.md L1): 4 and 3 are small counts, not figures to check */
     expect(end).toMatchObject({ ok: true, reply: 'Four are open; 4 of them on Line 3.', suggestions: ['Which is oldest?'], unsure: [], checked: 0, rounds: 2 });
+    const r2 = rig([
+      { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }], assistant: { opaque: 1 } },
+      { ok: true, reply: 'Four are open; 4 of them on Line 3.', suggestions: [] },
+    ]);
+    const end2 = await colleagueLoop(ask, r2.deps);
+    expect(end2).toMatchObject({ ok: true, suggestions: expect.arrayContaining([expect.stringMatching(/worst|Who has/i)]) });
     expect(end).not.toHaveProperty('looked');
     expect(r.ran).toEqual([{ call: { id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }, confirmed: false }]);
     expect(r.bodies[0]).toMatchObject({ task: 'colleague', focus: 'Current: Line 3', today: 'Sunday 8 November 2026' });
     expect(r.bodies[0].pending).toBeUndefined();
     expect(r.bodies[1].pending).toEqual({ assistant: { opaque: 1 }, results: [{ id: 'c1', ok: true, says: 'list_problems ran', data: { n: 4 } }] });
     expect(r.steps.map(s => [s.title, s.status])).toEqual([['Problems on the register', 'done']]);
+  });
+
+  it('small talk does not wait on conversation focus — a work question still does', async () => {
+    let focused = 0;
+    const chat = rig([{ ok: true, reply: 'I am well — shall we look at the line?' }]);
+    await colleagueLoop({ turns: [{ role: 'person', text: 'How are you?', at: 'now' }], focus: () => { focused += 1; return 'SECRET customer figures'; }, today: 'Sunday' }, chat.deps);
+    expect(focused).toBe(0);
+    expect(chat.bodies[0].focus).toBe('');
+    expect(JSON.stringify(chat.bodies[0])).not.toContain('SECRET');
+    const work = rig([{ ok: true, reply: 'Two are open.' }]);
+    await colleagueLoop({ turns: [{ role: 'person', text: 'What is open on Line 3?', at: 'now' }], focus: () => { focused += 1; return 'Current: Line 3'; }, today: 'Sunday' }, work.deps);
+    expect(focused).toBeGreaterThan(0);
+    expect(work.bodies[0].focus).toBe('Current: Line 3');
+  });
+
+  it('guides grouped shares to the data query until the source has been queried', async () => {
+    const r = rig([{ ok: true, reply: '', calls: [{ id: 'q', name: 'query_data', input: {} }] }, { ok: true, reply: 'Here are the results.' }]);
+    r.deps.describe = () => ({ kind: 'read', title: 'Query source' });
+    await colleagueLoop({ ...ask, turns: [{ role: 'person', text: 'What proportion of units came from each supplier?', at: 'now' }], focus: () => 'Workbook: deliveries' }, r.deps);
+    expect(r.bodies[0].focus).toContain('derive the share');
+    expect(r.bodies[1].focus).toBe('Workbook: deliveries');
+  });
+
+  it('a pending work round reuses this answer’s first focus', async () => {
+    let focused = 0;
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }] },
+      { ok: true, reply: 'Two are open on Line 3.' },
+    ]);
+    await colleagueLoop({ ...ask, focus: () => { focused += 1; return `look ${focused}`; } }, r.deps);
+    expect(focused).toBe(1);
+    expect(r.bodies.map(b => b.focus)).toEqual(['look 1', 'look 1']);
+  });
+
+  it('keeps exact completed work visible when the gateway allowance ends before Luna can answer', async () => {
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }] },
+      { ok: false, off: true, why: 'Today’s AI allowance is spent.' },
+    ]);
+    const end = await colleagueLoop(ask, r.deps);
+    expect(end.ok).toBe(true);
+    if (end.ok) {
+      expect(end.reply).toContain('Faultline completed these steps:');
+      expect(end.reply).toContain('list_problems ran');
+      expect(end.reply).toContain('Today’s AI allowance is spent.');
+      expect(end.suggestions).toEqual([]);
+    }
   });
 
   it('an earlier answer’s working reaches the figure check through `earlier` — never through the turn’s own text (21 November)', async () => {
@@ -72,7 +173,7 @@ describe('the client loop', () => {
     expect(r.ran[0].confirmed).toBe(false);
   });
 
-  it('with a job open, two writes in two rounds share one card and one confirm', async () => {
+  it('with a job open, each round gets its own completed write receipt and an approved job asks only once', async () => {
     const job = { goal: 'Fix the line', startedAt: 1, steps: [{ what: 'Act', status: 'doing' as const }] };
     const KIND3 = { ...KINDS, fill_draft: { kind: 'write' as const, title: 'Fill the draft' } };
     const r = rig([
@@ -81,16 +182,18 @@ describe('the client loop', () => {
       { ok: true, reply: 'Done.' },
     ], { confirm: true });
     r.deps.describe = n => KIND3[n as keyof typeof KIND3];
-    r.deps.prepare = async call => ({ ok: true, title: 'Fill the draft', preview: `Preview ${call.id}`, input: call.input as Record<string, unknown> });
     let approved = false;
-    r.deps.jobInHand = async () => job;
+    r.deps.prepare = async call => ({ ok: true, title: 'Fill the draft', preview: `Preview ${call.id}`, input: call.input as Record<string, unknown>, authorised: approved });
+    r.deps.jobInHand = async () => ({ ...job, writesApproved: approved });
     r.deps.approveJobWrites = async () => { approved = true; };
     const end = await colleagueLoop(ask, r.deps);
     expect(r.asked()).toBe(1);
     expect(approved).toBe(true);
     expect(r.ran).toHaveLength(2);
     expect(r.steps.filter(s => s.status === 'waiting')).toHaveLength(1);
-    expect(r.steps[0].batch?.callIds).toEqual(['w1', 'w2']);
+    expect(r.steps[0].batch?.callIds).toEqual(['w1']);
+    expect(r.bodies[1].pending?.results).toMatchObject([{ id: 'w1', ok: true }]);
+    expect(r.bodies[2].pending?.results).toMatchObject([{ id: 'w2', ok: true }]);
     expect(end).toMatchObject({ ok: true });
   });
 
@@ -116,6 +219,25 @@ describe('the client loop', () => {
     expect(r.steps.filter(s => s.status === 'waiting')).toHaveLength(1);
     expect(r.steps[0].batch?.callIds).toEqual(['w1', 'w2']);
     expect(end).toMatchObject({ ok: true });
+  });
+
+  it('gives the model the declined write before its next decision and reports the decline on an empty close', async () => {
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'w', name: 'fill_draft', input: {} }] },
+      { ok: true, reply: '' },
+    ], { confirm: false });
+    r.deps.describe = () => ({ kind: 'write', title: 'Fill the draft' });
+    r.deps.jobInHand = async () => ({ goal: 'Prepare a draft', startedAt: 1, steps: [{ what: 'Write', status: 'doing' }] });
+    r.deps.prepare = async () => ({ ok: true, title: 'Fill the draft', preview: 'Update draft', input: {} });
+    const end = await colleagueLoop(ask, r.deps);
+    expect(r.bodies[1].pending?.results).toMatchObject([{ id: 'w', ok: false, declined: true }]);
+    expect(r.ran).toHaveLength(0);
+    expect(end).toMatchObject({ ok: true, reply: expect.stringContaining('Declined') });
+  });
+
+  it('reports a missing answer honestly when nothing ran', async () => {
+    const r = rig([{ ok: true, reply: '' }]);
+    expect(await colleagueLoop(ask, r.deps)).toMatchObject({ ok: false, why: expect.stringContaining('No steps ran') });
   });
 
   it('a write waits for the person, runs only once confirmed', async () => {
@@ -157,6 +279,20 @@ describe('the client loop', () => {
      "carry on"; when a go got something done it now starts another itself, handing on what the go said and what its steps found. */
   const calling = (i: number, reply = ''): GatewayAnswer => ({ ok: true, reply, calls: [{ id: `c${i}`, name: 'list_problems', input: { n: i } }], assistant: { round: i } });
 
+  it('a finished job closing answer is capped at 160 words for the job exam', async () => {
+    const ended: ColleagueJob = { goal: 'Report', startedAt: 1, endedAt: 2, steps: [{ what: 'Build', status: 'done', note: 'R1' }] };
+    const pad = 'Another sentence naming the report and what was found. '.repeat(20);
+    const long = `October against plan — the report is made. Line 3 carried most of the gap. ${pad}`;
+    expect(wordCount(long)).toBeGreaterThan(JOB_CLOSE_WORDS);
+    const r = rig([{ ok: true, reply: long }]);
+    r.deps.jobInHand = async () => ended;
+    const end = await colleagueLoop(ask, r.deps);
+    expect(end).toMatchObject({ ok: true });
+    expect(end.ok && wordCount(end.reply)).toBeLessThanOrEqual(JOB_CLOSE_WORDS);
+    expect(end.ok && end.reply).toMatch(/^October against plan/);
+    expect(end.ok && end.reply).toMatch(/[.!?]$/);
+  });
+
   it('a go that runs out with work done is carried on by the app: its words and steps handed on, no carry asked of the person', async () => {
     /* six rounds asking for steps, then two more, then the answer */
     const r = rig([calling(1, 'Reading the workbook.'), calling(2), calling(3), calling(4), calling(5), calling(6, 'Now the report.'), calling(7), calling(8), { ok: true, reply: 'Done — the report is “October against plan”.', model: 'm' }]);
@@ -171,10 +307,14 @@ describe('the client loop', () => {
     expect(r.bodies[6].pending).toBeUndefined();
     expect(r.bodies[6].turns).toHaveLength(3);
     expect(r.bodies[6].turns[1]).toMatchObject({ role: 'colleague', text: `Reading the workbook.\n\nNow the report.\n${Array.from({ length: 6 }, () => '[Problems on the register: list_problems ran]').join(' ')}` });
-    expect(r.bodies[6].turns[2]).toMatchObject({ role: 'person', text: CARRY_ON });
+    expect(r.bodies[6].turns[2].role).toBe('person');
+    expect(r.bodies[6].turns[2].text).toContain(CARRY_ON.slice(0, 50));
+    expect(r.bodies[6].turns[2].text).toMatch(/already ran/);
+    expect(r.bodies[6].turns[2].text).not.toMatch(/did not run/);
+    expect(r.bodies[6].turns[2].text).toMatch(/minutes left/);
     expect(r.bodies[7].pending).toEqual({ assistant: { round: 7 }, results: [{ id: 'c7', ok: true, says: 'list_problems ran', data: { n: 4 } }] });
-    /* the app's line is never the person's words: a figure in it lends nothing, and none is in it */
-    expect(CARRY_ON).not.toMatch(/\d/);
+    /* the budget line names minutes and gos, not data figures from the factory */
+    expect(r.bodies[6].turns[2].text).not.toMatch(/Line 3|ppm|£/);
   });
 
   it('a go that got nothing done stops at six and says so — as it always did', async () => {
@@ -191,11 +331,26 @@ describe('the client loop', () => {
   it('a job that never ends is stopped after its goes — and says how far it got', async () => {
     const r = rig(Array.from({ length: 40 }, (_, i) => calling(i)));
     const end = await colleagueLoop(ask, r.deps);
-    expect(r.bodies).toHaveLength(MAX_LEGS * MAX_ROUNDS);
-    /* only the very last round's steps are left unrun: no go follows it, so nothing is done that she would never be told of */
-    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS - 1);
-    expect(end).toMatchObject({ ok: true, capped: true, rounds: MAX_LEGS * MAX_ROUNDS, legs: MAX_LEGS });
+    /* the last go's last steps run, then one close ask; that ask still only requested steps, so they are not run */
+    expect(r.bodies).toHaveLength(MAX_LEGS * MAX_ROUNDS + 1);
+    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(end).toMatchObject({ ok: true, capped: true, rounds: MAX_LEGS * MAX_ROUNDS + 1, legs: MAX_LEGS });
     expect(end.ok && end.reply).toContain(tooMany(MAX_LEGS * MAX_ROUNDS));
+  });
+
+  it('the last go closes from the steps it just ran', async () => {
+    const answers: GatewayAnswer[] = [
+      ...Array.from({ length: MAX_LEGS * MAX_ROUNDS }, (_, i) => calling(i, i === 0 ? 'Reading the workbook.' : '')),
+      { ok: true, reply: 'Done — the report is “October against plan”.', model: 'm' },
+    ];
+    const r = rig(answers);
+    const end = await colleagueLoop(ask, r.deps);
+    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
+    expect(end.ok && end.capped).toBeUndefined();
+    expect(end.ok && end.reply).toContain('October against plan');
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(r.bodies[r.bodies.length - 1]?.pending?.results.length).toBe(1);
   });
 
   it('…and never longer than its time: a go that ends after it is not carried on', async () => {
@@ -259,7 +414,7 @@ describe('the client loop', () => {
     expect(end).toMatchObject({ ok: false, off: true, why: 'AI Mode is off for this account.', reply: 'Looking…' });
   });
 
-  it('reads the focus afresh each round', async () => {
+  it('reads the focus afresh after the subject moves', async () => {
     let n = 0;
     const r = rig([{ ok: true, reply: '', calls: [{ id: 'f', name: 'set_focus', input: {} }] }, { ok: true, reply: 'ok' }]);
     await colleagueLoop({ ...ask, focus: () => `round ${++n}` }, r.deps);
@@ -477,6 +632,15 @@ describe('…and her first answer is never lost to a look that did not come back
     const end = await colleagueLoop(ask, r.deps);
     expect(end).toMatchObject({ ok: true, reply: 'How long is not recorded.', unsure: [], looked: true });
     expect(r.steps.filter(x => x.call.name === LOOK_AGAIN).map(x => x.status)).toEqual(['done']);
+  });
+});
+
+describe('carryOnNote', () => {
+  it('names time and legs left without replacing CARRY_ON', () => {
+    const note = carryOnNote({ leg: 1, legsMax: MAX_LEGS, elapsedMs: 2 * 60_000, jobStand: '2 of 4 done' });
+    expect(note).toContain(CARRY_ON.slice(0, 40));
+    expect(note).toMatch(/minute/);
+    expect(note).toMatch(/2 of 4 done/);
   });
 });
 

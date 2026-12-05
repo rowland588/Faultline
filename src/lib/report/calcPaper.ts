@@ -3,7 +3,7 @@
  * Built from the SAME result the screen draws (tools/calc/calc, the definition's compute), never a second reading of it: the
  * band with the verdict, the tiles with what moved since the saved before, the sentence (lib/studiesPdf prints it under "What
  * it says"), then here — what else it says and the checks, the picture where the definition has one, the figures put in with
- * their units and where each came from (typed, the line's, or Faultline's own starting point), how it was worked out, the money
+ * their units and where each came from (typed, the line's, or Luna's own starting point), how it was worked out, the money
  * or the sentence saying what to add, the saved before and what changed, and what it does not say. Laid out by the report engine
  * (docs/REPORTS.md): every block measures itself with the real font. */
 import type { LeanTile, LeanTone } from '../lean';

@@ -10,16 +10,28 @@ import { WEEKDAYS } from './week';
 import { DeriveError, deriveInto, orderable, planDerive, type Derive, type Derived, type DerivePlan } from './derive';
 import { PARTS_MAX, PARTS_HOW, PART_KINDS, PART_SAID, bucket, cmpGroupKeys, hasTime, partType, partValue, type Part } from './parts';
 import { GroupsError, LIMIT_MAX, TOP_HOW, TOP_MAX, keepHaving, planHaving, rankPositions, topWithin, wholeBlocks, type Having, type HavingPlan, type Top } from './groups';
+import { lookupMapOf, lookupSideKey } from '../data/lookup';
+import { isSpreadOp, mergeSpread, pushSpread, spreadMeasureName, spreadOf, SPREAD_CAP, SPREAD_HOW, type SpreadOp } from './spread';
 
 export { bucket };
 
+/** Datasets for cross-source lookups (A4) — keyed by lookupSideKey; resolved in capabilities, not in the worker. */
+export type LookupSides = Map<string, import('../data/table').Dataset>;
+
 export type Op = 'eq' | 'ne' | 'in' | 'gt' | 'gte' | 'lt' | 'lte' | 'between' | 'contains' | 'blank' | 'notblank';
 export interface Filter { column: string; op: Op; value?: string | number; values?: (string | number)[]; from?: string | number; to?: string | number }
-export type Measure = { op: 'sum' | 'avg' | 'min' | 'max' | 'distinct'; column: string } | { op: 'count'; column?: string };
+export type Measure =
+  | { op: 'sum' | 'avg' | 'min' | 'max' | 'distinct'; column: string }
+  | { op: SpreadOp; column: string }
+  | { op: 'count'; column?: string };
 /** A value looked up on another sheet by what this row holds — "the product's £ per pack from PRODUCT MASTER": this sheet's `match`
  *  column found in that sheet's `on` column, its `take` column brought back as a column of this question, named `as`. */
 export interface Lookup {
-  as: string; sheet: string;
+  as: string;
+  /** Another sheet of this workbook (query_workbook; or the same workbook through query_data). */
+  sheet?: string;
+  /** Another source by its id — register file, `stops:<line>`, `production:all`, etc. (query_data, 22 November A4). */
+  source?: string;
   /** This sheet's column(s) holding the key — and that sheet's column(s) it is found in, one for one. SEVERAL KEYS TOGETHER
    *  (22 November, docs/LUNA-ANALYSIS.md A1): a stop is tied to what was running only by its date, shift and line together. */
   match: string | string[]; on: string | string[];
@@ -175,8 +187,15 @@ async function chunkCols(store: WorkbookStore, sheet: number, need: number[], ch
   return cols;
 }
 
-interface Acc { key: string[]; rows: number; refs: (number | string)[]; sum: number[]; n: number[]; min: number[]; max: number[]; set: (Set<string> | null)[] }
+interface Acc { key: string[]; rows: number; refs: (number | string)[]; sum: number[]; n: number[]; min: number[]; max: number[]; set: (Set<string> | null)[]; spread: (number[] | null)[]; once?: Map<number, Set<string>> }
 const DISTINCT_CAP = 100_000, GROUP_CAP = 50_000;
+
+const mkAcc = (key: string[], measures: Measure[]): Acc => ({
+  key, rows: 0, refs: [],
+  sum: measures.map(() => 0), n: measures.map(() => 0), min: measures.map(() => Infinity), max: measures.map(() => -Infinity),
+  set: measures.map(m => (m.op === 'distinct' ? new Set() : null)),
+  spread: measures.map(m => (isSpreadOp(m.op) ? [] : null)),
+});
 
 /** A value as the text a key is matched by — a product written "SKU 1024 ", 1024 or "sku 1024" on two sheets is matched by its words. */
 const keyText = (k: number, v: number, str: string[]): string => (k === Kind.Str || k === Kind.Err ? norm(str[v] ?? '') : k === Kind.Num ? String(v) : k === Kind.Date ? iso(v) : k === Kind.Bool ? (v ? 'yes' : 'no') : '');
@@ -191,6 +210,7 @@ interface OnKey { name: string; slot: number; text: (kind: number, val: number) 
  *  were); a `take` with an `op` BRINGS THE KEY'S ROWS TOGETHER FIRST, so however many rows of that sheet share a key, a row of the
  *  sheet being asked is matched to exactly one value. */
 async function lookupTable(store: WorkbookStore, p: WorkbookProfile, l: Lookup, str: string[]): Promise<{ map: Map<string, [number, number]>; conflicts: number; many: number; sheet: SheetProfile; take: ColumnProfile; ons: OnKey[]; op?: TakeOp }> {
+  if (!l.sheet) throw new QueryError(`“${l.as}”: say which sheet holds the other side.`);
   const ls = sheetOf(p, l.sheet);
   /* a key of that sheet is one of its columns — or a part of one of its dates, named in the lookup's own `parts` */
   if ((l.parts?.length ?? 0) > PARTS_MAX) throw new QueryError(`“${l.as}”: at most ${PARTS_MAX} parts. ${PARTS_HOW}`);
@@ -262,8 +282,8 @@ async function lookupTable(store: WorkbookStore, p: WorkbookProfile, l: Lookup, 
   return { map, conflicts, many, sheet: ls, take, ons, ...(op ? { op } : {}) };
 }
 
-/** Run a question over every row of a sheet. */
-export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Query): Promise<QueryResult> {
+/** Run a question over every row of a sheet. `sides` holds datasets named in a lookup’s `source` (docs/LUNA-ANALYSIS.md A4). */
+export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Query, sides?: LookupSides): Promise<QueryResult> {
   const s = sheetOf(p, q.sheet);
   const shared = await stringsOf(store, p);
   /* the words this question makes itself (a month, a weekday) go on the end of a COPY of the workbook's strings — made once, before
@@ -323,8 +343,42 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
     if (virtual.some(v => norm(v.col.name) === norm(l.as)) || s.columns.some(c => norm(c.name) === norm(l.as))) throw new QueryError(`“${l.as}” is already a column — give the looked-up value another name.`);
     const matchNames = listOf(l.match), onNames = listOf(l.on);
     if (!matchNames.length || matchNames.length > LOOKUP_KEYS || matchNames.length !== onNames.length) throw new QueryError(`“${l.as}”: match and on name the same columns one for one — one to ${LOOKUP_KEYS} of them (this sheet’s, then that sheet’s).`);
+    if (!l.sheet && !l.source) throw new QueryError(`“${l.as}”: a lookup needs sheet or source.`);
     const matches = matchNames.map(n => own(n));
-    const t = await lookupTable(store, p, l, str);
+    if (l.source) {
+      if (!sides) throw new QueryError(`“${l.as}”: a lookup by source runs on the app’s own thread, not in the workbook worker — ask from Luna or the data tools.`);
+      const side = sides.get(lookupSideKey(l)) ?? sides.get(l.source);
+      if (!side) throw new QueryError(`“${l.as}”: there is no “${l.source}” to look up — list_sources names it.`);
+      const ext = lookupMapOf(side, l);
+      const col = pseudo(l.as, typeof [...ext.map.values()][0] === 'number' || ext.op ? 'number' : 'text', matches[0].letter, -1 - virtual.length);
+      let missed = 0; const missing = new Set<string>();
+      virtual.push({ col, fill: (at, n, rows) => {
+        const srcs = matches.map(m => at(m.slot)); const kinds = new Int8Array(n), vals = new Float64Array(n);
+        for (let i = 0; i < n; i += 1) {
+          if (!isData(rows, i)) continue;
+          const parts = srcs.map(src => keyText(src.kinds[i], src.vals[i], str));
+          if (parts.some(x => !x)) continue;
+          const lk = parts.join(KEY_SEP);
+          const hit = ext.map.get(lk);
+          if (hit === undefined) { missed += 1; if (missing.size < 5) missing.add(parts.map((_, j) => String(cellValue(srcs[j].kinds[i], srcs[j].vals[i], str))).join(' · ')); continue; }
+          if (hit === null || hit === '') continue;
+          if (typeof hit === 'number') { kinds[i] = Kind.Num; vals[i] = hit; }
+          else if (typeof hit === 'boolean') { kinds[i] = Kind.Bool; vals[i] = hit ? 1 : 0; }
+          else { kinds[i] = Kind.Str; vals[i] = intern(String(hit)); }
+        }
+        return { kinds, vals };
+      }, after: () => (missed ? [`${missed.toLocaleString('en-GB')} rows had a value not found for “${col.name}” (e.g. ${[...missing].map(x => `“${x}”`).join(', ')}) — left blank, never guessed.`] : []) });
+      const by = (cs: string[]) => cs.map(c => `“${c}”`).join(' + ');
+      const HOW: Record<TakeOp, string> = { sum: 'the sum of', avg: 'the average of', min: 'the lowest', max: 'the highest', count: 'how many rows fill', only: 'the one value of' };
+      vnotes.push(ext.op
+        ? `“${l.as}” is ${HOW[ext.op]} “${ext.takeName}” on “${ext.sideName}” for each ${by(ext.onNames)} (${ext.map.size.toLocaleString('en-GB')} there), brought onto each row by its ${by(matchNames)} — that source is brought together by its key first, so no row here is counted twice.`
+        : `“${l.as}” is “${ext.takeName}” from “${ext.sideName}”, found by ${by(matchNames)} in its ${by(ext.onNames)} (${ext.map.size.toLocaleString('en-GB')} there).`);
+      if (ext.conflicts) vnotes.push(`“${ext.sideName}” lists ${ext.conflicts.toLocaleString('en-GB')} keys more than once with a different “${ext.takeName}” — the first is used.`);
+      if (ext.many) vnotes.push(`${ext.many.toLocaleString('en-GB')} keys on “${ext.sideName}” hold more than one “${ext.takeName}” — left blank.`);
+      vnotes.push(`@after:${virtual.length - 1}`);
+      continue;
+    }
+    const t = await lookupTable(store, p, { ...l, sheet: l.sheet as string }, str);
     const brought = !!t.op && t.op !== 'only';
     const col = pseudo(l.as, brought ? (t.take.type === 'date' ? 'date' : 'number') : t.take.type, matches[0].letter, -1 - virtual.length);
     let missed = 0; const missing = new Set<string>();
@@ -373,12 +427,29 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
   const groups = (q.groupBy ?? []).map(g => col(g));
   const time = q.time ? { c: col(q.time.column), by: q.time.by } : null;
   const mcols = measures.map(m => (m.column ? col(m.column) : null));
+  const broughtForMeasure = measures.map((_m, j) => {
+    const mc = mcols[j];
+    if (!mc) return null;
+    const lu = q.lookups?.find(l => norm(l.as) === norm(mc.name));
+    if (!lu) return null;
+    const op = typeof lu.take === 'string' ? undefined : lu.take.op;
+    if (!op || op === 'only') return null;
+    return listOf(lu.match).map(n => own(n));
+  });
+  const lookupOnce = (a: Acc, j: number, mk: string): boolean => {
+    if (!a.once) a.once = new Map();
+    let st = a.once.get(j);
+    if (!st) { st = new Set(); a.once.set(j, st); }
+    if (st.has(mk)) return true;
+    st.add(mk);
+    return false;
+  };
   for (const [i, m] of measures.entries()) {
     const mc = mcols[i];
-    if ((m.op === 'sum' || m.op === 'avg') && mc && mc.type !== 'number' && mc.type !== 'mixed') throw new QueryError(`“${mc.name}” holds ${mc.type === 'empty' ? 'nothing' : mc.type}, not numbers — it cannot be ${m.op === 'sum' ? 'added up' : 'averaged'}.`);
+    if ((m.op === 'sum' || m.op === 'avg' || isSpreadOp(m.op)) && mc && mc.type !== 'number' && mc.type !== 'mixed') throw new QueryError(`“${mc.name}” holds ${mc.type === 'empty' ? 'nothing' : mc.type}, not numbers — it cannot be ${isSpreadOp(m.op) ? `a ${m.op}` : m.op === 'sum' ? 'added up' : 'averaged'}.`);
   }
   /* the figures to work from the measures, checked before a row is read — a question that cannot be worked is refused at once */
-  const mName = (m: Measure, j: number): string => { const mc = mcols[j]; return mc ? `${m.op} of ${mc.name}` : 'rows'; };
+  const mName = (m: Measure, j: number): string => { const mc = mcols[j]; if (isSpreadOp(m.op)) return spreadMeasureName(m.op, mc?.name ?? ''); return mc ? `${m.op} of ${mc.name}` : 'rows'; };
   let plan: DerivePlan;
   try { plan = planDerive(q.derive, measures.map(mName)); } catch (e) { if (e instanceof DeriveError) throw new QueryError(e.message); throw e; }
   if (typeof q.order?.by === 'number') { const no = orderable(plan, q.order.by); if (no) throw new QueryError(no); }
@@ -407,8 +478,9 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
   const need = [...realNeed, ...(origin ? [ORIGIN_SLOT, ORIGIN_COL_SLOT] : [])];
   const refCol = mcols.find((c): c is ColumnProfile => !!c && c.slot >= 0) ?? mcols.find((c): c is ColumnProfile => !!c) ?? groups[0] ?? time?.c ?? s.columns[0];
   const acc = new Map<string, Acc>();
-  const total: Acc = { key: [], rows: 0, refs: [], sum: measures.map(() => 0), n: measures.map(() => 0), min: measures.map(() => Infinity), max: measures.map(() => -Infinity), set: measures.map(m => (m.op === 'distinct' ? new Set() : null)) };
-  const skipped = measures.map(() => ({ count: 0, refs: [] as (number | string)[] }));
+  const total: Acc = mkAcc([], measures);
+  let spreadRefused = false;
+  const skipped = measures.map(() => ({ count: 0, blank: 0, whitespace: 0, refs: [] as (number | string)[] }));
   let timeSkipped = 0, scanned = 0, matched = 0, capped = false;
   const ref = (row: number | string, c: ColumnProfile): string => (typeof row === 'string' ? row : `${sheetSaid}!${c.letter}${row}`);
   const label = (k: number, v: number): string => (k === Kind.Blank ? '(blank)' : String(cellValue(k, v, str)));
@@ -433,7 +505,7 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
       let a = acc.get(k);
       if (!a) {
         if (acc.size >= GROUP_CAP) { capped = true; continue; }
-        a = { key, rows: 0, refs: [], sum: measures.map(() => 0), n: measures.map(() => 0), min: measures.map(() => Infinity), max: measures.map(() => -Infinity), set: measures.map(m => (m.op === 'distinct' ? new Set() : null)) };
+        a = mkAcc(key, measures);
         acc.set(k, a);
       }
       const ga: Acc = a;
@@ -444,19 +516,49 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
         const col = at(c.slot); const kd = col.kinds[i], v = col.vals[i];
         if (m.op === 'count') { if (kd !== Kind.Blank) { ga.n[j] += 1; total.n[j] += 1; } return; }
         if (m.op === 'distinct') { if (kd === Kind.Blank) return; const lv = label(kd, v); for (const t of [ga, total]) { const st = t.set[j]; if (st && st.size < DISTINCT_CAP) st.add(lv); } return; }
-        if (kd === Kind.Blank) return;
-        const usable = m.op === 'min' || m.op === 'max' ? kd === Kind.Num || kd === Kind.Date : kd === Kind.Num;
-        if (!usable) { skipped[j].count += 1; if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]); return; }
-        for (const t of [ga, total]) { t.sum[j] += v; t.n[j] += 1; if (v < t.min[j]) t.min[j] = v; if (v > t.max[j]) t.max[j] = v; }
+        const usable = kd === Kind.Num || ((m.op === 'min' || m.op === 'max') && kd === Kind.Date);
+        if (!usable) {
+          skipped[j].count += 1;
+          if (kd === Kind.Blank) skipped[j].blank += 1;
+          if (kd === Kind.Str && !(str[v] ?? '').trim()) skipped[j].whitespace += 1;
+          if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]);
+          return;
+        }
+        if (isSpreadOp(m.op)) {
+          for (const t of [ga, total]) {
+            const bag = t.spread[j];
+            if (!bag) continue;
+            const next = pushSpread(bag, v);
+            if (next === 'over') { spreadRefused = true; break; }
+          }
+          return;
+        }
+        const matchCols = broughtForMeasure[j];
+        const markDup = (acc: Acc) => {
+          if (!matchCols || !(m.op === 'sum' || m.op === 'avg' || m.op === 'min' || m.op === 'max')) return false;
+          const parts = matchCols.map(mc => keyText(at(mc.slot).kinds[i], at(mc.slot).vals[i], str));
+          if (parts.some(x => !x)) return true;
+          return lookupOnce(acc, j, parts.join(KEY_SEP));
+        };
+        if (markDup(ga)) return;
+        ga.sum[j] += v; ga.n[j] += 1; if (v < ga.min[j]) ga.min[j] = v; if (v > ga.max[j]) ga.max[j] = v;
+        if (!markDup(total)) { total.sum[j] += v; total.n[j] += 1; if (v < total.min[j]) total.min[j] = v; if (v > total.max[j]) total.max[j] = v; }
       });
     }
   }
   for (const check of mustHold) check();
+  if (spreadRefused) throw new QueryError(`More than ${SPREAD_CAP.toLocaleString('en-GB')} values in a group for a ${measures.find(m => isSpreadOp(m.op))?.op ?? 'median'} — it cannot be said exactly. ${SPREAD_HOW}`);
   const round = (x: number): number => Math.round(x * 1e6) / 1e6;
   const valuesOf = (a: Acc): (number | string | null)[] => measures.map((m, j) => {
     const c = mcols[j];
     if (m.op === 'count') return c ? a.n[j] : a.rows;
     if (m.op === 'distinct') return a.set[j]?.size ?? 0;
+    if (isSpreadOp(m.op)) {
+      const bag = a.spread[j];
+      if (!bag?.length) return null;
+      const x = spreadOf(m.op, bag);
+      return x === null ? null : round(x);
+    }
     if (!a.n[j]) return null;
     if (m.op === 'sum') return round(a.sum[j]);
     if (m.op === 'avg') return round(a.sum[j] / a.n[j]);
@@ -466,16 +568,20 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
   const toGroup = (a: Acc, key: string[] = a.key): Group => ({ key, values: valuesOf(a), rows: a.rows, refs: a.refs.map(r => (typeof r === 'string' ? r : `${sheetSaid}!${refCol?.letter ?? 'A'}${r}`)) });
   /* several groups' running sums brought together exactly — for the “(others)” of a block, and a block's own whole (A6) */
   const mergeAcc = (as: Acc[]): Acc => {
-    const m: Acc = { key: [], rows: 0, refs: [], sum: measures.map(() => 0), n: measures.map(() => 0), min: measures.map(() => Infinity), max: measures.map(() => -Infinity), set: measures.map(x => (x.op === 'distinct' ? new Set<string>() : null)) };
+    const m = mkAcc([], measures);
     for (const a of as) {
       m.rows += a.rows;
       for (const r of a.refs) if (m.refs.length < 3) m.refs.push(r);
-      measures.forEach((_x, j) => {
+      measures.forEach((meas, j) => {
         m.sum[j] += a.sum[j]; m.n[j] += a.n[j];
         if (a.min[j] < m.min[j]) m.min[j] = a.min[j];
         if (a.max[j] > m.max[j]) m.max[j] = a.max[j];
         const to = m.set[j], from = a.set[j];
         if (to && from) for (const v of from) { if (to.size >= DISTINCT_CAP) break; to.add(v); }
+        const tb = m.spread[j], fb = a.spread[j];
+        if (tb && fb?.length) {
+          if (mergeSpread(tb, fb) === 'over') throw new QueryError(`More than ${SPREAD_CAP.toLocaleString('en-GB')} values in a group for a ${meas.op} — it cannot be said exactly. ${SPREAD_HOW}`);
+        }
       });
     }
     return m;
@@ -525,13 +631,26 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
     const m = /^@after:(\d+)$/.exec(t);
     return m ? virtual[Number(m[1])].after?.() ?? [] : [t];
   });
+  for (const [j, excluded] of skipped.entries()) {
+    if (!excluded.count) continue;
+    const other = excluded.count - excluded.blank - excluded.whitespace;
+    const reasons = [
+      excluded.blank && `${excluded.blank.toLocaleString('en-GB')} blank`,
+      excluded.whitespace && `${excluded.whitespace.toLocaleString('en-GB')} whitespace-only`,
+      other && `${other.toLocaleString('en-GB')} other unusable`,
+    ].filter(Boolean).join(', ');
+    notes.push(`${mName(measures[j], j)}: ${(total.rows - excluded.count).toLocaleString('en-GB')} of ${total.rows.toLocaleString('en-GB')} rows considered had a usable value. Excluded ${excluded.count.toLocaleString('en-GB')} (${reasons}).`);
+  }
+  if (s.filter?.hiddenRows && !filters.some(f => f.c.name === 'Shown by the filter')) {
+    notes.push('Rows hidden by the Excel filter are included wherever they match the query.');
+  }
   if (timeSkipped && time) notes.push(`${timeSkipped.toLocaleString('en-GB')} matching rows have no date in “${time.c.name}” and are left out of the ${time.by}s.`);
   if (time?.by === 'week' && p.week) notes.push(`Weeks are the workbook’s own — each ends on a ${WEEKDAYS[p.week.ends]} (read from ${p.week.from.slice(0, 2).map(f => `“${f.column}” on “${f.sheet}”`).join(' and ')})${p.week.names ? ', named as the workbook names them' : ''}.`);
   if (capped) notes.push(`More than ${GROUP_CAP.toLocaleString('en-GB')} groups — the rest were not counted; group by fewer columns.`);
   for (const [j, m] of measures.entries()) if (m.op === 'distinct' && (total.set[j]?.size ?? 0) >= DISTINCT_CAP) notes.push(`The distinct count of “${mcols[j]?.name ?? ''}” stops at ${DISTINCT_CAP.toLocaleString('en-GB')}.`);
   for (const sp of spelled) for (const ids of sp.ids) if (ids.size > 1) notes.push(`The filter on “${sp.column}” matched ${ids.size} spellings, taken together: ${[...ids].map(id => `“${str[id]}”`).join(', ')} — say if they are not the same thing.`);
   const fm = mcols.filter((c): c is ColumnProfile => !!c && c.slot >= 0 && c.formulas > 0);
-  for (const c of fm) notes.push(`“${c.name}” is worked out by formulas in the workbook (${c.formulas.toLocaleString('en-GB')}) — the values used are the ones Excel saved${c.formulasNoValue ? `; ${c.formulasNoValue.toLocaleString('en-GB')} have no saved value and count as blank` : ''}.`);
+  for (const c of fm) notes.push(`“${c.name}” is worked out by formulas in the workbook (${c.formulas.toLocaleString('en-GB')}) — the values used are the ones Excel saved${c.formulasNoValue ? `; ${c.formulasNoValue.toLocaleString('en-GB')} were read as blank` : ''}.`);
   return {
     sheet: s.name, rowsScanned: scanned, rowsMatched: matched, groups: list, groupsTotal, totals,
     measures: [...measures.map(mName), ...plan.names], groupBy: [...groups.map(g => g.name), ...(time ? [`${time.c.name} by ${time.by}`] : [])],

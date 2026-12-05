@@ -20,6 +20,8 @@ import type { Workspace } from '../types';
 import type { Snag } from '../snag/types';
 import { briefing, lastSeen, lineState, type BriefItem } from '../lib/today';
 import type { ClientScope } from '../lib/activeClient';
+import { customerKey } from '../lib/customers';
+import type { ToolStudy } from '../lib/study';
 
 export const PICTURE = { /** How many lines are said by name. */ lines: 8, /** How long it may be. */ chars: 1100 } as const;
 export const STANDS_NOW = 'What stands now';
@@ -77,12 +79,34 @@ export function pictureOf(cs: Pick<ClientScope, 'client' | 'line'>, lines: reado
 const kept = new Map<'now', { key: string; version: number; fp: string; at: number; text: string | undefined }>();
 export const PICTURE_STALE_MS = 60_000;
 
-/** What stands now for the customer in hand — as the Today page would say it this moment. */
-export async function pictureNow(now: number = Date.now()): Promise<string | undefined> {
+const STUDY_WORD: Record<string, string> = {
+  capability: 'capability study', chart: 'control chart', analysis: 'analysis', sampling: 'work sampling',
+  reliability: 'reliability study', map: 'value stream', balance: 'line balance', changeover: 'changeover',
+  losses: 'losses', calc: 'calculation', doc: 'document', scored: 'scored study', board: 'board', log: 'check log',
+};
+
+/** The newest tool study on each line, named. No figure. A talk, a folder, and a conversation are not a study. */
+export function latestStudySaid(lines: readonly { id: string; name: string }[], studies: readonly Pick<ToolStudy, 'name' | 'tool' | 'workspaceId' | 'updatedAt' | 'deletedAt' | 'facts'>[]): string | undefined {
+  const rows = lines.flatMap(line => {
+    const latest = studies.filter(s => s.workspaceId === line.id && !s.deletedAt && s.tool !== 'talk').sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
+    return latest ? [{ line, latest }] : [];
+  }).sort((a, b) => (b.latest.updatedAt ?? 0) - (a.latest.updatedAt ?? 0));
+  const shown = rows.slice(0, 4);
+  if (!shown.length) return undefined;
+  const rest = rows.length - shown.length;
+  const day = (at?: number) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const one = (row: typeof shown[number]) => `${row.line.name} — “${row.latest.name}” (${STUDY_WORD[row.latest.tool] ?? row.latest.tool}${day(row.latest.updatedAt) ? `, ${day(row.latest.updatedAt)}` : ''})`;
+  return `Latest study: ${shown.map(one).join(' · ')}.${rest > 0 ? ` And ${rest} more lines not listed.` : ''} A question this answers needs no tool call.`;
+}
+
+/** What stands now for the customer in hand — as the Today page would say it this moment.
+ *  `onlyClient` keeps a Luna project’s chat on that customer when no customer is selected in the bar. */
+export async function pictureNow(now: number = Date.now(), onlyClient?: string): Promise<string | undefined> {
   const [db, { handScope }, { liveProductionLines }, { loadClientEveryAction }, { chosenClient }] = await Promise.all([import('../db'), import('../capabilities/hand'), import('../lib/lines'), import('../lib/useProjectActions'), import('../lib/activeClient')]);
   /* the database's own count of its changes — moved the moment a write lands (db/core dataVersion), never a tick later */
   const asked = db.dataVersion();
-  const key = `${chosenClient()}|${new Date(now).toISOString().slice(0, 10)}`;
+  const only = onlyClient?.trim() ?? '';
+  const key = `${only}|${chosenClient()}|${new Date(now).toISOString().slice(0, 10)}`;
   const memo = kept.get('now');
   if (memo?.key === key && memo.version === asked) return memo.text;
   /* WHOSE is read afresh every time anything has changed: a customer archived this moment is out of the picture this moment */
@@ -91,11 +115,15 @@ export async function pictureNow(now: number = Date.now()): Promise<string | und
   const newest = (xs: readonly { updatedAt?: number; deletedAt?: number; archivedAt?: number }[]) => xs.reduce((m, x) => Math.max(m, x.updatedAt ?? 0, x.deletedAt ?? 0, x.archivedAt ?? 0), 0);
   const fp = [cs.client, cs.clients.join('|'), cs.archived.map(c => c.name).join('|'), ws.length, newest(ws), ws.map(w => `${w.id}:${w.clientName ?? ''}:${w.name}`).join(','), snags.length, newest(snags), projects.length, newest(projects as { updatedAt?: number }[]), todos.length, newest(todos as { updatedAt?: number }[])].join('~');
   if (memo?.key === key && memo.fp === fp && Date.now() - memo.at < PICTURE_STALE_MS) { kept.set('now', { ...memo, version: asked }); return memo.text; }
-  const lines = await liveProductionLines(ws);
+  const lines = (await liveProductionLines(ws)).filter(l => !only || customerKey(l.clientName ?? '') === customerKey(only));
+  const ids = new Set(lines.map(l => l.id));
   const live = projects.filter(p => !p.archivedAt && !(p as { deletedAt?: number }).deletedAt);
   const read = await loadClientEveryAction(cs, live);
-  const open = snags.filter(s => !s.deletedAt && !s.archivedAt && s.status !== 'closed');
-  const text = pictureOf(cs, lines, open, briefing(read.rows, read.register, lastSeen(now)), now);
+  const rows = only ? read.rows.filter(a => (a.workspaceId && ids.has(a.workspaceId)) || (!a.workspaceId && !!a.clientName && customerKey(a.clientName) === customerKey(only))) : read.rows;
+  const register = only ? read.register.filter(p => !!p.workspaceId && ids.has(p.workspaceId)) : read.register;
+  const open = snags.filter(s => !s.deletedAt && !s.archivedAt && s.status !== 'closed' && (!only || ids.has(s.workspaceId)));
+  const studies = await db.listAllStudies();
+  const text = [pictureOf({ client: only || cs.client, line: cs.line }, lines, open, briefing(rows, register, lastSeen(now)), now), latestStudySaid(lines, studies)].filter(Boolean).join('\n') || undefined;
   kept.set('now', { key, version: asked, fp, at: Date.now(), text });
   return text;
 }

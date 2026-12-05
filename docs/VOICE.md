@@ -1,5 +1,12 @@
 # Voice — dictation and the two-way voice conversation (9 November)
 
+**2 December — Luna’s own voice.** When `XAI_API_KEY` is set, replies are spoken with the library voice `luna` (`/api/luna-speak`, signed-in only). The key is not in the browser. Speed still follows the existing delivery. Pitch stays with the phone’s voice. If the server has no key, the person has picked a phone voice, or a sentence fails, she uses `speechSynthesis` as before.
+
+**25 November — interrupting Luna.** Conversation listens during playback on speakers and headsets by default. Say “Luna, stop” to silence her and leave the microphone ready, or speak a new question to take the floor. A recognised command stays out of the chat. The first distinct words on speakers interrupt playback. On a recognised headset speech onset can silence it sooner. Voice settings also offer headset-only or tap-to-interrupt. The browser and device still supply speech recognition.
+
+
+**25 November — spoken navigation.** “Luna, open Projects, go to [project name], open it” searches the projects in the current customer scope and opens one match. “Open Projects” then “Go to [name], open it” works as a follow-up. Factory, Lines, Projects, Tools, Actions and Problems can be opened by name. Luna says what she opened; ambiguous or missing projects lead to Projects with a clear reply. The voice bar stays available over the destination on desktop and phone. These short routes are handled by the app from its own records, with no AI request or change to a record.
+
 Rowland, 9 November: *"We are evolving one assistant … Functionality A — microphone input within the existing chat …
 Functionality B — full two-way voice conversation … It must not create a new conversation engine … The user primarily accesses
 Faultline on a Samsung Android phone."*
@@ -68,14 +75,14 @@ a refusal, a busy microphone or no signal are each said in words with the keyboa
 - **Said sentence by sentence** (`nextChunks`, the voice's queue): each round's finished sentences are said while the colleague is
   still working; `forSpeech` takes out markdown, ids, links, JSON, the *Suggestions* line and step names.
 - **Interruption**: the orb or **Interrupt** stops the voice at once and every piece waiting with it (one `stopSpeaking`), then
-  listens; with a headset (or *Always*) the microphone stays open while Faultline speaks, so the person can just talk over it —
+  listens; by default the microphone stays open while Faultline speaks, so the person can just talk over it —
   words that are Faultline's own voice coming back (`isEcho`) are ignored. "Stop" said alone clears; "end the conversation" ends.
 - **The screen**: an orb in the middle whose movement is the state — breathing while listening, a turning arc while thinking,
   pulsing with each word said (the voice's boundary events) — the state in words under it, a waveform from the same events, the
   words heard or being said, a note when something changes (a headset gone, the microphone refused, out of sight), and four presses:
   Mute · Talk / Interrupt · Chat · End. Light, as every Faultline screen.
 - **Settings** (on this device only, `faultline.voice`): the phone's own voices (each saying if it needs signal), speed, how long
-  a pause is waited, talk over (with a headset · always · never), writing words down on the phone itself where Chrome offers it
+  a pause is waited, talk over (hands-free · headset only · tap to interrupt), writing words down on the phone itself where Chrome offers it
   (with *Fetch the phone's model* when it can be downloaded), and where the sound goes — said, not picked.
 - **On the floor**: the screen kept on and the headset's button taken while the voice screen is open (as Conversation does); a
   headset paired or dropped said; out of sight — paused and said, carried on with a tap.
@@ -83,6 +90,16 @@ a refusal, a busy microphone or no signal are each said in words with the keyboa
   first sentence is spoken while Claude is still writing the rest — `nextChunks` hands each finished sentence to the queue as the
   words grow, and the rest once the answer is complete, nothing twice. `voice.mjs` B5b proves the first sentence said before the
   final event goes.
+- **Hello in the app (26 November):** a spoken or typed hello is answered in the app (`colleague/hello`) so the first words start
+  without a gateway wait; `warmVoice` still wakes the synth on Luna’s page. Remaining small talk still streams from Haiku.
+- **Faster first words, phone PWA (24 November):** the first spoken phrase is not joined to the next (`delivery` `phrases`), so
+  the engine starts at once — except a one-word stub (“Yes.”), which still joins the next sentence so it is not said alone, and
+  never cut at e.g. or 2.5; `warmVoice` lists voices and `resume()`s Chrome’s paused synth when Luna’s page loads and before each
+  utterance; on-device voices (`localService`) and Samsung / high-quality names rank above a network voice. No external TTS.
+  **Natural feminine Luna** (`docs/LUNA-PRODUCT.md` §4): prefer the device’s own female British voice; she talks as a colleague,
+  not a report. Do not add a character or an external TTS to “sound more female”.
+  **MediaSession is still fully cleared on leave** (`floor` `clearMediaSession`) — metadata, handlers and the silent loop — so
+  Android’s notification drops. Do not regress that path.
 
 ### Luna does not hear herself (10 November)
 
@@ -108,17 +125,27 @@ Proved by `src/colleague/__tests__/echo.test.ts` and `scripts/acceptance/voice.m
 and after she stops send nothing and do not cut her off; *"the wrapper"* said just after is sent alone). Not measurable here: a
 real phone's speaker in a real room — Rowland's Samsung is the test.
 
-## 4. Privacy — where speech goes
+## 4. Conversation mode — Luna Hall (23 November, C1)
+
+**Built:** `colleague/ConversationMode`, `#/ai/conversation` — full viewport, minimal chrome, the same voice turn-taking and cards as
+Functionality B (`docs/LUNA-ROOM.md` §5). The chat thread is hidden; **Chat** reveals it. Proof: `scripts/acceptance/luna-conversation-mode.mjs`.
+
+## 5. Privacy — where speech goes
 
 - **The sound of the voice** goes only to the browser's speech service: in Chrome on Android, Google's (usually over the network);
   on the phone itself when on-device recognition is offered and chosen. **Faultline never receives, records or keeps audio**; no
   microphone stream is opened by Faultline itself.
 - **The words** (the transcript) go to Faultline's `assist` gateway as the conversation's turns, as typed words do, and are kept in
-  the conversation (the person's own records, under RLS).
+  the conversation (the person's own records, under RLS). A note keeps those words in the chat and does not send them on until
+  the person addresses Luna. The note desk has Record the room, Take a photo, a line to write, and Done for now.
+  Saying “record the room” presses that same control. Stop recording stops it. Done for now leaves the note in Notes.
+  Opening it again continues the same note. While the room is on, the screen says *Recording the room*.
+  A line that is only a place asks once, on the screen, whether to keep it as where the person is. Yes sets the place. Not now leaves the words. The sentence alone does not.
+  Faultline still does not receive, record, or keep the audio.
 - **Faultline's voice** is the phone's own text-to-speech; the reply's words are not sent anywhere to be spoken.
 - The Claude key stays server-side in the gateway; nothing of this changes the security model.
 
-## 5. How it is proved
+## 6. How it is proved
 
 - `src/colleague/__tests__/speech.test.ts` — `forSpeech`, `speechChunks`, `nextChunks`, `turnEnd` (thinking pauses, short answers,
   a phone that never finalises), `voiceCommand`, `isEcho`, `voiceStep` (a whole turn, interrupted, muted, recovered, an error, late

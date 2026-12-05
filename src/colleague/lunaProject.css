@@ -1,0 +1,19 @@
+.luna-project-chat-content { display: contents; }
+.luna-project-chat-hidden { display: none; }
+.luna-project-home { min-width: 0; overflow: auto; padding: clamp(1rem, 4vw, 3rem); flex: 1; }
+.luna-project-home header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.luna-project-home .ai-drawer-sec { max-width: 65rem; margin-inline: auto; }
+.luna-project-home details, .luna-project-home label { display: block; margin-block: 1rem; }
+.luna-project-tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+.luna-tool-card { min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .6rem 1rem; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.luna-tool-card:hover, .luna-tool-card:focus-visible { border-color: currentColor; }
+.luna-project-tools label { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; margin: 0; padding-inline: .65rem; border: 1px solid var(--line); border-radius: .65rem; cursor: pointer; }
+.luna-project-tools label:has(:checked) { border-color: currentColor; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .luna-project-home, .luna-tool-card { animation: luna-project-arrive 220ms ease-out both; }
+  @keyframes luna-project-arrive { from { opacity: 0; transform: translateY(.4rem); } }
+}
+
+.luna-project-tools .luna-tool-phases { margin: 0; }
+.luna-tool-phases summary { align-content: center; box-sizing: border-box; }
+.luna-tool-phases > div { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .4rem; }

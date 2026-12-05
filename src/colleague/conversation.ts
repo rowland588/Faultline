@@ -17,7 +17,9 @@ import { draftSaid } from '../capabilities/drafts';
 import type { TalkTurn } from '../tools/talk/talk';
 import type { StudyFacts, ToolStudy } from '../lib/study';
 import { lendsNothing, type FigureSource } from './figureCheck';
+import { speakerRequest } from './meetingMemory';
 import { jobSaid } from './job';
+import { domainFocusHint } from '../tools/colleague/colleagueDomain';
 
 /* the thread, its notes and its place are the capabilities' own shapes (src/capabilities/types) — one shape, read and
    written the same by set_focus, park_focus, record_observation and this screen */
@@ -53,10 +55,15 @@ export interface Used {
 export type DoneAction = ColleagueAction;
 
 /** A turn of the conversation: Line Talk's own, and on the colleague's what it used and offered. */
-export type ColleagueTurn = TalkTurn & { actionScope?: ThreadScope; used?: Used[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
+export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: import('./documentGrounding').SourceBrief; artifactId?: string; trackingOffer?: boolean; trackLink?: string; workbookReceipt?: boolean; /** A PDF or Word file's first look, worked in code (colleague/attachDocument). */ documentLook?: boolean; actionScope?: ThreadScope; used?: Used[]; presentationResultIds?: string[]; lossChoices?: {label: string; prompt: string; resultId?: string}[]; suggestions?: string[]; /** The job as it stood when this answer ended — kept when the turn planned or moved it (21 November, docs/LUNA-AGENT.md). */ job?: ColleagueJob; /** Answered by the app's own code, no AI asked (colleague/fastPath). */ byCode?: boolean; /** How many figures in the answer were looked for in the app's working (docs/LUNA-NEXT.md L1); `unsure` the ones found nowhere. */ checked?: number; /** How long the answer took (colleagueAsk Timing): ms to the first words, ms to the complete answer, the rounds — kept, never shown. */ timing?: { firstTextMs?: number; completeMs: number; rounds: number } };
 
 /** A conversation's facts — the study's, with what AI Mode keeps on them. */
-export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
+/** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
+export type SessionFocus = { reportId: string; version: number };
+/** The section a present correction is re-asking. Cleared when that re-ask finishes. */
+export type SectionUpdating = { reportId: string; sectionId: string };
+
+export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; previousMeetingRoom?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; /** A Luna work folder this chat is in (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */ folderId?: string; projectId?: string; /** The customer this chat or folder is for — the customer in hand when it was started. */ client?: string; /** A Luna work folder (not a conversation). */ lunaFolder?: boolean; /** An independent Artifacts record (not a conversation) — chat is only the birthplace. */ lunaArtifact?: boolean; /** Report on screen in Present mode (M1). */ sessionFocus?: SessionFocus; /** Section marked Updating while patch_report re-asks (M5). */ sectionUpdating?: SectionUpdating; /** A note: writing, pictures, and speech stay until the person addresses Luna. */ note?: boolean; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
 
 import { placeSaid, type WalkStop } from '../lib/walk';
 
@@ -65,8 +72,9 @@ export const WHO = 'The app';
 /** The facts of a study, read as a conversation's. */
 export const factsOfConversation = (s: Pick<ToolStudy, 'facts'>): ColleagueFacts => s.facts as ColleagueFacts;
 
-/** Whether a study is an AI Mode conversation (and not a Line Talk). */
-export const isConversation = (s: Pick<ToolStudy, 'tool' | 'facts'>): boolean => s.tool === 'talk' && factsOfConversation(s).colleague === true;
+/** Whether a study is an AI Mode conversation (and not a Line Talk, and not a Luna work folder). */
+export const isConversation = (s: Pick<ToolStudy, 'tool' | 'facts'>): boolean =>
+  s.tool === 'talk' && factsOfConversation(s).colleague === true && factsOfConversation(s).lunaFolder !== true && factsOfConversation(s).lunaArtifact !== true;
 
 /** Its turns, in the order they happened. */
 export const turnsOfConversation = (f: ColleagueFacts): ColleagueTurn[] =>
@@ -158,12 +166,16 @@ export function scopeSaid(scope: ThreadScope, names: (kind: 'line' | 'project' |
 export const IT_SAYS = 'It says';
 /** …and the words that lead what CHANGED in it since the reading before (G2b). */
 export const CHANGED = 'Changed since it was read before';
+/** What a note tells the model: tidy wording, and add nothing that was not already written. */
+export const NOTE_FOCUS = 'This is a note. The words and pictures already in it are what was taken down. The phone kept the words, not the sound. Tidy wording when asked for a document. Do not add a figure, a time, or a name that is not already written here.';
+
 /** THE FOCUS AS THE GATEWAY READS IT — the current thread with its place and notes, then the parked ones by title, then
  *  the photos the person can have attached by key. */
-export function focusText(threads: readonly Thread[], opts: { names?: Parameters<typeof scopeSaid>[1];placeKind?:Parameters<typeof scopeSaid>[2]; photos?: { label: string; key: string; said?: string }[]; /** What stands now for the customer in hand (colleague/picture). */ picture?: string; outputs?: string; files?: readonly string[]; position?: WalkStop; trail?: readonly WalkStop[]; drafts?: readonly ColleagueDraft[]; imports?: readonly { id: string; name: string; rows: readonly unknown[] }[]; workbooks?: readonly { id: string; name: string; status: string; sheets?: readonly { name: string; rows: number }[] }[]; /** What the client's words mean (colleague/notebook notebookText). */ notebook?: string; /** Beside a page: what is on the screen beside the conversation (W2). */ screen?: string; /** The client the person is in, chosen in the top bar when the lines name more than one ('' = all clients) — lib/activeClient, C1. */ client?: string; /** The visit in hand (lib/visits, C6) — null when none. */ visit?: { client: string; site?: string; day: string; since: string; brief?: string } | null; /** Who she is talking to and in what capacity — colleague/person personSaid (docs/ARCHITECTURE.md §9). Never a permission. */ person?: string; /** Who is with the person — a meeting room, a walk — as the colleague kept it (PEOPLE IN THE ROOM). */ room?: readonly string[] } = {}): string {
+export function focusText(threads: readonly Thread[], opts: { names?: Parameters<typeof scopeSaid>[1];placeKind?:Parameters<typeof scopeSaid>[2]; photos?: { label: string; key: string; said?: string }[]; /** What stands now for the customer in hand (colleague/picture). */ picture?: string; outputs?: string; files?: readonly string[]; position?: WalkStop; trail?: readonly WalkStop[]; drafts?: readonly ColleagueDraft[]; imports?: readonly { id: string; name: string; rows: readonly unknown[] }[]; workbooks?: readonly { id: string; name: string; status: string; sheets?: readonly { name: string; rows: number }[] }[]; /** What the client's words mean (colleague/notebook notebookText). */ notebook?: string; /** What is confirmed of the customer in hand (lib/businessKnowledge). */ works?: string; /** Beside a page: what is on the screen beside the conversation (W2). */ screen?: string; /** Present mode: the conversational report on screen (M1, docs/LUNA-ROOM.md). */ present?: { reportId: string; version: number; title: string; form: 'report' | 'presentation'; sections?: string }; /** The client the person is in, chosen in the top bar when the lines name more than one ('' = all clients) — lib/activeClient, C1. */ client?: string; /** The visit in hand (lib/visits, C6) — null when none. */ visit?: { client: string; site?: string; day: string; since: string; brief?: string } | null; /** Who she is talking to and in what capacity — colleague/person personSaid (docs/ARCHITECTURE.md §9). Never a permission. */ person?: string; /** Who is with the person — a meeting room, a walk — as the colleague kept it (PEOPLE IN THE ROOM). */ room?: readonly string[]; /** Unfinished document drafts on this project, from another conversation (capabilities/drafts carriedDraftLines). */ carriedDrafts?: readonly string[]; /** This conversation is a note. */ note?: boolean } = {}): string {
   const cur = currentThread(threads);
   const parked = parkedThreads(threads);
   const lines: string[] = [];
+  if (opts.note) lines.push(NOTE_FOCUS);
   if (cur) {
     const where = scopeSaid(cur.scope, opts.names,opts.placeKind);
     lines.push(`Current: ${cur.title}${where ? ` (${where})` : ''} [thread ${cur.id}]`);
@@ -176,17 +188,25 @@ export function focusText(threads: readonly Thread[], opts: { names?: Parameters
     if (cur.task) lines.push(`  Task: ${cur.task.goal} — steps ${cur.task.steps.join(' → ')} (task_state reads where it stands)`);
     /* the job she has taken (21 November, docs/LUNA-AGENT.md): its goal, every step with where it stands, and the step in hand */
     if (cur.job) lines.push(...jobSaid(cur.job));
+    const domainHint = domainFocusHint(cur);
+    if (domainHint) lines.push(domainHint);
     if (cur.awaiting) lines.push(`  Handed over to the person: ${cur.awaiting.does} (${cur.awaiting.tool}) — “${cur.awaiting.handover}” (handover_state reads whether it is done)`);
     const touched = cur.refs.filter(r => r.kind !== 'page').slice(-8);
     if (touched.length) lines.push(`  Records touched: ${touched.map(r => `${r.kind} ${r.label} [${r.id}]`).join('; ')}`);
   } else lines.push('Current: nothing yet — the person has not said what this is about.');
+  for (const line of opts.carriedDrafts ?? []) lines.push(line);
   /* WHAT IS ON THE SCREEN BESIDE HER (docs/LUNA-WORKSPACE.md W2): "this page", "here" and "this" can mean it */
   if (opts.screen) lines.push(`On the screen beside the conversation: ${opts.screen} — "this page", "here" and "this" can mean it; what the person is looking at, not necessarily what the conversation is about.`);
+  /* PRESENT MODE (M1, docs/LUNA-ROOM.md): the conversational report fullscreen — "the chart", section headings and "on screen" mean it */
+  if (opts.present) {
+    const sect = opts.present.sections?.trim();
+    lines.push(`On screen (Present mode): ${opts.present.form === 'presentation' ? 'Presentation' : 'Report'} ${opts.present.reportId} v${opts.present.version} — “${opts.present.title}”. The room is looking at this report; “this report”, “the chart”, section headings and “on screen” mean it unless the person names another.${sect ? ` Sections in order: ${sect}.` : ''} In the room, resolve_report_section then patch_report to change one section — re-ask the data in code; read_workbook_as stays on a card when how a file is read changes.`);
+  }
   /* THE CLIENT THE PERSON IS IN (11 November, docs/CONSULTANT-WORKSPACE.md C1): with no line in hand, the work is that client's */
   if (opts.person) lines.push(opts.person);
   if (opts.room?.length) lines.push(`In the room with them now: ${opts.room.join(' | ')} — greet and address them by name; a guest's question is answered to them, at the depth of their role; nothing of another business is said.`);
   if (opts.client !== undefined) lines.push(opts.client
-    ? `The client the person is working in: ${opts.client} (chosen in the app's top bar) — with no line in hand the work is ${opts.client}'s; never bring in another client's lines, problems or records.`
+    ? `The client the person is working in: ${opts.client} (chosen in the app's top bar) — use ${opts.client} for routine work. For an expressly named file or business, use the lookup and respect the account access it returns.`
     : 'The client the person is working in: all clients (chosen in the app\'s top bar) — say whose business a record is when it matters, and never mix two clients in one answer without saying so.');
   /* THE VISIT IN HAND (11 November, docs/CONSULTANT-WORKSPACE.md C6): the customer, its site, the day and what was asked at the door */
   if (opts.visit !== undefined) lines.push(opts.visit
@@ -197,6 +217,7 @@ export function focusText(threads: readonly Thread[], opts: { names?: Parameters
   if (opts.picture) lines.push(opts.picture);
   /* WHAT THEIR WORDS MEAN (docs/LUNA-NEXT.md L3): the client's notebook and the person's own, confirmed by them */
   if (opts.notebook) lines.push(opts.notebook);
+  if (opts.works) lines.push(opts.works);
   if (parked.length) lines.push(`Parked: ${parked.map(t => `${t.title}${scopeSaid(t.scope, opts.names,opts.placeKind) ? ` (${scopeSaid(t.scope, opts.names,opts.placeKind)})` : ''}${t.mode ? ` — ${MODE_SAID[t.mode]}` : ''} [thread ${t.id}]`).join('; ')}`);
   if (opts.workbooks?.length) lines.push(`Workbooks attached (read on the device, the file kept for the person's other devices up to 50 MB; asked with workbook_profile, query_workbook and workbook_rows): ${opts.workbooks.map(w => `“${w.name}” [${w.id}] ${w.status}${w.sheets?.length ? ` — ${w.sheets.map(x => `${x.name} ${x.rows} rows`).join(', ')}` : ''}`).join('; ')}`);
   if (opts.imports?.length) lines.push(`Files read in code (imported evidence): ${opts.imports.map(i => `“${i.name}” [${i.id}], ${i.rows.length} rows`).join('; ')} — pareto with importId`);
@@ -263,7 +284,14 @@ export function gatewayTurns(turns: readonly ColleagueTurn[], labels: ReadonlyMa
     const at = new Date(t.at).toISOString();
     if (t.kind === 'reply') {
       const did = (t.used ?? []).map(u => `[${u.title}: ${u.status === 'done' ? u.says : `${u.status} — ${u.says}`}]`).join(' ');
-      const text = [t.text ?? '', did].filter(Boolean).join('\n');
+      // The user may speak an offered loss instead of pressing its button. Carry the same result
+      // reference into their follow-up, keeping on-screen order distinct from the words Luna spoke.
+      const choices = t.lossChoices?.map(({label, resultId, prompt}) => {
+        const id = resultId ?? /using saved result ([\w-]+)\.$/.exec(prompt)?.[1];
+        return id ? JSON.stringify({label, resultId: id}) : JSON.stringify({label});
+      });
+      const options = choices?.length ? 'Measured choices shown on screen: ' + choices.join(', ') : '';
+      const text = [t.text ?? '', did, options].filter(Boolean).join('\n');
       return text ? [{ role: 'colleague', text, at }] : [];
     }
     if (t.kind === 'photo') {
@@ -271,7 +299,8 @@ export function gatewayTurns(turns: readonly ColleagueTurn[], labels: ReadonlyMa
       return [{ role: 'person', text: `${t.text?.trim() ? `${t.text.trim()} ` : ''}(photo ${label}, photoKey ${t.media?.blobKey ?? 'not on this device'})`, at, photo: label }];
     }
     const w = (t.text ?? t.heard ?? '').trim();
-    return w ? [{ role: 'person', text: w, at }] : [];
+    const resultContext = t.presentationResultIds?.length ? '\n[Selected from the earlier answer: saved results ' + t.presentationResultIds.join(', ') + ']' : '';
+    return w ? [{ role: 'person', text: (t.meetingSpeaker ? '[' + t.meetingSpeaker + ', explicitly identified] ' + w : w) + resultContext, at }] : [];
   });
 }
 
@@ -308,10 +337,10 @@ export function conversationTitle(f: ColleagueFacts, fallback: string): string {
 }
 
 /** A new conversation's record — a study of tool `talk`, marked as the colleague's, with a thread already current when
- *  it was opened from a line or a project. */
-export function newConversation(o: { id: string; at: number; name: string; ownerId?: string; thread?: { id: string; title: string; scope: ThreadScope } }): ToolStudy {
+ *  it was opened from a line or a project. `folderId` puts it in a Luna work folder (colleague/lunaFolder). */
+export function newConversation(o: { id: string; at: number; name: string; ownerId?: string; thread?: { id: string; title: string; scope: ThreadScope }; folderId?: string; client?: string; note?: boolean }): ToolStudy {
   const threads: Thread[] = o.thread ? [{ id: o.thread.id, title: o.thread.title, status: 'current', scope: o.thread.scope, notes: [], refs: [], at: o.at }] : [];
-  const facts: ColleagueFacts = { colleague: true, turns: [], threads, actions: [] };
+  const facts: ColleagueFacts = { colleague: true, ...(o.note ? { note: true } : {}), turns: [], threads, actions: [], ...(o.folderId ? { folderId: o.folderId, projectId: o.folderId } : {}), ...(o.client?.trim() ? { client: o.client.trim() } : {}) };
   return { id: o.id, tool: 'talk', name: o.name, ...(o.ownerId ? { ownerId: o.ownerId } : {}), facts, uses: [], startedAt: o.at, createdAt: o.at, updatedAt: o.at } as ToolStudy;
 }
 
@@ -335,6 +364,26 @@ export const changeThreads = (patch: Patch, id: string, change: (ts: Thread[]) =
 export const appendAction = (patch: Patch, id: string, a: DoneAction) =>
   patch(id, cur => withFacts(cur, f => ({ actions: [...(f.actions ?? []).filter(x => x.callId !== a.callId), a] })));
 
+/** Set what the room is looking at (Present opens; M1). */
+export const setSessionFocus = (patch: Patch, id: string, focus: SessionFocus) =>
+  patch(id, cur => withFacts(cur, () => ({ sessionFocus: focus })));
+
+/** Clear present focus when the person leaves Present. */
+export const clearSessionFocus = (patch: Patch, id: string) =>
+  patch(id, cur => withFacts(cur, () => ({ sessionFocus: undefined })));
+
+/** Show or clear Updating on the section a present correction is re-asking (M5). */
+export const setSectionUpdating = (patch: Patch, id: string, mark?: SectionUpdating) =>
+  patch(id, cur => withFacts(cur, () => ({ sectionUpdating: mark })));
+
 /** A turn's used capability changed in place (a write card answered). */
 export const changeUsed = (patch: Patch, id: string, turnId: string, callId: string, change: Partial<Used>) =>
   changeTurn(patch, id, turnId, t => ({ ...t, used: (t.used ?? []).map(u => (u.callId === callId ? { ...u, ...change } : u)) }));
+
+
+/** The gateway receives attribution and evidence references. Local command decisions use the operator's words. */
+export function conversationInput(history: readonly ColleagueTurn[], labels: ReadonlyMap<string, string>) {
+  const last = [...history].reverse().find(t => !t.struck && (t.kind === 'said' || t.kind === 'typed' || t.kind === 'photo'));
+  const words = last?.kind === 'photo' ? undefined : last?.text ?? last?.heard;
+  return {turns: gatewayTurns(history, labels), personText: words ? speakerRequest(words, last?.meetingSpeaker) : undefined};
+}

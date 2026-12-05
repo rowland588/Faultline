@@ -16,27 +16,35 @@ import { ORG_ROLES, roleName } from '../org/organisation';
 import { greetName } from '../lib/greetName';
 import { readBrand } from '../lib/brand';
 import { personSaid } from './person';
-import { getStudy, listAllStudies, patchStudy } from '../db';
+import { getProject, getStudy, listAllStudies, patchStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
 import { capabilityByName, runCall } from '../capabilities/registry';
 import { inAgreedScope } from '../capabilities/scope';
 import type { CapCall, CapCtx, CapResult } from '../capabilities/types';
 import type { Prepared, Step } from './colleagueAsk';
 import type { FigureSource } from './figureCheck';
-import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, turnsOfConversation, type Thread, type Used } from './conversation';
-import { outputsOfConversation, outputsText, sourcesInHand } from '../capabilities/data';
+import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, isConversation, turnsOfConversation, type Thread, type Used } from './conversation';
+import { carriedDraftLines } from '../capabilities/drafts';
+import { projectDocumentDrafts } from '../capabilities/draftStore';
+import { projectMethodLabel } from '../lib/planModel';
+import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
+import { customerOfFolder, folderTitle, isLunaFolder, type LunaFolderFacts } from './lunaFolder';
+import { customerKey } from '../lib/customers';
 import { filesKnown } from './knows';
 import { jobOpen } from './job';
 import { jobWriteMayAuto } from './jobWrites';
 import { readTold } from './keepUp';
 import { pictureNow } from './picture';
+import { connectionHealthNow } from './connectionHealth';
 import { notebookText, readNotebooks } from './notebook';
+import { businessFocus } from '../capabilities/businessKnowledge';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow } from '../lib/activeClient';
 import type { ColleagueWorkbook } from '../capabilities/types';
 import type { WalkFacts } from '../lib/walk';
-import { chartWorth, offerWorth } from './autoChart';
+import { chartViews, chartWorth, graphsRequested, offerWorth } from './autoChart';
+import { presentForm, presentOffer, presentWorth } from './presentAsk';
 import { uid } from '../lib/ids';
 
 type Lists = { authorised?: string[]; agreed?: string[] };
@@ -48,7 +56,7 @@ export async function prepareCall(ctx: CapCtx, cid: string, call: CapCall): Prom
   if (!v.ok) return { ok: false, title: c.title, why: v.why };
   const a = await c.allowed(ctx, v.input);
   if (!a.ok) return { ok: false, title: c.title, why: a.why };
-  const preview = c.preview ? await c.preview(ctx, v.input) : c.title;
+  const preview = c.preview ? await c.preview({ ...ctx, callId: call.id }, v.input) : c.title;
   const target = c.target?.(v.input);
   const facts = factsOfConversation((await getStudy(cid)) as ToolStudy);
   const cf = facts as Lists;
@@ -89,29 +97,81 @@ export async function notebookFor(threads: readonly Thread[]): Promise<string> {
 /** What Luna is told of the conversation each round — its threads, notebook, outputs, files, where the person is, drafts, imports and
  *  workbooks; AI Mode adds what is on the screen beside her and the photos' labels. */
 type FocusOpts = NonNullable<Parameters<typeof focusText>[1]>;
-export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> = {}): Promise<string> {
-  const f = factsOfConversation((await getStudy(cid)) as ToolStudy);
+export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> & { preferredName?: string } = {}, ctx?: CapCtx): Promise<string> {
+  const study = (await getStudy(cid)) as ToolStudy;
+  const f = factsOfConversation(study);
   const wf = f as WalkFacts;
-  /* the files of the customer in hand only — never an archived customer's (capabilities/data sourcesInHand) — each with what it SAYS,
-     the headline its first look left (colleague/knows, 21 November): a question it answers needs no file attached and no step */
+  const projectId = f.projectId ?? f.folderId;
+  /* THIS CHAT'S FILES (24 November): attached here, and when the chat is in a Luna work folder, that folder's library —
+     never another chat's, never another project's, never an archived customer's (capabilities/data sourcesForChat).
+     Each with what it SAYS, the headline its first look left (colleague/knows): a question it answers needs no file attached. */
   /* twelve FILES, never twelve readings: a linked file that changes daily is one file, said with the one reading before it (22 Nov) */
   /* what changed in a file is told as news for a few days, and marked while her note of it is still up on this device (keepUp readTold) */
-  const files = filesKnown(newestFiles(await sourcesInHand()), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
-  const nb = await notebookFor(f.threads ?? []);
+  /* independent reads together so the first work round does not wait on files then notebook then Today in a line */
+  const picked = (f as { ownerSource?: { id: string; userId: string } }).ownerSource;
+  const [visible, nb, ac, studies, connectionHealth] = await Promise.all([
+    sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }),
+    projectId ? undefined : notebookFor(f.threads ?? []),
+    activeClientNow(),
+    listAllStudies(),
+    projectId ? undefined : connectionHealthNow().catch(() => undefined),
+  ]);
+  const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
+  const knownFiles = filesKnown(newestFiles(visible), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
+  const files = selected ? [`Selected file: ${sourceSaid(selected)}. Use this source for follow-up questions.`, ...knownFiles] : knownFiles;
   /* THE CLIENT THE PERSON IS IN (C1) — said when the lines name more than one, so a talk at a business's page is that business's */
-  const ac = await activeClientNow();
   /* THE VISIT IN HAND (C6, lib/visits) — the customer and the visit always said, so a new business with no line is still in hand */
   const vv = await import('../lib/visits');
-  const v = vv.visitInHand(vv.visitsOf(await listAllStudies()), vv.storedVisit());
-  const visit = v ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
+  const v = vv.visitInHand(vv.visitsOf(studies), vv.storedVisit());
+  const visit = v && !projectId ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
   /* WHO SHE IS TALKING TO (colleague/person): the person and their practice (Your brand), their capacity — independent, or a member
      of one business in the role its administrator gave — and the business in hand. For depth and manner only. */
   const role = forcedOrgRole() ?? myOrgRole();
-  const person = personSaid({ name: greetName() || undefined, practice: readBrand()?.business, ...(role ? { role: roleName(role), roleIs: ORG_ROLES.find(r => r.role === role)?.who } : {}), own: role === 'admin' || role === undefined, clients: ac.clients, client: ac.client || (ac.clients.length === 1 ? ac.clients[0] : '') });
+  const person = personSaid({ name: greetName(undefined, extra.preferredName) || undefined, practice: readBrand()?.business, ...(role ? { role: roleName(role), roleIs: ORG_ROLES.find(r => r.role === role)?.who } : {}), own: role === 'admin' || role === undefined, clients: ac.clients, client: ac.client || (ac.clients.length === 1 ? ac.clients[0] : '') });
   /* WHAT STANDS NOW (G3b, colleague/picture): the customer in hand's lines and Today's briefing, in the pages' own words — read at
      most once a change of the records; a picture that cannot be read is left out, never made up */
-  const picture = await pictureNow().catch(e => { console.warn('what stands now could not be read', e); return undefined; });
-  return focusText(f.threads ?? [], { ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, outputs: outputsText(outputsOfConversation({ facts: f } as ToolStudy)), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  const folder = projectId ? studies.find(s => s.id === projectId && !s.deletedAt && isLunaFolder(s)) : undefined;
+  const client = folder && customerOfFolder(folder);
+  const engagement = folder?.facts as LunaFolderFacts | undefined;
+  const projectVisible = folder && !engagement?.projectArchivedAt && (!client || (!ac.archived.has(customerKey(client)) && (!ac.client || customerKey(client) === customerKey(ac.client))));
+  const projectPicture = projectVisible ? [
+    `Current Luna project: ${folderTitle(folder)}.`,
+    `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For delete or archive use archive_luna_project on its own confirmation card. To bring the work back use restore_luna_project.`,
+    engagement?.goal ? `Project goal: ${engagement.goal}` : '',
+    engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'This project has no method yet.',
+    ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
+    engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
+  ].filter(Boolean).join('\n') : undefined;
+  /* a Luna project keeps the line picture when the customer matches; another customer's lines stay out */
+  const standingNow = (!projectId || projectVisible)
+    ? await pictureNow(Date.now(), projectVisible && client ? client : undefined).catch(e => { console.warn('what stands now could not be read', e); return undefined; })
+    : undefined;
+  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
+  const opId = currentThread(f.threads ?? [])?.scope.projectId;
+  let carriedDrafts: string[] | undefined;
+  if (opId && study && isConversation(study)) {
+    const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
+    const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
+    const here = new Set((f.drafts ?? []).map(d => d.id));
+    const open = rows.map(row => row.d).filter(d => d.status === 'draft' && !here.has(d.id));
+    const method = project && !project.deletedAt && !project.archivedAt ? projectMethodLabel(project) : undefined;
+    const said = carriedDraftLines(open, method);
+    if (said.length) carriedDrafts = said;
+  }
+  /* WHAT THE BUSINESS IS (lib/businessKnowledge): the line's customer, else the visit, else the customer in hand.
+     A Luna project is skipped, as the notebook is. Nothing kept, and not a new customer on a visit, stays quiet. */
+  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
+  const lineClient = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
+  const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
+  const works = bizClient ? await businessFocus(bizClient, !!v) : '';
+  const o = outputsOfConversation({ facts: f } as ToolStudy);
+  const sf = f.sessionFocus;
+  const onScreen = sf ? o.reports.find(r => r.id === sf.reportId) : undefined;
+  const present = onScreen && sf ? {
+    reportId: sf.reportId, version: sf.version, title: onScreen.title, form: onScreen.form,
+    sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
+  } : undefined;
+  return focusText(f.threads ?? [], { ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */
@@ -129,16 +189,23 @@ export async function recordStep(cid: string, rid: string, steps: Map<string, Us
  *  was asked for and she drew nothing, the app draws it from that result through make_chart itself — recorded on her turn, no second
  *  answer asked for. Otherwise says whether a graph is worth OFFERING. One place for AI Mode's screen and the exam (20 November — the
  *  workbook exam's runner had no such step, so "the chart is above" was marked a claim). `said`: what the person said this turn. */
-export async function drawWhatWasAsked(ctx: CapCtx, cid: string, rid: string, steps: Map<string, Used>, said: string): Promise<{ drew?: Used; offer: boolean }> {
+export async function drawWhatWasAsked(ctx: CapCtx, cid: string, rid: string, steps: Map<string, Used>, said: string): Promise<{ drawn: Used[]; offer: boolean }> {
   const o = outputsOfConversation((await getStudy(cid)) as ToolStudy);
-  const resMap = new Map(o.results.map(r => [r.id, r]));
-  const want = chartWorth(said, [...steps.values()], resMap);
-  if (!want) return { offer: offerWorth([...steps.values()], resMap) };
-  const call: CapCall = { id: uid(), name: 'make_chart', input: want };
-  const r = await runCall(ctx, call, { confirmed: false });
-  if (!r.ok) return { offer: false };
-  const drew = await recordStep(cid, rid, steps, { call, title: 'Make a chart', kind: 'local', status: 'done', says: r.says, refs: r.refs, input: want as unknown as Record<string, unknown> });
-  return { drew, offer: false };
+  const results = new Map(o.results.map(r => [r.id, r]));
+  const completed = [...steps.values()];
+  const form = presentForm(said);
+  if (form === 'table' || form === 'report') return { drawn: [], offer: false };
+  const skipUnasked = presentOffer(said);
+  const single = graphsRequested(said) ? null : (skipUnasked ? null : chartWorth(said, completed, results));
+  const wants = single ? [single] : chartViews(said, completed, results, new Map(o.charts.map(c => [c.id, c]))).missing;
+  const drawn: Used[] = [];
+  for (const want of wants) {
+    const call: CapCall = { id: uid(), name: 'make_chart', input: want };
+    const r = await runCall(ctx, call, { confirmed: false });
+    if (r.ok) drawn.push(await recordStep(cid, rid, steps, { call, title: 'Make a chart', kind: 'local', status: 'done', says: r.says, refs: r.refs, input: { ...want } }));
+  }
+  const worth = skipUnasked ? presentWorth(completed, results) : offerWorth(completed, results);
+  return { drawn, offer: !wants.length && worth };
 }
 
 /** What the app worked out earlier in this conversation — each kept result's figures (and its shares), and what every step that RAN

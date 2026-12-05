@@ -10,10 +10,10 @@ import { historyState, pageBackDistance } from './navHistory';
 export type RouteName = 'home' | 'resume' | 'capture' | 'analyse' | 'present' | 'meeting' | 'log' | 'settings' | 'people'
   | 'snags' | 'segment' | 'asset' | 'snaglist' | 'walk' | 'line'
   | 'trend' | 'history' | 'report' | 'case' | 'guide' | 'portfolio'
-  | 'projects' | 'projectDashboard' | 'projectSetup' | 'projectLine' | 'paceReport' | 'leverTree' | 'board' | 'pareto' | 'fishbone'
+  | 'projects' | 'projectDashboard' | 'projectSetup' | 'projectLine' | 'recovery' | 'projectMethod' | 'paceReport' | 'leverTree' | 'board' | 'pareto' | 'fishbone'
   | 'lineMachine' | 'testing' | 'test' | 'trialCard' | 'fixes' | 'actions' | 'journey' | 'now' | 'allActions' | 'install' | 'gateSetup' | 'handover' | 'day' | 'plan' | 'materials' | 'programs' | 'machine' | 'standard' | 'notes' | 'clientReport'
   | 'share' | 'quickSnags' | 'lineStandards' | 'lineTools' | 'sixmList' | 'sixmTool' | 'studies' | 'study' | 'lineHome' | 'factory' | 'linePrograms' | 'factoryMachines' | 'projectMachines'
-  | 'videos' | 'videoStudy' | 'videoCheck' | 'start' | 'talks' | 'talk' | 'story' | 'overview' | 'room' | 'tools' | 'toolPage' | 'toolWorld' | 'methodPage' | 'parts' | 'projectTools' | 'methodReport' | 'lineReport' | 'area' | 'areaReport' | 'lineProgramsReport' | 'lineProgramReport' | 'ai' | 'aiUsage' | 'aiExam' | 'today' | 'visit' | 'library' | 'templates' | 'business' | 'dataConnections' | 'clients';
+  | 'videos' | 'videoStudy' | 'videoCheck' | 'start' | 'talks' | 'talk' | 'story' | 'overview' | 'room' | 'tools' | 'toolPage' | 'toolWorld' | 'methodPage' | 'parts' | 'projectTools' | 'methodReport' | 'lineReport' | 'area' | 'areaReport' | 'lineProgramsReport' | 'lineProgramReport' | 'ai' | 'aiPresent' | 'aiConversation' | 'aiUsage' | 'aiExam' | 'today' | 'visit' | 'library' | 'templates' | 'business' | 'dataConnections' | 'clients';
 
 export interface Route {
   name: RouteName;
@@ -143,6 +143,8 @@ export function parseRoute(hash: string): Route {
   /* HOW AI MODE IS USED (phase 5b): what it cost, what the colleague did, what could be code instead */
   if (segs[0] === 'ai' && segs[1] === 'usage') return { name: 'aiUsage', query };
   if (segs[0] === 'ai' && segs[1] === 'exam') return { name: 'aiExam', query };
+  if (segs[0] === 'ai' && segs[1] === 'present') return { name: 'aiPresent', query };
+  if (segs[0] === 'ai' && segs[1] === 'conversation') return { name: 'aiConversation', query };
   if (segs[0] === 'ai') return { name: 'ai', query };
   if (segs[0] === 'tools') return segs[1] ? { name: 'toolPage', key: decodeURIComponent(segs[1]), query } : { name: 'tools', query };
   /* THE PARTS every page is built from, on one page (docs/STRUCTURE.md §7) — in development */
@@ -223,6 +225,7 @@ export function parseRoute(hash: string): Route {
     const key = decodeURIComponent(segs[1]);
     return segs[2] ? { name: 'study', view: 'log', key, id: decodeURIComponent(segs[2]), query } : { name: 'studies', view: 'log', key, query };
   }
+  if (segs[0] === 'saved-study' && segs[1]) return { name: 'study', view: 'saved-study', id: decodeURIComponent(segs[1]), query };
   if (segs[0] === 'capability') {
     return segs[1] ? { name: 'study', view: 'capability', id: decodeURIComponent(segs[1]), query } : { name: 'studies', view: 'capability', query };
   }
@@ -243,6 +246,8 @@ export function parseRoute(hash: string): Route {
     // /project/:id/setup      where its lines and people are managed
     // /project/:id/line/:lid  one line's own pack
     const id = decodeURIComponent(segs[1]);
+    if (segs[2] === 'recovery') return { name: 'recovery', id, query };
+    if (segs[2] === 'method') return { name: 'projectMethod', id, query };
     if (segs[2] === 'line' && segs[3]) {
       return { name: 'projectLine', id, lineId: decodeURIComponent(segs[3]), query };
     }

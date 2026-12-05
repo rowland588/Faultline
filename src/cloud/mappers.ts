@@ -1,4 +1,4 @@
-import { ACTION_SOURCE_TAG, actionSourcesOfTags, actionSourcesToTags, actionSourcesOfJSON } from '../lib/actionSources';
+import { ACTION_SOURCE_TAG, actionSourcesOfTags, actionSourcesToTags, actionSourcesOfJSON, actionSourcesToJSON } from '../lib/actionSources';
 /* Local (camelCase, epoch-ms) <-> cloud row (snake_case, bigint) translation for
  * every synced entity, plus which media blob keys each one references. The sync
  * engine iterates MAPS; nothing here touches the network. */
@@ -12,7 +12,9 @@ import type { Criterion, Program, ProgramState, SignOff } from '../lib/programs'
 import { statusFromRow } from '../lib/programStatus';
 import type { Standard, StandardMark } from '../tools/linestandard/standard';
 import { factsOf, listById, type StudyUse, type ToolStudy } from '../lib/study';
+import { libraryMediaKeys } from '../colleague/mediaLibrary';
 import { footageKeys, forTheCloud } from '../tools/video/footage';
+import { stampWalkFacts } from '../lib/walk';
 import type { Segment, SnagAsset, Snag } from '../snag/types';
 import { isWaste } from '../tools/waste/waste';
 import { talkMediaKeys } from '../tools/talk/talk';
@@ -289,6 +291,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
         pareto: p.pareto ?? false,
         commissioning: p.commissioning ?? false,
         method: p.method ?? null,
+        program_key: p.programKey ?? null,
         planned_at: p.plannedAt ?? null, expected_at: p.expectedAt ?? null,
         measures: p.measures ?? null, periods: p.periods ?? null,
         install_stages: p.installStages ?? null,
@@ -310,6 +313,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
       pareto: r.pareto === true || undefined,
       commissioning: r.commissioning === true || undefined,
       method: (r.method as Project['method']) ?? undefined,
+      programKey: (r.program_key as Project['programKey']) ?? undefined,
       plannedAt: (r.planned_at as string) ?? undefined,
       expectedAt: (r.expected_at as string) ?? undefined,
       measures: (r.measures as Project['measures']) ?? undefined,
@@ -370,7 +374,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
       const t = l as PaceTodoRow;
       return {
         id: t.id, owner_id: t.ownerId ?? fallbackOwner, standalone: t.standalone ?? false, workspace_id: t.workspaceId ?? null, client_name: t.clientName ?? null, project_id: t.projectId ?? null, line_id: t.lineId ?? null,
-        sources: actionSourcesOfJSON(t.sources), what: t.what, where_at: t.where, why: t.why, who: t.who, when_at: t.when,
+        sources: actionSourcesToJSON(t.sources), what: t.what, where_at: t.where, why: t.why, who: t.who, when_at: t.when,
         state: t.state, media: t.media ?? [], notes: t.notes ?? '', outcome: t.outcome ?? '',
         pillar: t.pillar ?? null, due: t.due ?? null, case_id: t.caseId ?? null, done_on: t.doneOn ?? null,
         cause_ref: t.causeRef ?? null, expect: t.expect ?? null, expect_pct: t.expectPct ?? null, tool: t.tool ?? null,
@@ -506,7 +510,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
       return {
         id: t.id, owner_id: fallbackOwner, project_id: t.projectId,
         kind: t.kind ?? 'test',
-        sources: actionSourcesOfJSON(t.sources), title: t.title, asset_id: t.assetId ?? null, program_id: t.programId ?? null,
+        sources: actionSourcesToJSON(t.sources), title: t.title, asset_id: t.assetId ?? null, program_id: t.programId ?? null,
         planned_for: t.plannedFor ?? null, planned_to: t.plannedTo ?? null,
         passes_if: t.passesIf ?? null,
         overlap_ok: t.overlapOk ?? null,
@@ -743,7 +747,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
     /* A video study's footage and its poster, while it has them
        (supabase/VIDEO_MEDIA.sql: the cloud takes a file a study names). */
     /* a video study's footage, and a Line Talk's recordings and photos (lib/talk) */
-    mediaKeys: l => { const s = l as ToolStudy; return [...footageKeys(s.facts ?? {}), ...talkMediaKeys(s.facts ?? {}), ...docMediaKeys(s.facts ?? {}), ...attachMediaKeys(s.facts ?? {})].flatMap(f => k(f.key, f.mime, s.ownerId)); },
+    mediaKeys: l => { const s = l as ToolStudy; return [...footageKeys(s.facts ?? {}), ...talkMediaKeys(s.facts ?? {}), ...docMediaKeys(s.facts ?? {}), ...attachMediaKeys(s.facts ?? {}), ...libraryMediaKeys(s.facts ?? {})].flatMap(f => k(f.key, f.mime, s.ownerId)); },
     nested: ['facts'],
     toRow: (l, fallbackOwner) => {
       const s = l as ToolStudy;
@@ -752,7 +756,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
         workspace_id: s.workspaceId ?? null, project_id: s.projectId || null,
         machine: s.machine ?? null, asset_id: s.assetId ?? null,
         product: s.product ?? null, program_id: s.programId ?? null, standard_id: s.standardId ?? null,
-        agreed: s.agreed ?? null, facts: forTheCloud(s.facts ?? {}), uses: s.uses ?? [],
+        agreed: s.agreed ?? null, facts: stampWalkFacts(forTheCloud(s.facts ?? {})), uses: s.uses ?? [],
         started_at: s.startedAt, closed_at: s.closedAt ?? null,
         receipt: s.receipt ?? null, overrule: s.overrule ?? null,
         created_at: s.createdAt, updated_at: s.updatedAt, deleted_at: s.deletedAt ?? null,
@@ -982,6 +986,56 @@ export const MAPS: Record<SyncKind, EntityMap> = {
     } satisfies KnowledgeRow),
   },
 
+  standing_jobs: {
+    clock: l => (l as import('../lib/standingJob/types').StandingJobRow).updatedAt,
+    mediaKeys: () => [],
+    toRow: (l, fallbackOwner) => {
+      const j = l as import('../lib/standingJob/types').StandingJobRow;
+      return {
+        id: j.id, owner_id: j.ownerId ?? fallbackOwner, client: j.client, kind: j.kind, schedule: j.schedule,
+        ...(j.hour != null ? { hour: j.hour } : {}), ...(j.minute != null ? { minute: j.minute } : {}),
+        weekday: j.weekday, enabled: j.enabled, template_prompt: j.templatePrompt ?? null,
+        ...(j.name ? { name: j.name } : {}), ...(j.lastStatus ? { last_status: j.lastStatus } : {}),
+        scope: j.scope ?? {}, last_run_at: j.lastRunAt ?? null, last_period_key: j.lastPeriodKey ?? null,
+        created_at: j.createdAt, updated_at: j.updatedAt, deleted_at: j.deletedAt ?? null,
+      };
+    },
+    fromRow: (r) => ({
+      id: r.id as string, ownerId: (r.owner_id as string) ?? undefined, client: (r.client as string) ?? '',
+      kind: (r.kind as string) === 'weekly_digest' ? 'weekly_digest' : 'weekly_digest',
+      schedule: (r.schedule as string) === 'daily' ? 'daily' : 'weekly',
+      weekday: Number(r.weekday) || 1, enabled: r.enabled !== false,
+      ...(r.hour != null ? { hour: Number(r.hour) } : {}), ...(r.minute != null ? { minute: Number(r.minute) } : {}),
+      ...(r.template_prompt ? { templatePrompt: r.template_prompt as string } : {}),
+      ...(r.name ? { name: r.name as string } : {}), ...(r.last_status ? { lastStatus: r.last_status as string } : {}),
+      scope: (r.scope && typeof r.scope === 'object' && !Array.isArray(r.scope) ? r.scope : {}) as import('../lib/standingJob/types').StandingJobScope,
+      ...(r.last_run_at != null ? { lastRunAt: Number(r.last_run_at) } : {}),
+      ...(r.last_period_key ? { lastPeriodKey: r.last_period_key as string } : {}),
+      createdAt: Number(r.created_at) || 0, updatedAt: Number(r.updated_at) || 0,
+      deletedAt: n(r.deleted_at),
+    }),
+  },
+
+  standing_job_runs: {
+    clock: l => (l as import('../lib/standingJob/types').StandingJobRunRow).updatedAt,
+    mediaKeys: () => [],
+    toRow: (l, fallbackOwner) => {
+      const x = l as import('../lib/standingJob/types').StandingJobRunRow;
+      return {
+        id: x.id, owner_id: x.ownerId ?? fallbackOwner, job_id: x.jobId, client: x.client,
+        period_key: x.periodKey, at: x.at, title: x.title, digest: x.digest, sections: x.sections,
+        created_at: x.createdAt, updated_at: x.updatedAt, deleted_at: x.deletedAt ?? null,
+      };
+    },
+    fromRow: (r) => ({
+      id: r.id as string, ownerId: (r.owner_id as string) ?? undefined, jobId: (r.job_id as string) ?? '',
+      client: (r.client as string) ?? '', periodKey: (r.period_key as string) ?? '', at: Number(r.at) || 0,
+      title: (r.title as string) ?? '', digest: (r.digest as string) ?? '',
+      sections: Array.isArray(r.sections) ? (r.sections as { title: string; lines: string[] }[]) : [],
+      createdAt: Number(r.created_at) || 0, updatedAt: Number(r.updated_at) || 0, deletedAt: n(r.deleted_at),
+    }),
+  },
+
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1034,5 +1088,6 @@ export const SYNC_KINDS: SyncKind[] = [
   'data_connections', 'production_records',
   // Faultline's knowledge (supabase/KNOWLEDGE.sql): last of all, after every record an entry can name, so a cloud without it refuses it alone
   'knowledge',
+  'standing_jobs', 'standing_job_runs',
 ];
 

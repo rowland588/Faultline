@@ -22,12 +22,13 @@ function useOnline(): boolean {
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** What the chip says: the dot's state and the two lines. */
-export function syncSaid(s: { state: string; lastSyncedAt: number | null; pendingUp?: number; error?: string }, online: boolean, signedIn: boolean): { tone: 'g' | 'a' | 'n'; label: string; sub: string } {
+export function syncSaid(s: { state: string; lastSyncedAt: number | null; pendingUp?: number; error?: string; overwritten?: readonly unknown[] }, online: boolean, signedIn: boolean): { tone: 'g' | 'a' | 'n'; label: string; sub: string } {
   if (!cloudConfigured || !signedIn) return { tone: 'n', label: 'This device only', sub: 'Not signed in — nothing leaves the device' };
   if (!online) return { tone: 'n', label: 'Factory offline', sub: s.lastSyncedAt ? `Last synced ${clock(s.lastSyncedAt)} · kept here until signal` : 'Kept here until signal' };
   if (s.state === 'syncing') return { tone: 'g', label: 'Factory online', sub: 'Syncing now…' };
   if (s.state === 'error') return { tone: 'a', label: 'Factory online', sub: s.lastSyncedAt ? `Last sync had a problem · ${clock(s.lastSyncedAt)}` : 'Last sync had a problem' };
   if (s.pendingUp) return { tone: 'a', label: 'Factory online', sub: `${s.pendingUp} file${s.pendingUp === 1 ? '' : 's'} still going up` };
+  if (s.overwritten?.length) return { tone: 'a', label: 'Factory online', sub: s.overwritten.length === 1 ? 'One edit replaced — open to review' : `${s.overwritten.length} edits replaced — open to review` };
   return { tone: 'g', label: 'Factory online', sub: s.lastSyncedAt ? `Synced ${clock(s.lastSyncedAt)}` : 'Not synced yet' };
 }
 

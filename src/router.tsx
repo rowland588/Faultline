@@ -14,10 +14,7 @@ import { WorkspaceProvider } from './state/WorkspaceProvider';
 import { WorkspaceHome } from './screens/WorkspaceHome';
 import { FactoryReports } from './screens/FactoryReports';
 import { ResumeRedirect } from './screens/ResumeRedirect';
-import { ProjectDashboardScreen } from './screens/ProjectDashboardScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
-import { ProjectSetupScreen } from './screens/ProjectSetupScreen';
-import { ProjectLineScreen } from './screens/ProjectLineScreen';
 import { MaterialsScreen } from './screens/MaterialsScreen';
 import { ProgramsDoor } from './screens/ProgramsPage';
 import { TestsScreen } from './screens/TestsScreen';
@@ -40,6 +37,9 @@ import { ServiceUnavailable } from './screens/ServiceUnavailable';
    tree, the guide and the landing — a megabyte before the dashboard could
    paint, re-fetched on every deploy. The commissioning screens stay eager;
    these load the first time they are opened, behind the same splash. */
+const ProjectDashboardScreen = lazy(() => import('./screens/ProjectDashboardScreen').then(m => ({ default: m.ProjectDashboardScreen })));
+const ProjectSetupScreen = lazy(() => import('./screens/ProjectSetupScreen').then(m => ({ default: m.ProjectSetupScreen })));
+const ProjectLineScreen = lazy(() => import('./screens/ProjectLineScreen').then(m => ({ default: m.ProjectLineScreen })));
 const AppShell = lazy(() => import('./screens/AppShell').then(m => ({ default: m.AppShell })));
 const Landing = lazy(() => import('./screens/Landing').then(m => ({ default: m.Landing })));
 const LeverTree = lazy(() => import('./screens/LeverTree').then(m => ({ default: m.LeverTree })));
@@ -67,6 +67,7 @@ const LineMachineScreen = lazy(() => import('./line/LineMachineScreen').then(m =
 const FactoryScreen = lazy(() => import('./screens/FactoryScreen').then(m => ({ default: m.FactoryScreen })));
 const LineProgramsScreen = lazy(() => import('./screens/LineProgramsScreen').then(m => ({ default: m.LineProgramsScreen })));
 const LineToolsScreen = lazy(() => import('./screens/LineToolsScreen').then(m => ({ default: m.LineToolsScreen })));
+const SavedStudyScreen = lazy(() => import('./screens/SavedStudyScreen').then(m => ({ default: m.SavedStudyScreen })));
 const StudiesScreen = lazy(() => import('./screens/StudiesScreen').then(m => ({ default: m.StudiesScreen })));
 const StudyScreen = lazy(() => import('./tools/capability/StudyScreen').then(m => ({ default: m.StudyScreen })));
 const MapScreen = lazy(() => import('./tools/valuestream/MapScreen').then(m => ({ default: m.MapScreen })));
@@ -78,7 +79,10 @@ const OverviewScreen = lazy(() => import('./screens/OverviewScreen').then(m => (
 const HomeScreen = lazy(() => import('./screens/ConsultantHome').then(m => ({ default: m.HomeScreen })));
 const VisitScreen = lazy(() => import('./screens/VisitScreen').then(m => ({ default: m.VisitScreen })));
 const AiModeScreen = lazy(() => import('./screens/AiModeScreen').then(m => ({ default: m.AiModeScreen })));
+const LunaReportPresent = lazy(() => import('./screens/LunaReportPresent').then(m => ({ default: m.LunaReportPresent })));
+const LunaConversationScreen = lazy(() => import('./screens/LunaConversationScreen').then(m => ({ default: m.LunaConversationScreen })));
 import { LunaHost, LunaSlot } from './colleague/LunaHost';
+import { LunaProductTheme } from './colleague/lunaProductTheme';
 import { aiModeOn, useAiMode } from './colleague/aiMode';
 const MyTemplatesScreen = lazy(() => import('./screens/MyTemplatesScreen').then(m => ({ default: m.MyTemplatesScreen })));
 const AiUsageScreen = lazy(() => import('./screens/AiUsageScreen').then(m => ({ default: m.AiUsageScreen })));
@@ -99,6 +103,7 @@ const ToolPageScreen = lazy(() => import('./screens/ToolPageScreen').then(m => (
 const MethodPageScreen = lazy(() => import('./screens/MethodPageScreen').then(m => ({ default: m.MethodPageScreen })));
 const ToolWorldScreen = lazy(() => import('./screens/ToolWorldScreen').then(m => ({ default: m.ToolWorldScreen })));
 const MethodScreen = lazy(() => import('./project/method/MethodScreen').then(m => ({ default: m.MethodScreen })));
+const RecoveryProgramScreen = lazy(() => import('./project/recovery/RecoveryProgramScreen').then(m => ({ default: m.RecoveryProgramScreen })));
 const ProjectToolsScreen = lazy(() => import('./screens/ProjectToolsScreen').then(m => ({ default: m.ProjectToolsScreen })));
 const PartsScreen = lazy(() => import('./screens/PartsScreen').then(m => ({ default: m.PartsScreen })));
 const SamplingScreen = lazy(() => import('./tools/sampling/SamplingScreen').then(m => ({ default: m.SamplingScreen })));
@@ -117,23 +122,36 @@ import { cloudConfigured } from './cloud/client';
 import { useSession } from './cloud/session';
 import { AutoConvert } from './snag/AutoConvert';
 import type { Route } from './state/useRoute';
+import { methodOfProject } from './lib/methods';
 import { MachineScreen } from './screens/MachineScreen';
 
 /** A PROJECT'S FRONT PAGE — the page of the method it runs (the method
  *  builder's own kind of project went with it on 20 October). */
-function ProjectDoor({ projectId }: { projectId: string }) {
+function ProjectDoor({ projectId, methodOnly = false }: { projectId: string; methodOnly?: boolean }) {
   /* A PROJECT THAT RUNS A METHOD OPENS ON THE METHOD (docs/METHODS.md, M3) — its sections and the tools that fit each.
-     The stage gate keeps its own front page (Now) until M4 gives it its doors back; a project from before the
-     methods (no method, not a stage gate) opens as it always has. */
+     Stage gate opens on its installation dashboard. Its explicit method link opens its catalogue of tools by stage. */
   const { project, loading } = useProject(projectId);
   if (loading) return null;
-  if (project?.method && project.method !== 'stage-gate') return <MethodScreen projectId={projectId} />;
+  if (project?.programKey === 'line-recovery' && !methodOnly) return <RecoveryProgramScreen projectId={projectId} />;
+  const method = project && methodOfProject(project);
+  if (method && (methodOnly || method !== 'stage-gate')) return <MethodScreen projectId={projectId} />;
   return <ProjectDashboardScreen projectId={projectId} />;
 }
 
 function GoHome() {
   useEffect(() => { navReplace('/'); }, []);
   return null;
+}
+
+/** `#/ai?present=conversation` → `#/ai/conversation` (23 November, docs/LUNA-ROOM.md C1). */
+function AiConversationRedirect({ route }: { route: Route }) {
+  useEffect(() => {
+    const q = new URLSearchParams(route.query);
+    q.delete('present');
+    const s = q.toString();
+    navReplace(`/ai/conversation${s ? `?${s}` : ''}`);
+  }, [route.query]);
+  return <BootSplash />;
 }
 
 /** Stage-gate tests live in the drawer (D3); ?legacy=1 keeps the old full page for the sync harness. */
@@ -154,7 +172,6 @@ export function Router() {
 
   const { session, loading } = useSession();
   const aiOn = useAiMode();
-
   // A build with no backend can't offer accounts. Say so — never fall through to
   // an unauthenticated app, and never ask the user to supply credentials.
   if (!cloudConfigured) return <ServiceUnavailable />;
@@ -188,15 +205,41 @@ export function Router() {
   /* PRESENT (docs/STORY.md S5): the Story full screen — the meeting itself — with no frame around it; Exit or Escape returns to #/ */
   if (route.name === 'overview' && route.query.get('present') === '1') return <><AutoConvert /><Suspense fallback={<BootSplash />}><OverviewScreen present /></Suspense></>;
   if (route.name === 'home' && route.query.get('present') === '1') return <><AutoConvert /><Suspense fallback={<BootSplash />}><StoryScreen present /></Suspense></>;
+  /* PRESENT — a conversational report full screen for the room (23 November, docs/LUNA-ROOM.md M4): no frame; Luna stays alive for voice */
+  if (route.name === 'aiPresent') return (
+    <>
+      <LunaProductTheme route={route} />
+      <AutoConvert />
+      <Suspense fallback={<BootSplash />}><LunaReportPresent /></Suspense>
+      <LunaSlot kind="panel" className="lr-present-luna-slot" />
+      <LunaHost route={route} on={aiOn} />
+    </>
+  );
+  /* CONVERSATION MODE — Luna Hall, voice-first (23 November, docs/LUNA-ROOM.md §5 C1): no frame; same conversation engine */
+  if (route.name === 'aiConversation') return (
+    <>
+      <LunaProductTheme route={route} />
+      <AutoConvert />
+      <Suspense fallback={<BootSplash />}><LunaConversationScreen /></Suspense>
+    </>
+  );
+  if (route.name === 'ai' && route.query.get('present') === 'conversation') return (
+    <>
+      <AutoConvert />
+      <AiConversationRedirect route={route} />
+    </>
+  );
   /* THE WORK PANE (lib/pane): the real page AI Mode is working on, beside the conversation — the page alone, no menu or top bar */
   if (inPane()) return (
     <>
+      <LunaProductTheme route={route} />
       <main className="work-pane-page"><Suspense fallback={<BootSplash />}>{app(route)}</Suspense></main>
       <RecordDrawerHost route={route} />
     </>
   );
   return (
     <>
+      <LunaProductTheme route={route} />
       <AutoConvert />
       <Frame route={route}><Suspense fallback={<BootSplash />}>{app(route)}</Suspense></Frame>
       <RecordDrawerHost route={route} />
@@ -220,7 +263,7 @@ function app(route: Route) {
   if (route.name === 'projects') return <ProjectsScreen />;
   /* ?line= opens a list on one line — from the line's own page; keyed on it, so a second line starts afresh;
      ?project= inside a project (lib/inProject), keyed on it too */
-  if (route.name === 'quickSnags') return <QuickSnagsScreen key={route.query.get('line') ?? ''} />;
+  if (route.name === 'quickSnags') return <QuickSnagsScreen key={JSON.stringify([route.query.get('project'), route.query.get('line')])} />;
   /* THE LINE REPORT — EVERYTHING ON THE LINE (23 October, lib/lineBundle) */
   if (route.name === 'lineReport' && route.wsId) return <LineReportScreen key={route.wsId} wsId={route.wsId} />;
   /* AN AREA OF THE FACTORY AND ITS REPORT (9 November, lib/areas) — a group of its lines, keyed on what the address names */
@@ -232,7 +275,7 @@ function app(route: Route) {
   if (route.name === 'lineMachine' && route.wsId && route.id) return <LineMachineScreen key={`${route.wsId}:${route.id}`} wsId={route.wsId} name={route.id} />;
   if (route.name === 'lineHome' && route.wsId) {
     const v = route.query.get('view');
-    return <ProductionLineScreen key={route.wsId} wsId={route.wsId} view={v === 'machines' || v === 'actions' || v === 'tools' || v === 'reports' || v === 'projects' || v === 'setup' || v === 'logs' ? v : 'overview'} />;
+    return <ProductionLineScreen key={route.wsId} wsId={route.wsId} view={v === 'machines' || v === 'actions' || v === 'tools' || v === 'reports' || v === 'projects' || v === 'setup' || v === 'logs' || v === 'performance' ? v : 'overview'} />;
   }
   if (route.name === 'factory') return <FactoryScreen />;
   if (route.name === 'dataConnections') return <DataConnectionsScreen />;
@@ -267,10 +310,13 @@ function app(route: Route) {
   if (route.name === 'methodPage' && route.key) return <MethodPageScreen key={route.key} methodKey={route.key} />;
   if (route.name === 'toolPage' && route.key) return <ToolPageScreen key={route.key} toolKey={route.key} />;
   if (route.name === 'methodReport' && route.id) return <MethodReportScreen key={route.id} projectId={route.id} />;
+  if (route.name === 'recovery' && route.id) return <RecoveryProgramScreen key={route.id} projectId={route.id} />;
+  if (route.name === 'projectMethod' && route.id) return <ProjectDoor key={route.id} projectId={route.id} methodOnly />;
   if (route.name === 'projectTools' && route.id) return <ProjectToolsScreen key={route.id} projectId={route.id} />;
   /* the parts page is the builders' — in development only; elsewhere the address is the factory */
   if (route.name === 'parts' && import.meta.env.DEV) return <PartsScreen />;
   /* a video study (docs/VIDEO.md): every one, and one */
+  if (route.name === 'study' && route.view === 'saved-study' && route.id) return <SavedStudyScreen key={route.id} id={route.id} />;
   if (route.name === 'videos') return <VideosScreen key={route.query.get('project') ?? ''} />;
   if (route.name === 'videoStudy' && route.id) return <VideoStudyScreen key={route.id} id={route.id} />;
   if (route.name === 'videoCheck') return <VideoCheckScreen />;
@@ -377,8 +423,10 @@ function app(route: Route) {
       ? <TestRoute projectId={route.id} testId={route.lineId} legacy={route.query.get('legacy') === '1'} />
       : <TestsScreen projectId={route.id} />);
   }
-  if (route.name === 'projectSetup') return <ProjectSetupScreen projectId={route.id!} />;
-  if (route.name === 'projectLine') return <ProjectLineScreen projectId={route.id!} lineId={route.lineId!} />;
+  if (route.name === 'projectSetup') return route.id ? <ProjectSetupScreen projectId={route.id} /> : <GoHome />;
+  if (route.name === 'projectLine') return route.id && route.lineId
+    ? <ProjectLineScreen projectId={route.id} lineId={route.lineId} />
+    : <GoHome />;
   if (route.name === 'projectDashboard') return <ProjectDoor key={route.id} projectId={route.id ?? ''} />;
 
   // The client report — its own route so the print output carries no app

@@ -3,6 +3,10 @@
 **Read this before touching Luna's loop, her capabilities or how she is measured.** It is the measure CLAUDE.md's first section
 points at. Where `docs/LUNA-EVAL.md` §6 speaks of an "analyst benchmark", this document is what it became the same day.
 
+**24 November — the product around the agent** is `docs/LUNA-PRODUCT.md`: she **acts** (schedules, overnight jobs, remind, report,
+send); **Artifacts** are the home of what she makes; Luna’s folders are **workspaces**, not projects; her voice is natural and
+feminine. This page stays the ladder and G1–G7. The ☰ drawer now says **Workspaces** and has Artifacts and Schedules. See `docs/LUNA-AUDIT-20261124.md` for what each part has actually proved.
+
 ## 0. Rowland's words
 
 21 November, shown a plan to raise Luna's score at reading workbooks:
@@ -48,7 +52,7 @@ How the rungs are measured in public, and what is taken from each:
 
 | What an agent needs | Luna before 21 November | Where it is in the code |
 |---|---|---|
-| Tools to act with | **Yes** — 123 capabilities, each one of the app's own functions, checked, allowed by the person's access | `src/capabilities/registry.ts` |
+| Tools to act with | **Yes** — 133 registered capabilities (61 read, 32 local, 40 write), checked against the person's access | `src/capabilities/registry.ts` |
 | Many steps for one request | **Six**, then "I stopped after 6 steps — say carry on" | `colleague/colleagueAsk.ts` `MAX_ROUNDS` |
 | A plan of her own | **No.** Only a fixed route through the app's tools for improving a line | `capabilities/task.ts` |
 | Can be stopped part-way | **No** — the Send button is simply off while she works | `screens/AiModeScreen.tsx` |
@@ -88,17 +92,21 @@ they keep the single answers honest.
 | | What | What changes for the person | Status |
 |---|---|---|---|
 | **G1** | **A job taken and finished.** Her own plan (`plan_job`, `job_step`), drawn as a list that ticks; a job carried on by the app itself past six steps — four goes, ten minutes — never by the person saying "carry on"; **Stop** | "Find out why and put it in a report" is said once and comes back done | **built 21 November** — the machinery proved (`luna-job.mjs`); **measured with the real model 22 November: the job finished alone, 12 of 14, six asks, 57 seconds (§6)** — once; the same job done every time (`--runs 3`) not yet |
-| **G2** | **She keeps up by herself.** What she is linked to is checked when her page comes into view, a workbook that has changed she reads herself, and what changed is said without being asked | "A file I read has changed — Shift report September · I have read the new version · 282 rows more … · Show me" at the top of her page | **G2a built 21 November** (she looks and says, on this device); **G2b built 21 November** (she reads the newer version herself and says WHAT changed — *G2b as built* below). **Not built:** the cloud noticing on a schedule while the app is shut, and telling the phone |
+| **G2** | **She keeps up by herself.** What she is linked to is checked when her page comes into view, a workbook that has changed she reads herself, and what changed is said without being asked | "A file I read has changed — Shift report September · I have read the new version · 282 rows more … · Show me" at the top of her page | **G2a built 21 November** (she looks and says, on this device); **G2b built 21 November** (she reads the newer version herself and says WHAT changed — *G2b as built* below). **G2 remainder built 23 November** (hourly `keepup` cron, push, `data-server-keepup`). **Not built:** Microsoft poll; server `readQuietly` |
 | **G3** | **She knows before she is asked.** What she has read is kept as a standing picture of each customer, told to her with every question | A question needs no file attached and no sheet named — and the headline needs no step at all | **G3a built 21 November:** with every question she is told, under each file of the customer in hand, what it SAYS — its headline, written in code from the snapshot its first look left (lead figure, latest months, the splits that stand out) — so a question the headline answers is answered with no step, on any device, the figures checked as the app's own (`luna-knows.mjs`, *G3a as built* below). **Not built:** the same for the line's own records and for documents; **not measured:** whether she does it unprompted (the real model) |
-| **G4** | **Any analysis.** A question language over the tables, run by the app's code — joins by date, shift and line | Exact answers where she now gives a range | **In slices, `docs/LUNA-ANALYSIS.md`.** Built 22 November: **A3** (`derive` — a rate, a share, a change, a running total, a rank in the question itself) and **A1** (a lookup on up to three keys, the other sheet brought together first) , **A2** (a part of a date as a column, the shift by the clock), **A6** (`top` within each group, `having`) and **A5** (two results joined on every label both hold) — all live since 22 November (`docs/STATE.md`, the handoff's §2). **Not built:** A4 (one engine for every source), A7 (median, percentiles, spread), A8 (a relationship fed by a result), A9 (a CSV as a table — half-designed, `docs/STATE.md` handoff §8). **None of it measured with the real model yet** — the `analysis` exam is written for that (`docs/LUNA-EVAL.md`) |
+| **G4** | **Any analysis.** A question language over the tables, run by the app's code — joins by date, shift and line | Exact answers where she now gives a range | **In slices, `docs/LUNA-ANALYSIS.md`.** Built 22–23 November: **A3**, **A1**, **A2**, **A6**, **A5** (22 November); **A4** (23 November); **A7**, **A8**, **A9** (23 November — median/percentiles/stdev, `run_analysis` from a kept result, CSV/TSV, `missingFields` and paper trail) — all live (`docs/STATE.md`, the handoff). **None of it measured with the real model yet** — the `analysis` exam is written for that (`docs/LUNA-EVAL.md`) |
 | **G5** | **One yes for a plan.** The changes a job proposes gathered on one card | Approve the job's outcome once, not each write | **built 23 November** — while a job is open, writes Luna proposes are gathered on one card *Do what the job needs* until the person says yes once (`colleague/jobWrites`, `colleagueAsk` `runRoundCalls`, `flushJobWriteBatch` — across gateway rounds in one go as well as in one round); one yes sets `writesApproved` (`capabilities/job` `approveJobWrites`) and later ordinary writes go in as receipts (`prepareCall`); consequential writes still ask every time; voice (`jobBatchCardPrompt`, `SPOKEN_NOTE`); `luna-job.mjs` §5. **Not built:** Luna calling an explicit approve step across legs without the person waiting on the card. |
-| **G6** | **Works when the app is shut.** Her run on the server. Needs the data she reads in the cloud — designed before it is built | A job handed over at five is done by morning | design first |
-| **G7** | **Standing jobs.** "Every Monday, tell me what moved" | Rung 4 | |
+| **G6** | **Works when the app is shut.** Her run on the server. Needs the data she reads in the cloud — designed before it is built | A job handed over at five is done by morning | **G2 remainder built 23 November** (`keepup` cron, push) · **parked job loop built 23–24 November** (`LUNA_G6_JOBS.sql`, `colleague-job`, overnight `SERVER_JOB_MS`, `plan_job`/`job_step` on the server, JWT kick, `ServerJobNews`) · **not built:** Microsoft poll, server `readQuietly` |
+| **G7** | **Standing jobs.** "Every Monday, tell me what moved" | Rung 4 | `standing_jobs` synced; weekly digest in code (`lib/standingJob`); visible **Schedules** in Luna's drawer as first-class jobs (what, when, who, last, next); conversation is the door — ordinary language, she uses `send_email` with a rhythm. `standing-job` sends confirmed Resend mail while the app is shut (frozen conversation report, or a fresh line-and-problem briefing). A due briefing without email is still built on the device when Luna opens. Outlook is not used for a schedule. Domain verify / Resend key still required for a live send. |
 
 Beside these, from the same day: **anything a person can do on a page, Luna does — or opens — by being asked** (CLAUDE.md, *Found by
 its name*). She says which customers there are, archives one and brings one back, each on a card (`list_customers`,
 `archive_customer`, `continue_customer`) — archiving a customer being the one thing she may put away, by Rowland's word (§5). Her
 instructions say it: never leave a person hunting for a page.
+
+**What she can do with each kind of connection** (Excel, PDF, SOP, TV meeting) — the abilities map, limits and build slices M1–M5:
+`docs/LUNA-ABILITIES.md` (23 November). **Agentic stack (LLM + loop + tools)** for builders and external briefs:
+`docs/LUNA-STACK.md` (23 November).
 
 ## 5. What does not change
 
@@ -199,8 +207,7 @@ before stays in the register as it was read. Only the customer in hand's files, 
 
 **Proved** by `keepUp.test.ts` (12), `knows.test.ts` (8), `lib/data/__tests__/data.test.ts` (the register's readings) and
 `keep-up.mjs` (33 checks: read by herself with the generator's own row counts, the new headline told, Show me, the note kept across a
-reload, OK, left open, only the customer in hand, a 16 MB file still offered, the phone). **Not built:** the cloud's own look on a
-schedule and the push to the phone (it needs the links read server-side — a design of its own, with G6).
+reload, OK, left open, only the customer in hand, a 16 MB file still offered, the phone). **G2 remainder (23 November):** the cloud polls linked files hourly (`supabase/functions/keepup`, `LUNA_G6_KEEPUP.sql`); a changed fingerprint writes `luna_server_news` and pushes to the owner's devices; opening Luna shows the note (`data-server-keepup`) and Read it still fetches on the device (G2b reading unchanged). **Proved** by `serverKeepUp.test.ts`, `luna-g6-keepup.mjs`. **G6 job slice (23–24 November):** parked threads enqueue `luna_server_jobs` (one open row per thread); the device kicks `colleague-job` on hide/`pagehide` and cron continues every fifteen minutes; each go runs `plan_job` and `job_step` on the server; a read that needs this device waits; a write is never run; twelve hours and 24 rounds bound it — not the device's ten minutes. Opening Luna shows *Luna carried on while you were away* (`data-server-job`) with her finished answer or how far she got. **Proved** by `serverJob.test.ts`, `luna-g6-job.mjs`. **Not built:** Microsoft poll; server `readQuietly`.
 
 ### G3a as built (21 November) — what each file says, told with every question
 
@@ -285,7 +292,7 @@ that matter most, in the order they are being built:
 | 4 | **One request in six is thrown away** (the last round of a go's steps are not run), the hand-over between goes is thin, and she is not told her budget | `colleagueAsk` | **The last round is run — built 22 November** (below); the hand-over and the budget next |
 | 5 | **Chatty tools**: one sum a call, one report section a call, one tick a call — a find-out-why-and-report job takes eight to ten rounds where four would do | `schemas.ts`: work_out, build_report, job_step | The sums a group are gone (`derive`, 22 November). **A report is one call** (`build_report` `sections`, 22 November — a four-section report is one step where it was five, each section checked as one added alone is). The plan's ticks already go in the same go as the step's work |
 | 6 | **No join on more than one key or by time, and no arithmetic on what has been added up** (a rate by line, a share of the true total, change on the period before) — the measured cause of "87–96%" where one figure was wanted | `lib/workbook/query`, `lib/data/table` | G4 (`docs/LUNA-ANALYSIS.md`). **A3 built 22 November: a rate, a share, a change, a running total and a rank are asked for in the question itself** (`derive`), worked on every group and the totals — one step where it was ten. **A1 built the same day: a lookup on up to three keys together, the other sheet brought together by its key first** — the stops explain 91.3% of Line 3's shortfall, one exact figure where "87–96%" was said. **A2 built the same day: a part of a date as a column** (weekday, hour, quarter — "are Mondays worse?"), **downtime by shift a figure** wherever the line has shift times (*clock shift*, *shift day*), and every day Luna's tables say now the person's own day, not Greenwich's. **A6: the top few within each group** ("the top three reasons on each line", every line there) **and a condition on a group's figure** ("which lines lost over an hour?"). Next: one engine for every source (A4), results joined by their keys (A5) |
-| 7 | **Her instructions are a routing table, not a way of working**: 110 capabilities named, four rival planners, twelve different rules on when to ask, the core rules restated in wordings that disagree | `colleagueAssist.ts` | A second version written as a way of working, held beside the first and A/B'd on the real model — never swapped in blind |
+| 7 | **Her instructions are a routing table, not a way of working**: 110 capabilities named, four rival planners, twelve different rules on when to ask, the core rules restated in wordings that disagree | `colleagueAssist.ts` | A second version written as a way of working, held beside the first and A/B'd on the real model — never swapped in blind. **23 November: domain slice live** — `colleagueDomain.ts` FOOD FMCG block in `COLLEAGUE_SYSTEM`; `docs/LUNA-DOMAIN.md` |
 | 8 | **Reads are held to the customer in hand by her instructions, not by the tools** (except the files, resolve, factory_map and recall) | `capabilities/reads`, `find` | **Built 22 November: held by the code** (`capabilities/hand`, below) |
 | 9 | **read_record reads one sentence, not the record**; most writes do not say what they made | `connectors`, `operate` | After those |
 | 10 | **The focus changes every round and sits ahead of the rounds**, so earlier rounds are paid for again each round | the gateway's message order | With 3 — it needs the real model to prove |
@@ -479,6 +486,37 @@ had not worked, so it was not exercised. *No before for the job:* 21 November's 
 ask, so "she now finishes" is a first measurement, not a comparison. Not measured at all: effort `medium`, the tool-search switch,
 her voice, how she keeps up with a changed file.
 
+### 23 November, 14:11 UTC — pass^3 after the 160-word fix (assist v69; not measured)
+
+`scripts/eval/luna-job.mjs --runs 3` on `main` after `briefJobClose` shipped — **blocked on the first ask.** Exact gateway sentence:
+*Today's allowance for AI Mode is spent ($3). Manual Mode does everything meanwhile, and the conversation is kept.* **No marks, no
+pass^3, $0** on this attempt (the 12:15 UTC run had already taken most of the day's check dollars). Re-run when the allowance returns
+in the rolling window.
+
+### 23 November, 12:15 UTC — job re-score after the *Check this* fix and G5 (assist v64; `claude-opus-5-5`, effort low)
+
+Phase 0 on `main` (`scripts/eval/luna-job.mjs`, one complete run; `--runs 3` blocked on the dollar allowance after run 1).
+
+**She finished the job alone: 13 of 14 marks, 7 asks in two goes, 65 seconds, about $1.06** (`assist_usage`: 7 `tool_use`, 1
+`end_turn`; $1.060661). The two marks lost on 22 November are gone on the substance: **no figure in the report or her answer is
+marked *Check this***, and she told established from hypothesis without being asked. The report is made with six sections; variance,
+Line 3, the Bagger, and money match the generator.
+
+**The one mark still lost:** her closing answer is **191 words** where the job asks for **160** — the same limit as the 22 November
+fix (`job_step` / gateway); she names the report and gives the result, but not within the cap. Nothing else failed.
+
+**Fixed 23 November (not re-run on the real model — allowance):** `job_step` and `colleagueAssist` now say the exam **counts** the
+160-word cap; when a job has ended, `colleagueAsk` applies `briefJobClose` (`colleague/job`) so her last words stay at or under 160
+whole sentences first, then words, always ending cleanly — general chat is untouched. Unit tests in `job.test.ts` and
+`colleagueAsk.test.ts`.
+
+**`--runs 3` not done:** before the run the rolling 24 h check allowance held about $1.06 and 42 asks left (after the 22 November
+exams). Run 1 used the dollars; run 2 was cut off after one ask — **STOPPED — NOT A RESULT** (the gateway's *allowance for AI Mode is
+spent ($3)*). pass^3 waits until the allowance comes back.
+
+**G5:** not exercised on this job — nothing on a confirmation card; writes ran as ordinary receipts after the job (no batch card in
+the log).
+
 ### 21 November, 18:17 — G1, the first job handed to the real model: CUT OFF BY THE ALLOWANCE, not a result
 
 The job, said once: *"Here's October's production workbook. We missed plan — find out why and put it in a short report for the
@@ -507,7 +545,7 @@ still unmeasured.
   comes back") and not its sentence by dollars ("allowance for AI Mode is spent"). Both exam scripts know both now, and a run cut off
   by the allowance says **STOPPED — NOT A RESULT** and is not marked. The second false alarm of the day from a measuring script; the
   rule stands and is sharper: *before a script's verdict on Luna is believed, the service's own record is read.*
-- *The first ask after a deploy cost $0.56* — her instructions and the 123 tool descriptions (about 69,000 tokens) are read in full
+- *The first ask after a deploy cost $0.56* — her instructions and the full tool descriptions (then 123, now 133; the quoted cost is historical) were read in full
   once before they are kept; a warm ask is 3 to 5 cents. So a deploy that changes her instructions spends a fifth of the day's $3
   check allowance before a question is asked, and **a person's first question after an hour's silence costs the same**. The switch
   that sends a quarter of that (`ASSIST_COLLEAGUE_TOOLS=search`, LUNA-EVAL §3 — measured ready, never switched on) is now the first
@@ -515,6 +553,12 @@ still unmeasured.
 
 **Run again on 22 November, 15:43 UTC — the entry above: she finished it.** The investigation (`luna-demo.mjs`) with its
 corrected measure has still not been run again.
+
+## Consultant — governing customers (23 November)
+
+Rowland: Luna must administer customers by voice or chat — archive on a card, start a new business on a card, never delete, never leave
+them hunting. Instructions: `ADMIN / CUSTOMER GOVERNANCE` in `src/tools/colleague/colleagueAssist.ts` (synced to assist). Full map and
+proofs: **`docs/LUNA-CONSULTANT.md`**.
 
 Sources: [Introducing ChatGPT agent — OpenAI](https://openai.com/index/introducing-chatgpt-agent/) ·
 [Measuring AI ability to complete long tasks — METR](https://metr.org/blog/2025-03-19-measuring-ai-ability-to-complete-long-tasks/) ·

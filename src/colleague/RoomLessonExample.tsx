@@ -1,0 +1,81 @@
+import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
+import { ranked, type RoomDemo } from './roomDemo';
+import { lessonAt } from './roomTutorial';
+import { capacityView, evidenceLog, followView, handoverView, lossView, projectView, stopLog } from './demoLive';
+import { libraryDocument, writingRequest } from './knowledgeDocuments';
+import { ChartCard, ReportPresentBody, ResultTable } from './AiOutputs';
+import type { ConvReport } from '../lib/data/outputs';
+
+export function RoomLessonExample({
+  demo,
+  respond,
+  onEdit,
+}: {
+  demo: RoomDemo;
+  respond: (s: string) => void;
+  onEdit: TrackerEdit;
+}) {
+  const lesson = lessonAt(demo.lesson);
+  if (lesson.id === 'partner') return (
+    <ol className="room-demo-partner">
+      <li><b>The conversation</b><span>You ask. I answer from the evidence in front of us.</span></li>
+      <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
+      <li><b>The HTML</b><span>A dashboard you keep. It moves when the numbers move.</span></li>
+      <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
+    </ol>
+  );
+  if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
+  if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;
+  if (lesson.id === 'losses') return <DemoLossBars respond={respond} />;
+  if (lesson.id === 'sources') return <ResultTable result={stopLog()} />;
+  if (lesson.id === 'evidence') return <ResultTable result={evidenceLog(demo.selected)} />;
+  if (lesson.id === 'tools') {
+    const view = capacityView();
+    return <ChartCard chart={view.chart} version={1} results={view.results} animated />;
+  }
+  if (lesson.id === 'training') return <LessonSlide ask={lesson.example} />;
+  if (lesson.id === 'handover') {
+    const view = handoverView(demo.selected);
+    return <ReportPresentBody report={view.report} results={view.results} charts={view.charts} animated />;
+  }
+  if (lesson.id === 'projects') {
+    const losses = lossView();
+    return <ReportPresentBody report={projectView(demo.selected)} results={losses.results} charts={new Map()} />;
+  }
+  return <ReportPresentBody report={followView(demo.selected)} results={new Map()} charts={new Map()} />;
+}
+
+function LessonSlide({ ask }: { ask: string }) {
+  const request = writingRequest(ask);
+  const document = request && libraryDocument(request);
+  const sections = (document?.sections ?? []).slice(0, 2);
+  const report: ConvReport = {
+    id: 'demo-lesson',
+    title: document?.title ?? 'Theory of constraints',
+    form: 'presentation',
+    version: 1,
+    at: 0,
+    updated: 0,
+    sourceNote: 'A general lesson. Not a finding about this packing line.',
+    sections: sections.length
+      ? sections.map((section, i) => ({ id: 's' + i, kind: 'text' as const, heading: section.heading, text: section.text }))
+      : [{ id: 's0', kind: 'text', heading: 'Theory of constraints', text: 'A general lesson. It does not describe this packing line.' }],
+  };
+  return <ReportPresentBody report={report} results={new Map()} charts={new Map()} />;
+}
+
+export function DemoLossBars({ respond }: { respond: (s: string) => void }) {
+  const view = lossView();
+  return (
+    <>
+      <ChartCard chart={view.chart} version={1} results={view.results} animated />
+      <div className="room-demo-picks">
+        {ranked.rows.map((row) => (
+          <button key={row.category} type="button" onClick={() => respond(row.category)}>
+            {row.category} {row.mins} min
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { LunaGlobe } from './LunaGlobe';
 /* THE VOICE CONVERSATION — AI Mode's own conversation, spoken (9 November; docs/VOICE.md).
  *
  * Rowland: "a dedicated immersive voice screen … a distinctive central animated visual that communicates the assistant's state …
@@ -14,8 +15,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
-import { onPulse, speak } from './voice';
-import { VOICE_SAID, type VoiceState } from './speech';
+import { onPulse, speak, prefersLunaVoice } from './voice';
+import { armLunaVoice, useLunaReady, warmLunaAudio } from './lunaSpeak';
+import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
 
 /** A sample in her settings — units, a range, a figure and a question, said the way she says them (colleague/delivery). */
 const SAMPLE = 'Line 2A ran at 58 ppm for 42 min, about 3 short of target. The film jams cost us £1,273 last week. Shall I time the next stops with you?';
@@ -38,6 +40,8 @@ export interface VoiceModeProps {
   heardTick: number;
   /** Whether a card waits for a yes — said, with the words that answer it. */
   cardWaiting: boolean;
+  /** A note is taking speech down. The screen says so. She does not answer each phrase. */
+  takingDown?: boolean;
   onTap: () => void;
   onInterrupt: () => void;
   onMute: () => void;
@@ -52,7 +56,7 @@ export interface VoiceModeProps {
 const BARS = 28;
 
 export function VoiceMode(p: VoiceModeProps) {
-  const orb = useRef<HTMLDivElement>(null);
+  const orb = useRef<HTMLSpanElement>(null);
   const bars = useRef<HTMLDivElement>(null);
   const level = useRef(0);
   const history = useRef<number[]>(Array(BARS).fill(0));
@@ -90,7 +94,9 @@ export function VoiceMode(p: VoiceModeProps) {
 
   const speaking = p.state === 'speaking' || p.state === 'preparing';
   const live = p.state === 'listening' || p.state === 'transcribing' || p.state === 'interrupted';
-  const said = p.cardWaiting && !speaking ? 'Waiting for your word — say “yes, do it” or “not now”' : VOICE_SAID[p.state];
+  const said = voiceStatus(p.state, !!p.takingDown, p.cardWaiting && !speaking);
+  const hint = voiceHeardHint(!!p.takingDown);
+  const liveWord = p.takingDown ? 'Done' : 'Done — answer';
   const words = live ? p.heard : p.saying;
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
@@ -98,11 +104,11 @@ export function VoiceMode(p: VoiceModeProps) {
     return createPortal(
       <div className="vm-bar" data-voice-mode data-voice-bar data-voice-state={p.state} role="region" aria-label="Voice conversation with Luna">
         <button type="button" className="vm-bar-orb" onClick={speaking ? p.onInterrupt : p.onTap} aria-label={speaking ? 'Interrupt Luna' : p.state === 'idle' ? 'Talk' : 'Luna is listening'} data-voice-orb>
-          <div className={`vm-orb is-${p.state}`} ref={orb} aria-hidden><span className="vm-ring r1" /><span className="vm-core" /></div>
+          <LunaGlobe className="vm-orb" state={p.state} globeRef={orb} />
         </button>
         <div className="vm-bar-w">
           <p className="vm-bar-s" role="status" aria-live="polite" data-voice-said>{said}</p>
-          <p className={'vm-bar-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? 'Say what you need — pause and Luna answers.' : p.title)}</p>
+          <p className={'vm-bar-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : p.title)}</p>
           {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
         </div>
         <div className="vm-bar-acts">
@@ -129,16 +135,13 @@ export function VoiceMode(p: VoiceModeProps) {
 
       <div className="vm-stage">
         <button type="button" className="vm-orb-b" onClick={speaking ? p.onInterrupt : p.onTap} aria-label={speaking ? 'Interrupt Luna' : p.state === 'idle' ? 'Talk' : 'Luna is listening'} data-voice-orb>
-          <div className={`vm-orb is-${p.state}`} ref={orb} aria-hidden>
-            <span className="vm-ring r1" /><span className="vm-ring r2" /><span className="vm-ring r3" />
-            <span className="vm-core" />
-          </div>
+          <LunaGlobe className="vm-orb" size="stage" state={p.state} globeRef={orb} />
         </button>
         <p className="vm-state" role="status" aria-live="polite" data-voice-said>{said}</p>
         <div className={'vm-wave' + (live ? ' is-in' : speaking ? ' is-out' : '')} ref={bars} aria-hidden>
           {Array.from({ length: BARS }, (_, i) => <span key={i} />)}
         </div>
-        <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? 'Say what you need — pause and Luna answers.' : '')}</p>
+        <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
         {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 
@@ -147,7 +150,7 @@ export function VoiceMode(p: VoiceModeProps) {
           <Icon name={muteIcon} size="1.25em" /><span>{p.state === 'idle' ? 'Unmute' : 'Mute'}</span>
         </button>
         <button type="button" className="vm-act is-main" onClick={speaking ? p.onInterrupt : p.onTap} disabled={p.state === 'processing'} data-voice-main>
-          <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done — answer' : live ? 'Listening' : 'Talk'}</span>
+          <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? liveWord : live ? 'Listening' : 'Talk'}</span>
         </button>
         <button type="button" className="vm-act" onClick={() => { if (p.bar && full) { setFull(false); return; } p.onChat(); }} data-voice-chat><Icon name="list" size="1.25em" /><span>Chat</span></button>
         <button type="button" className="vm-act is-end" onClick={p.onEnd} data-voice-end><Icon name="close" size="1.25em" /><span>End</span></button>
@@ -168,13 +171,16 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
   const english = voices.filter(v => /^en/i.test(v.lang));
   const shown = english.length ? english : voices;
   const recommended = recommendedVoiceUri(shown);
+  const luna = useLunaReady();
+  const hers = luna && prefersLunaVoice(prefs.voiceURI);
+  useEffect(() => { void armLunaVoice(); }, []);
   return (
     <div className="vm-set" data-voice-settings>
       <label className="vm-set-row">
         <span className="vm-set-k">Luna’s voice</span>
-        {shown.length ? (
-          <select className="input" value={prefs.voiceURI ?? ''} onChange={e => setPrefs({ voiceURI: e.target.value || undefined })} data-voice-pick>
-            <option value="">{recommended ? 'Her recommended voice (British English)' : 'British English, the phone’s own'}</option>
+        {shown.length || luna ? (
+          <select className="input" value={hers ? '' : (prefs.voiceURI ?? '')} onChange={e => { warmLunaAudio(); setPrefs({ voiceURI: e.target.value || undefined }); }} data-voice-pick>
+            <option value="">{luna ? 'Luna — her own voice' : recommended ? 'Her recommended voice (British English)' : 'British English, the phone’s own'}</option>
             {shown.map(v => <option key={v.uri} value={v.uri}>{v.name} — {v.lang}{v.uri === recommended ? ' · recommended' : ''}{isNatural(v) ? ' · natural' : ''}{v.local ? '' : ' (needs signal)'}</option>)}
           </select>
         ) : <span className="sub">This phone lists no voices yet — Luna uses its default voice.</span>}
@@ -189,7 +195,9 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
       </label>
       <div className="vm-set-row">
         <button type="button" className="btn" onClick={() => speakSample()} data-voice-sample>Hear her with these settings</button>
-        <span className="sub">The voice itself is your device’s — its engine decides how human it sounds. British English female voices are listed first; the one marked recommended is what Luna picks when you leave the choice on her default.</span>
+        <span className="sub">{hers
+          ? 'This is Luna’s own voice — patient, and the same on every phone. Speed still applies. If it cannot be reached, she uses the phone’s voice. Pick one of those to stay on the device.'
+          : 'The voice itself is your device’s — its engine decides how human it sounds. British English female voices are listed first; the one marked recommended is what Luna picks when you leave the choice on her default.'}</span>
       </div>
       <div className="vm-set-row" role="group" aria-label="How long it waits when you pause">
         <span className="vm-set-k">When you pause to think, it waits</span>
@@ -200,7 +208,7 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
       <div className="vm-set-row" role="group" aria-label="Talk over Luna">
         <span className="vm-set-k">Talk over Luna while she speaks</span>
         <div className="vm-chips">
-          {(['auto', 'on', 'off'] as const).map(k => <button key={k} type="button" className={'chip' + (prefs.talkOver === k ? ' is-on' : '')} aria-pressed={prefs.talkOver === k} onClick={() => setPrefs({ talkOver: k })} data-voice-talkover={k}>{k === 'auto' ? 'With a headset' : k === 'on' ? 'Always' : 'Never — tap to interrupt'}</button>)}
+          {(['on', 'headset', 'off'] as const).map(k => <button key={k} type="button" className={'chip' + (prefs.talkOver === k ? ' is-on' : '')} aria-pressed={prefs.talkOver === k} onClick={() => setPrefs({ talkOver: k })} data-voice-talkover={k}>{k === 'headset' ? 'Headset only' : k === 'on' ? 'Hands-free' : 'Tap to interrupt'}</button>)}
         </div>
         <span className="sub">On the phone’s speaker Luna can hear herself, so tapping is safer; with a headset you can just talk.</span>
       </div>

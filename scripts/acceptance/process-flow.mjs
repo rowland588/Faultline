@@ -172,7 +172,7 @@ await page.getByLabel('What is it of?').fill('Packing hall tray'); await page.ge
 const mine = await page.evaluate(async pid => (await (await import('/src/db.ts')).listStudies(pid)).filter(s => s.tool === 'calc' && s.agreed?.calc?.key === 'process-flow').map(s => s.name), kz);
 ok(mine.includes('Packing hall tray'), '7 the chart is the project’s own', JSON.stringify(mine));
 await go(`#/project/${kz}`); await openMethodSections(page);
-const after = flat(await page.locator('.pmethod .lt-li').filter({ hasText: 'Process flow chart' }).first().innerText());
+const after = flat(await page.getByRole('button', { name: /^New — Process flow chart/ }).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," lt-li ")][1]').innerText());
 ok(/1 use in this project/.test(after), `7 and its row counts it: "${after.slice(0, 120)}"`);
 
 ok(!errors.length, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);

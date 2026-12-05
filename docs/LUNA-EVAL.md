@@ -1,5 +1,19 @@
 # Luna with the real model — how she is proved (11 November)
 
+## Independent Claude batches
+
+Use `node scripts/eval/luna-batch.mjs plan` to see the four synthetic checks, selected model and output limit locally. The batch checks cover greetings, finding open problems and choosing a workbook read. Each is scored on its first response.
+
+A funded test run needs `LUNA_BATCH_EVAL_KEY` from an Anthropic test workspace with a spending limit. Use Node 22.18 or newer. These calls are billed to that workspace, outside Faultline’s production usage ledger.
+
+```sh
+node scripts/eval/luna-batch.mjs submit /tmp/luna-batch-run.json
+node scripts/eval/luna-batch.mjs results /tmp/luna-batch-run.json
+```
+
+Keep the receipt. The second command reads the same batch until it ends, matches results by check ID and reports estimated cost and failures. If submission is interrupted before an ID is saved, check the test workspace’s recent batches before retrying. Anthropic allows up to 24 hours. Use the existing real-browser exam for a conversation or job whose next step depends on a previous tool result.
+
+
 Rowland, 11 November: *"The most important gap is that scripted tests have demonstrated much of the capability, but real-model writes have
 not yet been proven … Build a small real-model regression suite so future changes can be checked against genuine operational scenarios.
 Do not claim that scripted tests prove real-model intelligence."*
@@ -23,7 +37,7 @@ database held 32 real colleague answers in 4 conversations — every action a re
   person would say yes to there).
 - **Marked by the exam's own code** (`src/colleague/exam/investigation.ts`), never by the harness's opinion. Every turn kept: what was said,
   Luna's reply, her steps with their statuses, each mark and why, and how long each ask to the service took.
-- It measures; it does not gate. Its result is written to a JSON file and summarised in §4.
+- A completed measurement writes its score and record checks to JSON at any score. If the rolling check allowance or the shared monthly budget interrupts it, the runner saves the observed turns with a blank score and the gateway’s reason, stops further paid requests, and exits with status 2. GitHub keeps the evidence and marks the run incomplete in its summary.
 
 Run (from an environment that may reach the project's Supabase host — the *Faultline* environment allows it):
 
@@ -44,14 +58,16 @@ Next suites, in this order: **progressive fill** (a SMED or capability study fil
 missing, a correction, left unfinished and picked up); **factory onboarding** (a new customer's lines and machines said, resolved, made);
 **management questions** (cross-line: which line lost most this month — answered from the records with what is not known said).
 
-### The A/B to run next: every schema against tool search (11 November)
+### The A/B to run next: every schema against tool search (11 November; default search since 27 November)
 
-`ASSIST_COLLEAGUE_TOOLS` (`docs/AI-MODE.md` §8, Sending less a turn) chooses what a turn sends: `all` (every schema, the default) or
-`search` (a core of 25 loaded, 80 deferred behind the API's tool search). Run the bagger suite against each with the same `--runs`:
+Production now defaults to **search** when the secret is unset (PR #81). Run `eval-search` as the baseline and `ASSIST_COLLEAGUE_TOOLS=all` as the comparison if a regression is suspected.
 
-1. `all` (as deployed): `node scripts/eval/luna-real.mjs eval-all --runs 3`.
-2. Set the gateway's secret `ASSIST_COLLEAGUE_TOOLS=search`, deploy the function, run `node scripts/eval/luna-real.mjs eval-search --runs 3`.
-3. Set it back to `all` (or remove it) unless search wins.
+`ASSIST_COLLEAGUE_TOOLS` (`docs/AI-MODE.md` §8, Sending less a turn) chooses what a turn sends: **`search` is the code default since 27
+November** (core of 25 loaded, the rest deferred behind the API's tool search); `all` loads every schema. Run the bagger suite against each with the same `--runs`:
+
+1. Search (default): `node scripts/eval/luna-real.mjs eval-search --runs 3`.
+2. Set the gateway's secret `ASSIST_COLLEAGUE_TOOLS=all`, deploy the function, run `node scripts/eval/luna-real.mjs eval-all --runs 3`.
+3. If `all` wins, set the secret to `all`; else leave search as default.
 4. Then the rules: `ASSIST_COLLEAGUE_SYSTEM=lean` (with the tools at whichever won), `eval-lean --runs 3`, against the same baseline.
    One switch at a time, so a lost turn is put down to the right change.
 
@@ -62,6 +78,31 @@ and how often a capability was searched for and which (the `server_tool_use` blo
 ## 4. Results
 
 Each run is added here with its date, the deployed gateway version, the score and every turn marked wrong with why.
+
+### 23 November, 14:11 UTC — pass^3 after the 160-word fix (assist v69; not measured)
+
+Rowland: re-score the job after the 160-word cap is enforced in code (`briefJobClose` on `colleagueAsk`, `job_step` / gateway). **`node
+scripts/eval/luna-job.mjs --runs 3` on `main` (`4eab0f42`) — one ask, then STOPPED — NOT A RESULT.** The gateway refused before the
+model was asked:
+
+`Today's allowance for AI Mode is spent ($3). Manual Mode does everything meanwhile, and the conversation is kept.`
+
+| | Result | Asks | Cost | Notes |
+|---|---|---|---|---|
+| **The job** | **not marked** | 1 (allowance reply, no steps) | **$0** to the model on this attempt | **pass^3: no.** Re-run when the rolling 24 h window has enough of the **$3** check allowance back (after the 12:15 UTC run that used ~$1.06). |
+
+### 23 November, 12:15 UTC — the job re-scored after the *Check this* fix (assist v64; `claude-opus-5-5`, effort low)
+
+`scripts/eval/luna-job.mjs` on `main` with G5 live — **one marked run**, not three: the check door's **$3 daily dollar cap** was
+already partly spent (the 22 November exams); run 1 took the rest (~$1.06); run 2 stopped before the model was asked.
+
+| | Result | Asks | Cost | Notes |
+|---|---|---|---|---|
+| **The job** | **Finished alone: 13 of 14** | 7 (+1 cut-off ask, not marked) | **$1.06** on the complete run (`assist_usage` 12:14–12:15 UTC) | **65 s**, two goes (one carried on by the app). **No false *Check this***. **191 words** on the closing answer (160 asked). `--runs 3` blocked — allowance back from **15:50 UTC 23 November** on a rolling 24 h window. |
+
+All eight completed asks: `effort` low; seven ended `tool_use`, the closing answer `end_turn`; none `max_tokens` or refused.
+
+**Still not run:** pass^3 on the job, analysis and workbook on v64, effort `medium`, tool-search A/B.
 
 ### 22 November, 15:43 UTC — the job, the analysis suite and the workbook suite (assist v62; `claude-opus-5-5`, effort low)
 

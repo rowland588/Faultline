@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { fieldCoverage, missingFields, runTable, NOT_RECORDED, type Dataset } from '../table';
 import { stopsDataset, testsDataset } from '../datasets';
-import { applyReportOp, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
+import { applyReportOp, evidenceSaid, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
 import { earlierReadings, fileKey, originKey, resolveSource, sourceSaid, suggestName, type Source } from '../sources';
 import { chartSvg } from '../chartSvg';
 import type { Observation } from '../../../types';
@@ -42,6 +42,9 @@ describe('the table engine', () => {
     const between = runTable(stops, { filters: [{ column: 'day', op: 'between', from: '2026-11-03', to: '2026-11-09' }], measures: [{ op: 'count' }] });
     expect(between.totals[0]).toBe(1);
     expect(missingFields(stops, { groupBy: ['downtime class'], measures: [{ op: 'count' }] })).toEqual(['downtime class']);
+    type Q = Parameters<typeof missingFields>[1];
+    expect(missingFields(stops, { groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }], derive: [{ as: 'share' }] } as Q)).toEqual([]);
+    expect(missingFields(stops, { lookups: [{ as: 'Std £' }], measures: [{ op: 'sum', column: 'Std £' }] } as Q)).toEqual([]);
     expect(() => runTable(stops, { groupBy: ['downtime class'], measures: [{ op: 'count' }] })).toThrow(/holds no “downtime class” — it holds day, hour, line/);
   });
   it('says what the stops cannot hold', () => {
@@ -60,9 +63,27 @@ describe('the table engine', () => {
   });
 });
 
-const res = (id: string, groups: [string, number | null][], title = id): DataResult => ({
-  id, title, at: 0, source: { kind: 'dataset', id: 'stops:L2', name: 'Line 2 — stops' }, query: { groupBy: ['shift'], measures: [{ op: 'sum', column: 'minutes' }] },
-  result: { sheet: 'x', rowsScanned: 10, rowsMatched: 10, groups: groups.map(([k, v]) => ({ key: [k], values: [v], rows: 1, refs: [] })), groupsTotal: groups.length, totals: [groups.reduce((s, [, v]) => s + (v ?? 0), 0)], measures: ['sum of minutes'], groupBy: ['shift'], skipped: [], notes: [] },
+const res = (id: string, groups: [string, number | null][], title = id, column = 'minutes'): DataResult => ({
+  id, title, at: 0, source: { kind: 'dataset', id: 'stops:L2', name: 'Line 2 — stops' }, query: { groupBy: ['shift'], measures: [{ op: 'sum', column }] },
+  result: { sheet: 'x', rowsScanned: 10, rowsMatched: 10, groups: groups.map(([k, v]) => ({ key: [k], values: [v], rows: 1, refs: [] })), groupsTotal: groups.length, totals: [groups.reduce((s, [, v]) => s + (v ?? 0), 0)], measures: ['sum of ' + column], groupBy: ['shift'], skipped: [], notes: [] },
+});
+
+describe('a result’s paper trail', () => {
+  it('says a join and a row calc in words (A9)', () => {
+    const r: DataResult = {
+      ...res('Rj', [['A', 10]]),
+      query: {
+        groupBy: ['shift'],
+        measures: [{ op: 'sum', column: 'minutes' }],
+        lookups: [{ as: 'Std £', sheet: 'Rates', match: 'product', on: 'code', take: '£ per pack' }],
+        calcs: [{ as: 'Cost', a: 'minutes', op: '*', b: 'Std £' }],
+      },
+    };
+    const said = evidenceSaid(r);
+    expect(said).toMatch(/join — “Std £” — £ per pack from Rates/);
+    expect(said).toMatch(/matched by product with code on the other side/);
+    expect(said).toMatch(/“Cost” as minutes \* “Std £” on each row/);
+  });
 });
 
 describe('charts', () => {
@@ -83,6 +104,21 @@ describe('charts', () => {
     if ('why' in s) throw new Error(s.why);
     expect(s.notes.join(' ')).toMatch(/Not recorded \(no value, not zero\): B/);
     expect(chartSvg({ resultId: 'R2', type: 'column', measure: 0, title: 't' }, s)).toMatch(/n\/r/);
+  });
+  it('a chart drawn from a cut result says its finding is about shown groups only, on screen and in the downloaded graphic', () => {
+    const r = res('Rcut', [['A', 5], ['B', 9], ['C', 4]]);
+    r.result.groupsTotal = 8;
+    const spec: ChartSpec = { resultId: r.id, type: 'column', measure: 0, title: 'Stops' };
+    const s = seriesOf(spec, new Map([[r.id, r]]));
+    if ('why' in s) throw new Error(s.why);
+    expect(s.notes.join(' ')).toContain('Showing 3 of 8 groups');
+    expect(s.finding).toMatch(/^Showing 3 of 8 groups\. Among these:/);
+    expect(chartSvg(spec, s)).toContain('Showing 3 of 8 groups');
+    const one = res('Rone', [['A', 5]]);
+    one.result.groupsTotal = 8;
+    const single = seriesOf({ ...spec, resultId: one.id }, new Map([[one.id, one]]));
+    if ('why' in single) throw new Error(single.why);
+    expect(single.finding).toBe('Showing 1 of 8 groups; the other groups are not drawn.');
   });
   it('what changed between versions, in words', () => {
     const chart: Chart = { id: 'C1', at: 0, versions: [base, { ...base, percent: true }, { ...base, percent: true, exclude: ['Shift 3'] }] };
@@ -121,13 +157,47 @@ describe('a report built section by section', () => {
     expect(b.r.sections[0].evidence).toEqual(['R1']);
   });
 
-  it('a figure held in another conversation result is traced and that result added to evidence (22 November, job exam)', () => {
-    const R2 = res('R2', [['Line 3', -266568]]);
+  it('fills evidence only when none was named; explicit evidence never borrows a coincidental figure from another result', () => {
+    const R2 = res('R2', [['Line 3', -266568]], 'Packs below plan', 'packs');
     const all = new Map([[R1.id, R1], [R2.id, R2]]);
     const b = applyReportOp(r0, { op: 'add', section: { kind: 'finding', heading: 'Line 3', text: 'Line 3 is 266,568 packs below plan.', evidence: ['R1'] } }, all, charts, mk, 2);
     if (!b.ok) throw new Error(b.why);
-    expect(b.r.sections[0].evidence).toContain('R2');
-    expect(b.r.sections[0].unbacked).toBeUndefined();
+    expect(b.r.sections[0].evidence).toEqual(['R1']);
+    expect(b.r.sections[0].unbacked).toEqual(['266,568']);
+    const unnamed = applyReportOp(r0, { op: 'add', section: { kind: 'summary', heading: 'Line 3', text: 'Line 3 is 266,568 packs below plan.' } }, all, charts, mk, 2);
+    if (!unnamed.ok) throw new Error(unnamed.why);
+    expect(unnamed.r.sections[0].evidence).toEqual(['R2']);
+    expect(unnamed.r.sections[0].unbacked).toBeUndefined();
+  });
+
+  it('preserves the sign of currency variance and never adds averages to invent a total', () => {
+    const costs = res('cost', [['A', -88536]], 'Cost variance', 'GBP');
+    expect(unbackedFigures('Shift A variance was +£88,536.', [costs])).toEqual(['+£88,536']);
+    expect(unbackedFigures('Shift A variance was −£88,536.', [costs])).toEqual([]);
+    const oneGroup = res('one', [['A', -100]], 'Cost variance', 'GBP');
+    expect(unbackedFigures('Variance was +£100.', [oneGroup])).toEqual(['+£100']);
+    expect(unbackedFigures('The group was 100% of the recorded variance.', [oneGroup])).toEqual([]);
+    const average = res('average', [['A', 40], ['B', 60]]);
+    average.result.measures = ['average of weight'];
+    average.result.totals = [52];
+    expect(unbackedFigures('The measured average was 100 grams.', [average])).toEqual(['100']);
+    expect(unbackedFigures('The overall average was 52 grams.', [average])).toEqual([]);
+    expect(unbackedFigures('The adjustment was £4.', [])).toEqual(['4']);
+  });
+
+  it('checks the reported unit against its cited workbook measure', () => {
+    expect(unbackedFigures('Idle labour cost £120.', [R1])).toEqual(['120']);
+    expect(unbackedFigures('The shift lost 120 minutes.', [R1])).toEqual([]);
+    const cost = {...R1, result:{...R1.result, measures:['sum of cost (GBP)']}};
+    expect(unbackedFigures('Idle labour cost £120.', [R1, cost])).toEqual([]);
+    expect(unbackedFigures('Idle labour cost €120.', [cost])).toEqual(['120']);
+  });
+
+  it('keeps a machine or pack label from vouching for the same digits as a result', () => {
+    const packing = res('packing', [['Line 42', 25], ['Oats 500g', 7]]);
+    expect(unbackedFigures('Line 42 recorded 42 minutes.', [packing])).toEqual(['42']);
+    expect(unbackedFigures('Oats 500g lost £500.', [packing])).toEqual(['500']);
+    expect(unbackedFigures('Line 42 recorded 25 minutes.', [packing])).toEqual([]);
   });
 
   it('500 in a product size is not a figure (22 November, job exam)', () => {
@@ -136,7 +206,7 @@ describe('a report built section by section', () => {
   });
 
   it('a shortfall without its minus sign is held when the result is negative (22 November, job exam)', () => {
-    const neg = { ...R1, id: 'Rn', result: { ...R1.result, totals: [-266568] } };
+    const neg = res('Rn', [['Line 3', -266568]], 'Packs below plan', 'packs');
     expect(unbackedFigures('Line 3 shortfall 266,568 packs.', [neg])).toEqual([]);
   });
 
@@ -231,4 +301,10 @@ describe('the register', () => {
     expect(sourceSaid(s, undefined, { earlier: true })).toBe('“Shift report” — an earlier reading of the same file, came in 1 Nov; kept as it was read [source m]');
     expect(sourceSaid(s)).toBe('“Shift report” — shift.xlsx, came in 1 Nov, ready; holds Shift report (270 rows) [source m]');
   });
+});
+
+it('verifies report percentages against the measured share even when raw minutes have the same number', () => {
+  const r = res('R-jams', [['Jam',30],['Film',90]]);
+  expect(unbackedFigures('Jams accounted for 30% of downtime.', [r])).toEqual(['30%']);
+  expect(unbackedFigures('Jams cost 30 minutes, or 25% of downtime.', [r])).toEqual([]);
 });

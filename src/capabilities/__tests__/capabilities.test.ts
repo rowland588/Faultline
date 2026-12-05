@@ -47,19 +47,20 @@ describe('the registry and the schemas', () => {
     for (const s of CAPABILITY_SCHEMAS) { expect((s.input_schema as { type: string }).type).toBe('object'); expect(objects(s.input_schema)).toBe(true); }
   }, 60_000);   /* the first to load the whole module graph */
 
-  /* ONE NAMED EXCEPTION, BY ROWLAND'S WORD. The rule stands — the AI never deletes a record, never puts one away, never marks
+  /* NAMED EXCEPTIONS, BY ROWLAND'S WORD. The rule stands — the AI never deletes a record, never puts one away, never marks
      evidence verified (docs/DIRECTION.md, rule 3) — and no capability may be named for any of them. On 21 November 2026 an
      archive_customer was built, refused here, taken out, and the rule put to him: "Let luna archive a customer on a confirm card."
      So that one name is allowed, on terms this test holds: it is a write (it never runs without the person's yes). What it does and
      does not touch is held by visits.test (nothing deleted, only the customer's archive stamp, undone by continue_customer).
      A new name matching the pattern is a FAILURE — it is never added to this list without his word, quoted and dated here. */
   const BY_ROWLANDS_WORD: ReadonlyMap<string, string> = new Map([
+    ['archive_luna_project', '1 December 2026 — “Archive it so I can restore it”'],
     ['archive_customer', '21 November 2026 — "Let luna archive a customer on a confirm card"'],
   ]);
-  it('nothing deletes, removes, archives or verifies — but a customer, archived on a confirm card by Rowland’s word; no write or note accepts verified', async () => {
+  it('nothing deletes, removes, archives or verifies — except confirmed, reversible customer and project archives; no write or note accepts verified', async () => {
     const { reg } = await fresh();
     const named = reg.CAPABILITIES.map(c => c.name).filter(n => /delete|remove|archive|verif/.test(n));
-    expect(named).toEqual([...BY_ROWLANDS_WORD.keys()]);
+    expect(named.sort()).toEqual([...BY_ROWLANDS_WORD.keys()].sort());
     for (const n of named) expect(reg.capabilityByName(n)?.kind).toBe('write');
     expect(JSON.stringify(CAPABILITY_SCHEMAS)).not.toContain('"verified"');
     const r = reg.capabilityByName('raise_problem')?.validate({ lineId: 'w', words: 'x', priority: 'low', how: 'verified' });
@@ -74,11 +75,14 @@ describe('the registry and the schemas', () => {
     const qw = of('query_workbook'), qd = of('query_data');
     expect(qw.input_schema.properties.derive).toBeTruthy();
     expect(qw.input_schema.properties.derive).toEqual(qd.input_schema.properties.derive);
-    /* …and the same `parts`, `having` and `top` (22 November, A2 and A6) — one question, whatever the source */
+    /* …and the same `parts`, `having`, `top`, and `calcs` (22 November, A2 and A6; A4 adds lookups and calcs on query_data too) */
     for (const k of ['parts', 'having', 'top']) {
       expect(qw.input_schema.properties[k]).toBeTruthy();
       expect(qw.input_schema.properties[k]).toEqual(qd.input_schema.properties[k]);
     }
+    expect(qw.input_schema.properties.calcs).toBeTruthy();
+    expect(qd.input_schema.properties.calcs).toBeTruthy();
+    expect(qd.input_schema.properties.lookups).toBeTruthy();
     /* A CEILING THAT ONLY COMES DOWN, or moves with a sentence saying what Luna can ask for that she could not (docs/LUNA-ANALYSIS.md):
        these two are sent with every ask. 22 November: +726 and +782 characters for `derive` — a rate, a share, a change, a running
        total and a rank in the question itself, where each was a work_out a group. The same day, +533 on query_workbook for a
@@ -87,9 +91,11 @@ describe('the registry and the schemas', () => {
        three things she could not ask at all: a PART of a date as a column (A2 — "are Mondays worse?", "which hour?", by quarter;
        and a stop tied to what was made on its DAY when the log holds a start time), a condition on a group's figure (A6 —
        "which lines lost more than an hour?", with how many did), and the top few WITHIN each group (A6 — "the top three reasons on
-       each line", every line there, where one cut gave the fifty biggest pairs with whole lines missing). */
-    expect(JSON.stringify(qw).length).toBeLessThanOrEqual(7118);
-    expect(JSON.stringify(qd).length).toBeLessThanOrEqual(4691);
+       each line", every line there, where one cut gave the fifty biggest pairs with whole lines missing). 23 November, A4: lookups
+       and calcs on query_data — one engine for every source (`source` on a lookup). 23 November, A7: median, p10, p25, p75, p90,
+       stdev on both question tools (+124 on query_workbook, +127 on query_data). */
+    expect(JSON.stringify(qw).length).toBeLessThanOrEqual(7242);
+    expect(JSON.stringify(qd).length).toBeLessThanOrEqual(6913);
   });
 
   it('validate refuses bad input with a sentence', async () => {
@@ -116,7 +122,7 @@ describe('runCall', () => {
     const { reg, a } = await seedTwoLines();
     const client = ctx({ level: 'client' });
     for (const c of reg.CAPABILITIES.filter(x => x.kind === 'read')) {
-      const input = c.name === 'find' || c.name === 'resolve' || c.name === 'resolve_record' || c.name === 'resolve_source' || c.name === 'plan_work' || c.name === 'plan_investigation' ? { words: 'line' } : c.name === 'source_fields' ? { source: `stops:${a.id}` } : c.name === 'understand_task' ? { words: 'losing production time', lineId: a.id } : c.name === 'tool_intel' ? { tool: 'stops' } : c.name === 'assess_evidence' ? { tool: 'stops', lineId: a.id } : c.name === 'pareto' ? { lineId: a.id } : c.name === 'run_analysis' ? { question: 'sure', name: 'Fill', values: [1, 2, 3, 4, 5, 6, 7, 8] } : c.name === 'fishbone_state' ? { lineId: a.id } : c.name === 'line_state' || c.name === 'outcomes' || c.name === 'history' ? { lineId: a.id } : c.name === 'tool_records' ? { lineId: a.id } : c.name === 'recall' ? { words: 'film' } : c.name === 'project_state' || c.name === 'run_calculator' || c.name === 'draft_state' || c.name === 'read_record' || c.name.startsWith('workbook_') || c.name === 'query_workbook' || c.name === 'query_data' || c.name === 'explain_change' || c.name === 'explain_variance' || c.name === 'join_results' || c.name === 'refresh_report' || c.name === 'find_in_document' || c.name === 'draft_pm_list' || c.name === 'list_procedures' ? null : {};
+      const input = c.name === 'find' || c.name === 'resolve' || c.name === 'resolve_record' || c.name === 'resolve_source' || c.name === 'plan_work' || c.name === 'plan_investigation' ? { words: 'line' } : c.name === 'find_person' ? { who: 'Sam' } : c.name === 'describe_connection' ? { kind: 'workbook' } : c.name === 'source_fields' ? { source: `stops:${a.id}` } : c.name === 'understand_task' ? { words: 'losing production time', lineId: a.id } : c.name === 'tool_intel' ? { tool: 'stops' } : c.name === 'assess_evidence' ? { tool: 'stops', lineId: a.id } : c.name === 'pareto' ? { lineId: a.id } : c.name === 'run_analysis' ? { question: 'sure', name: 'Fill', values: [1, 2, 3, 4, 5, 6, 7, 8] } : c.name === 'fishbone_state' ? { lineId: a.id } : c.name === 'line_state' || c.name === 'outcomes' || c.name === 'history' ? { lineId: a.id } : c.name === 'tool_records' ? { lineId: a.id } : c.name === 'recall' ? { words: 'film' } : c.name === 'project_state' || c.name === 'run_calculator' || c.name === 'draft_state' || c.name === 'draft_email' || c.name === 'read_record' || c.name.startsWith('workbook_') || c.name === 'query_workbook' || c.name === 'query_data' || c.name === 'explain_change' || c.name === 'explain_variance' || c.name === 'join_results' || c.name === 'refresh_report' || c.name === 'find_in_document' || c.name === 'document_look' || c.name === 'draft_pm_list' || c.name === 'list_procedures' || c.name === 'resolve_report_section' || c.name === 'map_dataset' || c.name === 'run_loss_engine' || c.name === 'narrate_loss_report' ? null : {};
       if (input === null) continue;
       expect((await reg.runCall(client, call(c.name, input), { confirmed: false })).ok, c.name).toBe(true);
     }
@@ -126,6 +132,7 @@ describe('runCall', () => {
       ['link_to_project', { projectId: 'nope', problemId: 'pa1' }],
       ['add_department', { area: 'Dispatch' }], ['file_photo', { photoKey: 'k', to: 'line', lineId: a.id }],
       ['start_measurement', { tool: 'stops', lineId: a.id }], ['note_knowledge', { lineId: a.id, says: 'It is the film', known: 'reported' }], ['draw_diagram', { set: 'flow', capture: { title: 'x', steps: [{ what: 'Cook', kind: 'operation', time: 2, timeUnit: 'minutes', dist: null, distUnit: '' }] } }],
+      ['send_email', { to: 'john@example.com' }],
     ];
     for (const [name, input] of writes) {
       const r = await reg.runCall(client, call(name, input), { confirmed: true });
@@ -268,6 +275,13 @@ describe('the writes write what the page writes', () => {
     const { db, reg, a } = await seedTwoLines();
     const r = await reg.runCall(ctx(), call('start_project', { name: 'Wrapper waste down', method: 'dmaic', lineIds: [a.id] }), { confirmed: true });
     if (!r.ok) throw new Error(r.why);
+    const lineView = await reg.runCall(ctx(), call('line_state', {lineId: a.id}), {confirmed: false});
+    expect(lineView.ok && (lineView.data as {projects: {name: string; method: string}[]}).projects)
+      .toContainEqual(expect.objectContaining({name: 'Wrapper waste down', method: 'DMAIC'}));
+    const recovery = await reg.runCall(ctx(), call('start_project', {name: 'Bagger recovery', method: 'dmaic', program: 'line-recovery', lineIds: [a.id]}), {confirmed: true});
+    if (!recovery.ok) throw new Error(recovery.why);
+    const projectView = await reg.runCall(ctx(), call('project_state', {projectId: (recovery.data as {id: string}).id}), {confirmed: false});
+    expect(projectView.ok && (projectView.data as {project: {method: string}}).project.method).toBe('Line recovery · DMAIC');
     const p = (await db.ensureProjects()).find(x => x.name === 'Wrapper waste down');
     expect(p?.method).toBe('dmaic');
     expect((await db.allPaceLines()).filter(l => l.projectId === p?.id).map(l => l.workspaceId)).toEqual([a.id]);
@@ -401,6 +415,37 @@ describe('a read never crosses to another customer — the code will not make it
     const lineB = await reg.runCall(ctx(), call('find', { words: 'line b' }), { confirmed: false });
     expect(lineB.ok && lineB.refs.map(x => x.label)).not.toContain('Line B');
     expect((await reg.runCall(ctx(), call('line_state', { lineId: a.id }), { confirmed: false })).ok).toBe(true);
+  }, 60_000);
+
+  it('Artifacts stay with the customer in hand — another customer’s and an archived customer’s are not listed', async () => {
+    const { db, reg } = await seedTwoLines();
+    const t = Date.now();
+    const html = '<!doctype html><title>x</title>';
+    const art = (id: string, client: string, title: string) => db.putStudy({
+      id, tool: 'talk', name: title,
+      facts: { lunaArtifact: true, client, htmlArtifacts: [{ id, reportId: 'r-' + id, reportVersion: 1, title, html, at: t, updatedAt: t }] } as never,
+      uses: [], startedAt: t, createdAt: t, updatedAt: t,
+    });
+    await art('art-a', 'Acme Foods', 'Acme dashboard');
+    await art('art-b', 'Brook Dairy', 'Brook dashboard');
+    await chosen('Acme Foods');
+    try {
+      const listed = await reg.runCall(ctx(), call('list_artifacts', {}), { confirmed: false });
+      expect(listed.ok).toBe(true);
+      expect(JSON.stringify(listed)).toContain('Acme dashboard');
+      expect(JSON.stringify(listed)).not.toContain('Brook dashboard');
+      const openB = await reg.runCall(ctx(), call('open_artifact', { artifactId: 'art-b' }), { confirmed: false });
+      expect(openB.ok).toBe(false);
+      if (!openB.ok) expect(openB.why).toMatch(/Brook Dairy/);
+      const openA = await reg.runCall(ctx(), call('open_artifact', { artifactId: 'art-a' }), { confirmed: false });
+      expect(openA.ok).toBe(true);
+      if (openA.ok) expect(openA.show?.kind).toBe('artifact');
+    } finally { await chosen(''); }
+    const { archiveCustomer } = await import('../../lib/customers');
+    expect((await archiveCustomer('Brook Dairy')).ok).toBe(true);
+    const after = await reg.runCall(ctx(), call('list_artifacts', {}), { confirmed: false });
+    expect(after.ok).toBe(true);
+    expect(JSON.stringify(after)).not.toContain('Brook dashboard');
   }, 60_000);
 
   it('what is left alone: a write waits for the person’s yes on its card; a record that is nobody’s is refused to nobody', async () => {

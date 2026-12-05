@@ -57,7 +57,7 @@ const KEYBOARD_MIC = 'Tap the box, then the microphone on your keyboard, and tal
 let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, permissions: ['microphone'] });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 /* nothing is recorded: every microphone the app opens to record is counted, across reloads, and must stay none */
@@ -161,6 +161,7 @@ ok(await tile.count() === 1, '1 the line’s page offers Line Talk among its too
 ok(await tile.evaluate(e => !!e.closest('.pl-tools-more')), '1 none yet on the line — listed under Not used on this line yet', await tile.innerText());
 await tile.click(); await settle(800);
 ok(/#\/talk\?line=/.test(page.url()), '1 it opens Line Talk on the line', page.url());
+await page.locator('.tk-new .tk-start').filter({hasText:/Start a Line Talk on Line 7/}).waitFor();
 ok(/Start a Line Talk on Line 7/.test(await page.locator('.tk-new .tk-start').innerText()), '1 Start a Line Talk on Line 7');
 await page.locator('.tk-new .tk-start').click(); await settle(800);
 const talkId = page.url().match(/#\/talk\/([^?]+)/)?.[1];

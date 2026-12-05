@@ -1,4 +1,5 @@
 import React from 'react';
+import { captureInstallOffer } from './lib/appInstall';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { startTrail } from './state/navHistory';
@@ -16,12 +17,7 @@ import './styles.css';
 import './brand/tokens.css';
 import './brand/workspace.css';
 
-/* LUNA — SPECTRUM (11 November): AI Mode wears Luna's own theme (styles.css, html[data-luna]); the rest of the app is as it was until
-   the identity is agreed. Set from the address, so it follows every way into and out of #/ai (Luna's runtime persists across pages). */
-/* Spectrum everywhere since 11 November (docs/LUNA-LOOK.md) — the landing page, signed out, keeps its own look */
-const lunaTheme = () => { document.documentElement.dataset.luna = 'on'; };
-window.addEventListener('hashchange', lunaTheme);
-lunaTheme();
+captureInstallOffer();
 
 // Boot the cloud sync loop. No-ops unless Supabase is configured AND a session
 // is restored — the app is fully usable offline with neither.
@@ -60,7 +56,9 @@ void navigator.storage?.persist?.().catch(() => {});
    as soon as the administrator has saved Faultline's Application ID — the kept copy holds with no signal */
 void import('./cloud/appSettings').then(m => m.loadAppSettings()).catch(() => {});
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root');
+if (!root) throw new Error('Faultline could not find its root element.');
+createRoot(root).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>,

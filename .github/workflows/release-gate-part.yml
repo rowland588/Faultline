@@ -39,13 +39,13 @@ jobs:
       # Ubuntu's older Poppler joins words in these embedded-font PDFs; use the same
       # generation as the review workspace so text assertions inspect the actual words.
       - uses: mamba-org/setup-micromamba@v2
-        if: inputs.phase != 'core'
+        if: inputs.phase != 'core' && inputs.phase != 'sync'
         with:
           environment-name: pdf-tools
           create-args: poppler=25.07.0
           cache-environment: true
       - name: Use pinned PDF inspection tools
-        if: inputs.phase != 'core'
+        if: inputs.phase != 'core' && inputs.phase != 'sync'
         shell: bash -el {0}
         run: |
           pdf_bin=$(command -v pdftotext)
@@ -103,18 +103,21 @@ jobs:
         if: always()
         run: |
           cat "$RUNNER_TEMP/release-gate/summary.txt" 2>/dev/null || true
-          for log in "$RUNNER_TEMP/release-gate/"*.log; do
-            if grep -Eq '^FAIL|^MISSING|Error:|TimeoutError|NOT accepted|acceptance check.*failed' "$log"; then
-              echo "::group::$(basename "$log")"
-              grep -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
-              tail -n 100 "$log"
-              echo '::endgroup::'
-            fi
-          done
+          while IFS= read -r line; do
+            [[ "$line" == FAIL\ * ]] || continue
+            name=${line#FAIL }
+            name=${name% (*}
+            log="$RUNNER_TEMP/release-gate/$(tr ' /' '__' <<< "$name").log"
+            [ -f "$log" ] || continue
+            echo "::group::$(basename "$log")"
+            grep -A 3 -E '^FAIL|^MISSING|Error:|TimeoutError' "$log" || true
+            tail -n 100 "$log"
+            echo '::endgroup::'
+          done < "$RUNNER_TEMP/release-gate/summary.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-${{ inputs.phase }}-${{ inputs.shard-index }}-${{ github.run_id }}
+          name: release-${{ inputs.phase }}-${{ inputs.shard-index }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/release-gate/
             ${{ runner.temp }}/*vite.log

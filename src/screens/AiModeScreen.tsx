@@ -1,3 +1,20 @@
+import { briefingRequest } from '../colleague/presentAsk';
+import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
+import { RoomDemoStage } from '../colleague/RoomDemoStage';
+import type { ReportSection } from '../lib/data/outputs';
+import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
+import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
+import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
+import { filmRequest } from '../colleague/lessonFilm';
+import { LibraryPlayer } from '../colleague/LibraryPlayer';
+import type { KeptMedia } from '../colleague/mediaLibrary';
+import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
+import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
+import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
+import { artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
+import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
+import { LunaGlobe } from '../colleague/LunaGlobe';
+import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
 import {isAreaPlace} from '../lib/areaPlace';
@@ -14,7 +31,7 @@ import type { ActionSource } from '../lib/actionSources';
  *            took ("Problems on the register — 4 open on Line 3", the records as chips that open Manual Mode), a figure
  *            it was not sure of as Check this, and up to three follow-ups; a WRITE as a card — what it will do, Do it ·
  *            Not now — and nothing writes without the tap;
- *   left     (a desk) the conversations, newest first, and New conversation;
+ *   left     (a desk) the hamburger drawer — New chat, Chats, Projects (Luna work folders), Library (files);
  *   right    (a desk; a sheet on a phone) the CONTEXT: what it is on now (the thread, its place as chips, its notes each
  *            saying how it is known), what is parked (Back to this), and the Sources — every record read or changed.
  * The composer is Line Talk's (tools/talk/hearing — the phone's own speech recognition — and talkPictures for photos).
@@ -23,66 +40,82 @@ import type { ActionSource } from '../lib/actionSources';
  *
  * WHICH RECORD: a study of tool `talk`, facts.colleague (no new table). WHERE IT SHOWS: here; the door is the top bar's
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
-import { greetName } from '../lib/greetName';
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice } from '../colleague/lunaPanel';
+import { openSearch } from '../ui/JumpTo';
+import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
 import { conversationFocus, drawWhatWasAsked, earlierResults, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
 import { LUNA_BAR_SLOT } from '../ui/ContextBar';
-import { deleteStudy, getStudy, listAllStudies, listWorkspaces, onDataChange, patchStudy, putBlob, putStudy } from '../db';
-import { offerUndo } from '../ui/Undo';
+import { getStudy, listAllStudies, listWorkspaces, onDataChange, patchStudy, putBlob, putStudy } from '../db';
 import { useSession } from '../cloud/session';
 import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
-import { niceDay, todayISO } from '../lib/weeks';
-import { nav, useRoute, type Route } from '../state/useRoute';
+import { isoDay, niceDay, todayISO } from '../lib/weeks';
+import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
 import { Icon, type IconName } from '../ui/Icon';
 import { MoreMenu, type MoreItem } from '../ui/parts';
 import { Fold } from '../ui/Fold';
-import { Sheet } from '../ui/Sheet';
+import { Sheet, SheetRow } from '../ui/Sheet';
 import { PreferencesSheet } from '../ui/PreferencesSheet';
+import { attendanceQuestion, attendanceReply, chatSpeaker, meetingRecall } from '../colleague/meetingMemory';
+import { learnFromMethodFeedback, observeMethodUse, practiceHint } from '../colleague/practiceMemory';
 import { preferencesText } from '../lib/preferences';
 import { Ear, NOTHING_HEARD, joinWords, recognitionOf, troubleSaid, type Trouble } from '../tools/talk/hearing';
 import { pictureForAssistant } from '../tools/talk/talkPictures';
 import { photoLabels } from '../tools/talk/talk';
 import { TALK_LIMITS } from '../tools/talk/talkAssist';
 import { useBlobUrl } from '../lib/useBlobUrl';
-import { CAPABILITIES, capabilityByName, previewCall, runCall } from '../capabilities/registry';
+import { capabilityByName, previewCall, runCall } from '../capabilities/registry';
 import { approveJobWrites } from '../capabilities/job';
 import type { CapCall, CapCtx, CapRef, ColleagueDraft, ColleagueJob } from '../capabilities/types';
 import { JobList } from '../colleague/JobList';
 import { KeepUpNews } from '../colleague/KeepUpNews';
+import { ServerJobNews } from '../colleague/ServerJobNews';
+import { handOpenJobToServer } from '../colleague/serverJobHandoff';
+import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
+import { StandingDigestNews } from '../colleague/StandingDigestNews';
+import { asksForChatRecall } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
+import { helloSaid } from '../colleague/hello';
+import { accountName, greetName } from '../lib/greetName';
 import { usedOf } from '../colleague/turnRules';
 import { evidenceFor, nextStep, routeOfTask, type TaskStep } from '../capabilities/task';
 import { WORK_PANE, paneSrc } from '../lib/pane';
 import { WorkContext, EnvStart } from '../colleague/WorkContext';
-import { onShowInEnvironment } from '../colleague/environment';
 import { captured, metricsOf, missing, toolTitle, valueWords } from '../capabilities/drafts';
 import { studyHref } from '../lib/studyLinks';
 import { can as canAt } from '../lib/access';
 import {
-  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, gatewayTurns,
-  isConversation, newConversation, parkedThreads, setCurrent, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
+  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, conversationInput,
+  isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
+import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
-import { setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
-import { CONVERSATION_KEY, CONVERSATION_SAID, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking } from '../colleague/voice';
+import { fastChatKind } from '../tools/colleague/colleagueAssist';
+import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
+import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
+import { conversationAct, discussionOnly, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
-import { forSpeech, isEcho, isEchoTail, nextChunks, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { ConversationMode } from '../colleague/ConversationMode';
+import { enterConversationMode } from '../colleague/lunaPanel';
+import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
+import { navigationIntent, projectMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
   EARCON_KEY, FLOOR_LIMIT, HeadsetButton, SAY_TO_ANSWER, ScreenKeeper, buttonSaid, cardPrompt, earcon, floorCheck, jobBatchCardPrompt, keepSaid, phaseOf, pressAction,
   realEnv, reopenAfterSpeech, shouldBargeIn, spokenAnswer, unspoken, type ButtonState, type CheckItem, type KeepState,
 } from '../colleague/floor';
 import { leftSaid, useTimers } from '../colleague/timers';
+import { useReminders } from '../colleague/reminders';
 import type { ToolStudy } from '../lib/study';
 import type { CapResult } from '../capabilities/types';
 import { factoryDraftFor, takeDocument } from '../capabilities/factoryBuild';
@@ -96,25 +129,42 @@ import type { ColleagueWorkbook } from '../capabilities/types';
 import { FactoryDocSheet, FactoryDraftBox, type DocPicked } from '../colleague/AiFactory';
 import { photoSaid, placeSaid, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { VideoRecorder, videoCaptureSupported } from '../tools/video/VideoRecorder';
-import { allSources, outputsOfConversation, ownerFor } from '../capabilities/data';
+import { allSources, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
 import { keepWorkbookFile } from '../lib/workbook/carry';
-import type { Chart, ConvReport, DataResult } from '../lib/data/outputs';
-import { ChartCard, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
+
+import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow } from '../lib/activeClient';
-import { GRAPH_OFFER, graphAsked, resultToDraw } from '../colleague/autoChart';
+import { activeClientNow, clientScope } from '../lib/activeClient';
+import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
+import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
-import { attachWorkbook, attachWorkbooks, importDowntime } from '../colleague/attachWorkbook';
+import { LunaDrawer } from '../colleague/LunaDrawer';
+import { allPaceLines } from '../db/pace';
+import { listWorkspaces as readFactoryLines } from '../db/workspaces';
+import { allProjects, ensureProjectFolder } from '../db/projects';
+import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
+import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
+import { sayReceipt, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
+import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
 import { changedSaid } from '../colleague/knows';
 import { ConnectSheet, type ConnectStep } from '../colleague/ConnectSheet';
 import { WhoseSheet } from '../colleague/WhoseSheet';
+import { ConnectionAbilities } from '../colleague/ConnectionAbilities';
+import type { ConnectionKind } from '../lib/data/connectionAbilities';
 import { fetchLink, fileLinkIn, linkKind } from '../lib/fileLink/link';
+import { LINK_FILE_EVENT, takeLink } from '../lib/fileLink/pending';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** A day rule in a note, before the first line of that day. An ordinary chat is unchanged. */
+function withNoteDay(turns: readonly { at: number }[], takingDown: boolean, i: number, row: JSX.Element): JSX.Element[] {
+  const t = turns[i];
+  if (!t || !takingDown || !noteDayBreak(i === 0 ? undefined : turns[i - 1].at, t.at)) return [row];
+  return [<li key={'day-' + isoDay(t.at)} className="note-day" data-note-day>{noteDayLabel(t.at)}</li>, row];
+}
 const longDay = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const QUIET_MS = 6000;
 /** How long after Luna stops before the microphone opens again (her speaker still ringing, its end said a little early). */
@@ -128,7 +178,7 @@ const isDesk = () => { try { return window.matchMedia('(min-width: 1100px)').mat
 /** AI Mode's screen. Mounted once by colleague/LunaHost and kept alive across the app (docs/LUNA-WORKSPACE.md W1): `route` is the last
  *  address it was shown at, `shown` whether it is on screen now (it writes the address only then), `slot` where it is drawn. With AI
  *  Mode off the router draws it alone, saying so. */
-export function AiModeScreen({ route: given, shown = true, slot = 'page', page }: { route?: Route; shown?: boolean; slot?: 'page' | 'panel'; page?: Route } = {}) {
+export function AiModeScreen({ route: given, shown = true, slot = 'page', page, hall = false }: { route?: Route; shown?: boolean; slot?: 'page' | 'panel'; page?: Route; hall?: boolean } = {}) {
   const here = useRoute();
   const route = given ?? here;
   const on = useAiMode();
@@ -140,19 +190,50 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page }
   const lineQ = route.query.get('line') ?? '';
   const projectQ = route.query.get('project') ?? '';
   const [all, setAll] = useState<ToolStudy[] | null>(null);
-  const load = useCallback(async () => setAll((await listAllStudies()).filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt)), []);
+  const [folders, setFolders] = useState<ToolStudy[] | null>(null);
+  const load = useCallback(async () => {
+    const [studies, methods, factory, placement] = await Promise.all([listAllStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
+    const customers = clientScope(factory, placement, '');
+    setAll(studies.filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt));
+    const folders = studies.filter(isLunaFolder);
+    const represented = new Set(folders.map(f => (f.facts as LunaFolderFacts).faultlineProjectId ?? f.id));
+    for (const method of methods) {
+      if (represented.has(method.id)) continue;
+      const names = customers.projectClients(method.id);
+      const folder = newLunaFolder({ id: method.id, name: method.name, at: method.createdAt, ownerId: method.ownerId, client: names.length === 1 ? names[0] : undefined });
+      folders.push({ ...folder, facts: { ...folder.facts, faultlineProjectId: method.id, projectArchivedAt: method.archivedAt } as LunaFolderFacts });
+    }
+    setFolders(folders.sort((a, b) => b.updatedAt - a.updatedAt));
+  }, []);
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
-  const [open, setOpen] = useState<{ key: string; id?: string }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
+  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
+  const folderQ = route.query.get('folder') ?? '';
+  const projectView = route.query.get('projectView');
+  const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
+  useEffect(() => { if (projectView && folderQ) setOverviewId(folderQ); }, [projectView, folderQ]);
+  const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
   const [listSheet, setListSheet] = useState(false);
-  /* AI MODE CALM (11 November, F2 — docs/DESIGN.md: "AI Mode is the simplest place in the app"): at a desk the conversations are one tap
-     away (Conversations), shut until asked for, the choice kept on this device */
-  const [listOn, setListOn] = useState(() => { try { return localStorage.getItem('fl-ai-list') === '1'; } catch { return false; } });
-  const showList = (busy: boolean) => {
+  /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it
+     away); on a phone the env bar’s hamburger opens the same list as a left drawer. Never buried in ⋯. */
+  const [listOn, setListOn] = useState(() => {
+    try {
+      const v = localStorage.getItem('fl-ai-list');
+      if (v === '0') return false;
+      if (v === '1') return true;
+    } catch { /* this visit */ }
+    return typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches;
+  });
+  const showList = useCallback((busy: boolean) => {
     if (busy || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
-    setListOn(v => { try { localStorage.setItem('fl-ai-list', v ? '0' : '1'); } catch { /* this visit only */ } return !v; });
-  };
+    setListOn(v => {
+      const next = !v;
+      try { localStorage.setItem('fl-ai-list', next ? '1' : '0'); } catch { /* this visit */ }
+      return next;
+    });
+  }, [slot]);
+  useEffect(() => onChats(() => showList(false)), [showList]);
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
   /* a conversation asked for from a page (the case file's Continue with Luna, W4) — opened in the panel */
@@ -169,6 +250,11 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page }
     if (cQ && cQ !== lastC.current && cQ !== open.id) setOpen({ key: uid(), id: cQ });
     lastC.current = cQ;
   }, [cQ, open.id]);
+  const lastFolder = useRef(folderQ);
+  useEffect(() => {
+    if (folderQ !== lastFolder.current) setViewFolder(folderQ || undefined);
+    lastFolder.current = folderQ;
+  }, [folderQ]);
   /* arriving from another line or project while AI Mode is open (the door pressed on a line's page with the page kept): a new
      conversation on it — never the one in hand carried on under a place it was not about (9 November) */
   const placeQ = lineQ || projectQ ? `${lineQ}|${projectQ}` : '';
@@ -198,24 +284,88 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page }
   }
 
   const pick = (id?: string) => {
+    setOverviewId(undefined);
+    const chat = id ? all?.find(s => s.id === id) : undefined;
+    if (chat) setViewFolder(folderIdOf(chat));
     setOpen({ key: uid(), ...(id ? { id } : {}) });
     setListSheet(false);
-    if (shownRef.current && slotRef.current === 'page') try { history.replaceState(historyState(), '', id ? `#/ai?c=${encodeURIComponent(id)}` : '#/ai'); } catch { /* the page still follows */ }
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = id ? `#/ai?c=${encodeURIComponent(id)}` : viewFolder && !chat ? `#/ai?folder=${encodeURIComponent(viewFolder)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
   };
-  const list = <ConversationList all={all} openId={open.id} onPick={pick} onGone={id => { if (id === open.id) pick(); }} />;
+  const startNote = () => {
+    setOverviewId(undefined);
+    setOpen({ key: uid(), note: true });
+    setListSheet(false);
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = viewFolder ? `#/ai?folder=${encodeURIComponent(viewFolder)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
+  };
+  /** Leave the note on screen. The lines stay in Notes. The microphone is stopped by the note before this runs. */
+  const leaveNote = () => {
+    setOverviewId(undefined);
+    setOpen({ key: uid() });
+    if (deskWide() && slot === 'page') setListOn(true);
+    else setListSheet(true);
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = viewFolder ? `#/ai?folder=${encodeURIComponent(viewFolder)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
+  };
+  const openFolder = (id?: string) => {
+    const folder = folders?.find(f => f.id === id);
+    if (folder && (folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder));
+    setOverviewId(undefined);
+    setViewFolder(id);
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = open.id
+        ? `#/ai?c=${encodeURIComponent(open.id)}`
+        : id ? `#/ai?folder=${encodeURIComponent(id)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
+  };
+  const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
+  if (hall) {
+    const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
+    return (
+      <LunaPlace.Provider value="page">
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+          onMade={id => {
+            setOpen(o => ({ ...o, id }));
+            if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
+          }}
+          onList={() => { /* hall: thread in ConversationMode sheet */ }}
+          onNew={() => pick()} onEndNote={leaveNote} />
+      </LunaPlace.Provider>
+    );
+  }
   return (
     <LunaPlace.Provider value={slot}>
     <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' ? ' is-list' : '')} data-ai data-ai-slot={slot}>
-      <aside className="ai-list" aria-label="Conversations">{list}</aside>
-      <Conversation key={open.key} id={open.id} start={open.id ? undefined : start} screen={screen} shown={shown} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+      <aside className="ai-list" aria-label="Chats">{listSheet ? null : list}</aside>
+      {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
+        <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
+        <LunaProjectOverview key={overview.id} folder={overview} openTool={href => {
+          const chat = all?.find(s => s.id === open.id && folderIdOf(s) === overview.id)
+            ?? all?.find(s => folderIdOf(s) === overview.id && !(s.facts as { archivedChat?: boolean }).archivedChat);
+          setViewFolder(overview.id);
+          pick(chat?.id);
+          openAsWork(href);
+        }} /></main>}
+      <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
-      }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} />
-      <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Conversations">{list}</Sheet>
+      }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} onEndNote={leaveNote} />
+      </div>
+      <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
     </div>
     </LunaPlace.Provider>
   );
@@ -231,91 +381,39 @@ function openAsWork(href: string): void {
   nav(href);
 }
 
-/* EARLIER CONVERSATIONS, EACH WITH ITS OPTIONS (10 November — Rowland: "earlier conversations can't delete them, need options"):
-   ⋯ on a row opens Rename (typed over in its place; the person's name wins over the subject's) and Delete (asked first, then
-   offered back with Undo — the conversation whole, its turns and threads; the records it made stay where they are). */
-function ConversationList({ all, openId, onPick, onGone }: { all: ToolStudy[] | null; openId?: string; onPick: (id?: string) => void; onGone: (id: string) => void }) {
-  const [menu, setMenu] = useState<string | null>(null);
-  const [naming, setNaming] = useState<{ id: string; text: string } | null>(null);
-  const rename = async (id: string, text: string) => {
-    setNaming(null);
-    const name = text.trim().slice(0, 80);
-    await patchStudy(id, cur => ({ name: name || cur.name, facts: { ...cur.facts, named: name || undefined } as ToolStudy['facts'] }));
-  };
-  const remove = async (s: ToolStudy, title: string) => {
-    setMenu(null);
-    if (!window.confirm(`Delete the conversation “${title}”? What was said in it goes with it — anything it made (problems, studies, reports) stays where it is.`)) return;
-    const undo = await deleteStudy(s.id);
-    onGone(s.id);
-    offerUndo(`Conversation “${title}” deleted`, undo);
-  };
-  return (
-    <>
-      <button type="button" className="btn ai-new" onClick={() => onPick()}><Icon name="plus" size="1.05em" />New conversation</button>
-      <p className="ai-list-h">Earlier</p>
-      {all === null ? <p className="sub ai-list-none">Reading…</p> : all.length === 0 ? <p className="sub ai-list-none">None yet — what you ask is kept here.</p> : (
-        <ul className="ai-convs">
-          {all.map(s => {
-            const f = factsOfConversation(s);
-            const title = conversationTitle(f, s.name);
-            if (naming?.id === s.id) {
-              return (
-                <li key={s.id} className="ai-conv-row">
-                  <form className="ai-conv-name" onSubmit={e => { e.preventDefault(); void rename(s.id, naming.text); }}>
-                    <input autoFocus aria-label="The conversation's name" value={naming.text} maxLength={80} onChange={e => setNaming({ id: s.id, text: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') setNaming(null); }} />
-                    <button type="submit" className="btn btn-primary">Save</button>
-                    <button type="button" className="btn" onClick={() => setNaming(null)}>Cancel</button>
-                  </form>
-                </li>
-              );
-            }
-            return (
-              <li key={s.id} className="ai-conv-row">
-                <button type="button" className={'ai-conv' + (s.id === openId ? ' is-on' : '')} aria-current={s.id === openId ? 'true' : undefined} data-conv={s.id} onClick={() => onPick(s.id)}>
-                  <b>{title}</b>
-                  <span>{niceDay(todayISO(new Date(s.updatedAt)))} · {hhmm(s.updatedAt)}</span>
-                </button>
-                <button type="button" className="ai-conv-more" aria-label={`Options for “${title}”`} aria-haspopup="menu" aria-expanded={menu === s.id} data-conv-more={s.id} onClick={() => setMenu(m => (m === s.id ? null : s.id))}>⋯</button>
-                {menu === s.id && (
-                  <div className="ai-conv-menu" role="menu" aria-label={`Options for “${title}”`} onKeyDown={e => { if (e.key === 'Escape') setMenu(null); }}>
-                    <button type="button" role="menuitem" onClick={() => { setMenu(null); onPick(s.id); }}>Open</button>
-                    <button type="button" role="menuitem" onClick={() => { setMenu(null); setNaming({ id: s.id, text: title }); }}>Rename</button>
-                    <button type="button" role="menuitem" className="is-danger" data-conv-delete={s.id} onClick={() => void remove(s, title)}>Delete</button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
-  );
-}
 
 /* ================================================================ one conversation */
 
 type Said = { text: string; bad?: boolean } | null;
 
-/** ONE HEADER ON A PHONE (20 November — Rowland: "the way Luna, More, F, Lines etc looks messy and almost the same thing — combine the
- *  header into one"). On a phone Luna's own page draws her menu in the frame's top bar (ui/ContextBar's slot) and her own row under it
- *  goes: the place in the bar, or null where there is none (a desk, the panel beside a page, a page parked out of sight). */
+/** THE SLIM SETTINGS MENU IN THE ENV BAR (24 November — ChatGPT chrome). Luna’s page draws Settings · Everything · Recent work ·
+ *  Turn AI Mode off into the frame’s top bar (ui/ContextBar’s slot) on desk and phone, so the conversation header never holds a
+ *  catalogue of capabilities. Null in the panel beside a page, or when the page is parked. */
 function useLunaBarSlot(on: boolean): HTMLElement | null {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!on) { setEl(null); return; }
-    let m: MediaQueryList | undefined;
-    try { m = window.matchMedia('(max-width: 719px)'); } catch { return; }
-    const read = () => setEl(m?.matches ? document.getElementById(LUNA_BAR_SLOT) : null);
+    let n = 0;
+    let t = 0;
+    const read = () => {
+      const found = document.getElementById(LUNA_BAR_SLOT);
+      setEl(found);
+      if (!found && n++ < 20) t = window.setTimeout(read, 50);
+    };
     read();
-    m.addEventListener?.('change', read);
-    return () => m?.removeEventListener?.('change', read);
+    return () => window.clearTimeout(t);
   }, [on]);
-  /* `on` turns off and on again whenever the page is parked and shown (another page and back), so a bar drawn again is found again */
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen, dock, shown = true }: {
+function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
+  /** Stop the note and show Notes. The lines already kept stay there. */
+  onEndNote?: () => void;
+  /** The next new chat is a note: lines stay until Luna is addressed. */
+  asNote?: boolean;
+  /** A Luna work folder this new chat is started in — never a Faultline 6M/PDCA project. */
+  folderId?: string;
   /** The conversations shown beside it at a desk (F2) — the button says so. */
   listOn?: boolean;
   /** Beside a page: what is on the screen beside the conversation, said to Luna with each turn. */
@@ -324,12 +422,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   dock?: { onFull: () => void; onClose: () => void };
   /** On screen now (a page or a panel), else parked while the person works elsewhere. */
   shown?: boolean;
+  /** Conversation mode — Luna Hall: voice-first full viewport (docs/LUNA-ROOM.md §5 C1). */
+  hall?: boolean;
+  onHallExit?: () => void;
+  /** The page beside Luna, when the person says “this line” or “this project” and names neither. */
+  pageLineId?: string;
+  pageProjectId?: string;
 }) {
   const screenRef = useRef(screen); screenRef.current = screen;
   const barSlot = useLunaBarSlot(!dock && shown);
   const { session } = useSession();
   const email = session?.user.email ?? undefined;
-  const me = displayName(email) || undefined;
+  const chosenName = accountName(session?.user.user_metadata?.preferred_name);
+  const me = chosenName || displayName(email) || undefined;
   const lines = useFactoryLines();
   const [places,setPlaces]=useState<LocationWorkspace[]>([]);
   useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void listWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
@@ -340,7 +445,25 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => { void reload(); return onDataChange(() => void reload()); }, [reload]);
 
   const facts = study ? factsOfConversation(study) : undefined;
-  const turns = useMemo(() => (facts ? turnsOfConversation(facts) : []), [facts]);
+  const takingDown = isNote(facts) || (!study && !!asNote);
+  const openingChat = useRef(id);
+  const [returningRoom, setReturningRoom] = useState<string[]>([]);
+  useEffect(() => {
+    if (!study || study.id !== openingChat.current) return;
+    openingChat.current = undefined;
+    const saved = factsOfConversation(study);
+    setReturningRoom(saved.room?.length ? saved.room : saved.previousMeetingRoom ?? []);
+  }, [study]);
+  const checkIn = attendanceQuestion(returningRoom);
+  const turns = useMemo(() => {
+    if (!facts) return [];
+    const books = (facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [];
+    return turnsOfConversation(facts).map(t => {
+      const text = legacyWorkbookReceipt(t, books);
+      return text ? { ...t, text, workbookReceipt: true } : t;
+    });
+  }, [facts]);
+  const requests = useMemo(() => requestByReply(turns), [turns]);
   const threads: Thread[] = useMemo(() => facts?.threads ?? (start ? [{ id: 'start', title: start.title, status: 'current', scope: start.scope, notes: [], refs: [], at: 0 }] : []), [facts, start]);
   const actions = useMemo(() => facts?.actions ?? [], [facts]);
   const cur = currentThread(threads);
@@ -356,8 +479,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* when the person's newest words were heard — a live measurement stamps its event then (docs/AI-OPERATING.md §4) */
   const saidAt = useRef<number | undefined>(undefined);
   /* THE WORK PANE (lib/pane): the real page the conversation is working on, beside it */
-  const [work, setWork] = useState<CapRef | null>(null);
+  const [work, setWork] = useState<WorkRef | null>(null);
   const [workOpen, setWorkOpen] = useState(false);
+  const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem('fl-ai-wide'); return v === null ? null : v !== '0'; } catch { return null; } });
+  const [recentSheet, setRecentSheet] = useState(false);
   const panelRef = useRef(!!dock); panelRef.current = !!dock;
   /* beside a page on a desk, the page itself is the work — never a framed copy (W2); on #/ai and on a phone, the work pane as before */
   /* WHILE SHE WORKS A JOB ON A PHONE, HER PLAN STAYS IN VIEW (21 November, docs/LUNA-AGENT.md G1): what she makes part-way — a chart, a
@@ -366,22 +491,48 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      person asks to see, and what is made outside a job, opens as before. */
   const jobWorking = useRef(false);
   jobWorking.current = jobOpen(cur?.job);
-  const showWork = useCallback((r: CapRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean }) => {
+  const showWork = useCallback((r: WorkRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean }) => {
     if (!r) return;
-    if (panelRef.current && deskWide()) { nav(r.href); return; }
+    // The audience is watching the live report. Background outputs update it in place.
+    if (o?.made && parseRoute(window.location.hash).name === 'aiPresent') return;
+    /* a page of the app is the app’s own page in the main view — never a framed overlay over Luna (24 November) */
+    if (r.kind === 'page' && r.href) { openAsWork(r.href); return; }
+    if (!hall && panelRef.current && deskWide()) {
+      if (r.href) { nav(r.href); return; }
+      if (sid.current && (r.kind === 'chart' || r.kind === 'result' || r.kind === 'convreport' || r.kind === 'artifact' || r.kind === 'visuals')) {
+        nav('/ai?c=' + encodeURIComponent(sid.current) + '&work=' + encodeURIComponent(r.kind + ':' + r.id));
+        return;
+      }
+    }
     setWork(r);
-    if (o?.made && jobWorking.current && !deskWide()) setWorkOpen(open => open); else setWorkOpen(true);
-  }, []);
-  /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): a page asked for from Everything or the work in context comes into view beside Luna — the
-     real page in the work pane — while this conversation is the page on screen */
+    if (deskWide()) setChosen(false);
+    if (hall || !(o?.made && !deskWide() && (jobWorking.current || r.kind === 'visuals' || r.kind === 'artifact'))) setWorkOpen(true);
+    else setWorkOpen(false);
+    if (hall && r.kind === 'artifact') {
+      try {
+        const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+        if (sid.current) q.set('c', sid.current);
+        q.set('work', 'artifact:' + r.id);
+        history.replaceState(historyState(), '', `#/ai/conversation?${q.toString()}`);
+      } catch { /* visit */ }
+    }
+  }, [setChosen, hall]);
+  /* THE ENVIRONMENT: a page of the app is the app’s own page (openAsWork — W2, Luna stays beside). Everything destinations navigate
+     themselves and close her panel, so they are never a framed copy over her. The work pane is for a result, a chart, a report. */
   const actionOutput=useRoute().query.get('work');
   const actionStudyId=study?.id;
-  useEffect(()=>{if(!actionOutput || !actionStudyId)return; const [kind,...parts]=actionOutput.split(':'); if(kind==='chart' || kind==='convreport' || kind==='result')showWork({kind,id:parts.join(':'),label:'Saved output',href:''});},[actionOutput,actionStudyId,showWork]);
+  useEffect(()=>{
+    if(!actionOutput)return;
+    const [kind,...parts]=actionOutput.split(':');
+    if(kind==='artifact'){ showWork({kind,id:parts.join(':'),label:'Saved output',href:''}); return; }
+    if(!actionStudyId)return;
+    if(kind==='chart' || kind==='convreport' || kind==='result' || kind==='visuals')showWork({kind,id:parts.join(':'),label:'Saved output',href:''});
+  },[actionOutput,actionStudyId,showWork]);
   const shownNow = useRef(shown); shownNow.current = shown;
   useEffect(() => onShowInEnvironment(w => { if (shownNow.current && !panelRef.current) showWork({ kind: 'page', id: w.href, label: w.label, href: w.href }); }), [showWork]);
   const ctx = useCallback((): CapCtx => ({
     now: Date.now(), ...(saidAt.current ? { saidAt: saidAt.current } : {}), ...(email ? { email } : {}), ...(me ? { me } : {}), ...(sid.current ? { conversationId: sid.current } : {}),
-    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level } : {}),
+    ...(session?.user.id ? { userId: session.user.id } : {}), ...(projectHere ? { level: access.level, levelProjectId: projectHere } : {}),
   }), [email, me, session?.user.id, projectHere, access.level]);
 
   const nameOf = useCallback((kind:'line'|'project'|'problem'|'story',x:string)=>{
@@ -398,7 +549,20 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   };
   const make = async (): Promise<string> => {
     const t = Date.now();
-    const s = newConversation({ id: uid(), at: t, name: `AI Mode — ${niceDay(todayISO())}`, ...(session?.user.id ? { ownerId: session.user.id } : {}), ...(start ? { thread: { id: uid(), ...start } } : {}) });
+    const ac = await activeClientNow();
+    let client = ac.client || (ac.clients.length === 1 ? ac.clients[0] : '');
+    if (folderId) {
+      const folder = await getStudy(folderId);
+      if (folder && isLunaFolder(folder)) client = customerOfFolder(folder);
+    }
+    const s = newConversation({
+      id: uid(), at: t, name: `AI Mode — ${niceDay(todayISO())}`,
+      ...(session?.user.id ? { ownerId: session.user.id } : {}),
+      ...(start ? { thread: { id: uid(), ...start } } : {}),
+      ...(folderId ? { folderId } : {}),
+      ...(client ? { client } : {}),
+      ...(asNote ? { note: true } : {}),
+    });
     await putStudy(s);
     sid.current = s.id;
     setStudy(s);
@@ -420,10 +584,23 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [heardTick, setHeardTick] = useState(0);
   const [vNote, setVNote] = useState('');
   const [saying, setSaying] = useState('');
-  const sayingRef = useRef('');
+  /** Conversation mode glass — keeps the last reply on screen after speak ends, until the next question. */
+  const [hallGlass, setHallGlass] = useState('');
+  const [libraryClip, setLibraryClip] = useState<KeptMedia | null>(null);
   /* the microphone waiting to open again after Luna stops (reopen) — cancelled by anything the person does first */
   const reopenTimer = useRef<number | null>(null);
   /* her own words heard back lately — so their end, finished by the recogniser a moment after, is known as hers too */
+  const [roomDemo, setRoomDemo] = useState<RoomDemo | null>(null);
+  const demoPlaying = useRef(false);
+  demoPlaying.current = !!roomDemo?.playing;
+  const demoAdvance = useRef<number | undefined>(undefined);
+  const clearDemoAdvance = () => { window.clearTimeout(demoAdvance.current); demoAdvance.current=undefined; };
+  useEffect(() => () => window.clearTimeout(demoAdvance.current), []);
+  const activeDemoRequest = useRef<AbortController | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  useEffect(() => () => activeDemoRequest.current?.abort(), []);
+  const demoListening = useRef(false);
+  demoListening.current = !!roomDemo && vState === 'listening';
   const echoSeen = useRef<{ text: string; at: number } | null>(null);
   const cancelReopen = () => { if (reopenTimer.current !== null) { window.clearTimeout(reopenTimer.current); reopenTimer.current = null; } };
   const lastHeard = useRef(0);
@@ -438,7 +615,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      only the piece being said was cut; the pieces still to come — the next round's words, the rest handed over when the answer was
      finished — were said after the interruption (the voice story's own check, made frequent once an answer's ending took longer). */
   const speechCut = useRef(false);
-  const cutSpeech = () => { speechCut.current = true; stopSpeaking(); };
+  const voiceRequest = useRef<AbortController | null>(null);
+  const takeFloor = useRef(() => {});
+  const cutSpeech = () => { clearDemoAdvance(); speechCut.current = true; stopSpeaking(); };
 
   /* ---- THE BOX: typed into, or talked into (Line Talk's hearing) ---- */
   const [typing, setTyping] = useState('');
@@ -446,9 +625,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const spoken = useRef(false);
   const setBox = (text: string) => { typingRef.current = text; if (!text.trim()) spoken.current = false; setTyping(text); };
   const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { try { sessionStorage.removeItem('faultline.ai-compose-open'); } catch { /* fine */ } }, []);
   const [said, setSaid] = useState<Said>(null);
   const ear = useRef<Ear | null>(null);
   const [listening, setListening] = useState(false);
+  /** The note's room control is on. Phrases land in the note. The sound is not kept. */
+  const roomDown = useRef(false);
+  const beginRoomRef = useRef<() => void>(() => undefined);
+  const stopRoomRef = useRef<() => Promise<void>>(async () => undefined);
+  const [roomOn, setRoomOn] = useState(false);
+  const [hearing, setHearing] = useState('');
+  const [where, setWhere] = useState('');
+  /** A kept line that was only a place. Yes sets it. Not now leaves the words. */
+  const [placeAsk, setPlaceAsk] = useState<string | null>(null);
   const base = useRef('');
   const quiet = useRef<number | null>(null);
   const stopQuiet = () => { if (quiet.current !== null) { window.clearTimeout(quiet.current); quiet.current = null; } };
@@ -478,36 +667,51 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (voiceOn.current) { vMove({ type: 'trouble', fatal: t !== 'network' }); setVNote(troubleSaid(t)); if (t === 'network') return; }
     void stopListening(); setSaid({ text: troubleSaid(t), bad: t !== 'network' });
   };
-  const startListening = (o: { keepSpeaking?: boolean } = {}) => {
+  const startListening = (o: { keepSpeaking?: boolean; room?: boolean } = {}) => {
     cancelReopen();
     if (!o.keepSpeaking) stopSpeaking();
+    if (ear.current) { if (!o.keepSpeaking && voiceOn.current) vMove({ type: 'ready' }); return; }
     setSaid(null);
     const Rec = recognitionOf(window);
     if (!Rec) {
       setSaid({ text: troubleSaid('unsupported') });
+      if (o.room) { roomDown.current = false; setRoomOn(false); }
       if (voiceOn.current) { vMove({ type: 'trouble', fatal: true }); setVNote(troubleSaid('unsupported')); } else box.current?.focus();
       return;
     }
-    base.current = typingRef.current.trim();
+    base.current = o.room ? '' : typingRef.current.trim();
     const e: Ear = new Ear(Rec, {
       onWords: h => {
-        if (ear.current !== e) return;
-        /* LUNA'S OWN VOICE coming back through the microphone — while she speaks, or a moment after, its words late from the
-           recogniser — is not the person: ignored, in the voice screen and in Conversation alike (colleague/voice saidLately) */
-        {
-          const heardNow = joinWords(h.final, h.interim), hers = `${saidLately()} ${sayingRef.current}`;
-          /* her words still forming when the window closed, finished a moment later, are still hers */
-          const late = !inEchoWindow() && echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS && !!h.final.trim() && isEchoTail(h.final, echoSeen.current.text);
-          if (late || (inEchoWindow() && (isSpeaking() ? isEcho(heardNow, hers) : isEchoTail(heardNow, hers)))) {
-            echoSeen.current = { text: joinWords(echoSeen.current && Date.now() - echoSeen.current.at < ECHO_LATE_MS ? echoSeen.current.text : '', heardNow), at: Date.now() };
-            /* taken out of what has been heard, so it is never joined to what the person says next */
-            if (h.final.trim()) e.cut();
-            return;
-          }
+        const heardWords = joinWords(h.final, h.interim);
+        const windowOpen = inEchoWindow();
+        const recentEcho = echoSeen.current;
+        const lateEcho = recentEcho && Date.now() - recentEcho.at < ECHO_LATE_MS && isEcho(heardWords, recentEcho.text);
+        const audienceChoice = demoListening.current && !isSpeaking() && demoVoiceChoice(heardWords);
+        const playback = windowOpen ? saidLately() : '';
+        const playbackEcho = windowOpen && (isSpeaking() ? isEcho(heardWords, playback)
+          : !audienceChoice && isEchoTail(heardWords, playback));
+        if (lateEcho || playbackEcho) {
+          if (ear.current === e) echoSeen.current = h.interim.trim() ? { text: heardWords, at: Date.now() } : null;
+          e.discardPlayback();
+          return;
         }
+        if (ear.current !== e) return;
+        echoSeen.current = null;
+        if (voiceRef.current.talkOn && voiceCommand(heardWords) === 'stop') {
+          // Silence playback on an interim command. Consume only the final, so “stop the line” can still be a question.
+          clearTurn(); stopQuiet(); cutSpeech();
+          if (!h.interim.trim()) {
+            e.cut(); base.current = ''; setBox('');
+            takeFloor.current();
+            if (voiceOn.current) vMove({ type: 'stop-command' });
+          }
+          return;
+        }
+        clearDemoAdvance();
         stopQuiet();
         if (voiceOn.current) {
           if (isSpeaking() && shouldBargeIn(true, h)) { cutSpeech(); vMove({ type: 'interrupt' }); }
+          if (speechCut.current && heardWords.trim()) takeFloor.current();
           vMove({ type: 'recovered' });
           vMove({ type: 'heard', words: joinWords(h.final, h.interim) });
           setHeardTick(n => n + 1);
@@ -517,6 +721,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           turnTimer.current = window.setTimeout(() => lookTurn.current(h), turnWait(h, 0, vPrefsRef.current.pause));
         }
         /* BARGE-IN — words heard while a reply is spoken stop the reply at once */
+        if (roomDown.current) {
+          if (ear.current !== e) return;
+          setHearing(joinWords(h.final, h.interim));
+          clearTurn();
+          lastHeard.current = Date.now();
+          turnTimer.current = window.setTimeout(() => lookTurn.current(h), turnWait(h, 0, vPrefsRef.current.pause));
+          return;
+        }
         if (shouldBargeIn(isSpeaking(), h)) stopSpeaking();
         /* SAID YES — a card waiting is answered only by a whole phrase of the strict list, its words finished */
         const card = hearFor.current;
@@ -531,7 +743,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             answerCard(card, m.answer === 'yes', m.said);
             return;
           }
-          if (h.final.trim()) setSaid({ text: `Heard “${h.final.trim()}” — to answer the card say “yes, do it” or “not now”, or tap Do it or Not now.` });
+          if (h.final.trim()) setSaid({ text: `Heard “${h.final.trim()}” — to answer the card say “yes, do it”, “yes, send it” or “not now”, or tap Do it or Not now.` });
         }
         spoken.current = true;
         setBox(joinWords(base.current, h.final, h.interim));
@@ -540,28 +752,53 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     }, 'en-GB', /Android/i.test(navigator.userAgent), () => document.visibilityState === 'hidden');
     e.local = vPrefsRef.current.onDevice;
     ear.current = e;
-    if (voiceRef.current.soundOn) earcon('start');
+    if (!o.keepSpeaking && voiceRef.current.soundOn) earcon('start');
     setListening(true);
     e.start();
-    if (voiceOn.current) vMove({ type: 'ready' });
+    if (!o.keepSpeaking && voiceOn.current) vMove({ type: 'ready' });
     stopQuiet();
     quiet.current = window.setTimeout(() => { quiet.current = null; if (ear.current === e) setSaid({ text: NOTHING_HEARD }); }, QUIET_MS);
   };
   const startRef = useRef(startListening);
   startRef.current = startListening;
+  const floorKit = useRef<{ k: ScreenKeeper | null; b: HeadsetButton | null }>({ k: null, b: null });
+  const pauseVoiceHardware = useRef(() => undefined);
+  pauseVoiceHardware.current = () => {
+    cancelReopen();
+    clearTurn();
+    cutSpeech();
+    if (roomDown.current) { roomDown.current = false; setRoomOn(false); setHearing(''); }
+    void stopListening();
+    floorKit.current.k?.suspend();
+    floorKit.current.b?.suspend();
+    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Paused — Faultline is out of sight or you left Luna. Tap Talk to carry on.'); }
+  };
   useEffect(() => {
     const seen = () => {
-      if (document.visibilityState !== 'hidden') return;
-      stopSpeaking();
-      if (!ear.current) return;
-      void stopListening();
-      setSaid({ text: 'Listening stopped when Faultline went out of sight — what you said is in the box. Tap the microphone to carry on.' });
-      if (voiceOn.current) { clearTurn(); vMove({ type: 'mute' }); setVNote('Paused — Faultline went out of sight (the screen locked or another app came in front). Tap Talk to carry on.'); }
+      if (document.visibilityState === 'hidden') {
+        const wasListening = !!ear.current;
+        pauseVoiceHardware.current();
+        if (wasListening) setSaid({ text: 'Listening stopped when Faultline went out of sight — what you said is in the box. Tap the microphone to carry on.' });
+        return;
+      }
+      if (document.visibilityState !== 'visible') return;
+      if (!(voiceRef.current.talkOn || voiceOn.current)) return;
+      void floorKit.current.k?.resume();
+      void floorKit.current.b?.resume();
     };
+    const leave = () => pauseVoiceHardware.current();
     document.addEventListener('visibilitychange', seen);
-    return () => document.removeEventListener('visibilitychange', seen);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { ear.current?.abort(); ear.current = null; stopSpeaking(); stopQuiet(); }, []);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('beforeunload', leave);
+    return () => {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('beforeunload', leave);
+    };
+  }, []);
+  useEffect(() => () => { pauseVoiceHardware.current(); ear.current?.abort(); ear.current = null; stopSpeaking(); stopQuiet(); floorKit.current.k?.letGo(); floorKit.current.b?.letGo(); }, []);
+  /* first words start at once on a phone PWA — Chrome Android pauses speechSynthesis after a quiet spell (docs/VOICE.md) */
+  useEffect(() => { warmVoice(); }, []);
 
   /* ---- out loud ---- */
   const [speakOn, setSpeakOn] = useDeviceFlag(SPEAK_KEY, false);
@@ -574,11 +811,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => onSpeaking(on => {
     setSpeaking(on);
     if (on) cancelReopen();
-    if (!on || !voiceOn.current) return;
-    vMove({ type: 'speak-start' });
-    /* talk over it: with a headset (or when the person said always) the microphone stays open while Faultline speaks */
+    if (!on || !voiceRef.current.talkOn || !shown || document.visibilityState !== 'visible') return;
+    if (voiceOn.current) vMove({ type: 'speak-start' });
+    /* Keep listening on the selected audio route during conversation playback. */
     if (listenWhileSpeaking(vPrefsRef.current, routeRef.current) && !ear.current) startRef.current({ keepSpeaking: true });
-  }), []);
+  }), [shown]);
   /** After something is said: the microphone again, if it was said to the end and Conversation is on. */
   const reopen = (finished: boolean, then?: () => void) => {
     /* a moment after she stops — the phone's speaker still ringing, its end said a little early — so the first thing the
@@ -598,17 +835,37 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [button, setButton] = useState<ButtonState>('off');
   const pressRef = useRef<() => void>(() => undefined);
   useEffect(() => {
-    if (!talkOn && !voice) return;
+    if (!talkOn && !voice) {
+      floorKit.current.k?.letGo();
+      floorKit.current.b?.letGo();
+      floorKit.current = { k: null, b: null };
+      return;
+    }
     const env = realEnv();
     const k = new ScreenKeeper(env, setKeep);
     const b = new HeadsetButton(env, () => pressRef.current(), setButton);
-    void k.hold();
-    void b.take();
+    floorKit.current = { k, b };
+    if (document.visibilityState === 'visible') {
+      void k.hold();
+      void b.take();
+    }
     /* a phone that wanted a touch before the silent sound may play: the next touch wakes the button */
     const wake = () => { if (b.now === 'needs-tap') void b.wake(); };
     document.addEventListener('pointerdown', wake);
-    return () => { document.removeEventListener('pointerdown', wake); k.letGo(); b.letGo(); };
+    return () => { document.removeEventListener('pointerdown', wake); k.letGo(); b.letGo(); floorKit.current = { k: null, b: null }; };
   }, [talkOn, voice]);
+  const liveRoute = useRoute();
+  const onEnvPage = isEnvRoute(liveRoute, aiModeOn());
+  useEffect(() => {
+    if (!shown) pauseVoiceHardware.current();
+    else if (shown && document.visibilityState === 'visible' && (talkOn || voice)) {
+      void floorKit.current.k?.resume();
+      void floorKit.current.b?.resume();
+    }
+  }, [shown, talkOn, voice]);
+  useEffect(() => {
+    if (!onEnvPage && !dock) pauseVoiceHardware.current();
+  }, [onEnvPage, dock]);
   const [checking, setChecking] = useState<CheckItem[] | 'running' | null>(null);
   const runCheck = async () => { setChecking('running'); setChecking(await floorCheck(realEnv())); };
 
@@ -636,19 +893,26 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      here, in code, and kept on the conversation as IMPORTED evidence — never written into the line's timed stops, never sent to a model
      to read. Any other file is a factory document, as before. */
   const [imported, setImported] = useState<string | null>(null);
-  const tryDowntime = async (file: File, client?: string): Promise<boolean> => {
+  const tryLossShift = async (file: File, client?: string, quiet = false): Promise<boolean> => {
+    const r = await attachLossShift(ctx(), ensure, file, { ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(client ? { client } : {}) });
+    if (r.took && !quiet) { setImported(r.says); setAttachAbilities('loss_shift'); }
+    return r.took;
+  };
+  const tryDowntime = async (file: File, client?: string, quiet = false): Promise<boolean> => {
     const r = await importDowntime(ctx(), ensure, file, { ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(client ? { client } : {}) });
-    if (r.took) setImported(r.says);
+    if (r.took && !quiet) { setImported(r.says); setAttachAbilities('table'); }
     return r.took;
   };
   /* A WORKBOOK (docs/WORKBOOKS.md): an .xlsx of any size is read on this device in a background worker — never uploaded, never sent to
      the model — its progress shown here with a Stop; the colleague then asks it with workbook_profile, query_workbook and workbook_rows.
      A small one that is a downtime table is also kept as imported downtime, as before. */
-  const [wb, setWb] = useState<{ id: string; name: string; p?: Progress; said?: string; bad?: boolean; /** The workbook being read when several are — what Stop stops. */ stop?: string } | null>(null);
+  const [wb, setWb] = useState<{ id: string; name: string; p?: Progress; said?: string; bad?: boolean; /** The workbook being read when several are — what Stop stops. */ stop?: string; /** Register id when read — for Luna can… */ sourceId?: string } | null>(null);
+  const [attachAbilities, setAttachAbilities] = useState<ConnectionKind | null>(null);
   const wbRunning = useRef(new Set<string>());
   const wbList: ColleagueWorkbook[] = useMemo(() => ((facts as { workbooks?: ColleagueWorkbook[] } | undefined)?.workbooks ?? []), [facts]);
   useEffect(() => { if (sid.current && wbList.some(w => w.status === 'reading' && !wbRunning.current.has(w.id))) void settleWorkbooks(ctx(), wbRunning.current); }, [wbList, ctx]);
   const readWorkbookFile = async (file: File, origin?: FileOrigin, client?: string) => {
+    setImported(null); setAttachAbilities(null);
     const id = workbookId(file);
     const cid = await ensure();
     const c = { ...ctx(), conversationId: cid };
@@ -659,7 +923,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too */
         const src = (await allSources()).find(x => x.facts.fileId === id);
         const kept = src ? await keepWorkbookFile(src.id, id, file) : 'too-big';
-        setWb({ id, name: file.name, said: `“${file.name}” is already read here — ask about it.${kept === 'kept' ? ' It is kept for your other devices too.' : ''}` });
+        await sayReceipt(cid, [{ name: file.name, status: had.status, localOnly: kept !== 'kept' }]);
+        setWb(current => current?.id === id ? null : current);
         return;
       } catch { /* not on this device: read it again */ }
     }
@@ -667,8 +932,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     setWb({ id, name: file.name, p: { stage: 'opening it', done: 0, total: 1 } });
     /* read, noted, registered, kept and its first look said — one place for it (colleague/attachWorkbook), the exam reads through it too */
     try {
-      const a = await attachWorkbook(c, file, { ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}), onProgress: prog => setWb(x => (x && x.id === id ? { ...x, p: prog } : x)) });
-      setWb({ id, name: file.name, said: a.said });
+      await attachWorkbook(c, file, { ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}), onProgress: prog => setWb(x => (x && x.id === id ? { ...x, p: prog } : x)) });
+      setWb(current => current?.id === id ? null : current);
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       setWb({ id, name: file.name, said: `“${file.name}” could not be read: ${why}`, bad: true });
@@ -677,6 +942,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* SEVERAL WORKBOOKS CHOSEN AT ONCE (20 November, docs/CONNECTED-LUNA.md — a file a month): each read on this device, then their
      first looks said in the order of their own dates, so each says what changed since the one before (colleague/attachWorkbook) */
   const readWorkbookFilesNow = async (given: (File | { file: File; origin?: FileOrigin })[], client?: string) => {
+    setImported(null); setAttachAbilities(null);
     const files = given.map(x => (x instanceof File ? x : x.file));
     const cid = await ensure();
     const c = { ...ctx(), conversationId: cid };
@@ -685,14 +951,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     setWb({ id: key, name: `${files.length} workbooks`, p: { stage: 'opening them', done: 0, total: 1 } });
     let at = { i: 0, name: files[0]?.name ?? '' };
     try {
-      const r = await attachWorkbooks(c, given, {
+      await attachWorkbooks(c, given, {
         ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}),
         onFile: (i, of, name) => { at = { i, name }; const f = files[i]; setWb(x => (x && x.id === key ? { ...x, name: `${name} (${i + 1} of ${of})`, ...(f ? { stop: workbookId(f) } : {}) } : x)); },
         onProgress: prog => setWb(x => (x && x.id === key ? { ...x, p: { ...prog, stage: `${at.name}, ${at.i + 1} of ${files.length} — ${prog.stage}` } } : x)),
       });
-      setWb({ id: key, name: `${files.length} workbooks`, said: `Read ${r.read.length} of ${files.length} workbooks on this device${r.failed.length ? ` — ${r.failed.map(f => `“${f.name}” could not be read`).join(', ')}` : ''}. Their first looks are in the order of their own dates.`, ...(r.read.length ? {} : { bad: true }) });
+      setWb(current => current?.id === key ? null : current);
     } finally { wbRunning.current.delete(key); }
-    for (const f of files) if (f.size <= 8 * 1024 * 1024) void tryDowntime(f, client).catch(() => false);
+    for (const f of files) if (f.size <= 8 * 1024 * 1024) void tryDowntime(f, client, true).catch(() => false);
   };
   /* what was chosen in the attach box: several workbooks read together; otherwise the first file, as before */
   const pickDocs = (files: File[]) => {
@@ -710,15 +976,40 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     void ownerFor(cur?.scope.lineId).then(o => { if ('ask' in o) setWhose({ customers: o.ask, go }); else go(); }).catch(() => go());
   };
   const pickDoc = (file: File, origin?: FileOrigin, client?: string) => { if (client) pickDocNow(file, origin, client); else withCustomer(c => pickDocNow(file, origin, c)); };
+  const pickDocRef = useRef(pickDoc);
+  pickDocRef.current = pickDoc;
+  useEffect(() => {
+    const take = () => { const p = takeLink(); if (p) pickDocRef.current(p.file, p.origin); };
+    take();
+    window.addEventListener(LINK_FILE_EVENT, take);
+    return () => window.removeEventListener(LINK_FILE_EVENT, take);
+  }, []);
   const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => withCustomer(c => void readWorkbookFilesNow(given, c));
   const pickDocNow = (file: File, origin?: FileOrigin, client?: string) => {
     if (/\.(xls|xlsb)$/i.test(file.name)) { setImported(`“${file.name}” is an older Excel format (${/xlsb$/i.test(file.name) ? '.xlsb' : '.xls'}) — open it in Excel, save it as .xlsx and attach that.`); return; }
     if (/\.(xlsx|xlsm)$/i.test(file.name)) {
       void readWorkbookFile(file, origin, client);
-      if (file.size <= 8 * 1024 * 1024) void tryDowntime(file, client).catch(() => false);
+      if (file.size <= 8 * 1024 * 1024) void tryDowntime(file, client, true).catch(() => false);
       return;
     }
-    void tryDowntime(file, client).then(took => { if (!took) pickFactoryDoc(file); }).catch(() => pickFactoryDoc(file));
+    if (isChatDocument(file)) { void readChatDocument(file, origin, client); return; }
+    void tryLossShift(file, client).then(loss => {
+      if (loss) return;
+      void tryDowntime(file, client).then(took => { if (!took) pickFactoryDoc(file); }).catch(() => pickFactoryDoc(file));
+    }).catch(() => pickFactoryDoc(file));
+  };
+  const readChatDocument = async (file: File, origin?: FileOrigin, client?: string) => {
+    const cid = await ensure();
+    const c = { ...ctx(), conversationId: cid };
+    const id = `doc-${file.name}-${file.size}`;
+    setWb({ id, name: file.name, p: { stage: 'reading it', done: 0, total: 1 } });
+    try {
+      await attachDocument(c, file, { ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) });
+      setWb(current => current?.id === id ? null : current);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      setWb({ id, name: file.name, said: `“${file.name}” could not be read: ${why}`, bad: true });
+    }
   };
   const pickFactoryDoc = (file: File) => {
     const fd = factoryDraftFor(facts?.drafts ?? []);
@@ -736,6 +1027,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (!t.ok) return { ok: false, says: t.why };
     const src = await getStudy(t.sourceId);
     await appendAction(patchStudy, cid, { callId: uid(), name: 'factory_source', title: 'Read a factory document', status: 'done', says: t.says, refs: src ? [{ kind: 'study', id: src.id, label: src.name, href: studyHref(src) }] : [], at: Date.now() });
+    const offer = [t.says, FORMAT_ASK].filter(Boolean).join(' ');
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: offer, byCode: true, suggestions: [...FORMAT_CHIPS_UPLOAD] } as ColleagueTurn);
     return { ok: true, says: [t.says, ...r.notes, ...t.refused].join(' ') };
   };
 
@@ -747,6 +1040,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (!r.ok) return { ok: false, says: r.why };
     await machineOntoLine(o.lineId, o.machine).catch(() => undefined);
     await appendAction(patchStudy, cid, { callId: uid(), name: 'machine_document', title: 'Kept a machine’s document', status: 'done', says: `${r.says} [document ${r.doc.id}]`, refs: [{ kind: 'study', id: r.doc.id, label: r.doc.name, href: `/lines/${o.lineId}?view=machines` }], at: Date.now() });
+    setAttachAbilities('manual');
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: `${r.says} ${FORMAT_ASK}`, byCode: true, suggestions: [...FORMAT_CHIPS_UPLOAD] } as ColleagueTurn);
     return { ok: true, says: r.says };
   };
 
@@ -756,9 +1051,46 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const cid = await ensure();
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: changedSaid(s), byCode: true } as ColleagueTurn);
   };
+  const showDigest = async (text: string) => {
+    const cid = await ensure();
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true } as ColleagueTurn);
+  };
 
   /* ---- ASKING — the client loop (colleague/colleagueAsk) ---- */
   const [asking, setAsking] = useState<string | null>(null);
+  /* G6 (23 November): hand an open job to the server when the app goes out of sight (docs/LUNA-G6-SERVER.md). */
+  const handoffRef = useRef({ sid: '', cur: undefined as Thread | undefined, asking: null as string | null, labels: new Map<string, string>() });
+  useEffect(() => { handoffRef.current = { sid: sid.current ?? '', cur, asking, labels }; });
+  useEffect(() => {
+    const hand = (leaving: boolean) => {
+      if (!leaving && document.visibilityState !== 'hidden') return;
+      void (async () => {
+        const h = handoffRef.current;
+        if (!h.sid || !shouldHandOff(h.cur, { asking: !!h.asking, leaving })) return;
+        const client = await activeClientNow().then(a => a.client).catch(() => '');
+        const focus = await conversationFocus(h.sid, { names: nameOf, placeKind: x => { const w = places.find(l => l.id === x); return w && isAreaPlace(w) ? 'area' : 'line'; }, photos: [] });
+        await handOpenJobToServer(h.sid, h.cur, focus, longDay(), client, preferencesText() || undefined, h.labels);
+      })();
+    };
+    const seen = () => hand(false);
+    const leave = () => hand(true);
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('pagehide', leave);
+    };
+  }, [places, nameOf]);
+  const mergeServerJob = async (row: ServerJobRow) => {
+    const cid = row.conversation_id;
+    await appendTurn(patchStudy, cid, {
+      id: uid(), at: Date.now(), who: WHO, kind: 'reply',
+      text: serverJobSaid(row),
+      ...(row.snapshot.job ? { job: row.snapshot.job } : {}),
+    } as ColleagueTurn);
+    if (row.snapshot.job) await changeThreads(patchStudy, cid, list => list.map(t => (t.id === row.thread_id ? { ...t, job: row.snapshot.job, handToServer: undefined } : t)));
+    await reload();
+  };
   /* STOP (21 November, docs/LUNA-AGENT.md): now that a job is carried on by the app for several goes, the person can stop her at any
      moment — the loop looks at this before every round and every step; what she had done is kept */
   const stopAsk = useRef(false);
@@ -774,10 +1106,25 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const saidFor = useRef(new Map<string, string>());
   const spokenSoFar = useRef('');
 
+  const visualDismissed = useRef(false);
+  const exportDocument = async (cid: string, options: Parameters<typeof exportWrittenDocument>[1]) => {
+    let artifact: HtmlArtifact | undefined;
+    let words: string;
+    try {
+      artifact = await exportWrittenDocument(cid, options);
+      words = `I saved “${artifact.title}” as HTML in Artifacts.`;
+    } catch (e) { words = e instanceof Error ? e.message : 'I couldn’t save the HTML file.'; }
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(artifact ? { artifactId: artifact.id } : {}) });
+    if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
+    return words;
+  };
   const ask = async (cid: string) => {
+    visualDismissed.current = false;
     if (asking) return;
     const replyId = uid(), at = Date.now();
-    const before = turnsOfConversation(factsOfConversation((await getStudy(cid)) as ToolStudy));
+    const factsBeforeAsk = factsOfConversation((await getStudy(cid)) as ToolStudy);
+    const conversationRoom = factsBeforeAsk.room;
+    const before = turnsOfConversation(factsBeforeAsk);
     if (!unansweredTurns(before).length && !before.some(t => t.kind === 'reply' && t.answering)) return;
     /* the moment the newest words were said — a measured event is stamped then, not when the answer comes */
     saidAt.current = unansweredTurns(before).reduce<number | undefined>((m, t) => (m === undefined || t.at > m ? t.at : m), undefined);
@@ -793,6 +1140,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
        still being worked out; when all of it is said the microphone opens again (reopen). `vUpTo` is how far into the reply's
        spoken words the voice has been handed. */
     const spokenNow = voiceOn.current;
+    const controller = spokenNow ? new AbortController() : null;
+    voiceRequest.current = controller;
     let vUpTo = 0;
     const vDone = (finished: boolean) => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); };
     const vFeed = (w: string, done: boolean) => {
@@ -801,48 +1150,161 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const n = nextChunks(w, vUpTo, done);
       if (!n.chunks.length) return;
       if (!queueActive()) { queueStart(vDone); vMove({ type: 'reply-words' }); }
-      for (const c of n.chunks) { queuePush(c); sayingRef.current = c; setSaying(c); }
+      for (const c of n.chunks) { queuePush(c); setSaying(c); }
       vUpTo = n.upTo;
       spokenSoFar.current = w;
     };
+    const savedReportNames = new Set<string>();
+    const interruptedMessage = (why: string) => savedReportNames.size
+      ? 'Saved: ' + [...savedReportNames].join(', ') + '. Luna could not finish the reply.' : why;
     try {
       const asked = before.filter(t => t.id !== rid);
+      const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
+      // A spoken retry can arrive as a new user turn after the report itself was saved.
+      const originalRequest = [...before].reverse().find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said') &&
+        !/^(?:luna[, ]+)?(?:please\s+)?(?:retry|(?:try|ask|send) (?:it |that )?again)(?:[, ]+please)?[.!?]*$/i.test((t.text ?? t.heard ?? '').trim()));
+      let reportNumber = 0;
+      let assignmentNumber = 0;
+      const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const turnContext = () => ({...ctx(), readingWords: latestWords});
+      const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
+      const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
-      for (const t of asked.filter(x => x.kind === 'photo' && !x.struck && x.media).slice(-TALK_LIMITS.images)) {
+      const photoTurns = site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
+      for (const t of photoTurns.slice(-TALK_LIMITS.images)) {
         const photo = named.get(t.id);
         const data = t.media ? await pictureForAssistant(t.media.blobKey, TALK_LIMITS.imageBytes) : undefined;
         if (photo && data) images.push({ photo, data });
       }
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
+      /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
+      const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
+      const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
+      let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
+      const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
+      const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
+      const sourcesUsed = new Set<string>();
+      if (site && note) sourcesUsed.add('Based on your description in this conversation.');
+      if (site && images.length) sourcesUsed.add('Based on your attached photo ' + images.map(i=>i.photo).join(', ') + '.');
+      const requiredFiles = new Set<string>();
+      const basis = () => requiredFiles.size ? '' : [...sourcesUsed].join(' ');
+      const needSource = async (missing?: string) => {
+        if (!site) return;
+        const words = [missing,sourceQuestion(site.subject)].filter(Boolean).join(' ');
+        await changeTurn(patchStudy,cid,rid,t => ({...t, answering:undefined, byCode:true, text:words, sourceBrief:site, suggestions:['Use a general example']}));
+        if (hall) setHallGlass(words);
+        if (spokenNow && voiceOn.current) { vMove({type:'reply-words'}); setSaying(words); speak(words,vDone); }
+      };
+      const selectedFiles = async (): Promise<AuthorSource[]> => {
+        if (!site) return [];
+        const files: AuthorSource[] = wbList.filter(w => w.status === 'ready' || w.status === 'partial').map(w=>({kind:'workbook',id:w.id,name:w.name}));
+        for (const a of actions.filter(a => a.status === 'done' && ['factory_source','machine_document'].includes(a.name))) {
+          for (const r of a.refs) if (r.kind === 'study') files.push({kind:a.name==='machine_document'?'manual':'record',id:r.id,name:r.label.replace(/\s+— factory source$/i,'')});
+        }
+        const attached = pickAuthorSources(request, files);
+        if (attached.length && allFilesSelected(request,attached)) return attached;
+        if (!namesFile(request) && !/[“"].+[”"]/i.test(request)) return attached;
+        const { candidatesForRequest } = await import('../capabilities/data');
+        const available = await candidatesForRequest({...ctx(),conversationId:cid},{words:request});
+        const data: AuthorSource[] = available.filter(s=>s.facts.kind!=='document' && (s.facts.status==='ready'||s.facts.status==='partial'))
+          .map(s=>({id:s.id,kind:'data',name:s.facts.fileName || s.facts.name}));
+        return pickAuthorSources(request,[...files,...data.filter(s=>!attached.some(a=>a.name===s.name))]);
+      };
+      const selected = await selectedFiles();
+      if (site) {
+        if (!allFilesSelected(request,selected)) {
+          await needSource('I couldn’t find every file named in your request.');
+          return;
+        }
+        const missingPhotos = requestedPhotoLabels(request).filter(label=>!images.some(i=>i.photo===label));
+        if (missingPhotos.length) {
+          await needSource('I couldn’t read ' + missingPhotos.join(', ') + '.');
+          return;
+        }
+        if (namesFile(request)) for (const file of selected) requiredFiles.add(file.id);
+        if (!basis() && !selected.length) { await needSource(); return; }
+      }
+      const briefOutputs = new Set<string>();
       const steps = new Map<string, Used>();
       /* the customer in hand goes with the request for the usage record only (cost by customer) */
-      const inHand = await activeClientNow().then(a => a.client).catch(() => '');
+      const [inHand, earlier] = await Promise.all([inHandOnce, earlierOnce]);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        turns: gatewayTurns(asked, named),
-        worked: workedInCode(asked),
-        earlier: await earlierResults(cid),
+        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(asked, named)),
+        worked: site ? [] : workedInCode(asked),
+        earlier,
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
-        unfinished: async ran => (ran.has('plan_job') || ran.has('job_step') ? stepsOpenSaid(currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job) : undefined),
+        unfinished: async ran => {
+          const job = currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job;
+          if (!job || !jobOpen(job)) return undefined;
+          const touched = ran.has('plan_job') || ran.has('job_step')
+            || ((ran.has('build_report') || ran.has('write_document') || ran.has('make_report')) && job.steps.some(s => s.status === 'todo' || s.status === 'doing'));
+          return touched ? stepsOpenSaid(job) : undefined;
+        },
         ...(images.length ? { images } : {}),
-        focus: () => conversationFocus(cid, { ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind:x=>isAreaPlace(places.find(w=>w.id===x))?'area':'line', photos: photosKeys }),
+        focus: () => {
+          if (site) return [basis(), ...selected.map(f=>f.kind + ' “' + f.name + '” [' + f.id + ']')].filter(Boolean).join('\n');
+          if (focusOnce) { const p = focusOnce; focusOnce = undefined; return p; }
+          return conversationFocus(cid, focusExtra, ctx());
+        },
         today: longDay(),
         conversationId: cid,
-        preferences: preferencesText,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, query the file’s measure columns. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
-        invoke: invokeColleague,
+        invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
-          const r = await runCall(ctx(), call, { confirmed });
-          if (r.ok && r.show) showWork(r.show, { made: true }); else if (r.ok && call.name === 'make_record') showWork(r.refs.find(x => x.kind === 'study'), { made: true });
+          const file = site && selectedRead(call, selected);
+          const priorResult = (call.input as {from?:string} | null)?.from;
+          if (site && priorResult && !briefOutputs.has(priorResult)) return {ok:false,why:'That earlier result was not selected for this brief.'};
+          if (site && !file && call.name !== 'method_knowledge' && !scopedOutput(call,briefOutputs)) return {ok:false,why:'This site brief uses only its selected sources. Ask the person to identify any other material.'};
+          if (site && call.name === 'build_report' && !basis()) return {ok:false,why:sourceQuestion(site.subject)};
+          if (writing && call.name === 'build_report') {
+            const data = call.input as {reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
+            if (!data?.reportId) {
+              const gap = trainingDraftGap(request, data?.sections ?? (data?.section ? [data.section] : []));
+              if (gap) return {ok:false,why:gap};
+            }
+          }
+          if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
+            call = { ...call, input: { ...(call.input as Record<string, unknown>), form: 'presentation' } };
+          }
+          const reportOperation = call.name === 'build_report' && originalRequest ? originalRequest.id + ':' + reportNumber : undefined;
+          const actionOperation = call.name === 'assign_action' && originalRequest ? originalRequest.id + ':' + assignmentNumber : undefined;
+          let r = await runCall({...turnContext(), reportOperation, actionOperation, ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          if (r.ok && call.name === 'build_report') {
+            reportNumber++;
+            for (const ref of r.refs) if (ref.kind === 'convreport') savedReportNames.add(ref.label);
+          }
+          if (r.ok && actionOperation) assignmentNumber++;
+          if (r.ok && file && file.kind === 'record' && call.name === 'read_record') {
+            const record = await getStudy(file.id);
+            const fields = record?.facts.docValues;
+            if (record && !record.deletedAt && typeof fields?.text === 'string' && fields.file === file.name) {
+              const excerpt = fields.text.trim().slice(0,8000);
+              if (excerpt) r = {...r, says:'Extract from “' + file.name + '”: ' + excerpt, data:{excerpt}};
+            }
+          }
+          if (site && r.ok && (file || call.name === 'build_report' || call.name === 'make_chart')) {
+            for (const ref of r.refs) if (['convreport','result','chart'].includes(ref.kind)) briefOutputs.add(ref.id.split('@')[0]);
+          }
+          if (file && hasSourceContent(call.name,r)) {
+            sourcesUsed.add('Based on “' + file.name + '”, read for this guide.');
+            requiredFiles.delete(file.id);
+          }
+
+          if (r.ok && !visualDismissed.current) {
+            const target = r.show ?? (call.name === 'make_record' ? r.refs.find(x => x.kind === 'study') : undefined);
+            if (target && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true });
+          }
           /* the record a confirmed write made or wrote into is now said yes to — later fills of it go straight in (colleague/turnRules) */
           if (r.ok && confirmed) await noteConfirmed(cid, call, r);
           return r;
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
-        prepare: (call): Promise<Prepared> => prepareCall(ctx(), cid, call),
+        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
         jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {
@@ -859,7 +1321,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             vUpTo = forSpeech(wordsRef.current).length;
             const prompt = step.call.name === JOB_WRITES_BATCH && step.batch?.items.length
               ? jobBatchCardPrompt(before, jobGoal, step.batch.items)
-              : cardPrompt(before, { title: step.title, ...(step.preview ? { preview: step.preview } : {}) });
+              : cardPrompt(before, { title: step.title, name: step.call.name, ...(step.preview ? { preview: step.preview } : {}) });
             if (voiceRef.current.speakOn && canSpeak()) speak(prompt, reopen);
             else reopen(true);
           });
@@ -868,52 +1330,113 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           const by = saidFor.current.get(step.call.id);
           await recordStep(cid, rid, steps, step, by);
         },
-        onWords: w => { setWords(w); vFeed(w, false); },
+        onWords: w => { if (!site || basis()) { setWords(w); vFeed(w, false); } },
         stopped: () => stopAsk.current,
       });
+      if (site && !basis() && end.ok && !end.stopped) { await needSource(); return; }
       if (end.ok) {
         /* A TREND IS A PICTURE (colleague/autoChart): the turn worked out a series over time, or a graph was asked for, and Luna drew
            nothing — the app draws it from that result through make_chart itself, shown on this turn; no second answer is asked for */
+        if (writing && !end.stopped && !stopAsk.current && ![...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'))) {
+          const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
+          if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
+          if (draft && !trainingDraftGap(request,draft.sections)) {
+            const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:documentPurpose(writing.kind), documentBasis:basis() || 'General operational guidance.' }, draft);
+            await recordStep(cid, rid, steps, written.step);
+            if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
+          }
+        }
+        if (!end.stopped && !stopAsk.current && !conversationRoom?.length) {
+          observeMethodUse(session?.user.id, request, { id: rid, at, kind: 'reply', used: [...steps.values()] });
+        }
+        const discovery = asksWhichLoss(request);
         let offerGraph = false;
         try {
           /* not drawn unasked: offered — and "yes please" is then answered by the app itself (answeredInCode) */
-          offerGraph = (await drawWhatWasAsked(ctx(), cid, rid, steps, unansweredTurns(before).map(t => t.text ?? '').join(' '))).offer;
+          if (!discovery && !end.stopped) offerGraph = (await drawWhatWasAsked(ctx(), cid, rid, steps, request)).offer;
         } catch (e) { console.warn('the chart could not be drawn by itself', e); }
         /* WHO IS IN THE ROOM (PEOPLE IN THE ROOM, tools/colleague/colleagueAssist): the reply said it changed — kept on this
            conversation and told back with every turn */
-        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room } })); }
+        if (end.room) { const room = end.room; await patchStudy(cid, cur => ({ facts: { ...cur.facts, room, ...(room.length ? { previousMeetingRoom: room } : {}) } })); }
         /* the job as it stood when she finished — kept on the answer when this turn planned or moved it */
-        const jobNow = currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job;
+        const savedConversation = (await getStudy(cid)) as ToolStudy;
+        const lossChoices = discovery && !end.stopped ? recordedLossChoices([...steps.values()], outputsOfConversation(savedConversation).results) : [];
+        const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
+        const offeringPresent = offerGraph && presentOffer(request);
+        const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
-          return { ...rest, ...(jobKept ? { job: jobKept } : {}), text: end.reply || 'Done.', ...(end.suggestions.length || offerGraph ? { suggestions: offerGraph ? [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3) : end.suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
+          const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
+            ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
+            : end.suggestions;
+          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
+        let dashboardSaid = '';
+        if (!end.stopped && !stopAsk.current && writing?.html) {
+          const hasDocument = [...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'));
+          if (hasDocument) dashboardSaid = await exportDocument(cid, { turnId: rid });
+          else if (!end.reply.trim().endsWith('?')) {
+            dashboardSaid = 'There is no saved document from this reply to export as HTML.';
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
+          }
+        } else if (!end.stopped && !stopAsk.current && dashboardAsked(request)) {
+          try {
+            const saved = await dashboardFromChat(cid, rid);
+            let trackingLive = !!saved?.artifact.tracking;
+            if (saved && wantsLiveTracking(request) && saved.artifact.recipe && !trackingLive) {
+              try {
+                await refreshDashboard(ctx(), cid, saved.artifact.id, true);
+                trackingLive = true;
+                dashboardSaid = `I saved “${saved.artifact.title}” in Artifacts and turned tracking on. The figures come from the connected data. I’ll refresh them while the dashboard is open.`;
+              } catch (e) {
+                dashboardSaid = savedDashboardWords(saved) + (e instanceof DashboardLinkNeeded ? ' ' + e.message : '');
+              }
+            } else dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !trackingLive } : {}) });
+            if (saved && shownNow.current && !visualDismissed.current) showWork(artifactRef(saved.artifact.id, saved.artifact.title), { made: true });
+          } catch {
+            dashboardSaid = 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
+          }
+        } else if (!end.stopped && shownNow.current && !stopAsk.current && !visualDismissed.current) {
+          const record = await getStudy(cid);
+          const finished = record && turnsOfConversation(factsOfConversation(record)).find(t => t.id === rid);
+          if (record && finished) {
+            const o = outputsOfConversation(record);
+            const visual = visualsOf(finished, request, { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports });
+            const count = visual.charts.length + visual.reports.length + visual.forms.length;
+            if (count > 1 || (gallery && count)) showWork(galleryRef(rid, count === 1 ? 'Visual' : 'Visuals'), { made: true });
+          }
+        }
+        const finishedWords = [replyWords, dashboardSaid].filter(Boolean).join(' ');
+        if (hall && finishedWords.trim()) setHallGlass(finishedWords.trim());
         /* the reply said out loud — what was not said already before a card — and, in Conversation, the microphone after.
            INTERRUPTED part-way: the rest is written, never said — the microphone is already open for what the person says next */
         if (spokenNow && voiceOn.current && speechCut.current) {
           /* nothing more is said */
         } else if (spokenNow && voiceOn.current) {
-          const n = nextChunks(end.reply ?? '', vUpTo, true);
-          if (queueActive()) { for (const c of n.chunks) { queuePush(c); sayingRef.current = c; setSaying(c); } queueClose(); }
-          else if (n.chunks.length) { vMove({ type: 'reply-words' }); const all = n.chunks.join(' '); sayingRef.current = all; setSaying(all); speak(all, vDone); }
+          const n = nextChunks(finishedWords, vUpTo, true);
+          if (queueActive()) { for (const c of n.chunks) { queuePush(c); setSaying(c); } queueClose(); }
+          else if (n.chunks.length) { vMove({ type: 'reply-words' }); const all = n.chunks.join(' '); setSaying(all); speak(all, vDone); }
           else { vMove({ type: 'answered-silently' }); reopen(true); }
-        } else {
-          const rest = end.reply ? unspoken(end.reply, spokenSoFar.current) : '';
+        } else if (!speechCut.current) {
+          const rest = unspoken(finishedWords, spokenSoFar.current);
           if (voiceRef.current.speakOn && rest) speak(rest, reopen);
           else if (voiceRef.current.speakOn && end.reply) reopen(true);
         }
       } else {
-        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: end.why, timing: end.timing }));
-        if (spokenNow && voiceOn.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(end.offline ? 'No signal — I will answer when it is back.' : 'I could not answer that just now — say it again when you are ready.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
+        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: interruptedMessage(end.why), timing: end.timing }));
+        if (spokenNow && voiceOn.current && !speechCut.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(end.offline ? 'No signal — I will answer when it is back.' : 'I could not answer that just now — say it again when you are ready.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
       }
     } catch (e) {
       console.warn('AI Mode could not ask', e);
-      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: 'Luna could not answer just now — ask again. What you said is kept.' }));
+      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: interruptedMessage('Luna could not answer just now — ask again. What you said is kept.') }));
     } finally {
       for (const [, res] of waits.current) res(false);
       waits.current.clear();
       hearFor.current = null;
+      voiceRequest.current = null;
       setAsking(null); setWords(''); setStopping(false);
     }
   };
@@ -925,6 +1448,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     waits.current.clear(); hearFor.current = null;
     stopSpeaking();
     setWaitTick(n => n + 1);
+  };
+  takeFloor.current = () => {
+    if (!voiceRequest.current || voiceRequest.current.signal.aborted) return;
+    stopNow();
+    voiceRequest.current.abort();
   };
   /** A card answered — by a tap, or by the words said back (`said`, shown on the card as "Said: …"). */
   const answerCard = (callId: string, yes: boolean, said?: string) => {
@@ -943,8 +1471,261 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* ANSWERED IN CODE (12 November, docs/AI-COST.md step 0): while stops are timed, words that are exactly a tap said out loud — the
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
-  const answeredInCode = async (cid: string, text: string): Promise<boolean> => {
-    if (waits.current.size) return false;
+  const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
+    /* A note keeps the line. She works only when addressed, or when the line asks for a document. */
+    const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    if (isNote(noted) || startsNote(text)) {
+      if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
+      if (noteKeeps(text, todayISO())) {
+        if (recordsRoom(text)) beginRoomRef.current();
+        else if (stopsRoom(text)) void stopRoomRef.current();
+        const offered = placeOffer(text);
+        if (offered && !placeAlready((noted as { position?: WalkStop }).position, offered)) setPlaceAsk(offered);
+        if (voiceOn.current) { vMove({ type: 'answered-silently' }); reopen(true); }
+        return true;
+      }
+      if (wantsDocument(text)) return false;
+    }
+    if (waits.current.size || discussionOnly(text)) return false;
+    if (presentWholePack(text)) {
+      const conversation = await getStudy(cid);
+      const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
+      if (pack) {
+        await setSessionFocus(patchStudy, cid, { reportId: pack.id, version: pack.version });
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: 'Opening “' + pack.title + '”.', byCode: true });
+        nav('/ai/present?c=' + encodeURIComponent(cid) + '&reportId=' + encodeURIComponent(pack.id));
+        return true;
+      }
+    }
+    const film = filmRequest(text);
+    if (film) {
+      const call = { id: uid(), name: 'make_media', input: { ...(film.ofThis ? { of: 'this' } : {}), ...(film.subject ? { subject: film.subject } : {}) } } as CapCall;
+      const cap = capabilityByName('make_media');
+      const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
+      const words = r.ok ? r.says : r.why;
+      const kept = r.ok && r.data && typeof r.data === 'object' && 'blobKey' in r.data ? r.data as KeptMedia : null;
+      const libraryFilm = r.ok && r.data && typeof r.data === 'object' && 'about' in r.data && !('blobKey' in r.data) ? r.data as { id: string; title: string; about: string } : null;
+      if (kept) setLibraryClip(kept);
+      if (libraryFilm) setLibraryClip({ id: libraryFilm.id, kind: 'video', title: libraryFilm.title, about: libraryFilm.about, blobKey: '', mime: 'video/mp4', at: 0 });
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(r.ok && r.show?.kind === 'artifact' ? { artifactId: r.show.id } : {}),
+        ...(r.ok ? { used: [usedOf({ call, title: cap?.title ?? 'Make a film or an animation', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } : {}) });
+      if (r.ok && r.show?.kind === 'artifact' && shownNow.current) showWork(artifactRef(r.show.id, r.show.label), { made: true });
+      if (hall) setHallGlass(words);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      }
+      return true;
+    }
+    const previous = turns.filter(t => !t.struck).slice(-1)[0];
+    const recap = handoverRequest(text, previous?.kind === 'reply' && (previous.text === actionScopeQuestion ? 'actions' : previous.text === handoverScopeQuestion));
+    if (recap) {
+      const fresh = await getStudy(cid);
+      const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
+      const threadScope = scope ?? cur?.scope ?? {};
+      const pageLine = pageLineId;
+      const pageProject = pageProjectId;
+      const handoverScope = recap.kind === 'line' && !recap.line && pageLine
+        ? { lineId: pageLine }
+        : recap.kind === 'project' && !recap.project && pageProject
+          ? { projectId: pageProject }
+          : threadScope;
+      const result = await savedHandover({...ctx(), conversationId:cid}, handoverScope, recap)
+        .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
+      if ('unrecognised' in result && result.unrecognised) return false;
+      await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,
+        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:recap.actionsOnly ? 'Open actions' : 'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
+      if (hall) setHallGlass(result.words);
+      if (spokenNow && voiceOn.current) {
+        vMove({type:'reply-words'}); setSaying(result.words);
+        speak(result.words, finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });
+      } else if (voiceRef.current.speakOn) speak(result.words, reopen);
+      return true;
+    }
+    const actFirst = conversationAct(text, todayISO());
+    const docIntent = actFirst ? undefined : conversationalDoc(text);
+    /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
+       A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
+    const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    const room = checkIn ? [] : conversationFacts.room;
+    if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
+    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
+    const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
+    if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
+    const immediate = attendance?.words ?? hello;
+    if (immediate) {
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
+      if (hall) setHallGlass(immediate);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(immediate);
+        speak(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(immediate, reopen);
+      return true;
+    }
+    if (docIntent) {
+      const speakDoc = (words: string) => {
+        if (hall) setHallGlass(words);
+        if (spokenNow && voiceOn.current) {
+          vMove({ type: 'reply-words' }); setSaying(words);
+          speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+        } else if (voiceRef.current.speakOn) speak(words, reopen);
+      };
+      const replyDoc = async (words: string, extra?: Partial<ColleagueTurn>) => {
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...extra } as ColleagueTurn);
+        speakDoc(words);
+      };
+      if (docIntent.kind === 'follow-up' && docIntent.export === 'html') {
+        speakDoc(await exportDocument(cid, { turnId: sourceTurn }));
+        return true;
+      }
+      if (docIntent.kind === 'offer') {
+        await replyDoc(FORMAT_ASK, { suggestions: [...FORMAT_CHIPS_UPLOAD] });
+        return true;
+      }
+      const as = formatWanted(docIntent);
+      if (docIntent.kind === 'follow-up' && docIntent.export === 'pdf' && !as) {
+        await replyDoc('The PDF is on the document card — Download PDF.');
+        return true;
+      }
+      if (as) {
+        const latest = (await getStudy(cid)) as ToolStudy | undefined;
+        const src = lastAttachedSource(factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
+        const cap = capabilityByName('make_procedure_from_source');
+        const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
+        const last = reports[reports.length - 1];
+        if (src && cap?.kind === 'local' && (docIntent.kind === 'from-upload' || !last)) {
+          const call = { id: uid(), name: 'make_procedure_from_source', input: { sourceId: src.id, as, name: formatTitle(as, src.name) } } as CapCall;
+          const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
+          if (!r.ok) { await replyDoc(r.why); return true; }
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: r.says, byCode: true, suggestions: [...FORMAT_CHIPS_DRAFT],
+            used: [usedOf({ call, title: cap.title, kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } as ColleagueTurn);
+          if (r.show && shownNow.current && deskWide()) showWork(r.show, { made: true });
+          speakDoc(r.says);
+          if (docIntent.kind === 'from-upload' && docIntent.export === 'html') speakDoc(await exportDocument(cid, {}));
+          return true;
+        }
+        if (last && docIntent.kind !== 'from-upload') {
+          const title = as === 'presentation' ? last.title : formatTitle(as, last.title.replace(/\s+—\s+(SOP|work instruction|training|slides)$/i, ''));
+          const call = { id: uid(), name: 'build_report', input: { reportId: last.id, title, form: as === 'presentation' ? 'presentation' : 'report' } } as CapCall;
+          const reportCap = capabilityByName('build_report');
+          const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
+          if (!r.ok) { await replyDoc(r.why); return true; }
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: r.says, byCode: true, suggestions: [...FORMAT_CHIPS_DRAFT],
+            used: [usedOf({ call, title: reportCap?.title ?? 'Build the report', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } as ColleagueTurn);
+          if (r.show && shownNow.current && deskWide()) showWork(r.show, { made: true });
+          speakDoc(r.says);
+          return true;
+        }
+        await replyDoc(ASK_SOURCE_ONCE);
+        return true;
+      }
+    }
+    let file: Parameters<typeof exportWrittenDocument>[1] = htmlDocumentRequest(text);
+    if (!file && visualRevision(text)) {
+      const last = [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
+      const saved = last?.artifactId && outs.artifacts.find(a => a.id === last.artifactId);
+      const refs = last?.used?.filter(u => u.status === 'done').flatMap(u => u.refs) ?? [];
+      const id = saved ? saved.reportId : refs.find(r => r.kind === 'convreport')?.id.split('@')[0];
+      if (id && outs.reports.some(r => r.id === id && textDocument(r))) file = { reportId:id };
+    }
+    const brief = authorBrief(text, turns);
+    if (!file && brief.site) return false;
+    const writing = !file && brief.writing;
+    const draft = writing ? libraryDocument(writing) : undefined;
+    if (file || draft) {
+      let words: string;
+      if (file) words = await exportDocument(cid, { ...file, turnId: sourceTurn });
+      else if (draft) {
+        try {
+          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:writing && writing.kind.toLowerCase() === 'worksheet' ? 'Blank worksheet from Luna’s operations library.' : 'General guidance from Faultline’s manufacturing method library.' }, draft);
+          words = `I’ve written “${written.ref.label}”.`;
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, used: [usedOf(written.step)], suggestions: [...FORMAT_CHIPS_DRAFT] });
+          if (writing && writing.html) words = await exportDocument(cid, { reportId: written.ref.id });
+          else if (shownNow.current && deskWide()) showWork(written.ref, { made: true });
+        } catch (e) {
+          words = 'I couldn’t create the document. ' + (e instanceof Error ? e.message : '');
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true });
+        }
+      } else return false;
+      if (hall) setHallGlass(words);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      }
+      return true;
+    }
+    const preceding = sourceTurn ? turns.find(t => t.id === sourceTurn) : turns.filter(t => !t.struck).slice(-1)[0];
+    const pending = preceding?.kind === 'reply' && preceding.trackingOffer && preceding.artifactId
+      ? outs.artifacts.find(a => a.id === preceding.artifactId && a.recipe && !a.tracking) : undefined;
+    const track = trackingAnswer(text, !!pending);
+    const trackingUrl = preceding?.trackLink && fileLinkIn(text);
+    if (track !== undefined || trackingUrl) {
+      const aid = pending?.id ?? preceding?.artifactId ?? (work?.kind === 'artifact' && workOpen ? work.id : undefined);
+      if (aid) {
+        let words: string;
+        let trackLink: string | undefined;
+        try {
+          if (track || trackingUrl) {
+            if (trackingUrl && preceding?.trackLink) await connectDashboardWorkbook(ctx(), cid, aid, preceding.trackLink, trackingUrl);
+            else await refreshDashboard(ctx(), cid, aid, true);
+            words = 'Tracking is on. I’ll check the source when you open this dashboard and update the figures while you’re viewing it.';
+          } else {
+            await freezeDashboard(cid, aid);
+            words = 'I’ll keep this version as a snapshot in Artifacts.';
+          }
+        } catch (e) {
+          trackLink = e instanceof DashboardLinkNeeded ? e.binding : trackingUrl ? preceding?.trackLink : undefined;
+          words = e instanceof DashboardLinkNeeded ? e.message : 'I couldn’t update tracking. ' + (e instanceof Error ? e.message : 'The data source is unavailable.');
+        }
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, artifactId: aid, ...(trackLink ? { trackLink } : {}), byCode: true });
+        if (hall) setHallGlass(words);
+        if (spokenNow && voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
+        return true;
+      }
+    }
+    const briefing = briefingRequest(text);
+    if (briefing || dashboardRequest(text)) {
+      let artifact: HtmlArtifact | undefined;
+      let reply: string;
+      try {
+        const saved = await dashboardFromChat(cid, sourceTurn ?? (workOpen && work?.kind === 'visuals' ? work.id : undefined), briefing);
+        if (saved) {
+          artifact = saved.artifact;
+          reply = briefing ? `I saved “${artifact.title}” in Artifacts. It opens as a presentation.` : savedDashboardWords(saved);
+        } else if (!briefing && wbList.length && !sourceTurn) return false;
+        else if (briefing) reply = 'Which results would you like to present?';
+        else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
+      } catch { reply = `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: reply, byCode: true, ...(artifact ? { artifactId: artifact.id, trackingOffer: !!artifact.recipe && !artifact.tracking } : {}) });
+      if (hall) setHallGlass(reply);
+      if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(reply);
+        speak(reply, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      }
+      return true;
+    }
+    const route = navigationIntent(text, window.location.hash.startsWith('#/projects'));
+    if (route) {
+      let href = route.kind === 'section' ? route.href : '/projects';
+      let words = `Opening ${route.kind === 'section' ? route.label : 'Projects'}.`;
+      if (route.kind === 'project') {
+        const found = await runCall(ctx(), { id: uid(), name: 'find', input: { words: route.name } }, { confirmed: false });
+        if (!found.ok) return false;
+        const matches = projectMatches(route.name, found.refs);
+        if (matches.length === 1) { href = matches[0].href; words = `Opening ${matches[0].label}.`; }
+        else if (matches.length > 1) words = `I found more than one project matching “${route.name}”. I’ve opened Projects so you can choose the right one.`;
+        else words = `I couldn’t find a project matching “${route.name}”. I’ve opened Projects so you can look there.`;
+      }
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      }
+      if (spokenNow && voiceOn.current) { setLunaPanel('open'); nav(href); }
+      else openAsWork(href);
+      return true;
+    }
     /* A LINK TO A FILE, PASTED AND SENT (21 November, docs/CONNECTED-LUNA.md X1b): the message is nothing but a share link — so it is
        fetched and read as the file it is, in code, no AI asked. One that cannot be fetched is answered by the app in the cloud's own
        words. Any other web address, and a link among other words, goes to Luna as words. */
@@ -958,15 +1739,122 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       return true;
     }
+    /* CONVERSATION ACTS (24 November): "remind me tomorrow", "make a report", "send this to jane@…" — done in code, no AI asked. */
+    const speakReply = (words: string) => {
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(words, reopen);
+    };
+    if (resultIds) {
+      const chat = await getStudy(cid);
+      const available = new Set(chat ? outputsOfConversation(chat).results.map(r => r.id) : []);
+      if (!resultIds.length || resultIds.some(id => !available.has(id))) {
+        const words = 'I can no longer find all the figures behind that answer. Run the analysis again to recreate them.';
+        await appendTurn(patchStudy, cid, {id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true});
+        speakReply(words);
+        return true;
+      }
+    }
+    const act = resultIds && formatSelection(text) === 'A report' ? {kind: 'report' as const} : actFirst;
+    if (act) {
+      const asLocal = async (name: string, input: Record<string, unknown>): Promise<boolean> => {
+        const cap = capabilityByName(name);
+        if (!cap || cap.kind !== 'local') return false;
+        const call = { id: uid(), name, input } as CapCall;
+        const r = await runCall(ctx(), call, { confirmed: false });
+        if (!r.ok) return false;
+        if (r.show) showWork(r.show);
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: r.says, byCode: true,
+          used: [usedOf({ call, title: cap.title, kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input })] } as ColleagueTurn);
+        speakReply(r.says);
+        return true;
+      };
+      if (act.kind === 'remind') {
+        if (await asLocal('remind_me', { when: act.when, what: act.what })) return true;
+        return false;
+      }
+      const convNow = (await getStudy(cid)) as ToolStudy | undefined;
+      if (act.kind === 'report') {
+        const want = convNow ? reportInputOf(outputsOfConversation(convNow), resultIds) : null;
+        if (!want) {
+          const words = reportTopicQuestion;
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
+          speakReply(words);
+          return true;
+        }
+        if (await asLocal('build_report', want)) return true;
+        return false;
+      }
+      const call = { id: uid(), name: 'send_email', input: { to: act.to } } as CapCall;
+      const prepared = await prepareCall(ctx(), cid, call);
+      if (!prepared.ok) {
+        const words = prepared.why;
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
+        speakReply(words);
+        return true;
+      }
+      const rid = uid();
+      const step: Step = { call: { ...call, input: prepared.input }, title: prepared.title, kind: 'write', status: 'waiting', says: '', refs: [], preview: prepared.preview, input: prepared.input };
+      const waiting = "I'll send it — have a look at the card.";
+      await appendTurn(patchStudy, cid, { id: rid, at: Date.now(), who: WHO, kind: 'reply', text: waiting, answering: 'waiting', byCode: true, used: [usedOf(step)] } as ColleagueTurn);
+      setAsking(rid);
+      const yes = await new Promise<boolean>(res => {
+        waits.current.set(call.id, res);
+        setWaitTick(n => n + 1);
+        if (!voiceRef.current.talkOn) return;
+        hearFor.current = call.id;
+        const prompt = cardPrompt(waiting, { title: prepared.title, name: 'send_email', ...(prepared.preview ? { preview: prepared.preview } : {}) });
+        if (voiceRef.current.speakOn && canSpeak()) speak(prompt, reopen);
+        else reopen(true);
+      });
+      const r = yes ? await runCall(ctx(), { ...call, input: prepared.input }, { confirmed: true }) : undefined;
+      if (r?.ok) await noteConfirmed(cid, call, r);
+      const words = yes ? (r?.ok ? r.says : r?.why ?? 'I could not send it.') : 'You said not now — nothing was sent.';
+      const status = yes ? (r?.ok ? 'done' as const : 'failed' as const) : 'declined' as const;
+      await changeTurn(patchStudy, cid, rid, t => {
+        const { answering: _a, ...rest } = t; void _a;
+        return { ...rest, text: words, used: [usedOf({ ...step, status, says: words, refs: r && r.ok ? (r.refs ?? []) : [] })] };
+      });
+      setAsking(null);
+      speakReply(words);
+      return true;
+    }
     const conv = (await getStudy(cid)) as ToolStudy | undefined;
     /* "SHOW THAT AS A GRAPH" (colleague/autoChart): a graph of what was just worked out, and nothing else said — drawn by the app
        from that result through make_chart; "yes please" counts when the graph was what the last answer offered */
     if (conv) {
       const turns = turnsOfConversation(factsOfConversation(conv));
       const open = unansweredTurns(turns);
-      const lastReply = [...turns].reverse().find(t => t.kind === 'reply' && !t.answering);
-      if (open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) && graphAsked(text, !!lastReply?.suggestions?.includes(GRAPH_OFFER))) {
-        const o = outputsOfConversation(conv);
+      const lastReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => t.kind === 'reply' && !t.answering);
+      const canChoose = open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering);
+      if (canChoose && lastReply?.suggestions?.includes('All formats') && acceptsOffer(text)) {
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: PRESENT_ASK, presentationResultIds: offeredResults(lastReply, turns), suggestions: [...PRESENT_CHIPS], byCode: true });
+        speakReply(PRESENT_ASK);
+        return true;
+      }
+      if (canChoose && lastReply?.suggestions?.includes('A table') && formatSelection(text) === 'A table') {
+        const o = presentationOutputs(outputsOfConversation(conv), resultIds);
+        const r = latestSaved(o.results);
+        if (r) {
+          const words = `Here it is as a table — ${r.title}.`;
+          showWork({ kind: 'result', id: r.id, label: r.title, href: '' });
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
+          speakReply(words);
+          return true;
+        }
+      }
+      if (canChoose && (graphAsked(text, presentOffered(lastReply?.suggestions)) || (resultIds && formatSelection(text) === 'Graphs'))) {
+        const o = presentationOutputs(outputsOfConversation(conv), resultIds);
+        const recent = latestSaved(o.results);
+        const drawn = resultIds && recent && o.charts.find(c => chartNow(c).resultId === recent.id);
+        if (drawn) {
+          const words = 'Here is the graph of ' + recent.title + '.';
+          showWork({kind: 'chart', id: drawn.id, label: recent.title, href: ''});
+          await appendTurn(patchStudy, cid, {id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true});
+          speakReply(words);
+          return true;
+        }
         const want = resultToDraw(o.results, new Set(o.charts.flatMap(c => c.versions.map(v => v.resultId))));
         if (want) {
           const call = { id: uid(), name: 'make_chart', input: want } as CapCall;
@@ -977,8 +1865,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (r.show) showWork(r.show);
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true,
               used: [usedOf({ call, title: 'Make a chart', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: want as unknown as Record<string, unknown> })] } as ColleagueTurn);
-            if (spoken.current && voiceOn.current) { vMove({ type: 'reply-words' }); sayingRef.current = words; setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
-            else if (voiceRef.current.speakOn) speak(words, reopen);
+            speakReply(words);
             return true;
           }
         }
@@ -997,10 +1884,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (r.ok) {
           if (r.show) showWork(r.show);
           const pack = ask.name === 'workbook_pack';
-          const words = pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says;
+          const profile = r.data as {purpose?: string; purposeIdentified?: boolean} | undefined;
+          if (ask.name === 'workbook_profile' && !profile?.purposeIdentified) return false;
+          const purpose = ask.name === 'workbook_profile' ? profile?.purpose : undefined;
+          const words = purpose ?? (pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says);
           const sug = pack ? [] : ((r.data as { suggestions?: string[]; look?: boolean } | undefined)?.look ? [(await import('../lib/workbook/lookPack')).PACK_OFFER, ...((r.data as { suggestions?: string[] }).suggestions ?? [])] : []);
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(sug.length ? { suggestions: sug } : {}),
-            used: [usedOf({ call, title: pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+            used: [usedOf({ call, title: purpose ? 'Explain the workbook' : pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: purpose ? 'read' : 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+          if (purpose) speakReply(words);
           return true;
         }
       }
@@ -1024,27 +1915,73 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: r.says, byCode: true,
       used: [usedOf({ call, title: cap.title, kind: 'local', status: 'done', says: r.says, refs, input: fast.input })] } as ColleagueTurn);
     if (fast.name === 'end_measurement') showWork(r.show);
-    if (spoken.current && voiceOn.current) {
-      vMove({ type: 'reply-words' }); sayingRef.current = r.says; setSaying(r.says);
+    if (spokenNow && voiceOn.current) {
+      vMove({ type: 'reply-words' }); setSaying(r.says);
       speak(r.says, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
     } else if (voiceRef.current.speakOn) speak(r.says, reopen);
     return true;
   };
 
   const sending = useRef(false);
-  const send = (words?: string): Promise<void> => {
+  const send = (words?: string, sourceTurn?: string, heard = false): Promise<void> => {
     if (sending.current || asking) return Promise.resolve();
     sending.current = true;
     /* one Send at a time; the flag let go however it ends */
     return (async () => {
       stopSpeaking();
-      const text = (words ?? (ear.current ? await stopListening() : typingRef.current)).trim();
-      const cid = await ensure();
-      if (text) {
-        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+      /* A room phrase is passed in. A typed line during the room keeps the microphone open. */
+      const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
+      const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
+      const wasSpoken = heard || (spoken.current && !words && !keepEar);
+      if (roomDemo || demoStart(text)) {
+        if (!text) return;
+        clearDemoAdvance();
         setBox(''); setSaid(null);
+        const controller = new AbortController();
+        activeDemoRequest.current = controller;
+        setDemoBusy(true);
+        let next: RoomDemo | null;
+        try {
+          next = roomDemo ? await demoAnswer(roomDemo, text, controller.signal) : startDemo();
+        } catch {
+          next = roomDemo && { ...roomDemo, words: 'The handover could not be saved. You can ask me to try again.' };
+        }
+        setDemoBusy(false);
+        if (controller.signal.aborted) return;
+        setRoomDemo(next);
+        if (next) {
+          if (canSpeak()) {
+            if (voiceOn.current) vMove({ type: 'reply-words' });
+            speak(next.words, finished => {
+              if (!finished || controller.signal.aborted) return;
+              if (voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' }));
+              if (next.playing && demoPlaying.current) demoAdvance.current=window.setTimeout(()=>{ if (demoPlaying.current) void sendRef.current('Next'); },5500);
+            });
+          } else if (voiceOn.current) reopen(true);
+        } else if (voiceOn.current) {
+          await closeVoice();
+        }
+        return;
+      }
+      const cid = await ensure();
+      /* An empty send on a note must not ask her. The lines stay until a line addresses her. */
+      if (!text && takingDown) return;
+      if (text && checkIn) {
+        await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: [], previousMeetingRoom: returningRoom } }));
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: 'reply', text: checkIn, byCode: true });
+        setReturningRoom([]);
+      }
+      if (text) {
+        if (hall) setHallGlass('');
+        const selectedReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
+        const reportRequested = conversationAct(text, todayISO())?.kind === 'report' || formatSelection(text) === 'A report';
+        const resultIds = reportRequested || formatSelection(text) || graphAsked(text, true)
+          ? offeredResults(selectedReply, turns, reportRequested) : undefined;
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+        if (!heard) setBox('');
+        setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
-        if (await answeredInCode(cid, text)) return;
+        if (await answeredInCode(cid, text, wasSpoken, sourceTurn, resultIds)) return;
       }
       await ask(cid);
     })().finally(() => {
@@ -1054,11 +1991,76 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     });
   };
 
+  const chooseSuggestion = (turn: ColleagueTurn, label: string) => {
+    const loss = turn.lossChoices?.find(choice => choice.label === label);
+    if (loss || (presentOffered(turn.suggestions) && (formatSelection(label) || label === GRAPH_OFFER))) {
+      void send(loss?.prompt ?? label, turn.id);
+      return;
+    }
+    setBox(label);
+    box.current?.focus();
+  };
+
   /* WORDS FROM ANOTHER PAGE (Today's box, W7): sent through this same Send once the conversation is here — never twice, and NEVER
      DROPPED. Send refuses while she is working, and these words had already been taken when it did: a question asked from Today as
      her last answer was landing was lost without a word (22 November — the gate's own Today story, under load). Now they are taken
      only when Send can take them; said while she is still answering they WAIT, and go the moment she has finished. */
   const sendRef = useRef(send); sendRef.current = send;
+  /** Stop the room. The last phrase is kept. The sound is not. */
+  const stopRoom = async () => {
+    roomDown.current = false;
+    setRoomOn(false);
+    setHearing('');
+    clearTurn();
+    const live = ear.current;
+    if (!live) return;
+    ear.current = null;
+    setListening(false);
+    stopQuiet();
+    if (voiceRef.current.soundOn) earcon('stop');
+    const cut = await live.stop();
+    const said = cut.words.trim();
+    if (said) await sendRef.current(said, undefined, true);
+  };
+  const beginRoom = () => {
+    if (roomDown.current && ear.current) return;
+    roomDown.current = true;
+    setRoomOn(true);
+    setHearing('');
+    if (!ear.current) startListening({ room: true });
+  };
+  const startRoom = () => {
+    if (roomDown.current) { void stopRoom(); return; }
+    beginRoom();
+  };
+  beginRoomRef.current = beginRoom;
+  stopRoomRef.current = stopRoom;
+  const endNote = () => {
+    void (async () => {
+      if (roomDown.current) await stopRoom();
+      else if (ear.current) await stopListening();
+      const pending = typingRef.current.trim();
+      if (pending) await sendRef.current(pending);
+      (onEndNote ?? onNew)();
+    })();
+  };
+  /** The person names the place. A sentence does not set it. Yes on the offer does, and so does the box. Later photos stamp it. */
+  const keepPlace = (raw: string, alsoLine: boolean) => {
+    const said = raw.trim().slice(0, 120);
+    if (!said) return;
+    setPlaceAsk(null);
+    void (async () => {
+      const cid = await ensure();
+      const r = await runCall({ ...ctx(), conversationId: cid }, { id: uid(), name: 'set_position', input: { area: said, said } } as CapCall, { confirmed: false });
+      if (!r.ok) { setSaid({ text: r.why, bad: true }); return; }
+      if (alsoLine) {
+        setWhere('');
+        await sendRef.current(`At ${said}`, undefined, true);
+      }
+      setSaid({ text: `At ${said}. Photos taken after this keep that place.` });
+    })();
+  };
+  const markPlace = () => keepPlace(where, true);
   const askingRef = useRef(asking); askingRef.current = asking;
   const takeSaid = useRef(() => {
     if (sending.current || askingRef.current) return;
@@ -1099,20 +2101,43 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /** The end of what was said: sent into this conversation through the same Send — or a spoken command, or nothing yet. */
   endTurnRef.current = () => {
     clearTurn();
+    if (roomDown.current) {
+      if (asking || sending.current) {
+        turnTimer.current = window.setTimeout(() => lookTurn.current(ear.current?.now() ?? { final: '', interim: '' }), 400);
+        return;
+      }
+      const piece = ear.current?.cut();
+      const said = (piece?.words ?? '').trim();
+      setHearing('');
+      if (!said) return;
+      if (stopsRoom(said) || !noteKeeps(said, todayISO())) {
+        roomDown.current = false;
+        setRoomOn(false);
+        const live = ear.current;
+        ear.current = null;
+        setListening(false);
+        void live?.stop();
+      }
+      void send(said, undefined, true);
+      return;
+    }
     if (!voiceOn.current || asking || sending.current) return;
     const words = typingRef.current.trim();
     const cmd = voiceCommand(words);
     if (cmd === 'end') { void closeVoice(); return; }
-    if (cmd === 'stop') { setBox(''); return; }
+    if (cmd === 'stop') { cutSpeech(); ear.current?.cut(); base.current = ''; setBox(''); takeFloor.current(); vMove({ type: 'stop-command' }); return; }
     if (!words || hearFor.current) return;   /* a card waits: only its phrases answer it */
     vMove({ type: 'turn-end' });
     void send();
   };
   const openVoice = () => {
     voiceOn.current = true;
-    setVoice(true); setVNote(''); setSaying(''); sayingRef.current = '';
+    setVoice(true); setVNote(''); setSaying('');
     vMove({ type: 'open' });
-    startListening();
+    if (checkIn && canSpeak()) {
+      setHallGlass(checkIn); setSaying(checkIn);
+      speak(checkIn, finished => { if (finished && voiceOn.current) startRef.current(); });
+    } else startListening();
   };
   /* VOICE FROM ANOTHER PAGE (Today's voice button, 11 November): the voice conversation started here, once */
   const openVoiceRef = useRef(openVoice); openVoiceRef.current = openVoice;
@@ -1122,6 +2147,20 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     window.addEventListener(VOICE_EVENT, take);
     return () => { window.clearTimeout(t); window.removeEventListener(VOICE_EVENT, take); };
   }, []);
+  const hallOpened = useRef(false);
+  useEffect(() => {
+    if (!hall || hallOpened.current) return;
+    hallOpened.current = true;
+    if (!talkOn) setTalkOn(true);
+    if (!speakOn && canSpeak()) setSpeakOn(true);
+    /* Conversation mode opens full screen without starting the microphone — the person taps Talk (TV-safe, no gesture race). */
+    voiceOn.current = true;
+    setVoice(true);
+    setVNote('');
+    setSaying('');
+    vMove({ type: 'open' });
+    vMove({ type: 'mute' });
+  }, [hall, talkOn, speakOn, setTalkOn, setSpeakOn]);
   const closeVoice = async () => {
     cancelReopen();
     clearTurn();
@@ -1130,6 +2169,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (ear.current) await stopListening();
     setVoice(false);
     vMove({ type: 'close' });
+    if (hall) onHallExit?.();
   };
   const voiceTap = () => {
     if (vState === 'listening' || vState === 'transcribing') { if (typingRef.current.trim()) endTurnRef.current(); return; }
@@ -1175,6 +2215,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
 
   const [ctxSheet, setCtxSheet] = useState(false);
   const [prefsSheet, setPrefsSheet] = useState(false);
+  const [settingsSheet, setSettingsSheet] = useState(false);
   /* THE BOX, as a chat's (9 November — Rowland: "a user interface much like I have with you … wide open text screen … add a picture,
      add a document at the bottom … much like WhatsApp"): the words over a row of presses — ＋ (a photo taken, photos, a factory
      document), the microphone and Send; the box grows with what is typed; at a desk the context can be put away for a wide page */
@@ -1182,10 +2223,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [attach, setAttach] = useState(false);
   /* CONNECT TO MICROSOFT (20 November, docs/CONNECTED-LUNA.md X1): a file chosen from SharePoint or OneDrive, read as an upload */
   const [msPick, setMsPick] = useState(false);
-  /* CONNECT (21 November, X1b — "one click, one button. Connect. And then what am I connecting to?"): the one sheet, opened on its
-     question from ＋, or straight on the link by ?link=1 (Set up › Data connections › A link) */
+  /* CONNECT (21 November, X1b — "one click, one button. Connect. And then what am I connecting to?"): Luna’s ＋ sheet, a full-height
+     column on Luna. A file by its link is the factory page (`#/factory/data?link=1`) — never this sheet. `?link=1` on `#/ai` still
+     opens the sheet, for a leftover address. */
   const [connect, setConnect] = useState<ConnectStep | null>(null);
-  const linkAsked = useRoute().query.get('link') === '1';
+  const microsoftAsked = liveRoute.name === 'ai' && liveRoute.query.get('microsoft') === '1';
+  useEffect(() => { if (microsoftAsked) setMsPick(true); }, [microsoftAsked]);
+  const linkAsked = liveRoute.name === 'ai' && liveRoute.query.get('link') === '1';
   useEffect(() => { if (linkAsked) setConnect('link'); }, [linkAsked]);
   const attachRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1212,22 +2256,51 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      An empty or chatting conversation stays wide and calm (F2); once it holds real work — an investigation agreed, a draft being
      filled, a line or project in hand, things noted — the work stands beside it. The person's own Show / Hide is kept per device
      and wins from then on. (`wide` is worked out below, once the work is known.) */
-  const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem('fl-ai-wide'); return v === null ? null : v !== '0'; } catch { return null; } });
-  const hour = new Date().getHours();
-  const who = greetName(email);
-  const hello = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${who ? `, ${who}` : ''}`;
   const timers = useTimers();
-  const firstLine = lines[0]?.name;
-  const examples = [
-    'What’s late across the lines?',
-    firstLine ? `Start an investigation into lost output on ${firstLine}` : 'Start an investigation into lost output on a line',
-    'What does the Story say so far?',
-  ];
-  const canSend = !asking && (!!typing.trim() || (!!study && unansweredTurns(turns).length > 0));
+  const reminders = useReminders(session?.user.id);
+  const canSend = !asking && (typing.trim().length > 0 || (!takingDown && !!study && unansweredTurns(turns).length > 0));
   const waitingCard = turns.some(t => (t.used ?? []).some(u => u.status === 'waiting' && waits.current.has(u.callId)));
+  /* Luna product env, before the first turn (24 November — ChatGPT chrome): orb, name, compose; chats in the left rail */
+  const envCalmEmpty = !dock && shown && turns.length === 0 && !takingDown;
+  const lunaProductEmpty = envCalmEmpty && onEnvPage;
+  const composeExtras: MoreItem[] = [
+    { label: listening ? 'Stop listening' : 'Talk into the box', hint: 'your words come up in the box', run: () => { if (listening) void stopListening(); else startListening(); } },
+    { label: 'Voice conversation', hint: 'she listens, answers out loud and listens again', run: openVoice },
+    ...(!hall ? [{ label: 'Conversation mode', hint: 'full screen — speak only', run: () => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }) }] : []),
+  ];
+  const hintText = listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
+    : waitingCard ? `Luna is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
+    : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
+    : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
+    : 'Nothing is changed until you tap Do it on a card.';
+  const showHint = !envCalmEmpty && (listening || waitingCard || !!asking || talkOn);
+  const hallWaiting = useMemo(() => {
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const t = turns[i];
+      if (t.kind !== 'reply') continue;
+      const u = (t.used ?? []).find(x => x.status === 'waiting' && waits.current.has(x.callId));
+      if (u) return { u, live: asking === t.id };
+    }
+    return undefined;
+  }, [turns, asking]);
+  const hallCard = hallWaiting
+    ? <WriteCard u={hallWaiting.u} live={hallWaiting.live} hands={talkOn} onCard={(c, y) => answerCard(c, y)} />
+    : undefined;
+  const hallReply = useMemo(() => {
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const tr = turns[i];
+      if (tr.kind !== 'reply') continue;
+      if (asking === tr.id && words.trim()) return words.trim();
+      if (tr.text?.trim()) return tr.text.trim();
+    }
+    return '';
+  }, [turns, asking, words]);
+  useEffect(() => {
+    if (!hall) return;
+    if (hallReply.trim()) setHallGlass(hallReply.trim());
+    else if (asking && (words.trim() || saying.trim())) setHallGlass((words.trim() || saying.trim()));
+  }, [hall, hallReply, saying, asking, words]);
   const title = facts ? conversationTitle(facts, 'Luna') : start?.title ?? 'Luna';
-  const manualHref = cur?.scope.lineId ? `/lines/${encodeURIComponent(cur.scope.lineId)}` : cur?.scope.projectId ? `/project/${encodeURIComponent(cur.scope.projectId)}` : '/';
-  const noCaps = CAPABILITIES.length === 0;
 
   const keepOk = keep === 'held' || keep === 'away';
   const buttonOk = button === 'ready';
@@ -1256,15 +2329,57 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const endMeasure = async () => { const r = await runCall(ctx(), { id: uid(), name: 'end_measurement', input: {} }, { confirmed: false }); setSaid(r.ok ? { text: r.says } : { text: r.why, bad: true }); if (r.ok) showWork(r.show); };
   const walkF = facts as (WalkFacts | undefined);
   /* the conversation's results, charts and reports (docs/CONVERSATIONAL-DATA.md) — drawn on the turns that made them */
-  const outs: Outs = useMemo(() => { const o = outputsOfConversation({ facts: (facts ?? {}) } as ToolStudy); return { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports, ...(me ? { by: me } : {}) }; }, [facts, me]);
+  const [standingArt, setStandingArt] = useState<HtmlArtifact | undefined>();
+  const [bornArts, setBornArts] = useState<HtmlArtifact[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      void standingArtifacts().then(all => {
+        if (!live) return;
+        const cid = sid.current;
+        setBornArts(cid ? all.filter(a => a.conversationId === cid) : []);
+      });
+    };
+    load();
+    const off = onDataChange(load);
+    return () => { live = false; off(); };
+  }, [study]);
+  useEffect(() => {
+    if (work?.kind !== 'artifact') { setStandingArt(undefined); return; }
+    let live = true;
+    const load = () => { void artifactsInHand(ctx(), folderId).then(all => { if (live) setStandingArt(all.find(a => a.id === work.id)); }).catch(() => { if (live) setStandingArt(undefined); }); };
+    load();
+    const off = onDataChange(load);
+    return () => { live = false; off(); };
+  }, [work, ctx, id, folderId]);
+  const outs: Outs = useMemo(() => {
+    const o = outputsOfConversation({ facts: (facts ?? {}) } as ToolStudy);
+    const fromChat = htmlArtifactsOf({ facts: facts ?? {} });
+    const map = new Map(fromChat.map(a => [a.id, a]));
+    for (const a of bornArts) if (!map.has(a.id)) map.set(a.id, a);
+    if (standingArt && !map.has(standingArt.id)) map.set(standingArt.id, standingArt);
+    return { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports, artifacts: [...map.values()], ...(me ? { by: me } : {}) };
+  }, [facts, me, bornArts, standingArt]);
+  const presentReport = useCallback((reportId: string) => {
+    if (!sid.current) return;
+    const rep = outs.reports.find(r => r.id === reportId);
+    if (!rep) return;
+    void setSessionFocus(patchStudy, sid.current, { reportId: rep.id, version: rep.version });
+    nav(`/ai/present?c=${encodeURIComponent(sid.current)}&reportId=${encodeURIComponent(reportId)}`);
+  }, [outs.reports]);
   /* the investigations agreed in this conversation (work_within, W3) — each with Stop */
   const agreedIds = (facts as { agreed?: string[] } | undefined)?.agreed ?? [];
   const agreed = projects.filter(p => agreedIds.includes(p.id)).map(p => ({ id: p.id, name: p.name }));
   /* the work in context (docs/LUNAR-ENVIRONMENT.md): once the conversation has begun on a line or a project, it comes into view beside her */
   const placed = !!(cur && (cur.scope?.lineId || cur.scope?.projectId || cur.scope?.problemId)) && turns.length > 0;
   const hasWork = placed || drafts.some(d => d.status === 'draft') || agreed.length > 0 || !!(cur && ((cur.points ?? []).length > 0 || (cur.notes ?? []).length > 0));
-  const wide = chosen ?? !hasWork;
-  const toggleWide = () => { const next = !wide; setChosen(next); try { localStorage.setItem('fl-ai-wide', next ? '1' : '0'); } catch { /* this visit only */ } };
+  const panelOpen = chosen !== null ? !chosen : (turns.length === 0 ? false : hasWork);
+  const wide = !panelOpen;
+  const toggleWide = () => {
+    const next = !panelOpen;
+    setChosen(!next);
+    try { localStorage.setItem('fl-ai-wide', next ? '0' : '1'); } catch { /* this visit only */ }
+  };
   /* Stop: the agreement withdrawn — the project, and every record inside it said yes to through it, ask again */
   const stopAgreed = async (pid: string) => {
     if (!study) return;
@@ -1274,33 +2389,51 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
-  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={(facts as { room?: string[] } | undefined)?.room ?? []}
+  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
-  const moreItems: MoreItem[] = [
-    { label: 'New conversation', run: onNew },
-    { label: 'How I work', hint: 'what Luna always knows about how you work — sent with every question', run: () => setPrefsSheet(true) },
-    ...(canSpeak() ? [{ label: `Speak replies — ${speakOn ? 'On' : 'Off'}`, hint: 'Luna’s replies read out by this device’s own voice', run: () => { if (speakOn) stopSpeaking(); setSpeakOn(!speakOn); } }] : []),
-    { label: `Conversation — ${talkOn ? 'On' : 'Off'}`, hint: CONVERSATION_SAID, run: () => { setTalkOn(!talkOn); if (!talkOn && !speakOn && canSpeak()) setSpeakOn(true); } },
-    { label: 'How AI Mode is used', hint: 'what it cost, what it did, what could be answered with no AI', run: () => nav('/ai/usage') },
-    { label: `Sounds — ${soundOn ? 'On' : 'Off'}`, hint: 'a short, quiet tone when listening starts and stops', run: () => setSoundOn(!soundOn) },
-    { label: 'Before you walk the floor', hint: 'check the microphone, speech recognition, a British voice, the screen kept on and the headset button', run: () => void runCheck() },
-    { label: 'Back to Manual Mode', hint: 'the page this is about', run: () => nav(manualHref) },
-    { label: 'Turn AI Mode off', hint: 'on this device — Manual Mode is unchanged', run: () => setAiMode(false) },
+  /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
+  const slimMenuItems: MoreItem[] = [
+    { label: 'Settings', hint: 'voice, how you work, how AI Mode is used', run: () => setSettingsSheet(true) },
+    { label: 'Search records', hint: 'find a line, machine or saved result', run: openSearch },
+    { label: 'Recent work', hint: 'lines and places you opened lately', run: () => setRecentSheet(true) },
   ];
-  const headBare = !!barSlot && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
+  const galleryTurn = work?.kind === 'visuals' ? turns.find(t => t.id === work.id) : undefined;
+  const savedArtifact = work?.kind === 'artifact' ? (standingArt ?? outs.artifacts.find(a => a.id === work.id)) : undefined;
+  const extraView = work?.kind === 'artifact'
+    ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen} /> : <p>This file is no longer in Artifacts.</p>
+    : work?.kind === 'visuals'
+      ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
+      : undefined;
+  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} onClose={() => { visualDismissed.current = true; setWorkOpen(false); }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); }} onPresent={presentReport} />;
+  const headCalm = envCalmEmpty && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
+  const headBare = headCalm && !!barSlot;
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('.ai[data-ai-slot="page"]');
+    if (!root) return;
+    /* work open on empty: drop the empty-hero layout so the pane is a column, not a strip under the orb */
+    if (envCalmEmpty && !workOpen) root.dataset.aiEmpty = '';
+    else delete root.dataset.aiEmpty;
+  }, [envCalmEmpty, workOpen]);
 
   return (
     <>
-      <section className={'ai-main' + (wide ? ' is-wide' : '')} aria-label="The conversation">
+      {roomDemo && <RoomDemoStage demo={roomDemo} onEdit={(editedMetric,readings)=>{clearDemoAdvance();setRoomDemo(cur=>cur && {...cur,playing:false,editedMetric,readings});}} busy={demoBusy} finish={()=>{
+        clearDemoAdvance(); activeDemoRequest.current?.abort();
+        stopSpeaking(); setRoomDemo(null);
+        if (voiceOn.current) void closeVoice();
+      }} respond={s=>void send(s)} voice={voice} listen={openVoice} pause={()=>{
+        clearDemoAdvance(); cancelReopen(); clearTurn(); stopSpeaking(); voiceOn.current=false; setRoomDemo(cur=>cur && {...cur,playing:false});
+        void stopListening(); setVoice(false); vMove({type:'close'});
+      }}/>}
+      <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
+        {checkIn && !hall && <p className="ai-reminder" role="status">{checkIn}</p>}
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
-        <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '')}>
-          <span className={'ai-head-av ai-orb' + (asking ? ' is-thinking' : '')} aria-hidden><i className="ai-orb-r r1" /><i className="ai-orb-r r2" /><span className="ai-orb-core"><Icon name="spark" size={16} /></span></span>
+        <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
+          <LunaGlobe className="ai-head-av ai-orb" state={asking ? 'thinking' : undefined} />
           <div className="ai-head-main">
-            {/* "LUNA" over a conversation's own title says whose it is; over the title "Luna" it said her name twice (12 November) */}
-            {title !== 'Luna' && <p className="ai-eyebrow"><Icon name="spark" size={13} />LUNA</p>}
-            <h1 className="ai-title" data-ai-title>{title}</h1>
+            {title !== 'Luna' && <h1 className="ai-title" data-ai-title>{title}</h1>}
           </div>
           <div className="ai-head-acts">
             {timers.running.slice(0, 1).map(t => (
@@ -1309,24 +2442,23 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             {work && !workOpen && <button type="button" className="btn ai-work-b" data-work-show onClick={() => setWorkOpen(true)}><Icon name="board" size="1.05em" />Show the work</button>}
             {dock && <button type="button" className="btn ai-full-b" data-luna-full onClick={dock.onFull} title="Luna full width, the conversations beside"><Icon name="arrowUp" size="1.05em" />Full screen</button>}
             {dock && <button type="button" className="btn ai-close-b" data-luna-close onClick={dock.onClose} aria-label="Put Luna away"><Icon name="close" size="1.05em" /></button>}
-            {!barSlot && <button type="button" className="btn ai-list-b" aria-pressed={listOn} onClick={() => onList(!!(work && workOpen))} title="Earlier conversations — open, rename or delete" data-ai-list-b><Icon name="list" size="1.05em" />Conversations</button>}
-            <button type="button" className="btn ai-new-b" onClick={onNew}><Icon name="plus" size="1.05em" />New conversation</button>
-            <button type="button" className="btn ai-ctx-b" aria-pressed={!wide} onClick={toggleWide} title={wide ? 'Show what this conversation is on, what is parked and the sources' : 'Put the context away for a wider conversation'} data-ai-ctx-b>
-              <Icon name="board" size="1.05em" />{wide ? 'Show context' : 'Hide context'}
-            </button>
-            {!barSlot && <MoreMenu items={moreItems} />}
+            {!headCalm && !listOn && !barSlot && <button type="button" className="btn ai-list-b" aria-pressed={listOn} onClick={() => onList(false)} title="Earlier conversations" data-ai-list-b><Icon name="list" size="1.05em" />Conversations</button>}
+            {!headCalm && !listOn && <button type="button" className="btn ai-new-b" onClick={onNew} title="Start a new conversation"><Icon name="plus" size="1.05em" />New</button>}
+            {!headCalm && <button type="button" className="btn ai-ctx-b" aria-pressed={panelOpen} onClick={toggleWide} title={panelOpen ? 'Put the side panel away' : 'Side panel — context and work'} data-ai-ctx-b>
+              <Icon name="board" size="1.05em" />{panelOpen ? 'Hide panel' : 'Side panel'}
+            </button>}
+            {!headCalm && !barSlot && <MoreMenu label="⋯" named="Settings" items={slimMenuItems} />}
           </div>
         </header>
         {barSlot && createPortal(
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
-            <MoreMenu label="Luna" icon={<Icon name="spark" size="1.05em" />} named="More — Luna: her conversations, voice and settings" cls="nv-luna-b" items={[
-              { label: 'Conversations', hint: 'earlier conversations — open, rename or delete', run: () => onList(!!(work && workOpen)) },
-              ...moreItems,
-            ]} />
+            <MoreMenu label="⋯" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
-        {cur&&title!==cur.title&&<p className="sub">Current subject · {cur.title}</p>}
-        <LocationControl unfiledText={study?'Saved in Unfiled work':'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session&&!asking&&(!projectHere||access.edit)&&(!requestedThread||resumedThread.current===`${study?.id}:${requestedThread}`)} onPick={async workspaceId=>{const cid=await ensure();await placeLunaSubject(cid,cur?.id==='start'?undefined:cur?.id,workspaceId);}}/>
-        {talkOn && (
+        {!envCalmEmpty && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
+        {!envCalmEmpty && (
+          <LocationControl unfiledText={study ? 'Saved in Unfiled work' : 'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session && !asking && (!projectHere || access.edit) && (!requestedThread || resumedThread.current === `${study?.id}:${requestedThread}`)} onPick={async workspaceId => { const cid = await ensure(); await placeLunaSubject(cid, cur?.id === 'start' ? undefined : cur?.id, workspaceId); }} />
+        )}
+        {!envCalmEmpty && talkOn && (
           <p className="ai-floor" data-ai-floor aria-live="polite">
             {keepSaid(keep) && <span className={'ai-floor-i' + (keep === 'held' || keep === 'away' ? '' : ' is-a')} data-keep={keep}><Icon name={keepOk ? 'check' : 'warning'} size={13} />{keepSaid(keep)}</span>}
             {buttonSaid(button) && <span className={'ai-floor-i' + (button === 'ready' ? '' : ' is-a')} data-button={button}><Icon name={buttonOk ? 'check' : 'warning'} size={13} />{buttonSaid(button)}</span>}
@@ -1335,41 +2467,57 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         {/* WHAT CHANGED WHILE YOU WERE AWAY (21 November, docs/LUNA-AGENT.md G2): she looks at her linked files by herself when she is
             opened, and says the ones that have changed — never asked */}
         <KeepUpNews onRead={(f, o, c) => pickDoc(f, o, c)} onShow={s => void showChanged(s)} />
+        {reminders.due.map(r => (
+          <p key={r.id} className="ai-rung" role="alert" data-luna-reminder-due>Reminder — {r.what}. <button type="button" className="linkish" onClick={() => reminders.dismiss(r.id)}>OK</button></p>
+        ))}
+        {reminders.upcoming.slice(0, 3).map(r => (
+          <p key={r.id} className="sub ai-reminder" data-luna-reminder>I'll remind you {niceDay(r.due, { weekday: 'short' })} — {r.what}. <button type="button" className="linkish" onClick={() => reminders.dismiss(r.id)}>Cancel</button></p>
+        ))}
+        <ServerJobNews conversationId={sid.current ?? id ?? study?.id} ctx={ctx} run={async call => {
+          const r = await runCall(ctx(), call, { confirmed: false });
+          return r.ok ? { id: call.id, ok: true, says: r.says, ...(r.data !== undefined ? { data: r.data } : {}) } : { id: call.id, ok: false, says: r.why };
+        }} onMerged={row => void mergeServerJob(row)} />
+        <StandingDigestNews onShow={t => void showDigest(t)} />
         {measure && <MeasureStrip m={measure} onUndo={() => void undoEvent()} onReview={() => setReviewing(true)} onEnd={() => void endMeasure()} onShow={() => setWorkOpen(true)} />}
         {timers.ended.map(t => (
           <p key={t.id} className="ai-rung" role="alert" data-timer-ended>The timer for “{t.label}” has ended. <button type="button" className="linkish" onClick={() => timers.dismiss(t.id)}>Dismiss</button></p>
         ))}
         {/* THE PHONE'S STRIP: what it is on now, and what is parked — the context panel in a sheet */}
-        <button type="button" className="ai-strip" onClick={() => setCtxSheet(true)} aria-label="What this conversation is on, and what is parked">
-          <span className="ai-strip-l">Now on</span>
-          <b className="ai-strip-t">{cur?.title ?? 'Nothing yet'}</b>
-          {parked.length > 0 && <span className="ai-strip-p">{parked.length} parked</span>}
-          <Icon name="chevronDown" size={14} />
-        </button>
+        {!envCalmEmpty && (
+          <button type="button" className="ai-strip" onClick={() => setCtxSheet(true)} aria-label="What this conversation is on, and what is parked">
+            <span className="ai-strip-l">Now on</span>
+            <b className="ai-strip-t">{cur?.title ?? 'Nothing yet'}</b>
+            {parked.length > 0 && <span className="ai-strip-p">{parked.length} parked</span>}
+            <Icon name="chevronDown" size={14} />
+          </button>
+        )}
 
         {threads.length>1&&<p className="sub">Conversation history · all subjects</p>}
         <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite">
-          {turns.length === 0 && (
+          {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
-              <span className="ai-empty-av ai-orb is-big" aria-hidden><i className="ai-orb-r r1" /><i className="ai-orb-r r2" /><i className="ai-orb-r r3" /><span className="ai-orb-core"><Icon name="spark" size={30} /></span></span>
-              <p className="ai-empty-g">{hello} — I’m Luna.</p>
-              <p className="ai-empty-h" data-luna>Ask Luna about {cur?.title ?? 'your lines'} — its problems, projects and tools.</p>
-              <p className="sub">I’m Faultline’s AI colleague — I use its tools and confirm any change with you.{noCaps ? ' My tools are not loaded on this copy yet.' : ''}</p>
-              <div className="ai-sugs" role="group" aria-label="Try one">
-                {examples.slice(0, 2).map(x => <button key={x} type="button" className="chip ai-sug is-start" onClick={() => { setBox(x); box.current?.focus(); }}>{x}</button>)}
-              </div>
-              {!dock && <EnvStart onAsk={x => { setBox(x); box.current?.focus(); }} onOpen={(href, label) => showWork({ kind: 'page', id: href, label, href })} />}
+              <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
             </li>
           )}
-          {turns.map(t => t.kind === 'reply'
-            ? <ReplyTurn key={t.id} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}
+          {turns.length === 0 && takingDown && (
+            <li className="ai-empty" data-note-open>
+              <p className="ai-empty-g">What do you want to keep?</p>
+              <p className="sub">Write a line, press Record the room, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
+            </li>
+          )}
+          {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}
         </ol>
 
-        <div className={'ai-compose' + (listening ? ' is-on' : '')} role="group" aria-label="Ask Luna">
+        <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>
           {said && <p className={'sub ai-said' + (said.bad ? ' is-r' : '')} role="status">{said.text}</p>}
-          {listening && !voice && (
-            <p className="ai-state is-listening" role="status" data-ai-listening><span className="ai-pulse" aria-hidden />Listening…<span className="sub"> what you say comes up in the box</span>
+          {roomOn && (
+            <p className="ai-state is-listening" role="status" data-note-room-status><span className="ai-pulse" aria-hidden />{TAKING_DOWN}<span className="sub"> the words stay in the note. The sound is not kept.</span></p>
+          )}
+          {roomOn && hearing.trim() && <p className="sub" data-note-hearing>{hearing}</p>}
+          {listening && !voice && !roomOn && (
+            <p className="ai-state is-listening" role="status" data-ai-listening><span className="ai-pulse" aria-hidden />{takingDown ? 'Taking this down' : 'Listening…'}<span className="sub">{takingDown ? ' it stays in the note' : ' what you say comes up in the box'}</span>
               <button type="button" className="linkish ai-dict-x" data-dictate-cancel onClick={() => { const e = ear.current; ear.current = null; e?.abort(); setListening(false); stopQuiet(); if (voiceRef.current.soundOn) earcon('stop'); setBox(base.current); }}>Cancel</button>
               <button type="button" className="linkish" data-dictate-done onClick={() => void stopListening()}>Done</button>
             </p>
@@ -1380,25 +2528,63 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
               <button type="button" className="linkish" onClick={() => { stopSpeaking(); if (talkOn) startListening(); }}>{talkOn ? 'Stop and talk' : 'Stop'}</button>
             </p>
           )}
+          {takingDown && turns.length > 0 && (
+            <p className="sub" data-note-carry>Same note. Say record the room, or press the button. Come back any week.</p>
+          )}
+          {takingDown && (
+            <div className="note-acts" role="group" aria-label="Note">
+              <button type="button" className={'btn' + (roomOn ? ' btn-primary' : '')} data-note-room aria-pressed={roomOn} onClick={startRoom}>
+                <Icon name={roomOn ? 'stop' : 'mic'} size="1.1em" />{roomOn ? 'Stop' : 'Record the room'}
+              </button>
+              <button type="button" className="btn" data-note-photo onClick={takePhoto}>
+                <Icon name="camera" size="1.1em" />Take a photo
+              </button>
+              <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
+                <Icon name="close" size="1.1em" />Done for now
+              </button>
+            </div>
+          )}
+          {takingDown && placeAsk && (
+            <div className="note-where" data-note-place-offer role="group" aria-label="Keep this place">
+              <p className="sub">Keep “{placeAsk}” as where I am?</p>
+              <div className="note-acts">
+                <button type="button" className="btn btn-primary" data-note-place-yes onClick={() => keepPlace(placeAsk, false)}>Yes</button>
+                <button type="button" className="btn" data-note-place-no onClick={() => setPlaceAsk(null)}>Not now</button>
+              </div>
+            </div>
+          )}
+          {takingDown && (
+            <form className="note-where" data-note-where onSubmit={e => { e.preventDefault(); markPlace(); }}>
+              {walkF?.position && <p className="sub" data-note-place>Last place: {placeSaid(walkF.position) || 'A place not named'}</p>}
+              <label>
+                <span className="sub">Where I am</span>
+                <input value={where} maxLength={120} placeholder="The filler" aria-label="Where I am" onChange={e => setWhere(e.target.value)} />
+              </label>
+              <button type="submit" className="btn" data-note-place-set disabled={!where.trim()}>Keep this place</button>
+            </form>
+          )}
           <form className="ai-type" onSubmit={e => { e.preventDefault(); if (canSend) void send(); }}>
             <input ref={photoIn} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
             <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
-            <MicrosoftPicker open={msPick} onClose={() => setMsPick(false)} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
+            <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
-            <ConnectSheet open={connect} onClose={() => setConnect(null)} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
+            <ConnectSheet open={connect} onClose={() => { setConnect(null); if (linkAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
             <input ref={docIn} type="file" accept=".csv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
             {wb && (
               <div className="ai-imported ai-wb" data-workbook={wb.p ? 'reading' : wb.bad ? 'failed' : 'read'} role="status">
                 {wb.p
-                  ? <><span>Reading “{wb.name}” on this device — {wb.p.stage}, <b data-workbook-pct>{Math.min(99, Math.floor((wb.p.done / Math.max(1, wb.p.total)) * 100))}%</b></span> <button type="button" className="b ghost" data-workbook-stop onClick={stopWorkbook}>Stop</button></>
-                  : <><span data-workbook-said>{wb.said}</span> <button type="button" className="b ghost" aria-label="Close" onClick={() => setWb(null)}>×</button></>}
+                  ? <><span>Reading “{wb.name}” — <b data-workbook-pct>{Math.min(99, Math.floor((wb.p.done / Math.max(1, wb.p.total)) * 100))}%</b></span> <button type="button" className="b ghost" data-workbook-stop onClick={stopWorkbook}>Stop</button></>
+                  : <><span data-workbook-said>{wb.said}</span> <button type="button" className="b ghost" aria-label="Close" onClick={() => { setWb(null); setAttachAbilities(null); }}>×</button></>}
               </div>
             )}
+            {attachAbilities && !wb?.p && <ConnectionAbilities kind={attachAbilities} />}
             {imported && <p className="ai-imported" data-imported role="status">{imported} <button type="button" className="b ghost" aria-label="Close" onClick={() => setImported(null)}>×</button></p>}
-            <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
-              placeholder={listening ? 'Listening — talk…' : 'Ask Luna, or tell her what you see…'} aria-label="Ask Luna"
-              onChange={e => { const er = ear.current; if (er) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
+            <div className="ai-box-wrap">
+              <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
+                placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
+                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
+            </div>
             <div className="ai-tools">
               <div className="ai-attach" ref={attachRef}>
                 <button type="button" className={'ai-tb ai-plus' + (attach ? ' is-on' : '')} aria-haspopup="menu" aria-expanded={attach}
@@ -1427,38 +2613,59 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
                 )}
               </div>
               <span className="ai-tools-gap" />
-              <button type="button" className={'ai-tb ai-mic' + (listening ? ' is-on' : '')} aria-pressed={listening}
+              <button type="button" className={'ai-tb ai-mic ai-mic-bar' + (listening ? ' is-on' : '')} aria-pressed={listening}
                 aria-label={listening ? 'Stop listening' : 'Talk into the box'} title={listening ? 'Stop listening' : 'Talk into the box'}
                 onClick={() => { if (listening) void stopListening(); else startListening(); }}>
                 <Icon name={listening ? 'stop' : 'mic'} size="1.25em" />
               </button>
-              <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open><Icon name="wave" size="1.25em" /></button>
+              {!takingDown && <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open>
+                <Icon name="wave" size="1.25em" /><span className="ai-voice-l">Talk</span>
+              </button>}
+              {!hall && !takingDown && <button type="button" className="ai-tb ai-conversation" aria-label="Conversation mode" title="Conversation mode — full screen, speak only" onClick={() => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) })} data-conversation-open><Icon name="spark" size="1.25em" /></button>}
+              <span className="ai-compose-more-wrap"><MoreMenu label="More" cls="ai-compose-more" named="More ways to talk to Luna" items={composeExtras} /></span>
               {asking
                 ? <button type="button" className="ai-send is-stop" aria-label="Stop" title="Stop — Luna stops where she is; what she has done is kept" disabled={stopping} onClick={stopNow} data-ai-stop><Icon name="stop" size="1.25em" /></button>
                 : <button type="submit" className="ai-send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrowUp" size="1.25em" /></button>}
             </div>
           </form>
-          <p className="sub ai-hint" aria-live="polite">{listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
-            : waitingCard ? `Faultline is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
-            : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
-            : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
-            : 'Nothing is changed until you tap Do it on a card.'}</p>
+          {showHint && <p className="sub ai-hint" aria-live="polite">{hintText}</p>}
         </div>
       </section>
       <aside className={`ai-ctx${drafts.length > 0 || agreed.length > 0 ? ' is-building' : ''}`} aria-label="What this conversation is on">{workCtx}{panel}</aside>
-      {work && <WorkPane work={work} outs={outs} open={workOpen} onClose={() => setWorkOpen(false)} onGone={() => { setWork(null); setWorkOpen(false); }} />}
+      {!hall && libraryClip && <LibraryPlayer item={libraryClip} />}
+      {!hall && workPane}
       <Sheet open={reviewing} onClose={() => setReviewing(false)} title={measure ? `${measure.label} — what has been captured` : 'What has been captured'}>
         {measure && <MeasureReview m={measure} onUndo={id => void undoEvent(id)} />}
       </Sheet>
       <Sheet open={ctxSheet} onClose={() => setCtxSheet(false)} title="What this is on">{workCtx}{panel}</Sheet>
+      <Sheet open={recentSheet} onClose={() => setRecentSheet(false)} title="Recent work">
+        <EnvStart plain onAsk={x => { setRecentSheet(false); setBox(x); window.setTimeout(() => box.current?.focus(), 0); }} onOpen={(href, label) => { setRecentSheet(false); showWork({ kind: 'page', id: href, label, href }); }} />
+      </Sheet>
       {prefsSheet && <PreferencesSheet open={prefsSheet} onClose={() => setPrefsSheet(false)} />}
+      <Sheet open={settingsSheet} onClose={() => setSettingsSheet(false)} title="Settings">
+        <SheetRow label="How I work" hint="what Luna always knows about how you work" onClick={() => { setSettingsSheet(false); setPrefsSheet(true); }} />
+        {canSpeak() && <SheetRow label="Speak replies" value={speakOn ? 'On' : 'Off'} onClick={() => { if (speakOn) stopSpeaking(); setSpeakOn(!speakOn); }} />}
+        <SheetRow label="Conversation" value={talkOn ? 'On' : 'Off'} hint="she listens after each reply" onClick={() => { setTalkOn(!talkOn); if (!talkOn && !speakOn && canSpeak()) setSpeakOn(true); }} />
+        <SheetRow label="Sounds" value={soundOn ? 'On' : 'Off'} onClick={() => setSoundOn(!soundOn)} />
+        <SheetRow label="How AI Mode is used" onClick={() => { setSettingsSheet(false); nav('/ai/usage'); }} />
+        <SheetRow label="Conversation mode" hint="full screen — speak only" onClick={() => { setSettingsSheet(false); enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }); }} />
+        <SheetRow label="Before you walk the floor" onClick={() => { setSettingsSheet(false); void runCheck(); }} />
+      </Sheet>
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
-      {voice && (
-        <VoiceMode state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+      {voice && (hall ? (
+        <ConversationMode takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+          heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
+          thread={<ol className="ai-turns" aria-label="The conversation">{turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
+          onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
+          onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
+      ) : (
+        <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice()} onEnd={() => void closeVoice()} bar={!!dock || !shown} />
-      )}
+      ))}
       <Sheet open={checking !== null} onClose={() => setChecking(null)} title="Before you walk the floor">
         <div className="ai-check-in" data-floor-check>
           <p className="sub">{FLOOR_LIMIT}</p>
@@ -1496,7 +2703,9 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
   }
   /* a figure to check marked where it stands — the words kept, the mark saying why */
   const marked = (t: string, k: string | number) => (check?.length ? markFigures(t, check).map((x, j) => (x.check ? <mark key={`${k}-${j}`} className="ai-fig-check" data-ai-fig-check title="Not in Faultline’s working or what you said — check this">{x.text}</mark> : x.text)) : t);
-  const bold = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
+  const bold = (t: string) => /^https?:\/\/[^\s<>]+$/i.test(t)
+    ? <a href={t} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere' }}>{t}</a>
+    : t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
   return (
     <div className="ai-words" {...(growing ? { 'data-ai-growing': '', 'data-ai-unchecked': '' } : {})}>
       {parts.filter(p => !('para' in p) || p.para).map((p, i) => ('list' in p
@@ -1542,7 +2751,7 @@ function cardRows(input: Record<string, unknown> | undefined): { k: string; v: s
 }
 
 function RefChips({ refs: all, label = 'Records' }: { refs: readonly CapRef[]; label?: string }) {
-  const refs = all.filter(r => r.kind !== 'chart' && r.kind !== 'convreport' && r.kind !== 'result');
+  const refs = all.filter(r => r.kind !== 'chart' && r.kind !== 'convreport' && r.kind !== 'result' && r.kind !== 'artifact');
   if (!refs.length) return null;
   return (
     <span className="ai-refs" role="group" aria-label={label}>
@@ -1558,20 +2767,54 @@ function RefChips({ refs: all, label = 'Records' }: { refs: readonly CapRef[]; l
 /** A step's mark: done ticked, failed or dropped a warning, the rest a look. */
 const stepIcon = (st: Used['status']): IconName => (st === 'done' ? 'check' : st === 'failed' || st === 'dropped' ? 'warning' : 'search');
 
-interface Outs { results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; reports: readonly ConvReport[]; by?: string }
-function ReplyTurn({ t, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, conversationId, actionContext, job }: {
+interface Outs extends VisualOutputs { artifacts: HtmlArtifact[] }
+function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery }: {
   /** The job in hand while this turn is being worked (docs/LUNA-AGENT.md) — its plan, ticking. */
   job?: ColleagueJob;
-  actionContext?: {workspaceId?:string;projectId?:string}; conversationId?: string; t: ColleagueTurn; here: boolean; words: string; live: ReadonlyMap<string, unknown>; hands: boolean; onCard: (callId: string, yes: boolean) => void; onSuggest: (x: string) => void; onAgain: () => void; outs?: Outs; onShow?: (r: CapRef) => void;
+  request: string; actionContext?: {workspaceId?:string;projectId?:string}; conversationId?: string; t: ColleagueTurn; here: boolean; words: string; live: ReadonlyMap<string, unknown>; hands: boolean; onCard: (callId: string, yes: boolean) => void; onSuggest: (x: string) => void; onAgain: () => void; outs?: Outs; onShow?: (r: WorkRef) => void; onPresent?: (reportId: string) => void; onDashboard?: (document: boolean) => void; onTrack?: (yes: boolean) => void; activeGallery?: boolean;
 }) {
+  if (t.artifactId) {
+    const artifact = outs?.artifacts.find(a => a.id === t.artifactId);
+    return <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply">
+      <LunaGlobe className="ai-avatar ai-orb" />
+      <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span>
+        {artifact ? <><p>{t.text}</p><button type="button" className="luna-file-receipt" onClick={() => onShow?.(artifactRef(artifact.id, artifact.title))}>
+          <Icon name="document" size={20} /><span><strong>{artifact.title}</strong><small>{artifact.tracking === 'live' ? 'Artifacts · Live HTML' : 'Artifacts · HTML'}</small></span><Icon name="chevron" size={16} /></button>
+          {t.trackingOffer && artifact.recipe && !artifact.tracking && <div className="luna-visual-actions"><button type="button" className="btn btn-sm" onClick={() => onTrack?.(true)}>Yes, track changes</button><button type="button" className="linkish" onClick={() => onTrack?.(false)}>Keep a snapshot</button></div>}</> : <p>This HTML file was removed from Artifacts.</p>}
+      </div></li>;
+  }
+  if (t.workbookReceipt) return (
+    <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-workbook-receipt>
+      <LunaGlobe className="ai-avatar ai-orb" />
+      <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span><p data-ai-code="1">{t.text}</p></div>
+    </li>
+  );
+  if (t.documentLook) return (
+    <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-document-look>
+      <LunaGlobe className="ai-avatar ai-orb" />
+      <div className="ai-turn-b">
+        <span className="ai-meta">Luna · {hhmm(t.at)}</span>
+        <p data-ai-code="1">{t.text}</p>
+        <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>
+        {!!t.suggestions?.length && (
+          <div className="ai-sugs" role="group" aria-label="Say next">
+            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+          </div>
+        )}
+      </div>
+    </li>
+  );
   const used = t.used ?? [];
   /* what this turn made — a chart as the version it made, a report as its newest (docs/CONVERSATIONAL-DATA.md) */
   const made = used.flatMap(u => u.refs).filter(r => r.kind === 'chart' || r.kind === 'convreport' || r.kind === 'result').filter((r, i, all) => all.findIndex(x => x.kind === r.kind && x.id === r.id) === i);
+  const visual = outs && !t.answering ? visualsOf(t, request, outs) : undefined;
+  const documentOnly = !!visual && !visual.charts.length && !visual.forms.length && visual.reports.length === 1 && textDocument(visual.reports[0]);
+  const visualCount = visual ? visual.charts.length + visual.reports.length + visual.forms.length : 0;
   const steps = used.filter(u => u.kind !== 'write');
   const cards = used.filter(u => u.kind === 'write');
   return (
     <li className={'ai-turn is-colleague' + (t.struck ? ' is-struck' : '')} data-turn={t.id} data-kind="reply">
-      <span className={'ai-avatar ai-orb' + (t.answering === 'waiting' && here ? ' is-thinking' : '')} aria-hidden><i className="ai-orb-r r1" /><i className="ai-orb-r r2" /><span className="ai-orb-core"><Icon name="spark" size={15} /></span></span>
+      <LunaGlobe className="ai-avatar ai-orb" state={t.answering === 'waiting' && here ? 'thinking' : undefined} />
       <div className="ai-turn-b">
         <span className="ai-meta">Luna · {hhmm(t.at)}</span>
         {t.answering === 'waiting' && here && (words ? <Words text={words} growing /> : <p className="sub ai-thinking" data-ai-working><span className="ai-dots" aria-hidden><i /><i /><i /></span>Luna is working on it…{steps.length > 0 && <span className="ai-working-now"> {steps[steps.length - 1].title}</span>}</p>)}
@@ -1581,11 +2824,13 @@ function ReplyTurn({ t, here, words, live, hands, onCard, onSuggest, onAgain, ou
         {t.answering === 'waiting' && !here && <p className="sub ai-line">{t.why ?? 'Not answered yet.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {t.answering === 'failed' && <p className="sub ai-line is-off" data-ai-failed>{t.why ?? 'Luna could not answer.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {!t.answering && t.text && <Words text={t.text} check={t.unsure} />}
-        {!t.answering && (t.text || made.length > 0) && conversationId && <><CreateAction sources={[
-          {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
-          ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
-        ]} context={actionContext} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></>}
+        {!activeGallery && !t.answering && outs && <ReplyCharts request={request} steps={used} results={outs.results} charts={outs.charts} onShow={onShow} />}
 
+        {visualCount > 0 && <div className="luna-visual-actions">
+          {visualCount > 1 && !activeGallery && <button type="button" className="linkish" onClick={() => onShow?.(galleryRef(t.id))}>Open visuals together</button>}
+          {(visual?.charts.length || visual?.reports.length) && !activeGallery ? <button type="button" className="linkish" onClick={() => onDashboard?.(documentOnly)}>{documentOnly ? 'Save HTML' : 'Make HTML dashboard'}</button> : null}
+          {activeGallery && <span className="sub">Visuals open beside this conversation</span>}
+        </div>}
         {/* HER WORKING, PUT AWAY (10 November — Rowland: "All I want to see basically is Luna working, and then what? … I see everything that she
             asks to look for … It's all a bit messy"): while she works, one line of what she is doing; once she has answered, her answer first
             and every step folded under one line, open to anyone who wants to check how she got there */}
@@ -1607,19 +2852,25 @@ function ReplyTurn({ t, here, words, live, hands, onCard, onSuggest, onAgain, ou
                 </li>
               ))}
             </ul>
+            {onShow && made.some(ref => ref.kind === 'chart') && made.filter(ref => ref.kind === 'result').map(ref => <button key={ref.id} type="button" className="linkish ai-beside" data-show-beside={'result:' + ref.id} onClick={() => onShow(ref)}>{ref.label || 'Open result'}</button>)}
           </details>
         )}
         {outs && made.map(r => {
           const [id, v] = r.id.split('@');
           /* beside the conversation, as the work (docs/LUNAR-ENVIRONMENT.md) — the chart, the result's table, the report as its document */
           const beside = onShow && <button key={`b-${r.kind}-${r.id}`} type="button" className="linkish ai-beside" data-show-beside={`${r.kind}:${r.id}`} onClick={() => onShow(r)}>Show beside the conversation ›</button>;
+          if (r.kind === 'result' && made.some(ref => ref.kind === 'chart')) return null;
           if (r.kind === 'result') { const res = outs.results.get(id); return res ? <p key={r.id} className="sub ai-out-line" data-result-line={id}>Result {id} — {res.title}. {beside}</p> : null; }
-          if (r.kind === 'chart') { const c = outs.charts.get(id); return c ? <div key={r.id}><ChartCard chart={c} version={Number(v) || c.versions.length} results={outs.results} />{beside}</div> : null; }
+          if (r.kind === 'chart') return null;
           const rep = outs.reports.find(x => x.id === id);
           const lastRef = [...made].reverse().find(x => x.kind === 'convreport' && x.id.startsWith(`${id}@`));
           const latestHere = (Number(v) || rep?.version) === rep?.version && lastRef?.id === r.id;
-          return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} {...(outs.by ? { by: outs.by } : {})} />{latestHere && beside}</div> : null;
+          return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
         })}
+        {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in Faultline</summary><CreateAction sources={[
+          {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
+          ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
+        ]} context={{...actionContext, workspaceId:(outs && findingLine(made, outs)) || actionContext?.workspaceId}} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
         {/* RECEIPTS (W3): a write that went in without a card — said yes to before, or inside the agreed investigation — one line
             each, what landed and where; a card only for what was asked */}
         {cards.filter(u => u.auto && u.status === 'done').map(u => (
@@ -1641,7 +2892,7 @@ function ReplyTurn({ t, here, words, live, hands, onCard, onSuggest, onAgain, ou
         )}
         {!t.answering && !!t.suggestions?.length && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>
@@ -1696,7 +2947,7 @@ type MakeFlow = {
    the task kept on this subject, in the order the method takes them, each saying where it stands as the line's own records say it —
    done, done since the task began, old, not done — and the next one, which the person can start by saying so. Read live: a stop timed or
    a study made anywhere in the app moves it. */
-const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done' };
+const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done', counted:'Counts only' };
 function TaskCard({ task, onSay }: { task: NonNullable<Thread['task']>; onSay: (words: string) => void }) {
   const [steps, setSteps] = useState<TaskStep[] | null>(null);
   useEffect(() => {
@@ -1957,22 +3208,22 @@ function DraftBox({ d, make, onSay }: { d: ColleagueDraft; make: MakeFlow; onSay
  *  conversation; on a phone over it, with the way back to the conversation at its top. */
 /** What the conversation made, drawn beside it — a chart, a result's table, a report as its document — from the conversation's own
  *  kept outputs (colleague/AiOutputs). A page is the app's own page in its frame. */
-function workOutput(work: CapRef, outs?: Outs): JSX.Element | null {
+function workOutput(work: WorkRef, outs?: Outs, onPresent?: (reportId: string) => void, conversationId?: string): JSX.Element | null {
   if (!outs || (work.kind !== 'chart' && work.kind !== 'convreport' && work.kind !== 'result')) return null;
   const [id, v] = work.id.split('@');
   if (work.kind === 'result') { const r = outs.results.get(id); return r ? <ResultTable result={r} /> : <p className="sub">That result is not in this conversation any more.</p>; }
-  if (work.kind === 'chart') { const c = outs.charts.get(id); return c ? <ChartCard chart={c} version={Number(v) || c.versions.length} results={outs.results} /> : <p className="sub">That chart is not in this conversation any more.</p>; }
+  if (work.kind === 'chart') { const c = outs.charts.get(id); return c ? <ChartCard chart={c} version={Number(v) || c.versions.length} results={outs.results} animated /> : <p className="sub">That chart is not in this conversation any more.</p>; }
   const rep = outs.reports.find(x => x.id === id);
-  return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} {...(outs.by ? { by: outs.by } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
+  return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
 }
 
-function WorkPane({ work, outs, open, onClose, onGone }: { work: CapRef; outs?: Outs; open: boolean; onClose: () => void; onGone: () => void }) {
-  const made = workOutput(work, outs);
+function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label }: { work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void }) {
+  const made = extra ?? workOutput(work, outs, onPresent, conversationId);
   return (
-    <aside className={'ai-work' + (open ? ' is-open' : '')} aria-label={`The work — ${work.label}`} data-work data-work-href={work.href} data-work-kind={work.kind}>
+    <aside className={'ai-work' + (open ? ' is-open' : '')} aria-label={`The work — ${work.label}`} data-work data-work-href={work.href} data-work-kind={work.kind} {...(work.kind === 'artifact' ? { 'data-conversation-artifact-pane': '' } : {})}>
       <header className="ai-work-h">
         <button type="button" className="btn ai-work-back" onClick={onClose} aria-label="Back to the conversation"><Icon name="chevronLeft" size="1.05em" />Conversation</button>
-        <b className="ai-work-t">{work.label}</b>
+        <b className="ai-work-t">{label ?? work.label}</b>
         {!made && <button type="button" className="btn ai-work-full" onClick={() => nav(work.href.replace(/([?&])save=1(&|$)/, (_m, a: string, b: string) => (b ? a : '')).replace(/[?&]$/, ''))}>Open the page</button>}
         <button type="button" className="btn ai-work-x" onClick={onGone} aria-label="Close the work"><Icon name="close" size="1.05em" /></button>
       </header>
