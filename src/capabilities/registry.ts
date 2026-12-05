@@ -33,6 +33,7 @@ import { workOut } from './workout';
 import { MANUALS } from './manuals';
 import { DOCUMENTS } from './documents';
 import { NOTEBOOK } from './notebook';
+import { BUSINESS_KNOWLEDGE } from './businessKnowledge';
 import { SCOPE } from './scope';
 import { TEMPLATES } from './templates';
 import { VISITS } from './visits';
@@ -82,6 +83,8 @@ export const CAPABILITIES: readonly Capability[] = [
   ...DOCUMENTS,
   /* what a client's words mean, confirmed by the person (docs/LUNA-NEXT.md L3) */
   ...NOTEBOOK,
+  /* what the person confirmed of a customer — where, what it is, products, process (5 December 2026) */
+  ...BUSINESS_KNOWLEDGE,
   /* working within an agreed investigation — capture without a card inside it (docs/LUNA-WORKSPACE.md W3) */
   ...SCOPE,
   /* my templates — the consultant's own starting points, at any customer (docs/CONSULTANT-WORKSPACE.md C5) */

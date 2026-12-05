@@ -38,6 +38,7 @@ import { readTold } from './keepUp';
 import { pictureNow } from './picture';
 import { connectionHealthNow } from './connectionHealth';
 import { notebookText, readNotebooks } from './notebook';
+import { businessFocus } from '../capabilities/businessKnowledge';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow } from '../lib/activeClient';
 import type { ColleagueWorkbook } from '../capabilities/types';
@@ -157,6 +158,12 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     const said = carriedDraftLines(open, method);
     if (said.length) carriedDrafts = said;
   }
+  /* WHAT THE BUSINESS IS (lib/businessKnowledge): the line's customer, else the visit, else the customer in hand.
+     A Luna project is skipped, as the notebook is. Nothing kept, and not a new customer on a visit, stays quiet. */
+  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
+  const lineClient = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
+  const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
+  const works = bizClient ? await businessFocus(bizClient, !!v) : '';
   const o = outputsOfConversation({ facts: f } as ToolStudy);
   const sf = f.sessionFocus;
   const onScreen = sf ? o.reports.find(r => r.id === sf.reportId) : undefined;
@@ -164,7 +171,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     reportId: sf.reportId, version: sf.version, title: onScreen.title, form: onScreen.form,
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
-  return focusText(f.threads ?? [], { ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  return focusText(f.threads ?? [], { ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */

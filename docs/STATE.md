@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## She keeps what a new business is · 5 December 2026
+
+When a customer is named, the visit starts on one card. She then asks one thing that was not said: where it is, what the business is, what it makes, or how the product is made. What he confirms is kept on that customer's story. A changed wording is struck and kept, never deleted. She is told it on the next turn. An old factory with lines and nothing kept is left quiet. A walk still takes each place from him. A process step is not a place and not a line. A method project still waits for a real line and a card. A number still comes from the app. Nothing of another customer is read. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## Record the room is a button and a sentence · 5 December 2026
 
 Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
