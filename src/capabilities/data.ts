@@ -42,7 +42,7 @@ import { listConnections, listProduction } from '../db/production';
 import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
 import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
 import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
-import { factsOfConversation, setSessionFocus } from '../colleague/conversation';
+import { factsOfConversation, setSectionUpdating, setSessionFocus } from '../colleague/conversation';
 import { fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
 import { activeClientNow } from '../lib/activeClient';
 import { archivedKeys, customerKey } from '../lib/customers';
@@ -1146,10 +1146,13 @@ export const patchReport: Capability = {
     const picked = resolveReportSection(input.words ?? '', report, res, ch, input.sectionId);
     if (!picked.ok) return { ok: false, why: picked.why };
     const sec = picked.section;
-  const base = resultBehindSection(sec, res, ch);
+    const base = resultBehindSection(sec, res, ch);
     const patch: Partial<ReportSection> = { ...(input.section ?? {}) };
     let freshId: string | undefined;
-    if (input.query && Object.keys(input.query).length) {
+    const reask = !!(input.query && Object.keys(input.query).length);
+    if (reask) await setSectionUpdating(patchStudy, c.s.id, { reportId: report.id, sectionId: sec.id });
+    try {
+    if (reask && input.query) {
       if (!base) return { ok: false, why: `“${sec.heading}” has no result to re-ask — add a chart or table first, or use build_report replace.` };
       const q0 = base.query as Record<string, unknown>;
       const merged = mergeQuery(q0, input.query) as Omit<Query, 'sheet'> & Record<string, unknown>;
@@ -1194,6 +1197,9 @@ export const patchReport: Capability = {
       refs: [ref],
       data: { reportId: saved.id, version: saved.version, sectionId: sec.id, ...(freshId ? { resultId: freshId } : {}) },
     };
+    } finally {
+      if (reask) await setSectionUpdating(patchStudy, c.s.id);
+    }
   },
 };
 

@@ -60,8 +60,10 @@ export type ColleagueTurn = TalkTurn & { meetingSpeaker?: string; sourceBrief?: 
 /** A conversation's facts — the study's, with what AI Mode keeps on them. */
 /** What the room is looking at — set when Present opens, cleared when it closes (docs/LUNA-ABILITIES.md M1). */
 export type SessionFocus = { reportId: string; version: number };
+/** The section a present correction is re-asking. Cleared when that re-ask finishes. */
+export type SectionUpdating = { reportId: string; sectionId: string };
 
-export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; previousMeetingRoom?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; /** A Luna work folder this chat is in (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */ folderId?: string; projectId?: string; /** The customer this chat or folder is for — the customer in hand when it was started. */ client?: string; /** A Luna work folder (not a conversation). */ lunaFolder?: boolean; /** An independent Artifacts record (not a conversation) — chat is only the birthplace. */ lunaArtifact?: boolean; /** Report on screen in Present mode (M1). */ sessionFocus?: SessionFocus; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
+export type ColleagueFacts = StudyFacts & { colleague?: boolean; /** Who is in the room with the person, as the colleague last said it ("Jason — COO of Branston"); this conversation only. */ room?: string[]; previousMeetingRoom?: string[]; /** The name the person gave it (Rename) — wins over the subject's. */ named?: string; /** A Luna work folder this chat is in (colleague/lunaFolder) — never a Faultline 6M/PDCA project. */ folderId?: string; projectId?: string; /** The customer this chat or folder is for — the customer in hand when it was started. */ client?: string; /** A Luna work folder (not a conversation). */ lunaFolder?: boolean; /** An independent Artifacts record (not a conversation) — chat is only the birthplace. */ lunaArtifact?: boolean; /** Report on screen in Present mode (M1). */ sessionFocus?: SessionFocus; /** Section marked Updating while patch_report re-asks (M5). */ sectionUpdating?: SectionUpdating; turns?: ColleagueTurn[]; threads?: Thread[]; actions?: DoneAction[]; drafts?: ColleagueDraft[] };
 
 import { placeSaid, type WalkStop } from '../lib/walk';
 
@@ -364,6 +366,10 @@ export const setSessionFocus = (patch: Patch, id: string, focus: SessionFocus) =
 /** Clear present focus when the person leaves Present. */
 export const clearSessionFocus = (patch: Patch, id: string) =>
   patch(id, cur => withFacts(cur, () => ({ sessionFocus: undefined })));
+
+/** Show or clear Updating on the section a present correction is re-asking (M5). */
+export const setSectionUpdating = (patch: Patch, id: string, mark?: SectionUpdating) =>
+  patch(id, cur => withFacts(cur, () => ({ sectionUpdating: mark })));
 
 /** A turn's used capability changed in place (a write card answered). */
 export const changeUsed = (patch: Patch, id: string, turnId: string, callId: string, change: Partial<Used>) =>

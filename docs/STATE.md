@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A present section says Updating while its figures are asked again · 5 December 2026
+
+While a report section is asked again, Present shows the word Updating beside the under-way colour. The word goes when the ask finishes, including when the ask stops early. The report’s content security policy is unchanged. The phone target remains under 3 seconds. A slow network does not fail the cue. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A spoken reply stops at eighty words · 5 December 2026
 
 What is said out loud, after the reply is cleaned, stops at eighty words. The screen may still show the 160-word close. The question on a confirmation card still ends with “Shall I do it?” or “Shall I send it?”. On a phone, the composer, the Factory line list, Actions, a capability study’s primary controls, and Present are at least 44px tall. No new colour and no new corner. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
