@@ -19557,6 +19557,15 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .acct-email small, .acct-name-form label { display: block; }
 .acct-name-form input { display: block; width: 100%; margin-block: var(--space-2); }
 
+/* A note's controls stay on the screen. No new colour and no new corner. */
+.note-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-acts .btn { flex: 1 1 9em; }
+.note-day { list-style: none; margin: 14px 0 6px; padding: 0; color: var(--muted); font-size: var(--t-detail); }
+.note-where { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.note-where label { flex: 1 1 12em; display: flex; flex-direction: column; gap: 4px; }
+.note-where input { min-height: var(--tap); }
+.note-where > .sub { flex: 1 1 100%; }
+
 /* PHONE TARGETS — Luna composer and Talk, the Factory line list, Actions, a capability study's primary controls, Present.
    At 360px every one of these is at least 44px. No new colour and no new corner. */
 @media (max-width: 719px) {

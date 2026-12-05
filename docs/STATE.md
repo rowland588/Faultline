@@ -1,5 +1,23 @@
 # Luna — current state, 2 December 2026
 
+## Record the room is a button and a sentence · 5 December 2026
+
+Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The same note carries on · 5 December 2026
+
+Writing, the room, and a factory walk stay in one note. Moving between them does not start another. Done for now stops the microphone and leaves the note in Notes. Opening that note again adds to it, including weeks later. Each day is named in the note, and the list shows the first day and the last. Where I am sets the place for later photos. A spoken line is not read as a place. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note opens as its own desk · 5 December 2026
+
+New note opens a desk, not the Ask Luna page. It asks what to keep. Three controls stay on the screen: Take down the room, Take a photo, and a line to write. End note stops the microphone and leaves the note in Notes. Take down the room keeps each phrase in the note. The screen says Taking this down. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A note takes it down until Luna is addressed · 5 December 2026
 
 A note in the sidebar holds writing, pictures, and what the phone heard. She does not answer, spend, or start a job until the line addresses her, or asks for a document, a report, a reminder, or a send. The screen says Taking this down. The phone keeps the words. Faultline does not keep the sound. A document is made from what is already in the note. She may tidy wording. She does not add a figure, a time, or a name that was not written there. The list calls it a walk when there is a place or a picture, a meeting when someone is named, and both when both are true. An ordinary new chat still answers. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
