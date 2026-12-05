@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Luna’s light is one instrument · 5 December 2026
+
+The morning room stays pale. The bar’s line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon. The globe is the same glass at every size: a deep core, a fine grid, and one bright ring. Listening keeps the sea. Thinking and getting ready take the under-way indigo, and the screen still says the word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The factory’s state colours are unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A present section says Updating while its figures are asked again · 5 December 2026
 
 While a report section is asked again, Present shows the word Updating beside the under-way colour. The word goes when the ask finishes, including when the ask stops early. The report’s content security policy is unchanged. The phone target remains under 3 seconds. A slow network does not fail the cue. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
