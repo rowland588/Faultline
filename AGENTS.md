@@ -9,7 +9,7 @@ repo's law, in Rowland's words); the state is in **`docs/STATE.md`**; the produc
 
 The 22 November handoff covers **Luna, the AI colleague linked to the business’s data** — see
 `docs/LUNA-PRODUCT.md` (24 November: she **acts**; the earlier workspace design; **Artifacts** the home of what she makes; feminine
-voice), `docs/LUNA-AGENT.md` (the ladder, the build G1–G7, and the person standard that accepts rung 4) and `docs/LUNA-ANALYSIS.md` (any question of the data, slices A1–A9).
+voice), `docs/LUNA-AGENT.md` (the ladder, the build G1–G7, the person standard, and the finished product: rung 4) and `docs/LUNA-ANALYSIS.md` (any question of the data, slices A1–A9).
 
 **25 November, Faultline projects.** The current work covers manual tools, the phases that own their saved runs, linked actions and the customer paper. A standalone tool stays independent. In a project, use the saved method, phase, line and run to place the result and return the user to their work. Read the latest entry in `docs/STATE.md` for the audited paths.
 

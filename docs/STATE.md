@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## The finished product is rung 4 · 5 December 2026
+
+Rowland agreed the finished product is one standing manufacturing colleague, rung 4 on the agent ladder. Build to that, then stop. A team of Lunas is not the target. An LLM is the voice. Agentic is the rung below: a job finished when handed over. A model trained on factory data is a different product. The app works the numbers. She remembers this customer's words, his preferences, and what was tried.
+
+She is finished when three things are true. A morning's job comes back right more than once, with no second instruction. She brings what changed without being asked, from data she is already linked to. After one real meeting he does not steer, he says yes to the eight person marks. A new build has to serve one of those three. Rung 4 is not declared. The page is `docs/LUNA-AGENT.md`, end of §3. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## Rung 4 is a person standard · 5 December 2026
 
 Rung 4, the standing colleague, is accepted only when Rowland can say yes to eight marks after one real meeting he does not steer. Intelligent: the job comes back finished, the figures are the app's, and a gap is named. Intuitive: she names what he did not say, from the records, and why it matters. A personality: the same warm, brief, British colleague for the whole meeting, willing to challenge him once, with no invented life. Personal: his name, this customer, and something from earlier in the conversation, without being reminded. Talks like a human: he can follow her out loud, one question, then she waits. Holds a conversation: the subject can change, she comes back, and the next message builds on the last. Preemptive: once, unasked, she brings the next useful step from what she has already found, and a write still waits for his yes. Humanistic: an operator, an engineer, and a director hear the depth they need, and the facts stay the same.

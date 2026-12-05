@@ -26,7 +26,7 @@ go: this is built, in the order of §4.
 
 ## 1. The ladder
 
-Agentic is not the top; it is a rung. The ladder Luna is graded on:
+Agentic is not the top; it is a rung. The finished product, agreed by Rowland on 5 December 2026, is rung 4. The ladder Luna is graded on:
 
 | Rung | What it is | What the person does | Seen in public |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Agentic is not the top; it is a rung. The ladder Luna is graded on:
 | 2 · Assistant | Looks things up and works figures out **when asked**. One question, one answer | Steers every step; says "carry on" | Most assistants |
 | 3 · Agent | Is given a **goal**. Plans it, does many steps by itself across its tools, checks its work, comes back with the finished thing; asks before anything it cannot undo | Hands over the job; approves what matters | ChatGPT agent (July 2025): its own virtual computer — a browser, a terminal, direct API access; above human on a data-science benchmark (DSBench), 45.5% on spreadsheet editing against 20.0% for Copilot in Excel |
 | 4 · Standing colleague | **Always on.** Linked to the data, keeps up with it, notices what changed, does its routine jobs, and comes to the person with what matters — "Jarvis". Accepted only by the person standard at the end of §3 | Is told; decides | The start of it: assistants with scheduled tasks and morning briefings |
-| 5 · A team | Several of them running a function together, people approving | Sets direction | — |
+| 5 · A team | Several of them running a function together, people approving. On the ladder, and not the finished product | Sets direction | — |
 
 How the rungs are measured in public, and what is taken from each:
 
@@ -107,6 +107,24 @@ The eight are heard in that meeting. They are not a new voice written into the c
 A reply that sounds human and gets a figure wrong fails the job exam. A reply that is right and sounds like a menu, a report, or a list of tools fails this standard. Both have to pass. The speed of her first words, in `docs/LUNA-EVAL.md`, stays a separate measure. It is not these eight.
 
 Trust stays as §5. The app works the numbers. A write waits for a yes. Nothing is deleted. Evidence is never marked verified. One customer's life stays with that customer.
+
+### The finished product · 5 December 2026
+
+Rowland agreed the finished product is rung 4: one standing manufacturing colleague. Build toward that, then stop. Rung 5, several of her running a function, is not the target.
+
+The words he had been using sit on the way up.
+
+- An **LLM** is the voice and the judgement. One model speaks. Swapping it does not finish the product.
+- **Agentic** is rung 3. A goal is handed over. She plans it, uses the tools, and brings the thing back. He approves what changes a record. That rung is required on the way. It is not the finish.
+- **Machine learning**, as a new model trained on factory data, is a different product. The app works the numbers. She remembers this customer's words, his preferences, and what was tried. That memory belongs in the colleague. A privately trained model does not.
+
+She is finished when all three are true.
+
+1. A real job, the length of a morning's work, comes back right more than once, with no second instruction.
+2. She brings what changed without being asked, from data she is already linked to.
+3. After one real meeting he does not steer, he says yes to the eight marks above.
+
+A new build has to serve one of those three. The reading of 21 November in §2 stays the reading of that day. Rung 4 is not declared.
 
 ## 4. The build, in order — each ships live on its own
 
