@@ -211,3 +211,18 @@ export const VOICE_SAID: Record<VoiceState, string> = {
   processing: 'Luna is thinking…', preparing: 'Getting the answer ready', speaking: 'Speaking', interrupted: 'Stopped — go ahead',
   recovering: 'Reconnecting…', error: 'Stopped', ended: 'Conversation ended',
 };
+
+/** A note says this while the phone is writing the words down. The ring stays the listening colour. */
+export const TAKING_DOWN = 'Taking this down';
+
+/** The word under the orb. A note that is listening says Taking this down. A card still says it is waiting. */
+export function voiceStatus(state: VoiceState, takingDown: boolean, cardWaiting: boolean): string {
+  if (cardWaiting && state !== 'speaking' && state !== 'preparing') return 'Waiting for your word — say “yes, do it” or “not now”';
+  if (takingDown && (state === 'listening' || state === 'transcribing' || state === 'interrupted')) return TAKING_DOWN;
+  return VOICE_SAID[state];
+}
+
+/** The line under the orb when nothing has been heard yet. */
+export function voiceHeardHint(takingDown: boolean): string {
+  return takingDown ? 'It stays in the note. Say Luna when you want her.' : 'Say what you need — pause and Luna answers.';
+}

@@ -17,7 +17,7 @@ import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 import { onPulse, speak, prefersLunaVoice } from './voice';
 import { armLunaVoice, useLunaReady, warmLunaAudio } from './lunaSpeak';
-import { VOICE_SAID, type VoiceState } from './speech';
+import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
 
 /** A sample in her settings — units, a range, a figure and a question, said the way she says them (colleague/delivery). */
 const SAMPLE = 'Line 2A ran at 58 ppm for 42 min, about 3 short of target. The film jams cost us £1,273 last week. Shall I time the next stops with you?';
@@ -40,6 +40,8 @@ export interface VoiceModeProps {
   heardTick: number;
   /** Whether a card waits for a yes — said, with the words that answer it. */
   cardWaiting: boolean;
+  /** A note is taking speech down. The screen says so. She does not answer each phrase. */
+  takingDown?: boolean;
   onTap: () => void;
   onInterrupt: () => void;
   onMute: () => void;
@@ -92,7 +94,9 @@ export function VoiceMode(p: VoiceModeProps) {
 
   const speaking = p.state === 'speaking' || p.state === 'preparing';
   const live = p.state === 'listening' || p.state === 'transcribing' || p.state === 'interrupted';
-  const said = p.cardWaiting && !speaking ? 'Waiting for your word — say “yes, do it” or “not now”' : VOICE_SAID[p.state];
+  const said = voiceStatus(p.state, !!p.takingDown, p.cardWaiting && !speaking);
+  const hint = voiceHeardHint(!!p.takingDown);
+  const liveWord = p.takingDown ? 'Done' : 'Done — answer';
   const words = live ? p.heard : p.saying;
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
@@ -104,7 +108,7 @@ export function VoiceMode(p: VoiceModeProps) {
         </button>
         <div className="vm-bar-w">
           <p className="vm-bar-s" role="status" aria-live="polite" data-voice-said>{said}</p>
-          <p className={'vm-bar-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? 'Say what you need — pause and Luna answers.' : p.title)}</p>
+          <p className={'vm-bar-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : p.title)}</p>
           {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
         </div>
         <div className="vm-bar-acts">
@@ -137,7 +141,7 @@ export function VoiceMode(p: VoiceModeProps) {
         <div className={'vm-wave' + (live ? ' is-in' : speaking ? ' is-out' : '')} ref={bars} aria-hidden>
           {Array.from({ length: BARS }, (_, i) => <span key={i} />)}
         </div>
-        <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? 'Say what you need — pause and Luna answers.' : '')}</p>
+        <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
         {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 
@@ -146,7 +150,7 @@ export function VoiceMode(p: VoiceModeProps) {
           <Icon name={muteIcon} size="1.25em" /><span>{p.state === 'idle' ? 'Unmute' : 'Mute'}</span>
         </button>
         <button type="button" className="vm-act is-main" onClick={speaking ? p.onInterrupt : p.onTap} disabled={p.state === 'processing'} data-voice-main>
-          <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done — answer' : live ? 'Listening' : 'Talk'}</span>
+          <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? liveWord : live ? 'Listening' : 'Talk'}</span>
         </button>
         <button type="button" className="vm-act" onClick={() => { if (p.bar && full) { setFull(false); return; } p.onChat(); }} data-voice-chat><Icon name="list" size="1.25em" /><span>Chat</span></button>
         <button type="button" className="vm-act is-end" onClick={p.onEnd} data-voice-end><Icon name="close" size="1.25em" /><span>End</span></button>

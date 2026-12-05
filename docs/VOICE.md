@@ -136,7 +136,8 @@ Functionality B (`docs/LUNA-ROOM.md` §5). The chat thread is hidden; **Chat** r
   on the phone itself when on-device recognition is offered and chosen. **Faultline never receives, records or keeps audio**; no
   microphone stream is opened by Faultline itself.
 - **The words** (the transcript) go to Faultline's `assist` gateway as the conversation's turns, as typed words do, and are kept in
-  the conversation (the person's own records, under RLS).
+  the conversation (the person's own records, under RLS). A note keeps those words in the chat and does not send them on until
+  the person addresses Luna. The screen says *Taking this down*. Faultline still does not receive, record, or keep the audio.
 - **Faultline's voice** is the phone's own text-to-speech; the reply's words are not sent anywhere to be spoken.
 - The Claude key stays server-side in the gateway; nothing of this changes the security model.
 

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A note takes it down until Luna is addressed · 5 December 2026
+
+A note in the sidebar holds writing, pictures, and what the phone heard. She does not answer, spend, or start a job until the line addresses her, or asks for a document, a report, a reminder, or a send. The screen says Taking this down. The phone keeps the words. Faultline does not keep the sound. A document is made from what is already in the note. She may tidy wording. She does not add a figure, a time, or a name that was not written there. The list calls it a walk when there is a place or a picture, a meeting when someone is named, and both when both are true. An ordinary new chat still answers. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## Luna’s light is one instrument · 5 December 2026
 
 The morning room stays pale. The bar’s line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon. The globe is the same glass at every size: a deep core, a fine grid, and one bright ring. Listening keeps the sea. Thinking and getting ready take the under-way indigo, and the screen still says the word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The factory’s state colours are unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

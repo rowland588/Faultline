@@ -13,6 +13,7 @@ import { offerUndo } from '../ui/Undo';
 import { Icon, type IconName } from '../ui/Icon';
 import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, isConversation, newConversation } from './conversation';
+import { captureLabel, isNote } from './note';
 import { filesInHand } from './filesInHand';
 import type { InHand } from './keepUp';
 import { setActiveClient, useClientScope } from '../lib/activeClient';
@@ -39,7 +40,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -47,6 +48,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   viewFolder?: string;
   onOverview: (folder: ToolStudy) => void;
   onPick: (id?: string) => void;
+  onNewNote: () => void;
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
   onGone: (id: string) => void;
@@ -84,6 +86,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   const [naming, setNaming] = useState<{ id: string; text: string } | null>(null);
   const [query, setQuery] = useState('');
   const [allChats, setAllChats] = useState(false);
+  const [allNotes, setAllNotes] = useState(false);
   const [projectsExpanded, setProjectsExpanded] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
   const focusFolder = useRef<string>();
@@ -137,9 +140,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     const project = moveTargets.find(p => p.id === folderIdOf(c));
     return [conversationTitle(factsOfConversation(c), c.name), project ? folderTitle(project) : ''].some(name => name.toLocaleLowerCase().includes(search));
   }) : recent;
-  const visibleChats = search || allChats ? matching : matching.slice(0, 8);
+  const notes = matching.filter(c => isNote(factsOfConversation(c)));
+  const talkChats = matching.filter(c => !isNote(factsOfConversation(c)));
+  const visibleNotes = search || allNotes ? notes : notes.slice(0, 8);
+  const visibleChats = search || allChats ? talkChats : talkChats.slice(0, 8);
   useEffect(() => {
-    setQuery(''); setAllChats(false); setMenu(null); setNaming(null); setNotice('');
+    setQuery(''); setAllChats(false); setAllNotes(false); setMenu(null); setNaming(null); setNotice('');
     const target = focusFolder.current;
     focusFolder.current = undefined;
     if (target === 'back') drawer.current?.querySelector<HTMLButtonElement>('[data-luna-folder-back]')?.focus();
@@ -230,6 +236,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       <li key={s.id} className="ai-conv-row">
         <button type="button" className={'ai-conv' + (s.id === openId ? ' is-on' : '')} aria-current={s.id === openId ? 'true' : undefined} data-conv={s.id} title={title} onClick={() => onPick(s.id)}>
           <b>{title}</b>
+          {isNote(f) && <span className="luna-chat-project">{captureLabel(f)}</span>}
           {chatProject && <span className="luna-chat-project">{folderTitle(chatProject)}</span>}
         </button>
         <button type="button" className="ai-conv-more" aria-label={`Options for “${title}”`} aria-haspopup="menu" aria-expanded={menu === s.id} data-conv-more={s.id} onClick={() => setMenu(m => (m === s.id ? null : s.id))}>⋯</button>
@@ -327,6 +334,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
         <button type="button" className="ai-new luna-drawer-new" data-ai-new onClick={() => onPick()}><Icon name="pencil" size={18} />New chat</button>
+        <button type="button" className="ai-new luna-drawer-new" data-luna-new-note onClick={() => onNewNote()}><Icon name="plus" size={18} />New note</button>
       </div>
       <div className="ai-drawer-body">
         {open ? <div className="luna-drawer-project">
@@ -377,12 +385,18 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               {projectChats.flatMap(c => outputsOfConversation(c).reports.map(r => <a key={c.id + r.id} className="ai-conv"
                 href={`#/ai?c=${encodeURIComponent(c.id)}&work=convreport:${encodeURIComponent(r.id)}`} onClick={() => onPick(c.id)}>{r.title}</a>))}
             </details>}
+        <section className="ai-drawer-sec luna-drawer-notes" data-luna-notes aria-label="Notes">
+          <h2 className="luna-drawer-label">Notes</h2>
+          {all === null ? <p className="sub ai-list-none">Loading notes…</p> : !visibleNotes.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching notes.' : 'No notes yet.'}</p> :
+            <ul className="ai-convs">{visibleNotes.map(chatRow)}</ul>}
+          {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
+        </section>
         <section className="ai-drawer-sec luna-drawer-recents" data-luna-chats aria-label="Chats">
           <h2 className="luna-drawer-label">{open ? 'Project chats' : 'Recent chats'}</h2>
           <label className="luna-drawer-search"><Icon name="search" size={16} /><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} /></label>
           {all === null ? <p className="sub ai-list-none">Loading chats…</p> : !visibleChats.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching chats.' : 'No chats yet.'}</p> :
             <ul className="ai-convs">{visibleChats.map(chatRow)}</ul>}
-          {!search && matching.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allChats} onClick={() => setAllChats(v => !v)}>{allChats ? 'Show recent chats' : 'Show all chats'}</button>}
+          {!search && talkChats.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allChats} onClick={() => setAllChats(v => !v)}>{allChats ? 'Show recent chats' : 'Show all chats'}</button>}
         </section>
         <div className="luna-drawer-secondary">
             <section className="ai-drawer-sec" data-luna-library aria-label="Library">
