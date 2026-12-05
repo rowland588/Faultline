@@ -137,9 +137,10 @@ Functionality B (`docs/LUNA-ROOM.md` §5). The chat thread is hidden; **Chat** r
   microphone stream is opened by Faultline itself.
 - **The words** (the transcript) go to Faultline's `assist` gateway as the conversation's turns, as typed words do, and are kept in
   the conversation (the person's own records, under RLS). A note keeps those words in the chat and does not send them on until
-  the person addresses Luna. The note desk has Take down the room, Take a photo, a line to write, and Done for now.
-  Done for now leaves the note in Notes. Opening it again continues the same note. While the room
-  is being taken down the screen says *Taking this down*. Faultline still does not receive, record, or keep the audio.
+  the person addresses Luna. The note desk has Record the room, Take a photo, a line to write, and Done for now.
+  Saying “record the room” presses that same control. Stop recording stops it. Done for now leaves the note in Notes.
+  Opening it again continues the same note. While the room is on, the screen says *Recording the room*.
+  Faultline still does not receive, record, or keep the audio.
 - **Faultline's voice** is the phone's own text-to-speech; the reply's words are not sent anywhere to be spoken.
 - The Claude key stays server-side in the gateway; nothing of this changes the security model.
 

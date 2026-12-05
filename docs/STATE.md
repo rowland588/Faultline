@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Record the room is a button and a sentence · 5 December 2026
+
+Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## The same note carries on · 5 December 2026
 
 Writing, the room, and a factory walk stay in one note. Moving between them does not start another. Done for now stops the microphone and leaves the note in Notes. Opening that note again adds to it, including weeks later. Each day is named in the note, and the list shows the first day and the last. Where I am sets the place for later photos. A spoken line is not read as a place. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

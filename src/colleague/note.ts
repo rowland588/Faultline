@@ -28,9 +28,19 @@ export function addressesLuna(text: string): boolean {
   return /^(?:hey\s+)?luna\b/i.test(text.trim());
 }
 
+/** The whole line asks to record the room. The same control as the button. The sound is not kept. */
+export function recordsRoom(text: string): boolean {
+  return /^(?:(?:can|could|would) you )?(?:record(?: (?:the|this))? (?:room|meeting)|start recording(?: the (?:room|meeting))?)$/i.test(bare(text));
+}
+
+/** The whole line asks to stop the room. She does not answer it. */
+export function stopsRoom(text: string): boolean {
+  return /^(?:stop recording(?: the (?:room|meeting))?|stop the (?:room|meeting|recording))$/i.test(bare(text));
+}
+
 /** The whole line asks to start taking things down. She does not answer it. */
 export function startsNote(text: string): boolean {
-  return /^(?:take (?:this|it) down|start (?:a )?note|take notes|just write)$/i.test(bare(text));
+  return recordsRoom(text) || /^(?:take (?:this|it) down|start (?:a )?note|take notes|just write)$/i.test(bare(text));
 }
 
 /** The whole line asks for a document from what is already written. Not a chart report. */
@@ -42,7 +52,7 @@ export function wantsDocument(text: string): boolean {
 export function noteKeeps(text: string, today: string): boolean {
   const s = text.trim();
   if (!s) return true;
-  if (startsNote(s)) return true;
+  if (startsNote(s) || stopsRoom(s)) return true;
   if (addressesLuna(s)) return false;
   if (wantsDocument(s)) return false;
   const said = bare(s);

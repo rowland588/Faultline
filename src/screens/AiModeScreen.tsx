@@ -97,7 +97,7 @@ import {
   isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
-import { isNote, noteDayBreak, noteDayLabel, noteKeeps, startsNote, wantsDocument } from '../colleague/note';
+import { isNote, noteDayBreak, noteDayLabel, noteKeeps, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
@@ -106,7 +106,7 @@ import { conversationAct, discussionOnly, reportInputOf } from '../colleague/act
 import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
 import { enterConversationMode } from '../colleague/lunaPanel';
-import { forSpeech, isEcho, isEchoTail, nextChunks, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, projectMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
@@ -631,6 +631,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const [listening, setListening] = useState(false);
   /** The note's room control is on. Phrases land in the note. The sound is not kept. */
   const roomDown = useRef(false);
+  const beginRoomRef = useRef<() => void>(() => undefined);
+  const stopRoomRef = useRef<() => Promise<void>>(async () => undefined);
   const [roomOn, setRoomOn] = useState(false);
   const [hearing, setHearing] = useState('');
   const [where, setWhere] = useState('');
@@ -1473,6 +1475,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     if (isNote(noted) || startsNote(text)) {
       if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
       if (noteKeeps(text, todayISO())) {
+        if (recordsRoom(text)) beginRoomRef.current();
+        else if (stopsRoom(text)) void stopRoomRef.current();
         if (voiceOn.current) { vMove({ type: 'answered-silently' }); reopen(true); }
         return true;
       }
@@ -2014,13 +2018,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const said = cut.words.trim();
     if (said) await sendRef.current(said, undefined, true);
   };
-  const startRoom = () => {
-    if (roomDown.current) { void stopRoom(); return; }
+  const beginRoom = () => {
+    if (roomDown.current && ear.current) return;
     roomDown.current = true;
     setRoomOn(true);
     setHearing('');
-    startListening({ room: true });
+    if (!ear.current) startListening({ room: true });
   };
+  const startRoom = () => {
+    if (roomDown.current) { void stopRoom(); return; }
+    beginRoom();
+  };
+  beginRoomRef.current = beginRoom;
+  stopRoomRef.current = stopRoom;
   const endNote = () => {
     void (async () => {
       if (roomDown.current) await stopRoom();
@@ -2092,7 +2102,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       const said = (piece?.words ?? '').trim();
       setHearing('');
       if (!said) return;
-      if (!noteKeeps(said, todayISO())) {
+      if (stopsRoom(said) || !noteKeeps(said, todayISO())) {
         roomDown.current = false;
         setRoomOn(false);
         const live = ear.current;
@@ -2484,7 +2494,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && takingDown && (
             <li className="ai-empty" data-note-open>
               <p className="ai-empty-g">What do you want to keep?</p>
-              <p className="sub">Write, take down the room, or walk the factory. It is all this one note. Open it again next week and it carries on. The sound is not kept.</p>
+              <p className="sub">Write a line, press Record the room, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
             </li>
           )}
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
@@ -2495,7 +2505,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>
           {said && <p className={'sub ai-said' + (said.bad ? ' is-r' : '')} role="status">{said.text}</p>}
           {roomOn && (
-            <p className="ai-state is-listening" role="status" data-note-room-status><span className="ai-pulse" aria-hidden />Taking this down<span className="sub"> the words stay in the note. The sound is not kept.</span></p>
+            <p className="ai-state is-listening" role="status" data-note-room-status><span className="ai-pulse" aria-hidden />{TAKING_DOWN}<span className="sub"> the words stay in the note. The sound is not kept.</span></p>
           )}
           {roomOn && hearing.trim() && <p className="sub" data-note-hearing>{hearing}</p>}
           {listening && !voice && !roomOn && (
@@ -2511,12 +2521,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             </p>
           )}
           {takingDown && turns.length > 0 && (
-            <p className="sub" data-note-carry>Same note. Write, the room, or a walk. Come back any week.</p>
+            <p className="sub" data-note-carry>Same note. Say record the room, or press the button. Come back any week.</p>
           )}
           {takingDown && (
             <div className="note-acts" role="group" aria-label="Note">
               <button type="button" className={'btn' + (roomOn ? ' btn-primary' : '')} data-note-room aria-pressed={roomOn} onClick={startRoom}>
-                <Icon name={roomOn ? 'stop' : 'mic'} size="1.1em" />{roomOn ? 'Stop' : 'Take down the room'}
+                <Icon name={roomOn ? 'stop' : 'mic'} size="1.1em" />{roomOn ? 'Stop' : 'Record the room'}
               </button>
               <button type="button" className="btn" data-note-photo onClick={takePhoto}>
                 <Icon name="camera" size="1.1em" />Take a photo
