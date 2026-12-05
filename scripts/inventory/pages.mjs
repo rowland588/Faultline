@@ -38,7 +38,7 @@ export const PAGES = (sd, cap) => [
     { what: 'her box', sel: '.ai-compose', n: 1 },
   ] },
   { name: 'The Story — the Factory’s first page', path: '#/story', must: [
-    { what: 'the menu, the same on every page — Factory lit', sel: '.nv-rail .nv-ri.is-on', text: /^Factory$/, desk: true },
+    { what: 'Luna home is available from the legacy record page', sel: '.nv-rail .nv-ri:not(.is-on) .nv-ri-l', text: /^Luna$/, desk: true },
     { what: 'the phone’s bar, the same on every page — Factory · Projects · ＋ · Today · More', sel: '.nv-bar .nv-bi', n: 5, phone: true },
     /* 14 November — one front page: the Factory has two tabs, the board and Set up; the Story is reached from the board's Report ▾ and lights the board's tab */
     /* since 16 November (docs/NAV.md N2) the Factory's tabs are Lines · Tools · Reports · Set up and the Story, one of its papers, lights Reports */
@@ -127,7 +127,7 @@ export const PAGES = (sd, cap) => [
      Line Talk, and the menu and its own tabs that say where you are */
   { name: 'Factory › Lines — the board', path: '#/room', must: [
     { what: 'its heading', sel: '.home h1', text: /^Factory$/ },
-    { what: 'the menu, the same on every page — Factory lit', sel: '.nv-rail .nv-ri.is-on', text: /^Factory$/, desk: true },
+    { what: 'Luna home is available from the legacy record page', sel: '.nv-rail .nv-ri:not(.is-on) .nv-ri-l', text: /^Luna$/, desk: true },
     { what: 'the phone’s bar, the same on every page — Factory · Projects · ＋ · Today · More', sel: '.nv-bar .nv-bi', n: 5, phone: true },
     { what: 'its own tabs — Lines · Tools · Reports · Set up, Lines on (16 November, docs/NAV.md N2)', sel: '.nv-tabs .nv-tab.is-on', text: /^Lines$/ },
     { what: 'Line Talk — start one, or carry on the latest', sel: '.home-talk .fd-talk-start', text: /Start a Line Talk/ },
@@ -404,7 +404,7 @@ export const PAGES = (sd, cap) => [
   /* EVERY MACHINE IN THE FACTORY (27 October — Rowland: "Why don't I see machines?") */
   { name: 'The factory’s machines', path: '#/machines', must: [
     /* off the Factory's tabs since 27 October — the address kept for old links and the Every report sheet, the Factory lit */
-    { what: 'the Factory lit — its address kept', sel: '.nv-rail .nv-ri.is-on', text: /^Factory$/, desk: true },
+    { what: 'Luna home is available from the legacy record page', sel: '.nv-rail .nv-ri:not(.is-on) .nv-ri-l', text: /^Luna$/, desk: true },
     { what: 'every machine in a sentence', sel: '.fmc-says', text: /machines? on/ },
     { what: 'each line in floor order, its machines in flow order', sel: '.fmc-line .fmc-m', n: 4 },
     /* 27 October — "factory machines tells you nothing": a project's machine says what its project says of it */

@@ -136,8 +136,8 @@ const firstSec = await page.locator('.nv-main section').first().getAttribute('ar
 const linesSec = await page.locator('.nv-main .fq-lines section').first().getAttribute('aria-label');
 ok(firstSec === 'The factory today' && linesSec === 'Lines', `6c the factory today first, then the four questions, the Lines the first answer panel (${firstSec} · ${linesSec})`);
 /* the rail is the factory's own pages since B2 (docs/STRUCTURE.md §5.2), its lines one tap away in the context bar's switcher — in floor order */
-await page.locator('.nv-top .nv-job').click(); await page.waitForTimeout(600);
-const swLines = await page.locator('.nv-sw .nv-sw-g').nth(1).locator('.nv-sw-i b').allInnerTexts();
+await page.locator('.nv-top .nv-goto').click(); await page.waitForTimeout(600);
+const swLines = await page.locator('.nv-sw .nv-sw-h', { hasText: /^Lines$/ }).locator('+ .nv-sw-g .nv-sw-i b').allInnerTexts();
 await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 ok(/Projects/.test(await rail()) && /Tools/.test(await rail()) && swLines.join(' / ') === 'Line 1 / Line 3 / Line 2A', `6d the rail: Projects and Tools (the lines on the board and Set up, 27 October); the switcher, the lines in floor order (${swLines.join(' / ')})`);
 if (OUT) await page.screenshot({ path: `${OUT}/f-2-control.png` });

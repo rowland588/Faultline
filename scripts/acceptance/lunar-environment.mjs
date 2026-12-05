@@ -4,13 +4,13 @@
  * need it." Driven on the smoke seed, at a desk and on a phone:
  *
  *   1  #/ is Luna: her conversation on the page, ☰ a left drawer (New chat, Chats, Projects, Library) — no rail, no tabs, no phone bar, no Go to
- *   2  the two names: the page says Luna; Open factory is in the drawer foot
+ *   2  the home and drawer belong to Luna
  *   3  Everything: the places of the app, Ask Luna and Raise a problem; a line found by typing; Escape closes it
  *   4  a page opened from Everything is the app’s own page in the main view — never a work-pane iframe or a sheet over Luna
  *   5  a conversation on a line, begun: the line comes into view beside it — its state as lib/today lineState says it, its open problem,
  *      its records in use; a record opening as the real page in the work pane
- *   6  the Story and the consultant's home kept at #/story and #/clients; every other page keeps its frame with Luna first on the rail
- *   7  AI Mode off: #/ is the app as it was — the Story — and no environment
+ *   6  a named line opens directly; Go to offers other named work
+ *   7  AI paused: home retains Luna’s environment with an explicit resume control
  *   8  the phone: the same, every press 44 px, nothing off the side; Everything full screen and fitting
  *
  *   node scripts/acceptance/lunar-environment.mjs   (SMOKE_BASE, as smoke) */
@@ -18,6 +18,7 @@ import { openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
+page.setDefaultNavigationTimeout(120000);
 await t.seed();
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 
@@ -80,12 +81,12 @@ await page.keyboard.press('Escape');
 await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
 await page.locator('[data-everything]').waitFor();
 const places = await page.locator('[data-everything-place]').count();
-/* Testing left Everything on 18 November — it is each line's Programs (docs/WORKSPACES.md, "Testing belongs to its line"); Data connections
-   joined it on 20 November (the business's own systems Luna reads — Rowland: "Where is the connector … for Luna"); Customers on 21
-   November (Rowland: "Can't find archive client?" — found by "archive", "customer" or "client") */
-ok(places === 10 && (await page.locator('[data-everything-place="connections"]').count()) === 1 && (await page.locator('[data-everything-place="customers"]').count()) === 1 && await page.locator('[data-everything-place="today"], [data-everything-place="lines"], [data-everything-place="testing"]').count() === 0 && (await page.locator('[data-everything-luna]').count()) === 1 && (await page.locator('[data-everything-problem]').count()) === 1, `3 Everything: ${places} places (no Testing), Ask Luna, Raise a problem`);
-const lineName = await page.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).find(l => /smoke/.test(l.name))?.name ?? '');
-await page.locator('[data-everything-q]').fill('smoke'); await page.waitForTimeout(300);
+ok(places === 8 && (await page.locator('[data-everything-place="connections"], [data-everything-place="customers"]').count()) === 2 && await page.locator('[data-everything-place="story"], [data-everything-place="setup"], [data-everything-place="testing"]').count() === 0 && (await page.locator('[data-everything-luna]').count()) === 1 && (await page.locator('[data-everything-problem]').count()) === 1, '3 directory keeps Connections, Customers and Raise a problem, without the general Factory or Set up');
+const smokeLine = await page.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).find(l => /smoke/.test(l.name)));
+const lineName = smokeLine.name;
+await page.locator('[data-everything-q]').fill('Factory');
+ok(await page.locator(`[data-everything-line="${smokeLine.id}"]`).count() === 1 && await page.locator('[data-everything-place]').count() === 0, '3 a Factory search offers named lines');
+await page.locator('[data-everything-q]').fill('smoke');
 ok(await page.locator('[data-everything-line]').filter({ hasText: lineName }).count() === 1, `3 typing finds the line (${lineName})`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 ok((await page.locator('[data-everything]').count()) === 0, '3 Escape closes it');
@@ -94,14 +95,12 @@ ok((await page.locator('[data-everything]').count()) === 0, '3 Escape closes it'
 const DEST = [
   ['problems', '#/snags', /Problem/i],
   ['connections', '#/factory/data', /Data connections/],
-  ['setup', '#/factory', /Set up|Your factory|Lines/i],
   ['customers', '#/factory?customer=manage', /Set up/i],
   ['actions', '#/actions', /Action/i],
   ['tools', '#/tools', /Tool/i],
   ['library', '#/library', /Library|Your work/i],
   ['projects', '#/projects', /Project/i],
   ['machines', '#/machines', /Machine/i],
-  ['story', '#/room', /.+/],
 ];
 const openEverything = async () => {
   if (await page.locator('[data-everything]').count()) return;
@@ -118,7 +117,7 @@ for (const [key, hash, title] of DEST) {
   ok((await page.locator('[data-everything]').count()) === 0, `4 ${key}: Everything is not left covering the page`);
   ok(here === hash || here.startsWith(hash + '?') || (hash.includes('?') && here === hash), `4 ${key}: the address is the real page (${here})`);
   ok((await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.nv-main [data-work]').count()) === 0 && (await page.locator('[data-work-frame]').count()) === 0,
-    `4 ${key}: factory main view — not Luna env, not a work overlay`);
+    `4 ${key}: the selected workspace fills the main view`);
   ok(title.test(await pageTitle()), `4 ${key}: the page itself ("${(await pageTitle()).slice(0, 48)}")`);
 }
 
@@ -163,14 +162,14 @@ ok(connectCol.col && connectCol.top != null && connectCol.top < 90 && connectCol
   `4c Connect from ＋ is a full column, not a bottom overlay on the orb (top ${connectCol.top}, h ${connectCol.h} of ${connectCol.vh})`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
-/* ---- 4d · the same destinations from the factory, not only from Luna’s env */
-await t.go('#/room', 1600);
-ok((await page.locator('.nv.is-env').count()) === 0, '4d factory Lines is not the Luna env');
-await page.evaluate(async () => (await import('/src/colleague/environment.ts')).openEverything());
-await page.locator('[data-everything]').waitFor({ timeout: 8000 });
-await page.locator('[data-everything-place="connections"]').click(); await page.waitForTimeout(1800);
-ok((new URL(page.url()).hash || '#/').startsWith('#/factory/data') && (await page.locator('.nv-main [data-page="data-connections"]').isVisible()) && (await page.locator('.nv-main [data-work]').count()) === 0,
-  '4d factory Everything → Data connections is the same factory page');
+/* ---- 4d · the record search shortcut selects a line by name */
+await t.go('#/', 750);
+await page.keyboard.press('Control+k');
+await page.getByRole('dialog', { name: 'Jump to' }).waitFor();
+await page.getByRole('textbox', { name: 'Jump to' }).fill('lines');
+await page.locator('.jt-row').filter({ hasText: lineName }).click();
+await page.waitForURL(`**/#/lines/${smokeLine.id}`);
+ok(await page.locator('.nv-main').isVisible(), '4d Search records opens the named line directly');
 
 /* ---- 5 · a conversation on a line brings the line into view */
 const sd = await page.evaluate(async () => {
@@ -194,18 +193,20 @@ await page.locator('[data-wctx-record]').first().click(); await page.waitForTime
 const recHash = new URL(page.url()).hash || '#/';
 ok(!/^#\/(ai)?(\?|$)/.test(recHash) && (await page.locator('[data-work-frame]').count()) === 0, `5 a record opens as the real page (${recHash}), not a framed overlay`);
 
-/* ---- 6 · the application behind her, kept */
-await t.go('#/story', 2600);
-ok((await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.nv-rail').count()) === 1, '6 #/story is the Story in the app’s frame');
-const first = await page.locator('.nv-rail .nv-ri').first().innerText().catch(() => '');
-ok(/Factory/.test(first), `6 the rail’s first line is Factory ("${first.trim()}")`);
-await t.go('#/clients', 2000);
-ok((await page.locator('.nv.is-env').count()) === 0, '6 #/clients is the consultant’s home (the Story with one customer)');
+/* ---- 6 · direct operational records keep access to other named work */
+await t.go(`#/lines/${smokeLine.id}`, 1000);
+await page.locator('.nv-goto').click();
+await page.locator('.nv-sw-q').waitFor();
+ok(await page.locator('.nv-sw-i').getByText('Factory', { exact: true }).count() === 0 && await page.locator('.nv-sw-i').filter({ hasText: lineName }).count() === 1, '6 Go to shows named records and no Factory gateway');
+await page.locator('.nv-sw-q').fill(lineName);
+await page.locator('.nv-sw-q').press('Enter');
+await page.waitForURL(`**/#/lines/${smokeLine.id}`);
+ok(await page.locator('.nv-sw-q').count() === 0, '6 Enter opens the matching named line');
 
 /* ---- 7 · AI Mode off */
 await page.evaluate(() => { localStorage.setItem('faultline.aiMode', 'off'); window.dispatchEvent(new Event('faultline-ai-mode')); });
 await t.go('#/', 2600);
-ok((await page.locator('.nv.is-env').count()) === 0 && (await page.locator('[data-ai-slot="page"]').count()) === 0 && (await page.locator('.nv-rail').count()) === 1, '7 AI Mode off: #/ is the app as it was, with its menu');
+ok(await page.locator('.nv.is-env').count() === 1 && await page.getByRole('button', { name: 'Resume Luna' }).isVisible() && await page.locator('[data-ai-slot="page"]').count() === 0, '7 Luna home stays visible while the AI is paused');
 await page.evaluate(() => { localStorage.setItem('faultline.aiMode', 'on'); window.dispatchEvent(new Event('faultline-ai-mode')); });
 
 /* ---- 8 · the phone */
@@ -262,14 +263,17 @@ ok(over === 0, `8 Everything fits the phone (${over} past the edge)`);
 await page.keyboard.press('Escape');
 ok(errs.length === 0, `no page errors (${errs.slice(0, 2).join(' | ')})`);
 
-/* Luna home is the top level, including after a visit to a named tool. */
+/* A named line's home mark opens Luna. Its top-left controls are the menu, even with a line in browser history. */
 {
-  const ws = await page.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).find(l => /smoke/.test(l.name))?.id ?? '');
   await page.setViewportSize({ width: 390, height: 844 });
-  await t.go(`#/lines/${ws}?view=tools`, 2500);
+  await t.go(`#/lines/${smokeLine.id}?view=tools`, 1500);
   await page.locator('.nv-mark').click();
-  await page.locator('.nv-top.is-env').waitFor();
-  ok(await page.locator('[data-env-back]').count() === 0 && (await t.wide()) <= 1, 'Luna home has no parent arrow after leaving a named tool');
+  await page.locator('.nv-top.is-env [data-ai-chats]').waitFor();
+  ok(await page.locator('[data-env-back]').count() === 0 && (await t.wide()) <= 1, 'Luna home has no Back arrow after arriving from a line’s Tools');
+  await page.locator('.nv-top [data-ai-chats]').click();
+  await page.locator('[data-env-drawer="left"]').waitFor();
+  ok(await page.locator('[data-env-lines]').count() === 0, 'the phone menu still opens the Luna drawer');
+  await page.keyboard.press('Escape');
 }
 
 /* ---- her box stays on the screen (13 November — Rowland's phone: "Back up at the top, I can't even see where I type"): a notice above

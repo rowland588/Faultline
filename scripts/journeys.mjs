@@ -91,7 +91,7 @@ async function type(D, J, what, loc, text) { await loc.first().fill(text); J.ent
 /** what the top bar says on this screen — the context bar's names a person can see (the scope and
  *  the page; B2) — and whether one of them is the place expected */
 async function orient(D, J, expected) {
-  const names = await D.page.evaluate(() => [...document.querySelectorAll('.nv-top .nv-ctx .nv-job-l, .nv-top .nv-ctx .nv-crumb')]
+  const names = await D.page.evaluate(() => [...document.querySelectorAll('.nv-top .nv-ctx .nv-job-l, .nv-top .nv-ctx .nv-crumb, .nv-top .nv-ctx .nv-here')]
     .filter(e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none').map(e => e.textContent.trim()));
   J.orient.push({ expected, said: names.join(' › '), right: names.includes(expected) });
 }
@@ -107,7 +107,12 @@ const TOOL_NAMES = new Set(['SMED', 'Line capacity', 'Line balance', 'Line stand
  *  on a phone its bar, else More (the same menu); the control room is the menu's Factory; a tool in a
  *  line or a project its Tools tab then the tool; any other line or project the context bar's switcher. */
 async function nav(D, J, label) {
-  if (label === 'Control room') label = 'Factory';
+  if (label === 'Site reports') {
+    await D.page.keyboard.press('Control+k'); J.taps++; J.steps.push('Search records');
+    const dialog = D.page.getByRole('dialog', { name: 'Jump to' });
+    await type(D, J, 'Site reports', dialog.getByRole('textbox'), 'Site reports');
+    return press(D, J, 'Site reports', dialog.locator('.jt-row').filter({ has: D.page.getByText('Site reports', { exact: true }) }));
+  }
   if (label === 'Reports' && !(await tab(D, 'Reports').count()) && await rail(D, 'Factory reports').count()) label = 'Factory reports';
   if (await tab(D, label).count()) {
     if (await D.page.locator('.scope-page-picker select').isVisible()) {
@@ -130,7 +135,7 @@ async function nav(D, J, label) {
     await nav(D, J, 'Tools');
     return press(D, J, `Tools: ${label}`, D.page.locator('main button.lt-row').filter({ has: D.page.locator('.lt-what', { hasText: new RegExp(`^${esc(label)}$`) }) }));
   }
-  await press(D, J, 'the switcher', D.page.locator('.nv-top .nv-job'));
+  await press(D, J, 'the switcher', D.page.locator('.nv-top .nv-goto'));
   return press(D, J, `switcher: ${label}`, D.page.locator('.nv-sw .nv-sw-i').filter({ has: D.page.locator('b', { hasText: new RegExp(`^${esc(label)}$`) }) }));
 }
 const btn = (D, name) => D.page.getByRole('button', { name, exact: false });
@@ -163,7 +168,7 @@ async function run(name, width, fn) {
 }
 
 async function J1(D, J) {
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await press(D, J, 'Your factory: Line 7', lineCard(D, 'Line 7')); await orient(D, J, 'Line 7');
   /* since 10 November (the line page, simpler — Rowland: "Too busy … Tools obvious. Continue obvious") the line's projects are in
      More about this line, one fold shut by default: opened first, one tap; Carry on takes the tap back below */
@@ -176,7 +181,8 @@ async function J1(D, J) {
   await press(D, J, 'Saved use: Line capacity — Maris Piper 2kg', D.page.locator('main .line-use-open').filter({ hasText: 'Line capacity' }).filter({ hasText: 'Maris Piper 2kg' })); await orient(D, J, 'Line 7');
   await D.page.locator('main').getByText('Maris Piper 2kg').first().waitFor({ timeout: 8000 });
   J.steps.push('[on Maris Piper 2kg\'s Line capacity]');
-  await nav(D, J, 'Control room'); await orient(D, J, 'Factory');
+  await nav(D, J, 'Luna');
+  await D.page.locator('.ai-compose').first().waitFor();
 }
 /* J1 — across the factory, a line and a project (desk): from the control room, Line 7; the 6M project running on it;
    its fishbone; then Line 7's Line capacity for Maris Piper 2kg; back to the control room. */
@@ -189,7 +195,7 @@ await run('J1 across factory, line and project', 390, async (D, J) => { await J1
 
 /* J2 — a tool on its own, on the floor (phone): from Home, a capability study with no line or project — set up, three readings, the verdict read. */
 await run('J2 a tool on its own', 390, async (D, J) => {
-  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Site');
   /* since E1 (29 October, docs/ENTERPRISE-UI.md) the Factory's Use a tool row folded into its Tools chip, so a tool on its
      own starts from Tools (one tap more, agreed in LONGER below); since S5 (8 November, docs/STORY.md) Home is the Story and
      the board of lines its Lines tab, so Tools is the menu's — on the phone its bar — still one tap */
@@ -249,7 +255,7 @@ await run('J3 a tool in context', 390, async (D, J) => { await J3(D, J); });
    Plan tab's, the Machines tab the machines). */
 await run('J4 stage gate: a failed re-test to a fix', 390, async (D, J) => {
   /* from the board of lines — the Factory's Lines tab, #/room since 8 November (S5), where the projects' rows are */
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await openProject(D, J, 'Line 2 commissioning'); await orient(D, J, 'Line 2 commissioning');
   /* Commission opens directly from Now; the four gates remain on its page. */
   await press(D, J, 'Now: Commission', D.page.locator('.now-doors .now-door').filter({ hasText: /^Commission$/ }).first());
@@ -292,7 +298,7 @@ await run('J5 6M: loss to cause to countermeasure', 1360, async (D, J) => {
 
 /* J6 — a lever tree month (desk): on Line 2B to 60 ppm, the condition off track, its action and who owes it, and the number's next reading. */
 await run('J6 lever tree: what is off track', 1360, async (D, J) => {
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await openProject(D, J, 'Line 2B to 60 ppm'); await orient(D, J, 'Line 2B to 60 ppm');
   await nav(D, J, 'Tree'); await orient(D, J, 'Line 2B to 60 ppm');
   const off = (await D.page.locator('main').innerText()).replace(/\s+/g, ' ');
@@ -309,7 +315,7 @@ await run('J6 lever tree: what is off track', 1360, async (D, J) => {
 /* J7 — problems and actions (phone, then desk): a problem taken on Line 7 with no project; every late action by person; one moved on;
    the Line 7 problem moved into Line 7 pace. */
 await run('J7a a problem on Line 7, on the phone', 390, async (D, J) => {
-  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Site');
   await nav(D, J, 'Line 7'); await orient(D, J, 'Line 7');
   await press(D, J, 'Problem', D.page.locator('.nv-bar .nv-bi.is-plus'));
   const S = D.page.locator('.sheet').last();
@@ -324,7 +330,7 @@ await run('J7a a problem on Line 7, on the phone', 390, async (D, J) => {
 });
 /* Actions is a direct workspace (17 November). Reach all late work by person without a project detour. */
 await run('J7b every late action, by person (desk)', 1360, async (D, J) => {
-  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/story`); await settle(D.page); await orient(D, J, 'Site');
   await nav(D,J,'Actions');await orient(D,J,'Actions');
   await D.page.getByLabel('Show actions').selectOption('late');J.taps++;J.steps.push('Show: Late');await settle(D.page);
   const count=await D.page.locator('.act-li').count();
@@ -345,7 +351,7 @@ await run('J7b every late action, by person (desk)', 1360, async (D, J) => {
 });
 await run('J7c a line problem moved into a project (desk)', 1360, async (D, J) => {
   /* from the Factory board — the Lines tab, #/room since 8 November (S5) */
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await press(D, J, 'the Factory board: Line 7 — smoke test', D.page.locator('main .fac-card').filter({ hasText: 'Line 7 — smoke test' }).first()); await orient(D, J, 'Line 7');
   await nav(D, J, 'Problems'); await orient(D, J, 'Problems');
   await press(D, J, 'the problem on Line 7 — smoke test', D.page.locator('main button.qsl-open').filter({ hasText: 'seeded snag 0' }).first());
@@ -357,7 +363,7 @@ await run('J7c a line problem moved into a project (desk)', 1360, async (D, J) =
 
 /* J8 — the Monday pack (desk): the stage gate's one-page status, the 6M report, Line 7's line report, the control room report. */
 await run('J8 the Monday pack', 1360, async (D, J) => {
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await openProject(D, J, 'Line 2 commissioning'); await orient(D, J, 'Line 2 commissioning');
   /* Report ▾ on the project's header makes the paper on its report page at once (B3) */
   await paperOf(D, J, /^Status report/);
@@ -369,12 +375,7 @@ await run('J8 the Monday pack', 1360, async (D, J) => {
   /* since 16 November (docs/NAV.md N1) its Reports tab, then the Summary's Download — two presses, as Report ▾ then the paper were */
   await nav(D, J, 'Reports');
   await download(D, J, 'Reports: Summary', D.page.locator('[data-line-report="summary"] button', { hasText: /^Download/ }));
-  /* the control room's — the menu's Factory lands on the Story since 8 November (S5), the board one tap on, its Lines tab:
-     one tap more than the 6 November baseline, written into it with this reason */
-  await nav(D, J, 'Control room'); await orient(D, J, 'Factory');
-  /* since 16 November (docs/NAV.md N2) the Factory's Reports tab, its Other papers fold, the control room report's Download — four
-     presses from the menu, as Factory, Lines, Report ▾ and the paper were */
-  await nav(D, J, 'Reports'); await orient(D, J, 'Factory');
+  await nav(D, J, 'Site reports'); await orient(D, J, 'Site');
   await press(D, J, 'Other papers', D.page.locator('[data-fold="factory-other-papers"] .fold-toggle'));
   await download(D, J, 'Control room report — Download', D.page.locator('[data-other-papers] .lrs-p', { hasText: 'Control room report' }).getByRole('button', { name: 'Download', exact: true }));
 });
@@ -383,26 +384,24 @@ await run('J8 the Monday pack', 1360, async (D, J) => {
 /* J8 by the control room's All reports sheet — the other way there is today */
 /* the Factory's Reports tab › Other papers › each project's and line's papers — the menu's Factory reports was this sheet until 16 November */
 async function everyPaper(D, J) {
-  await nav(D, J, 'Reports');
+  if (!D.page.url().endsWith('/room?view=reports')) await nav(D, J, 'Site reports');
   if (!(await D.page.locator('[data-fold="factory-other-papers"].is-open').count())) await press(D, J, 'Other papers', D.page.locator('[data-fold="factory-other-papers"] .fold-toggle'));
   await press(D, J, 'Each project’s and each line’s papers', D.page.locator('[data-other-papers] .lrs-p', { hasText: 'Each project' }).getByRole('button', { name: 'Open', exact: true }));
 }
 await run('J8b the Monday pack, from All reports', 1360, async (D, J) => {
-  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Factory');
+  await D.page.goto(`${BASE}/#/room`); await settle(D.page); await orient(D, J, 'Site');
   await everyPaper(D, J);
   const door = t => D.page.locator('.sheet button.meet-report').filter({ hasText: t }).first();
   await download(D, J, 'Control room report — 1 page', door('Control room report'));
   await D.page.keyboard.press('Escape'); await D.page.waitForTimeout(600);
   const inSheet = (proj, t) => D.page.locator('.sheet').locator('section, div').filter({ hasText: new RegExp('^' + proj) }).locator('button.meet-report').filter({ hasText: t }).first();
   for (const [proj, label] of [['Line 2 commissioning', 'Client report'], ['Line 7 pace', 'Client report']]) {
-    if (!/#\/room/.test(D.page.url())) await nav(D, J, 'Control room');
     await everyPaper(D, J);
     const b = inSheet(proj, label);
     await press(D, J, `${proj}: ${label}`, (await b.count()) ? b : door(label));
     await orient(D, J, proj);
     await download(D, J, 'Download', D.page.locator('main').getByRole('button', { name: /^Download$/ }).first());
   }
-  await nav(D, J, 'Control room');
   await everyPaper(D, J);
   await download(D, J, 'One-page report — Line 7', door('One-page report — Line 7'));
   /* the line's one-page report is a print page: one more press for the paper */

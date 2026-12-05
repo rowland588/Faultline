@@ -29,3 +29,28 @@ it('preserves a Microsoft access refusal and rejects non-Microsoft links before 
   expect(await fetchMicrosoftLink(share, 'token', deps)).toMatchObject({ ok: false, code: 'sign-in', why: expect.stringContaining('Access denied') });
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it('revalidates private downloads only after Graph approves the read', async () => {
+  let allowed = true;
+  const seen: { url: string; token?: string; tag?: string }[] = [];
+  const deps: LinkDeps = {
+    refuse: () => undefined,
+    fetch: async (url, { headers }) => {
+      seen.push({ url, token: headers.Authorization, tag: headers['If-None-Match'] });
+      if (url.startsWith('https://graph.microsoft.com/')) return allowed
+        ? new Response(null, { status: 302, headers: { location: destination } })
+        : Response.json({ error: {} }, { status: 403 });
+      if (headers['If-None-Match'] === '"one"') return new Response(null, { status: 304 });
+      return new Response(new Uint8Array([80, 75, 3, 4]), { headers: { etag: '"one"' } });
+    },
+  };
+  const first = await fetchMicrosoftLink(share, 'delegated', deps);
+  if (!first.ok || !first.validator) throw new Error('Expected a file validator');
+  await first.body.cancel();
+  expect(await fetchMicrosoftLink(share, 'delegated', deps, first.validator)).toEqual({ ok: true, unchanged: true });
+  expect(seen[2]).toMatchObject({ token: 'Bearer delegated', tag: undefined });
+  expect(seen[3]).toEqual({ url: destination, token: undefined, tag: '"one"' });
+  allowed = false;
+  expect(await fetchMicrosoftLink(share, 'delegated', deps, first.validator)).toMatchObject({ ok: false, code: 'sign-in' });
+  expect(seen).toHaveLength(5);
+});

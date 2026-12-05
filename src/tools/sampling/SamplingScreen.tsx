@@ -27,7 +27,7 @@ import { nav } from '../../state/useRoute';
 import { peopleOf } from '../linestandard/standard';
 import {
   DEFAULT_ACTIVITIES, TOO_FEW_TAPS, defaultShift, dueRound, nextPrompt, samplingEnough, samplingReading, samplingSays,
-  momentsWords, schedulePrompts, shares, shiftStartWords, takeNow, tapsNeeded, tapsOf,
+  momentsWords, samplingShiftTimes, schedulePrompts, shares, shiftStartWords, takeNow, tapsNeeded, tapsOf,
 } from './sampling';
 import type { AgreedSampling, Tap, ToolStudy } from '../../lib/study';
 import { TOOL_WORDS } from '../../screens/StudiesScreen';
@@ -183,12 +183,11 @@ function SetUp({ s, canAgree, hasTaps, onDone, cancel }: { s: ToolStudy; canAgre
   const activities = acts.split(',').map(x => x.trim()).filter(Boolean);
   const m = Number(margin), n = Math.round(Number(count));
   const wantN = want.trim() ? Number(want.replace(',', '.')) : undefined;
-  /* The shift as instants: today, or tomorrow for an end past midnight. */
-  const at = (hm: string, base = new Date()) => { const [h, mi] = hm.split(':').map(Number); const d = new Date(base); d.setHours(h ?? 0, mi ?? 0, 0, 0); return d.getTime(); };
-  const fromMs = at(from), toRaw = at(to), toMs = toRaw <= fromMs ? toRaw + 86_400_000 : toRaw;
+  const {from: fromMs, to: toMs} = samplingShiftTimes(a ?? dflt, from, to);
   const problem =
     !who.length ? 'Who is watched — at least one person.'
     : activities.length < 2 ? 'At least two activities a tap can be.'
+    : !Number.isFinite(fromMs) || !Number.isFinite(toMs) ? 'Enter the start and end of the shift.'
     : !(m >= 1 && m <= 20) ? 'The margin wanted, between 1 and 20 points.'
     : !(n >= 5 && n <= 400) ? 'How many moments in the shift — between 5 and 400.'
     : wantN !== undefined && !(Number.isFinite(wantN) && wantN > 0 && wantN <= 100) ? 'The work share wanted, between 1 and 100 %, or leave it empty.'

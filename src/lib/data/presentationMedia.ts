@@ -81,10 +81,29 @@ export function chartMedia(spec: ChartSpec, s: Series, result?: DataResult, inCh
   if (spec.type === 'line') {
     const x = (i: number) => 8 + 344 * i / (s.values.length - 1);
     const y = (v: number) => 96 - 0.86 * pos(v);
-    let path = '';
-    for (const { i, v } of points) path += `${i === 0 || s.values[i - 1] === null ? 'M' : 'L'}${x(i)},${y(v)} `;
+    const trace = (values: (number | null)[], comparison = false) => {
+      let path = '';
+      const dots: string[] = [];
+      const colour = comparison ? '#cfbafa' : '#7ce2d1';
+      values.forEach((v,i) => {
+        if (v === null) return;
+        path += `${i === 0 || values[i-1] === null ? 'M' : 'L'}${x(i)},${y(v)} `;
+        dots.push(`<circle cx="${x(i)}" cy="${y(v)}" r="${i === mark && !comparison ? 4.5 : 2}" fill="${i === mark && !comparison ? '#ffd38e' : colour}"/>`);
+      });
+      return `<path class="${comparison ? 'lm-compare-trace' : 'lm-trace'}" d="${path}" pathLength="1" fill="none" stroke="${colour}" stroke-width="${comparison ? 2 : 3}"${comparison ? ' stroke-dasharray=".02 .015"' : ''}/>${dots.join('')}`;
+    };
+    const target = spec.target === undefined ? '' : `<path d="M8 ${y(spec.target)}H352" stroke="#ffd38e" stroke-dasharray="5 4"/>`;
+    const zeroLine = min < 0 && max > 0 ? `<path d="M8 ${y(0)}H352" stroke="#a0b4ba"/><text x="8" y="${y(0)-2}" font-size="8" fill="#c9dedf">0</text>` : '';
     const endpoints = [points[0], points[points.length - 1]];
-    graphic = `<div class="lm-trend"><svg aria-hidden="true" viewBox="0 0 360 108"><path d="M8 96H352M8 53H352M8 10H352" fill="none" stroke="#33535b" stroke-dasharray="2 5"/><path class="lm-trace" d="${path}" pathLength="1" fill="none" stroke="#7ce2d1" stroke-width="3"/>${points.map(p => `<circle cx="${x(p.i)}" cy="${y(p.v)}" r="${p.i === mark ? 4.5 : 2}" fill="${p.i === mark ? '#ffd38e' : '#7ce2d1'}"/>`).join('')}</svg><div class="lm-ends">${endpoints.map(p => `<div>${mediaEscape(labelSaid(s.labels[p.i]))}<b>${shownValue(p.v)}</b></div>`).join('')}</div></div>`;
+    const comparison = mediaEscape(spec.compareLabel || 'Comparison');
+    const legend = [
+      ...(s.compare ? [mediaEscape(result?.title ?? s.measure) + ' (solid)', comparison + ' (dashed)'] : []),
+      ...(spec.target === undefined ? [] : [mediaEscape(spec.targetLabel || 'Target') + ' · ' + exact(spec.target,s.unit)]),
+    ];
+    graphic = `<div class="lm-trend"><svg aria-hidden="true" viewBox="0 0 360 108"><path d="M8 96H352M8 53H352M8 10H352" fill="none" stroke="#33535b" stroke-dasharray="2 5"/>${zeroLine}${target}${trace(s.values)}${s.compare ? trace(s.compare, true) : ''}</svg><div class="lm-ends">${endpoints.map(p => {
+      const other = s.compare?.[p.i];
+      return `<div>${mediaEscape(labelSaid(s.labels[p.i]))}<b>${shownValue(p.v)}</b>${s.compare ? `<small>${comparison} · ${other == null ? 'Not recorded' : shownValue(other)}</small>` : ''}</div>`;
+    }).join('')}</div>${legend.length ? `<small class="lm-legend">${legend.join(' · ')}</small>` : ''}</div>`;
   } else {
     const ranked = [...points].sort((a,b) => Math.abs(b.v) - Math.abs(a.v));
     const shown = inChat ? s.values.map((v, i) => ({v, i})) : (selected ? [selected, ...ranked.filter(p => p.i !== selected.i)] : ranked).slice(0, 3);
@@ -108,8 +127,9 @@ export function chartMedia(spec: ChartSpec, s: Series, result?: DataResult, inCh
     detail = `<p class="lm-detail">${exact(selected.v, s.unit)} of ${exact(s.total, s.unit)}</p>`;
   }
   const source = result?.source.name;
+  const scope = (s.scopeNotes ?? []).map(note => `<p class="lm-source">${mediaEscape(note)}</p>`).join('');
   const coverage = inChat && spec.type !== 'line' && s.labels.length > 8 ? `<p class="lm-source">${s.labels.length} categories</p>` : '';
   return `<div class="lm-scene"><div class="lm-copy"><p class="lm-context">${mediaEscape(spec.title)}</p>
-    <p class="lm-finding">${headline}</p>${detail}${coverage}
+    <p class="lm-finding">${headline}</p>${detail}${scope}${coverage}
     ${source ? `<p class="lm-source">Source · ${mediaEscape(source)}</p>` : ''}</div>${graphic}</div>`;
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { demoAnswer, demoStart, startDemo } from '../roomDemo';
+import { demoAnswer, demoStart, demoVoiceChoice, startDemo } from '../roomDemo';
+import { roomOutcome } from '../roomOutcome';
+import { saveRoomArtifact } from '../htmlArtifacts';
 import { invokeColleague } from '../colleagueAsk';
 
+vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
@@ -42,7 +45,7 @@ describe('Luna audience demonstration', () => {
       if (!next) throw Error('Tour ended early');
       state = next;
     }
-    expect(seen).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10]);
+    expect(seen).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 10]);
     expect(state.view).toBe('overview');
     expect(state.playing).toBe(false);
     expect(state.words).toContain('What would you like to ask me?');
@@ -68,6 +71,38 @@ describe('Luna audience demonstration', () => {
   it('demonstrates transferable method feedback in an isolated room example', async () => {
     const state = await demoAnswer(startDemo(), 'How do you learn?');
     expect(state?.analysis?.rows[1].value).toBe('SMED');
+  });
+  it('adds a shift to a real action comparison and retains that comparison in both visual formats', async () => {
+    const initial = await demoAnswer(startDemo(), 'Did the action work?');
+    if (!initial) throw Error('Did not open action outcome');
+    expect(initial.words).toContain('6 jam minutes per scheduled hour');
+    expect(roomOutcome(false).outcome.status).toBe('missing');
+    expect(initial.words).not.toContain('2.1');
+    expect(demoVoiceChoice('Add the follow-up shift')).toBe(true);
+    const compared = await demoAnswer(initial, 'Add the follow-up shift');
+    if (!compared) throw Error('Lost follow-up shift');
+    expect(compared.words).toContain('2.1 after');
+    expect(roomOutcome(true).outcome).toMatchObject({ status: 'compared', delta: -3.9 });
+    expect(demoVoiceChoice('Animate this')).toBe(true);
+    const missing = await demoAnswer(compared, 'Animate the customer margin chart');
+    expect(missing?.words).toContain('could not find a chart');
+    expect(missing?.artifact).toBeUndefined();
+    const film = await demoAnswer(compared, 'Animate this');
+    if (!film) throw Error('Lost action outcome film');
+    expect(film.view).toBe('film');
+    expect(film.artifact).toContain('Carton guide jam minutes per scheduled hour');
+    expect(film.artifact).toContain('demo-carton-2026-11-10.csv');
+    expect(film.artifact).toContain('cannot establish cause');
+    expect(film.artifact).not.toContain('Recorded downtime by loss');
+    const slides = await demoAnswer(film, 'Present this to the team');
+    expect(slides?.artifact).toContain('demo-carton-2026-11-14.csv');
+    expect(slides?.artifact).toContain('3.90 min/scheduled h');
+    expect(saveRoomArtifact).toHaveBeenCalledWith(expect.objectContaining({ title: film.artifactTitle }), film.artifact, 'lesson-film');
+  });
+  it('asks for a chart when the room is showing text', async () => {
+    const empty = await demoAnswer(startDemo(), 'Animate this');
+    expect(empty?.words).toContain('Choose the downtime');
+    expect(empty?.artifact).toBeUndefined();
   });
   it('declines model calls that target another source or change records', async () => {
     for (const [name, source] of [

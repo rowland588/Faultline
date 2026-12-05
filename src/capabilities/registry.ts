@@ -1,3 +1,4 @@
+import { actionOutcomes, linkActionOutcome } from './actionOutcomes';
 /* THE CAPABILITIES, LISTED — what AI Mode's colleague may ask the app to do, and the one way a call is run: checked, allowed by the
  * person's access, a write only once confirmed, and any failure said in a sentence (never thrown). schemas.ts carries the same
  * names and kinds for the gateway; the test holds the two together. */
@@ -44,7 +45,7 @@ import type { CapCall, CapCtx, CapResult, Capability } from './types';
 import { readOutOfHand } from './hand';
 
 export const CAPABILITIES: readonly Capability[] = [
-  find, lineState, listProblems, overdueActions, projectState, storyState, listCalculators, runCalculator, toolRecords, toolCatalogue, draftState,
+  actionOutcomes, linkActionOutcome, find, lineState, listProblems, overdueActions, projectState, storyState, listCalculators, runCalculator, toolRecords, toolCatalogue, draftState,
   recall,
   setFocus, parkFocus, recordObservation, startTimer, remindMe, archiveLunaProject, restoreLunaProject, composeProjectTools, projectKpi, saveProjectObservation, watchDashboard, watchProjectOee, moveIntoWorkspace, startLunaProject, openPage, startDraft, resumeDocument, fillDraftCap, adaptDraftCap, createSheet,
   assignAction, raiseProblem, updateProblem, startProject, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,

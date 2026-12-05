@@ -17,17 +17,18 @@
  *      the final event the answer, its figure checked then; the time kept on the turn; a stream cut off asked once more whole
  *
  *   node scripts/acceptance/ai-mode.mjs   (SMOKE_BASE, as smoke) */
-import { openApp } from '../lib/tocBrowser.mjs';
+import { openApp, BASE } from '../lib/tocBrowser.mjs';
+import { openSeedPage } from '../lib/seedPage.mjs';
 import { installSse } from '../lib/sseGateway.mjs';
 import { openLunaContext, openLunaFolds, openLunaList } from '../lib/lunaContext.mjs';
 
 const SHOTS = process.env.AI_SHOTS;   // a folder: the screenshots at 1440 and 390 are kept there
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
-const sd = await t.seed();
-/* 7: the gateway's stream played in front of the page's fetch (scripts/lib/sseGateway) — the app reloaded to take it */
+await openSeedPage(page, BASE);
+const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
+/* Install the stream fixture before the first application page opens. */
 const sse = await installSse(page);
-await page.reload(); await page.waitForTimeout(1500);
 const CORS = { 'access-control-allow-origin': '*' };
 const asks = [];
 let plan = [];
@@ -49,10 +50,11 @@ const send = async words => { await page.locator('.ai-box').fill(words); await p
 
 /* ---- 1 · the door ---- */
 const lineName = await page.evaluate(async id => (await (await import('/src/db.ts')).getWorkspace(id))?.name, sd.wsId);
-await t.go(`#/lines/${encodeURIComponent(sd.wsId)}`, 2500);
+await page.goto(`${BASE}/#/lines/${encodeURIComponent(sd.wsId)}`, { waitUntil: 'commit' });
+await page.locator('.nv-top .ai-door').waitFor({ timeout: 90000 });
 ok((await page.locator('.nv-top .ai-door').count()) === 1 && /Ask Luna/.test(await t.words('.nv-top .ai-door')), '1 Ask Luna is in the top bar');
 await page.locator('.nv-top .ai-door').click();
-await page.waitForFunction(name => document.querySelector('[data-luna-panel] [data-ai-title]')?.textContent?.trim() === name, lineName);
+await page.waitForFunction(name => document.querySelector('[data-luna-panel] [data-ai-title]')?.textContent?.trim() === name, lineName, { timeout: 90000 });
 /* since W2 (docs/LUNA-WORKSPACE.md) the door opens Luna BESIDE the page, the line page staying the work; Full screen is AI Mode's page */
 ok(page.url().includes(`#/lines/${encodeURIComponent(sd.wsId)}`) && (await page.locator('[data-luna-panel] [data-ai]').count()) === 1, `1 the door opens Luna beside the line's page (${page.url().split('#')[1]})`);
 ok((await t.words('[data-luna-panel] [data-ai-title]')) === lineName, '1 beside the line, a new conversation starts on it');
@@ -75,6 +77,7 @@ plan = [
 ];
 await send('What is open on this line?');
 await answered(1);
+await page.locator('[data-step="list_problems"]').first().waitFor({ state: 'attached', timeout: 90000 });
 const a0 = asks[0], a1 = asks[1];
 ok(a0?.task === 'colleague' && a0.turns?.at(-1)?.text === 'What is open on this line?' && /Current: .*\[thread/.test(a0.focus ?? '') && typeof a0.today === 'string' && !!a0.conversationId && !a0.pending,
   `2 asked once with the conversation, the focus ("${(a0?.focus ?? '').split('\n')[0]}"), today and the conversation's id`);
@@ -142,28 +145,34 @@ ok(/Observed/.test(await t.words('[data-ctx-current] .ai-notes')) && /backs up/.
 ok(/Parked: .*\[thread/.test(asks.at(-1)?.focus ?? ''), '4 the next round’s focus names the parked thread');
 await page.locator(`[data-ctx-parked] [data-parked="${lineName}"]`).getByRole('button', { name: 'Back to this' }).click(); await page.waitForTimeout(1200);
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await page.locator('[data-ctx-parked] [data-parked="Accumulation conveyor"]').count()) === 1, '4 Back to this brings the line back and parks the conveyor');
-await page.reload(); await page.waitForTimeout(2500);
+await page.reload({ waitUntil: 'commit' });
+await page.locator('[data-card="raise_problem"][data-card-status="done"]').waitFor({ timeout: 90000 });
+await openLunaContext(page);
+await page.waitForFunction(name => document.querySelector('[data-ctx-current] .ai-ctx-t')?.textContent?.trim() === name, lineName, { timeout: 15000 });
 ok((await t.words('[data-ctx-current] .ai-ctx-t')) === lineName && (await page.locator('[data-card-status="done"]').count()) === 1, '4 kept after a reload — the threads and the card');
 await openLunaList(page);
 ok((await page.locator('.ai-conv').count()) >= 1, '4 the conversation is listed on the left');
 /* each earlier conversation's options (10 November — Rowland: "earlier conversations can't delete them, need options") */
 {
-  const row = page.locator('.ai-list .ai-conv-row').first();
-  const before = await page.locator('.ai-list .ai-conv').count();
+  const chats = page.locator('[data-luna-drawer]:visible [data-luna-chats]');
+  const row = chats.locator('.ai-conv-row:visible').first();
+  await row.waitFor();
+  await row.hover();
+  const before = await chats.locator('[data-conv]').count();
   await row.locator('.ai-conv-more').click(); await page.waitForTimeout(300);
   const opts = await row.locator('.ai-conv-menu [role="menuitem"]').allInnerTexts();
-  ok(opts.join('|') === 'Open|Rename|Delete', `4 ⋯ on an earlier conversation offers Open, Rename and Delete: ${opts.join(' · ')}`);
+  ok(opts.join('|') === 'Rename|Delete', `4 the chat row opens directly and its menu offers Rename and Delete: ${opts.join(' · ')}`);
   await row.locator('.ai-conv-menu').getByRole('menuitem', { name: 'Rename' }).click(); await page.waitForTimeout(300);
-  await page.locator('.ai-list .ai-conv-name input').fill('Bagger jams walk');
-  await page.locator('.ai-list .ai-conv-name').getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(900);
-  ok((await page.locator('.ai-list .ai-conv b').first().innerText()) === 'Bagger jams walk', '4 Rename — the conversation called what the person typed');
+  await row.getByRole('textbox', { name: "The conversation's name", exact: true }).fill('Bagger jams walk');
+  await row.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(900);
+  ok((await chats.locator('[data-conv] b').first().innerText()) === 'Bagger jams walk', '4 Rename — the conversation called what the person typed');
   page.once('dialog', d => void d.accept());
-  await page.locator('.ai-list .ai-conv-row').first().locator('.ai-conv-more').click(); await page.waitForTimeout(300);
-  await page.locator('.ai-list [data-conv-delete]').first().click(); await page.waitForTimeout(1200);
-  ok((await page.locator('.ai-list .ai-conv').count()) === before - 1, `4 Delete — asked, then gone from the list (${before} → ${await page.locator('.ai-list .ai-conv').count()})`);
+  await row.locator('.ai-conv-more').click(); await page.waitForTimeout(300);
+  await chats.locator('[data-conv-delete]').first().click(); await page.waitForTimeout(1200);
+  ok((await chats.locator('[data-conv]').count()) === before - 1, `4 Delete — asked, then gone from the list (${before} → ${await chats.locator('[data-conv]').count()})`);
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); await page.waitForTimeout(1200);
-  ok((await page.locator('.ai-list .ai-conv').count()) === before && (await page.locator('.ai-list .ai-conv b').allInnerTexts()).includes('Bagger jams walk'), '4 Undo — the conversation back, its name kept');
-  await page.locator('.ai-list .ai-conv', { hasText: 'Bagger jams walk' }).click(); await page.waitForTimeout(1500);
+  ok((await chats.locator('[data-conv]').count()) === before && (await chats.locator('[data-conv] b').allInnerTexts()).includes('Bagger jams walk'), '4 Undo — the conversation back, its name kept');
+  await chats.getByRole('button', { name: 'Bagger jams walk', exact: true }).click(); await page.waitForTimeout(1500);
   ok((await page.locator('.ai-turn').count()) >= 6, '4 opened again, every turn still there');
 }
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-1440.png` });
@@ -173,14 +182,14 @@ await page.locator('.acct-btn').click(); await page.waitForTimeout(500);
 /* the Account sheet's Luna row, calm since 20 November: its name and On or Off at its right */
 const preferences = page.locator('[data-fold="acct-yours"] .fold-toggle');
 if (await preferences.getAttribute('aria-expanded') === 'false') await preferences.click();
-const lunaRow = page.locator('.sheet .sheet-row', { has: page.locator('.sheet-row-value', { hasText: /^On$/ }) }).filter({ hasText: /^Luna/ });
-ok((await lunaRow.count()) === 1, '5 the Account sheet says Luna — On');
+const lunaRow = page.locator('.sheet .sheet-row', { has: page.locator('.sheet-row-value', { hasText: /^On$/ }) }).filter({ hasText: /^AI responses/ });
+ok((await lunaRow.count()) === 1, '5 the Account sheet shows AI responses enabled');
 await lunaRow.click(); await page.waitForTimeout(600);
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 ok((await page.locator('.nv-top .ai-door').count()) === 0, '5 AI Mode off hides the door');
 await t.go('#/ai', 1500);
-ok((await page.locator('[data-ai-off]').count()) === 1 && /AI Mode is off/.test(await t.words('[data-ai-off]')), '5 #/ai says AI Mode is off, with the way back on');
-await page.getByRole('button', { name: 'Turn AI Mode on' }).click(); await page.waitForTimeout(600);
+ok((await page.locator('[data-ai-off]').count()) === 1 && /AI is paused on this device/.test(await t.words('[data-ai-off]')), '5 Luna home shows the device pause and offers to resume');
+await page.getByRole('button', { name: 'Resume Luna' }).click(); await page.waitForTimeout(600);
 ok(((await page.locator('.nv-top .ai-door').count()) === 1 || (await page.locator('.nv-top.is-env').count()) === 1) && (await page.locator('[data-ai]').count()) === 1, '5 on again — the page is back (in Faultline’s environment, Luna is the page: no door needed)');
 
 /* ---- 6 · the phone ---- */

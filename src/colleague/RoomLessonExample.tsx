@@ -1,7 +1,8 @@
 import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
 import { ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
-import { capacityView, evidenceLog, followView, handoverView, lossView, projectView, stopLog } from './demoLive';
+import { capacityView, evidenceLog, handoverView, lossView, projectView, stopLog } from './demoLive';
+import { roomOutcome } from './roomOutcome';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
 import { ChartCard, ReportPresentBody, ResultTable } from './AiOutputs';
 import type { ConvReport } from '../lib/data/outputs';
@@ -42,7 +43,16 @@ export function RoomLessonExample({
     const losses = lossView();
     return <ReportPresentBody report={projectView(demo.selected)} results={losses.results} charts={new Map()} />;
   }
-  return <ReportPresentBody report={followView(demo.selected)} results={new Map()} charts={new Map()} />;
+  const review = roomOutcome(!!demo.outcomeFollowup);
+  return <section className="room-demo-project" aria-label="Measured action outcome">
+    <h2>{review.action.what}</h2>
+    <p>{review.action.who} · applied {review.action.doneOn}</p>
+    {review.readings.length > 0 && <ChartCard chart={review.chart} version={1} results={review.results} animated />}
+    <ul>{review.readings.map(r => <li key={r.id}>{r.source} · {r.value} min/scheduled hour · {r.basis}</li>)}</ul>
+    {demo.outcomeFollowup
+      ? <button type="button" onClick={() => respond('Animate this')}>Animate this chart</button>
+      : <button type="button" onClick={() => respond('Add the follow-up shift')}>Add the follow-up shift</button>}
+  </section>;
 }
 
 function LessonSlide({ ask }: { ask: string }) {

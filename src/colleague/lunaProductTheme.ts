@@ -1,5 +1,3 @@
-/* LUNA PRODUCT LOOK (23 November, docs/LUNA-LOOK.md) — Sunrise morning sky, large orb and glass bar only on Luna env routes
- * with AI Mode on. Manual Faultline and Luna’s panel beside a page stay minimal v2 — no data-luna-product on the document. */
 import { useEffect } from 'react';
 import type { Route } from '../state/useRoute';
 import { parseRoute } from '../state/useRoute';
@@ -23,7 +21,7 @@ export function setLunaProductTheme(on: boolean): void {
 
 /** Call from the router whenever the route or AI Mode changes. */
 export function syncLunaProductTheme(route: Pick<Route, 'name' | 'query'>): void {
-  setLunaProductTheme(aiModeOn() && isEnvRoute(route, true));
+  setLunaProductTheme(isEnvRoute(route, aiModeOn()));
 }
 
 export function LunaProductTheme({ route }: { route: Route }) {

@@ -14,7 +14,7 @@
  *     is never fetched (a file belongs to a customer; archived, it is put away with it);
  *   quiet when nothing changed — the check is stamped on this device and not made again for KEEP_UP.everyMs;
  *   small — at most KEEP_UP.most a visit, and a link is only fetched by itself when the file kept is no bigger than KEEP_UP.maxBytes
- *     (the check fetches the whole file, and a phone may be on its own signal); a bigger one stays the person's to check;
+ *     (a server without a usable validator sends the whole file, and a phone may be on its own signal); a bigger one stays the person's to check;
  *   nothing of the business's is changed by looking — and since G2b (the same day) a workbook that has changed is READ by Luna
  *     herself (readNews, colleague/readQuietly) and kept as the newer version of the same file, the version read before staying in
  *     the register as it was read; a file she cannot read by herself is still read only on the person's press;
@@ -23,7 +23,7 @@
  *
  * `linkedOf` and `dueNow` are pure; `keepUp` is given what does the asking, so its rules are tested with no cloud. */
 import { originKey, type FileOrigin, type Source } from '../lib/data/sources';
-import type { LinkOrigin } from '../lib/fileLink/link';
+import type { LinkCheck, LinkOrigin } from '../lib/fileLink/link';
 import type { MsItem, MsOrigin } from '../lib/microsoft/graph';
 
 export const KEEP_UP = { everyMs: 4 * 60 * 60_000, most: 4, maxBytes: 15 * 1024 * 1024 } as const;
@@ -74,7 +74,7 @@ export type News = { key: string; source: InHand } & ({ kind: 'link'; file: File
 
 export interface KeepUpDeps {
   /** The link asked for again — its file and whether its fingerprint differs from the one kept (lib/fileLink/link linkNewerThan). */
-  link: (o: LinkOrigin) => Promise<{ newer: boolean; file: File; origin: LinkOrigin }>;
+  link: (o: LinkOrigin) => Promise<LinkCheck>;
   /** A Microsoft file's version against the one kept (lib/microsoft/graph newerThan). Throws when the person is not signed in to Microsoft. */
   microsoft: (o: MsOrigin) => Promise<{ newer: boolean; item: MsItem }>;
   now: () => number;

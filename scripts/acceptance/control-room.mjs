@@ -265,20 +265,22 @@ ok(pos.cardsN === 4 && pos.fac > pos.frame && pos.needs > pos.frame && pos.needs
   `11a areas and lines before attention: the Lines board at ${Math.round(pos.fac)}px (${Math.round(pos.fac - pos.frame)}px under the frame), the ${pos.cardsN} cards after (${Math.round(pos.cards)}px), the band after that (${Math.round(pos.says)}px), the bar’s ＋ off it`);
 const bar = await page.locator('.nv-bar .nv-bi .nv-bi-l').allInnerTexts();
 /* the menu's bar, the same on every page since 23 October: Factory · Projects · ＋ · Tools · More (27 October) */
-ok(bar.join(' · ') === 'Factory · Tools · Problem · Actions · More', `11b the bar: ${bar.join(' · ')}`);
+ok(bar.join(' · ') === 'Luna · Tools · Problem · Actions · More', `11b the bar: ${bar.join(' · ')}`);
 /* Problems is each line's since 27 October; Tools opens the library, Factory then its Set up tab the lines */
 await scopePage(page, 'Tools'); /* the Factory's Tools tab since 16 November (docs/NAV.md N3) */ await page.waitForTimeout(1200);
 const toTools = /#\/tools/.test(page.url());
-await page.locator('.nv-bar .nv-bi', { hasText: /^Factory$/ }).click(); await page.waitForTimeout(1200);
-await scopePage(page, 'Set up'); await page.waitForTimeout(1200);
-ok(toTools && page.url().endsWith('#/factory'), `11c Tools opens the library; Factory, then its Set up tab, the lines (${page.url().split('#')[1]})`);
+await page.locator('.nv-bar .nv-bi', { hasText: /^Luna$/ }).click();
+await page.locator('.ai.is-list').waitFor();
+ok(toTools && new URL(page.url()).hash === '#/', '11c Tools opens the library and Luna returns home');
+await page.goto(BASE + '/#/factory');
+await page.locator('.nv-bar').waitFor();
 await page.locator('.nv-bar .nv-bi', { hasText: 'More' }).click(); await page.waitForTimeout(800);
 const more = flat(await page.locator('.nv-sheet').innerText());
 await page.keyboard.press('Escape'); await page.waitForTimeout(600);
 /* every project one tap away in the context bar's switcher (the scope's name), and the menu in More */
-await page.locator('.nv-top .nv-job').click(); await page.waitForTimeout(700);
+await page.locator('.nv-top .nv-goto').click(); await page.waitForTimeout(700);
 const underProjects = flat(await page.locator('.nv-sw').innerText().catch(() => ''));
-ok(['Line 2 commissioning', 'Line 7 pace', 'Line 7 jams'].every(n => underProjects.includes(n)) && /Factory/.test(more) && /Projects/.test(more) && !/Testing/.test(more), '11d every project in the switcher, and the menu in More', `${underProjects} | ${more}`);
+ok(['Line 2 commissioning', 'Line 7 pace', 'Line 7 jams'].every(n => underProjects.includes(n)) && !/Factory/.test(more) && /Projects/.test(more) && !/Testing/.test(more), '11d every project in the switcher, and the menu in More', `${underProjects} | ${more}`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(600);
 await board();
 await page.locator('.jb-stat.is-crit').click(); await page.waitForTimeout(700);

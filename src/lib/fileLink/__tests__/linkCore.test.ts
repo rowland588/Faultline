@@ -332,3 +332,60 @@ describe('a link pasted into Luna’s box and sent', () => {
   });
 });
 
+
+describe('conditional file checks', () => {
+  const share = 'https://files.example.test/shared';
+  const original = 'https://download.example.test/a.csv';
+  const other = 'https://download.example.test/b.csv';
+  const modified = 'Wed, 02 Dec 2026 12:00:00 GMT';
+
+  it.each([
+    { response: { etag: '"v1"', 'last-modified': modified }, header: 'If-None-Match', value: '"v1"' },
+    { response: { 'last-modified': modified }, header: 'If-Modified-Since', value: modified },
+  ])('revalidates just the downloaded URL using $header', async ({ response, header, value }) => {
+    const requests: { url: string; headers: Record<string, string> }[] = [];
+    const checked: string[] = [];
+    let target = original;
+    const deps: LinkDeps = {
+      refuse(url) { checked.push(url); return undefined; },
+      async fetch(url, { headers }) {
+        requests.push({ url, headers });
+        if (url === share) return new Response(null, { status: 302, headers: { location: target } });
+        if (headers[header] === value) return new Response(null, { status: 304 });
+        return new Response('machine,value\nA,10', { headers: response as HeadersInit });
+      },
+    };
+    const first = await fetchByLink(share, deps);
+    if (!first.ok || !first.validator) throw new Error('missing initial validator');
+    await all(first.body);
+    requests.length = 0;
+    checked.length = 0;
+    expect(await fetchByLink(share, deps, first.validator)).toEqual({ ok: true, unchanged: true });
+    expect(checked).toEqual([share, original]);
+    expect(requests[0].headers).not.toHaveProperty(header);
+    expect(requests[1].headers[header]).toBe(value);
+    target = other;
+    const replaced = await fetchByLink(share, deps, first.validator);
+    if (!replaced.ok || 'unchanged' in replaced) throw new Error('the new destination must be downloaded');
+    expect(replaced.validator?.resource).not.toBe(first.validator.resource);
+    expect(await all(replaced.body)).toEqual(enc('machine,value\nA,10'));
+    expect(requests[requests.length - 1].headers).not.toHaveProperty(header);
+  });
+
+  it('rejects an unsolicited 304 and reads bytes if an old validator is invalid or absent', async () => {
+    const headersSeen: Record<string, string>[] = [];
+    let status = 304;
+    const deps: LinkDeps = { refuse: () => undefined, fetch: async (_url, { headers }) => {
+      headersSeen.push(headers);
+      return new Response(status === 304 ? null : 'k,v\nx,1', { status });
+    } };
+    const initial = await fetchByLink(original, deps, { resource: 'a'.repeat(64), etag: '*' });
+    expect(initial).toMatchObject({ ok: false, code: 'service' });
+    expect(headersSeen[0]).not.toHaveProperty('If-None-Match');
+    status = 200;
+    const uploaded = await fetchByLink(original, deps);
+    if (!uploaded.ok) throw new Error('expected file');
+    expect(uploaded.validator).toBeUndefined();
+    expect(await all(uploaded.body)).toEqual(enc('k,v\nx,1'));
+  });
+});

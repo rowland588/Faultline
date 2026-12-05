@@ -7,7 +7,7 @@ const shots = process.env.UI_REVIEW_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 await t.seed();
 await t.go('#/room');
-ok(JSON.stringify((await p.locator('.nv-rail .nv-ri .nv-ri-l').allInnerTexts()).map(s=>s.trim())) === JSON.stringify(['Factory','Tools','Actions','Projects','Luna']), 'five distinct workspaces, including delivery through Actions; no duplicate Today or Testing destinations in the sidebar');
+ok(JSON.stringify((await p.locator('.nv-rail .nv-ri .nv-ri-l').allInnerTexts()).map(s=>s.trim())) === JSON.stringify(['Luna','Tools','Actions','Projects']), 'four distinct workspaces, including delivery through Actions; no duplicate Today or Testing destinations in the sidebar');
 ok(await p.locator('.nv-rail').count() === 1 && await p.locator('.nv-rail .nv-ri').filter({ hasText: /^Tools$/ }).count() === 1, 'the factory keeps direct access to the app workspaces');
 const record = await p.evaluate(async () => {
   const db = await import('/src/db.ts');

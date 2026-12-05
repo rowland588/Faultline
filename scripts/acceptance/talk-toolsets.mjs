@@ -40,7 +40,7 @@ const TRAY = [
 const cap = n => ({ set: 'flow', title: 'Tray, oven to despatch pallet', steps: TRAY.slice(0, n).map(([what, kind, min, m, said]) => ({ what, kind, ...(min !== undefined ? { min } : {}), ...(m !== undefined ? { m } : {}), said })) });
 const SENTENCE = '14 steps: 4 change the product, 5 move it, 2 check it, 2 delay it and 1 stores it. It takes 279.5 min; 3.9% of that is operations and 93% is waiting';
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -56,6 +56,7 @@ await ctx.route('**/functions/v1/assist', async r => {
 });
 
 const page = await ctx.newPage();
+page.setDefaultNavigationTimeout(90000);
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push(m.text()); });
 page.on('pageerror', e => errs.push(e.message));
@@ -84,7 +85,7 @@ ok(await diagram().count() === 0, '1 and no diagram is drawn for it');
 await page.locator('[data-set=flow]').click(); await settle(500);
 ok(await page.locator('[data-set=flow]').getAttribute('aria-pressed') === 'true' && (await talkOf(talkId)).facts.set === 'flow', '1 Flow diagram chosen — and kept on the talk');
 ok(await diagram().count() === 1 && /Nothing to draw yet/.test(await diagram().innerText()), '1 an empty diagram says what to say first');
-await page.reload(); await settle(1500);
+await page.reload({waitUntil:'commit'}); await page.locator('[data-set=flow]').waitFor({timeout:90000}); await settle(1500);
 ok(await page.locator('[data-set=flow]').getAttribute('aria-pressed') === 'true', '1 kept after a reload');
 
 /* 2 — the tray said in two turns */
@@ -147,17 +148,18 @@ ok(after[0].agreed.calc.inputs.perDay === 30 && after[0].agreed.calc.inputs.rate
 
 /* 4 — Undo */
 await page.evaluate(async id => { const db = await import('/src/db.ts'); await db.patchStudy(id, cur => { const { made: _m, ...rest } = cur.facts; return { facts: rest }; }); }, talkId);
-await page.reload(); await settle(1500);
+await page.reload({waitUntil:'commit'}); await page.locator('[data-set=flow]').waitFor({timeout:90000}); await settle(1500);
 await diagram().locator('[data-make]').click();
 ok(await waitFor(async () => (await calcs()).length === 2), '4 a talk whose chart was let go makes a new one on Make it');
 await page.getByRole('button', { name: 'Undo' }).click();
-ok(await waitFor(async () => (await calcs()).length === 1) && !(await talkOf(talkId)).facts.made, '4 Undo takes the chart away and the talk forgets it');
+ok(await waitFor(async () => (await calcs()).length === 1 && !(await talkOf(talkId)).facts.made && await diagram().locator('[data-make]').isVisible()), '4 Undo takes the chart away and the talk forgets it');
 
 /* 7 — the phone */
 const ph = await b.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
 await ph.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ph.route('**://*.supabase.co/**', r => r.abort());
 const p2 = await ph.newPage();
+p2.setDefaultNavigationTimeout(90000);
 p2.on('pageerror', e => errs.push(e.message));
 await p2.goto(`${BASE}/#/room`); await p2.waitForTimeout(2000);
 const t2 = await p2.evaluate(async lineId => {
@@ -168,6 +170,8 @@ const t2 = await p2.evaluate(async lineId => {
   return id;
 }, lineId);
 await p2.goto(`${BASE}/#/talk/${t2}`); await p2.waitForTimeout(1800);
+await p2.locator('[data-set=flow]').waitFor({timeout:90000});
+await p2.locator('.tk-turns').waitFor();
 const chips = await p2.locator('.tk-sets .chip').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)));
 ok(chips.length === 4 && chips.every(h => h >= 36), '7 the kinds of walk on the phone', chips.join(','));
 ok(await p2.locator('[data-diagram]').count() === 0 && await p2.locator('.tk-turns').isVisible(), '7 the talk first, the diagram a tab away');

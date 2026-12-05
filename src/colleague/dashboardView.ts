@@ -115,7 +115,7 @@ export function sliceChoices(
   for (const binding of queries) {
     if (binding.query.time?.column) dated = true;
     const result = results.get(binding.id)?.result;
-    if (!result) continue;
+    if (!result?.groupBy) continue;
     const lineAt = result.groupBy.findIndex(name => /\bline\b/i.test(name));
     if (lineAt >= 0) {
       for (const group of result.groups) {

@@ -1,9 +1,9 @@
 import type { CapCtx } from '../capabilities/types';
 import { allSources, askSource, resolveId } from '../capabilities/data';
-import { getStudy } from '../db';
+import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
-import { fileKey, type Source } from '../lib/data/sources';
+import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
 import { acceptsLine, acceptsPeriod, sliceChoices, withView, type DashboardChoices, type DashboardView } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
@@ -55,10 +55,11 @@ function currentSource(id: string, sources: readonly Source[]): string {
 
 // Several graphs can use one linked file. Share the in-flight read and poll its remote
 // version at most once every five minutes while the dashboard is visible.
-const remoteChecks = new Map<string, { at: number; running: boolean; read: Promise<void> }>();
+interface RemoteCheck { at: number; running: boolean; read: Promise<number> }
+const remoteChecks = new Map<string, RemoteCheck>();
 async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
   const origin = source.facts.origin;
-  if (!origin) return;
+  if (!origin) throw new Error('This source has no file connection.');
   const resolved = await resolveId(source.id, ctx);
   if ('why' in resolved) throw new Error(resolved.why);
   const key = JSON.stringify([ctx.conversationId, ctx.userId, fileKey(source)]);
@@ -71,7 +72,17 @@ async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
     if (origin.kind === 'link') {
       const { linkNewerThan } = await import('../lib/fileLink/link');
       const result = await linkNewerThan(origin);
-      if (!result.newer) return;
+      if (!result.newer) {
+        // Upgrade historical records after their first full check. A browser timestamp is never an HTTP validator.
+        if (JSON.stringify(origin.validator) !== JSON.stringify(result.origin.validator) || !!origin.privateMicrosoft !== !!result.origin.privateMicrosoft) {
+          await patchStudy(source.id, cur => {
+            const current = sourceOf(cur)?.facts;
+            if (current?.origin?.kind !== 'link' || current.origin.url !== origin.url || current.origin.hash !== origin.hash) return {};
+            return { facts: { ...cur.facts, source: { ...current, origin: result.origin } } };
+          });
+        }
+        return;
+      }
       change = result;
     } else {
       const { newerThan, download } = await import('../lib/microsoft/graph');
@@ -82,9 +93,36 @@ async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
     const reading = await readQuietly(change.file, { origin: change.origin, versionOf: source.id, client: source.facts.client, lineId: source.lineId, projectId: source.projectId });
     if (!reading) throw new Error('The linked file changed, but its new version could not be read.');
   };
-  const entry = { at: now, running: true, read: check().finally(() => { entry.running = false; }) };
+  const entry: RemoteCheck = { at: now, running: true, read: check().then(() => {
+    entry.at = Date.now();
+    entry.running = false;
+    return entry.at;
+  }, error => {
+    if (remoteChecks.get(key) === entry) remoteChecks.delete(key);
+    throw error;
+  }) };
   remoteChecks.set(key, entry);
   return entry.read;
+}
+
+/** Workbook readings are immutable. Include joined workbooks, the recipe and title before reusing calculated figures.
+ * App datasets can change in place and always take the normal query path. */
+async function workbookRevision(recipe: DashboardRecipe, title: string, sources: readonly Source[]): Promise<string | undefined> {
+  const versions: string[][] = [];
+  for (const binding of recipe.queries) {
+    if (binding.source.kind !== 'workbook') return;
+    const ids = [binding.source.sourceId ?? binding.source.id, ...((binding.query as Partial<Query>).lookups ?? []).flatMap(l => l.source ? [l.source] : [])];
+    for (const id of ids) {
+      const current = currentSource(id, sources);
+      const source = sources.find(s => s.id === current);
+      const origin = source?.facts.origin;
+      if (!source || !origin) return;
+      versions.push([source.id, source.facts.fileId, source.facts.name, origin.kind === 'link' ? origin.hash : origin.eTag ?? String(origin.modifiedAt)]);
+    }
+  }
+  const data = new TextEncoder().encode(JSON.stringify([1, title, recipe, versions]));
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
 
 export class DashboardLinkNeeded extends Error {
@@ -120,10 +158,20 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
     }
   }
   /* Remote fetch only while live tracking (or when enabling it). Opening still regenerates from data Luna already has. */
-  if (enable || saved.tracking === 'live') {
-    for (const source of linked) await checkRemote(source, askCtx, enable || force);
+  const live = enable || saved.tracking === 'live';
+  const checks: number[] = [];
+  if (live) {
+    for (const source of linked) checks.push(await checkRemote(source, askCtx, enable || force));
   }
-  const sources = linked.size && (enable || saved.tracking === 'live') ? await allSources() : originalSources;
+  const sources = linked.size && live ? await allSources() : originalSources;
+  const checkedAt = checks.length ? Math.min(...checks) : Date.now();
+  const revision = live ? await workbookRevision(recipe, saved.title, sources) : undefined;
+  if (revision && revision === saved.workbookRevision && saved.tracking === 'live' && saved.recalculatedAt) {
+    if ((saved.checkedAt ?? 0) >= checkedAt) return saved;
+    const updated = await patchHtmlArtifact(id, a => a.updatedAt === saved.updatedAt && a.workbookRevision === revision && (a.checkedAt ?? 0) < checkedAt ? { ...a, checkedAt } : a);
+    if (!updated) throw new Error('This dashboard is no longer available.');
+    return updated;
+  }
   const askedView = view === undefined ? recipe.view : view === null ? undefined : view;
   const nextView: DashboardView | undefined = askedView && (askedView.period || askedView.line)
     ? { ...(askedView.period ? { period: askedView.period } : {}), ...(askedView.line ? { line: askedView.line } : {}) }
@@ -166,12 +214,28 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
   const recipeNext: DashboardRecipe = { ...recipe, ...(choices ? { choices } : {}) };
   if (nextView) recipeNext.view = nextView;
   else delete recipeNext.view;
+  const revisionNext = live ? await workbookRevision(recipeNext, saved.title, sources) : undefined;
   const sameRecipe = JSON.stringify(recipe.view ?? null) === JSON.stringify(recipeNext.view ?? null) && JSON.stringify(recipe.choices ?? null) === JSON.stringify(recipeNext.choices ?? null);
-  if (saved.html === html && saved.tracking === tracking && sameRecipe && JSON.stringify(saved.metrics ?? []) === JSON.stringify(metrics)) {
+  const recalculatedAt = Date.now();
+  const changed = saved.html !== html || saved.tracking !== tracking || !sameRecipe || JSON.stringify(saved.metrics ?? []) !== JSON.stringify(metrics);
+  // Local datasets are queried on data-change signals, including our own write. Only checkpoint unchanged
+  // local results periodically or on a manual check. The open view still sees the actual calculation time.
+  if (!changed && !revision && !enable && !force && saved.recalculatedAt && recalculatedAt - saved.recalculatedAt < 300000) {
+    return { ...saved, ...(live ? { checkedAt } : {}), recalculatedAt };
+  }
+  if (!changed) {
     const current = await getStandingArtifact(id);
     if (!current) throw new Error('The dashboard is no longer available.');
     requireSameEdition(current, saved);
-    return current;
+    if (live && (current.checkedAt ?? 0) < checkedAt) {
+      const stamped = await patchHtmlArtifact(id, a => {
+        requireSameEdition(a, saved);
+        return { ...a, checkedAt, ...(revision ? { workbookRevision: revision } : {}), recalculatedAt };
+      });
+      if (!stamped) throw new Error('The dashboard is no longer available.');
+      return stamped;
+    }
+    return { ...current, ...(live ? { checkedAt } : {}), recalculatedAt };
   }
   const next = await patchHtmlArtifact(id, a => {
     requireSameEdition(a, saved);
@@ -179,9 +243,9 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
     const kept: DashboardRecipe = { ...a.recipe, ...(choices ? { choices } : {}) };
     if (nextView) kept.view = nextView;
     else delete kept.view;
-    return { ...a, html, recipe: kept, ...(tracking ? { tracking } : {}), metrics, updatedAt: Date.now(), refreshedAt: Date.now() };
+    return { ...a, html, recipe: kept, ...(tracking ? { tracking } : {}), metrics, workbookRevision: revisionNext, ...(live ? { checkedAt } : {}), recalculatedAt, updatedAt: Date.now(), refreshedAt: Date.now() };
   });
-  if (!next || next.updatedAt === saved.updatedAt) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
+  if (!next) throw new Error('This dashboard is no longer available.');
   return next;
 }
 
@@ -200,6 +264,11 @@ export async function freezeDashboard(_cid: string, id: string) {
 export function wantsLiveTracking(words: string): boolean {
   return /\b(?:continuous(?:ly)?|keep tracking|live tracking|ongoing|track(?:ing)? changes|as (?:it|the data|the file) changes)\b/i.test(words)
     || (/\btrack\b/i.test(words) && /\b(?:kpis?|dashboard)\b/i.test(words));
+}
+
+export function dashboardTimes(artifact: Pick<HtmlArtifact, 'checkedAt' | 'recalculatedAt'>, live = true): string {
+  const when = (n: number) => new Date(n).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return [live && artifact.checkedAt ? 'Checked ' + when(artifact.checkedAt) : '', artifact.recalculatedAt ? 'Recalculated ' + when(artifact.recalculatedAt) : ''].filter(Boolean).join(' · ');
 }
 
 export function trackingAnswer(words: string, pending: boolean): boolean | undefined {
@@ -237,6 +306,6 @@ export async function connectDashboardWorkbook(ctx: CapCtx, cid: string, aid: st
     return { ...a, updatedAt: Date.now(), recipe: { ...a.recipe, queries: a.recipe.queries.map(q =>
       (q.source.sourceId ?? q.source.id) === binding ? { ...q, source: { ...q.source, sourceId: linked.sourceId } } : q) } };
   });
-  if (!next) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
+  if (!next?.recipe?.queries.some(q => q.source.sourceId === linked.sourceId)) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
   return refreshDashboard(ctx, cid, aid, true);
 }

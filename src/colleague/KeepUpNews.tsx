@@ -12,7 +12,7 @@
  * own pickDoc), Later puts the note away for this visit and the file is offered again next time it is due. */
 import { useEffect, useRef, useState } from 'react';
 import type { FileOrigin } from '../lib/data/sources';
-import { linkNewerThan } from '../lib/fileLink/link';
+import { fetchLink, linkNewerThan } from '../lib/fileLink/link';
 import { download, newerThan, SignInNeeded } from '../lib/microsoft/graph';
 import { useClientScope } from '../lib/activeClient';
 import { useRoute } from '../state/useRoute';
@@ -121,7 +121,7 @@ export function KeepUpNews({ onRead, onShow }: {
     try {
       const src = (await filesInHand()).find(x => x.id === row.source_id);
       if (!src?.facts.origin || src.facts.origin.kind !== 'link') throw new Error('The file is not on this device yet — open Files or wait for sync.');
-      const got = await linkNewerThan(src.facts.origin);
+      const got = await fetchLink(src.facts.origin.url, !!src.facts.origin.privateMicrosoft);
       onRead(got.file, got.origin, src.whose || undefined);
       dismissServer(row.id);
     } catch (e) {

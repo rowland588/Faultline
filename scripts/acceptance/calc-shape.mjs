@@ -175,7 +175,8 @@ for (const d of defs) {
   await page.waitForTimeout(900);
   await page.reload(); await page.locator('.nv-main').waitFor(); await page.waitForTimeout(1800);
   ok((await sentence()) === e0.expect.sentence, `${tag} d reloaded: the figures and the answer kept`);
-  await page.getByRole('button', { name: 'Save as before', exact: true }).click(); await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Save as before', exact: true }).click();
+  await page.locator('[data-calc=before]').filter({ hasText: e0.expect.sentence }).waitFor({ timeout: 15000 });
   ok(/Before → after/.test((await words('.calc-before')) ?? '') && (await words('[data-calc=before]')) === `Before: ${e0.expect.sentence}`, `${tag} d the figures saved as the before — "Before: …"`);
   await fill(d, e1.inputs);
   const sameInputs = JSON.stringify(e0.inputs) === JSON.stringify(e1.inputs);

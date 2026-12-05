@@ -1,3 +1,4 @@
+import { openSeedPage } from '../lib/seedPage.mjs';
 /* WHERE AM I — THE SCREEN NAMES THE PLACE, AND NO WORD MEANS TWO PLACES (Rowland, 27 October: "Where am I?
  * Overview? No, I'm still confused ... There is no clear way for me to understand and navigate ... where I am,
  * where I'm going"; the six changes agreed — "Do it").
@@ -15,7 +16,7 @@
  *      "Your factory" on any of them
  *   E  a project's machine page is the same machine's one page, staying in the project (27 October), its line named
  *      and one tap away — every project's work on it
- *   F  the bar: Factory › the place › the page, the place's name opening its first page; Go to ▾ the picker of lines
+ *   F  the bar: Luna › the named line › the page, the place's name opening its first page; Go to ▾ the picker of lines
  *      and projects
  *   G  the Factory has a Machines tab (Rowland, 27 October: "Why don't I see machines?") — every line in floor order,
  *      its machines in flow order, each as lib/factoryMachines reads it — a project's machine saying where it is up
@@ -41,7 +42,7 @@ let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -59,7 +60,7 @@ const menu = async () => ({
 const bar = async () => flat(await page.locator('.nv-ctx').innerText());
 const tabOn = async () => flat(await page.locator('.nv-tab[aria-current="page"]').first().innerText().catch(() => ''));
 
-await go('#/room');
+await openSeedPage(page, BASE);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const WS = sd.wsId, PID = sd.projectId;
 const names = await page.evaluate(async ([ws, pid]) => {
@@ -71,21 +72,21 @@ const names = await page.evaluate(async ([ws, pid]) => {
   return { line: line.name, job: job.name, asset: asset.id, machine: asset.name };
 }, [WS, PID]);
 
+await go('#/room');
 /* ---- A · the menu names the place ---- */
 {
   let m = await menu();
-  ok(m.lit.join() === 'Factory' && !m.said.includes(names.line), `A1 the factory's Overview lights Factory and names no line (${m.said.join(' · ')})`);
+  ok(m.lit.length === 0 && !m.said.includes('Factory') && !m.said.includes(names.line), `A1 the saved site board names no current line or home (${m.said.join(' · ')})`);
   await go(`#/lines/${WS}`);
   m = await menu();
-  ok(m.said.indexOf(names.line) === m.said.indexOf('Factory') + 1 && m.lit.join() === names.line, `A2 inside a line: its name under Factory, lit, Factory not (${m.said.join(' · ')} — lit ${m.lit.join()})`);
+  ok(m.said.indexOf(names.line) === m.said.indexOf('Luna') + 1 && m.lit.join() === names.line, `A2 inside a line: its name is active below Luna (${m.said.join(' · ')} — lit ${m.lit.join()})`);
   await go(`#/project/${PID}`);
   m = await menu();
   ok(m.said.indexOf(names.job) === m.said.indexOf('Projects') + 1 && m.lit.join() === names.job, `A3 inside a project: its name under Projects, lit (${m.said.join(' · ')} — lit ${m.lit.join()})`);
   await go(`#/lines/${WS}`);
-  await page.locator('.nv-rail .nv-ri', { hasText: 'Factory' }).first().click(); await page.waitForTimeout(1500);
-  /* the menu's Factory lands on the one home — the Story, at #/story since 11 November (Faultline: #/ is Luna); the board is its Lines tab, #/room */
-  /* 14 November — one front page: the menu's Factory lands on the board of areas and lines */
-  ok(/#\/room$/.test(page.url()) && /^Lines$/.test(await tabOn()), `A4 Factory in the menu goes up to the factory — its board (${page.url().split('#')[1]})`);
+  await page.locator('.nv-rail').getByRole('button', { name: 'Luna', exact: true }).click();
+  await page.locator('.ai.is-list').waitFor();
+  ok(new URL(page.url()).hash === '#/', 'A4 the operational menu returns to Luna home');
 }
 
 /* ---- B · a line's Programs and Problems stay on the line ---- */
@@ -99,7 +100,7 @@ const names = await page.evaluate(async ([ws, pid]) => {
      into every line's programs; the factory's list is still its own address */
   ok(await main().getByRole('button', { name: /Every line’s programs/ }).count() === 0, 'B4 no door off the line into every line\'s programs');
   await go('#/programs');
-  ok((await menu()).lit.join() === 'Factory' && flat(await main().locator('.pl-eyebrow').first().innerText()) === 'FACTORY · PROGRAMS',
+  ok((await menu()).lit.length === 0 && flat(await main().locator('.pl-eyebrow').first().innerText()) === 'FACTORY · PROGRAMS',
     `B4 every line's programs still at their own address, in the Factory (${page.url().split('#')[1]})`);
   ok(await main().getByRole('group', { name: 'Which line' }).getByRole('button', { name: 'All lines' }).count() === 1, 'B5 in the Factory the lines still narrow the list');
   await go(`#/snags?line=${WS}`);
@@ -158,14 +159,20 @@ const names = await page.evaluate(async ([ws, pid]) => {
 {
   await go(`#/programs?line=${WS}`);
   const said = await bar();
-  ok(said.startsWith('Factory') && said.includes(names.line) && /Programs$/.test(said), `F1 the bar says Factory › the line › the page (${said})`);
+  ok(said.startsWith('Luna') && said.includes(names.line) && /Programs$/.test(said), `F1 the bar says Luna › the line › the page (${said})`);
   await page.locator('.nv-top .nv-here').click(); await page.waitForTimeout(1500);
   ok(new RegExp(`#/lines/${WS}$`).test(page.url()) && await tabOn() === 'Overview', `F2 the line's name opens its Overview (${page.url().split('#')[1]})`);
   const goto = page.locator('.nv-top .nv-goto');
   ok(flat(await goto.innerText()) === 'Go to', 'F3 the picker says Go to');
   await goto.click(); await page.waitForTimeout(600);
   ok(await page.getByRole('dialog').getByPlaceholder(/A line or a project/).count() === 1, 'F4 Go to opens every line and project, to type');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  const choices = page.getByRole('dialog').locator('.nv-sw');
+  ok(await choices.getByRole('button', { name: 'Factory', exact: true }).count() === 0, 'F4 only named work is offered');
+  await choices.getByRole('textbox').fill(names.job);
+  await choices.getByRole('button', { name: names.job, exact: false }).first().click();
+  await page.waitForURL('**/#/project/' + PID);
+  await page.locator('.nv-rail .nv-ri.is-on', { hasText: names.job }).waitFor();
+  ok((await menu()).lit.join() === names.job, 'F5 selecting the named project opens that project');
 }
 
 /* ---- G · every machine in the factory ---- */
@@ -175,7 +182,7 @@ const names = await page.evaluate(async ([ws, pid]) => {
   await go('#/room');
   ok(await page.locator('.nv-tab', { hasText: /^Machines$/ }).count() === 0, 'G1 no Machines tab on the Factory');
   await go('#/machines');
-  ok(/#\/machines$/.test(page.url()) && (await menu()).lit.join() === 'Factory', `G1 its address still opens, the Factory lit (${page.url().split('#')[1]})`);
+  ok(/#\/machines$/.test(page.url()) && (await menu()).lit.length === 0, `G1 its address still opens, Luna home remains distinct (${page.url().split('#')[1]})`);
   /* what lib/factoryMachines says from the records as lib/useLineRecords reads them */
   const want = await page.evaluate(async () => {
     const db = await import('/src/db.ts');
@@ -254,8 +261,8 @@ const names = await page.evaluate(async ([ws, pid]) => {
   }
   await go(`#/lines/${WS}`);
   const lit = (await page.locator('.nv-bar .nv-bi[aria-current="page"] .nv-bi-l').allInnerTexts()).map(flat);
-  ok(lit.join() === 'Factory' && await page.locator('.nv-top .nv-goto').isVisible() && await page.locator('.nv-top .nv-here').isVisible(),
-    `P the phone's bar lights Factory inside a line; the place and Go to both in the top bar (${lit.join()})`);
+  ok(!lit.includes('Luna') && await page.locator('.nv-top .nv-goto').isVisible() && await page.locator('.nv-top .nv-here').isVisible(),
+    `P the phone keeps the named line distinct from home; the place and Go to both in the top bar (${lit.join()})`);
 }
 
 ok(errs.length === 0, 'no console error', errs.join(' | '));

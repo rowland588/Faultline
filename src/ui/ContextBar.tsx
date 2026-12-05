@@ -1,3 +1,4 @@
+import { useAiMode } from '../colleague/aiMode';
 /* THE CONTEXT BAR — where you are, and the way to anywhere else (docs/STRUCTURE.md §5.2, B2).
  *
  * It replaced the top bar's "Which project" select, which listed the control room and the projects
@@ -53,11 +54,13 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   onLines?: { label: string; to: string }[];
 }) {
   const recordReturn = useContext(RecordReturnContext);
-  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? 'Factory'
+  const chatEnabled = useAiMode();
+  const siteContext = !workspace && !recordReturn && (scope.kind === 'home' || scope.kind === 'factory');
+  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? 'Site'
     : scope.kind === 'line' ? lines.find(l => l.id === scope.wsId)?.name ?? 'A line'
       : projects.find(p => p.id === scope.projectId)?.name ?? 'A project');
   /* where the place's name goes — its own first page */
-  const home = workspace === 'Actions' ? '/actions' : workspace === 'Tools' ? '/tools' : scope.kind === 'line' ? lineHref(scope.wsId) : scope.kind === 'project' ? `/project/${scope.projectId}` : '/room';
+  const home = workspace === 'Actions' ? '/actions' : workspace === 'Tools' ? '/tools' : scope.kind === 'line' ? lineHref(scope.wsId) : scope.kind === 'project' ? `/project/${scope.projectId}` : '/';
   const [open, setOpen] = useState(false);
   const under = scope.kind === 'line' || scope.kind === 'project';
   const route = useRoute();
@@ -83,12 +86,12 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   if (env) return (
     <header className="nv-top is-env">
       {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
-      <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Menu" title="Chats" data-ai-list-b data-ai-chats>
+      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Menu" title="Chats" data-ai-list-b data-ai-chats>
         <Icon name="menu" size={20} />
-      </button>
+      </button>}
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
       <VisitBadge cs={cs} />
-      {/* THE WAY BACK (13 November): to the page you were on, when there is one. Factory tools lives in the drawer foot — out of the way. */}
+      {/* Subpages return to their work. The Luna home screen has no parent page. */}
       {!lunaHome && <button type="button" className="nv-back" onClick={() => toLunaHome ? nav('/') : goBack('/')} aria-label={backLabel} title={backLabel} data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
@@ -110,12 +113,12 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       {back && <button type="button" className="nv-back" onClick={() => goBack(home)} aria-label="Back — to the page you were on" title="Back to the page you were on"><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <nav className="nv-ctx" aria-label="You are in">
         {/* THE WAY BACK, ALWAYS SAID (23 October): ‹ Factory from a line, ‹ Projects from a project */}
-        {under && <><button type="button" className="nv-crumb nv-up" onClick={() => nav(scope.kind === 'project' ? '/projects' : '/room')} aria-label={scope.kind === 'project' ? 'Back to Projects' : 'Back to the factory'}><Icon name="chevronLeft" size={14} /><span className="nv-up-l">{scope.kind === 'project' ? 'Projects' : 'Factory'}</span></button><span className="nv-sep" aria-hidden>›</span></>}
+        {under && <><button type="button" className="nv-crumb nv-up" onClick={() => nav(scope.kind === 'project' ? '/projects' : '/')} aria-label={scope.kind === 'project' ? 'Back to Projects' : 'Back to Luna'}><Icon name="chevronLeft" size={14} /><span className="nv-up-l">{scope.kind === 'project' ? 'Projects' : 'Luna'}</span></button><span className="nv-sep" aria-hidden>›</span></>}
         {/* THE PLACE, A CRUMB YOU CAN TAP (Rowland, 27 October: "Where is factory? Pick a line. I didn't pick a
             line") — its name opens its first page; picking another line or project is Go to ▾, said so */}
-        <button type="button" className={'nv-here' + (under ? '' : ' is-factory')} onClick={() => nav(recordReturn?.to ?? home)} aria-label={recordReturn?.label ?? `${name} — its first page`} title={recordReturn?.label}>
+        {siteContext ? <span className="nv-here"><span className="nv-job-l">{name}</span></span> : <button type="button" className={'nv-here' + (under ? '' : ' is-factory')} onClick={() => nav(recordReturn?.to ?? home)} aria-label={recordReturn?.label ?? `${name} — its first page`} title={recordReturn?.label}>
           <span className="nv-job-l">{recordReturn?.short ?? name}</span>
-        </button>
+        </button>}
         {onLines && onLines.length > 0 && onLines.length <= 2 && (
           <span className="nv-on">on {onLines.map((l, i) => <span key={l.to}>{i > 0 && ', '}<button type="button" className="nv-crumb nv-on-line" onClick={() => nav(l.to)} aria-label={`${l.label} — the line this project is on`}>{l.label}</button></span>)}</span>
         )}
@@ -165,17 +168,11 @@ function Switcher({ scope, projects, lines, cs, onClose }: { scope: Scope; proje
     return matchScore(p.name, words) < matchScore(`${l.name} ${l.lineType ?? ''}`, words) ? `/project/${p.id}` : lineHref(l.id);
   }, [shownLines, shownProjects, words]);
   const go = (to: string) => { onClose(); nav(to); };
-  const on = (k: 'home' | 'factory') => scope.kind === k || (k === 'factory' && scope.kind === 'home');
   return (
     <Sheet open onClose={onClose} title="Go to">
       <div className="nv-sw">
         <input ref={box} className="text-input nv-sw-q" value={q} onChange={e => setQ(e.target.value)} placeholder="A line or a project — type a few letters" aria-label="Find a line or a project"
           onKeyDown={e => { if (e.key === 'Enter' && best) go(best); }} />
-        {!words && (
-          <div className="nv-sw-g">
-            <button type="button" className={'nv-sw-i' + (on('factory') ? ' is-on' : '')} onClick={() => go('/')}><b>Factory</b><span>the story, every line and project at once</span></button>
-          </div>
-        )}
         {shownLines.length > 0 && <p className="nv-sw-h">Lines</p>}
         <div className="nv-sw-g">
           {shownLines.map(l => (

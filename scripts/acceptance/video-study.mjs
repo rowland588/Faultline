@@ -123,8 +123,11 @@ const sid = studyUrl.split('/video/')[1];
   await vrow.click(); await page.waitForTimeout(1500);
   ok(page.url() === studyUrl, '1e the line opens its existing video study directly');
   await page.getByRole('button', { name: 'Video study — every one here', exact: true }).click(); await page.locator('.vid-list').waitFor();
+  const lineFilter = page.getByRole('group', { name: 'Which line' });
+  await lineFilter.getByRole('button', { name: 'Line 4', exact: true, pressed: true }).waitFor();
+  const allLines = lineFilter.getByRole('button', { name: 'All lines', exact: true });
   const vlist = (await page.locator('.vid-list .lt-what').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
-  ok(/#\/video\?line=/.test(page.url()) && vlist.length === 1 && vlist[0] === 'Line 4 — packing, morning' && (await page.locator('.qsl-f .chip.on').innerText().catch(() => '')) === 'Line 4',
+  ok(/#\/video\?line=/.test(page.url()) && vlist.length === 1 && vlist[0] === 'Line 4 — packing, morning' && await allLines.isVisible(),
     '1e from the line, its video studies only — the line said, All lines one tap away', `${page.url()} ${JSON.stringify(vlist)}`);
   await page.goto(studyUrl); await page.locator('.vid-study').waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(1500);
 }

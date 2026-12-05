@@ -45,7 +45,7 @@ export async function readProjectDashboard(ctx: CapCtx, projectId: string, watch
   const artifact = await getStandingArtifact(watch.artifactId);
   if (!artifact || artifact.folderId !== projectId || artifact.tracking !== 'live') throw new Error('The tracked dashboard is unavailable.');
   const live = await refreshDashboard(ctx, artifact.conversationId, artifact.id);
-  return { title: live.title, metrics: watch.metrics.map(m => ({
+  return { title: live.title, checkedAt: live.checkedAt, recalculatedAt: live.recalculatedAt, metrics: watch.metrics.map(m => ({
     label: m.label, baseline: m.value, latest: live.metrics?.find(n => n.label === m.label)?.value ?? 'Unavailable',
   })), sourceIds: watch.sourceIds };
 }

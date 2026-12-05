@@ -17,7 +17,7 @@
  * Pure: the bundle and the ticks in, the ordered list of sections out. The paper (linePackagePdf) and the page
  * (LineReportScreen) both read it. */
 import type { Workspace } from '../../types';
-import type { BundleItem, LineBundle, LinePart } from './lineBundle';
+import { itemsOn, picksForTools, type BundleItem, type BundleRecords, type LineBundle, type LinePart } from './lineBundle';
 
 /** The headings the contents are grouped under (4 November): where each paper belongs, so the list reads as a few parts, not 27 papers. */
 export type PackageGroup = 'The line' | 'Problems' | 'Programs and tests' | 'Machines' | 'Line standards and capacity' | 'Studies and tools' | 'Line Talk documents';
@@ -48,6 +48,53 @@ export const ALL_IN: PackageFlags = { problems: true, problemCards: true, progra
 export interface PackageRecords { problemsOn: (lineId: string) => { open: number; closed: number }; testsOn: (part: LinePart) => number }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A whole-part choice covers future records; record-level choices follow their logical document when the turn changes. */
+export type LineReportChoices = ReadonlyMap<string, { include?: boolean; records?: ReadonlyMap<string, boolean> }>;
+
+export function selectedReportRecords(bundle: LineBundle, choices: LineReportChoices, tools?: readonly string[]): Set<string> {
+  const defaults = tools ? picksForTools(bundle, tools) : undefined;
+  const selected = new Set<string>();
+  for (const part of bundle.parts) {
+    const choose = choices.get(part.line.id);
+    for (const item of part.items) {
+      const inherited = item.talkTurnId && item.study ? choose?.records?.get('study:' + item.study.id) : undefined;
+      if (choose?.records?.get(item.key) ?? inherited ?? choose?.include ?? defaults?.has(item.key) ?? true) selected.add(item.key);
+    }
+  }
+  return selected;
+}
+
+export function toggleReportRecord(bundle: LineBundle, choices: LineReportChoices, part: LinePart, key: string, tools?: readonly string[]): LineReportChoices {
+  const on = selectedReportRecords(bundle, choices, tools);
+  const next = new Map(choices);
+  if (on.has(key) && !part.items.some(item => item.key !== key && on.has(item.key))) return next.set(part.line.id, {include: false});
+  const prior = choices.get(part.line.id);
+  return next.set(part.line.id, {...prior, records: new Map(prior?.records).set(key, !on.has(key))});
+}
+
+export class IncompleteLinePackage extends Error {
+  constructor(readonly missing: string[]) {
+    super(`Could not include ${missing.map(name => '“' + name + '”').join(', ')}. Review the contents and retry the download.`);
+  }
+}
+
+/** Reconcile the chooser with storage at export time, including a revision committed before the UI subscription refreshes. */
+export function currentLinePackage(bundle: LineBundle, records: Pick<BundleRecords, 'studies' | 'standards' | 'ctx'>, choices: LineReportChoices, tools?: readonly string[]) {
+  const previous = selectedReportRecords(bundle, choices, tools);
+  const parts = bundle.parts.map(part => ({...part, items: itemsOn(part.line, records, true)}));
+  const latest = {...bundle, parts};
+  const picks = selectedReportRecords(latest, choices, tools);
+  const missing: string[] = [];
+  for (const part of bundle.parts) for (const item of part.items) {
+    if (!previous.has(item.key) || picks.has(item.key)) continue;
+    // A native report can replace a formerly unstructured Line Talk as the same selection.
+    const replaced = item.study?.tool === 'talk' && !item.talkTurnId && parts.find(p => p.line.id === part.line.id)?.items.some(it => it.talkTurnId && it.study?.id === item.study?.id && picks.has(it.key));
+    if (!replaced) missing.push(item.name);
+  }
+  if (missing.length) throw new IncompleteLinePackage(missing);
+  return {bundle: latest, picks};
+}
 
 /** THE SECTIONS, in the order they are printed. A paper with nothing to print is left out, never printed empty:
  *  no problem open, no program, no machine, no record ticked. */

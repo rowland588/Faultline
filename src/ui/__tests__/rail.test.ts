@@ -138,10 +138,10 @@ describe('still small as it grows (docs/STRUCTURE.md §19, 4)', () => {
 
 describe('a line\'s rail: the way up, then the line\'s own pages', () => {
   const g = lineGroups('w1', 'overview', { problems: { n: 3, late: 1 }, projects: 2 });
-  it('↑ Factory · Overview · Machines · Problems · Actions · Programs · Tools · Logs · Projects, then Reports and Set up — ten and the way up (Products off, 23 October: "the program is the product"; Machines, 27 October: "I don\'t see your machine page"; Actions, 7 November: "every line has its own action tracker")', () => {
+  it('↑ Luna · Overview · Machines · Problems · Actions · Programs · Tools · Logs · Projects, then Reports and Set up — ten and the way up (Products off, 23 October: "the program is the product"; Machines, 27 October: "I don\'t see your machine page"; Actions, 7 November: "every line has its own action tracker")', () => {
     /* since 16 November (docs/NAV.md) the action tracker is a view inside Problems and Reports is a page of the line, not a sheet */
-    expect(said(g)).toEqual(['Factory', 'Overview', 'Machines', 'Problems', 'Actions', 'Programs', 'Tools', 'Performance', 'Reports', 'Logs', 'Projects', 'Settings']);
-    expect(all(g).map(l => l.to)).toEqual(['/room', '/lines/w1', '/lines/w1?view=machines', '/snags?line=w1', '/lines/w1?view=actions', '/programs?line=w1', '/lines/w1?view=tools', '/lines/w1?view=performance', '/lines/w1?view=reports', '/lines/w1?view=logs', '/lines/w1?view=projects', '/lines/w1?view=setup']);
+    expect(said(g)).toEqual(['Luna', 'Overview', 'Machines', 'Problems', 'Actions', 'Programs', 'Tools', 'Performance', 'Reports', 'Logs', 'Projects', 'Settings']);
+    expect(all(g).map(l => l.to)).toEqual(['/', '/lines/w1', '/lines/w1?view=machines', '/snags?line=w1', '/lines/w1?view=actions', '/programs?line=w1', '/lines/w1?view=tools', '/lines/w1?view=performance', '/lines/w1?view=reports', '/lines/w1?view=logs', '/lines/w1?view=projects', '/lines/w1?view=setup']);
     expect(all(g).find(l => l.key === 'problems')).toMatchObject({ n: 3, late: 1, state: 'r' });
   });
   it('lights the page you are on — the line\'s lists and its tools\' pages narrowed to it', () => {
@@ -158,7 +158,7 @@ describe('a project\'s rail: the way up, its overview and its type\'s own pages,
   const machines = [{ id: 'm1', name: 'Wrapper', state: 'r' as const, open: 3, late: 1 }, { id: 'm2', name: 'Coder', state: 'w' as const }];
   it('a stage gate (26 October, four tabs and More; 27 October, the gates the project\'s): Now and what is under it — the gates and Programs among them · Machines, its machines · Problems · Reports · More and what is in it', () => {
     const g = projectGroups({ projectId: P, name: 'Line 2', model: 'commissioning', here: 'setup', counts, late: 3, machines });
-    expect(said(g)).toEqual(['Factory', 'Now', 'Now', 'Journey', 'Actions', 'Programs', 'Timeline', 'Gates', 'Machines', 'Wrapper', 'Coder', 'Problems', 'Reports', 'More', 'Materials', 'Tools', 'Notes', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Now', 'Now', 'Journey', 'Actions', 'Programs', 'Timeline', 'Gates', 'Machines', 'Wrapper', 'Coder', 'Problems', 'Reports', 'More', 'Materials', 'Tools', 'Notes', 'Details']);
     const gates = all(g).find(l => l.key === 'gates')!;
     expect([gates.on, !!gates.sub, gates.to]).toEqual([true, true, `/project/${P}/install`]);
     const tab = all(g).find(l => l.key === 'machines')!;
@@ -171,17 +171,17 @@ describe('a project\'s rail: the way up, its overview and its type\'s own pages,
     const g = projectGroups({ projectId: P, name: 'Big', model: 'commissioning', here: 'job', counts, late: 0, machines: many });
     expect(said(g).filter(l => l.startsWith('Machine'))).toEqual(['Machines', 'Machines (12)']);
     /* a project's no more than 18 with its machines folded (docs/STRUCTURE.md §19, 4) */
-    expect(said(g).filter(l => l !== 'Factory').length).toBeLessThanOrEqual(18);
+    expect(all(g).filter(l => l.key !== 'up').length).toBeLessThanOrEqual(18);
   });
   it('a 6M project: Fishbone first, then Board, Lines and each line, Numbers, Wins, Evidence, Materials', () => {
     const g = projectGroups({ projectId: P, name: 'Pace', model: 'board', here: 'fishbone', counts: { board: { n: 4, late: 1 } }, late: 1, lines: [{ id: 'l1', name: 'Line 7', workspaceId: 'w7', factoryName: 'Line 7' }] });
-    expect(said(g)).toEqual(['Factory', 'Overview', 'Fishbone', 'Board', 'Lines', 'Line 7', 'Results', 'Materials', 'Journey', 'Actions', 'Problems', 'Tools', 'Notes', 'Reports', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Overview', 'Fishbone', 'Board', 'Lines', 'Line 7', 'Results', 'Materials', 'Journey', 'Actions', 'Problems', 'Tools', 'Notes', 'Reports', 'Details']);
     expect(all(g).find(l => l.label === 'Line 7')?.to).toBe('/lines/w7');
     expect(all(g).find(l => l.key === 'problems')?.to).toBe(`/snags?project=${P}`);
   });
   it('a method project: six clear pages, with Journey, Notes and Details in More', () => {
     const g = projectGroups({ projectId: P, name: 'Line 7 seal failures', model: 'board', here: 'job', counts: {}, late: 0, method: 'dmaic' });
-    expect(said(g)).toEqual(['Factory', 'Overview', 'Actions', 'Journey', 'Problems', 'Tools', 'Reports', 'More', 'Notes', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Overview', 'Actions', 'Journey', 'Problems', 'Tools', 'Reports', 'More', 'Notes', 'Details']);
     expect(scopeTabs(g).map(l => l.label)).toEqual(['Overview', 'Actions', 'Problems', 'Tools', 'Reports', 'More']);
     expect(said(g)).not.toEqual(expect.arrayContaining(['Fishbone']));
     expect(all(g).find(l => l.key === 'problems')?.to).toBe(`/snags?project=${P}`);
@@ -229,37 +229,35 @@ describe('a project\'s rail: the way up, its overview and its type\'s own pages,
 /* ===== ONE MENU, NEVER CHANGING; A SCOPE'S PAGES AS TABS (23 October) ===== */
 
 describe('the menu is the same on every page', () => {
-  it('Factory · Tools · Actions · Projects · Luna; a project keeps its papers at the foot', () => {
-    for (const kind of ['factory', 'line'] as const)
-      expect(said(menuGroups('', kind)), kind).toEqual(['Factory', 'Tools', 'Actions', 'Projects', 'Luna']);
-    expect(said(menuGroups('', 'project'))).toEqual(['Factory', 'Tools', 'Actions', 'Projects', 'Luna', 'Project reports']);
-    expect(all(menuGroups('', 'factory')).map(l => l.to)).toEqual(['/room', '/tools', '/actions', '/projects', '/']);
+  it('has one Luna home; project papers remain next to that project', () => {
+    for (const kind of ['factory', 'line', 'project'] as const) {
+      const links = all(menuGroups('', kind));
+      const destinations = links.filter(link => link.to);
+      expect(destinations.map(link => [link.label, link.to])).toEqual([
+        ['Luna', '/'], ['Tools', '/tools'], ['Actions', '/actions'], ['Projects', '/projects'],
+      ]);
+      expect(links.filter(link => !link.to).map(link => link.label)).toEqual(kind === 'project' ? ['Project reports'] : []);
+    }
   });
-  it('lights Factory inside a line and on the factory\'s own pages, Projects inside a project, else the page itself', () => {
-    const lit = (here: string, kind: 'factory' | 'line' | 'project') => all(menuGroups(here, kind)).filter(l => l.on).map(l => l.label);
-    expect(lit('overview', 'line')).toEqual(['Factory']);
-    expect(lit('tools', 'line')).toEqual(['Factory']);
-    expect(lit('job', 'project')).toEqual(['Projects']);
-    expect(lit('problems', 'project')).toEqual(['Projects']);
-    for (const [here, label] of [['home', 'Factory'], ['factory', 'Factory'], ['lineprograms', 'Factory'], ['quicksnags', 'Factory'], ['allactions', 'Actions'], ['projects', 'Projects'], ['tools', 'Tools'], ['luna', 'Luna']] as const)
-      expect(lit(here, 'factory'), here).toEqual([label]);
+  it('marks only the actual destination current', () => {
+    const lit = (here: string, kind: 'factory' | 'line' | 'project') =>
+      all(menuGroups(here, kind)).filter(link => link.on).map(link => link.label);
+    for (const here of ['overview', 'tools']) expect(lit(here, 'line')).toEqual([]);
+    for (const here of ['job', 'problems']) expect(lit(here, 'project')).toEqual(['Projects']);
+    for (const here of ['home', 'factory', 'lineprograms', 'quicksnags', 'today']) expect(lit(here, 'factory')).toEqual([]);
+    for (const [here, name] of [['allactions', 'Actions'], ['projects', 'Projects'], ['tools', 'Tools'], ['luna', 'Luna']])
+      expect(lit(here, 'factory')).toEqual([name]);
   });
-  it('the place you are in named under Factory or Projects, and lit in their stead (27 October: "Where am I?")', () => {
+  it('names the active line or project and leaves Luna available as the phone home', () => {
     const line = menuGroups('overview', 'line', 0, { name: 'Line 2a', to: '/lines/w1' });
-    expect(said(line)).toEqual(['Factory', 'Line 2a', 'Tools', 'Actions', 'Projects', 'Luna']);
-    expect(all(line).filter(l => l.on).map(l => l.label)).toEqual(['Line 2a']);
-    expect(all(line).find(l => l.key === 'place')).toMatchObject({ to: '/lines/w1', sub: true, under: 'home' });
     const job = menuGroups('job', 'project', 0, { name: 'Line 2 commissioning', to: '/project/p1' });
-    expect(said(job)).toEqual(['Factory', 'Tools', 'Actions', 'Projects', 'Line 2 commissioning', 'Luna', 'Project reports']);
-    expect(all(job).filter(l => l.on).map(l => l.label)).toEqual(['Line 2 commissioning']);
-    /* the factory names nothing under it */
-    expect(said(menuGroups('home', 'factory', 0, { name: 'x', to: '/x' }))).toEqual(['Factory', 'Tools', 'Actions', 'Projects', 'Luna']);
-    /* The compatible daily briefing sits under Factory, without another menu destination. */
-    expect(all(menuGroups('today', 'factory')).filter(l => l.on).map(l => l.label)).toEqual(['Factory']);
-    /* the phone's bar lights the line it sits under, never More */
-    const bar = menuBar(line);
-    expect(bar.filter(l => l.on).map(l => l.label)).toEqual(['Factory']);
-    expect(menuBar(job).filter(l => l.on).map(l => l.label)).toEqual(['More']);
+    expect(said(line)).toEqual(['Luna', 'Line 2a', 'Tools', 'Actions', 'Projects']);
+    expect(all(line).filter(link => link.on)).toMatchObject([{ label: 'Line 2a', to: '/lines/w1' }]);
+    expect(said(job)).toEqual(['Luna', 'Tools', 'Actions', 'Projects', 'Line 2 commissioning', 'Project reports']);
+    expect(all(job).filter(link => link.on)).toMatchObject([{ label: 'Line 2 commissioning', to: '/project/p1' }]);
+    for (const group of [line, job]) expect(menuBar(group)[0]).toMatchObject({ label: 'Luna', to: '/', on: false });
+    expect(menuBar(job).filter(link => link.on).map(link => link.label)).toEqual(['More']);
+    expect(said(menuGroups('home', 'factory', 0, { name: 'x', to: '/x' }))).toEqual(['Luna', 'Tools', 'Actions', 'Projects']);
   });
   it('the factory\'s projects counted on it; none said inside a line or a project', () => {
     expect(all(menuGroups('home', 'factory', 4)).find(l => l.key === 'projects')?.n).toBe(4);
@@ -267,11 +265,11 @@ describe('the menu is the same on every page', () => {
   });
 });
 
-describe('the phone\'s bar is the menu: Factory · Projects · ＋ · Today · More', () => {
+describe('the phone\'s bar is the menu: Luna · Tools · Problem · Actions · More', () => {
   it('the same five everywhere; no ＋ for somebody who may not take a problem; the page you are on lit, never More', () => {
-    expect(menuBar(menuGroups('home', 'factory')).map(l => l.label)).toEqual(['Factory', 'Tools', 'Problem', 'Actions', 'More']);
-    expect(menuBar(menuGroups('overview', 'line')).map(l => l.label)).toEqual(['Factory', 'Tools', 'Problem', 'Actions', 'More']);
-    expect(menuBar(menuGroups('home', 'factory'), false).map(l => l.label)).toEqual(['Factory', 'Tools', 'Actions', 'More']);
+    expect(menuBar(menuGroups('home', 'factory')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Problem', 'Actions', 'More']);
+    expect(menuBar(menuGroups('overview', 'line')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Problem', 'Actions', 'More']);
+    expect(menuBar(menuGroups('home', 'factory'), false).map(l => l.label)).toEqual(['Luna', 'Tools', 'Actions', 'More']);
     expect(menuBar(menuGroups('allactions', 'factory')).filter(l => l.on).map(l => l.label)).toEqual(['Actions']);
     expect(menuBar(menuGroups('tools', 'factory')).filter(l => l.on).map(l => l.label)).toEqual(['Tools']);
     expect(menuBar(menuGroups('home', 'factory')).find(l => l.key === 'more')?.on).toBe(false);

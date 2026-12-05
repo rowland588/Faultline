@@ -6,7 +6,7 @@ import { scopePage } from '../lib/pageHeader.mjs';
  *   1  a fresh start on the Lines tab: nothing to go back to — no Back shown
  *   2  the menu's Tools, then a tool's own page: Back shown; Back lands on Tools (not the Factory), Back again on the Lines tab
  *   3  a line, its Tools tab, a tool record on it: Back lands on the line's Tools tab, never on the factory's Tools
- *   4  a deep link opened afresh in a new tab with no trail: no Back (‹ Factory still there to go up); one step in, Back
+ *   4  a deep link opened afresh in a new tab with no trail: no Back (‹ Luna goes up to home); one step in, Back
  *   5  the phone: Back the arrow alone at a thumb's width, the up crumb giving way to it, nothing off the side at 375 px
  *
  *   node scripts/acceptance/back.mjs   (SMOKE_BASE, as smoke) */
@@ -51,7 +51,7 @@ ok((await hash()) === lineTools, `3 Back lands on the line's own Tools tab, wher
 {
   const p2 = await t.ctx.newPage();
   await p2.goto(`${BASE}/#/lines/${sd.wsId}`); await p2.waitForTimeout(2500);
-  ok((await p2.locator('.nv-top .nv-back').count()) === 0 && (await p2.locator('.nv-top .nv-up').count()) === 1, '4 a deep link opened afresh: no Back, ‹ Factory still there to go up');
+  ok((await p2.locator('.nv-top .nv-back').count()) === 0 && (await p2.locator('.nv-top .nv-up').count()) === 1, '4 a deep link opened afresh: no Back, ‹ Luna goes up to home');
   await p2.locator('.nv-tabs .nv-tab').nth(1).click(); await p2.waitForTimeout(1500);
   ok((await p2.locator('.nv-top .nv-back').count()) === 1, '4 one step in, Back is offered');
   await p2.close();

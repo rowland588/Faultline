@@ -223,6 +223,20 @@ New chat, Projects and Artifacts appear first. Recent chats can be searched. Lib
 Luna home has no parent arrow. An earlier Factory visit cannot make it a destination on the main screen. A desktop and phone browser fixture covers history across reloads.
 
 
+## Navigation and release checks · 3 December 2026
+
+Luna is the home destination throughout the app. Desktop and phone site records use the same navigation. Generic Factory shortcuts have been removed from the site switcher, search and operational menus. The main Luna screen has no Back arrow after a Factory visit. Specific saved records and setup tasks stay accessible. A user who paused AI can resume from Luna home.
+
+The sidebar starts with New chat, Projects and Artifacts. The eight most recent chats appear in edit order, including their project names when relevant. Search reaches older conversations. Files and media are in Library.
+
+The chart's lead summary names excluded categories, and Line Simulation explains the inputs required for costing. Browser fixtures exercise the PDF, PowerPoint and HTML exports and keep imported events separate from timed stops.
+
+## Field reliability and measured outcomes · 3 December 2026
+
+Project actions can use two attributed Loss Engine shifts for a measured comparison. Customer reports, Luna’s project overview and Luna’s action-outcome tools read the same evidence. The integrated room demo shows the comparison with fictional packing-line data. The phone acceptance journey checks the exported customer papers and a non-comparable product mix.
+
+The full line package reconciles selected papers and current Line Talk revisions on export. Teaching films retain the selected chart series, labels and exact values. The Artifacts viewer rebuilds playable lessons from validated film data. Tracked URL sources use conditional requests where a version validator is available. See **PAGES.md** for the screen contracts and **VOICE.md** for cloud speech validation, interruption and device fallback.
+
 ## Media is an ability · 3 December 2026
 
 `make_media` is a capability. A film or an animation is a new piece in Artifacts: a lesson she teaches, the calculated OEE example, or the chart in the conversation. The prepared demo clip is not this.

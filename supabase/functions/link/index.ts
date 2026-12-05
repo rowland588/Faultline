@@ -15,14 +15,14 @@
  * push_keys.cron_key — the key no API role can read), so the deployed function can be proved from outside with nobody signed in. */
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { fetchByLink, fetchMicrosoftLink, LINK_LIMITS, type LinkDeps, type LinkHop } from "./core.ts";
+import { fetchByLink, fetchMicrosoftLink, linkValidator, LINK_LIMITS, type LinkDeps, type LinkHop } from "./core.ts";
 import { privateAddress, unfetchable } from "./address.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const EXPOSED = "x-link-name, x-link-kind, x-link-service, x-link-host, x-link-etag, x-link-modified, x-link-size";
+const EXPOSED = "x-link-name, x-link-kind, x-link-service, x-link-host, x-link-etag, x-link-modified, x-link-size, x-link-resource, x-link-unchanged";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-check-key",
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ ok: false, code: "auth", why: "Sign in to Faultline first." }, 401);
   }
 
-  let body: { url?: unknown; trace?: unknown; microsoftAccess?: unknown } = {};
+  let body: { url?: unknown; trace?: unknown; microsoftAccess?: unknown; validator?: unknown } = {};
   try { body = (await req.json()) ?? {}; } catch { /* no body */ }
   const link = typeof body.url === "string" ? body.url.trim() : "";
   if (!link || link.length > 4000) return json({ ok: false, code: "address", why: "Paste the link to the file." }, 422);
@@ -76,7 +76,10 @@ Deno.serve(async (req) => {
   if (access !== undefined && (checkKey !== null || typeof access !== 'string' || !access || access.length > 20000)) {
     return json({ ok: false, code: 'auth', why: 'Sign in to use a Microsoft file link.' }, 400);
   }
-  const got = typeof access === 'string' ? await fetchMicrosoftLink(link, access, deps) : await fetchByLink(link, deps);
+  const prior = !trace && linkValidator(body.validator);
+  const got = prior ? (typeof access === 'string' ? await fetchMicrosoftLink(link, access, deps, prior) : await fetchByLink(link, deps, prior))
+    : typeof access === 'string' ? await fetchMicrosoftLink(link, access, deps) : await fetchByLink(link, deps);
+  if (got.ok && 'unchanged' in got) return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'no-store', 'x-link-unchanged': '1' } });
   if (trace) {
     if (got.ok) await got.body.cancel().catch(() => undefined);
     return json(got.ok ? { ok: true, name: got.name, kind: got.kind, host: got.host, hops } : { ok: false, code: got.code, why: got.why, hops });
@@ -87,6 +90,7 @@ Deno.serve(async (req) => {
     headers: {
       ...CORS, "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
       "x-link-name": encodeURIComponent(got.name), "x-link-kind": got.kind, "x-link-service": got.service, "x-link-host": got.host,
+      ...(got.validator ? { "x-link-resource": got.validator.resource } : {}),
       ...(got.etag ? { "x-link-etag": encodeURIComponent(got.etag) } : {}), ...(got.modified ? { "x-link-modified": got.modified } : {}), ...(got.size ? { "x-link-size": String(got.size) } : {}),
     },
   });

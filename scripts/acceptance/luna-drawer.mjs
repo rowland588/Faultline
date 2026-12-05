@@ -85,5 +85,8 @@ try {
   await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).click();
   ok((await page.evaluate(()=>location.hash)).includes('drawer-chat-2') && !await drawer.isVisible(),'Choosing a project chat dismisses the phone drawer and opens the correct conversation');
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
+// Finish the in-flight synthetic backup before the browser and its local server close.
+await page.goto('about:blank');
+await t.ctx.unrouteAll({behavior:'wait'});
 await cloud.close();
 await t.finish('Luna drawer: two screen sizes, scoped projects, recent chat search and direct destinations.');

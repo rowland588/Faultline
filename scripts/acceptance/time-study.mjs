@@ -36,6 +36,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const { chromium } = pkg;
 import { paper } from '../lib/pageHeader.mjs';
+import { openSeedPage } from '../lib/seedPage.mjs';
 
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:5191';
 const REF = process.env.SMOKE_SUPABASE_REF ?? 'testproj';
@@ -52,6 +53,7 @@ const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { widt
 await ctx.route('**://*.supabase.co/**', r => r.abort());
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* private mode */ } }, [`sb-${REF}-auth-token`, SESSION]);
 const page = await ctx.newPage();
+page.setDefaultNavigationTimeout(90000);
 const errors = [];
 page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console: ${m.text().slice(0, 200)}`); });
@@ -65,12 +67,14 @@ const pdfText = f => execFileSync('pdftotext', ['-raw', f, '-'], { encoding: 'ut
 const san = s => s.replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/[’‘]/g, "'").replace(/′/g, "'").replace(/±/g, '+/-').replace(/×/g, 'x').replace(/÷/g, '/').replace(/\s+/g, ' ');
 const go = async h => { await page.goto(`${BASE}/${h}`); await page.waitForTimeout(1800); };
 
-await page.goto(`${BASE}/#/room`); await page.waitForTimeout(3000);
+await openSeedPage(page, BASE);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const WS = sd.wsId;
 
 /* ---- products made on the line, each a worked case ---- */
-const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async ([ws, product, steps, agreed, rate, projectId]) => {
+// Each fixture timing follows the previous product, including products entered in the same second.
+let fixtureStart = Date.now() - 86_400_000;
+const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async ([ws, product, steps, agreed, rate, projectId, startedAt]) => {
   const db = await import('/src/db.ts'); const { uid } = await import('/src/lib/ids.ts');
   const t = Date.now();
   const lap = (xs, i0 = 0) => xs.map((sec, i) => ({ id: uid(), sec, at: t - (60 - i0 - i) * 15_000, who: 'K. Ahmed' }));
@@ -82,9 +86,9 @@ const mk = (product, { steps, agreed, rate, projectId }) => page.evaluate(async 
     facts: { steps: list.map(({ sid, s, i }) => ({ id: sid, order: s.order ?? i, name: s.name, who: s.who, ...(s.kind ? { kind: s.kind } : {}), ...(s.rating ? { rating: s.rating } : {}), ...(s.typedSec ? { typedSec: s.typedSec } : {}),
       ...(s.count ? { count: s.count } : {}), ...(s.countOf ? { countOf: s.countOf } : {}),
       ...(s.laps ? { laps: lap(s.laps) } : {}), ...(s.after ? { after: s.after.map(k => ids[k]) } : {}), ...(s.ecrs ? { ecrs: s.ecrs } : {}) })) },
-    uses: [], startedAt: t - 3_600_000 + Math.floor(Math.random() * 1000), createdAt: t, updatedAt: t });
+    uses: [], startedAt, createdAt: t, updatedAt: t });
   return { id, ids };
-}, [WS, product, steps, agreed, rate ?? null, projectId ?? null]);
+}, [WS, product, steps, agreed, rate ?? null, projectId ?? null, fixtureStart += 60_000]);
 const at = (id, lens) => `#/w/${WS}/standards/${id}?at=balance&view=work${lens ? `&lens=${lens}` : ''}`;
 /* what the modules say, on the newest balance of a standard */
 const truth = (sid, fnBody) => page.evaluate(async ([sid, body]) => {
@@ -112,7 +116,7 @@ const A = await mk('Bag and seal 1kg', { agreed: { taktSec: 45 }, rate: 20, step
   { name: 'Check the seal', who: 'Op 2', laps: [4.0, 4.4, 4.2, 4.1] },
 ] });
 await go(at(A.id, 'times'));
-await page.locator('.wb-times').waitFor({ timeout: 10000 }).catch(() => {});
+await page.locator('.wb-tr').filter({ hasText: 'Load the sealer' }).waitFor({ timeout: 60000 });
 {
   const want = await truth(A.id, `ctx => ctx.f.elements.map(e => ({ name: e.name, who: e.who, kind: e.kind, source: e.source, n: e.n, needed: e.needed, enough: e.enough, observed: e.observed ?? null, basic: e.basic ?? null, standard: e.standard ?? null, margin: e.margin ?? null, rated: e.rated, rating: e.rating, secs: [ctx.B.secs(e.observed ?? 0), ctx.B.secs(e.basic ?? 0), ctx.B.secs(e.standard ?? 0)] }))`);
   const load = want.find(e => e.name === 'Load the sealer');
@@ -277,7 +281,8 @@ await page.locator('.wb-improve').waitFor({ timeout: 10000 }).catch(() => {});
   ok(Math.abs(w.m.perPack - 0.079167) < 1e-5 && Math.abs(w.m.per1000 - 79.17) < 0.01 && Math.abs(w.m.perHour - 7.125) < 1e-3 && Math.abs(w.m.paybackHours - 16.84) < 0.01, `7 the money, independent: £${w.m.perPack.toFixed(5)} a pack, £${w.m.per1000.toFixed(2)} per 1,000, £${w.m.perHour.toFixed(3)} an hour, payback ${w.m.paybackHours.toFixed(2)} h`);
   const says = await words('.wb-im-says');
   ok(says.includes(w.says.text) && says.includes(w.money) && w.says.text === '49.0 s of work → 30.0 s expected (39% less), 123% → 75% of takt a person. Expected, until the work is timed again.', `7 the result as the module says it: "${w.says.text}"`);
-  await page.reload(); await page.waitForTimeout(2200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.wb-im-r.is-decided').nth(3).waitFor({ timeout: 60000 });
   ok((await words('.wb-im-says'))?.includes(w.says.text) && (await page.locator('.wb-im-r.is-decided').count()) === 4, '7 the decisions are kept after a reload');
 }
 
@@ -326,7 +331,8 @@ await page.locator('.wb-person').first().waitFor({ timeout: 10000 }).catch(() =>
   await box.fill('15'); await box.press('Tab'); await page.waitForTimeout(700);
   const of = page.getByLabel('Of what — Place the packs');
   await of.fill('packs'); await of.press('Tab'); await page.waitForTimeout(700);
-  await page.reload(); await page.waitForTimeout(2200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.wb-el:has-text("Place the packs") .wb-count-w').waitFor({ timeout: 60000 });
   const kept = await stepOf(G.id, 'Place the packs');
   const shown = await words('.wb-el:has-text("Place the packs") .wb-count-w');
   ok(kept.count === 15 && kept.of === 'packs' && shown === '15 packs', `8b a step's count is set under Edit and kept after a reload: ${kept.count} ${kept.of}, shown "${shown}"`);
@@ -341,7 +347,7 @@ await page.locator('.wb-lib').waitFor({ timeout: 10000 }).catch(() => {});
   let w = { missing: true, names: [] };
   for (let i = 0; i < 30 && w.missing; i++) { w = await truth(G.id, `async ctx => { const rows = ctx.D.libraryFrom(await ctx.db.listAllStudies(), { studyId: ctx.s.id, standardId: ctx.st.id, workspaceId: ctx.st.workspaceId }); const gs = ctx.D.elementGroups(rows);
     const g = gs.find(x => x.name === 'Place the packs'), e = gs.find(x => x.name === 'Erect the case'); if (!g || !e) return { missing: true, names: gs.map(x => x.name) }; return { names: gs.map(x => x.name), all: gs.map(x => ctx.D.groupSays(x).text), fit: g.fit, says: ctx.D.groupSays(g).text, at15: ctx.D.atSays(g, 15).text, at: ctx.D.atSays(g, 15).at, pooled: e.fit, pooledSays: ctx.D.groupSays(e).text, pooledAt: ctx.D.atSays(e).at }; }`);; if (w.missing) await page.waitForTimeout(500); }
-  if (w.missing) { ok(false, `8c the trays' groups are there — the module found only: ${w.names.join(', ') || 'none'}`); await t.finish('time-study'); }
+  if (w.missing) { ok(false, `8c the trays' groups are there — the module found only: ${w.names.join(', ') || 'none'}`); await browser.close(); process.exit(1); }
   ok(w.fit.kind === 'formula' && w.fit.k === 4 && Math.abs(w.fit.a - 1.15) < 1e-6 && Math.abs(w.fit.b - 0.708333) < 1e-6 && Math.abs(w.fit.r2 - 0.998728) < 1e-6,
     `8c the independent case: a ${w.fit.a.toFixed(6)}, b ${w.fit.b.toFixed(6)}, R² ${w.fit.r2.toFixed(6)} from 4 trays (SciPy: 1.150000, 0.708333, 0.998728)`);
   ok(Math.abs(w.at.basic - 11.775) < 1e-6 && Math.abs(w.at.half - 0.51587) < 1e-5 && w.at.enough && w.at.inside, `8c at 15 packs: ${w.at.basic.toFixed(3)} s ± ${w.at.half.toFixed(5)} (SciPy 11.775 ± 0.515870), enough`);

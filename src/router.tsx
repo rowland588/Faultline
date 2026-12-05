@@ -78,12 +78,12 @@ const StoryScreen = lazy(() => import('./screens/StoryScreen').then(m => ({ defa
 const OverviewScreen = lazy(() => import('./screens/OverviewScreen').then(m => ({ default: m.OverviewScreen })));
 const HomeScreen = lazy(() => import('./screens/ConsultantHome').then(m => ({ default: m.HomeScreen })));
 const VisitScreen = lazy(() => import('./screens/VisitScreen').then(m => ({ default: m.VisitScreen })));
-const AiModeScreen = lazy(() => import('./screens/AiModeScreen').then(m => ({ default: m.AiModeScreen })));
+import { LunaPaused } from './colleague/LunaPaused';
 const LunaReportPresent = lazy(() => import('./screens/LunaReportPresent').then(m => ({ default: m.LunaReportPresent })));
 const LunaConversationScreen = lazy(() => import('./screens/LunaConversationScreen').then(m => ({ default: m.LunaConversationScreen })));
 import { LunaHost, LunaSlot } from './colleague/LunaHost';
 import { LunaProductTheme } from './colleague/lunaProductTheme';
-import { aiModeOn, useAiMode } from './colleague/aiMode';
+import { useAiMode } from './colleague/aiMode';
 const MyTemplatesScreen = lazy(() => import('./screens/MyTemplatesScreen').then(m => ({ default: m.MyTemplatesScreen })));
 const AiUsageScreen = lazy(() => import('./screens/AiUsageScreen').then(m => ({ default: m.AiUsageScreen })));
 const LunaExamScreen = lazy(() => import('./screens/LunaExamScreen').then(m => ({ default: m.LunaExamScreen })));
@@ -181,10 +181,7 @@ export function Router() {
      wait on the session or show the sign-in door — it is not the app. */
   if (route.name === 'share') return <Suspense fallback={<BootSplash />}><ShareScreen token={route.id ?? ''} /></Suspense>;
 
-  // The "how it works" tour is public — an invitee reads it BEFORE signing up.
-  /* INVENTORY OUT. The guide described the first version; the portfolio was
-     one number; a deck with no project chosen was a page saying "pick one".
-     Home is the control room — their links land there. */
+  // Old guide and portfolio bookmarks lead to Luna home through the normal sign-in flow.
   if (route.name === 'guide' || route.name === 'portfolio') return <GoHome />;
 
   // Hold the branded splash while the session resolves, so a returning signed-in
@@ -216,7 +213,7 @@ export function Router() {
     </>
   );
   /* CONVERSATION MODE — Luna Hall, voice-first (23 November, docs/LUNA-ROOM.md §5 C1): no frame; same conversation engine */
-  if (route.name === 'aiConversation') return (
+  if (route.name === 'aiConversation' && aiOn) return (
     <>
       <LunaProductTheme route={route} />
       <AutoConvert />
@@ -233,7 +230,7 @@ export function Router() {
   if (inPane()) return (
     <>
       <LunaProductTheme route={route} />
-      <main className="work-pane-page"><Suspense fallback={<BootSplash />}>{app(route)}</Suspense></main>
+      <main className="work-pane-page"><Suspense fallback={<BootSplash />}>{app(route, aiOn)}</Suspense></main>
       <RecordDrawerHost route={route} />
     </>
   );
@@ -241,14 +238,14 @@ export function Router() {
     <>
       <LunaProductTheme route={route} />
       <AutoConvert />
-      <Frame route={route}><Suspense fallback={<BootSplash />}>{app(route)}</Suspense></Frame>
+      <Frame route={route}><Suspense fallback={<BootSplash />}>{app(route, aiOn)}</Suspense></Frame>
       <RecordDrawerHost route={route} />
       <LunaHost route={route} on={aiOn} />
     </>
   );
 }
 
-function app(route: Route) {
+function app(route: Route, aiOn: boolean) {
 
   // The portfolio/ledger reads across every workspace, so it lives beside
   // Home, outside any single WorkspaceProvider scope.
@@ -281,13 +278,9 @@ function app(route: Route) {
   if (route.name === 'dataConnections') return <DataConnectionsScreen />;
   if (route.name === 'factoryMachines') return <FactoryMachinesScreen />;
   if (route.name === 'allActions') return <EveryActionScreen />;
-  /* HOME IS THE STORY (S5): #/ and its alias #/story; the board of lines is #/room, the Lines tab */
   if (route.name === 'today') return <TodayScreen />;
-  /* THE CONSULTANT'S HOME (C3): #/ with more than one customer is yours — your customers, what is owed across them, recent visits, Start a
-     visit; with one customer it is the Story as before. #/story is always the Story of the client you are in. */
-  /* THE ENVIRONMENT (docs/LUNAR-ENVIRONMENT.md): with AI Mode on, the front of Faultline is Luna — the Story and the consultant's home are
-     #/story and #/clients; with it off, #/ is the app as it was */
-  if (route.name === 'home') return aiModeOn() ? <LunaSlot /> : <HomeScreen />;
+  if (route.name === 'aiConversation') return <LunaPaused />;
+  if (route.name === 'home' || route.name === 'ai') return aiOn ? <LunaSlot /> : <LunaPaused />;
   if (route.name === 'clients') return <HomeScreen />;
   if (route.name === 'story') return <StoryScreen />;
   if (route.name === 'overview') return <OverviewScreen />;
@@ -297,10 +290,6 @@ function app(route: Route) {
   /* THE BUSINESS'S PEOPLE (11 November, docs/ORGANISATION.md O2): invite with a role and a scope, change, remove */
   if (route.name === 'business') return <BusinessPeopleScreen />;
   /* AI MODE (8 November, src/colleague) — the colleague's conversation; the door is in the top bar, not the menu */
-  /* Luna is mounted once beside the router (colleague/LunaHost) and drawn here — her conversation, answers in flight, cards waiting and
-     voice carry on while the person goes elsewhere (docs/LUNA-WORKSPACE.md W1); switched off, the screen alone says so */
-  if (route.name === 'ai') return aiModeOn() ? <LunaSlot /> : <AiModeScreen />;
-  /* how AI Mode is used — its cost, what the colleague did, candidates for code (docs/AI-MODE.md §9) */
   if (route.name === 'aiUsage') return <AiUsageScreen />;
   if (route.name === 'aiExam') return <LunaExamScreen />;
   if (route.name === 'tools') return <ToolsScreen />;

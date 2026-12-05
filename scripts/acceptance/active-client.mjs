@@ -38,9 +38,14 @@ const greetingRe = /^Good (morning|afternoon|evening)$/;
 ok((await page.locator('.nv-client').count()) === 0 && (await t.words('.part-head h1, .fq-hero h1')) === 'Branston',
   `1 one client: no client in the top bar, the Lines tab titled "${await t.words('.part-head h1, .fq-hero h1')}"`);
 await t.go('#/today', 2500);
+await page.locator('[data-today] h1').waitFor();
 ok(greetingRe.test(await t.words('.part-head h1, .fq-hero h1')), `1 Today greets as before: "${await t.words('.part-head h1, .fq-hero h1')}" (no name known)`);
 await t.go('#/snags', 3000);
-const oneClientProblems = await page.locator('.qsl-what').count();
+await page.locator('.qsl-what', { hasText: 'BR-ONLY seal leaks' }).waitFor({ timeout: 60000 });
+// Line problems arrive before the project's register is loaded. Compare the complete set of names.
+await page.locator('.qsl-job .qsl-what').first().waitFor({ timeout: 60000 });
+const oneClientProblemNames = (await page.locator('.qsl-what').allInnerTexts()).sort();
+const oneClientProblems = oneClientProblemNames.length;
 ok(oneClientProblems > 0 && (await page.locator('.qsl-meta', { hasText: 'Branston' }).count()) === 0, `1 Problems as before: ${oneClientProblems} rows, none labelled with a client`);
 
 /* 2 — A SECOND BUSINESS, with records of its own */
@@ -108,8 +113,10 @@ for (const [who, mine, theirs] of [['Branston', 'BR-ONLY', 'B-ONLY'], ['Business
     : todayLines.length > 0 && !todayLines.includes(b.line) && todayLines.every(id => branstonLines.some(l => l.id === id))),
     `3 ${who} — Today: ${todayLines.length} line${todayLines.length === 1 ? '' : 's'}, all ${who}’s, none of the other's records`);
   await t.go('#/snags', 3000);
-  const probs = await page.locator('.qsl-what').allInnerTexts();
-  ok(probs.some(p => p.includes(mine)) && !probs.some(p => p.includes(theirs)) && (who === 'Branston' ? probs.length === oneClientProblems : probs.length === 1),
+  await page.locator('.qsl-what', { hasText: mine }).first().waitFor({ timeout: 60000 });
+  if (who === 'Branston') await page.locator('.qsl-job .qsl-what').first().waitFor({ timeout: 60000 });
+  const probs = (await page.locator('.qsl-what').allInnerTexts()).sort();
+  ok(probs.some(p => p.includes(mine)) && !probs.some(p => p.includes(theirs)) && (who === 'Branston' ? JSON.stringify(probs) === JSON.stringify(oneClientProblemNames) : probs.length === 1),
     `3 ${who} — Problems: ${probs.length} rows, its own and none of the other's`);
   await t.go('#/actions', 3500);
   txt = await body();
@@ -175,7 +182,13 @@ for (const h of ['#/today', '#/snags', `#/lines/${b.line}`]) {
 }
 await page.locator('.nv-client-b').click(); await page.waitForTimeout(300);
 await page.locator('.nv-client-list [role=menuitemradio]', { hasText: 'Branston' }).click(); await page.waitForTimeout(2500);
-ok((await t.words('.nv-client-l')) === 'Branston' && page.url().includes('#/room') && (await t.words('.part-head h1, .fq-hero h1')) === 'Branston',
-  '6 Branston chosen on the phone on Business B’s line: the page goes to Branston’s Lines tab, never left on the other client’s page');
+const chooser = page.getByRole('dialog', { name: 'Choose a line or project', exact: true });
+await chooser.waitFor();
+await chooser.locator('.jt-row').filter({ hasText: branstonLines[0].name }).first().waitFor();
+ok((await t.words('.nv-client-l')) === 'Branston' && new URL(page.url()).hash === '#/ai',
+  '6 switching from another customer’s line opens the chosen customer’s named work in Luna');
+const offered = await chooser.locator('.jt-row .jt-l').allTextContents();
+ok(branstonLines.every(line => offered.includes(line.name)) && !offered.includes('B-ONLY packing performance'),
+   '6 the work picker offers Branston’s named lines and projects');
 
 await t.finish('One active client accepted: named and switched in the top bar, every list and the action list on paper carrying that client’s records only, All clients naming whose each row is, a deep link moving the bar to its client, kept after a reload and on the phone.');

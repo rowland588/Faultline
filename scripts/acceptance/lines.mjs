@@ -57,16 +57,15 @@ await page.getByRole('button', { name: 'Done', exact: true }).click(); await pag
 await page.locator('.fac-line[data-line="Line 2B"] a.fac-line-name').click(); await page.waitForTimeout(2000);
 ok(/#\/lines\//.test(page.url()) && (await page.locator('h1').innerText()) === 'Line 2B', `2 made, and on its own page: ${page.url().split('#')[1]}`);
 if (OUT) await page.screenshot({ path: `${OUT}/l-1-line.png` });
-/* the line is a scope of its own (docs/STRUCTURE.md B2); since 23 October the menu never changes — Factory lit inside
-   a line — and the line's own pages are tabs across the top; the bar starts with the way back, ‹ Factory */
+/* A line has its own tabs and a named rail entry. Its parent opens Luna home. */
 /* the menu's lines only — the rail's head (the mark, the tagline) and its foot (the sync chip) are the frame's, not the menu's (look E, 6 November) */
 const rail = (await page.locator('.nv-rail .nv-ri').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()).join(' ');
 const tabs = (await page.locator('.nv-tabs .nv-tab-l').allInnerTexts()).join(' · ');
-const lit = (await page.locator('.nv-rail .nv-ri.is-on').allInnerTexts()).join();   /* the line named under Factory, lit (27 October) */
+const lit = (await page.locator('.nv-rail .nv-ri.is-on').allInnerTexts()).join();
 const said = (await page.locator('.nv-top .nv-ctx').innerText()).replace(/\s+/g, ' ').trim();
 /* since 11 November (docs/LUNAR-ENVIRONMENT.md) the menu opens with Luna when AI Mode is on — the rest is as it was */
-ok(rail === 'Factory Line 2B Tools Actions Projects Luna' && lit === 'Line 2B' && tabs === 'Overview · Machines · Problems · Actions · Programs · Tools · Performance · Reports · Settings' && /^Factory › Line 2B › Overview Go to$/.test(said + (await page.locator('.nv-top .nv-goto').innerText()).replace(/^/, ' ').trimEnd()),
-  `3 the menu with Factory lit (${rail} | ${lit}), the line's tabs (${tabs}), the bar saying ${said}`);
+ok(rail === 'Luna Line 2B Tools Actions Projects' && lit === 'Line 2B' && tabs === 'Overview · Machines · Problems · Actions · Programs · Tools · Performance · Reports · Settings' && /^Luna › Line 2B › Overview Go to$/.test(said + (await page.locator('.nv-top .nv-goto').innerText()).replace(/^/, ' ').trimEnd()),
+  `3 the menu with the named line active (${rail} | ${lit}), the line's tabs (${tabs}), the bar saying ${said}`);
 await openLineMore(page);   /* its tools, Stops timed among them, are in More about this line (10 November) */
 ok(/No problems open/.test(await txt()) && /Tools on this line/.test(await txt()), '4 the line page: no problems, its tools');
 // THE STOPWATCH FROM THE LINE (docs/UPGRADE-AUDIT.md F1): Stops timed first among the tools, none yet, Time a stop beside it (off the header since 27 October)
@@ -159,7 +158,7 @@ await page.locator('.pl .pl-stops-li .pl-time').first().click(); await page.wait
 const bar = (await page.locator('.nv-bar').innerText()).replace(/\s+/g, ' ');
 /* the bar is the line's, fixed (docs/STRUCTURE.md D6, B2); the study's four views are tabs on its page */
 const views = (await page.locator('.study-views [role=tab]').allInnerTexts()).join(' · ');
-ok(bar === 'Factory Tools Problem Actions More' && views === 'Capture · Analyse · Evidence · Meeting', `16 phone: the bar in a study is the menu's (${bar}), its views on the page (${views})`);
+ok(bar === 'Luna Tools Problem Actions More' && views === 'Capture · Analyse · Evidence · Meeting', `16 phone: the bar in a study is the menu's (${bar}), its views on the page (${views})`);
 await page.locator('.study-views').getByRole('tab', { name: 'Analyse' }).click(); await page.waitForTimeout(1500);
 ok(/#\/w\/[^/]+\/analyse$/.test(page.url()), `17 phone: Analyse is one tap from the stopwatch: ${page.url().split('#')[1]}`);
 ok(errs.length === 0, `no console errors ${errs.slice(0, 3).join(' | ')}`);

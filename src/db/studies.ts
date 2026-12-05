@@ -82,6 +82,46 @@ export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: Tool
   signalWrite();
 }
 
+/** Publish the chart and its link together. A second tab making this diagram sees the first live chart. */
+export async function makeTalkDiagram(diagram: ToolStudy): Promise<boolean> {
+  const source = diagram.facts.fromTalk;
+  if (!source) return false;
+  const tx = (await getDB()).transaction('studies', 'readwrite');
+  const talk = await tx.store.get(source.talk);
+  const linked = talk?.facts.made && await tx.store.get(talk.facts.made.id);
+  if (!talk || !live(talk) || talk.tool !== 'talk' || (linked && live(linked))) {
+    await tx.done;
+    return false;
+  }
+  const at = now();
+  await tx.store.add({...diagram, updatedAt: at});
+  await tx.store.put({...talk, facts: {...talk.facts, made: {id: diagram.id, at: source.at}}, updatedAt: at});
+  await tx.done;
+  signalWrite();
+  return true;
+}
+
+/** Undo this particular chart. A later chart linked to the same talk keeps its link. */
+export async function undoTalkDiagram(talkId: ID, chartId: ID): Promise<void> {
+  const tx = (await getDB()).transaction(['studies', 'tombstones'], 'readwrite');
+  const studies = tx.objectStore('studies');
+  const [talk, chart] = await Promise.all([studies.get(talkId), studies.get(chartId)]);
+  if (chart && chart.facts.fromTalk?.talk !== talkId) { await tx.done; return; }
+  const at = now();
+  if (chart) {
+    await studies.delete(chartId);
+    await tx.objectStore('tombstones').put({id: chartId, kind: 'studies', deletedAt: at});
+  }
+  const linked = talk?.facts.made?.id === chartId && !talk.deletedAt;
+  if (talk && linked) {
+    const {made, ...facts} = talk.facts;
+    void made;
+    await studies.put({...talk, facts, updatedAt: at});
+  }
+  await tx.done;
+  if (chart || linked) signalWrite();
+}
+
 /** Deleted with an undo. On a job, deleting is the owner's (can.remove): the
  *  cloud keeps a study's deleted_at for anyone else (STUDIES.sql). */
 export async function deleteStudy(id: ID): Promise<Restore> {

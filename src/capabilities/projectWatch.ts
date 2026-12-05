@@ -11,7 +11,7 @@ import { accessibleProject, readProjectDashboard, trackProjectDashboard } from '
 import { conversation } from './draftStore';
 import type { CapCtx, Capability } from './types';
 
-async function scopedProject(ctx: CapCtx) {
+export async function scopedProject(ctx: CapCtx) {
   const chat = await conversation(ctx);
   if (!chat.ok) return chat;
   const id = folderIdOf(chat.s);

@@ -137,8 +137,26 @@ export function defaultShift(shifts: readonly Shift[], t: number, minLeftMin = 3
   const endOfToday = new Date(t); endOfToday.setHours(23, 59, 59, 999);
   const next = windows.filter(w => w.from > t && w.from <= endOfToday.getTime()).sort((x, y) => x.from - y.from)[0];
   if (next) return { from: next.from, to: next.to, source: 'next', shift: next.shift };
-  const from = Math.ceil(t / HOUR) * HOUR;
+  const local = new Date(t);
+  const intoHour = (local.getMinutes() * 60 + local.getSeconds()) * 1000 + local.getMilliseconds();
+  const from = intoHour ? t + HOUR - intoHour : t;
   return { from, to: from + 8 * HOUR, source: 'hour' };
+}
+
+/** Resolve the form’s clock times on the date of the offered or previously agreed shift. */
+export function samplingShiftTimes(base: Pick<ShiftStart, 'from' | 'to'>, fromClock: string, toClock: string) {
+  const clock = (at: number) => new Date(at).toTimeString().slice(0, 5);
+  if (fromClock === clock(base.from) && toClock === clock(base.to)) return {from: base.from, to: base.to};
+  const at = (day: number, hm: string) => {
+    const date = new Date(day);
+    const [hour, minute] = hm.split(':').map(Number);
+    date.setHours(hour, minute, 0, 0);
+    return date;
+  };
+  const from = fromClock === clock(base.from) ? base.from : at(base.from, fromClock).getTime();
+  const end = at(from, toClock);
+  if (end.getTime() <= from) end.setDate(end.getDate() + 1);
+  return {from, to: end.getTime()};
 }
 
 /** The shift, in words — where the default came from, so a person is told and not left to notice. */

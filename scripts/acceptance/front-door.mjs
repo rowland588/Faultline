@@ -1,26 +1,6 @@
 import { openAddLines } from '../lib/setup.mjs';
 import { scopePage } from '../lib/pageHeader.mjs';
-/* THE ONE HOME, DRIVEN — as it is since 23 October (Rowland: "What's the point of home? ... The control
- * room, is it required? ... I literally start using it and I've got no idea where I am. I lose myself";
- * the shape chosen: one home, a fixed menu). The front door that stood at #/ (20 October) is gone: its
- * three kinds of change are New project's, its tools the Tools page's, its places the Factory page's.
- *
- * From an empty device:
- *
- *   1  #/ is the Factory page — its name, the menu (Factory · Projects · Problems · Actions · Tools,
- *      Reports at the foot) with Factory lit, its own tabs (Lines · Set up since 14 November — the Overview and the Story reached from the board's Report ▾; Overview · Story · Lines · Set up from 13 November; Story · Lines · Set up since 8 November, S5 — #/ the Story, #/room the board) and the bar
- *      saying Factory › Overview; no question, no front door
- *   2  Projects from the menu: New project offers the eight methods (M3, 31 October); the stage gate is one of them;
- *      commissioning project made opens with its own tabs, the menu the same with Projects
- *      lit, the bar starting ‹ Projects; that link back lands on Projects, listing it
- *   3  a line from the Factory's Lines: its tabs, Factory lit, ‹ Factory back to the Factory page
- *   4  the Factory page carries you back to where you were — the project and the line, each one tap
- *   5  old links (#/start, #/methods, #/design) land on the Factory page
- *   6  the phone: the bar Factory · Projects · ＋ · Problems · More on every page, the tabs across the
- *      top, nothing off the side
- *   and no console error anywhere.
- *
- *   node scripts/acceptance/front-door.mjs      (SMOKE_BASE, as smoke) */
+/* Verify the operational menu, named project and line entry, parent navigation, legacy links and phone layout. */
 import pkg from 'playwright';
 const { chromium } = pkg;
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:5191';
@@ -41,7 +21,7 @@ const errs = [];
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push(m.text()); });
 page.on('pageerror', e => errs.push(e.message));
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim();
-const go = async hash => { await page.goto(`${BASE}/${hash}`); await page.locator('.nv-main h1').first().waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(700); };
+const go = async hash => { await page.goto(`${BASE}/${hash}`, { waitUntil: 'commit' }); await page.locator('.nv-main h1, .ai.is-list').first().waitFor({ timeout: 90000 }); await page.waitForTimeout(700); };
 /* the menu, the same everywhere; the place you are in (a line under Factory, a project under Projects — 27 October) is `place` */
 const menu = async () => (await page.locator('.nv-rail .nv-ri:not(.is-place)').allInnerTexts()).map(flat);
 const place = async () => (await page.locator('.nv-rail .nv-ri.is-place').allInnerTexts()).map(flat);
@@ -50,16 +30,16 @@ const tabs = async () => (await page.locator('.nv-tabs .nv-tab').allInnerTexts()
 const tabOn = async () => flat(await page.locator('.nv-tabs .nv-tab.is-on').innerText().catch(() => ''));
 const bar = async () => flat(await page.locator('.nv-ctx').innerText().catch(() => ''));
 const h1 = async () => flat(await page.locator('.nv-main h1').first().innerText().catch(() => ''));
-const MENU = 'Factory · Tools · Actions · Projects · Luna';   /* Tools and Reports tabs of each place since 16 November (docs/NAV.md N3) */ //   /* Luna first (Faultline, 11 November), Today next (W7, 10 November) */
+const MENU = 'Luna · Tools · Actions · Projects';
 
-/* 1 — an empty device: #/ is the Story, the one home (8 November, docs/STORY.md S5); the board of lines is the Factory's Lines tab at #/room */
+/* The explicit legacy report and board addresses still open their own tabs. */
 await go('#/story');
-ok((await menu()).join(' · ') === MENU && (await lit()).join() === 'Factory', '1 the menu, Factory lit', `${(await menu()).join(' · ')} | ${(await lit()).join()}`);
+ok((await menu()).join(' · ') === MENU && (await lit()).length === 0, '1 the operational menu, legacy report stays distinct from Luna home', `${(await menu()).join(' · ')} | ${(await lit()).join()}`);
 ok((await tabs()).join(' · ') === 'Lines · Reports · Set up' && await tabOn() === 'Reports', '1 the factory\'s own tabs — Lines · Reports · Set up, Reports lit on the Story (16 November, docs/NAV.md N2) (14 November: one front page; the Overview and the Story are papers of it, in Report ▾ — before it: 27 October: the lines set up in Set up; every line\'s machines and programs on the line; 8 November: Home is the Story, the board its Lines tab, docs/STORY.md S5)', (await tabs()).join(' · '));
-ok(/Factory.*Story/.test(await bar()) || /^Factory$/.test(await bar()), '1 the bar says Factory › Story', await bar());
+ok((await bar()).startsWith('Site') && await page.locator('.nv-ctx span.nv-here').count() === 1 && await page.locator('.nv-ctx button.nv-here').count() === 0, '1 Site is a non-interactive scope label', await bar());
 ok(await page.locator('.fd-ask, .fd-lib, .fd-tools').count() === 0 && !/What do you need to get done/.test(await page.locator('.nv-main').innerText()), '1 no front door, no question');
 await go('#/room');
-ok(await h1() === 'Factory' && await tabOn() === 'Lines' && (await lit()).join() === 'Factory', '1 #/room is the Factory page — the board of lines, its Lines tab on, Factory lit', `${await h1()} | ${await tabOn()}`);
+ok(await h1() === 'Factory' && await tabOn() === 'Lines' && (await lit()).length === 0, '1 a saved Lines board URL opens its Lines tab', `${await h1()} | ${await tabOn()}`);
 
 /* 2 — Projects from the menu: a project made, its tabs, the way back */
 await page.locator('.nv-rail .nv-ri', { hasText: 'Projects' }).click(); await page.waitForTimeout(800);
@@ -83,7 +63,7 @@ await page.locator('.nv-tabs .nv-tab.is-on').waitFor();
 const ptabs = await tabs();
 /* The project's daily work and machine work have five clear destinations. */
 ok(ptabs.map(t => t.replace(/\d.*$/, '').trim()).join(' · ') === 'Now · Machines · Problems · Reports · More' && await tabOn() === 'Now', '2 its own pages as tabs — Now · Machines · Problems · Reports · More, Now on', `${ptabs.join(' · ')} [${await tabOn()}] ${page.url()}`);
-ok(/^Projects › Line 4 new case packer/.test(await bar()), '2 the bar starts with the way back: ‹ Projects', await bar());
+ok(/^Projects › Line 4 new case packer/.test(await bar()), '2 the bar starts with the parent: Projects', await bar());
 await scopePage(page, 'Problems'); await page.waitForTimeout(900);
 ok(/^Problems/.test(await tabOn()) && (await lit()).join() === 'Line 4 new case packer', '2 a tab opens its page, the menu unmoved', `${await tabOn()} | ${(await lit()).join()}`);
 await page.getByRole('button', { name: 'Back to Projects' }).click(); await page.waitForTimeout(900);
@@ -91,7 +71,7 @@ ok(/#\/projects$/.test(page.url()) && /Line 4 new case packer/.test(await page.l
 
 /* 3 — a line: made on Lines, its tabs, the way back */
 await go('#/factory');
-ok(await tabOn() === 'Set up' && (await lit()).join() === 'Factory', '3 Set up is the Factory\'s tab, Factory lit', `${await tabOn()} | ${(await lit()).join()}`);
+ok(await tabOn() === 'Set up' && (await lit()).length === 0, '3 the saved setup URL keeps its tab active', `${await tabOn()} | ${(await lit()).join()}`);
 await openAddLines(page, BASE);
 await page.getByLabel("The new line's name").fill('Line 9');
 await page.getByRole('button', { name: 'Add line' }).click(); await page.waitForTimeout(900);
@@ -100,30 +80,60 @@ await page.locator('li.fac-line[data-line="Line 9"] a.fac-line-name').click(); a
 ok(/#\/lines\//.test(page.url()), '3 a line opened from Lines', page.url());
 const ltabs = await tabs();
 ok(ltabs.join(' · ') === 'Overview · Machines · Problems · Actions · Programs · Tools · Performance · Reports · Settings' && await tabOn() === 'Overview', '3 its own pages as tabs, Overview on (Machines its own, 27 October)', ltabs.join(' · '));
-ok((await menu()).join(' · ') === MENU && (await lit()).join() === 'Line 9', '3 the same menu, the line named under Factory and lit', (await lit()).join());
-ok(/^Factory › Line 9/.test(await bar()), '3 the bar starts with the way back: ‹ Factory', await bar());
+ok((await menu()).join(' · ') === MENU && (await lit()).join() === 'Line 9', '3 the same menu, the line named and lit', (await lit()).join());
+ok(/^Luna › Line 9/.test(await bar()), '3 the named line’s parent is Luna', await bar());
 await scopePage(page, 'Programs'); await page.waitForTimeout(900);
 ok(await tabOn() === 'Programs' && /line=/.test(page.url()) && (await lit()).join() === 'Line 9', '3 its Programs tab, still in the line', `${await tabOn()} | ${page.url()}`);
-await page.getByRole('button', { name: 'Back to the factory' }).click(); await page.waitForTimeout(900);
-ok((await lit()).join() === 'Factory' && /^(Story|Lines|Reports)$/.test(await tabOn()) && (await menu()).map(x => x.replace(/ \d+$/, '')).join(' · ') === MENU, '3 ‹ Factory lands on the Factory — the Story, or its Lines (8 November, S5)', `${await tabOn()} | ${page.url()} | lit=${(await lit()).join()} | menu=${(await menu()).join(' · ')}`);
+await page.getByRole('button', { name: 'Back to Luna' }).click(); await page.waitForTimeout(900);
+await page.locator('.ai.is-list').waitFor();
+ok(new URL(page.url()).hash === '#/', '3 line parent control opens Luna home', page.url());
 
 /* 4 — where you were, one tap back (the board at #/room carries it) */
 await go('#/room');
-const places = (await page.locator('.fd-places li').allInnerTexts()).map(flat);
+const recent = page.locator('.fd-places li');
+await recent.filter({ hasText: 'Line 4 new case packer' }).waitFor();
+await recent.filter({ hasText: /^Line 9/ }).waitFor();
+const places = (await recent.allInnerTexts()).map(flat);
 ok(places.some(p => /Line 4 new case packer/.test(p)) && places.some(p => /^Line 9/.test(p)), '4 the Factory\'s Lines page carries the project and the line you were in', places.join(' | '));
 await page.locator('.fd-places li', { hasText: 'Line 4 new case packer' }).locator('button').click(); await page.waitForTimeout(1000);
 ok(/#\/project\//.test(page.url()) && (await lit()).join() === 'Line 4 new case packer', '4 one tap back into the project', page.url());
 
-/* 5 — old links land on the Factory (the one home: the Story since 8 November, S5) */
-for (const old of ['#/start', '#/methods', '#/design?say=Line%202%20keeps%20stopping']) {
+/* A named destination returns to the exact project page where it was opened. */
+const projectBeforePicker = page.url();
+await page.getByRole('button', { name: 'Go to another line or project' }).click();
+const picker = page.getByRole('dialog').locator('.nv-sw');
+const offered = await picker.locator('.nv-sw-i b').allInnerTexts();
+ok(offered.includes('Line 9') && offered.includes('Line 4 new case packer') && !offered.includes('Factory'),
+  '4 Go to lists named lines and projects');
+await picker.getByRole('textbox').fill('Line 9');
+await picker.getByRole('button', { name: /^Line 9/ }).click();
+await page.waitForURL('**/#/lines/*');
+await page.locator('.nv-rail .nv-ri.is-on', { hasText: 'Line 9' }).waitFor();
+ok((await lit()).join() === 'Line 9', '4 choosing the named line opens its own page');
+await page.getByRole('button', { name: 'Back — to the page you were on' }).click();
+await page.waitForURL(projectBeforePicker, { waitUntil: 'commit' });
+await page.locator('.nv-rail .nv-ri.is-on', { hasText: 'Line 4 new case packer' }).waitFor();
+ok((await lit()).join() === 'Line 4 new case packer', '4 Back returns to the project where the line was selected');
+
+/* Retired front doors open a passive Luna home. A prompt in an old design link cannot start a chat. */
+const chatActivity = () => page.evaluate(async () => {
+  const { listAllStudies } = await import('/src/db.ts');
+  const { isConversation } = await import('/src/colleague/conversation.ts');
+  return (await listAllStudies()).filter(s => !s.deletedAt && isConversation(s))
+    .map(s => [s.id, s.facts.turns?.length ?? 0, s.facts.actions?.length ?? 0]).sort();
+});
+const beforeOldLinks = JSON.stringify(await chatActivity());
+for (const old of ['#/start', '#/methods', '#/design', '#/design?say=Line%202%20keeps%20stopping']) {
   await go(old);
-  ok((await lit()).join() === 'Factory' && /^(Story|Lines|Reports)$/.test(await tabOn()), `5 an old link (${old}) lands on the Factory`, `${await tabOn()} | ${page.url()}`);
+  await page.locator('.ai.is-list').waitFor();
+  ok(await page.locator('.ai.is-chat').count() === 0 && beforeOldLinks === JSON.stringify(await chatActivity()),
+     `5 ${old} opens Luna home without starting the old prompt`, page.url());
 }
 
 /* 6 — the phone */
 await page.setViewportSize({ width: 390, height: 800 });
-const BAR_FACTORY = 'Factory · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November (docs/NAV.md N3) */ //   /* Problems the line's, 27 October */
-const BAR_PROJECT = 'Factory · Tools · Problem · Actions · More';   /* project-scoped bar (A3) */
+const BAR_FACTORY = 'Luna · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November (docs/NAV.md N3) */ //   /* Problems the line's, 27 October */
+const BAR_PROJECT = 'Luna · Tools · Problem · Actions · More';   /* project-scoped bar (A3) */
 for (const [h, want] of [['#/story', BAR_FACTORY], ['#/room', BAR_FACTORY], ['#/projects', BAR_FACTORY], ['#/factory', BAR_FACTORY], [projectAt, BAR_PROJECT]]) {
   await go(h);
   const five = (await page.locator('.nv-bar .nv-bi').allInnerTexts()).map(flat).join(' · ');

@@ -1,3 +1,4 @@
+import { savedFilmPreview } from './lessonFilmPlayer';
 import { KpiTracker } from './RoomShowcaseMedia';
 import { savedTrackerData,trackerHtml,type TrackerReadings,type Kpi } from './roomShowcase';
 import { useEffect, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import type { ColleagueTurn } from './conversation';
 import { dashboardDownload, illustratedHtml, type HtmlArtifact } from './htmlArtifacts';
 import type { CapCtx } from '../capabilities/types';
 import { onDataChange } from '../db';
-import { refreshDashboard } from './dashboardTracking';
+import { dashboardTimes, refreshDashboard } from './dashboardTracking';
 import type { DashboardView } from './dashboardView';
 import { deliverBlob } from '../lib/savePdf';
 import { paneSrc, WORK_PANE } from '../lib/pane';
@@ -18,6 +19,7 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
   const [status, setStatus] = useState('');
+  const [latest, setLatest] = useState<Pick<HtmlArtifact, 'id' | 'checkedAt' | 'recalculatedAt'>>();
   const [pending, setPending] = useState<DashboardView | null | undefined>(undefined);
   const refresh = useRef<() => void>();
   const live = artifact.tracking === 'live';
@@ -36,8 +38,8 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
       if (closed || running || document.hidden) return;
       running = true;
       try {
-        await refreshDashboard(context(), cid, artifact.id, false, force);
-        if (!closed) setStatus('Checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        const updated = await refreshDashboard(context(), cid, artifact.id, false, force);
+        if (!closed) { setLatest({ id: updated.id, checkedAt: updated.checkedAt, recalculatedAt: updated.recalculatedAt }); setStatus(''); }
       } catch (e) {
         if (!closed) setStatus('Showing the last saved data. ' + (e instanceof Error ? e.message : 'Source unavailable.'));
       } finally {
@@ -65,8 +67,8 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
     return () => { refresh.current = undefined; closed = true; unsub(); window.clearInterval(interval); window.clearTimeout(timer); window.removeEventListener('focus', queue); document.removeEventListener('visibilitychange', queue); };
   }, [artifact.id, artifact.tracking, canRegen, live, cid, context, visible]);
 
-  const [preview, setPreview] = useState<{url:string; html:string}>();
-  const {html, reportId, reportVersion} = artifact;
+  const [preview, setPreview] = useState<{url:string; html:string; playable:boolean}>();
+  const {html, reportId, reportVersion, format} = artifact;
   const hasRecipe = !!artifact.recipe;
   useEffect(() => { setPending(undefined); }, [artifact.updatedAt]);
   const view = pending === undefined ? artifact.recipe?.view : pending ?? undefined;
@@ -91,19 +93,26 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   useEffect(() => {
     // Keep the same iframe and scroll position when focus returns to the app.
     let closed = false, url = '';
-    void (hasRecipe ? Promise.resolve(html) : illustratedHtml(html, cid, reportId, reportVersion)).then(contents => {
+    void (async () => {
+      const film = !hasRecipe && await savedFilmPreview(html, format);
+      const contents = film || (hasRecipe ? html : await illustratedHtml(html, cid, reportId, reportVersion));
       if (closed) return;
       url = URL.createObjectURL(new Blob([contents], { type: 'text/html;charset=utf-8' }));
-      setPreview({url, html:contents});
-    });
+      setPreview({url, html:contents, playable: !!film});
+    })();
     return () => { closed = true; if (url) URL.revokeObjectURL(url); };
-  }, [html, reportId, reportVersion, cid, hasRecipe]);
+  }, [html, reportId, reportVersion, cid, hasRecipe, format]);
+  const times = dashboardTimes(latest?.id === artifact.id ? {
+    checkedAt: Math.max(artifact.checkedAt ?? 0, latest.checkedAt ?? 0),
+    recalculatedAt: Math.max(artifact.recalculatedAt ?? 0, latest.recalculatedAt ?? 0),
+  } : artifact, live);
+  const detail = [status, times].filter(Boolean).join(' · ');
   return <div className="luna-art-preview">
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
-    }}><span role="status">{live ? 'Live · ' + (status || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (status ? ' · ' + status : '') : 'Saved in Artifacts'}</span>{canRegen && (periods.length > 0 || lines.length > 0) && <span className="luna-art-filters">{periods.length > 0 && <label><span>Period</span><select value={view?.period ?? ''} onChange={event => applyView({ period: event.target.value || undefined })}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}{lines.length > 0 && <label><span>Line</span><select value={view?.line ?? ''} onChange={event => applyView({ line: event.target.value || undefined })}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}</span>}{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
-    {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe title={artifact.title} sandbox="allow-same-origin" src={preview.url} data-artifact-preview={artifact.id} />}
+    }}><span role="status">{live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>{canRegen && (periods.length > 0 || lines.length > 0) && <span className="luna-art-filters">{periods.length > 0 && <label><span>Period</span><select value={view?.period ?? ''} onChange={event => applyView({ period: event.target.value || undefined })}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}{lines.length > 0 && <label><span>Line</span><select value={view?.line ?? ''} onChange={event => applyView({ line: event.target.value || undefined })}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}</span>}{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
+    {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} data-artifact-preview={artifact.id} />}
   </div>;
 }
 

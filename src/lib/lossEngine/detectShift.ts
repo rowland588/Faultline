@@ -11,11 +11,11 @@ export function looksLikeLossShiftFile(name: string, text?: string): boolean {
   return hints.filter(h => first.includes(h)).length >= 2;
 }
 
-/** Quick parse check — headers map and at least sigma or good present. */
+/** A shift file with a recorded production total. Zero good packs counts. A missing or negative figure does not. */
 export function probeLossShift(text: string): { ok: boolean; refused: string[] } {
   const headers = text.trim().split(/\r?\n/)[0]?.split(/[,;\t]/) ?? [];
   const p = parseLossShiftCsv(text, guessMapping(headers));
   if (p.refused.some(r => /empty/i.test(r))) return { ok: false, refused: p.refused };
-  const hasShift = p.facts.sigmaMinutes > 0 && !p.refused.some(r => /good_packs|sigma_minutes/.test(r));
+  const hasShift = p.facts.sigmaMinutes > 0 && p.refused.length === 0;
   return { ok: hasShift, refused: p.refused };
 }

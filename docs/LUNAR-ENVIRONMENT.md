@@ -25,10 +25,10 @@ stays. Internal identifiers (storage keys, the database, CSS classes, the domain
 
 ## 2. The shape
 
-**The front of LUNAR is LUNA — a different product shell.** With AI Mode on, `#/ai` is Luna's home (and `#/` while AI Mode is on): her
-conversation, the work it brings into view, and one quiet bar — no factory rail, no scope tabs (`isEnvRoute`, `ui/Frame` `is-env`). **Faultline**
-is reached through *Faultline* in that bar (`#/room`) or Everything. With AI Mode off, `#/` is the app as it was (the Story; the consultant's
-home with more than one customer), so Manual Mode is complete and the old experience is one switch away. Luna env routes also include
+Luna is the signed-in home at `#/` and `#/ai`. A device with AI paused shows Luna and a Resume button.
+Resuming from a saved conversation opens that same conversation. Generic `#/start`, `#/methods` and `#/design`
+bookmarks open Luna. A named method, saved project, line or report keeps its own address.
+Luna env routes also include
 Today (as Luna's door), conversation, present, usage and exam — see `colleague/environment` `isEnvRoute`.
 
 | Layer | What it is | Built on |

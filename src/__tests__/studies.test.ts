@@ -56,6 +56,25 @@ describe('kept on the device', () => {
     expect(raw?.name).toBe('Weight accuracy 400 g');
   });
 
+  it('makes one diagram across concurrent requests and only undoes the chart made by that talk', async () => {
+    const db = await freshDb();
+    await db.putStudy(study({id: 'talk', tool: 'talk', facts: {}}));
+    const chart = (id: string) => study({id, tool: 'calc', facts: {fromTalk: {talk: 'talk', at: 20}}});
+    const created = await Promise.all([db.makeTalkDiagram(chart('first')), db.makeTalkDiagram(chart('other'))]);
+    expect(created.filter(Boolean)).toHaveLength(1);
+    const linked = (await db.getStudy('talk'))!.facts.made!.id;
+    expect((await db.listAllStudies()).filter(s => s.tool === 'calc').map(s => s.id)).toEqual([linked]);
+    await db.undoTalkDiagram('unrelated-talk', linked);
+    expect(await db.getStudy(linked)).toBeDefined();
+    await db.undoTalkDiagram('talk', linked);
+    expect(await db.getStudy(linked)).toBeUndefined();
+    expect((await db.getStudy('talk'))!.facts.made).toBeUndefined();
+    expect(await db.listTombstones()).toEqual(expect.arrayContaining([expect.objectContaining({id: linked, kind:'studies'})]));
+    expect(await db.makeTalkDiagram(chart('new'))).toBe(true);
+    await db.undoTalkDiagram('talk', linked);
+    expect((await db.getStudy('talk'))!.facts.made?.id).toBe('new');
+  });
+
   it('a delete travels, and the undo puts it back', async () => {
     const db = await freshDb();
     await db.putStudy(study());

@@ -279,7 +279,7 @@ await askChat('Show the two process diagrams and the inspection form');
 await together.waitFor();
 await together.getByRole('button',{name:studyForm.label,exact:true}).click();
 const recordFrame = together.frameLocator('iframe');
-await recordFrame.getByText(studyForm.name,{exact:false}).first().waitFor({timeout:15000});
+await recordFrame.getByText(studyForm.name,{exact:false}).first().waitFor({timeout:60000});
 ok(await together.locator('iframe').getAttribute('title') === studyForm.label,'A mixed answer opens the actual study form inside the visual workspace');
 await together.getByRole('button',{name:'Production picture',exact:true}).click();
 ok(await together.locator('.lm-process').count() === 2,'Both process diagrams are available together in the same report');

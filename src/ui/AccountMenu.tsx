@@ -113,7 +113,7 @@ export function AccountMenu() {
               <button className="linkish" type="button" disabled={savingName} onClick={() => setDraftName(null)}>Cancel</button>
               {nameError && <span role="alert">{nameError}</span>}
             </form>}
-          <SheetRow label="Luna" value={aiOn ? 'On' : 'Off'} onClick={() => setAiMode(!aiOn)} />
+          <SheetRow label="AI responses" value={aiOn ? 'On' : 'Paused'} onClick={() => setAiMode(!aiOn)} />
           <SheetRow label="Your brand" value={brandRead ? `${brandRead.name}${brandRead.business ? ` · ${brandRead.business}` : ''}` : 'Not set'}
             onClick={() => { setOpen(false); setBrand(true); }} />
           <SheetRow label="How I work" value={prefsSet ? 'Set' : 'Not set'} onClick={() => { setOpen(false); setPrefs(true); }} />
@@ -121,7 +121,8 @@ export function AccountMenu() {
         {profile?.is_super && (
           <Fold id="acct-management" title="Administration" start={false}>
             <SheetRow label="Team & invites" onClick={() => { setOpen(false); setTeam(true); }} />
-            {open && <AiBudgetRow onOpen={() => { setOpen(false); nav('/ai/usage'); }} />}
+            {open && (aiOn ? <AiBudgetRow onOpen={() => { setOpen(false); nav('/ai/usage'); }} /> :
+              <SheetRow label="AI usage" onClick={() => { setOpen(false); nav('/ai/usage'); }} />)}
           </Fold>
         )}
         <details className="acct-backup">

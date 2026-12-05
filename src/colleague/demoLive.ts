@@ -151,19 +151,3 @@ export function projectView(category: string): ConvReport {
     ],
   };
 }
-
-export function followView(category: string): ConvReport {
-  const group = ranked.rows.find((row) => row.category === category) ?? ranked.rows[0];
-  return {
-    id: 'demo-follow-' + group.category,
-    title: 'Watch ' + group.category.toLowerCase() + ' minutes',
-    form: 'report',
-    version: 1,
-    at: 0,
-    updated: 0,
-    sourceNote: 'A rule for the next reading. Not a new conclusion.',
-    sections: [
-      { id: 'rule', kind: 'recommendation', heading: 'Each week', text: 'Read ' + group.category.toLowerCase() + ' minutes from the packing stop log and compare them with the ' + group.mins + ' minute baseline from this demo week.', by: 'luna' },
-    ],
-  };
-}

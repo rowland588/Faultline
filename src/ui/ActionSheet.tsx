@@ -1,3 +1,4 @@
+import { ActionOutcomePanel } from './ActionOutcome';
 import { ActionSources } from './ActionFollowUp';
 /* THE ACTION, EDITED — the one editor, for the board, the list and a Case.
  *
@@ -260,6 +261,7 @@ export function ActionSheet({ editing, lines, impact, onClose }: {
         )}
         {/* THE STUDIES BEHIND IT (lib/study): how we know it was needed, what
             proved it, before → after on the same study, and Prove it. */}
+        {!editing.isNew && s.projectId && <ActionOutcomePanel action={editing.step} lines={lines} editable={!ro} />}
         <ActionSources sources={s.sources} onGo={onClose} />
         {!editing.isNew && s.projectId && <FixStudies projectId={s.projectId} kind="action" id={s.id} can={can} />}
         {error && <p role="alert">{error}</p>}

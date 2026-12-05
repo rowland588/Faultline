@@ -13,6 +13,7 @@ import { nav } from '../../state/useRoute';
 import { SavedCopiesList, useKeptHere } from '../../ui/SavedCopies';
 import { Fold } from '../../ui/Fold';
 import { currentTalkDocuments } from '../../tools/talk/talk';
+import { isLineReportStudy } from './lineBundle';
 import { DOC_KIND_WORD } from '../../tools/talk/talkAssist';
 
 interface CurrentReport {studyId:string;turnId:string;title:string;kind:string;at:number}
@@ -24,7 +25,7 @@ export function LineReports({ wsId, disabled, summary }: { wsId: string; disable
     let live=true,epoch=0;
     const load=()=>{const request=++epoch;void listStudiesForLine(wsId).then(studies=>{
       if(!live || request!==epoch)return;
-      const talks=studies.filter(s=>!s.deletedAt && s.tool==='talk');
+      const talks=studies.filter(s=>s.tool==='talk' && isLineReportStudy(s));
       setTalkCopies({wsId,
         reports:talks.flatMap(s=>currentTalkDocuments(s.facts.turns ?? []).map(t=>({studyId:s.id,turnId:t.id,title:t.doc.title,kind:DOC_KIND_WORD[t.doc.kind],at:t.docUpdatedAt ?? t.at}))).sort((a,b)=>b.at-a.at),
         items:talks.flatMap(s=>(s.facts.turns ?? []).flatMap(t=>(t.pdfs ?? []).map(p=>({id:p.id,key:p.key,name:p.name,at:p.at,updatedAt:p.at,size:0,page:`#/talk/${s.id}`,ids:[wsId,s.id],workspaceId:wsId,kind:'other',audience:'internal' as const}))))});

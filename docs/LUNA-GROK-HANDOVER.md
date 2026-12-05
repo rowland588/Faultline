@@ -1,5 +1,9 @@
 # Grok handover for Luna
 
+## Speech provider contract
+
+The Vercel speech endpoint returns MP3 to signed-in callers. Its GET response describes server configuration. Use a signed-in playback check to verify sound. Preserve the seven-second server deadline, the browser startup fallback, and cancellation during both loading and playback when changing the provider. The clip in `scripts/fixtures/cloud-voice-silence.mp3` is three seconds of synthetic silence for that browser check.
+
 Luna is a personal operational improvement assistant. Faultline is the operational toolset inside Luna. The owner wants Grok to improve graphics, animations, video and presentations. Visual work can proceed independently of switching the production chat provider. Start with AGENTS.md, the Jarvis handoff and the newest STATE entry. Compare origin/main with production version.json and inspect open PRs before treating a feature as deployed.
 
 ## What the API owns

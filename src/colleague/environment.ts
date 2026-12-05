@@ -1,17 +1,11 @@
-/* THE ENVIRONMENT — Faultline with LUNA at its centre (11 November, docs/LUNAR-ENVIRONMENT.md — Rowland: "When I open Faultline … I should feel
- * as though I've entered an intelligent operational environment where LUNA is ready to work with me. Everything else is there,
- * incredibly powerful, but it sits behind her and comes into view when we need it.")
- *
- * With AI Mode on, the front of the app (#/) and #/ai are the environment: Luna's conversation, the work it brings into view beside it,
- * and a thin bar (☰ the left drawer of chats, Projects and Library; Settings). Back to Faultline is in the drawer foot. Everything is in Settings and ⌘., not the first screen. With AI Mode off, #/ is
- * the app as it was — the Story, or the consultant's home — and nothing here changes it. Every other page keeps its address and its frame. */
+/* Luna owns the product home even when AI is paused on this device. */
 import type { Route } from '../state/useRoute';
 
 /** Is this route the Luna product shell — no factory rail or scope tabs (docs/DIRECTION.md 23 November)? */
 export function isEnvRoute(r: Pick<Route, 'name' | 'query'>, aiOn: boolean): boolean {
-  if (!aiOn) return false;
-  if (r.name === 'ai' || r.name === 'aiPresent' || r.name === 'aiConversation' || r.name === 'aiUsage' || r.name === 'aiExam' || r.name === 'today') return true;
-  return r.name === 'home' && r.query.get('present') !== '1';
+  if (r.name === 'home') return r.query.get('present') !== '1';
+  if (r.name === 'ai' || r.name === 'aiConversation') return true;
+  return aiOn && (r.name === 'aiPresent' || r.name === 'aiUsage' || r.name === 'aiExam' || r.name === 'today');
 }
 
 /* ---- A page shown AS THE WORK beside Luna (kept for conversation-made charts/results; Everything destinations navigate instead) */
@@ -29,5 +23,17 @@ export const onEverything = (f: () => void): (() => void) => { window.addEventLi
 
 /* ---- Conversations, one click (24 November — ChatGPT ☰ left drawer; the env bar’s hamburger, never buried in ⋯) */
 const CHATS = 'lunar-chats';
-export const openChats = (): void => { window.dispatchEvent(new Event(CHATS)); };
-export const onChats = (f: () => void): (() => void) => { window.addEventListener(CHATS, f); return () => window.removeEventListener(CHATS, f); };
+// The shell loads before the conversation on a cold start. Keep a tap until that page is ready.
+let pendingChatRoute: string | undefined;
+export const openChats = (): void => {
+  const handled = !window.dispatchEvent(new Event(CHATS, { cancelable: true }));
+  pendingChatRoute = handled ? undefined : window.location.hash;
+};
+export const onChats = (open: () => void): (() => void) => {
+  const receive = (event: Event) => { event.preventDefault(); open(); };
+  window.addEventListener(CHATS, receive);
+  const pending = pendingChatRoute;
+  pendingChatRoute = undefined;
+  if (pending === window.location.hash) open();
+  return () => window.removeEventListener(CHATS, receive);
+};

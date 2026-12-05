@@ -138,7 +138,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     `Current Luna project: ${folderTitle(folder)}.`,
     `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For delete or archive use archive_luna_project on its own confirmation card. To bring the work back use restore_luna_project.`,
     engagement?.goal ? `Project goal: ${engagement.goal}` : '',
-    engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence.` : 'This project has no method yet.',
+    engagement?.faultlineProjectId ? `Method record: ${engagement.faultlineProjectId}. Read project_state for its measured evidence. For “did the action work?” use action_outcomes and quote its baseline, follow-up, sample and limits. Use link_action_outcome to link named shift evidence on confirmation.` : 'This project has no method yet.',
     ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
     engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
   ].filter(Boolean).join('\n') : undefined;

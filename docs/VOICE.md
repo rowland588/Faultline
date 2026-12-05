@@ -1,5 +1,11 @@
 # Voice — dictation and the two-way voice conversation (9 November)
 
+## Cloud speech and interruptions
+
+Luna requests one MP3 sentence at a time. The server shares a seven-second deadline between sign-in verification and speech retrieval, checks the response format and carries cancellation upstream. The browser allows eight seconds for the audio to start. If startup fails it speaks the sentence with the device voice and uses that voice for the next 30 seconds. A spoken stop cancels the pending sentence or the playing audio and leaves the microphone available.
+
+The voice browser check uses a synthetic signed-in session, a delayed request and a silent MP3. It exercises interruption during loading and actual browser audio playback. Acoustic behaviour on a physical handset requires a device check.
+
 **2 December — Luna’s own voice.** When `XAI_API_KEY` is set, replies are spoken with the library voice `luna` (`/api/luna-speak`, signed-in only). The key is not in the browser. Speed still follows the existing delivery. Pitch stays with the phone’s voice. If the server has no key, the person has picked a phone voice, or a sentence fails, she uses `speechSynthesis` as before.
 
 **25 November — interrupting Luna.** Conversation listens during playback on speakers and headsets by default. Say “Luna, stop” to silence her and leave the microphone ready, or speak a new question to take the floor. A recognised command stays out of the chat. The first distinct words on speakers interrupt playback. On a recognised headset speech onset can silence it sooner. Voice settings also offer headset-only or tap-to-interrupt. The browser and device still supply speech recognition.

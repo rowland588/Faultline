@@ -8,6 +8,7 @@ import { openApp } from '../lib/tocBrowser.mjs';
 const dir = await mkdtemp(join(tmpdir(), 'luna-live-'));
 const t = await openApp({width:1440,height:900,serviceWorkers:'allow',args:['--disable-gpu','--disable-webgl']});
 const {page,ok} = t;
+page.setDefaultNavigationTimeout(120_000);
 page.on('pageerror',e=>console.error(e.stack));
 try {
   await t.seed();
@@ -21,19 +22,25 @@ try {
   },cid);
   let remoteBytes;
   let offline = false;
-  let linkReads = 0;
+  let linkReads = 0, unchangedReads = 0, remoteVersion;
   let heldRequest;
   await page.route('**/functions/v1/link',async r=>{
     linkReads++;
     if(offline)return r.abort('internetdisconnected');
     if (heldRequest) await heldRequest;
-    return r.fulfill({headers:{'content-type':'application/octet-stream','x-link-name':'Packing.xlsx','access-control-expose-headers':'x-link-name'},body:remoteBytes});
+    const resource = 'a'.repeat(64), etag = '"' + remoteVersion + '"';
+    const validator = r.request().postDataJSON()?.validator;
+    if (validator?.resource === resource && validator.etag === etag) {
+      unchangedReads++;
+      return r.fulfill({ status:204, headers:{'x-link-unchanged':'1','access-control-expose-headers':'x-link-unchanged'} });
+    }
+    return r.fulfill({headers:{'content-type':'application/octet-stream','x-link-name':'Packing.xlsx','x-link-resource':resource,'x-link-etag':encodeURIComponent(etag),'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag'},body:remoteBytes});
   });
   const register = async (version, sameClient = true) => {
     const path = join(dir,version+'.xlsx');
     execFileSync('node',['scripts/workbook/make-marked-workbook.mjs',path,...(version==='first'?[]:['--later'])]);
     const content = await readFile(path);
-    if(version === 'first' || version === 'remote')remoteBytes = content;
+    if (version === 'first' || version === 'remote') { remoteBytes = content; remoteVersion = version; }
     const expected = JSON.parse(await readFile(path+'.expected.json','utf8')).byShift.Nights;
     if(version==='remote')return {expected};
     const bytes = content.toString('base64');
@@ -96,10 +103,23 @@ try {
     if (!r.ok) throw Error(r.why);
     return r.data.readings[0].metrics[0].baseline;
   }, {cid,artifactId});
+  const freshness = () => page.evaluate(async id => {
+    const { getStandingArtifact } = await import('/src/colleague/htmlArtifacts.ts');
+    const { checkedAt, recalculatedAt } = await getStandingArtifact(id);
+    return { checkedAt, recalculatedAt };
+  }, artifactId);
+  const initialTimes = await freshness(), beforeUnchanged = unchangedReads;
   await register('foreign',false);
   await page.getByRole('button',{name:'Refresh now'}).click();
   await page.getByText(/Live · Checked/).waitFor();
   ok(await awaitValue(first.expected),'A newer copy at the same URL belonging to another customer is excluded');
+  await page.waitForFunction(async ({id, at}) => {
+    const {getStandingArtifact} = await import('/src/colleague/htmlArtifacts.ts');
+    return (await getStandingArtifact(id)).checkedAt > at;
+  }, {id:artifactId, at:initialTimes.checkedAt});
+  const sameTimes = await freshness();
+  ok(unchangedReads > beforeUnchanged && sameTimes.recalculatedAt === initialTimes.recalculatedAt, 'An unchanged workbook advances Checked without downloading or recalculating it');
+  ok(await page.getByRole('status').filter({hasText:/Checked .*Recalculated /}).count() > 0, 'The live tracker shows both times');
   const later=await register('remote');
   const beforeReads=linkReads;
   await page.evaluate(()=>{
@@ -108,6 +128,8 @@ try {
     window.dispatchEvent(new Event('focus'));
   });
   ok(await awaitValue(later.expected) && first.expected!==later.expected && linkReads>beforeReads,`A changed Excel file at the original URL updates Nights from ${first.expected} to ${later.expected}`);
+  const changedTimes = await freshness();
+  ok(changedTimes.recalculatedAt > sameTimes.recalculatedAt, 'A changed workbook advances Recalculated');
   await ask('Turn that graph into an HTML dashboard');
   await page.getByText(/already tracking its source in Artifacts/).waitFor();
   ok(await awaitValue(later.expected),'Requesting the dashboard again opens the live figures without quoting the old graph');

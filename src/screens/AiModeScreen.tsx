@@ -1,3 +1,4 @@
+import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
@@ -100,7 +101,7 @@ import {
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
-import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
+import { aiModeOn, useAiMode, useDeviceFlag } from '../colleague/aiMode';
 import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
 import { conversationAct, discussionOnly, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
@@ -110,7 +111,7 @@ import { artifactRefs } from '../colleague/conversationArtifact';
 import { enterConversationMode } from '../colleague/lunaPanel';
 import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
-import { navigationIntent, projectMatches } from '../colleague/voiceNavigation';
+import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
   EARCON_KEY, FLOOR_LIMIT, HeadsetButton, SAY_TO_ANSWER, ScreenKeeper, buttonSaid, cardPrompt, earcon, floorCheck, jobBatchCardPrompt, keepSaid, phaseOf, pressAction,
@@ -275,15 +276,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     return undefined;
   }, [lineQ, projectQ, panelLine, panelProject, lines, projects]);
 
-  if (!on) {
-    return (
-      <div className="wrap ai-off" data-ai-off>
-        <h1 className="pace-title">AI Mode is off</h1>
-        <p className="pace-lede">Faultline works the same without it — every page, tool and paper is here in Manual Mode. Turned on, Luna — Faultline’s AI colleague — sits in the top bar as Ask Luna: she reads the lines, problems and tools for you, and changes nothing until you say so.</p>
-        <button type="button" className="btn btn-primary" onClick={() => setAiMode(true)}><Icon name="spark" size="1.05em" />Turn AI Mode on</button>
-      </div>
-    );
-  }
+  if (!on) return <LunaPaused />;
 
   const pick = (id?: string) => {
     setOverviewId(undefined);
@@ -364,7 +357,10 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
         <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
-        if (shownRef.current && slotRef.current === 'page' && /^#\/ai(\?|$)/.test(window.location.hash)) try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
+        const current = parseRoute(window.location.hash);
+        if (shownRef.current && slotRef.current === 'page' && (current.name === 'ai' || (current.name === 'home' && current.query.get('present') !== '1'))) {
+          try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
+        }
       }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} onEndNote={leaveNote} />
       </div>
       <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
@@ -483,6 +479,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   /* THE WORK PANE (lib/pane): the real page the conversation is working on, beside it */
   const [work, setWork] = useState<WorkRef | null>(null);
   const [workOpen, setWorkOpen] = useState(false);
+  const returnedChart = useRef<{ cid?: string; work: WorkRef }>();
   const [workSays, setWorkSays] = useState('');
   const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem('fl-ai-wide'); return v === null ? null : v !== '0'; } catch { return null; } });
   const [recentSheet, setRecentSheet] = useState(false);
@@ -1124,7 +1121,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
   const ask = async (cid: string) => {
     visualDismissed.current = false;
-    if (asking) return;
+    if (asking || !aiModeOn()) return;
     const replyId = uid(), at = Date.now();
     const factsBeforeAsk = factsOfConversation((await getStudy(cid)) as ToolStudy);
     const conversationRoom = factsBeforeAsk.room;
@@ -1336,7 +1333,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           await recordStep(cid, rid, steps, step, by);
         },
         onWords: w => { if (!site || basis()) { setWords(w); vFeed(w, false); } },
-        stopped: () => stopAsk.current,
+        stopped: () => stopAsk.current || !aiModeOn(),
       });
       if (site && !basis() && end.ok && !end.stopped) { await needSource(); return; }
       if (end.ok) {
@@ -1503,8 +1500,16 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       }
     }
     const film = filmRequest(text);
+    const selectedWork = workOpen ? work : returnedChart.current?.cid === cid ? returnedChart.current.work : undefined;
+    returnedChart.current = undefined;
     if (film) {
-      const call = { id: uid(), name: 'make_media', input: { ...(film.ofThis ? { of: 'this' } : {}), ...(film.subject ? { subject: film.subject } : {}) } } as CapCall;
+      const selected = !film.ofThis ? {} : sourceTurn ? { turnId: sourceTurn }
+        : selectedWork?.kind === 'chart' && !film.subject ? { chartId: selectedWork.id }
+        : selectedWork?.kind === 'visuals' ? { turnId: selectedWork.id } : {};
+      const call = { id: uid(), name: 'make_media', input: {
+        ...(film.ofThis ? { of: film.oneChart ? 'chart' : 'this' } : {}), ...selected,
+        ...(film.subject ? { subject: film.subject } : {}),
+      } } as CapCall;
       const cap = capabilityByName('make_media');
       const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
       const words = r.ok ? r.says : r.why;
@@ -1712,23 +1717,32 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     }
     const route = navigationIntent(text, window.location.hash.startsWith('#/projects'));
     if (route) {
-      let href = route.kind === 'section' ? route.href : '/projects';
-      let words = `Opening ${route.kind === 'section' ? route.label : 'Projects'}.`;
-      if (route.kind === 'project') {
+      let href: string | undefined;
+      let search: { scope: 'lines' | 'site' | 'projects'; query: string } | undefined;
+      let words: string;
+      if (route.kind === 'section') {
+        href = route.href; words = `Opening ${route.label}.`;
+      } else if ('query' in route) {
+        search = { scope: route.kind, query: route.query };
+        words = route.query ? `Choose a line at ${route.query}.` : 'Choose a line by name or site.';
+      } else {
         const found = await runCall(ctx(), { id: uid(), name: 'find', input: { words: route.name } }, { confirmed: false });
         if (!found.ok) return false;
-        const matches = projectMatches(route.name, found.refs);
+        const matches = recordMatches(route.kind, route.name, found.refs);
         if (matches.length === 1) { href = matches[0].href; words = `Opening ${matches[0].label}.`; }
-        else if (matches.length > 1) words = `I found more than one project matching “${route.name}”. I’ve opened Projects so you can choose the right one.`;
-        else words = `I couldn’t find a project matching “${route.name}”. I’ve opened Projects so you can look there.`;
+        else {
+          search = { scope: route.kind === 'line' ? 'lines' : 'projects', query: route.name };
+          words = matches.length ? `Which ${route.kind} matching “${route.name}” did you mean?` : `I couldn’t find a ${route.kind} matching “${route.name}”. Try another name in search.`;
+        }
       }
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
       if (spokenNow && voiceOn.current) {
         vMove({ type: 'reply-words' }); setSaying(words);
         speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       }
-      if (spokenNow && voiceOn.current) { setLunaPanel('open'); nav(href); }
-      else openAsWork(href);
+      if (search) openSearch(search.scope, search.query);
+      else if (href && spokenNow && voiceOn.current) { setLunaPanel('open'); nav(href); }
+      else if (href) openAsWork(href);
       return true;
     }
     /* A LINK TO A FILE, PASTED AND SENT (21 November, docs/CONNECTED-LUNA.md X1b): the message is nothing but a share link — so it is
@@ -2410,7 +2424,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;
-  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} conversationPane={hall} onClose={() => { visualDismissed.current = true; setWorkOpen(false); }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); setWorkSays(''); }} onPresent={presentReport} />;
+  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} conversationPane={hall} onClose={() => {
+    if (work.kind === 'chart' || work.kind === 'visuals') returnedChart.current = { cid: sid.current ?? id, work };
+    visualDismissed.current = true; setWorkOpen(false);
+  }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); setWorkSays(''); }} onPresent={presentReport} />;
   const headCalm = envCalmEmpty && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
   const headBare = headCalm && !!barSlot;
   useEffect(() => {
