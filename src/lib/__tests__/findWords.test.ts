@@ -32,6 +32,7 @@ describe('every everyday job is found by the words a person would type', () => {
   const jobs: [string, string][] = [
     ['archive client', 'customers'], ['archive a customer', 'customers'], ['bring a customer back', 'customers'], ['unarchive', 'customers'], ['add a customer', 'customers'], ['new client', 'customers'],
     ['add a line', 'add-line'], ['new area', 'add-area'],
+    ['site reports', 'site-reports'],
     ['raise a problem', 'problems'], ['who owes what', 'actions'], ['late actions', 'actions'],
     ['reports', 'library'], ['download a pdf', 'library'],
     ['connect a file', 'connections'], ['connectors', 'connections'], ['sharepoint', 'connections'], ['excel', 'connections'], ['send email', 'connections'], ['outlook', 'connections'],
@@ -48,7 +49,7 @@ describe('every everyday job is found by the words a person would type', () => {
   it.each(jobs)('“%s” finds %s', (q, key) => { expect(found(q)).toContain(key); });
   it('keeps named admin tasks accessible and removes the old general Factory destinations', () => {
     expect(PLACES.map(p => p.key)).toEqual(['machines', 'projects', 'problems', 'actions', 'tools', 'library', 'customers', 'connections']);
-    expect(FINDS.map(p => p.key)).toEqual(['add-line', 'add-area', 'line-recovery', 'luna', 'people', 'templates', 'standing-jobs', 'account']);
+    expect(FINDS.map(p => p.key)).toEqual(['site-reports', 'add-line', 'add-area', 'line-recovery', 'luna', 'people', 'templates', 'standing-jobs', 'account']);
   });
   it('remind me tomorrow is Luna’s, not Faultline Actions', () => {
     expect(found('remind me tomorrow')).toContain('luna');
