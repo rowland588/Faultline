@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## She speaks first · 5 December 2026
+
+On Luna home and in a Luna conversation, when one customer is in hand, a note above the turns names the one thing Today's briefing says wants the person. The word beside it is Late, New, Behind, or Due soon. Show me writes that sentence into the conversation and opens Actions, the problem, or the project the briefing already points at. OK puts that sentence away on this device. A clear day shows no note. With several customers and none chosen, no note is shown.
+
 ## Luna conversations · 3 December 2026
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
