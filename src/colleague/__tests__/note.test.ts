@@ -28,10 +28,10 @@ describe('a note keeps a line until Luna is addressed', () => {
   });
 
   it('names a walk, a meeting, or both from what is already there', () => {
-    expect(captureLabel({ colleague: true })).toBe('Note');
-    expect(captureLabel({ colleague: true, turns: [{ id: 'p', at: 1, kind: 'photo' }] })).toBe('Walk');
-    expect(captureLabel({ colleague: true, room: ['Sarah — quality'] })).toBe('Meeting');
-    expect(captureLabel({ colleague: true, room: ['Sarah'], turns: [{ id: 'p', at: 1, kind: 'photo' }] })).toBe('Meeting · walk');
+    expect(captureLabel({})).toBe('Note');
+    expect(captureLabel({ turns: [{ kind: 'photo' }] })).toBe('Walk');
+    expect(captureLabel({ room: ['Sarah — quality'] })).toBe('Meeting');
+    expect(captureLabel({ room: ['Sarah'], turns: [{ kind: 'photo' }] })).toBe('Meeting · walk');
   });
 
   it('marks a new conversation as a note and tells her the note law only then', () => {
