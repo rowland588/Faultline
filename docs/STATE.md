@@ -1,5 +1,53 @@
 # Luna — current state, 2 December 2026
 
+## A note takes it down until Luna is addressed · 5 December 2026
+
+A note in the sidebar holds writing, pictures, and what the phone heard. She does not answer, spend, or start a job until the line addresses her, or asks for a document, a report, a reminder, or a send. The screen says Taking this down. The phone keeps the words. Faultline does not keep the sound. A document is made from what is already in the note. She may tidy wording. She does not add a figure, a time, or a name that was not written there. The list calls it a walk when there is a place or a picture, a meeting when someone is named, and both when both are true. An ordinary new chat still answers. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## Luna’s light is one instrument · 5 December 2026
+
+The morning room stays pale. The bar’s line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon. The globe is the same glass at every size: a deep core, a fine grid, and one bright ring. Listening keeps the sea. Thinking and getting ready take the under-way indigo, and the screen still says the word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The factory’s state colours are unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A present section says Updating while its figures are asked again · 5 December 2026
+
+While a report section is asked again, Present shows the word Updating beside the under-way colour. The word goes when the ask finishes, including when the ask stops early. The report’s content security policy is unchanged. The phone target remains under 3 seconds. A slow network does not fail the cue. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A spoken reply stops at eighty words · 5 December 2026
+
+What is said out loud, after the reply is cleaned, stops at eighty words. The screen may still show the 160-word close. The question on a confirmation card still ends with “Shall I do it?” or “Shall I send it?”. On a phone, the composer, the Factory line list, Actions, a capability study’s primary controls, and Present are at least 44px tall. No new colour and no new corner. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A Luna project is told the line’s open records · 5 December 2026
+
+When the Luna folder is visible, the conversation is told that customer’s open problems, today’s actions, and the newest study on up to four lines. The study is named. No figure is given. Further lines are counted, not listed. Another customer’s lines stay out. If the folder is not visible, that standing picture stays out. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The study paper uses the same picture as the slide · 5 December 2026
+
+A capability histogram and a control chart on the study paper are the study’s own picture, the same one the slide draws, placed as an image because the paper cannot hold the drawing itself. When that picture was prepared and is missing, the paper says so and does not draw a different graph. A paper that was never prepared still draws the older bars, so it is not blank. Ticks, rejects, faults, and rate stay as bars. The control-chart words stay on the paper. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A workbook names what it did not turn into numbers · 5 December 2026
+
+A workbook reply names a pivot’s row, column, filter, and value fields, and still answers from the source rows. A chart sentence says the series is the cells already read, or that the chart is in the file and was not redrawn. Comments are the cell and the text. They are never added up, and no author is named. A macro with a name is named and never run. A macro project with no names says the names were not read and it was not run. `.xls` and `.xlsb` stay refused. The cloud copy stays 50 MB. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## An unfinished draft stays with the project · 5 December 2026
+
+A new conversation about a project is told the unfinished document drafts already on it: which draft, which required fields are still empty, and the saved method. She carries on with that draft. She does not start a second one unless asked, and she does not call it complete while a required field is empty. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour already shows an unfinished charter. This change was not given a new scene.
+
 ## Pictures on the slide · 5 December 2026
 
 A busy ranking is drawn as its largest eight categories, and the ones left out are named. A time series stays in order and is not cut. Hours and a share are separate charts. Measures in the same unit sit side by side. A result already grouped by line is one chart per line. A control chart or a capability plot on a study is that same picture on the slide. A live dashboard can be limited to a period or a line, and each control asks the saved questions again. The downloaded HTML is the picture of that view. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

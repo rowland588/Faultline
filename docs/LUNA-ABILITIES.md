@@ -145,7 +145,7 @@ not September.”*
 | **M2 · Pointing** | **Built 23 November** — `resolve_report_section` (read) and `lib/data/reportPoint.ts`: speech maps to section id (headings, “the chart”, month names like October); sections listed in `focusText` when Present is on |
 | **M3 · Patch** | **Built 23 November** — `patch_report` (local): focus + merged `query` → re-ask → replace section → chart version → report version; `sessionFocus` version updated; stored reading still `read_workbook_as` on a card |
 | **M4 · Present mode** | **Built 23 November** — `#/ai/present?reportId=&c=` and **Put on screen** on the newest report or pack card: TV-sized fullscreen (large type, charts as drawn), voice unchanged (`spoken: true`, mic on the present surface, streaming); cast = HDMI / Chrome Cast / TV browser on that URL (`scripts/acceptance/luna-room.mjs`) |
-| **M5 · Latency** | Optimistic UI: section marked “updating…” while query runs; voice line when done — target &lt;3 s for a section swap on phone |
+| **M5 · Latency** | **Built 5 December** — while `patch_report` re-asks, the section on Present shows **Updating** beside the under-way colour. The word goes when the new section is drawn. The report’s content security policy is unchanged. The phone target remains under 3 seconds for a section swap; a slow network does not fail the cue if it stayed up for the wait. |
 
 **Acceptance (built):** `scripts/acceptance/luna-room.mjs` — report on Present, voice says use October not September; `patch_report` updates the chart; figure matches the workbook query; Present hash unchanged.
 

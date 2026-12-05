@@ -1,0 +1,66 @@
+/* A NOTE (5 December 2026). One capture, not a mode.
+ *
+ * Writing, a picture, and what the phone heard all land in the same chat. Luna does not answer, spend, or
+ * start a job until the line addresses her or asks for a document, a report, a reminder, or a send.
+ * The phone keeps the words. Faultline does not keep the sound (docs/VOICE.md). She may tidy wording.
+ * She may not add a figure, a time, or a name that is not already written in the note.
+ * The sidebar names what the note became. The person does not pick meeting, walk, or note first. */
+
+import { conversationAct } from './acts';
+import { conversationalDoc } from './conversationalDocs';
+
+export const isNote = (f: { note?: boolean } | undefined): boolean => f?.note === true;
+
+/** The line, without a leading “Luna,” and without a trailing please. */
+function bare(text: string): string {
+  return text.trim()
+    .replace(/^(?:hey\s+)?luna[, ]+/i, '')
+    .replace(/[.!?]+$/g, '')
+    .replace(/^(?:please[, ]+)/i, '')
+    .replace(/\s+please$/i, '')
+    .trim();
+}
+
+/** The line names her. A mention later in a sentence does not. */
+export function addressesLuna(text: string): boolean {
+  return /^(?:hey\s+)?luna\b/i.test(text.trim());
+}
+
+/** The whole line asks to start taking things down. She does not answer it. */
+export function startsNote(text: string): boolean {
+  return /^(?:take (?:this|it) down|start (?:a )?note|take notes|just write)$/i.test(bare(text));
+}
+
+/** The whole line asks for a document from what is already written. Not a chart report. */
+export function wantsDocument(text: string): boolean {
+  return /^(?:tidy(?:\s+(?:this|it|the wording))?|improve(?:\s+the)?\s+wording|clean(?:\s+this)?\s+up|write(?:\s+(?:this|it))?\s+up|make(?:\s+(?:this|it))?(?:\s+into)?\s+a\s+document|turn(?:\s+(?:this|it))?\s+into\s+a\s+document)$/i.test(bare(text));
+}
+
+/** True when the line stays in the note and Luna is not asked. A question mark alone does not ask her. */
+export function noteKeeps(text: string, today: string): boolean {
+  const s = text.trim();
+  if (!s) return true;
+  if (startsNote(s)) return true;
+  if (addressesLuna(s)) return false;
+  if (wantsDocument(s)) return false;
+  const said = bare(s);
+  if (conversationAct(said, today) || conversationAct(s, today)) return false;
+  if (conversationalDoc(said) || conversationalDoc(s)) return false;
+  return true;
+}
+
+/** What the sidebar says the note became, from what is already in it. */
+export function captureLabel(f: {
+  room?: readonly string[];
+  position?: unknown;
+  walk?: readonly unknown[];
+  turns?: readonly { kind?: string; meetingSpeaker?: string }[];
+}): 'Note' | 'Walk' | 'Meeting' | 'Meeting · walk' {
+  const turns = f.turns ?? [];
+  const walk = (f.walk?.length ?? 0) > 0 || !!f.position || turns.some(t => t.kind === 'photo');
+  const meeting = (f.room?.length ?? 0) > 0 || turns.some(t => !!t.meetingSpeaker?.trim());
+  if (walk && meeting) return 'Meeting · walk';
+  if (walk) return 'Walk';
+  if (meeting) return 'Meeting';
+  return 'Note';
+}

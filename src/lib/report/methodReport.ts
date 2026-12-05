@@ -15,7 +15,7 @@ import { leanPageOf, paperReport, type MethodReport, type ReportItem, type Repor
 import type { StudyContext } from '../studyLinks';
 import type { ToolStudy } from '../study';
 import type { Standard } from '../../tools/linestandard/standard';
-import { studyBlocks, type StudiesPaper } from '../studiesPdf';
+import { preloadStudyPictures, studyBlocks, type StudiesPaper } from '../studiesPdf';
 
 const W = 595, H = 842, M = 36, CW = W - 2 * M;
 const TONE: Record<ReportTone, string> = { r: DANGER, a: WARN, g: OK, w: INK2, n: MUTED };
@@ -130,6 +130,7 @@ export async function saveMethodReportPdf(x: MethodReportPaperIn): Promise<void>
   for (const section of x.report.sections) for (const item of section.items) {
     if (item.kind === 'talkDocument') rendered.set(item.report.id, await savedTalkBlocks(item.report, x.report.cover.printed));
   }
+  await preloadStudyPictures(x.data.studies);
   const paper = { ...x, data: { ...x.data, talkBlocks: rendered } };
   const base = { doc, x: M, w: CW, top: M, bottom: H - M - 20 };
   const density = await chooseDensity(base, d => methodReportBlocks(paper, d));

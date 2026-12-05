@@ -19,6 +19,8 @@ import type { ColleagueJob, JobStatus, JobStep } from '../capabilities/types';
 export const JOB_LIMITS = { minSteps: 2, steps: 8, what: 140, note: 240, goal: 300 } as const;
 /** The job exam counts her closing answer — spoken or written (docs/LUNA-AGENT.md §6). */
 export const JOB_CLOSE_WORDS = 160;
+/** What is said out loud, after the reply is cleaned. The screen may still show the 160-word close. */
+export const SPOKEN_WORD_CAP = 80;
 
 const SENTENCE_END = /(?<=[.!?])\s+/;
 

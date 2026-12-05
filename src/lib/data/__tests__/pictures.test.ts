@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { chartSvg } from '../chartSvg';
 import { BUSY_CATEGORIES, facetOf, fitChart, seriesOf, type ChartSpec, type DataResult } from '../outputs';
 import { chartFigures } from '../../../tools/chart/chart';
+import { studySvg, svgDocuments } from '../studyPicture';
 import { controlChartSvg } from '../../../tools/chart/chartPicture';
 import { capabilityPictureSvg } from '../../../tools/capability/capabilityPicture';
 import { sample, sampleLines, sampleSays } from '../../../tools/capability/sample';
@@ -160,5 +161,20 @@ describe('a study picture uses the study limits', () => {
     const label = sampleLines(figures, agreed).find(line => line.kind === 'lim')?.label;
     if (!label) throw new Error('no limit line');
     expect(capabilityPictureSvg(figures, agreed, readings, said, true)).toContain(label);
+  });
+
+  it('gives the study paper the same picture as the slide, and leaves ticks on their own chart', () => {
+    const agreed = { kind: 'xmr' as const, name: 'Fill weight', unit: 'g' };
+    const figures = chartFigures(agreed, readings);
+    if (figures.ucl === undefined || figures.lcl === undefined) throw new Error('limits were not worked out');
+    const study = { name: 'Fill weight', tool: 'chart' as const, agreed: { chart: agreed }, facts: { readings } };
+    const pic = studySvg(study as never, 'control');
+    if ('why' in pic) throw new Error(pic.why);
+    expect(pic.svg).toBe(controlChartSvg(figures, agreed, pic.caption, true));
+    expect(pic.svg).toContain(`UCL ${figures.ucl.toFixed(figures.dp + 1)}`);
+    expect(pic.svg).toContain(`LCL ${figures.lcl.toFixed(figures.dp + 1)}`);
+    expect(svgDocuments(pic.svg).length).toBeGreaterThan(1);
+    const ticks = studySvg({ name: 'Checks', tool: 'capability', agreed: { readings: { kind: 'ticks', count: 5 } }, facts: { readings: [] } } as never, 'capability');
+    expect('why' in ticks).toBe(true);
   });
 });

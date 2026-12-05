@@ -2,7 +2,8 @@
  * end of a turn, the spoken commands, the echo, and the states moved only by events. And the voice's queue (colleague/voice) on a
  * fake speech synthesis: pieces said in order, one Stop cutting every one. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { forSpeech, isEcho, nextChunks, speechChunks, turnEnd, turnWait, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
+import { wordCount } from '../job';
+import { forSpeech, isEcho, nextChunks, speechChunks, SPOKEN_WORD_CAP, turnEnd, turnWait, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
 
 describe('forSpeech — the words a person hears, nothing of how the app works inside', () => {
   it('takes out markdown, ids, links, JSON, the Suggestions line and thread tags; a list item a sentence', () => {
@@ -39,6 +40,24 @@ describe('speechChunks and nextChunks — said a sentence at a time', () => {
     expect(nextChunks('Yes. The changeover', 0, false).chunks).toEqual([]);
     const ready = nextChunks('Yes. The changeover is about 2.5 hours, e.g. on the filler. That is long.', 0, false);
     expect(ready.chunks).toEqual(['Yes. The changeover is about 2.5 hours, e.g. on the filler.']);
+  });
+});
+
+describe('the ear cap — eighty words, the screen keeps the rest', () => {
+  const long = Array.from({ length: 12 }, (_, i) => `Sentence ${i + 1} says the filler lost two minutes on the wrapper and the labeller.`).join(' ');
+  it('a spoken reply is at most the cap, and it ends on a sentence', () => {
+    const said = speechChunks(long).join(' ');
+    expect(wordCount(said)).toBeLessThanOrEqual(SPOKEN_WORD_CAP);
+    expect(said.endsWith('.')).toBe(true);
+    expect(said).not.toMatch(/Sentence 12/);
+    expect(forSpeech(long).length).toBeGreaterThan(said.length);
+  });
+  it('a reply still being written stops at the cap and does not hand the rest to the voice', () => {
+    const n = nextChunks(long, 0, false);
+    const said = n.chunks.join(' ');
+    expect(wordCount(said)).toBeLessThanOrEqual(SPOKEN_WORD_CAP);
+    expect(n.upTo).toBe(forSpeech(long).length);
+    expect(nextChunks(long, n.upTo, true).chunks).toEqual([]);
   });
 });
 

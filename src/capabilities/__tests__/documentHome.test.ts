@@ -76,6 +76,12 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const {savedHandover} = await import('../../colleague/savedHandover');
     const handover = await savedHandover({now:NOW+2,conversationId:'next-day'},{projectId:pid});
     expect(handover.words).toMatch(/Unfinished: .*charter/i);
+    const {conversationFocus} = await import('../../colleague/turnRules');
+    const focus = await conversationFocus('next-day', {}, {now: NOW + 2, conversationId: 'next-day'});
+    expect(focus).toContain(`draft ${draftId}`);
+    expect(focus).toContain('Still missing:');
+    expect(focus).toMatch(/Saved method: .*DMAIC/);
+    expect(focus).toContain('Do not start a second charter');
     expect(handover.refs.some(r => r.id === pid)).toBe(true);
     const state = await next('draft_state', {projectId: pid});
     expect(state.ok && JSON.stringify(state.data)).toContain('Priya Shah');

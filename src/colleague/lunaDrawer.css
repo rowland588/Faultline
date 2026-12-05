@@ -4,7 +4,7 @@
   gap: 6px;
   color: var(--ink);
 }
-.luna-drawer-primary { padding: 2px 4px 10px; }
+.luna-drawer-primary { padding: 2px 4px 10px; display: flex; flex-direction: column; gap: 8px; }
 .luna-drawer .luna-drawer-new {
   min-height: 44px; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
   padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--line));
@@ -24,6 +24,7 @@
 .luna-drawer .luna-drawer-chevron { margin-left: auto; opacity: .55; }
 .luna-drawer details[open] > .luna-drawer-link .luna-drawer-chevron { transform: rotate(90deg); }
 .luna-drawer button:not(:disabled):hover, .luna-drawer summary:hover { background: var(--drawer-tint); }
+.luna-drawer .luna-drawer-notes { margin: 14px 0 0; }
 .luna-drawer .luna-drawer-recents { margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
 .luna-drawer .luna-drawer-label {
   color: var(--muted); margin: 0 10px 6px; font-size: .78rem; font-weight: 650; letter-spacing: .01em;

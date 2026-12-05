@@ -2,8 +2,9 @@
  * defined names, tables), each sheet's rows streamed into the column store with its profile built as it goes (the header row found, each
  * column's type, blanks, errors, formulas and those Excel saved no value for, repeated rows, the same name written differently, hidden
  * columns, merged cells), the links between sheets, and what is in the file but is not read (pivot tables, external links, connections, a
- * data model, macros, charts) — listed, never silently ignored. Nothing is recalculated: a formula's value is the one Excel saved. */
-import { zipIndex, entryText, entryString, ZipError, type ByteSource, type ZipEntry } from './zip';
+ * data model, macros, charts, comments) — named, never silently ignored, and never a second set of figures. Nothing is recalculated: a
+ * formula's value is the one Excel saved. A chart's saved picture is not a figure either. */
+import { zipIndex, entryText, entryString, entryChunks, ZipError, type ByteSource, type ZipEntry } from './zip';
 import { SheetScanner, SharedStringsScanner, tagsOf, colName, cellRef, type RawRow, type RawCell } from './xml';
 import { CHUNK, Kind, chunkKey, rowsKey, packChunk, unpackChunk, putJson, type WorkbookStore } from './store';
 import { textNumber, textDate, isTotalLabel, DURATION, NAMING, UNIT } from './textCells';
@@ -12,6 +13,7 @@ import { fillWords } from './colours';
 import { criteriaOf } from './criteria';
 import { weekOf, weekNames, type WorkWeek } from './week';
 import { isTabularName, tabularBytesFrom } from './csv';
+import { chartDetail, commentLines, commentsDetail, macroDetail, macroNames, pivotDetail, pivotLayout, spanOf } from './aside';
 
 export const PROFILE_VERSION = 1;
 /** Whole numbers kept a column, for the links between sheets. */
@@ -709,6 +711,23 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   const entries = await zipIndex(src);
   const by = new Map(entries.map(e => [e.name.replace(/^\//, ''), e]));
   const get = async (name: string): Promise<string | undefined> => { const e = by.get(name); return e ? entryString(src, e) : undefined; };
+  const bytesOf = async (name: string, max = 2_000_000): Promise<Uint8Array | undefined> => {
+    const e = by.get(name);
+    if (!e) return undefined;
+    const parts: Uint8Array[] = [];
+    let n = 0;
+    for await (const c of entryChunks(src, e)) {
+      if (n >= max) break;
+      const take = n + c.length > max ? c.subarray(0, max - n) : c;
+      parts.push(take);
+      n += take.length;
+      if (n >= max) break;
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const part of parts) { out.set(part, o); o += part.length; }
+    return out;
+  };
   if (!by.has('xl/workbook.xml')) {
     if (by.has('xl/workbook.bin')) throw new ZipError('This is a binary workbook (.xlsb). Save it as .xlsx in Excel and attach that.');
     throw new ZipError('This zip holds no Excel workbook.');
@@ -735,16 +754,27 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
     if (Number.isInteger(local) && m) filters.set(local, { ref, row: Number(m[1]) });
   }
 
-  /* what is in the file but is not read — said, never ignored */
+  /* what is in the file but is not read — named, never ignored, never a second set of figures */
   const notRead: WorkbookProfile['notRead'] = [];
   const count = (re: RegExp): ZipEntry[] => entries.filter(e => re.test(e.name));
+  const caches = new Map<string, string>();
   for (const e of count(/^xl\/pivotCache\/pivotCacheDefinition\d+\.xml$/)) {
-    const x = await get(e.name); const src2 = x ? tagsOf(x, 'worksheetSource')[0] : undefined;
+    const x = await get(e.name); if (x) caches.set(e.name, x);
+    const src2 = x ? tagsOf(x, 'worksheetSource')[0] : undefined;
     notRead.push({ what: 'A pivot table’s cache', detail: `${e.name.split('/').pop()} — built from ${src2 ? `${src2.attrs('sheet') ?? src2.attrs('name') ?? '?'}${src2.attrs('ref') ? `!${src2.attrs('ref')}` : ''}` : 'a source not named in the file'}. Its summary is not read; ask the same question of its source data instead.` });
   }
   const pivotFiles = count(/^xl\/pivotTables\/pivotTable\d+\.xml$/);
-  const pivots = pivotFiles.length;
-  if (pivots) notRead.push({ what: 'Pivot tables', detail: `${pivots} — their layouts are not read; their source data is.` });
+  for (const e of pivotFiles.slice(0, 40)) {
+    const x = await get(e.name);
+    if (!x) { notRead.push({ what: 'A pivot table', detail: `${e.name.split('/').pop()} — its layout is not read; ask the source rows.` }); continue; }
+    const rel = await get(relsOf(e.name));
+    const target = rel ? tagsOf(rel, 'Relationship').find(r => /pivotCacheDefinition/.test(r.attrs('Type') ?? ''))?.attrs('Target') : undefined;
+    const cacheName = target ? resolve(e.name, target) : undefined;
+    const cache = cacheName ? caches.get(cacheName) ?? await get(cacheName) : undefined;
+    if (cache && cacheName) caches.set(cacheName, cache);
+    notRead.push({ what: 'A pivot table', detail: pivotDetail(pivotLayout(x, cache)) });
+  }
+  if (pivotFiles.length > 40) notRead.push({ what: 'Pivot tables', detail: `${pivotFiles.length - 40} more — their layouts are not read; their source data is.` });
   /* what each pivot adds up — the name of its data fields, the summary's word taken off ("Sum of X" → X) */
   const summed = new Map<string, number>();
   for (const e of pivotFiles.slice(0, 200)) {
@@ -760,11 +790,25 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   const conn = await get('xl/connections.xml');
   if (conn) for (const c of tagsOf(conn, 'connection')) notRead.push({ what: 'A data connection', detail: `${c.attrs('name') ?? 'unnamed'} — not refreshed or followed; only what Excel saved is read.` });
   if (count(/^xl\/model\//).length) notRead.push({ what: 'A data model (Power Pivot)', detail: 'Its tables are not read.' });
-  if (by.has('xl/vbaProject.bin')) notRead.push({ what: 'Macros', detail: 'Not run and not read.' });
-  const charts = count(/^xl\/charts\/chart\d+\.xml$/).length;
-  if (charts) notRead.push({ what: 'Charts', detail: `${charts} — not read; their data is.` });
-  const comments = count(/^xl\/(comments\d+|threadedComments\/threadedComment\d+)\.xml$/).length;
-  if (comments) notRead.push({ what: 'Comments', detail: `${comments} part${comments === 1 ? '' : 's'} — not read.` });
+  if (by.has('xl/vbaProject.bin')) {
+    const bin = await bytesOf('xl/vbaProject.bin');
+    notRead.push({ what: 'Macros', detail: macroDetail(bin ? macroNames(bin) : []) });
+  }
+  const commentParts = count(/^xl\/(comments\d+|threadedComments\/threadedComment\d+)\.xml$/);
+  if (commentParts.length) {
+    const lines: { cell: string; text: string }[] = [];
+    let more = 0;
+    for (const e of commentParts) {
+      if (lines.length >= 40) { more += 1; continue; }
+      const x = await get(e.name);
+      if (!x) continue;
+      const found = commentLines(x.length > 400_000 ? x.slice(0, 400_000) : x);
+      const room = 40 - lines.length;
+      lines.push(...found.slice(0, room));
+      if (found.length > room || x.length > 400_000) more += found.length > room ? found.length - room : 1;
+    }
+    notRead.push({ what: 'Comments', detail: commentsDetail(lines, more) });
+  }
 
   /* tables, by sheet */
   const tables: WorkbookProfile['tables'] = [];
@@ -912,6 +956,16 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   try {
     await normalise({ store, profiles, str: strings.list, id: t => strings.id(t), epoch, make: names => { const b = new SheetBuilder((extra.alloc as () => number)(), store, strings, dates, epoch); b.preset(names); return b; } });
   } catch (e) { console.warn('the workbook’s shapes could not be read', e); }
+
+  /* a chart is named, and redrawn only when every cell it plots is a cell this read already took — never from the picture Excel saved in the chart */
+  const spans = profiles.filter(s => !s.derived).map(spanOf);
+  const chartFiles = count(/^xl\/charts\/chart\d+\.xml$/);
+  for (const e of chartFiles.slice(0, 12)) {
+    const x = await get(e.name);
+    const n = /chart(\d+)\.xml$/.exec(e.name)?.[1];
+    notRead.push({ what: 'A chart', detail: x ? chartDetail(n ? `chart ${n}` : 'a chart', x, spans) : 'in the file and not redrawn. Its part could not be read.' });
+  }
+  if (chartFiles.length > 12) notRead.push({ what: 'Charts', detail: `${chartFiles.length - 12} more — in the file and not redrawn.` });
 
   /* the strings kept in chunks */
   const stringChunks = Math.ceil(strings.list.length / STRING_CHUNK);

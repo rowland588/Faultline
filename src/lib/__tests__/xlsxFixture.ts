@@ -54,8 +54,8 @@ function sheetXml(grid: Grid): string {
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`;
 }
 
-/** sheets in order: { "Action Tracker": grid, "Pareto": grid } */
-export function xlsx(sheets: Record<string, Grid>): ArrayBuffer {
+/** sheets in order: { "Action Tracker": grid, "Pareto": grid }. `extra` is further zip parts (a pivot, a chart) the grid cannot express. */
+export function xlsx(sheets: Record<string, Grid>, extra: Record<string, string | Uint8Array> = {}): ArrayBuffer {
   const names = Object.keys(sheets);
 
   const wb = `<?xml version="1.0" encoding="UTF-8"?>
@@ -82,6 +82,7 @@ export function xlsx(sheets: Record<string, Grid>): ArrayBuffer {
   names.forEach((n, i) => {
     files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheets[n]!));
   });
+  for (const [name, body] of Object.entries(extra)) files[name] = typeof body === 'string' ? strToU8(body) : body;
 
   const zipped = zipSync(files);
   // A fresh ArrayBuffer, not zipped.buffer: fflate may hand back a view into a
