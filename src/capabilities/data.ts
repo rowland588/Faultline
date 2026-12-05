@@ -40,7 +40,7 @@ import type { Lookup } from '../lib/workbook/query';
 import { problemsDataset, productionDataset, readingsDataset, stopsDataset, testsDataset } from '../lib/data/datasets';
 import { listConnections, listProduction } from '../db/production';
 import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
-import { applyReportOp, chartNow, checkSection, seriesOf, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
+import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
 import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
 import { factsOfConversation, setSessionFocus } from '../colleague/conversation';
 import { fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
@@ -698,12 +698,15 @@ const specFields = {
   unit: { kind: 'string' as const, label: 'the unit', max: 30 },
   xLabel: { kind: 'string' as const, label: 'the label along the bottom', max: 60 },
   yLabel: { kind: 'string' as const, label: 'the label up the side', max: 60 },
+  measures: { kind: 'ints' as const, label: 'the measures to draw together', min: 0, max: 5, maxItems: 6 },
+  layout: { kind: 'enum' as const, label: 'how several measures are drawn', values: ['group', 'stack', 'small'] },
+  facet: { kind: 'int' as const, label: 'which group key is its own chart (-1 keeps one chart)', min: -1, max: 3 },
 };
 function chartSays(c: Chart, results: ReadonlyMap<string, DataResult>, change: string): CapResult {
   const spec = chartNow(c);
   const s = seriesOf(spec, results);
   if ('why' in s) return { ok: false, why: s.why };
-  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${s.labels.map((l, i) => `${l} ${s.values[i] === null ? 'not recorded' : `${s.values[i]}${s.unit === '%' ? '%' : ''}`}`).join(', ')}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
+  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${seriesSaid(s)}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
 }
 
 export const makeChart: Capability = {
@@ -718,7 +721,9 @@ export const makeChart: Capability = {
     const r = res.get(input.resultId);
     if (!r) return { ok: false, why: `There is no result ${input.resultId} in this conversation — work it out with query_data first; a chart is drawn only from a result.` };
     if (input.compareResultId && !res.has(input.compareResultId)) return { ok: false, why: `There is no result ${input.compareResultId} to compare with.` };
-    const spec: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    const drafted: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    if (drafted.measures?.length) drafted.measure = drafted.measures[0];
+    const spec = fitChart(drafted, r);
     const chart: Chart = { id: `C${uid().slice(0, 6)}`, versions: [spec], at: ctx.now };
     const check = seriesOf(spec, res);
     if ('why' in check) return { ok: false, why: check.why };
@@ -746,7 +751,14 @@ export const refineChart: Capability = {
     } else {
       const { chartId: _c, back: _b, clear, ...change } = input;
       next = { ...now, ...stripUndefined(change) } as ChartSpec;
-      for (const k of clear ?? []) delete (next as unknown as Record<string, unknown>)[k];
+      for (const k of clear ?? []) {
+        delete (next as unknown as Record<string, unknown>)[k];
+        if (k === 'top') next.showAll = true;
+        if (k === 'facet') next.facet = -1;
+      }
+      if (change.top !== undefined) delete next.showAll;
+      if (change.measures?.length) next.measure = change.measures[0];
+      next = fitChart(next, res.get(next.resultId));
       if (change.resultId && !res.has(change.resultId)) return { ok: false, why: `There is no result ${change.resultId} in this conversation.` };
       if (change.compareResultId && !res.has(change.compareResultId)) return { ok: false, why: `There is no result ${change.compareResultId} to compare with.` };
     }
@@ -771,6 +783,8 @@ const SECTION_FIELDS = {
   kind: { kind: 'enum' as const, label: 'its kind', values: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text', 'process'] },
   heading: { kind: 'string' as const, label: 'its heading', max: 140 }, text: { kind: 'string' as const, label: 'its words', max: 6000 },
   chartId: { kind: 'string' as const, label: 'the chart', max: 40 }, resultId: { kind: 'string' as const, label: 'the result', max: 40 },
+  studyId: { kind: 'string' as const, label: 'the study whose picture this is', max: 80 },
+  picture: { kind: 'enum' as const, label: 'the study picture', values: ['control', 'capability'] },
   evidence: { kind: 'strings' as const, label: 'the results it rests on', max: 10 }, by: { kind: 'enum' as const, label: 'whose view', values: ['luna', 'person'] },
 };
 export const REPORT_SECTIONS_MAX = 9;

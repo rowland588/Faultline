@@ -114,8 +114,8 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
   const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
   const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };
-  const { reportHtml } = await import('../lib/data/reportHtml');
-  const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
+  const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
+  const html = await reportHtml({ report, charts, results: outs.results, pictures: await studyPictures(report), printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
   const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
   const used = recipe ? recipe.queries.map(q => outs.results.get(q.id)).filter((r): r is NonNullable<typeof r> => !!r) : [];
   const artifact = await saveHtmlArtifact(study.id, report, html, recipe, metricsFromResults(used));

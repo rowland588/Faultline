@@ -191,7 +191,9 @@ export function ReportCard({ documentView = false, report, version, latest, resu
     setBusy(as); setSaid('');
     try {
       const input = { report: output, results, charts, printed, ...(by ? { by } : {}) };
-      const blob = as === 'html' ? (await import('../lib/data/reportHtml')).reportHtml(input) : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
+      const blob = as === 'html'
+        ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output) })
+        : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
       await deliverBlob(blob, `${safe(report.title)}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
         try {

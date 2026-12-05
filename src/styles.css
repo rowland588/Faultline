@@ -19506,6 +19506,9 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .luna-art-preview { display:flex; flex-direction:column; height:100%; min-height:260px; }
 .ai-work-made:has(.luna-art-preview) { padding:0; overflow:hidden; }
 .luna-art-tools { justify-content:space-between; padding:8px 16px; color:var(--dim); font-size:var(--t-small); border-bottom:1px solid var(--line); }
+.luna-art-filters { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.luna-art-filters label { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--ink); }
+.luna-art-filters select { min-height:44px; border-radius:var(--radius-xs); border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:0 10px; font:inherit; }
 .luna-art-preview iframe { width:100%; flex:1; min-height:0; border:0; background:var(--surface); }
 .luna-file-receipt { display:flex; align-items:center; gap:12px; max-width:100%; margin-top:8px; padding:12px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); text-align:left; cursor:pointer; }
 .luna-file-receipt span { display:grid; gap:2px; overflow-wrap:anywhere; }.luna-file-receipt small { color:var(--dim); }

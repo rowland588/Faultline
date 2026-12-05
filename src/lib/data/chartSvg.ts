@@ -3,7 +3,7 @@
  * cumulative share), a second series beside the first to compare, a target line. A value not recorded is drawn as a gap and labelled
  * "not recorded" — never as a zero-height column. Colours are the house's own (lib/reportKit), each series named in a key, never
  * carried by colour alone. Pure. */
-import { labelSaid, type ChartSpec, type Series } from './outputs';
+import { labelSaid, type ChartPanel, type ChartSpec, type Series } from './outputs';
 import { ACTUAL, BRAND, INK, INK2, LINE, MUTED, TARGET } from '../reportKit';
 
 const W = 720, H = 400;
@@ -37,10 +37,12 @@ function niceMax(v: number): number {
 }
 
 export function chartSvg(spec: ChartSpec, s: Series, o: { compareLabel?: string; mainLabel?: string; animated?: boolean; focusIndex?: number } = {}): string {
+  if (s.panels?.length && (s.panels.length > 1 || (s.panels[0]?.columns.length ?? 0) > 1)) return panelsSvg(spec, s);
   const n = s.labels.length;
   const horizontal = spec.type === 'bar';
   const titleLines = wrap(spec.title, 78);
-  const findingLines = s.finding ? wrap(s.finding, 104) : [];
+  const restNote = s.notes.find(note => note.includes('The rest, not drawn'));
+  const findingLines = s.finding || restNote ? wrap([s.finding, restNote].filter(Boolean).join(' '), 104) : [];
   const measureLines = wrap(`${spec.yLabel ?? s.measure}${s.unit ? ` (${s.unit})` : ''}`, 105);
   const headBottom = 28 + (titleLines.length - 1) * 20;
   const measureY = headBottom + 20;
@@ -48,7 +50,7 @@ export function chartSvg(spec: ChartSpec, s: Series, o: { compareLabel?: string;
   const T = findingY + findingLines.length * 18 + 18;
   const keyCount = 1 + (s.compare ? 1 : 0) + (spec.target !== undefined ? 1 : 0) + (spec.type === 'pareto' ? 1 : 0);
   const B = (horizontal ? 32 : 95) + keyCount * 20 + (spec.xLabel ? 18 : 0);
-  const W = spec.type === 'pie' ? 720 : Math.max(720, horizontal ? 820 : Math.min(2600, 125 + n * 88));
+  const W = spec.type === 'pie' ? 720 : Math.max(720, horizontal ? 820 : Math.min(1280, 125 + n * 88));
   const H = spec.type === 'pie' ? Math.max(420, T + 310, T + n * 25 + 30) : Math.max(400, T + B + (horizontal ? n * 40 : 220));
   const title = esc(spec.title);
   const animation = o.animated ? `<style>@media (prefers-reduced-motion: no-preference) { .chart-bar { animation: chart-grow-y .85s cubic-bezier(.22,1,.36,1) both; transform-box: fill-box; transform-origin: center bottom; } .chart-bar.neg-v { transform-origin: center top; } .chart-bar.horizontal, .chart-bar.neg-h { animation-name: chart-grow-x; transform-origin: left center; } .chart-bar.neg-h { transform-origin: right center; } .chart-line { animation: chart-appear .9s ease-out both; } @keyframes chart-grow-y { from { opacity: .15; transform: scaleY(0); } to { opacity: 1; transform: scaleY(1); } } @keyframes chart-grow-x { from { opacity: .15; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } } @keyframes chart-appear { from { opacity: 0; } to { opacity: 1; } } }</style>` : '';
@@ -149,6 +151,92 @@ export function chartSvg(spec: ChartSpec, s: Series, o: { compareLabel?: string;
   }
   if (spec.xLabel) out += `<text x="20" y="${H - 12}" font-size="11" fill="${MUTED}">${esc(spec.xLabel)}</text>`;
   return out + '</svg>';
+}
+
+function panelsSvg(spec: ChartSpec, s: Series): string {
+  const panels = s.panels ?? [];
+  const across = Math.min(2, Math.max(1, panels.length));
+  const plotW = 560;
+  const gap = 24;
+  const width = 32 + across * plotW + (across - 1) * gap;
+  const blocks = panels.map(panel => drawPanel(spec, panel, plotW));
+  const rowH = Math.max(...blocks.map(b => b.height), 1);
+  const rows = Math.ceil(panels.length / across);
+  const head = wrap([spec.title, s.finding].filter(Boolean).join(' — '), 90);
+  const top = 24 + head.length * 18;
+  const height = top + 16 + rows * (rowH + 16);
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Inter, Arial, sans-serif" role="img" aria-label="${esc(spec.title)}">${textLines(head, 20, 22, 18, `font-size="14" font-weight="700" fill="${INK}"`)}`;
+  blocks.forEach((block, i) => {
+    const x = 16 + (i % across) * (plotW + gap);
+    const y = top + Math.floor(i / across) * (rowH + 16);
+    out += `<g transform="translate(${x} ${y})" data-panel="${esc(block.panel.heading || block.panel.columns[0]?.measure || 'Chart')}" data-unit="${esc(block.panel.columns.map(c => c.unit).join('|'))}">${block.markup}</g>`;
+  });
+  return out + '</svg>';
+}
+
+function drawPanel(spec: ChartSpec, panel: ChartPanel, width: number): { markup: string; height: number; panel: ChartPanel } {
+  const labels = panel.labels;
+  const n = Math.max(1, labels.length);
+  const columns = panel.columns;
+  const stacked = panel.layout === 'stack';
+  const height = 300;
+  const head = 28;
+  const left = 52;
+  const right = 12;
+  const bottom = 78;
+  const plotH = height - head - bottom;
+  const plotW = width - left - right;
+  const totals = labels.map((_label, i) => columns.reduce((sum, col) => sum + Math.max(0, col.values[i] ?? 0), 0));
+  const flat = stacked ? totals : columns.flatMap(col => col.values.filter((v): v is number => v !== null));
+  const rawMin = Math.min(0, ...flat);
+  const rawMax = Math.max(0, ...flat, 1);
+  const max = niceMax(rawMax);
+  const min = rawMin < 0 ? -niceMax(-rawMin) : 0;
+  const span = max - min || 1;
+  const yOf = (v: number) => head + plotH - ((v - min) / span) * plotH;
+  let markup = `<text x="8" y="16" font-size="13" font-weight="700" fill="${INK}">${esc(cut(panel.heading || columns.map(c => c.measure).join(' · '), 42))}</text>`;
+  markup += `<text x="${left - 6}" y="${head + 4}" font-size="10" fill="${MUTED}" text-anchor="end">${esc(columns[0]?.unit || '')}</text>`;
+  for (let k = 0; k <= 4; k++) {
+    const v = min + (span * k) / 4;
+    const y = yOf(v);
+    markup += `<line x1="${left}" y1="${y}" x2="${left + plotW}" y2="${y}" stroke="${LINE}"/><text x="${left - 6}" y="${y + 3}" font-size="10" fill="${MUTED}" text-anchor="end">${fmt(v)}</text>`;
+  }
+  const slot = plotW / n;
+  labels.forEach((label, i) => {
+    const x = left + slot * i;
+    if (stacked) {
+      let y = yOf(0);
+      columns.forEach((col, c) => {
+        const v = col.values[i];
+        if (v === null || v <= 0) return;
+        const h = (v / max) * plotH;
+        y -= h;
+        markup += `<rect x="${x + slot * 0.2}" y="${y}" width="${slot * 0.6}" height="${h}" fill="${PALETTE[c % PALETTE.length]}" rx="1"/>`;
+      });
+      if (columns.every(col => col.values[i] === null)) markup += `<text x="${x + slot / 2}" y="${yOf(0) - 6}" font-size="9" fill="${MUTED}" text-anchor="middle">n/r</text>`;
+    } else {
+      const bw = Math.min(28, (slot * 0.8) / columns.length);
+      columns.forEach((col, c) => {
+        const v = col.values[i];
+        const at = x + (slot - bw * columns.length) / 2 + c * bw;
+        if (v === null) { markup += `<text x="${at + bw / 2}" y="${yOf(0) - 4}" font-size="9" fill="${MUTED}" text-anchor="middle">n/r</text>`; return; }
+        const y = yOf(v);
+        const zero = yOf(0);
+        markup += `<rect x="${at}" y="${Math.min(zero, y)}" width="${Math.max(1, bw - 2)}" height="${Math.max(0, Math.abs(zero - y))}" fill="${PALETTE[c % PALETTE.length]}" rx="1"/>`;
+      });
+    }
+    const cx = left + slot * (i + 0.5);
+    markup += `<text x="${cx}" y="${head + plotH + 14}" font-size="10" fill="${INK2}" text-anchor="${n > 4 ? 'end' : 'middle'}"${n > 4 ? ` transform="rotate(-35 ${cx} ${head + plotH + 14})"` : ''}>${esc(cut(labelSaid(label), 22))}</text>`;
+  });
+  columns.forEach((col, c) => {
+    const y = height - 14 - (columns.length - 1 - c) * 16;
+    markup += `<rect x="8" y="${y - 9}" width="12" height="10" rx="2" fill="${PALETTE[c % PALETTE.length]}"/><text x="24" y="${y}" font-size="11" fill="${INK2}">${esc(col.measure)}${col.unit ? ` (${esc(col.unit)})` : ''}</text>`;
+  });
+  if (spec.target !== undefined && !stacked) {
+    const y = yOf(spec.target);
+    markup += `<line x1="${left}" y1="${y}" x2="${left + plotW}" y2="${y}" stroke="${TARGET}" stroke-width="2" stroke-dasharray="6 4"/>`;
+  }
+  return { markup, height, panel };
 }
 
 function pie(s: Series, top: number, focusIndex?: number): string {

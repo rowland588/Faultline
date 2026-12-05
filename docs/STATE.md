@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Pictures on the slide · 5 December 2026
+
+A busy ranking is drawn as its largest eight categories, and the ones left out are named. A time series stays in order and is not cut. Hours and a share are separate charts. Measures in the same unit sit side by side. A result already grouped by line is one chart per line. A control chart or a capability plot on a study is that same picture on the slide. A live dashboard can be limited to a period or a line, and each control asks the saved questions again. The downloaded HTML is the picture of that view. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene. Showing the period and line controls needs a connected workbook with a date and a line, and this change does not invent one.
+
 ## Grok serves the chat · 5 December 2026
 
 Live chat uses Grok 4.7. A greeting through the configured provider returned grok-4.7 ([handover](https://github.com/rowland588/Faultline/actions/runs/47508916315)). The parked-job worker was refreshed on the same code and the same secret. Claude stays in the repo. Set `LUNA_PROVIDER=claude` to switch back.

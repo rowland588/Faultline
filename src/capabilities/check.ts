@@ -8,6 +8,7 @@ export type FieldSpec =
   | { kind: 'int'; required?: boolean; min: number; max: number; label: string }
   | { kind: 'enum'; required?: boolean; values: readonly string[]; label: string }
   | { kind: 'strings'; required?: boolean; min?: number; max?: number; label: string }
+  | { kind: 'ints'; required?: boolean; min: number; max: number; maxItems: number; label: string }
   | { kind: 'record'; required?: boolean; label: string }
   | { kind: 'bool'; required?: boolean; label: string }
   | { kind: 'num'; required?: boolean; label: string; min?: number; max?: number }
@@ -54,6 +55,14 @@ export function checkObject(raw: unknown, fields: Record<string, FieldSpec>, wha
         const list = [...new Set(v.map(x => (x as string).trim()))];
         if (f.min && list.length < f.min) return { ok: false, why: `Give at least ${f.min} for ${f.label}.` };
         if (f.max && list.length > f.max) return { ok: false, why: `Give at most ${f.max} for ${f.label}.` };
+        v = list;
+        break;
+      }
+      case 'ints': {
+        if (!Array.isArray(v) || v.some(x => typeof x !== 'number' || !Number.isInteger(x) || x < f.min || x > f.max)) return { ok: false, why: `${cap(f.label)} must be whole numbers from ${f.min} to ${f.max}.` };
+        const list = [...new Set(v as number[])];
+        if (!list.length) return { ok: false, why: `Say ${f.label}.` };
+        if (list.length > f.maxItems) return { ok: false, why: `Give at most ${f.maxItems} for ${f.label}.` };
         v = list;
         break;
       }

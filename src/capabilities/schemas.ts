@@ -86,7 +86,10 @@ const MEASURES = { type: 'array', minItems: 1, maxItems: 6, items: obj({ op: { t
 /* A REPORT'S SECTION — one, or (22 November, the audit's limit 5) all of a report's sections together in one call. */
 const REPORT_SECTION = obj({
   kind: { type: 'string', enum: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text', 'process'] }, heading: str('Its heading', 140), text: str('Its words', 6000),
-  chartId: str('The chart', 40), resultId: str('The result', 40), evidence: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 40 } },
+  chartId: str('The chart', 40), resultId: str('The result', 40),
+  studyId: str('The study whose control chart or capability plot this slide shows', 80),
+  picture: { type: 'string', enum: ['control', 'capability'], description: 'The study page\'s own picture. Do not type its limits or its readings.' },
+  evidence: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 40 } },
   by: { type: 'string', enum: ['luna', 'person'] },
 });
 
@@ -733,12 +736,15 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'make_chart',
     kind: 'local',
-    description: 'Draw a chart of a result — shown in the conversation with its download (SVG and PNG). Drawn only from a result\'s figures, never from words. Use it when the person asks for a graph or chart.',
+    description: 'Draw a chart of a result — shown in the conversation with its download (SVG and PNG). Drawn only from a result\'s figures, never from words. A busy ranking is drawn as its largest 8 categories and the rest are named. A time series is not cut. measures draws more than one: the same unit side by side, a different unit (hours and a share) as its own chart. Never one axis for different units. layout stack only when the values are parts of one whole in the same unit, none below zero. A result grouped by line is one chart per line. Use it when the person asks for a graph or chart.',
     input_schema: obj({
       resultId: str('The result to draw', 40),
       type: { type: 'string', enum: ['bar', 'column', 'line', 'pie', 'pareto'], description: 'column (default), bar (horizontal), line (over time), pie (shares), pareto (largest first with the cumulative share)' },
       title: str('Its title', 120),
       measure: { type: 'integer', minimum: 0, maximum: 5, description: 'Which measure of the result (0 = the first)' },
+      measures: { type: 'array', maxItems: 6, items: { type: 'integer', minimum: 0, maximum: 5 }, description: 'Measures to draw together, by index. Same unit: side by side. Different units: one chart each.' },
+      layout: { type: 'string', enum: ['group', 'stack', 'small'], description: 'group when the units match. stack only for parts of one whole in the same unit. small: one chart per measure.' },
+      facet: { type: 'integer', minimum: -1, maximum: 3, description: 'Which group key is its own chart. 0 is the first. -1 keeps one chart. A line grouping is split unless this is -1.' },
       percent: { type: 'boolean', description: 'Each value as its share of the total shown' },
       exclude: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Categories to leave out, by their label' },
       only: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Only these categories' },
@@ -756,10 +762,13 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     description: 'Change a chart — kept as a new version: its type, percentages, a category left out or the only ones shown, the top n, a target, a comparison, labels, or another result (after query_data for "just Line 2" or "the other workbook"). back: previous or original goes back. clear takes settings off by name (percent, exclude, only, top, target, compareResultId). "That" is the newest chart unless the person says otherwise; if unclear, ask.',
     input_schema: obj({
       chartId: str('The chart', 40), resultId: str('Another result to draw', 40), back: { type: 'string', enum: ['previous', 'original'] },
-      clear: { type: 'array', maxItems: 10, items: { type: 'string', enum: ['percent', 'exclude', 'only', 'top', 'target', 'targetLabel', 'compareResultId', 'compareLabel', 'unit', 'xLabel', 'yLabel'] } },
+      clear: { type: 'array', maxItems: 10, items: { type: 'string', enum: ['percent', 'exclude', 'only', 'top', 'target', 'targetLabel', 'compareResultId', 'compareLabel', 'unit', 'xLabel', 'yLabel', 'measures', 'layout', 'facet'] } },
       type: { type: 'string', enum: ['bar', 'column', 'line', 'pie', 'pareto'], description: 'column (default), bar (horizontal), line (over time), pie (shares), pareto (largest first with the cumulative share)' },
       title: str('Its title', 120),
       measure: { type: 'integer', minimum: 0, maximum: 5, description: 'Which measure of the result (0 = the first)' },
+      measures: { type: 'array', maxItems: 6, items: { type: 'integer', minimum: 0, maximum: 5 }, description: 'Measures to draw together, by index. Same unit: side by side. Different units: one chart each.' },
+      layout: { type: 'string', enum: ['group', 'stack', 'small'], description: 'group when the units match. stack only for parts of one whole in the same unit. small: one chart per measure.' },
+      facet: { type: 'integer', minimum: -1, maximum: 3, description: 'Which group key is its own chart. 0 is the first. -1 keeps one chart.' },
       percent: { type: 'boolean', description: 'Each value as its share of the total shown' },
       exclude: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Categories to leave out, by their label' },
       only: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Only these categories' },
@@ -783,7 +792,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'build_report',
     kind: 'local',
-    description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
+    description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a study picture (studyId and picture control or capability — the study page\'s own picture; do not type its limits or readings), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
     input_schema: obj({
       reportId: str('The report (none: a new one)', 40), title: str('Its title', 140), form: { type: 'string', enum: ['report', 'presentation'] },
       delivery: { type: 'string', enum: ['pack'], description: 'Use when the person asks for all formats together. Include a chart from the saved result and a finding linked to the same result.' },
