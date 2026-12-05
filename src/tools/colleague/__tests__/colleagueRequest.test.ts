@@ -114,6 +114,14 @@ describe('Claude request cost and capability routing', () => {
     expect(work.model).toBe('grok-4.7');
     expect(work.effort).toBe('high');
     expect(work.params.output_config).toEqual({ effort: 'high' });
+    const ordinary = lunaClaudeRequest(input('Review the line data.'), CAPABILITY_SCHEMAS, grok);
+    expect(ordinary.tier).toBe('opus');
+    expect(ordinary.effort).toBe('low');
+    const spokenRead = lunaClaudeRequest({ ...input('What is open on line 7?'), spoken: true }, CAPABILITY_SCHEMAS, grok);
+    expect(spokenRead.tier).toBe('read');
+    expect(spokenRead.effort).toBe('low');
+    const spokenWhy = lunaClaudeRequest({ ...input('Why did line 7 miss target?'), spoken: true }, CAPABILITY_SCHEMAS, grok);
+    expect(spokenWhy.effort).toBe('high');
     const workNames = listedTools(work.params);
     expect(workNames.length).toBeGreaterThan(readNames.length);
     expect(workNames).toContain('query_workbook');

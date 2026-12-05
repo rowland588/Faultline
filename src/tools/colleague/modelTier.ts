@@ -53,7 +53,6 @@ const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
 export function lunaWorkModelTier(ask: ColleagueAsk): 'read' | 'opus' {
   if (ask.pending) return 'opus';
   if (ask.images.length) return 'opus';
-  if (ask.spoken) return 'opus';
   const focus = ask.focus?.trim() ?? '';
   if (JOB_IN_FOCUS.test(focus)) return 'opus';
   const last = ask.turns[ask.turns.length - 1];
@@ -62,6 +61,23 @@ export function lunaWorkModelTier(ask: ColleagueAsk): 'read' | 'opus' {
   if (!text || text.length > 200) return 'opus';
   if (OPUS_SIGNAL.test(text)) return 'opus';
   if (!READ_SIGNAL.test(text)) return 'opus';
-  /* A follow-up in a long thread without pending is still read if the latest words are simple. */
+  /* A follow-up in a long thread without pending is still read if the latest words are simple.
+     Spoken does not change this: a status question on the floor is the same read. */
   return 'read';
+}
+
+/** A turn that needs the slow think: an investigation, a write, a report, a job, a photo, or a round already under way. */
+function hardThought(ask: ColleagueAsk): boolean {
+  if (ask.pending || ask.images.length) return true;
+  if (JOB_IN_FOCUS.test(ask.focus?.trim() ?? '')) return true;
+  const last = ask.turns[ask.turns.length - 1];
+  if (!last || last.role !== 'person' || last.photo) return true;
+  return OPUS_SIGNAL.test(norm(last.text));
+}
+
+/** Grok effort. A simple read and ordinary talk, spoken or typed, reason low so the first words are not held behind a long think.
+ *  An investigation keeps the configured effort, which is high unless a secret says otherwise. */
+export function lunaGrokEffort(ask: ColleagueAsk, tier: 'read' | 'opus', configured: string): string {
+  if (tier === 'read' || configured === 'low') return 'low';
+  return hardThought(ask) ? configured : 'low';
 }

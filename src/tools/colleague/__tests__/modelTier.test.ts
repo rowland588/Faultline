@@ -31,10 +31,11 @@ describe('lunaWorkModelTier', () => {
     expect(lunaWorkModelTier(ask('What is open on line 7?', 'JOB IN HAND: Missed plan — doing step 2.'))).toBe('opus');
   });
 
-  it('pending rounds, photos and voice stay on opus', () => {
+  it('pending rounds and photos stay on opus; a spoken status question stays a read', () => {
     const base = ask('What is open on line 7?');
     expect(lunaWorkModelTier({ ...base, pending: { carry: { v: 1, rounds: [], content: [], refused: [] }, results: [] } })).toBe('opus');
     expect(lunaWorkModelTier({ ...base, images: [{ photo: 'P1', data: 'AAAA' }] })).toBe('opus');
-    expect(lunaWorkModelTier({ ...base, spoken: true })).toBe('opus');
+    expect(lunaWorkModelTier({ ...base, spoken: true })).toBe('read');
+    expect(lunaWorkModelTier({ ...ask('Why did we miss target yesterday?'), spoken: true })).toBe('opus');
   });
 });
