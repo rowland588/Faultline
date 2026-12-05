@@ -81,9 +81,14 @@ describe('Claude request cost and capability routing', () => {
     const live = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, defaults);
     expect(JSON.stringify(live.params)).toContain('web_search_20250305');
     expect(JSON.stringify(live.params.system)).toContain('ask for its spelling or context');
+    expect(JSON.stringify(live.params.system)).toContain("not this factory's number");
+    expect(JSON.stringify(live.params.system)).toContain('The work comes first');
+    expect(JSON.stringify(live.params.system)).toContain('rated capacity');
+    expect(JSON.stringify(live.params.system)).toContain('they asked you to learn');
     const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
     expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
     expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');
+    expect(JSON.stringify(blocked.params.system)).toContain('method_knowledge');
     expect(searchUnavailable(Object.assign(new Error('Web search is not enabled for the organization'), { status: 400 }))).toBe(true);
     expect(searchUnavailable(Object.assign(new Error('Rate limit reached'), { status: 429 }))).toBe(false);
   });
