@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
+import { offeredResults, formatSelection, asksWhichLoss, recordedLossChoices, dataAsk, presentForm, presentLead, presentOffer, presentOffered, presentWorth, PRESENT_ASK, PRESENT_CHIPS } from '../presentAsk';
 import { helloSaid } from '../hello';
 import { fastChatKind } from '../../tools/colleague/colleagueAssist';
 import { graphAsked } from '../autoChart';
 import type { DataResult } from '../../lib/data/outputs';
-import type { Used } from '../conversation';
+import type { ColleagueTurn, Used } from '../conversation';
 
 const result = (n: number): DataResult => ({
   id: 'R1', title: 'Top losses', at: 1, source: { kind: 'dataset', id: 'stops:w', name: 'Line 2 — stops' },
@@ -50,6 +50,17 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(recordedLossChoices([step('R1')], [result(0)])).toEqual([]);
   });
 
+  it('keeps the loss measure open when the person names only an output format', () => {
+    expect(asksWhichLoss('Show our top losses as a graph')).toBe(true);
+    expect(asksWhichLoss('Investigate our biggest losses over time')).toBe(true);
+    for (const words of ['Show the biggest losses in GBP', 'Which loss cost most?', 'Show the top downtime losses as graphs'])
+      expect(asksWhichLoss(words)).toBe(false);
+  });
+  it('keeps measured choices returned by the workbook reader as well as the connected-data reader', () => {
+    const read = {...step('R1'), name: 'query_workbook'};
+    expect(recordedLossChoices([read], [result(3)]).map(c => c.label)).toEqual(['k0', 'k1', 'k2']);
+  });
+
   it('offers graphs when the form is open', () => {
     expect(dataAsk('show me top losses')).toBe(true);
     expect(dataAsk('what happened last week compared to the week before')).toBe(true);
@@ -73,4 +84,20 @@ describe('presentAsk — client-office data ask and how they would like it', () 
     expect(graphAsked('Graphs', true)).toBe(true);
     expect(graphAsked('Graphs', false)).toBe(false);
   });
+});
+
+it('recovers legacy format clarification references only from its own preceding offer', () => {
+  const offer: ColleagueTurn = {id: 'rank', at: 1, kind: 'reply', suggestions: [...PRESENT_CHIPS], used: [step('R11')]};
+  const clarify: ColleagueTurn = {id: 'choice', at: 2, kind: 'reply', text: PRESENT_ASK, suggestions: [...PRESENT_CHIPS], byCode: true};
+  expect(offeredResults(clarify, [offer, clarify])).toEqual(['R11']);
+  expect(offeredResults(clarify, [offer, {id:'other', at:2, kind:'reply', text:'A different subject.'}, clarify])).toEqual([]);
+  expect(formatSelection('The table, please.')).toBe('A table');
+  expect(formatSelection('What if we made a report?')).toBeUndefined();
+});
+
+it('a spoken request for a report can refer to the measured answer without format chips', () => {
+  const measured: ColleagueTurn = {id:'comparison', at:1, kind:'reply', used:[step('Rweekly')]};
+  expect(offeredResults(measured, [], true)).toEqual(['Rweekly']);
+  expect(offeredResults(measured)).toBeUndefined();
+  expect(offeredResults({...measured,used:[]}, [], true)).toBeUndefined();
 });

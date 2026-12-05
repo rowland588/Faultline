@@ -249,7 +249,7 @@ export async function exportWrittenDocument(cid: string, opts: { name?: string; 
     report = [...reports].sort((a,b) => b.updated - a.updated)[0];
   }
   if (!report) throw new Error(opts.name ? 'I couldn’t find that document in this chat.' : 'Which document would you like to create? Give me a topic and an audience.');
-  const { reportHtml } = await import('../lib/data/reportHtml');
-  const html = await reportHtml({ report, charts: new Map(outputs.charts.map(c => [c.id,c])), results: new Map(outputs.results.map(r => [r.id,r])), printed: new Date().toLocaleDateString('en-GB') }).text();
+  const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
+  const html = await reportHtml({ report, charts: new Map(outputs.charts.map(c => [c.id,c])), results: new Map(outputs.results.map(r => [r.id,r])), pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB') }).text();
   return saveHtmlArtifact(cid, report, html);
 }

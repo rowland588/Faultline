@@ -30,6 +30,7 @@ import { MAPS, SYNC_KINDS, type MediaKey } from './mappers';
 import { withUsableMime } from '../lib/mime';
 import { CLOUD_FILE_LIMIT } from '../lib/transcode';
 import { goneKeys } from '../tools/video/footage';
+import { stampWalkFacts } from '../lib/walk';
 import { oneRecordPerMachine } from '../db/machineMerge';
 import type { StudyFacts } from '../lib/study';
 import type { SyncKind } from '../db';
@@ -673,6 +674,23 @@ const sameEdits = (mine: CloudRow, theirs: CloudRow): boolean =>
   Object.keys(mine).every(col => NOT_AN_EDIT.has(col) || same(mine[col], theirs[col]));
 const isIdList = (v: unknown): v is { id: string }[] =>
   Array.isArray(v) && v.every(x => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string');
+
+/** Who is in the room, named on two devices. A name one side added stays. A name one side took off stays off. */
+function mergeNames(base: string[], mine: string[], theirs: string[]): string[] {
+  const had = new Set(base);
+  const mineHas = new Set(mine);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (name: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    out.push(name);
+  };
+  for (const name of theirs) if (mineHas.has(name) || !had.has(name)) push(name);
+  for (const name of mine) if (!seen.has(name) && !had.has(name)) push(name);
+  return out;
+}
 
 /** Two edits to one list of photos/clips/files — or a performance run's
  *  products (lib/run): everything either side added, nothing either side
@@ -703,6 +721,13 @@ function mergeList(base: { id: string }[], mine: { id: string }[], theirs: { id:
 }
 
 const isPlain = (v: unknown): v is CloudRow => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A study row as the merge sees it: walk stops carry ids, including ones saved before they did. */
+function mergeReady(kind: SyncKind, row: CloudRow): CloudRow {
+  if (kind !== 'studies' || !isPlain(row.facts)) return row;
+  const facts = stampWalkFacts(row.facts);
+  return facts === row.facts ? row : { ...row, facts };
+}
 
 /** Three-way merge of one row, column by column. `mine` carries this
  *  device's unsent edit, `theirs` the cloud's newer copy, `base` what both
@@ -736,6 +761,11 @@ export function mergeRows(base: CloudRow, mine: CloudRow, theirs: CloudRow, mine
     }
     if (isIdList(m) && isIdList(t)) {                                 // both moved a list: keep both sides' additions
       row[col] = mergeList(isIdList(b) ? b : [], m, t, mineNewer);
+      ours = ours || !same(row[col], t);
+      continue;
+    }
+    if ((col === 'room' || col === 'previousMeetingRoom') && isStringList(m) && isStringList(t)) {
+      row[col] = mergeNames(isStringList(b) ? b : [], m, t);
       ours = ours || !same(row[col], t);
       continue;
     }
@@ -980,8 +1010,15 @@ export async function syncNow(): Promise<void> {
       const remoteClock = Number(r.updated_at);
       const key = sentKey(kind, id);
       /* Written only if nothing was saved here since the row was read; else
-         read it again and merge again (a few times — an edit a second). */
-      const still = (cur: Record<string, unknown> | undefined) => (cur ? map.clock(cur) : -1) === localClock || tries >= 3;
+         read it again and merge again. After three tries the row kept changing:
+         leave this device's copy and say so. Forcing the cloud copy on top
+         used to replace an edit and still report the sync as finished. */
+      if (tries >= 3) {
+        if (localRow) overwritten.push({ kind, id, title: titleOf(localRow), at: Date.now() });
+        tr(`pull ${kind} ${short(id)} left as it is: it kept changing while syncing`);
+        return;
+      }
+      const still = (cur: Record<string, unknown> | undefined) => (cur ? map.clock(cur) : -1) === localClock;
       let lostHere = false;
 
       if (localRow) {
@@ -1004,7 +1041,7 @@ export async function syncNow(): Promise<void> {
           await basePut(kind, id, r); return;
         }
         if (base) {
-          const { row, ours, lost } = mergeRows(base, map.toRow(localRow, uid), r, localClock > remoteClock, map.nested);
+          const { row, ours, lost } = mergeRows(mergeReady(kind, base), map.toRow(localRow, uid), mergeReady(kind, r), localClock > remoteClock, map.nested);
           if (ours) {
             /* Something of ours is in it that the cloud has not got: stamp
                it newer than both, and leave it unsent so the push takes it.

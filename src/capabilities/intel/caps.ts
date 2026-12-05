@@ -11,7 +11,7 @@ import { studyHref } from '../../lib/studyLinks';
 import { checkObject, ID } from '../check';
 import { anyone } from '../access';
 import { conversation } from '../draftStore';
-import { evidenceFor } from '../task';
+import { evidenceFor, type StepStatus } from '../task';
 import type { CapCtx, CapResult, Capability, ColleagueAwaiting, ColleagueImport, ColleagueThread } from '../types';
 import { lineRef, notFound, plural } from '../util';
 import { BASIS_WORD, paretoEvidence, sourcesFromObservations, type Source } from './pareto';
@@ -185,7 +185,7 @@ export const assessEvidence: Capability = {
     const lineId = input.lineId ?? cur?.scope.lineId;
     const w = lineId ? await getWorkspace(lineId) : undefined;
     const imports = s ? importsOf(s) : [];
-    let held = '', status: 'known' | 'old' | 'missing' = 'missing';
+    let held = '', status: StepStatus = 'missing';
     if (w && t.key === 'stops') {
       const p = await pareto.run(ctx, { lineId: w.id });
       const d = p.ok ? p.data as { ranked: boolean; enough: { level: string }; lead?: { basis: string } } : undefined;

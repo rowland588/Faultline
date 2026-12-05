@@ -38,6 +38,10 @@ describe('what is said out loud', () => {
     expect(cardPrompt('', { title: 'Raise a problem' })).toBe('Raise a problem. Shall I do it?');
     expect(cardPrompt("I'll send it", { title: 'Send this email', name: 'send_email', preview: 'Send this email to jane@acme.test.' }))
       .toMatch(/Shall I send it\?$/);
+    const long = Array.from({ length: 30 }, () => 'The wrapper film broke again on the filler.').join(' ');
+    const capped = cardPrompt(long, { title: 'Raise a problem', preview: 'Raise “Film breaks” on Line 3, High.' });
+    expect(capped.endsWith('Shall I do it?')).toBe(true);
+    expect(capped.split(/\s+/).length).toBeLessThanOrEqual(80);
   });
   it('the job’s one card is said in short for the ear', () => {
     const said = jobBatchCardPrompt('Right.', 'Find why and report', [

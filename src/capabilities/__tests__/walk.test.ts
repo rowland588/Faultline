@@ -72,6 +72,8 @@ describe('the walk, through the capabilities', () => {
     const s = await db.getStudy(cid);
     const f = s?.facts as unknown as { position: WalkStop; walk: WalkStop[]; threads: { title: string; status: string }[] };
     expect(f.position.machine).toBe('Bagger');
+    expect(f.position.id).toBeTruthy();
+    expect(f.walk[0].id).toBe(f.position.id);
     expect(f.threads.find(t => t.title === 'Film costs')?.status).toBe('current');
     const d = await reg.runCall(ctx(), call('set_position', { area: 'Dispatch' }), { confirmed: false });
     expect(d.ok && d.says).toMatch(/not a department in the app yet/);

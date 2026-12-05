@@ -11,6 +11,11 @@ Deno.test('a saved tool call keeps its identity when Grok takes the next turn', 
     tools: [{name: 'read_project', input_schema: {type: 'object'}}],
   }, 'grok-4.7');
   assert.equal(request.store, false);
+  assert.equal('reasoning' in request, false);
+  const light = grokRequest({ system: 'Only authorised project records.', max_tokens: 32, messages: [], output_config: { effort: 'low' } }, 'grok-4.7');
+  assert.deepEqual(light.reasoning, { effort: 'low' });
+  const off = grokRequest({ system: 'Only authorised project records.', max_tokens: 32, messages: [], output_config: { effort: 'none' } }, 'grok-4.7');
+  assert.equal('reasoning' in off, false);
   assert.equal(request.instructions, 'Only authorised project records.');
   assert.deepEqual(request.input.map(item => item.call_id), ['call-7', 'call-7']);
   assert.deepEqual(request.tools?.[0], { type: 'function', name: 'read_project', parameters: {type: 'object'}, strict: false, description: undefined });

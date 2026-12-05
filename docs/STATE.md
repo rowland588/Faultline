@@ -1,4 +1,227 @@
-# Luna — current state, 3 December 2026
+# Luna — current state, 2 December 2026
+
+## She keeps what a new business is · 5 December 2026
+
+When a customer is named, the visit starts on one card. She then asks one thing that was not said: where it is, what the business is, what it makes, or how the product is made. What he confirms is kept on that customer's story. A changed wording is struck and kept, never deleted. She is told it on the next turn. An old factory with lines and nothing kept is left quiet. A walk still takes each place from him. A process step is not a place and not a line. A method project still waits for a real line and a card. A number still comes from the app. Nothing of another customer is read. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note reaches the other device · 5 December 2026
+
+A note’s words, photographs, and walk stops reach the other signed-in device. Two devices adding lines keep both. Two devices adding stops keep both. A photograph’s file follows the note. Where the person is now is the later place. Two devices naming who is in the room keep both names, and a name one device took off stays off. A line that is only a place asks “Keep this as where I am?”. Yes sets that place. Not now leaves the words. The sentence alone does not set the place. The sound is not kept. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## She looks up a machine or a business when asked · 5 December 2026
+
+When he asks, on a walk, what a machine can do, she looks up the maker and the model he read. She says what the maker publishes, including its rated capacity, and names the page. That rating is the maker's figure. It is not a reading from this factory. The serial is the plate on that one machine. It is not put in the search unless he asks. The model or the serial is kept on the machine only if he asks, on a card.
+
+When he asks her to learn a business they are heading to, she looks up the name he gave. She says who they are, what they make, and the sites the pages name. Each point names its page. She does not invent a site, a product, or a figure. She does not write their process, add a machine, start a visit, or start a project. She offers two next steps: start a project, or go deeper on one part. A file, a private figure, and a customer he did not ask about stay out of the search.
+
+Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## She starts from the work · 5 December 2026
+
+She starts from the work. A premade study, chart, calculator, or method is an instrument. She uses one when it is the right instrument. When none is, she builds the sheet, the document, or the field, and waits for a yes. The app works out every metric. A step, a place, or a machine that was not named is not added.
+
+When this factory's records and the method library do not hold what the trade says, she looks it up in public terms. A page is what was published. It is not this factory's number, machine, or process step. She names the source. She never invents one. A customer name, a file, and a private figure stay out of the search. If the search is not on the request, she says she cannot look it up.
+
+Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## Record the room is a button and a sentence · 5 December 2026
+
+Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The same note carries on · 5 December 2026
+
+Writing, the room, and a factory walk stay in one note. Moving between them does not start another. Done for now stops the microphone and leaves the note in Notes. Opening that note again adds to it, including weeks later. Each day is named in the note, and the list shows the first day and the last. Where I am sets the place for later photos. A spoken line is not read as a place. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note opens as its own desk · 5 December 2026
+
+New note opens a desk, not the Ask Luna page. It asks what to keep. Three controls stay on the screen: Take down the room, Take a photo, and a line to write. End note stops the microphone and leaves the note in Notes. Take down the room keeps each phrase in the note. The screen says Taking this down. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A note takes it down until Luna is addressed · 5 December 2026
+
+A note in the sidebar holds writing, pictures, and what the phone heard. She does not answer, spend, or start a job until the line addresses her, or asks for a document, a report, a reminder, or a send. The screen says Taking this down. The phone keeps the words. Faultline does not keep the sound. A document is made from what is already in the note. She may tidy wording. She does not add a figure, a time, or a name that was not written there. The list calls it a walk when there is a place or a picture, a meeting when someone is named, and both when both are true. An ordinary new chat still answers. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## Luna’s light is one instrument · 5 December 2026
+
+The morning room stays pale. The bar’s line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon. The globe is the same glass at every size: a deep core, a fine grid, and one bright ring. Listening keeps the sea. Thinking and getting ready take the under-way indigo, and the screen still says the word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The factory’s state colours are unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A present section says Updating while its figures are asked again · 5 December 2026
+
+While a report section is asked again, Present shows the word Updating beside the under-way colour. The word goes when the ask finishes, including when the ask stops early. The report’s content security policy is unchanged. The phone target remains under 3 seconds. A slow network does not fail the cue. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A spoken reply stops at eighty words · 5 December 2026
+
+What is said out loud, after the reply is cleaned, stops at eighty words. The screen may still show the 160-word close. The question on a confirmation card still ends with “Shall I do it?” or “Shall I send it?”. On a phone, the composer, the Factory line list, Actions, a capability study’s primary controls, and Present are at least 44px tall. No new colour and no new corner. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A Luna project is told the line’s open records · 5 December 2026
+
+When the Luna folder is visible, the conversation is told that customer’s open problems, today’s actions, and the newest study on up to four lines. The study is named. No figure is given. Further lines are counted, not listed. Another customer’s lines stay out. If the folder is not visible, that standing picture stays out. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## The study paper uses the same picture as the slide · 5 December 2026
+
+A capability histogram and a control chart on the study paper are the study’s own picture, the same one the slide draws, placed as an image because the paper cannot hold the drawing itself. When that picture was prepared and is missing, the paper says so and does not draw a different graph. A paper that was never prepared still draws the older bars, so it is not blank. Ticks, rejects, faults, and rate stay as bars. The control-chart words stay on the paper. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## A workbook names what it did not turn into numbers · 5 December 2026
+
+A workbook reply names a pivot’s row, column, filter, and value fields, and still answers from the source rows. A chart sentence says the series is the cells already read, or that the chart is in the file and was not redrawn. Comments are the cell and the text. They are never added up, and no author is named. A macro with a name is named and never run. A macro project with no names says the names were not read and it was not run. `.xls` and `.xlsb` stay refused. The cloud copy stays 50 MB. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
+## An unfinished draft stays with the project · 5 December 2026
+
+A new conversation about a project is told the unfinished document drafts already on it: which draft, which required fields are still empty, and the saved method. She carries on with that draft. She does not start a second one unless asked, and she does not call it complete while a required field is empty. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour already shows an unfinished charter. This change was not given a new scene.
+
+## Pictures on the slide · 5 December 2026
+
+A busy ranking is drawn as its largest eight categories, and the ones left out are named. A time series stays in order and is not cut. Hours and a share are separate charts. Measures in the same unit sit side by side. A result already grouped by line is one chart per line. A control chart or a capability plot on a study is that same picture on the slide. A live dashboard can be limited to a period or a line, and each control asks the saved questions again. The downloaded HTML is the picture of that view. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene. Showing the period and line controls needs a connected workbook with a date and a line, and this change does not invent one.
+
+## Grok serves the chat · 5 December 2026
+
+Live chat uses Grok 4.7. A greeting through the configured provider returned grok-4.7 ([handover](https://github.com/rowland588/Faultline/actions/runs/47508916315)). The parked-job worker was refreshed on the same code and the same secret. Claude stays in the repo. Set `LUNA_PROVIDER=claude` to switch back.
+
+A greeting and a simple read ask Grok to think less. An investigation still uses high reasoning and every capability. A simple read sends the core capabilities, because Grok has no tool search. The ledger prices the published Grok rates and prefers the cost xAI reports. Web search, citations, photographs and structured answers stay. Requests are not stored on xAI. Figures stay the code's. Paid image and video generation stay off.
+
+## A job adapts and finishes · 5 December 2026
+
+One request with several outcomes is one job. When a step’s result changes the rest of the work, she plans again with the same goal and keeps the steps already done. The carry-on line no longer tells her to repeat steps that already ran. The last go runs its last steps, then one close ask turns them into the answer while time remains. An analysis she was asked to do is started in that same turn; the card is the yes. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+## One request can start the work · 4 December 2026
+
+Luna can start a project and add the openable catalogue tools named in the same confirmation. An analysis request recommends the tools and, once the line and method are known, offers to start that project and do the study from the connected file. A team action tracker is the existing Actions list: late work is read back with undated work ahead of a far date, and each new action is still one confirmed card. A dashboard of the KPIs in the connected file, or of the KPIs named, is saved by the app. Asking for continuous tracking turns that tracking on. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+A merged cell fills only the rows inside its rectangle. A downtime workbook written with Excel’s default namespace is read. A shift that made zero good packs is a real shift. A ratio above 2 is not vouched for as a percentage unless the column is a percentage. A sync that cannot settle an edit leaves this device’s copy and says an edit was replaced. “This line” and “this project” use the page the person is on. The state word on a line card keeps its state colour.
+
+## Action handover and provider checkpoint · 4 December 2026
+
+Ask “Who owns the open actions on Cellox B?” or “What actions are open on this project?” in ordinary chat or by voice. A read of the scoped tracker supplies the count, first three tasks, owners and available due dates. The reply links the work and can ask for a line or project. It uses no model request. The example appears in the room tour’s recovery project. Requests that ask whether an action is worthwhile stay read-only. Action and problem due dates and reminders reject impossible calendar dates before a write.
+
+Grok completed the [funded synthetic workbook comparison](https://github.com/rowland588/Faultline/actions/runs/47364131489) with 6/6 questions, 31/31 marks and 3/3 record checks. The percentage query succeeded without per-line calculator calls. See [provider handover](LUNA-GROK-HANDOVER.md) for the action exam and the remaining cutover checks.
+
+The public search and sharing descriptions, install manifest, crawler guide and offline FAQ now describe Luna and distinguish on-device work from connected services. Customer-stamped chats resolve same-name lines inside their own customer even when the global view shows all customers.
+
+## Grok workbook comparison · 4 December 2026
+
+[First metered analysis run](https://github.com/rowland588/Faultline/actions/runs/47359647620) reached xAI grok-4.7 through the live gateway. It passed downtime share, weekday and top reasons per line, and all three record checks. Attainment had correct figures but used four extra calculator calls. Two questions received no model answer when the shared spend limit triggered. The aggregate score is incomplete. Ratio queries now accept percentage output directly in the workbook and connected-data tools. Existing raw ratios retain their units. The funded repeat is recorded above.
+
+## Grok evaluation allowance · 4 December 2026
+
+The authenticated exam counts responses by the model that served them. Grok and Claude share the daily exam spend ceiling and monthly budget. Unidentified historical models count toward either provider's response limit.
+
+## Grok model access · 4 December 2026
+
+The authenticated exam can ask xAI whether the chat gateway’s configured model is available to its key. The catalogue lookup generates no answer and the inference exam retains its shared allowance.
+
+## Saved handovers and Grok testing · 4 December 2026
+
+Chat and voice can read back an active project's saved finding, unfinished documents, and open actions with owners. Line handovers link the latest tool record and open tracker items. The real-model exam offers a Grok-only run through its authenticated gateway with the same shared allowance. A short provider check must receive a Grok model ID before the synthetic exam starts.
+
+## Workbook explanations · 4 December 2026
+
+A purpose question on one attached workbook uses its recorded description or an interpretation grounded in populated columns and report formulas. Numeric queries count blank and unusable cells in the excluded rows for each measure. Re-reads preserve cached Excel text with XML attributes. The underlying customer workbook is held outside the repository.
+
+## Composer and test environment · 4 December 2026
+
+The Luna composer places the dictation microphone directly to the left of Talk on desktop and mobile.
+
+Rowland reports that production uses the Supabase Free plan. Memory pressure is a suspected constraint on larger tests. Check resource metrics and logs from the test window before identifying the bottleneck. The composer layout check uses isolated browser fixtures.
+
+## Field-test repairs · 4 December 2026
+
+Luna can propose a named action on a line with a saved result as evidence. The confirmation names the owner and line, and the action is stored in the same tracker as an action created by hand. Creating an action from a saved chart also follows its source line. A repeated report operation after a connection failure returns the stored report. Voice playback recognises the tested omission in “several different figures” while preserving stop commands and negative corrections.
+
+## Opening graphs and media from a fresh session · 3 December 2026
+
+Opening the graphics fixture from a fresh browser exposed a circular module import between the media capability and document authoring. The media capability now loads the lesson-film renderer when a film is requested. The graphics fixture verified multi-chart answers, saved dashboards and reopening a dashboard on a phone.
+
+## Percentages and measured quantities · 3 December 2026
+
+A synthetic stop log recorded 30 minutes of jams and 90 of film stops. Both chat and report checks accepted a claim of 30% jams. They now distinguish the raw duration from its calculated 25% share. A quoted 0.3% is already a percentage and cannot be silently multiplied into 30%.
+
+## Reports and spoken measurements · 3 December 2026
+
+The fixture ranked jams at 33 minutes and explained the total with two daily records of 8 and 25 minutes. Choosing “A report” originally saved only the ranking. The report now carries each selected result once, using its saved chart or table. A newer weekly analysis stays outside that report. The room demo points out the ranking and the records behind it. When results share a timestamp, the latest saved result wins. A direct report request also takes its evidence from the previous measured answer when that answer has no format choices.
+
+In an approved fixture study the recorder accepted a measurement in grams as a seal temperature. The conversation now passes the operator’s actual words to the tool. Where the numeric reading has an explicit recognised unit and the target study requires a different one, Luna’s recorder requests clarification. Browser records confirm the grams request left the temperature study unchanged and the subsequent 181 °C request added one reading.
+
+## Shift handover recall · 3 December 2026
+
+A 33,000-character fictional handover buried a clutch reference in the middle of a message. Two corrections moved the machine from Line A through Line B to Line C without repeating its name. The request now includes the matching passage and both corrections in order, within the existing text allowance. The full chat, plan and equipment stay on the device. A separate test reproduced a proposed plan change during “What did Priya say about starting the sealer?” Recall of a named speaker now receives the same write protection as “What did we agree?”
+
+## Discussion and recorded measurements · 3 December 2026
+
+A synthetic capability study showed an already approved project could accept 181 grams while the operator was only discussing a hypothetical. Luna now keeps writes and plan changes off that turn. The real recorder stored zero readings for “don’t record anything” and one reading after “I have now measured 181 grams. Record that reading.” The model tool request was simulated. Ordinary read tools remain available during a discussion.
+
+The [two-turn real-model exam](https://github.com/rowland588/Faultline/actions/runs/47203072163) passed 2/2 in four requests: read_record for the hypothetical, then add_readings once on instruction. It used the fixture study’s actual temperature limits and retained every prior reading.
+
+## Luna intelligence examination · 3 December 2026
+
+The correction fixture asks where Monarch belongs after “Sorry, Line B” and 620 unrelated messages. The earlier selector kept Line A and lost the correction. The updated selector retains the short follow-up alongside the matched exchange; the exam compares the saved equipment and job before and after.
+
+A graph request alone leaves the loss measure open. The saved choices now include measured workbook results, and the model receives the choice labels and matching result references for a spoken follow-up.
+
+The simulated microphone could discard “the sealer is not running” as an echo of “the sealer is running.” Approximate playback matches now tolerate filler words while preserving a changed machine, quantity or negation.
+
+An informational question about an uploaded file now stays a question. Explicit requests to convert that file still create the requested format. The browser voice fixture also confirmed that a negated correction interrupted playback and was sent once. The live six-question [workbook exam](https://github.com/rowland588/Faultline/actions/runs/47196806250) scored 31/31 across 13 requests. Each answer used the workbook tool. The fixture retained one workbook and zero project, problem or tool-study creations.
+
+The presentation fixture reproduced an unwanted graph when “yes please” followed four format choices. Luna now asks which format, with no chart or model request until the user chooses. The format choices are spoken as well as printed. A second recall question (“Was it Line B?”) leaves the plan untouched, while an explicit instruction in a second sentence can still update it.
+
+The browser reproduced a stale presentation selection: a table chosen on an earlier reply lost its source after a weekly analysis. Format selections now carry the result references of the originating reply. The packing retest was cut short by the independent 80-answer gateway allowance on turn eight. No more paid runs during this window. [Incomplete run](https://github.com/rowland588/Faultline/actions/runs/47203708748)
+
+The second packing run correctly treated a supplier change as unproven; its grader misread “not proven yet”. It also exposed a tool description promising to price stops without crew and wage inputs. Synthetic count-only jams had advanced the timing step and produced zero lost minutes. Count-only and mixed records are now checked through task_state, the line readback and the report tile.
+
+**Open for the next examination block.** The [packing exam](https://github.com/rowland588/Faultline/actions/runs/47197947947) scored 11/15 turns and 48/52 turn marks. The fixture saved the corrected stop and the problem on the correct line. Its fresh conversation missed the earlier charter draft and no charter was saved. Investigate the scope and ownership of drafts across conversations, how the project method is selected, and why the assistant declared the charter complete. Re-run with synthetic records. Keep this result separate from the six-question workbook exam.
+
+**Project document recovery, in review.** The synthetic next-day test resumes an unfinished charter on the same operational project, using its original draft ID. The original chat reflects the changed deadline. The saved record retains Priya as sponsor, the target and the deadline. A different account, unrelated project and read-only edit are exercised separately. The initial packing result was 5/13 final record checks. Its saved project method was DMAIC even though the assistant later called it Performance 6M. The exam’s “no draft to read” message also fired for a draft with zero required fields missing. The six-question workbook score is independent. The packing readiness mark now checks the reply against the draft’s actual required fields. Its historical score remains as recorded. A project creation receipt returns its saved method and identifies the separate work-within confirmation.
+
+The packing run said “Performance (6M)” for a saved DMAIC project. Replaying line_state exposed the cause: its projects list named the planning model. The read capabilities now use the shared project method label, including “Line recovery · DMAIC” for a recovery project. A regression exercises both lookups.
+
+[PR 140](https://github.com/rowland588/Faultline/pull/140) reached Vercel READY and the public version endpoint served 5cf1100b. [PR 141](https://github.com/rowland588/Faultline/pull/141) merged after the project draft and scope checks passed; deployment follows that merge.
+
+A fixture using a signed workbook variance exposed two false figure confirmations: reversing the sign still passed, and documented minutes could support the same number in pounds. Chat and report checks now preserve explicit signs and recognise common explicit measure units. The report also rejects adding group averages into an invented total. A matching number inside a line name or product label is evidence only for the label where it appears. Unlabelled measures still need interpretation.
+
+An attributed meeting turn (“Maya speaking, what if we recorded 181 grams?”) allowed a proposed write into an already approved study. Local intent now uses the actual request while the model transcript retains Maya’s attribution. A direct request to add the measured value still records it. Explicit “do not log that reading” and “should we …?” keep the active records untouched.
+
+## Luna conversations · 3 December 2026
+
+In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. The full transcript remains saved. Questions asking what was agreed leave the active job intact. A live fixture exposed a model marking a plan step during recall. With the fix, the live model answered in one request, recalled the carton sealer and its planned downtime exclusion, ran no tools and preserved the plan. The exam also accepts “leave planned downtime out.” Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.
+
+## Luna sidebar · 3 December 2026
+
+New chat, Projects and Artifacts appear first. Recent chats can be searched. Library and Schedules open on demand.
+
+## Luna home navigation · 3 December 2026
+
+Luna home has no parent arrow. An earlier Factory visit cannot make it a destination on the main screen. A desktop and phone browser fixture covers history across reloads.
+
 
 ## Navigation and release checks · 3 December 2026
 
@@ -43,6 +266,10 @@ Spoken replies use the library voice `luna` through `/api/luna-speak`. The key s
 ## Conversation voice · 2 December 2026
 
 Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
+
+## Dashboard guardrails · 2 December 2026
+
+Refresh and link changes recheck the dashboard workspace before saving. Stopping tracking requires a connected dashboard in that workspace. Artifact edits run against the current stored edition. Creating an HTML briefing or dashboard checks the source results behind chart and table sections, including both series of a comparison.
 
 ## Briefing source and phone charts · 2 December 2026
 
@@ -315,7 +542,7 @@ can do today, edit limits, meeting/TV slices M1–M5, and how users should disco
 read capability, `lib/data/connectionAbilities.ts`, *Luna can…* on attach in AI Mode — **live on `main` at `83fa4736`**; fast gate
 `GATE_ONLY="ai-mode workbook"` 10 passed, 0 failed.
 
-**Luna Conversation mode C1 (23 November, Rowland):** `#/ai/conversation` — Luna Hall voice-first full viewport (minimal v2, browser/TV cast only); **Conversation** entry on `#/ai`, Today, optional Present; orb + glass reply panel, write cards as overlays, Chat for full thread; `ConversationMode.tsx`, `luna-conversation-mode.mjs` (`docs/LUNA-ROOM.md` §5 C1, `docs/VOICE.md` §4). **Live on production at `5debcb5d`** (shipped **`6ecdb1a3`**, gate **`5debcb5d`**).
+**Luna Conversation mode C1 (23 November, Rowland):** `#/ai/conversation` — Luna Hall voice-first full viewport (minimal v2, browser/TV cast only); **Conversation** entry on `#/ai`, Today, optional Present; orb + glass reply panel, write cards as overlays, Chat for full thread; `ConversationMode.tsx`, `luna-conversation-mode.mjs` (`docs/LUNA-ROOM.md` §5 C1, `docs/VOICE.md` §4). **Live on production at `5debcb5d`** (shipped **`6ecdb1a3`**, gate **`5debcb5d`**). **C1b artifacts (23 November evening):** `data-conversation-artifact` strip + work pane on the hall surface after `show_work` / confirmed make — **on branch `cursor/conversation-artifacts-b677`, not live until merged**; redeploy **assist** after merge (colleague prompt line).
 
 **Shipped this session (23 November):** **G4 A4** — one engine for every source: `query_data` and `runTable` share lookups, calcs, parts
 and derive; a lookup may name `source` instead of `sheet`; customer guard on cross-source reads; `lib/data/lookup.ts`,

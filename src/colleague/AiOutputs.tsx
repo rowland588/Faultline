@@ -191,7 +191,9 @@ export function ReportCard({ documentView = false, report, version, latest, resu
     setBusy(as); setSaid('');
     try {
       const input = { report: output, results, charts, printed, ...(by ? { by } : {}) };
-      const blob = as === 'html' ? (await import('../lib/data/reportHtml')).reportHtml(input) : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
+      const blob = as === 'html'
+        ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output) })
+        : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
       await deliverBlob(blob, `${safe(report.title)}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
         try {
@@ -341,7 +343,7 @@ function DocumentWords({ report, section, present = false }: { report:ConvReport
   return <>{graphic}{section.text && <p className={present ? 'ai-doc-p lr-present-p' : 'ai-doc-p'}>{section.text}</p>}</>;
 }
 
-export function ReportPresentBody({ report, results, charts, sectionIndex, animated = false }: { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; sectionIndex?: number; animated?: boolean; by?: string }) {
+export function ReportPresentBody({ report, results, charts, sectionIndex, animated = false, updatingSectionId }: { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; sectionIndex?: number; animated?: boolean; by?: string; updatingSectionId?: string }) {
   return (
     <article className="lr-present-doc" data-report-doc={report.id}>
       {sectionIndex === undefined && <header className="lr-present-h">
@@ -355,7 +357,7 @@ export function ReportPresentBody({ report, results, charts, sectionIndex, anima
         const res = s.kind === 'table' && s.resultId ? results.get(s.resultId) : undefined;
         return (
           <section key={s.id} className="lr-present-s ai-doc-s" data-doc-section={s.id} data-section-kind={s.kind}>
-            <h2>{!textDocument(report) && <span className={'ai-sec-k is-' + s.kind}>{SECTION_WORD[s.kind]}</span>}{s.heading}</h2>
+            <h2>{!textDocument(report) && <span className={'ai-sec-k is-' + s.kind}>{SECTION_WORD[s.kind]}</span>}{s.heading}{updatingSectionId === s.id && <span className="lr-updating" data-section-updating>Updating</span>}</h2>
             <DocumentWords report={report} section={s} present />
             {s.unbacked?.length ? <p className="ai-check">Check this: {s.unbacked.join(', ')}</p> : null}
             {s.kind === 'recommendation' && <p className="sub">{s.by === 'person' ? 'Your' : 'Luna’s'} view, not a finding.</p>}

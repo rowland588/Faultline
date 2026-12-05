@@ -7,6 +7,7 @@ import { dashboardDownload, illustratedHtml, type HtmlArtifact } from './htmlArt
 import type { CapCtx } from '../capabilities/types';
 import { onDataChange } from '../db';
 import { dashboardTimes, refreshDashboard } from './dashboardTracking';
+import type { DashboardView } from './dashboardView';
 import { deliverBlob } from '../lib/savePdf';
 import { paneSrc, WORK_PANE } from '../lib/pane';
 import { ReplyCharts, ReportDocument } from './AiOutputs';
@@ -19,6 +20,7 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
   const [status, setStatus] = useState('');
   const [latest, setLatest] = useState<Pick<HtmlArtifact, 'id' | 'checkedAt' | 'recalculatedAt'>>();
+  const [pending, setPending] = useState<DashboardView | null | undefined>(undefined);
   const refresh = useRef<() => void>();
   const live = artifact.tracking === 'live';
   const canRegen = !!artifact.recipe;
@@ -68,6 +70,26 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
   const [preview, setPreview] = useState<{url:string; html:string; playable:boolean}>();
   const {html, reportId, reportVersion, format} = artifact;
   const hasRecipe = !!artifact.recipe;
+  useEffect(() => { setPending(undefined); }, [artifact.updatedAt]);
+  const view = pending === undefined ? artifact.recipe?.view : pending ?? undefined;
+  const choices = artifact.recipe?.choices;
+  const applyView = (patch: Partial<DashboardView>) => {
+    const current = view ?? {};
+    const next: DashboardView = { ...current, ...patch };
+    if (!next.period) delete next.period;
+    if (!next.line) delete next.line;
+    const chosen = next.period || next.line ? next : null;
+    setPending(chosen);
+    setStatus('Updating figures…');
+    void refreshDashboard(context(), cid, artifact.id, false, true, chosen).catch(e => {
+      setPending(undefined);
+      setStatus(e instanceof Error ? e.message : 'The dashboard could not be filtered.');
+    });
+  };
+  const periodOptions = choices?.periods ?? [];
+  const lineOptions = choices?.lines ?? [];
+  const periods = view?.period && !periodOptions.some(period => period.value === view.period) ? [...periodOptions, { value: view.period, label: view.period }] : periodOptions;
+  const lines = view?.line && !lineOptions.includes(view.line) ? [...lineOptions, view.line] : lineOptions;
   useEffect(() => {
     // Keep the same iframe and scroll position when focus returns to the app.
     let closed = false, url = '';
@@ -89,7 +111,7 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
-    }}><span role="status">{live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
+    }}><span role="status">{live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>{canRegen && (periods.length > 0 || lines.length > 0) && <span className="luna-art-filters">{periods.length > 0 && <label><span>Period</span><select value={view?.period ?? ''} onChange={event => applyView({ period: event.target.value || undefined })}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}{lines.length > 0 && <label><span>Line</span><select value={view?.line ?? ''} onChange={event => applyView({ line: event.target.value || undefined })}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}</span>}{canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}<button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button></div>
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} data-artifact-preview={artifact.id} />}
   </div>;
 }

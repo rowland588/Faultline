@@ -160,16 +160,21 @@ export function toolUsesOf(t: LineTool, d: Parameters<typeof toolSaysOf>[1]) {
 /** A LINE'S STOPS, the last four weeks — the count, the minutes (overlaps on
  *  one machine counted once, as every Pareto counts them) and the machine
  *  that stopped the most; the words the Stops timed row says. */
-export function stopsOf(obs: Observation[]): { n: number; minutes: number; worst?: string; says?: string; tone: 'n' } {
-  const now = Date.now();
-  const recent = between(obs, now - 4 * WEEK, now).filter(o => o.durationMs > 0 || o.timing === 'instant');
-  const n = recent.length;
-  if (!n) return { n: 0, minutes: 0, tone: 'n' as const };
+export function stopsOf(obs: Observation[], now = Date.now()) {
+  const recent = between(obs, now - 4 * WEEK, now + 1).filter(o => o.durationMs > 0 || o.timing === 'instant');
+  const duration = recent.filter(o => o.durationMs > 0);
+  const count = (rows: Observation[]) => rows.reduce((total, o) => total + Math.max(1, o.count || 1), 0);
+  const n = count(recent);
+  const untimed = n - count(duration);
   const byMachine = new Map<string, Observation[]>();
-  for (const o of recent) byMachine.set(o.asset, [...(byMachine.get(o.asset) ?? []), o]);
-  const worst = [...byMachine.entries()].map(([asset, os]) => ({ asset, min: stopMinutes(os) })).sort((a, b) => b.min - a.min)[0];
-  const mins = Math.round(stopMinutes(recent));
-  return { n, minutes: mins, ...(worst && worst.min >= 1 ? { worst: worst.asset.trim() || 'whole line' } : {}), tone: 'n' as const, says: `${mins} min lost in ${n} stop${n === 1 ? '' : 's'}${worst && worst.min >= 1 ? ` — the ${worst.asset.trim() || 'whole line'} most, ${Math.round(worst.min)} min` : ''}` };
+  for (const o of duration) byMachine.set(o.asset, [...(byMachine.get(o.asset) ?? []), o]);
+  const worst = [...byMachine.entries()].map(([asset, os]) => ({asset, min:stopMinutes(os)})).sort((a, b) => b.min - a.min)[0];
+  const machine = worst && worst.min >= 1 ? (worst.asset.trim() || 'whole line') : undefined;
+  const minutes = Math.round(stopMinutes(duration));
+  const timed = n - untimed;
+  const recorded = timed ? `${minutes} min lost in ${timed} stop${timed === 1 ? '' : 's'}${machine ? ` — the ${machine} most, ${Math.round(worst.min)} min` : ''}` : '';
+  const counted = untimed ? `${untimed} stop${untimed === 1 ? '' : 's'} counted${timed ? ' without a duration' : ', no duration recorded'}` : '';
+  return {n, untimed, minutes, worst:machine, tone:'n' as const, says:[recorded, counted].filter(Boolean).join('. ') || undefined};
 }
 
 /** A LINE'S PAGES (docs/STRUCTURE.md §5.1, B2): its overview — everything, as before — and, on
@@ -275,7 +280,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
   const spread = spreadSentences(useYokoten(wsId) ?? undefined);
   const reading: LineReading | undefined = line ? {
     name: line.name, problems: probs, programs: { n: kit?.programs.length ?? 0, proved: kit?.proved ?? 0, late: kit?.late ?? 0, onStage: onStage.length },
-    stops: { n: stops.n, minutes: stops.minutes, ...(stops.worst ? { worst: stops.worst } : {}) }, day: lineDay(line), jobs: jobIds.length,
+    stops, day: lineDay(line), jobs: jobIds.length,
     /* the line's check logs (src/tools/checks): a tile once it has one */
     ...(checkCounts.logs ? { checks: checkCounts } : {}),
     ...(looked ? { looking: lookingReading(line.name, looked.looking) } : {}),
@@ -377,7 +382,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
       <button type="button" className="pl-tool is-stops" onClick={() => nav(`/w/${wsId}/${stops.n ? 'analyse' : 'capture'}`)}>
         <b>Stops timed</b>
         {stops.says && <span className={'pl-tool-says ie-tone is-' + stops.tone}>{stops.says}</span>}
-        <span className="sub">{stops.n ? `The last four weeks — where the time goes, ranked by ${line.packsPerMin ? 'what it costs' : 'minutes lost'}` : 'None yet — the stopwatch, and the Pareto of what the stops cost'}</span>
+        <span className="sub">{stops.n ? (stops.n === stops.untimed ? 'The last four weeks — ranked by frequency' : 'The last four weeks — ranked by minutes recorded') : 'Record stops to see which losses recur'}</span>
         <span className="pl-tool-go" aria-hidden>›</span>
       </button>
       {/* THE STOPWATCH, BESIDE WHAT IT RECORDS (27 October: off the line's header) */}

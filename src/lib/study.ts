@@ -26,6 +26,7 @@ import type { VideoEvent, VideoSource } from '../tools/video/record';
 import type { FootageGone } from '../tools/video/footage';
 import type { ID } from '../types';
 import type { TalkTurn } from '../tools/talk/talk';
+import { stampWalkFacts } from './walk';
 import type { TalkSet } from '../tools/talk/talkSets';
 import type { Attachment } from './attachments';
 import type { AgreedHolds, Hold } from '../tools/hold/hold';
@@ -1240,6 +1241,8 @@ export interface StudyFacts {
   chapters?: StoryChapter[];
   /** THE STORY's visits — a day at the customer each (lib/visits, docs/CONSULTANT-WORKSPACE.md C3). */
   visits?: StoryVisit[];
+  /** What the person confirmed of this customer — where, what it is, products, and the process (lib/businessKnowledge). Struck, never deleted. */
+  business?: import('./businessKnowledge').BusinessKnowledge;
   /** FC-135 — the holds on a line's register (tools/hold): each its own entry, so two phones raising holds both keep theirs. */
   holds?: Hold[];
   readings?: StudyReading[];
@@ -1433,7 +1436,7 @@ export function listById<T extends { id: string }>(v: unknown): T[] {
  *  an older one, must not lose what the newer one put in. */
 export function factsOf(v: unknown): StudyFacts {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-  return { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
+  const facts: StudyFacts = { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
     ...(o.steps !== undefined ? { steps: listById<BalanceStep>(o.steps).map(st => ({ ...st, laps: listById<Lap>(st.laps) })) } : {}),
     ...(o.crew !== undefined ? { crew: listById<BalanceCrew>(o.crew) } : {}),
     ...(o.flow !== undefined ? { flow: listById<FlowStep>(o.flow) } : {}),
@@ -1451,4 +1454,5 @@ export function factsOf(v: unknown): StudyFacts {
     ...(o.tags !== undefined ? { tags: listById<LogTag>(o.tags) } : {}),
     ...(o.turns !== undefined ? { turns: listById<TalkTurn>(o.turns) } : {}),
     ...(o.docPhotos !== undefined ? { docPhotos: listById<DocPhoto>(o.docPhotos) } : {}) };
+  return stampWalkFacts(facts);
 }

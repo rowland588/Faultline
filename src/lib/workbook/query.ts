@@ -480,7 +480,7 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
   const acc = new Map<string, Acc>();
   const total: Acc = mkAcc([], measures);
   let spreadRefused = false;
-  const skipped = measures.map(() => ({ count: 0, refs: [] as (number | string)[] }));
+  const skipped = measures.map(() => ({ count: 0, blank: 0, whitespace: 0, refs: [] as (number | string)[] }));
   let timeSkipped = 0, scanned = 0, matched = 0, capped = false;
   const ref = (row: number | string, c: ColumnProfile): string => (typeof row === 'string' ? row : `${sheetSaid}!${c.letter}${row}`);
   const label = (k: number, v: number): string => (k === Kind.Blank ? '(blank)' : String(cellValue(k, v, str)));
@@ -516,9 +516,15 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
         const col = at(c.slot); const kd = col.kinds[i], v = col.vals[i];
         if (m.op === 'count') { if (kd !== Kind.Blank) { ga.n[j] += 1; total.n[j] += 1; } return; }
         if (m.op === 'distinct') { if (kd === Kind.Blank) return; const lv = label(kd, v); for (const t of [ga, total]) { const st = t.set[j]; if (st && st.size < DISTINCT_CAP) st.add(lv); } return; }
-        if (kd === Kind.Blank) return;
+        const usable = kd === Kind.Num || ((m.op === 'min' || m.op === 'max') && kd === Kind.Date);
+        if (!usable) {
+          skipped[j].count += 1;
+          if (kd === Kind.Blank) skipped[j].blank += 1;
+          if (kd === Kind.Str && !(str[v] ?? '').trim()) skipped[j].whitespace += 1;
+          if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]);
+          return;
+        }
         if (isSpreadOp(m.op)) {
-          if (kd !== Kind.Num) { skipped[j].count += 1; if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]); return; }
           for (const t of [ga, total]) {
             const bag = t.spread[j];
             if (!bag) continue;
@@ -527,8 +533,6 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
           }
           return;
         }
-        const usable = m.op === 'min' || m.op === 'max' ? kd === Kind.Num || kd === Kind.Date : kd === Kind.Num;
-        if (!usable) { skipped[j].count += 1; if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]); return; }
         const matchCols = broughtForMeasure[j];
         const markDup = (acc: Acc) => {
           if (!matchCols || !(m.op === 'sum' || m.op === 'avg' || m.op === 'min' || m.op === 'max')) return false;
@@ -627,13 +631,26 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
     const m = /^@after:(\d+)$/.exec(t);
     return m ? virtual[Number(m[1])].after?.() ?? [] : [t];
   });
+  for (const [j, excluded] of skipped.entries()) {
+    if (!excluded.count) continue;
+    const other = excluded.count - excluded.blank - excluded.whitespace;
+    const reasons = [
+      excluded.blank && `${excluded.blank.toLocaleString('en-GB')} blank`,
+      excluded.whitespace && `${excluded.whitespace.toLocaleString('en-GB')} whitespace-only`,
+      other && `${other.toLocaleString('en-GB')} other unusable`,
+    ].filter(Boolean).join(', ');
+    notes.push(`${mName(measures[j], j)}: ${(total.rows - excluded.count).toLocaleString('en-GB')} of ${total.rows.toLocaleString('en-GB')} rows considered had a usable value. Excluded ${excluded.count.toLocaleString('en-GB')} (${reasons}).`);
+  }
+  if (s.filter?.hiddenRows && !filters.some(f => f.c.name === 'Shown by the filter')) {
+    notes.push('Rows hidden by the Excel filter are included wherever they match the query.');
+  }
   if (timeSkipped && time) notes.push(`${timeSkipped.toLocaleString('en-GB')} matching rows have no date in “${time.c.name}” and are left out of the ${time.by}s.`);
   if (time?.by === 'week' && p.week) notes.push(`Weeks are the workbook’s own — each ends on a ${WEEKDAYS[p.week.ends]} (read from ${p.week.from.slice(0, 2).map(f => `“${f.column}” on “${f.sheet}”`).join(' and ')})${p.week.names ? ', named as the workbook names them' : ''}.`);
   if (capped) notes.push(`More than ${GROUP_CAP.toLocaleString('en-GB')} groups — the rest were not counted; group by fewer columns.`);
   for (const [j, m] of measures.entries()) if (m.op === 'distinct' && (total.set[j]?.size ?? 0) >= DISTINCT_CAP) notes.push(`The distinct count of “${mcols[j]?.name ?? ''}” stops at ${DISTINCT_CAP.toLocaleString('en-GB')}.`);
   for (const sp of spelled) for (const ids of sp.ids) if (ids.size > 1) notes.push(`The filter on “${sp.column}” matched ${ids.size} spellings, taken together: ${[...ids].map(id => `“${str[id]}”`).join(', ')} — say if they are not the same thing.`);
   const fm = mcols.filter((c): c is ColumnProfile => !!c && c.slot >= 0 && c.formulas > 0);
-  for (const c of fm) notes.push(`“${c.name}” is worked out by formulas in the workbook (${c.formulas.toLocaleString('en-GB')}) — the values used are the ones Excel saved${c.formulasNoValue ? `; ${c.formulasNoValue.toLocaleString('en-GB')} have no saved value and count as blank` : ''}.`);
+  for (const c of fm) notes.push(`“${c.name}” is worked out by formulas in the workbook (${c.formulas.toLocaleString('en-GB')}) — the values used are the ones Excel saved${c.formulasNoValue ? `; ${c.formulasNoValue.toLocaleString('en-GB')} were read as blank` : ''}.`);
   return {
     sheet: s.name, rowsScanned: scanned, rowsMatched: matched, groups: list, groupsTotal, totals,
     measures: [...measures.map(mName), ...plan.names], groupBy: [...groups.map(g => g.name), ...(time ? [`${time.c.name} by ${time.by}`] : [])],

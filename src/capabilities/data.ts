@@ -40,9 +40,9 @@ import type { Lookup } from '../lib/workbook/query';
 import { problemsDataset, productionDataset, readingsDataset, stopsDataset, testsDataset } from '../lib/data/datasets';
 import { listConnections, listProduction } from '../db/production';
 import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
-import { applyReportOp, chartNow, checkSection, seriesOf, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
+import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
 import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
-import { factsOfConversation, setSessionFocus } from '../colleague/conversation';
+import { factsOfConversation, setSectionUpdating, setSessionFocus } from '../colleague/conversation';
 import { fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
 import { activeClientNow } from '../lib/activeClient';
 import { archivedKeys, customerKey } from '../lib/customers';
@@ -357,7 +357,7 @@ async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | unde
 
 /* ------------------------------------------------------------------ a question of any source, for the other capabilities (dig.ts) */
 export interface SourceField { name: string; type: string; distinct?: number; unique?: boolean }
-export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
+export type Asked = { ok: true; result: QueryResult; name: string; sheet?: string; kind: 'workbook' | 'dataset'; id: string; sourceId?: string; workspaceId?: string; limits: string[] } | { ok: false; why: string; cannot?: CapResult };
 
 /** What a source holds, field by field (its type, how many values) — the sheet's when it is a workbook. */
 export async function fieldsOfSource(ctx: CapCtx, source: string, sheet?: string): Promise<{ ok: true; fields: SourceField[]; sheet?: string; name: string } | { ok: false; why: string }> {
@@ -393,13 +393,13 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.name, miss, sh.columns.map(cl => cl.name), []) };
     const sides = await resolveLookupSides(ctx, q.lookups);
     if ('why' in sides) return { ok: false, why: sides.why };
-    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
   }
   const sides = await resolveLookupSides(ctx, q.lookups);
   if ('why' in sides) return { ok: false, why: sides.why };
   const miss = missingFields(r.dataset, q);
   if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.dataset.name, miss, r.dataset.fields.map(f => f.name), r.dataset.limits) };
-  try { return { ok: true, result: runTable(r.dataset, q, sides), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
+  try { return { ok: true, result: runTable(r.dataset, q, sides), name: r.dataset.name, kind: 'dataset', id: r.dataset.id, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: r.dataset.limits }; } catch (e) { return { ok: false, why: e instanceof TableError ? e.message : String(e) }; }
 }
 
 /** A RESULT IN FULL (22 November, docs/LUNA-ANALYSIS.md A5). A result is kept with its first sixty groups and was asked for fifty
@@ -555,7 +555,12 @@ export const sourceFields: Capability = {
       const sheets = input.sheet ? p.sheets.filter(s => s.name.toLowerCase() === input.sheet?.toLowerCase()) : p.sheets.filter(s => s.read);
       if (!sheets.length) return { ok: false, why: `“${r.name}” has no sheet “${input.sheet}” — it has ${p.sheets.map(s => s.name).join(', ')}.` };
       const says = sheets.map(s => `${s.name} (${s.rows.toLocaleString('en-GB')} rows): ${s.columns.map(c => `${c.name} — ${c.type}${c.counts.blank ? `, ${c.counts.blank.toLocaleString('en-GB')} blank` : ''}${c.counts.text && c.type === 'number' ? `, ${c.counts.text} words` : ''}`).join('; ')}`).join(' · ');
-      return { ok: true, says: `“${r.name}” holds — ${says}.${p.notRead.length ? ` Not read: ${p.notRead.map(x => x.what).join(', ')}.` : ''}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
+      let unread = '';
+      if (p.notRead.length) {
+        unread = ` Not read: ${p.notRead.map(x => `${x.what} — ${x.detail}`).join(' · ')}.`;
+        if (unread.length > 1500) unread = `${unread.slice(0, 1400)}…`;
+      }
+      return { ok: true, says: `“${r.name}” holds — ${says}.${unread}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
     }
     const cov = fieldCoverage(r.dataset);
     return {
@@ -661,7 +666,7 @@ export const queryData: Capability = {
     }
     const kept: DataResult = {
       id: `R${uid().slice(0, 6)}`, title, at: ctx.now, query: { ...q, ...(sheetName ? { sheet: sheetName } : {}) },
-      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id } : {}) },
+      source: { kind: r.kind, id: r.kind === 'workbook' ? r.fileId : r.dataset.id, name: srcName, ...(sheetName ? { sheet: sheetName } : {}), ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}) },
       result: { ...result, groups: keptGroups(result.groups, GROUPS_KEPT, !!result.top) },
       ...(from ? { from } : {}),
     };
@@ -698,12 +703,15 @@ const specFields = {
   unit: { kind: 'string' as const, label: 'the unit', max: 30 },
   xLabel: { kind: 'string' as const, label: 'the label along the bottom', max: 60 },
   yLabel: { kind: 'string' as const, label: 'the label up the side', max: 60 },
+  measures: { kind: 'ints' as const, label: 'the measures to draw together', min: 0, max: 5, maxItems: 6 },
+  layout: { kind: 'enum' as const, label: 'how several measures are drawn', values: ['group', 'stack', 'small'] },
+  facet: { kind: 'int' as const, label: 'which group key is its own chart (-1 keeps one chart)', min: -1, max: 3 },
 };
 function chartSays(c: Chart, results: ReadonlyMap<string, DataResult>, change: string): CapResult {
   const spec = chartNow(c);
   const s = seriesOf(spec, results);
   if ('why' in s) return { ok: false, why: s.why };
-  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${s.labels.map((l, i) => `${l} ${s.values[i] === null ? 'not recorded' : `${s.values[i]}${s.unit === '%' ? '%' : ''}`}`).join(', ')}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
+  return { ok: true, says: `Chart ${c.id} v${c.versions.length} — ${change}: ${seriesSaid(s)}.${s.finding ? ` What it shows (drawn on it): ${s.finding}` : ''}${s.notes.length ? ` ${s.notes.join(' ')}` : ''} It is shown in the conversation with its download.`, refs: [{ kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }], show: { kind: 'chart', id: `${c.id}@${c.versions.length}`, label: spec.title, href: '' }, data: { chartId: c.id, version: c.versions.length } };
 }
 
 export const makeChart: Capability = {
@@ -718,7 +726,9 @@ export const makeChart: Capability = {
     const r = res.get(input.resultId);
     if (!r) return { ok: false, why: `There is no result ${input.resultId} in this conversation — work it out with query_data first; a chart is drawn only from a result.` };
     if (input.compareResultId && !res.has(input.compareResultId)) return { ok: false, why: `There is no result ${input.compareResultId} to compare with.` };
-    const spec: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    const drafted: ChartSpec = { type: 'column', measure: 0, title: r.title, ...stripUndefined(input), resultId: input.resultId } as ChartSpec;
+    if (drafted.measures?.length) drafted.measure = drafted.measures[0];
+    const spec = fitChart(drafted, r);
     const chart: Chart = { id: `C${uid().slice(0, 6)}`, versions: [spec], at: ctx.now };
     const check = seriesOf(spec, res);
     if ('why' in check) return { ok: false, why: check.why };
@@ -746,7 +756,14 @@ export const refineChart: Capability = {
     } else {
       const { chartId: _c, back: _b, clear, ...change } = input;
       next = { ...now, ...stripUndefined(change) } as ChartSpec;
-      for (const k of clear ?? []) delete (next as unknown as Record<string, unknown>)[k];
+      for (const k of clear ?? []) {
+        delete (next as unknown as Record<string, unknown>)[k];
+        if (k === 'top') next.showAll = true;
+        if (k === 'facet') next.facet = -1;
+      }
+      if (change.top !== undefined) delete next.showAll;
+      if (change.measures?.length) next.measure = change.measures[0];
+      next = fitChart(next, res.get(next.resultId));
       if (change.resultId && !res.has(change.resultId)) return { ok: false, why: `There is no result ${change.resultId} in this conversation.` };
       if (change.compareResultId && !res.has(change.compareResultId)) return { ok: false, why: `There is no result ${change.compareResultId} to compare with.` };
     }
@@ -771,6 +788,8 @@ const SECTION_FIELDS = {
   kind: { kind: 'enum' as const, label: 'its kind', values: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text', 'process'] },
   heading: { kind: 'string' as const, label: 'its heading', max: 140 }, text: { kind: 'string' as const, label: 'its words', max: 6000 },
   chartId: { kind: 'string' as const, label: 'the chart', max: 40 }, resultId: { kind: 'string' as const, label: 'the result', max: 40 },
+  studyId: { kind: 'string' as const, label: 'the study whose picture this is', max: 80 },
+  picture: { kind: 'enum' as const, label: 'the study picture', values: ['control', 'capability'] },
   evidence: { kind: 'strings' as const, label: 'the results it rests on', max: 10 }, by: { kind: 'enum' as const, label: 'whose view', values: ['luna', 'person'] },
 };
 export const REPORT_SECTIONS_MAX = 9;
@@ -788,6 +807,11 @@ function readSections(v: unknown): Partial<ReportSection>[] | string {
   }
   return out;
 }
+function savedReportReceipt(report: ConvReport): CapResult {
+  const ref = {kind: 'convreport' as const, id: report.id + '@' + report.version, label: report.title, href: ''};
+  return {ok:true, says:'Already saved “' + report.title + '”.', refs:[ref], show:ref, data:{reportId:report.id, version:report.version}};
+}
+
 export const buildReport: Capability = {
   name: 'build_report', title: 'Build the report', kind: 'local',
   validate: raw => {
@@ -811,6 +835,9 @@ export const buildReport: Capability = {
     if (!c.ok) return c;
     const o = outputsOf(c.s);
     const res = resultMap(o), ch = chartMap(o);
+    const operation = ctx.reportOperation;
+    const previous = operation && o.reports.find(report => report.savedOperations?.includes(operation));
+    if (previous) return savedReportReceipt(previous);
     let r = input.reportId ? o.reports.find(x => x.id === input.reportId) : undefined;
     if (input.reportId && !r) return { ok: false, why: `There is no report ${input.reportId} in this conversation.` };
     const said: string[] = [];
@@ -851,7 +878,14 @@ export const buildReport: Capability = {
       r = { ...r, form: 'presentation', delivery: 'pack' };
     }
     const final = { ...r, ...(ctx.documentBasis ? {sourceNote:ctx.documentBasis} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
-    await writeOutputs(c.s.id, x => ({ reports: [...x.reports.filter(y => y.id !== final.id), final] }));
+    let committed = final;
+    await writeOutputs(c.s.id, x => {
+      const existing = operation && x.reports.find(report => report.savedOperations?.includes(operation));
+      if (existing) { committed = existing; return {}; }
+      if (operation) final.savedOperations = [...(final.savedOperations ?? []), operation];
+      return { reports: [...x.reports.filter(y => y.id !== final.id), final] };
+    });
+    if (committed !== final) return savedReportReceipt(committed);
     const flagged = final.sections.filter(s => s.unbacked?.length);
     return { ok: true, says: `${said.join(' ')} — ${final.form} “${final.title}” [report ${final.id}] v${final.version}, ${plural(final.sections.length, 'section')}: ${final.sections.map(s => `${s.heading} [${s.id}, ${s.kind}]`).join('; ') || 'none yet'}.${flagged.length ? ` Check this on ${flagged.map(s => `“${s.heading}” (${s.unbacked?.join(', ')})`).join('; ')} — figures not in its results.` : ''} The person downloads it from its card in the conversation.`, refs: [{ kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }], show: { kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }, data: { reportId: final.id, version: final.version } };
   },
@@ -1112,10 +1146,13 @@ export const patchReport: Capability = {
     const picked = resolveReportSection(input.words ?? '', report, res, ch, input.sectionId);
     if (!picked.ok) return { ok: false, why: picked.why };
     const sec = picked.section;
-  const base = resultBehindSection(sec, res, ch);
+    const base = resultBehindSection(sec, res, ch);
     const patch: Partial<ReportSection> = { ...(input.section ?? {}) };
     let freshId: string | undefined;
-    if (input.query && Object.keys(input.query).length) {
+    const reask = !!(input.query && Object.keys(input.query).length);
+    if (reask) await setSectionUpdating(patchStudy, c.s.id, { reportId: report.id, sectionId: sec.id });
+    try {
+    if (reask && input.query) {
       if (!base) return { ok: false, why: `“${sec.heading}” has no result to re-ask — add a chart or table first, or use build_report replace.` };
       const q0 = base.query as Record<string, unknown>;
       const merged = mergeQuery(q0, input.query) as Omit<Query, 'sheet'> & Record<string, unknown>;
@@ -1160,6 +1197,9 @@ export const patchReport: Capability = {
       refs: [ref],
       data: { reportId: saved.id, version: saved.version, sectionId: sec.id, ...(freshId ? { resultId: freshId } : {}) },
     };
+    } finally {
+      if (reask) await setSectionUpdating(patchStudy, c.s.id);
+    }
   },
 };
 

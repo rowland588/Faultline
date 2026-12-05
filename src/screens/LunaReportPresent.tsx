@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { dataVersion, getStudy, onDataChange, patchStudy } from '../db';
 import { outputsOfConversation } from '../capabilities/data';
 import { ReportPresentBody } from '../colleague/AiOutputs';
-import { clearSessionFocus, isConversation, setSessionFocus } from '../colleague/conversation';
+import { clearSessionFocus, factsOfConversation, isConversation, setSessionFocus } from '../colleague/conversation';
 import { enterConversationMode, setLunaPanel, talkToLuna } from '../colleague/lunaPanel';
 import { Icon } from '../ui/Icon';
 import { LunaGlobe } from '../colleague/LunaGlobe';
@@ -74,6 +74,8 @@ export function LunaReportPresent() {
   }, [study]);
 
   const report: ConvReport | undefined = outs?.reports.find(r => r.id === reportId);
+  const updating = study ? factsOfConversation(study).sectionUpdating : undefined;
+  const updatingSectionId = updating?.reportId === reportId ? updating.sectionId : undefined;
   const reportVersion = report?.version;
   const reportForm = report?.form;
   const [slides, setSlides] = useState(false);
@@ -162,8 +164,8 @@ export function LunaReportPresent() {
       }}>
         {slides ? <div className="lr-slide" key={`${report.id}@${report.version}:${slide}`} data-slide={slide}>
           {slide === 0 ? <div className="lr-slide-cover"><p className="lr-present-k">{report.form === 'presentation' ? 'Presentation' : 'Report'}</p><h1>{report.title}</h1><p className="sub">{report.sections.length} sections · version {report.version}</p></div>
-            : <ReportPresentBody report={report} results={outs.results} charts={outs.charts} sectionIndex={slide - 1} animated />}
-        </div> : <ReportPresentBody key={`${report.id}@${report.version}`} report={report} results={outs.results} charts={outs.charts} animated />}
+            : <ReportPresentBody report={report} results={outs.results} charts={outs.charts} sectionIndex={slide - 1} animated {...(updatingSectionId ? { updatingSectionId } : {})} />}
+        </div> : <ReportPresentBody key={`${report.id}@${report.version}`} report={report} results={outs.results} charts={outs.charts} animated {...(updatingSectionId ? { updatingSectionId } : {})} />}
       </div>
       {slides && <nav className="lr-slide-controls" aria-label="Presentation slides">
         <button type="button" className="btn" disabled={slide === 0} onClick={() => changeSlide(-1)}>Previous</button>

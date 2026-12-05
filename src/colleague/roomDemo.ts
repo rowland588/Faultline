@@ -1,4 +1,5 @@
-import { briefingRequest } from './presentAsk';
+import { asksWhichLoss, briefingRequest } from './presentAsk';
+import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
 import { learnFromMethodFeedback, practiceHint } from './practiceMemory';
 import { methodKnowledge } from '../capabilities/methodKnowledge';
@@ -246,6 +247,38 @@ export async function demoAnswer(
     const { demoVisual } = await import('./roomVisual');
     return demoVisual(state, !!film?.ofThis, film?.subject);
   }
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) (?:an? )?unfinished charter|how do you resume a charter)$/.test(s)) {
+    return {...state, view: 'analysis', playing: false, analysis: {question: 'Example · picking up a project tomorrow', rows: [
+      {label: 'First meeting', value: 'Packing Line 1 · Bagger downtime · Sponsor: Priya Shah'},
+      {label: 'Next meeting', value: 'Open the same project and ask what its draft still needs.'},
+      {label: 'Save', value: 'Give the remaining details and confirm. The project keeps one charter.'},
+    ]}, words: 'Suppose we finish today with Priya sponsoring the bagger investigation and its charter still in draft. Tomorrow you can ask me to pick it up in a new chat in that project. I can read what is already there and ask for the missing details before you confirm the save.'};
+  }
+  if (/^(?:luna[, ]+)?(?:show (?:me|us) a long chat|how do you follow a long conversation)$/.test(s)) {
+    const definition = 'Monarch is our carton sealer.';
+    const question = 'What did we mean by Monarch?';
+    const example = [
+      { role: 'person' as const, text: definition, at: 'first' },
+      { role: 'colleague' as const, text: 'Is it on Line A?', at: 'check' },
+      { role: 'person' as const, text: 'Sorry, Line B.', at: 'correction' },
+      { role: 'colleague' as const, text: 'Line B.', at: 'heard' },
+      { role: 'person' as const, text: 'Final correction: Line C.', at: 'final' },
+      { role: 'colleague' as const, text: 'Understood.', at: 'confirmed' },
+      ...Array.from({ length: 80 }, (_, i) => ({
+        role: i % 2 ? 'person' as const : 'colleague' as const, text: 'Shift handover logged.', at: String(i),
+      })),
+      { role: 'person' as const, text: question, at: 'now' },
+    ];
+    const selected = conversationWindow(example).turns;
+    const source = selected.find(t => t.at === 'first');
+    const final = selected.find(t => t.at === 'final');
+    return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
+      { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
+      { label: 'Correction in the same exchange', value: selected.find(t => t.at === 'correction')?.text ?? 'Correction unavailable' },
+      { label: 'Final correction', value: final?.text ?? 'Final correction unavailable' },
+      { label: 'Follow-up after 80 messages', value: question },
+    ] }, words: source && final ? 'Eighty messages ago you told me, “' + source.text + '” You then updated its location. Your last words on that were, “' + final.text + '”' : 'I would ask you to confirm the machine and its location.' };
+  }
   if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
     return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
       { label: 'Example chat', value: 'John and Rebecca attended the last discussion.' },
@@ -356,6 +389,8 @@ export async function demoAnswer(
   state = { ...state, playing: false };
 
   if (/\b(?:end|finish|exit|close|leave|stop) (?:the |this )?(?:demo|demonstration)\b/.test(s)) return null;
+  if (asksWhichLoss(s))
+    return { ...state, view: 'overview', words: 'The demo stop log measures lost time in minutes. ' + introduction };
   if (/\b(?:overview|back to the losses|where did we lose time)\b/.test(s))
     return { ...state, view: 'overview', words: introduction };
   if (requested >= 0 && topic && !/original|records? behind|source record/.test(s))
@@ -491,7 +526,7 @@ export async function demoAnswer(
       artifactSource: 'losses',
       interactiveArtifact: briefing,
       words: briefing ? 'The shift briefing is in Artifacts. Each slide uses the same demo stop log.' :
-        'I’ve saved the demo handover in Artifacts. Here it is, with the stop records and one check for the next shift. What would you like to ask this line?',
+        'I’ve saved the demo handover in Artifacts. It includes the loss ranking, the stops behind it and one check for the next shift. What would you like to ask this line?',
     };
   }
   if (/\b(?:original|evidence|source|record|log|prove)\b/.test(s))

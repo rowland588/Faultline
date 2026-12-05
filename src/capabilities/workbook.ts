@@ -14,6 +14,7 @@ import { derivedAt, derivedSaid } from '../lib/workbook/derive';
 import { blocksSaid, keptGroups } from '../lib/workbook/groups';
 import { readCalcs, readDerive, readLookups, readParts, readHaving, readTop } from '../lib/workbook/question';
 import type { WorkbookProfile, SheetProfile, ColumnProfile } from '../lib/workbook/read';
+import { workbookPurpose } from '../lib/workbook/purpose';
 import { WEEKDAYS } from '../lib/workbook/week';
 import { anyone } from './access';
 import { conversation } from './draftStore';
@@ -76,7 +77,7 @@ const n = (x: number): string => x.toLocaleString('en-GB', { maximumFractionDigi
 const plural = (k: number, w: string): string => `${n(k)} ${w}${k === 1 ? '' : 's'}`;
 
 /** Which workbook: the one named (its id, or its register id), else the only one read in this conversation — never the newest of several. */
-export async function pick(ctx: CapCtx, id?: string): Promise<{ ok: true; w: ColleagueWorkbook; p: WorkbookProfile } | { ok: false; why: string }> {
+export async function pick(ctx: CapCtx, id?: string): Promise<{ ok: true; w: ColleagueWorkbook; p: WorkbookProfile; description?: string } | { ok: false; why: string }> {
   const c = await conversation(ctx);
   if (!c.ok) return { ok: false, why: c.why };
   const all = workbooksOf(c.s);
@@ -102,7 +103,7 @@ export async function pick(ctx: CapCtx, id?: string): Promise<{ ok: true; w: Col
   if (!w) return { ok: false, why: id ? `No workbook ${id} in this conversation.` : 'No workbook has been attached in this conversation. The person attaches one (.xlsx) with the + button.' };
   if (w.status === 'reading') return { ok: false, why: `“${w.name}” is still being read — wait for it to finish (its progress is shown in the conversation).` };
   if (w.status === 'failed' || w.status === 'interrupted') return { ok: false, why: `“${w.name}” was not read: ${w.why ?? 'it failed'}.` };
-  try { return { ok: true, w, p: await (await import('../lib/workbook/carry')).profileHere(w.id, w.name) }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+  try { return { ok: true, w, description: source?.facts.description, p: await (await import('../lib/workbook/carry')).profileHere(w.id, w.name) }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
 }
 
 const colSaid = (c: ColumnProfile, rows: number): string => {
@@ -114,7 +115,7 @@ const colSaid = (c: ColumnProfile, rows: number): string => {
   if (c.min !== undefined && c.max !== undefined) bits.push(c.type === 'date' ? `${new Date(c.min).toISOString().slice(0, 10)} to ${new Date(c.max).toISOString().slice(0, 10)}` : `${n(c.min)} to ${n(c.max)}`);
   if (c.distinct !== undefined && c.type === 'text') bits.push(`${n(c.distinct)} different${c.distinct <= 12 && c.top ? `: ${c.top.map(t => t[0]).join(', ')}` : ''}`);
   /* how many cells are worked out by a formula — never the formula's text: it is the workbook's working, not its data, and read out it buries the answer */
-  if (c.formulas) bits.push(`${n(c.formulas)} worked out by formulas${c.formulasNoValue ? ` (${n(c.formulasNoValue)} with no saved value)` : ''}`);
+  if (c.formulas) bits.push(`${n(c.formulas)} worked out by formulas${c.formulasNoValue ? ` (${n(c.formulasNoValue)} read as blank)` : ''}`);
   if (c.variants?.length) bits.push(`written more than one way: ${c.variants.map(v => v.map(x => `“${x[0]}” ×${n(x[1])}`).join(' / ')).join('; ')}`);
   /* how the app read it, where that is not how it was written (14 November, "any workbook") */
   if (c.typed) bits.push(`typed as words${c.typed.unit ? ` with “${c.typed.unit}”` : ''} — read as ${c.typed.as === 'date' ? 'dates' : 'numbers'}${c.typed.left ? ` (${n(c.typed.left)} left as words)` : ''}`);
@@ -170,7 +171,7 @@ export function sheetSaid(s: SheetProfile, full: boolean): string {
     readSaid(s),
     s.filter ? `A filter is on (${s.filter.ref}${s.filter.on.length ? `, on ${s.filter.on.join(', ')}` : ''}): ${s.filter.hiddenRows ? `${n(s.filter.hiddenRows)} of the ${n(s.rows)} rows are hidden by it` : 'it hides no rows'} — every figure counts all rows unless filtered on “Shown by the filter” = yes; ask whether they want only what the filter shows` : '',
     s.duplicateRows ? `${plural(s.duplicateRows, 'row')} repeated exactly${s.duplicatesChecked < s.rows ? ` (in the first ${n(s.duplicatesChecked)} checked)` : ''}` : '',
-    s.formulasNoValue ? `${plural(s.formulasNoValue, 'formula')} with no saved value (the app does not recalculate Excel)` : '',
+    s.formulasNoValue ? `${plural(s.formulasNoValue, 'formula')} read as blank (Excel formulas are not recalculated)` : '',
     s.blankRows ? `${plural(s.blankRows, 'blank row')} skipped${s.formulaRows ? ` (${n(s.formulaRows)} of them hold only formulas showing nothing)` : ''}` : '',
     s.merged ? `${plural(s.merged, 'merged range')}` : '',
     s.refersTo.length ? `formulas refer to ${s.refersTo.map(x => `“${x}”`).join(', ')}` : '',
@@ -208,9 +209,12 @@ const workbookProfile: Capability = {
     const want = input.sheet?.toLowerCase();
     const sheets = want ? p.sheets.filter(s => s.name.toLowerCase() === want) : p.sheets;
     if (input.sheet && !sheets.length) return { ok: false, why: `No sheet “${input.sheet}” — the sheets are ${p.sheets.map(s => `“${s.name}”`).join(', ')}.` };
+    const purpose = !want ? workbookPurpose(p, k.description) : undefined;
+    const physicalSheets = p.sheets.filter(s => !s.derived && !s.partOf).length;
     const lines = [
-      `“${p.name}” [${w.id}] — ${(p.bytes / 1e6).toFixed(1)} MB, every sheet and row read on this device in ${n(p.seconds)} s${p.status === 'partial' ? ' — PARTIAL: not every sheet was read in full; say so before any figure' : ''}. Dates: ${p.date1904 ? '1904 system' : '1900 system'}.`,
-      ...(input.sheet ? sheets.map(s => sheetSaid(s, true)) : [`THE MAP — ${plural(p.sheets.length, 'sheet')}, each in a line (ask for one by name for every column):`, ...sheets.map(s => `- ${sheetLine(s)}`)]),
+      ...(purpose ? [purpose.summary] : []),
+      `“${p.name}” [${w.id}] — ${(p.bytes / 1e6).toFixed(1)} MB, read on this device in ${n(p.seconds)} s${p.status === 'partial' ? ' — PARTIAL: not every sheet was read in full; say so before any figure' : ''}. Dates: ${p.date1904 ? '1904 system' : '1900 system'}.`,
+      ...(input.sheet ? sheets.map(s => sheetSaid(s, true)) : [`THE MAP — ${plural(physicalSheets, 'worksheet')}${p.sheets.length > physicalSheets ? ' and ' + plural(p.sheets.length - physicalSheets, 'additional analysis table') : ''}, each in a line (ask for one by name for every column):`, ...sheets.map(s => `- ${sheetLine(s)}`)]),
       ...(p.links.length ? [`CONNECTIONS found from the values (not from formulas): ${p.links.map(linkSaid).join('; ')}.`] : ['CONNECTIONS: no two sheets share a column of values — any link between them is the person’s to say.']),
       ...(p.names.length ? [`Defined names: ${p.names.slice(0, 12).map(x => `${x.name} = ${x.ref}`).join('; ')}.`] : []),
       ...(p.week ? [`WEEKS: the workbook’s own week ends on a ${WEEKDAYS[p.week.ends]} (read from ${p.week.from.slice(0, 2).map(f => `“${f.column}” on “${f.sheet}”`).join(' and ')})${p.week.names ? ', and it names its weeks itself' : ''} — a question grouped by week follows it.`] : []),
@@ -221,9 +225,9 @@ const workbookProfile: Capability = {
     ];
     let says = lines.join('\n');
     if (says.length > 3900) says = `${says.slice(0, 3800)}\n… (more — ask workbook_profile for one sheet by name; every sheet is in the data below)`;
-    const data = { id: w.id, name: p.name, status: p.status, sheets: sheets.map(s => ({ name: s.name, state: s.state, rows: s.rows, headerRow: s.headerRow, read: s.read, columns: s.columns.map(c => ({ name: c.name, letter: c.letter, type: c.type, blank: c.counts.blank, ...(c.unique ? { eachOnce: true } : {}) })), ...(s.derived ? { madeFrom: s.derived.from, how: s.derived.how } : {}), ...(s.readAs ? { readAs: s.readAs } : {}), ...(s.form ? { form: true } : {}), ...(s.partOf ? { onSheet: s.partOf, headingsOnRow: s.fromRow } : {}) })), links: p.links };
+    const data = { id: w.id, name: p.name, status: p.status, ...(purpose ? {purpose: purpose.summary, purposeIdentified: purpose.identified} : {}), sheets: sheets.map(s => ({ name: s.name, state: s.state, rows: s.rows, headerRow: s.headerRow, read: s.read, columns: s.columns.map(c => ({ name: c.name, letter: c.letter, type: c.type, blank: c.counts.blank, ...(c.unique ? { eachOnce: true } : {}) })), ...(s.derived ? { madeFrom: s.derived.from, how: s.derived.how } : {}), ...(s.readAs ? { readAs: s.readAs } : {}), ...(s.form ? { form: true } : {}), ...(s.partOf ? { onSheet: s.partOf, headingsOnRow: s.fromRow } : {}) })), links: p.links };
     /* the data carries every sheet's columns — trimmed to names, then to the first 40 a sheet, never a sheet left out */
-    const names = { id: w.id, name: p.name, status: p.status, sheets: data.sheets.map(s => ({ name: s.name, rows: s.rows, columns: s.columns.map(c => c.name) })), links: p.links };
+    const names = { id: w.id, name: p.name, status: p.status, ...(purpose ? {purpose: purpose.summary, purposeIdentified: purpose.identified} : {}), sheets: data.sheets.map(s => ({ name: s.name, rows: s.rows, columns: s.columns.map(c => c.name) })), links: p.links };
     const short = { ...names, sheets: names.sheets.map(s => ({ ...s, columns: s.columns.slice(0, 40), ...(s.columns.length > 40 ? { more: s.columns.length - 40 } : {}) })) };
     return { ok: true, says, data: JSON.stringify(data).length < 11_000 ? data : JSON.stringify(names).length < 11_000 ? names : short, refs: [] };
   },
@@ -317,7 +321,7 @@ export function querySaid(r: QueryResult, partial: boolean): string {
   const saidGroups = blocked ? blocked.shown : r.groups.length;
   const more = r.groupsTotal > saidGroups ? [`(${n(r.groupsTotal - saidGroups)} more groups not shown.)`] : [];
   const skipped = r.skipped.map(s => `${s.measure}: ${plural(s.count, 'cell')} not used — not a number (e.g. ${s.refs.join(', ')}).`);
-  return [head, ...countNote, ...table, ...more, tot, ...skipped, ...r.notes].join('\n');
+  return [head, ...countNote, ...r.notes, ...table, ...more, tot, ...skipped].join('\n');
 }
 
 const queryWorkbook: Capability = {

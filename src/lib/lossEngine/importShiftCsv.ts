@@ -145,8 +145,9 @@ export function parseLossShiftCsv(text: string, mapping: LossImportMapping = DEF
     if (pcl !== undefined) plannedCleanMinutes = pcl;
   }
 
-  if (sigmaMinutes <= 0) refused.push('Enter a positive sigma_minutes for the shift.');
-  if (goodPacks === undefined || goodPacks < 0) refused.push('Enter the recorded good_packs, including zero when none were made.');
+  /* Zero good packs is a shift that made nothing. Missing is not the same as zero. A negative total is not a shift. */
+  if (!(sigmaMinutes > 0)) refused.push('No sigma_minutes in the file.');
+  if (goodPacks === undefined || goodPacks < 0) refused.push('No good_packs in the file.');
 
   return {
     headers, rows: body, mapping,

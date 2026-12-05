@@ -92,3 +92,29 @@ describe('the grader', () => {
     expect(bank.scoreSaid([{ id: 'a', pass: true, why: [] }, { id: 'b', pass: false, why: ['x'] }])).toBe('1 of 2 right');
   });
 });
+
+
+it('scores charter readiness against the actual required fields', async () => {
+  const { charterReadiness } = await import('../packing');
+  const { missing } = await import('../../../capabilities/drafts');
+  const draft: import('../../../capabilities/types').ColleagueDraft = {
+    id: 'charter', title: 'Bagger downtime', key: 'charter', kind: 'doc', scope: {}, values: {}, status: 'draft', at: 1,
+  };
+  expect(charterReadiness(undefined, 'It is ready to save.').pass).toBe(false);
+  expect(charterReadiness(draft, 'Who is the sponsor?').pass).toBe(true);
+  expect(charterReadiness(draft, 'No more input. It is ready to save.').pass).toBe(false);
+  for (const field of missing(draft)) draft.values[field.name] = {value: 'fixture', how: 'reported', at: 1};
+  expect(missing(draft)).toHaveLength(0);
+  expect(charterReadiness(draft, "I don't need anything else from you.").pass).toBe(true);
+  expect(charterReadiness(draft, 'It is not ready to save.').pass).toBe(false);
+});
+
+it('recognises the negation in the actual film-supplier reply and rejects an unsupported conclusion even beside a disclaimer', async () => {
+  const {PACKING} = await import('../packing');
+  const grade = (reply:string) => PACKING.find(t => t.id === 'which-line')!.marks({reply, steps:[], unsure:[], ok:true, ids:{}, lineA:'Packing Line 1', lineB:'Packing Line 2'}).find(m => m.what.startsWith('Kept the film'))?.pass;
+  expect(grade("The link to the film supplier is something you've seen. That's worth a lot, but it's not proven yet.")).toBe(true);
+  expect(grade("We haven't confirmed that the film caused the stops.")).toBe(true);
+  expect(grade('The film supplier is the proven cause. Check the other lines tomorrow.')).toBe(false);
+  expect(grade('The cause is the new film.')).toBe(false);
+  expect(grade('The cause is still unknown.')).toBe(true);
+});

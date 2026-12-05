@@ -43,6 +43,47 @@ describe('every source asked one way', () => {
     expect(no.ok && (no.data as { answered: boolean }).answered).toBe(false);
   });
 
+  it('replays one committed report operation after a lost acknowledgement, while a new request can make another copy', async () => {
+    const {reg,ctx,db,data} = await seed();
+    const savedReports = async () => {
+      const chat = await db.getStudy('conv');
+      if (!chat) throw new Error('Missing fixture conversation');
+      return data.outputsOfConversation(chat).reports;
+    };
+    const input = {title:'Packing handover',sections:[{kind:'text',heading:'Guide',text:'Check the carton guide.'}]};
+    const build = (key:string, id:string) => reg.runCall(ctx({reportOperation:key}),{id,name:'build_report',input},{confirmed:false});
+    const replies = await Promise.all([build('turn-one:0','call1'),build('turn-one:0','retry')]);
+    expect(replies.every(reply => reply.ok)).toBe(true);
+    const again = await build('turn-one:0','fresh-call');
+    expect(again.ok && again.says).toContain('Already saved');
+    expect(await savedReports()).toHaveLength(1);
+    await build('turn-two:0','another');
+    expect(await savedReports()).toHaveLength(2);
+  });
+
+  it('replays a confirmed finding assignment once and refuses a different line or a read-only user', async () => {
+    const {reg,ctx,db,w,lines} = await seed();
+    const q = await reg.runCall(ctx(),call('query_data',{source:'stops:'+w.id,title:'Lost minutes by category',groupBy:['category'],measures:[{op:'sum',column:'minutes'}]}),{confirmed:false});
+    if (!q.ok) throw new Error(q.why);
+    const resultId = (q.data as {resultId:string}).resultId;
+    const assign = (id:string, confirmed:boolean, lineId?:string, readOnly=false) => reg.runCall(ctx({actionOperation:'request-one:0',level:readOnly?'client':'owner'}),
+      {id,name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,...(lineId?{lineId}:{})}},{confirmed});
+    const dated = (due:string) => reg.previewCall(ctx(),{id:'dated',name:'assign_action',input:{what:'Check the infeed',owner:'Priya',resultId,due}});
+    expect((await dated('2028-02-29')).ok).toBe(true);
+    expect((await dated('2027-02-29')).ok).toBe(false);
+    expect((await dated('2026-04-31')).ok).toBe(false);
+    expect((await assign('a',false)).ok).toBe(false);
+    expect((await assign('a',true,undefined,true)).ok).toBe(false);
+    const other=await lines.addLineToFactory('Other fixture line');
+    expect((await assign('a',true,other.id)).ok).toBe(false);
+    expect(await db.listAllPaceTodos()).toHaveLength(0);
+    expect((await assign('a',true)).ok).toBe(true);
+    expect((await assign('b',true)).ok).toBe(true);
+    const saved=await db.listAllPaceTodos();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({what:'Check the infeed',who:'Priya',workspaceId:w.id,sources:expect.arrayContaining([expect.objectContaining({kind:'result',id:resultId})])});
+  });
+
   it('a graph, then percentages, then a category out, then back to the original — each a version', async () => {
     const { reg, ctx, w, db } = await seed();
     const q = await reg.runCall(ctx(), call('query_data', { source: `stops:${w.id}`, title: 'Downtime by category', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] }), { confirmed: false });

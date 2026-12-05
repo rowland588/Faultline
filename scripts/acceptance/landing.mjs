@@ -119,7 +119,11 @@ for (const path of ['/', '/how-it-works.html']) {
     const app = g.find(n => n['@type'] === 'SoftwareApplication');
     const org = g.find(n => n['@type'] === 'Organization');
     ok(app?.name === 'Luna' && org?.name === 'Opex Elevate', '7 the product is Luna and its parent Opex Elevate', JSON.stringify([app?.name, org?.name]));
-    ok(/operational improvement system/i.test(app?.description ?? '') && /Luna/.test(app?.description ?? '') && !/control room for change|am I in control/i.test(app?.description ?? ''), '7 the description says the lifecycle, none of the old words', app?.description);
+    ok(/Luna/.test(app?.description ?? '') && /manufacturing data/.test(app?.description ?? '') && /actions/.test(app?.description ?? ''), '7 the public description explains Luna and the work', app?.description);
+    const offline = g.find(n => n['@type'] === 'FAQPage')?.mainEntity.find(q => q.name.includes('no signal'));
+    ok(/offline/i.test(offline?.acceptedAnswer?.text ?? '') && /AI conversations.*connection/i.test(offline?.acceptedAnswer?.text ?? ''), '7 offline claims distinguish floor capture and connected features');
+    const listing = await (await fetch(BASE + '/llms.txt')).text();
+    ok(listing.startsWith('# Luna by Opex Elevate') && listing.includes('toolset inside Luna'), '7 the machine-readable product guide identifies Luna and its operational tools');
   }
 }
 

@@ -847,7 +847,7 @@ export async function firstLook(p: WorkbookProfile, asked: Run, opts: LookOption
   /* ---- the gaps: what would mislead ---- */
   if (s.filter?.hiddenRows) gaps.unshift(`A filter is on ${q(s.name)} (${s.filter.on.join(', ') || s.filter.ref}), hiding ${s.filter.hiddenRows.toLocaleString('en-GB')} of its ${s.rows.toLocaleString('en-GB')} rows. Every figure here counts ALL rows — say if you want only what the filter shows.`);
   for (const t of [roles, ...side]) await soft('the reasons', async () => { const g = await reasonGap(run, t); if (g) gaps.push(g); });
-  for (const c of s.columns.filter(x => roles.measures.some(m => m.column === x.name) && x.formulasNoValue > 0).slice(0, 3)) gaps.push(`${q(c.name)} has ${plural(c.formulasNoValue, 'formula')} with no saved value — those cells are left out; Excel’s own sums are never recalculated here.`);
+  for (const c of s.columns.filter(x => roles.measures.some(m => m.column === x.name) && x.formulasNoValue > 0).slice(0, 3)) gaps.push(`${q(c.name)} has ${plural(c.formulasNoValue, 'formula')} read as blank — those cells are left out; Excel’s own sums are never recalculated here.`);
   for (const c of s.columns.filter(x => roles.dims.some(d => d.column === x.name) && x.variants?.length).slice(0, 3)) gaps.push(`${q(c.name)} writes the same thing more than one way (${(c.variants ?? []).slice(0, 2).map(v => v.map(([t]) => q(t)).join(' · ')).join('; ')}) — they are counted apart until you say they are one.`);
   const broken = p.sheets.filter(x => x.read && x.errors > 0 && !tables.some(t => t.sheet === x.name)).sort((a, b) => b.errors - a.errors).slice(0, 2);
   const onPurpose = (name: string) => checks?.intended.find(i => i.sheet === name);

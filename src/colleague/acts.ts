@@ -7,7 +7,7 @@
  * Faultline action, never a catalogue tool, never the G6 overnight job loop. Pure: no browser, no storage. */
 
 import { addDays } from '../lib/weeks';
-import { chartNow, findingOf, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
+import { chartNow, findingOf, latestSaved, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
 
 export type ConversationAct =
   | { kind: 'remind'; when: string; what: string }
@@ -24,6 +24,25 @@ function nextNamedDay(today: string, name: string): string {
   const have = new Date(`${today}T12:00:00`).getDay();
   const add = ((want - have + 7) % 7) || 7;
   return addDays(today, add);
+}
+
+/** The user explicitly wants a discussion or has withheld permission for this turn. */
+export function discussionOnly(text: string): boolean {
+  const words = text.trim().toLowerCase().replace(/[’]/g, "'").replace(/^(?:hey )?luna[, ]+/, '');
+  const clauses = words.split(/[.!?;]+|,?\s+and then\s+|,?\s+then\s+/).map(s => s.trim()).filter(Boolean);
+  let discuss = false;
+  for (const clause of clauses) {
+    if (/^(?:please[, ]+)?(?:do not|don't|never) (?:record|save|change|create|log|send|update|write|add|delete|remove|assign|mark)\b/.test(clause)
+        || /\b(?:do not|don't) (?:record|save|change|create|log|send|update|write) (?:anything|any records?|any actions?)(?: yet| for now| please)?$/.test(clause)
+        || /^(?:(?:let's|let us|can we|could we|i want to|i'd like to) )?(?:just |only )?(?:discuss|talk (?:about|through)|think (?:about|through))\b/.test(clause)
+        || /^(?:what (?:would|might) happen if|what if|suppose (?:we|the|a|an|it)|should we|would it (?:help|matter|make sense) if|(?:could|might) we consider)\b/.test(clause)
+        || /^(?:(?:could|might) we (?:perhaps )?|do we (?:need|want) to )(?:assign|record|log|raise|add|save|change|send)\b/.test(clause)) {
+      discuss = true;
+    } else if (/^(?:and |now |please )*(?:(?:can|could|would) you |i (?:want|need) you to )?(?:make|create|build|record|log|add|change|raise|send|save|update|set|mark|write|start|assign)\b/.test(clause)) {
+      discuss = false;
+    }
+  }
+  return discuss;
 }
 
 /** The whole of what was said, as a conversation act — or null, so Luna answers as before. A short timer
@@ -72,22 +91,34 @@ export function conversationAct(text: string, today: string): ConversationAct | 
   return null;
 }
 
-/** A report from the latest chart in the conversation, else the latest result — every figure already the app’s. */
-export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; reports?: ConvReport[] }): { title: string; sections: Partial<ReportSection>[] } | null {
-  const chart = [...o.charts].sort((a, b) => b.at - a.at)[0];
-  const result = [...o.results].sort((a, b) => b.at - a.at)[0];
-  if (chart) {
-    const spec = chartNow(chart);
-    const sections: Partial<ReportSection>[] = [{ kind: 'chart', heading: spec.title || 'The chart', chartId: chart.id }];
-    const series = seriesOf(spec, new Map(o.results.map(r => [r.id, r])));
-    if (!('why' in series)) {
-      const finding = series.finding ?? findingOf(spec, series)?.text;
-      if (finding) sections.push({ kind: 'finding', heading: 'What it shows', text: finding, evidence: [spec.resultId] });
+/** A report from a selected answer uses its saved results. A standalone request keeps the latest-chart default. */
+export function reportInputOf(o: { charts: Chart[]; results: DataResult[]; reports?: ConvReport[] }, ids?: readonly string[]): { title: string; sections: Partial<ReportSection>[] } | null {
+  const charts = o.charts.filter(c => c.versions.length).reverse().sort((a, b) => b.at - a.at);
+  const results = new Map(o.results.map(r => [r.id, r]));
+  const chosen = ids ? [...new Set(ids)] : [charts[0] ? chartNow(charts[0]).resultId : latestSaved(o.results)?.id];
+  if (!chosen.length) return null;
+  const sections: Partial<ReportSection>[] = [];
+  const titles: string[] = [];
+  for (const id of chosen) {
+    const result = id ? results.get(id) : undefined;
+    if (!result) return null;
+    const chart = charts.find(c => chartNow(c).resultId === id);
+    if (!chart) {
+      titles.push(result.title || 'The figures');
+      sections.push({kind:'table', heading:result.title || 'The figures', resultId:result.id});
+      continue;
     }
-    return { title: spec.title || 'This conversation', sections };
+    const spec = chartNow(chart);
+    const heading = spec.title || result.title || 'The chart';
+    titles.push(heading);
+    const section: Partial<ReportSection> = {kind:'chart', heading, chartId:chart.id};
+    sections.push(section);
+    const series = seriesOf(spec, results);
+    const finding = 'why' in series ? undefined : series.finding ?? findingOf(spec, series)?.text;
+    if (finding) {
+      if (chosen.length === 1) sections.push({kind:'finding', heading:'What it shows', text:finding, evidence:[result.id]});
+      else Object.assign(section, {text:finding, evidence:[result.id]});
+    }
   }
-  if (result) {
-    return { title: result.title || 'This conversation', sections: [{ kind: 'table', heading: result.title || 'The figures', resultId: result.id }] };
-  }
-  return null;
+  return {title:[...new Set(titles)].join(' · ').slice(0,140), sections};
 }

@@ -1,3 +1,4 @@
+import { draftsOf, projectDocumentDrafts } from './draftStore';
 import { canReviewCustomers } from './ownerReview';
 import { problemMachine } from '../snag/place';
 /* THE READS — run at once. Each says what the page that shows the same thing says, by calling that page's own reader: find is the
@@ -8,7 +9,7 @@ import { problemMachine } from '../snag/place';
  * project's Actions (project/projectRead); story_state the Story (lib/clientStory, lib/useFactoryRead loadFactoryRead,
  * lib/storyPick); tool_records the studies' own sentences (lib/studyLinks studyLine, studyTitle, studyHref). */
 import {
-  listAllPaceTodos, allPaceLines, ensureProjects, getProject, getWorkspace, listAllAssets, listAllPrograms, listAllSnags, listAllStandards,
+  listAllPaceTodos, allPaceLines, ensureProjects, getProject, getStudy, getWorkspace, listAllAssets, listAllPrograms, listAllSnags, listAllStandards,
   listAllStudies, listObservations, listSnagAssets, listStandardsForLine, listStudies, listStudiesForLine, listWorkspaces, projectsOnWorkspace, projectWalkIds,
 } from '../db';
 import type { Project, Workspace } from '../types';
@@ -31,7 +32,7 @@ import { forYou } from '../lib/forYou';
 import { loadJobInputs } from '../lib/useJobInputs';
 import { loadOwnRecords, projectRead } from '../project/projectRead';
 import { loadMethodReport } from '../project/method/reportData';
-import { methodOf } from '../lib/planModel';
+import { projectMethodLabel } from '../lib/planModel';
 import { linesOfClient, sinceOf, sinceSentence, snapshotOf, storySentence, storyTiles } from '../lib/clientStory';
 import { loadFactoryRead } from '../lib/useFactoryRead';
 import { clientShown, storyOfClient } from '../lib/storyPick';
@@ -122,7 +123,7 @@ export const lineState: Capability = {
         problems: probs.rows.map(r => ({ id: r.id, what: r.what, priority: PRIORITY_WORD[r.priority], word: r.word, owner: r.owner ?? 'nobody yet', ...(r.due ? { due: r.due } : {}), late: r.late, ...(r.machine ? { machine: r.machine } : {}), ...(r.forJob ? { project: r.forJob } : {}) })),
         programs: toProve.map(p => ({ what: p.what, machine: kit.machines.find(m => m.record?.id === p.assetId)?.name ?? 'the line itself', word: STATE_WORD[stateOf(p)], ...(p.testOn ? { test: niceDay(p.testOn) } : {}), late: standingOf(p, today) === 'overdue' })),
         tools, ...(stops.says ? { stops: stops.says } : {}),
-        projects: jobs.map(p => ({ id: p.id, name: p.name, method: methodOf(p).label })),
+        projects: jobs.map(p => ({ id: p.id, name: p.name, method: projectMethodLabel(p) })),
       },
       refs: [lineRef(line), ...probs.rows.slice(0, 12).map(r => problemRef(r)), ...jobs.map(projectRef)],
     };
@@ -167,6 +168,21 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:0
 const actionRef = (a: ProjectAction): CapRef => (a.todoId ? {kind:'action',id:a.todoId,label:a.what,href:`/actions?open=${encodeURIComponent(a.todoId)}`} : a.snagId ? problemRef({ id: a.snagId, what: a.what })
   : { kind: 'action', id: a.key, label: a.what, href: a.project ? `/project/${a.project.id}/actions` : '/actions' });
 
+/** A spoken handover includes the actual work. Late first, then actions with no due date, then the nearest dates.
+ *  Undated work is not dropped behind a far date. Twelve are said; the rest are counted. */
+export function handoverActions(rows: ProjectAction[]) {
+  const ranked = [...rows].sort((a, b) => Number(b.late) - Number(a.late)
+    || Number(!!a.due) - Number(!!b.due)
+    || (a.due || '').localeCompare(b.due || '') || a.key.localeCompare(b.key));
+  const shown = ranked.slice(0, 12);
+  const more = rows.length - shown.length;
+  return {
+    words: rows.length ? `${plural(rows.length, 'open action')}. ` + shown.map(a =>
+      `${a.what} — ${a.who || 'owner unassigned'}${a.due ? ', due ' + niceDay(a.due) : ''}.`).join(' ') + (more ? ` And ${more} more.` : '') : 'No open actions are recorded.',
+    refs: shown.map(actionRef),
+  };
+}
+
 export const overdueActions: Capability = {
   name: 'overdue_actions', title: 'What is late and due', kind: 'read',
   validate: raw => checkObject(raw, { lineId: ID('the line'), projectId: ID('the project'), who: { kind: 'string', label: 'whose', max: 120 }, days: { kind: 'int', label: 'how many days ahead', min: 1, max: 60 } }),
@@ -185,9 +201,13 @@ export const overdueActions: Capability = {
       const dayOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
       const late = rows.filter(r => r.state === 'late');
       const soon = rows.filter(r => r.state !== 'late' && r.state !== 'done' && r.due != null && dayOf(r.due) <= until);
+      const handover = handoverActions([...own, ...rows.filter(r => r.state !== 'done').map(r => ({
+        key: r.id, snagId: r.id, what: r.what, kind: 'Problem' as const, who: r.owner, where: line.name,
+        late: r.state === 'late', soon: r.state === 'soon', ...(r.due != null ? { due: dayOf(r.due) } : {}),
+      }))]);
       return {
         ok: true, says: own.length ? `${line.name}: ${actionsClosing([...own,...rows.map(r=>({key:r.id,kind:'Problem' as const,what:r.what,who:r.owner,late:r.state === 'late',soon:r.state === 'soon'}))]).text}` : trackerSays(rows, line.name),
-        data: { late: late.map(r => ({ what: r.what, who: r.owner || 'nobody yet', lateBy: r.lateBy })).concat(lateOwn.map(a=>({what:a.what,who:a.who || 'nobody yet',lateBy:Math.max(0,Math.round((Date.parse(today)-Date.parse(a.due ?? today))/86400000))}))), soon: soon.map(r => ({ what: r.what, who: r.owner || 'nobody yet', due: niceDay(dayOf(r.due as number)) })).concat(soonOwn.map(a=>({what:a.what,who:a.who || 'nobody yet',due:niceDay(a.due ?? today)}))) },
+        data: { handover, late: late.map(r => ({ what: r.what, who: r.owner || 'nobody yet', lateBy: r.lateBy })).concat(lateOwn.map(a=>({what:a.what,who:a.who || 'nobody yet',lateBy:Math.max(0,Math.round((Date.parse(today)-Date.parse(a.due ?? today))/86400000))}))), soon: soon.map(r => ({ what: r.what, who: r.owner || 'nobody yet', due: niceDay(dayOf(r.due as number)) })).concat(soonOwn.map(a=>({what:a.what,who:a.who || 'nobody yet',due:niceDay(a.due ?? today)}))) },
         refs: [lineRef(line), ...[...[...lateOwn,...soonOwn].map(actionRef),...[...late,...soon].map(r=>problemRef({id:r.id,what:r.what}))].slice(0,20)],
       };
     }
@@ -214,7 +234,7 @@ export const overdueActions: Capability = {
     const closing = actionsClosing(mine).text;
     const says = `${input.who ? `${input.who}: ` : ''}${closing} ${soon.length ? `${plural(soon.length, 'more')} due by ${niceDay(until)}.` : `Nothing else due by ${niceDay(until)}.`}`;
     const said = (a: ProjectAction) => ({ what: a.what, kind: a.kind, who: a.who || 'nobody yet', ...(a.due ? { due: niceDay(a.due) } : {}), ...(a.where ? { where: a.where } : {}), ...(a.project ? { project: a.project.name } : {}), ...(a.priority ? { priority: PRIORITY_WORD[a.priority] } : {}) });
-    return { ok: true, says, data: { late: late.map(said), soon: soon.map(said) }, refs: [...refs, ...[...late, ...soon].slice(0, 20).map(actionRef)] };
+    return { ok: true, says, data: { ...(input.projectId && !input.who ? {handover:handoverActions(rows)} : {}), late: late.map(said), soon: soon.map(said) }, refs: [...refs, ...[...late, ...soon].slice(0, 20).map(actionRef)] };
   },
 };
 
@@ -223,20 +243,26 @@ export const projectState: Capability = {
   name: 'project_state', title: 'Read a project', kind: 'read',
   validate: raw => checkObject(raw, { projectId: ID('the project', true) }),
   allowed: anyone,
-  async run(_ctx, input: { projectId: string }): Promise<CapResult> {
+  async run(ctx, input: { projectId: string }): Promise<CapResult> {
     const p = await getProject(input.projectId);
     if (!p || p.deletedAt) return notFound('project');
     const today = todayISO();
     const [inputs, own, report] = await Promise.all([loadJobInputs([p]), loadOwnRecords(p.id), loadMethodReport(p.id)]);
+    const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    const drafts = chat ? [...draftsOf(chat), ...(await projectDocumentDrafts(ctx, chat, p.id)).map(row => row.d)]
+      .filter(d => d.kind === 'doc' && d.status === 'draft' && d.scope.projectId === p.id)
+      .map(d => ({draftId: d.id, title: d.title, key: d.key, projectId: p.id})) : [];
     const read = projectRead(p, inputs, own, today);
     const rows = projectActions(read.owed, read.register, p.id, today);
     const closing = actionsClosing(rows);
     const dash = report?.report.dash;
-    const method = report?.method.name ?? methodOf(p).label;
+    const latest = dash?.findings.reduce<(typeof dash.findings)[number] | undefined>((last, f) => !last || f.at > last.at ? f : last, undefined);
+    const method = projectMethodLabel(p);
     const says = `${p.name} — ${method}${p.archivedAt ? ' (archived)' : ''}. ${dash ? `${dash.says} Next: ${dash.next}` : ''} Its actions: ${closing.text}`.replace(/\s+/g, ' ').trim();
     return {
-      ok: true, says,
+      ok: true, says: drafts.length ? says + ' Unfinished documents: ' + drafts.map(d => d.title).join(', ') + '. Use draft_state with this projectId for their captured fields.' : says,
       data: {
+        ...(drafts.length ? {unfinishedDocuments: drafts} : {}),
         project: { id: p.id, name: p.name, method, ...(p.lead ? { lead: p.lead } : {}) },
         ...(dash ? {
           journey: dash.sections.map(s => ({ step: s.name, state: s.state, ...(s.here ? { here: true } : {}) })),
@@ -244,6 +270,8 @@ export const projectState: Capability = {
           findings: dash.findings.map(f => ({ tool: f.tool, title: f.title, says: f.says, section: f.section })),
           next: dash.next, closing: dash.closing,
         } : {}),
+        ...(latest ? {latestFinding:{id:latest.id, title:latest.title, says:latest.says, href:latest.href}} : {}),
+        handover: handoverActions(rows),
         actions: { open: rows.length, late: rows.filter(a => a.late).length, said: closing.text },
       },
       refs: [projectRef(p), ...(dash?.findings ?? []).slice(0, 10).map(f => ({ kind: 'study' as const, id: f.id, label: f.title, href: f.href }))],
@@ -308,12 +336,12 @@ export const toolRecords: Capability = {
     const own = list.filter(s => !s.deletedAt && !(s.tool === 'talk' && (s.facts as { colleague?: boolean }).colleague));
     const obs = line ? await listObservations(line.id) : [];
     const ctxOf = (s: ToolStudy) => (line && s.tool === 'losses' ? { observations: obs, workspaces: [line] } : undefined);
-    const rows = own.map(s => ({ id: s.id, title: studyTitle(s), says: studyLine(s, ctxOf(s)).text, href: studyHref(s), at: s.startedAt }));
+    const rows = own.map(s => ({ id: s.id, title: studyTitle(s), says: studyLine(s, ctxOf(s)).text, href: studyHref(s), at: s.updatedAt ?? s.startedAt }));
     const where = line?.name ?? refs[0].label;
     return {
       ok: true,
       says: rows.length ? `${plural(rows.length, 'tool record')} on ${where}: ${rows.slice(0, 5).map(r => `${r.title} — ${r.says}`).join('; ')}${rows.length > 5 ? ' …' : ''}.` : `No tool has been used on ${where} yet.`,
-      data: rows.map(r => ({ id: r.id, title: r.title, says: r.says, href: r.href })),
+      data: rows.map(r => ({ id: r.id, title: r.title, says: r.says, href: r.href, at: r.at })),
       refs: [...refs, ...rows.slice(0, 20).map(r => ({ kind: 'study' as const, id: r.id, label: r.title, href: r.href }))],
     };
   },

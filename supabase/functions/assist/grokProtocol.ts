@@ -8,7 +8,7 @@ type Block = {
 export type ModelRequest = {
   system: string | { text: string }[]; messages: { role: string; content: string | Block[] }[];
   max_tokens: number; tools?: { name: string; type?: string; max_uses?: number; description?: string; input_schema?: object }[];
-  output_config?: { format?: { schema: object } };
+  output_config?: { effort?: string; format?: { schema: object } };
 };
 export function grokRequest(request: ModelRequest, model: string) {
   const input: Record<string, unknown>[] = [];
@@ -40,7 +40,9 @@ export function grokRequest(request: ModelRequest, model: string) {
     type: 'function', name: t.name, description: t.description, parameters: t.input_schema, strict: false,
   }));
   const tools = [...(functions ?? []), ...(search ? [{ type: 'web_search' as const }] : [])];
-  return { model, ...(search ? { max_turns: search.max_uses ?? 3 } : {}), store: false, instructions: typeof request.system === 'string' ? request.system : request.system.map(s => s.text).join('\n\n'),
+  const effort = request.output_config?.effort;
+  const reasoning = effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'xhigh' ? { effort } : undefined;
+  return { model, ...(reasoning ? { reasoning } : {}), ...(search ? { max_turns: search.max_uses ?? 3 } : {}), store: false, instructions: typeof request.system === 'string' ? request.system : request.system.map(s => s.text).join('\n\n'),
     input, max_output_tokens: request.max_tokens, ...(tools?.length ? { tools } : {}),
     ...(request.output_config?.format ? { text: { format: { type: 'json_schema', name: 'luna_output', schema: request.output_config.format.schema, strict: true } } } : {}) };
 }
@@ -65,7 +67,10 @@ export function grokMessage(response: GrokResponse) {
     } else if (item.type === 'function_call' && response.status === 'completed') {
       if (item.status && item.status !== 'completed') throw new Error('Grok returned an unfinished function call');
       if (!item.name || !item.call_id) throw new Error('Incomplete Grok function call');
-      content.push({ type: 'tool_use', id: item.call_id, name: item.name, input: JSON.parse(item.arguments ?? '') });
+      let input: unknown = {};
+      try { input = item.arguments ? JSON.parse(item.arguments) : {}; }
+      catch { input = {}; }
+      content.push({ type: 'tool_use', id: item.call_id, name: item.name, input });
       if (ended !== 'refusal') ended = 'tool_use';
     }
   }

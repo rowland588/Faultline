@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { fieldCoverage, missingFields, runTable, NOT_RECORDED, type Dataset } from '../table';
 import { stopsDataset, testsDataset } from '../datasets';
-import { applyReportOp, evidenceSaid, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
+import { checkSection, applyReportOp, evidenceSaid, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
 import { earlierReadings, fileKey, originKey, resolveSource, sourceSaid, suggestName, type Source } from '../sources';
 import { chartSvg } from '../chartSvg';
 import type { Observation } from '../../../types';
@@ -63,9 +63,9 @@ describe('the table engine', () => {
   });
 });
 
-const res = (id: string, groups: [string, number | null][], title = id): DataResult => ({
-  id, title, at: 0, source: { kind: 'dataset', id: 'stops:L2', name: 'Line 2 — stops' }, query: { groupBy: ['shift'], measures: [{ op: 'sum', column: 'minutes' }] },
-  result: { sheet: 'x', rowsScanned: 10, rowsMatched: 10, groups: groups.map(([k, v]) => ({ key: [k], values: [v], rows: 1, refs: [] })), groupsTotal: groups.length, totals: [groups.reduce((s, [, v]) => s + (v ?? 0), 0)], measures: ['sum of minutes'], groupBy: ['shift'], skipped: [], notes: [] },
+const res = (id: string, groups: [string, number | null][], title = id, column = 'minutes'): DataResult => ({
+  id, title, at: 0, source: { kind: 'dataset', id: 'stops:L2', name: 'Line 2 — stops' }, query: { groupBy: ['shift'], measures: [{ op: 'sum', column }] },
+  result: { sheet: 'x', rowsScanned: 10, rowsMatched: 10, groups: groups.map(([k, v]) => ({ key: [k], values: [v], rows: 1, refs: [] })), groupsTotal: groups.length, totals: [groups.reduce((s, [, v]) => s + (v ?? 0), 0)], measures: ['sum of ' + column], groupBy: ['shift'], skipped: [], notes: [] },
 });
 
 describe('a result’s paper trail', () => {
@@ -158,7 +158,7 @@ describe('a report built section by section', () => {
   });
 
   it('fills evidence only when none was named; explicit evidence never borrows a coincidental figure from another result', () => {
-    const R2 = res('R2', [['Line 3', -266568]]);
+    const R2 = res('R2', [['Line 3', -266568]], 'Packs below plan', 'packs');
     const all = new Map([[R1.id, R1], [R2.id, R2]]);
     const b = applyReportOp(r0, { op: 'add', section: { kind: 'finding', heading: 'Line 3', text: 'Line 3 is 266,568 packs below plan.', evidence: ['R1'] } }, all, charts, mk, 2);
     if (!b.ok) throw new Error(b.why);
@@ -170,13 +170,43 @@ describe('a report built section by section', () => {
     expect(unnamed.r.sections[0].unbacked).toBeUndefined();
   });
 
+  it('preserves the sign of currency variance and never adds averages to invent a total', () => {
+    const costs = res('cost', [['A', -88536]], 'Cost variance', 'GBP');
+    expect(unbackedFigures('Shift A variance was +£88,536.', [costs])).toEqual(['+£88,536']);
+    expect(unbackedFigures('Shift A variance was −£88,536.', [costs])).toEqual([]);
+    const oneGroup = res('one', [['A', -100]], 'Cost variance', 'GBP');
+    expect(unbackedFigures('Variance was +£100.', [oneGroup])).toEqual(['+£100']);
+    expect(unbackedFigures('The group was 100% of the recorded variance.', [oneGroup])).toEqual([]);
+    const average = res('average', [['A', 40], ['B', 60]]);
+    average.result.measures = ['average of weight'];
+    average.result.totals = [52];
+    expect(unbackedFigures('The measured average was 100 grams.', [average])).toEqual(['100']);
+    expect(unbackedFigures('The overall average was 52 grams.', [average])).toEqual([]);
+    expect(unbackedFigures('The adjustment was £4.', [])).toEqual(['4']);
+  });
+
+  it('checks the reported unit against its cited workbook measure', () => {
+    expect(unbackedFigures('Idle labour cost £120.', [R1])).toEqual(['120']);
+    expect(unbackedFigures('The shift lost 120 minutes.', [R1])).toEqual([]);
+    const cost = {...R1, result:{...R1.result, measures:['sum of cost (GBP)']}};
+    expect(unbackedFigures('Idle labour cost £120.', [R1, cost])).toEqual([]);
+    expect(unbackedFigures('Idle labour cost €120.', [cost])).toEqual(['120']);
+  });
+
+  it('keeps a machine or pack label from vouching for the same digits as a result', () => {
+    const packing = res('packing', [['Line 42', 25], ['Oats 500g', 7]]);
+    expect(unbackedFigures('Line 42 recorded 42 minutes.', [packing])).toEqual(['42']);
+    expect(unbackedFigures('Oats 500g lost £500.', [packing])).toEqual(['500']);
+    expect(unbackedFigures('Line 42 recorded 25 minutes.', [packing])).toEqual([]);
+  });
+
   it('500 in a product size is not a figure (22 November, job exam)', () => {
     const packs = { ...R1, id: 'Rp', result: { ...R1.result, groups: [{ key: ['Finest Red 500g'], values: [100], rows: 1, refs: [] }], groupsTotal: 1, totals: [100] } };
     expect(unbackedFigures('The line runs Finest Red 500g.', [packs])).toEqual([]);
   });
 
   it('a shortfall without its minus sign is held when the result is negative (22 November, job exam)', () => {
-    const neg = { ...R1, id: 'Rn', result: { ...R1.result, totals: [-266568] } };
+    const neg = res('Rn', [['Line 3', -266568]], 'Packs below plan', 'packs');
     expect(unbackedFigures('Line 3 shortfall 266,568 packs.', [neg])).toEqual([]);
   });
 
@@ -271,4 +301,17 @@ describe('the register', () => {
     expect(sourceSaid(s, undefined, { earlier: true })).toBe('“Shift report” — an earlier reading of the same file, came in 1 Nov; kept as it was read [source m]');
     expect(sourceSaid(s)).toBe('“Shift report” — shift.xlsx, came in 1 Nov, ready; holds Shift report (270 rows) [source m]');
   });
+});
+
+it('requires both underlying results before accepting a comparison chart as evidence', () => {
+  const R1 = res('R1', [['A', 12], ['B', 7]]);
+  const chart: Chart = { id: 'comparison', at: 0, versions: [{ resultId: R1.id, compareResultId: 'missing', title: 'Shift comparison', type: 'bar', measure: 0 }] };
+  const section = { id: 'plot', heading: 'Shifts', kind: 'chart' as const, chartId: chart.id };
+  expect(checkSection(section, new Map([[R1.id, R1]]), new Map([[chart.id, chart]])).ok).toBe(false);
+});
+
+it('verifies report percentages against the measured share even when raw minutes have the same number', () => {
+  const r = res('R-jams', [['Jam',30],['Film',90]]);
+  expect(unbackedFigures('Jams accounted for 30% of downtime.', [r])).toEqual(['30%']);
+  expect(unbackedFigures('Jams cost 30 minutes, or 25% of downtime.', [r])).toEqual([]);
 });

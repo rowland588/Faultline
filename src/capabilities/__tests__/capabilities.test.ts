@@ -275,6 +275,13 @@ describe('the writes write what the page writes', () => {
     const { db, reg, a } = await seedTwoLines();
     const r = await reg.runCall(ctx(), call('start_project', { name: 'Wrapper waste down', method: 'dmaic', lineIds: [a.id] }), { confirmed: true });
     if (!r.ok) throw new Error(r.why);
+    const lineView = await reg.runCall(ctx(), call('line_state', {lineId: a.id}), {confirmed: false});
+    expect(lineView.ok && (lineView.data as {projects: {name: string; method: string}[]}).projects)
+      .toContainEqual(expect.objectContaining({name: 'Wrapper waste down', method: 'DMAIC'}));
+    const recovery = await reg.runCall(ctx(), call('start_project', {name: 'Bagger recovery', method: 'dmaic', program: 'line-recovery', lineIds: [a.id]}), {confirmed: true});
+    if (!recovery.ok) throw new Error(recovery.why);
+    const projectView = await reg.runCall(ctx(), call('project_state', {projectId: (recovery.data as {id: string}).id}), {confirmed: false});
+    expect(projectView.ok && (projectView.data as {project: {method: string}}).project.method).toBe('Line recovery · DMAIC');
     const p = (await db.ensureProjects()).find(x => x.name === 'Wrapper waste down');
     expect(p?.method).toBe('dmaic');
     expect((await db.allPaceLines()).filter(l => l.projectId === p?.id).map(l => l.workspaceId)).toEqual([a.id]);

@@ -8,18 +8,30 @@ import { learningMapSvg, lessonReading } from './learningMap';
 import { comparisonTable, guideAside, guideFigure, guideSectionFigure, type GuideFigure } from './guideFigures';
 import { stationSvg } from './presentationMedia';
 import { chartSvg, svgToPng } from './chartSvg';
-import { chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection } from './outputs';
+import { chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
 import { INK, INK2, LINE, MUTED, WARN, BRAND } from '../reportKit';
 
 export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string }
 
 const fmt = (v: number | string | null) => (v === null ? 'not recorded' : typeof v === 'number' ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-GB') : String(Math.round(v * 100) / 100)) : v);
 
-/** Every chart the report shows, drawn once as a picture. */
-async function pictures(i: ReportInputs): Promise<Map<string, { dataUrl: string; width?: number; height?: number; why?: string }>> {
-  const out = new Map<string, { dataUrl: string; width?: number; height?: number; why?: string }>();
+type Picture = { dataUrl: string; width?: number; height?: number; why?: string; caption?: string; source?: string };
+/** Every chart the report shows, drawn once as a picture. A study slide uses that study's own picture. */
+async function pictures(i: ReportInputs): Promise<Map<string, Picture>> {
+  const out = new Map<string, Picture>();
   for (const s of i.report.sections) {
-    if (s.kind !== 'chart' || !s.chartId || out.has(s.chartId)) continue;
+    if (s.kind !== 'chart') continue;
+    if (s.studyId && s.picture) {
+      const key = `${s.picture}:${s.studyId}`;
+      if (out.has(key)) continue;
+      const { studyPicture } = await import('./studyPicture');
+      const pic = await studyPicture(s.studyId, s.picture);
+      if ('why' in pic) { out.set(key, { dataUrl: '', why: pic.why }); continue; }
+      const png = await svgToPng(pic.svg);
+      out.set(key, { dataUrl: png.dataUrl, width: png.width, height: png.height, caption: pic.caption, source: pic.source });
+      continue;
+    }
+    if (!s.chartId || out.has(s.chartId)) continue;
     const c = i.charts.get(s.chartId);
     if (!c) { out.set(s.chartId, { dataUrl: '', why: 'The chart is not in the conversation any more.' }); continue; }
     const spec = chartNow(c);
@@ -31,12 +43,17 @@ async function pictures(i: ReportInputs): Promise<Map<string, { dataUrl: string;
   return out;
 }
 
-const chartNotes = (s: ReportSection, i: ReportInputs): string[] => {
-  const c = s.chartId ? i.charts.get(s.chartId) : undefined;
-  if (!c) return [];
-  const ser = seriesOf(chartNow(c), i.results);
-  return 'why' in ser ? [] : ser.notes;
-};
+/** Every plotted figure, one line each, so a second measure or a second line is not dropped from the paper. */
+function plottedLines(series: Series): string[] {
+  const value = (v: number | null, unit: string) => v === null ? 'not recorded' : `${v.toLocaleString('en-GB', { maximumFractionDigits: 20 })}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`;
+  if (series.panels?.length) {
+    return series.panels.flatMap(panel => panel.labels.map((label, i) => {
+      const cols = panel.columns.map(col => `${panel.columns.length > 1 ? `${col.measure} ` : ''}${value(col.values[i], col.unit)}`).join('; ');
+      return `${panel.heading ? `${panel.heading} — ` : ''}${label} — ${cols}`;
+    }));
+  }
+  return series.labels.map((label, j) => `${label} — ${value(series.values[j], series.unit)}${series.compare ? `; comparison ${value(series.compare[j], series.unit)}` : ''}`);
+}
 /** A section's kind above its heading — only where it tells the reader what weight to give it: plain words and a picture need no label. */
 const kindSaid = (s: ReportSection): string | undefined => (s.kind === 'text' || s.kind === 'chart' ? undefined : SECTION_WORD[s.kind].toUpperCase());
 const usedResults = (i: ReportInputs): DataResult[] => [...new Set(i.report.sections.flatMap(s => s.evidence ?? []))].map(id => i.results.get(id)).filter((r): r is DataResult => !!r);
@@ -147,20 +164,27 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
     } else if (s.text) for (const para of s.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) out.push(text({ text: para, size: SIZE.body, after: 7, colour: s.kind === 'recommendation' ? INK2 : INK }));
     if (s.unbacked?.length) out.push(text({ text: `CHECK THIS — ${s.unbacked.join(', ')}: not in the results this rests on.`, size: SIZE.small, colour: WARN, style: 'bold', after: 7 }));
     if (s.kind === 'recommendation') out.push(text({ text: `A recommendation — ${s.by === 'person' ? 'the person’s' : 'Luna’s'} view, not a finding.`, size: SIZE.small, colour: MUTED, after: 7 }));
-    if (s.kind === 'chart' && s.chartId) {
-      const p = pics.get(s.chartId);
+    if (s.kind === 'chart' && (s.chartId || (s.studyId && s.picture))) {
+      const key = s.studyId && s.picture ? `${s.picture}:${s.studyId}` : (s.chartId ?? '');
+      const p = pics.get(key);
+      const chart = s.chartId ? i.charts.get(s.chartId) : undefined;
+      const series = chart ? seriesOf(chartNow(chart), i.results) : undefined;
+      const spec = chart ? chartNow(chart) : undefined;
+      const result = spec ? i.results.get(spec.resultId) : undefined;
+      const finding = series && !('why' in series) ? series.finding : p?.caption;
+      if (finding) out.push(text({ text: finding, size: SIZE.body, style: 'bold', after: 8 }));
       if (p?.dataUrl) {
         const fit = (width: number) => { const ratio = (p.height ?? 400) / (p.width ?? 720); const h = Math.min(350, width * ratio); return { w: h / ratio, h }; };
         out.push(box(f => fit(f.w).h + 8, (f, y) => { const image = fit(f.w); const x = f.x + (f.w - image.w) / 2; try { f.doc.addImage(p.dataUrl, 'PNG', x, y, image.w, image.h); } catch { /* the values below still print */ } f.doc.setDrawColor(LINE); f.doc.rect(x, y, image.w, image.h); }));
       } else out.push(text({ text: p?.why ?? 'The chart could not be drawn.', size: SIZE.small, colour: WARN, after: 7 }));
-      for (const n of chartNotes(s, i)) out.push(text({ text: n, size: SIZE.small, colour: MUTED, after: 3 }));
-      const chart = i.charts.get(s.chartId);
-      const series = chart ? seriesOf(chartNow(chart), i.results) : undefined;
+      const sourceName = result?.source.name ?? p?.source;
+      if (sourceName) out.push(text({ text: `Source · ${sourceName}${result?.source.sheet ? ` › ${result.source.sheet}` : ''}`, size: SIZE.small, colour: MUTED, after: 6 }));
       if (series && !('why' in series)) {
-        out.push(heading('All plotted values', 'CHART DATA', { size: 10 }));
-        for (let j = 0; j < series.labels.length; j++) {
-          const value = (v: number | null) => v === null ? 'not recorded' : `${v.toLocaleString('en-GB', { maximumFractionDigits: 20 })}${series.unit === '%' ? '%' : series.unit ? ` ${series.unit}` : ''}`;
-          out.push(text({ text: `${series.labels[j]} — ${value(series.values[j])}${series.compare ? `; comparison ${value(series.compare[j])}` : ''}`, size: SIZE.small, colour: INK2, after: 2 }));
+        for (const n of series.notes) out.push(text({ text: n, size: SIZE.small, colour: MUTED, after: 3 }));
+        const lines = plottedLines(series);
+        if (lines.length) {
+          out.push(heading('All plotted values', 'CHART DATA', { size: 10 }));
+          for (const line of lines) out.push(text({ text: line, size: SIZE.small, colour: INK2, after: 2 }));
         }
       }
     }
@@ -311,25 +335,32 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
       if (s.unbacked?.length) card.addText(`Check this: ${s.unbacked.join(', ')}`, { x: M, y: 4.63, w: W - 2 * M, h: .4, fontSize: 11, color: HEX(WARN) });
       continue;
     }
-    if (s.kind === 'chart' && s.chartId) {
-      const p = pics.get(s.chartId);
-      if (p?.dataUrl) { const ratio = (p.height ?? 400) / (p.width ?? 720); const h = Math.min(3.4, (W - 2 * M) * ratio), w = h / ratio; sl.addImage({ data: p.dataUrl, x: (W - w) / 2, y, w, h }); y += h + 0.1; }
-      else sl.addText(p?.why ?? 'The chart could not be drawn.', { x: M, y, w: W - 2 * M, h: 0.4, fontFace: 'Calibri', fontSize: 12, color: HEX(WARN) });
-      const notes = chartNotes(s, i).slice(0, 2).join(' ');
-      if (notes) sl.addText(notes, { x: M, y: Math.min(y, H - 0.9), w: W - 2 * M, h: 0.4, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED), fit: 'shrink' });
-      const chart = i.charts.get(s.chartId);
+    if (s.kind === 'chart' && (s.chartId || (s.studyId && s.picture))) {
+      const key = s.studyId && s.picture ? `${s.picture}:${s.studyId}` : (s.chartId ?? '');
+      const p = pics.get(key);
+      const chart = s.chartId ? i.charts.get(s.chartId) : undefined;
       const series = chart ? seriesOf(chartNow(chart), i.results) : undefined;
-      if (series && !('why' in series)) {
-        const value = (v: number | null) => v === null ? 'not recorded' : `${v.toLocaleString('en-GB', { maximumFractionDigits: 20 })}${series.unit === '%' ? '%' : series.unit ? ` ${series.unit}` : ''}`;
-        for (let start = 0; start < series.labels.length; start += 10) {
-          const page = slide(`${s.heading || 'Chart'} — values ${start + 1}–${Math.min(start + 10, series.labels.length)}`, 'CHART DATA');
-          const header = ['Category', 'Value', ...(series.compare ? ['Comparison'] : [])];
-          const rows = series.labels.slice(start, start + 10).map((label, offset) => {
-            const j = start + offset;
-            return [label, value(series.values[j]), ...(series.compare ? [value(series.compare[j])] : [])];
-          });
-          page.addTable([header, ...rows].map(row => row.map(cell => ({ text: cell }))), { x: M, y: 1.2, w: W - 2 * M, fontFace: 'Calibri', fontSize: 11, color: HEX(INK2), border: { type: 'solid', pt: 0.5, color: HEX(LINE) }, autoPage: false });
-        }
+      const spec = chart ? chartNow(chart) : undefined;
+      const result = spec ? i.results.get(spec.resultId) : undefined;
+      const finding = series && !('why' in series) ? series.finding : p?.caption;
+      if (finding) sl.addText(finding, { x: M, y: 1.12, w: W - 2 * M, h: 0.72, fontFace: 'Calibri', fontSize: 18, bold: true, color: HEX(INK), fit: 'shrink' });
+      y = finding ? 1.9 : 1.15;
+      if (p?.dataUrl) {
+        const ratio = (p.height ?? 400) / (p.width ?? 720);
+        const maxH = 4.82 - y;
+        const h = Math.min(maxH, (W - 2 * M) * ratio);
+        const w = Math.min(W - 2 * M, h / ratio);
+        sl.addImage({ data: p.dataUrl, x: (W - w) / 2, y, w, h });
+      } else sl.addText(p?.why ?? 'The chart could not be drawn.', { x: M, y, w: W - 2 * M, h: 0.4, fontFace: 'Calibri', fontSize: 12, color: HEX(WARN) });
+      const sourceName = result?.source.name ?? p?.source;
+      const source = sourceName ? `Source · ${sourceName}${result?.source.sheet ? ` › ${result.source.sheet}` : ''}` : '';
+      if (source) sl.addText(source, { x: M, y: 4.86, w: W - 2 * M, h: 0.28, fontFace: 'Calibri', fontSize: 12, color: HEX(MUTED) });
+      if (!series || 'why' in series) continue;
+      const lines = plottedLines(series);
+      for (let start = 0; start < lines.length; start += 10) {
+        const page = slide(`${s.heading || 'Chart'} — values ${start + 1}–${Math.min(start + 10, lines.length)}`, 'CHART DATA');
+        const rows = lines.slice(start, start + 10).map(line => [line]);
+        page.addTable([[{ text: 'Plotted value' }], ...rows.map(row => row.map(cell => ({ text: cell })))], { x: M, y: 1.2, w: W - 2 * M, fontFace: 'Calibri', fontSize: 12, color: HEX(INK2), border: { type: 'solid', pt: 0.5, color: HEX(LINE) }, autoPage: false });
       }
       continue;
     }

@@ -28,12 +28,12 @@ export const DERIVE_OPS = ['ratio', 'difference', 'product', 'share', 'change', 
 export type DeriveOp = typeof DERIVE_OPS[number];
 /** One figure to work: its name, what to work, and from which measure(s) — by position (0 for the first measure; the derived figures
  *  follow the measures) or by name (a measure as the result names it — "sum of Minutes" — or an earlier derived figure's `as`). */
-export interface Derive { as: string; op: DeriveOp; a: number | string; b?: number | string }
+export interface Derive { as: string; op: DeriveOp; a: number | string; b?: number | string; format?: 'percent' }
 /** What a derived figure IS, kept on the result. */
 export interface Derived {
   as: string; op: DeriveOp;
   /** The names of what it was worked from. */
-  a: string; b?: string;
+  a: string; b?: string; format?: 'percent';
   /** A fraction of one — a share, a rate, a change on the one before — which is said, and may be quoted, as a percentage. */
   fraction?: true;
 }
@@ -53,7 +53,7 @@ interface Plan { d: Derive; ai: number; bi?: number; /** Depends on the order of
 export interface DerivePlan { plans: Plan[]; names: string[]; derived: Derived[]; notes: string[]; /** How many base measures come before the derived figures. */ base: number }
 
 /** HOW TO ASK, said in a refusal — never in the tool's own description (the cold prompt does not grow for it). */
-export const DERIVE_HOW = 'derive is up to four of { as, op, a, b? }: op is ratio (a ÷ b), difference (a − b), product (a × b), share (a of the total of a), change or pct_change (a on the group before, in the order asked), running or running_share (a added up group by group), rank (1 for the largest); a and b are a measure’s position (0 for the first) or name, or an earlier derived figure’s name.';
+export const DERIVE_HOW = 'derive is up to four of { as, op, a, b? }: op is ratio (a ÷ b), difference (a − b), product (a × b), share (a of the total of a), change or pct_change (a on the group before, in the order asked), running or running_share (a added up group by group), rank (1 for the largest); a and b are a measure’s position (0 for the first) or name, or an earlier derived figure’s name. A ratio can use format: percent for percentage output.';
 
 /** The derived figures checked against the measures they are worked from. Throws DeriveError, in words, when one cannot be worked. */
 export function planDerive(derive: readonly Derive[] | undefined, measures: readonly string[]): DerivePlan {
@@ -84,7 +84,7 @@ export function planDerive(derive: readonly Derive[] | undefined, measures: read
     const additive = d.op === 'difference' && isAdditive(ai) && bi !== undefined && isAdditive(bi);
     out.plans.push({ d: { ...d, as }, ai, ...(bi !== undefined ? { bi } : {}), late, additive });
     const A = q(names[ai]), B = bi !== undefined ? q(names[bi]) : '';
-    out.derived.push({ as, op: d.op, a: names[ai], ...(bi !== undefined ? { b: names[bi] } : {}), ...(FRACTION.includes(d.op) ? { fraction: true as const } : {}) });
+    out.derived.push({ as, op: d.op, a: names[ai], ...(bi !== undefined ? { b: names[bi] } : {}), ...(d.op === 'ratio' && d.format === 'percent' ? { format: d.format } : {}), ...(FRACTION.includes(d.op) ? { fraction: true as const } : {}) });
     out.notes.push(
       d.op === 'ratio' ? `${q(as)} is ${A} ÷ ${B}, worked by the app on each group and on the totals — the total’s is total ÷ total, never the groups’ rates added or averaged.`
       : d.op === 'difference' ? `${q(as)} is ${A} − ${B}, worked by the app on each group and on the totals.`
@@ -111,7 +111,8 @@ export function readDerive(v: unknown): Derive[] | string {
     const o = x && typeof x === 'object' ? x as Record<string, unknown> : {};
     const ref = (r: unknown): r is number | string => (typeof r === 'number' && Number.isInteger(r) && r >= 0) || (typeof r === 'string' && !!r.trim());
     if (typeof o.as !== 'string' || !o.as.trim() || !DERIVE_OPS.includes(o.op as DeriveOp) || !ref(o.a) || (o.b !== undefined && o.b !== null && !ref(o.b))) return DERIVE_HOW;
-    out.push({ as: o.as, op: o.op as DeriveOp, a: o.a, ...(o.b !== undefined && o.b !== null ? { b: o.b as number | string } : {}) });
+    if (o.format != null && (o.format !== 'percent' || o.op !== 'ratio')) return DERIVE_HOW;
+    out.push({ as: o.as, ...(o.format === 'percent' ? { format: o.format } : {}), op: o.op as DeriveOp, a: o.a, ...(o.b !== undefined && o.b !== null ? { b: o.b as number | string } : {}) });
   }
   return out;
 }
@@ -181,7 +182,7 @@ export function deriveInto(plan: DerivePlan, groups: Group[], totals: (number | 
  *  for a value that is not a derived figure's — the caller says it as it always did. */
 export function derivedSaid(v: number | string | null, d: Derived | undefined): string | undefined {
   if (!d || typeof v !== 'number') return undefined;
-  if (d.op === 'share' || d.op === 'pct_change' || d.op === 'running_share') return `${(Math.round(v * 1000) / 10).toLocaleString('en-GB')}%`;
+  if ((d.op === 'ratio' && d.format === 'percent') || d.op === 'share' || d.op === 'pct_change' || d.op === 'running_share') return `${(Math.round(v * 1000) / 10).toLocaleString('en-GB')}%`;
   if (d.op === 'rank') return String(v);
   if (d.op === 'ratio' && Math.abs(v) < 10) return String(Number(v.toPrecision(4)));
   return undefined;

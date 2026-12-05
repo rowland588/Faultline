@@ -4,15 +4,15 @@ import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
-import { textDocument } from '../lib/data/outputs';
+import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 import { filmRequest } from '../colleague/lessonFilm';
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
-import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer } from '../colleague/dashboardTracking';
+import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
-import { artifactRef, dashboardFromChat, dashboardRequest, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
+import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
@@ -54,7 +54,7 @@ import { useSession } from '../cloud/session';
 import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
-import { niceDay, todayISO } from '../lib/weeks';
+import { isoDay, niceDay, todayISO } from '../lib/weeks';
 import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
@@ -80,6 +80,7 @@ import { ServerJobNews } from '../colleague/ServerJobNews';
 import { handOpenJobToServer } from '../colleague/serverJobHandoff';
 import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
 import { StandingDigestNews } from '../colleague/StandingDigestNews';
+import { asksForChatRecall } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
@@ -93,19 +94,23 @@ import { captured, metricsOf, missing, toolTitle, valueWords } from '../capabili
 import { studyHref } from '../lib/studyLinks';
 import { can as canAt } from '../lib/access';
 import {
-  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, gatewayTurns,
+  HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, conversationInput,
   isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
+import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, useAiMode, useDeviceFlag } from '../colleague/aiMode';
 import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
-import { conversationAct, reportInputOf } from '../colleague/acts';
+import { conversationAct, discussionOnly, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
+import { ConversationArtifactCard } from '../colleague/ConversationArtifact';
+import { artifactRefs } from '../colleague/conversationArtifact';
 import { enterConversationMode } from '../colleague/lunaPanel';
-import { forSpeech, isEcho, isEchoTail, nextChunks, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
@@ -135,8 +140,8 @@ import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow, clientScope } from '../lib/activeClient';
-import { dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
-import { presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
+import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
+import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
 import { LunaDrawer } from '../colleague/LunaDrawer';
@@ -157,6 +162,12 @@ import { fetchLink, fileLinkIn, linkKind } from '../lib/fileLink/link';
 import { LINK_FILE_EVENT, takeLink } from '../lib/fileLink/pending';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** A day rule in a note, before the first line of that day. An ordinary chat is unchanged. */
+function withNoteDay(turns: readonly { at: number }[], takingDown: boolean, i: number, row: JSX.Element): JSX.Element[] {
+  const t = turns[i];
+  if (!t || !takingDown || !noteDayBreak(i === 0 ? undefined : turns[i - 1].at, t.at)) return [row];
+  return [<li key={'day-' + isoDay(t.at)} className="note-day" data-note-day>{noteDayLabel(t.at)}</li>, row];
+}
 const longDay = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const QUIET_MS = 6000;
 /** How long after Luna stops before the microphone opens again (her speaker still ringing, its end said a little early). */
@@ -200,7 +211,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
-  const [open, setOpen] = useState<{ key: string; id?: string }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
+  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
   const folderQ = route.query.get('folder') ?? '';
   const projectView = route.query.get('projectView');
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
@@ -278,6 +289,26 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
     }
   };
+  const startNote = () => {
+    setOverviewId(undefined);
+    setOpen({ key: uid(), note: true });
+    setListSheet(false);
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = viewFolder ? `#/ai?folder=${encodeURIComponent(viewFolder)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
+  };
+  /** Leave the note on screen. The lines stay in Notes. The microphone is stopped by the note before this runs. */
+  const leaveNote = () => {
+    setOverviewId(undefined);
+    setOpen({ key: uid() });
+    if (deskWide() && slot === 'page') setListOn(true);
+    else setListSheet(true);
+    if (shownRef.current && slotRef.current === 'page') {
+      const href = viewFolder ? `#/ai?folder=${encodeURIComponent(viewFolder)}` : '#/ai';
+      try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
+    }
+  };
   const openFolder = (id?: string) => {
     const folder = folders?.find(f => f.id === id);
     if (folder && (folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder));
@@ -291,7 +322,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -299,13 +330,13 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation key={open.key} id={open.id} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall}
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
           }}
           onList={() => { /* hall: thread in ConversationMode sheet */ }}
-          onNew={() => pick()} />
+          onNew={() => pick()} onEndNote={leaveNote} />
       </LunaPlace.Provider>
     );
   }
@@ -323,14 +354,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} folderId={viewFolder} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
         if (shownRef.current && slotRef.current === 'page' && (current.name === 'ai' || (current.name === 'home' && current.query.get('present') !== '1'))) {
           try { history.replaceState(historyState(), '', `#/ai?c=${encodeURIComponent(id)}`); } catch { /* kept for this visit */ }
         }
-      }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} />
+      }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} onEndNote={leaveNote} />
       </div>
       <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
     </div>
@@ -373,8 +404,12 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen, dock, shown = true, hall, onHallExit, folderId }: {
+function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
+  /** Stop the note and show Notes. The lines already kept stay there. */
+  onEndNote?: () => void;
+  /** The next new chat is a note: lines stay until Luna is addressed. */
+  asNote?: boolean;
   /** A Luna work folder this new chat is started in — never a Faultline 6M/PDCA project. */
   folderId?: string;
   /** The conversations shown beside it at a desk (F2) — the button says so. */
@@ -388,6 +423,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /** Conversation mode — Luna Hall: voice-first full viewport (docs/LUNA-ROOM.md §5 C1). */
   hall?: boolean;
   onHallExit?: () => void;
+  /** The page beside Luna, when the person says “this line” or “this project” and names neither. */
+  pageLineId?: string;
+  pageProjectId?: string;
 }) {
   const screenRef = useRef(screen); screenRef.current = screen;
   const barSlot = useLunaBarSlot(!dock && shown);
@@ -405,6 +443,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   useEffect(() => { void reload(); return onDataChange(() => void reload()); }, [reload]);
 
   const facts = study ? factsOfConversation(study) : undefined;
+  const takingDown = isNote(facts) || (!study && !!asNote);
   const openingChat = useRef(id);
   const [returningRoom, setReturningRoom] = useState<string[]>([]);
   useEffect(() => {
@@ -441,6 +480,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [work, setWork] = useState<WorkRef | null>(null);
   const [workOpen, setWorkOpen] = useState(false);
   const returnedChart = useRef<{ cid?: string; work: WorkRef }>();
+  const [workSays, setWorkSays] = useState('');
   const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem('fl-ai-wide'); return v === null ? null : v !== '0'; } catch { return null; } });
   const [recentSheet, setRecentSheet] = useState(false);
   const panelRef = useRef(!!dock); panelRef.current = !!dock;
@@ -451,7 +491,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      person asks to see, and what is made outside a job, opens as before. */
   const jobWorking = useRef(false);
   jobWorking.current = jobOpen(cur?.job);
-  const showWork = useCallback((r: WorkRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean }) => {
+  const showWork = useCallback((r: WorkRef | undefined, o?: { /** made by a step of hers, not asked for by the person */ made?: boolean; says?: string }) => {
     if (!r) return;
     // The audience is watching the live report. Background outputs update it in place.
     if (o?.made && parseRoute(window.location.hash).name === 'aiPresent') return;
@@ -465,6 +505,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
     }
     setWork(r);
+    if (o?.says) setWorkSays(o.says);
     if (deskWide()) setChosen(false);
     if (hall || !(o?.made && !deskWide() && (jobWorking.current || r.kind === 'visuals' || r.kind === 'artifact'))) setWorkOpen(true);
     else setWorkOpen(false);
@@ -521,6 +562,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       ...(start ? { thread: { id: uid(), ...start } } : {}),
       ...(folderId ? { folderId } : {}),
       ...(client ? { client } : {}),
+      ...(asNote ? { note: true } : {}),
     });
     await putStudy(s);
     sid.current = s.id;
@@ -588,6 +630,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   const [said, setSaid] = useState<Said>(null);
   const ear = useRef<Ear | null>(null);
   const [listening, setListening] = useState(false);
+  /** The note's room control is on. Phrases land in the note. The sound is not kept. */
+  const roomDown = useRef(false);
+  const beginRoomRef = useRef<() => void>(() => undefined);
+  const stopRoomRef = useRef<() => Promise<void>>(async () => undefined);
+  const [roomOn, setRoomOn] = useState(false);
+  const [hearing, setHearing] = useState('');
+  const [where, setWhere] = useState('');
+  /** A kept line that was only a place. Yes sets it. Not now leaves the words. */
+  const [placeAsk, setPlaceAsk] = useState<string | null>(null);
   const base = useRef('');
   const quiet = useRef<number | null>(null);
   const stopQuiet = () => { if (quiet.current !== null) { window.clearTimeout(quiet.current); quiet.current = null; } };
@@ -617,7 +668,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (voiceOn.current) { vMove({ type: 'trouble', fatal: t !== 'network' }); setVNote(troubleSaid(t)); if (t === 'network') return; }
     void stopListening(); setSaid({ text: troubleSaid(t), bad: t !== 'network' });
   };
-  const startListening = (o: { keepSpeaking?: boolean } = {}) => {
+  const startListening = (o: { keepSpeaking?: boolean; room?: boolean } = {}) => {
     cancelReopen();
     if (!o.keepSpeaking) stopSpeaking();
     if (ear.current) { if (!o.keepSpeaking && voiceOn.current) vMove({ type: 'ready' }); return; }
@@ -625,10 +676,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const Rec = recognitionOf(window);
     if (!Rec) {
       setSaid({ text: troubleSaid('unsupported') });
+      if (o.room) { roomDown.current = false; setRoomOn(false); }
       if (voiceOn.current) { vMove({ type: 'trouble', fatal: true }); setVNote(troubleSaid('unsupported')); } else box.current?.focus();
       return;
     }
-    base.current = typingRef.current.trim();
+    base.current = o.room ? '' : typingRef.current.trim();
     const e: Ear = new Ear(Rec, {
       onWords: h => {
         const heardWords = joinWords(h.final, h.interim);
@@ -670,6 +722,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           turnTimer.current = window.setTimeout(() => lookTurn.current(h), turnWait(h, 0, vPrefsRef.current.pause));
         }
         /* BARGE-IN — words heard while a reply is spoken stop the reply at once */
+        if (roomDown.current) {
+          if (ear.current !== e) return;
+          setHearing(joinWords(h.final, h.interim));
+          clearTurn();
+          lastHeard.current = Date.now();
+          turnTimer.current = window.setTimeout(() => lookTurn.current(h), turnWait(h, 0, vPrefsRef.current.pause));
+          return;
+        }
         if (shouldBargeIn(isSpeaking(), h)) stopSpeaking();
         /* SAID YES — a card waiting is answered only by a whole phrase of the strict list, its words finished */
         const card = hearFor.current;
@@ -708,6 +768,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     cancelReopen();
     clearTurn();
     cutSpeech();
+    if (roomDown.current) { roomDown.current = false; setRoomOn(false); setHearing(''); }
     void stopListening();
     floorKit.current.k?.suspend();
     floorKit.current.b?.suspend();
@@ -1094,10 +1155,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       vUpTo = n.upTo;
       spokenSoFar.current = w;
     };
+    const savedReportNames = new Set<string>();
+    const interruptedMessage = (why: string) => savedReportNames.size
+      ? 'Saved: ' + [...savedReportNames].join(', ') + '. Luna could not finish the reply.' : why;
     try {
       const asked = before.filter(t => t.id !== rid);
       const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
+      // A spoken retry can arrive as a new user turn after the report itself was saved.
+      const originalRequest = [...before].reverse().find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said') &&
+        !/^(?:luna[, ]+)?(?:please\s+)?(?:retry|(?:try|ask|send) (?:it |that )?again)(?:[, ]+please)?[.!?]*$/i.test((t.text ?? t.heard ?? '').trim()));
+      let reportNumber = 0;
+      let assignmentNumber = 0;
       const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const turnContext = () => ({...ctx(), readingWords: latestWords});
       const workingPreferences = () => [preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
@@ -1110,7 +1180,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
-      const fastStart = !site && !images.length && !!fastChatKind(latestWords);
+      const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
@@ -1162,7 +1232,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       const [inHand, earlier] = await Promise.all([inHandOnce, earlierOnce]);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        turns: site ? [{role:'person',text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}] : gatewayTurns(asked, named),
+        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(asked, named)),
         worked: site ? [] : workedInCode(asked),
         earlier,
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
@@ -1181,7 +1251,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. The app assembles and saves the dashboard after those results exist. Describe the findings and leave the save confirmation to the app.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, query the file’s measure columns. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1202,7 +1272,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
             call = { ...call, input: { ...(call.input as Record<string, unknown>), form: 'presentation' } };
           }
-          let r = await runCall({...ctx(), ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          const reportOperation = call.name === 'build_report' && originalRequest ? originalRequest.id + ':' + reportNumber : undefined;
+          const actionOperation = call.name === 'assign_action' && originalRequest ? originalRequest.id + ':' + assignmentNumber : undefined;
+          let r = await runCall({...turnContext(), reportOperation, actionOperation, ...(writing ? {documentPurpose:documentPurpose(writing.kind),documentBasis:basis() || 'General operational guidance.'} : {})},call,{confirmed});
+          if (r.ok && call.name === 'build_report') {
+            reportNumber++;
+            for (const ref of r.refs) if (ref.kind === 'convreport') savedReportNames.add(ref.label);
+          }
+          if (r.ok && actionOperation) assignmentNumber++;
           if (r.ok && file && file.kind === 'record' && call.name === 'read_record') {
             const record = await getStudy(file.id);
             const fields = record?.facts.docValues;
@@ -1220,15 +1297,16 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           }
 
           if (r.ok && !visualDismissed.current) {
-            const target = r.show ?? (call.name === 'make_record' ? r.refs.find(x => x.kind === 'study') : undefined);
-            if (target && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true });
+            const target = r.show ?? ((call.name === 'make_record' || (hall && confirmed && call.name === 'write_document')) ? r.refs.find(x => x.kind === 'study') : undefined);
+            if (target && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true, ...(r.says ? { says: r.says } : {}) });
+            else if (hall && r.says && (call.name === 'start_draft' || call.name === 'create_sheet' || call.name === 'fill_draft' || call.name === 'adapt_draft')) setWorkSays(r.says);
           }
           /* the record a confirmed write made or wrote into is now said yes to — later fills of it go straight in (colleague/turnRules) */
           if (r.ok && confirmed) await noteConfirmed(cid, call, r);
           return r;
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
-        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(ctx(), cid, call),
+        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
         jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {
@@ -1288,12 +1366,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
+        const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
           const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
-          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: presentLead(end.reply || 'Done.', offeringPresent), ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
+          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
         let dashboardSaid = '';
         if (!end.stopped && !stopAsk.current && writing?.html) {
@@ -1306,11 +1385,20 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         } else if (!end.stopped && !stopAsk.current && dashboardAsked(request)) {
           try {
             const saved = await dashboardFromChat(cid, rid);
-            dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
-            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !saved.artifact.tracking } : {}) });
+            let trackingLive = !!saved?.artifact.tracking;
+            if (saved && wantsLiveTracking(request) && saved.artifact.recipe && !trackingLive) {
+              try {
+                await refreshDashboard(ctx(), cid, saved.artifact.id, true);
+                trackingLive = true;
+                dashboardSaid = `I saved “${saved.artifact.title}” in Artifacts and turned tracking on. The figures come from the connected data. I’ll refresh them while the dashboard is open.`;
+              } catch (e) {
+                dashboardSaid = savedDashboardWords(saved) + (e instanceof DashboardLinkNeeded ? ' ' + e.message : '');
+              }
+            } else dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !trackingLive } : {}) });
             if (saved && shownNow.current && !visualDismissed.current) showWork(artifactRef(saved.artifact.id, saved.artifact.title), { made: true });
-          } catch {
-            dashboardSaid = 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
+          } catch (error) {
+            dashboardSaid = error instanceof MissingVisualEvidence ? error.message : 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
           }
         } else if (!end.stopped && shownNow.current && !stopAsk.current && !visualDismissed.current) {
@@ -1323,7 +1411,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (count > 1 || (gallery && count)) showWork(galleryRef(rid, count === 1 ? 'Visual' : 'Visuals'), { made: true });
           }
         }
-        const finishedWords = [end.reply, dashboardSaid].filter(Boolean).join(' ');
+        const finishedWords = [replyWords, dashboardSaid].filter(Boolean).join(' ');
         if (hall && finishedWords.trim()) setHallGlass(finishedWords.trim());
         /* the reply said out loud — what was not said already before a card — and, in Conversation, the microphone after.
            INTERRUPTED part-way: the rest is written, never said — the microphone is already open for what the person says next */
@@ -1340,12 +1428,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
           else if (voiceRef.current.speakOn && end.reply) reopen(true);
         }
       } else {
-        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: end.why, timing: end.timing }));
+        await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: interruptedMessage(end.why), timing: end.timing }));
         if (spokenNow && voiceOn.current && !speechCut.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(end.offline ? 'No signal — I will answer when it is back.' : 'I could not answer that just now — say it again when you are ready.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
       }
     } catch (e) {
       console.warn('AI Mode could not ask', e);
-      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: 'Luna could not answer just now — ask again. What you said is kept.' }));
+      await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: interruptedMessage('Luna could not answer just now — ask again. What you said is kept.') }));
     } finally {
       for (const [, res] of waits.current) res(false);
       waits.current.clear();
@@ -1385,8 +1473,22 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /* ANSWERED IN CODE (12 November, docs/AI-COST.md step 0): while stops are timed, words that are exactly a tap said out loud — the
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
-  const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string): Promise<boolean> => {
-    if (waits.current.size) return false;
+  const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
+    /* A note keeps the line. She works only when addressed, or when the line asks for a document. */
+    const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    if (isNote(noted) || startsNote(text)) {
+      if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
+      if (noteKeeps(text, todayISO())) {
+        if (recordsRoom(text)) beginRoomRef.current();
+        else if (stopsRoom(text)) void stopRoomRef.current();
+        const offered = placeOffer(text);
+        if (offered && !placeAlready((noted as { position?: WalkStop }).position, offered)) setPlaceAsk(offered);
+        if (voiceOn.current) { vMove({ type: 'answered-silently' }); reopen(true); }
+        return true;
+      }
+      if (wantsDocument(text)) return false;
+    }
+    if (waits.current.size || discussionOnly(text)) return false;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
       const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
@@ -1425,6 +1527,31 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       return true;
     }
+    const previous = turns.filter(t => !t.struck).slice(-1)[0];
+    const recap = handoverRequest(text, previous?.kind === 'reply' && (previous.text === actionScopeQuestion ? 'actions' : previous.text === handoverScopeQuestion));
+    if (recap) {
+      const fresh = await getStudy(cid);
+      const scope = fresh && currentThread(factsOfConversation(fresh).threads ?? [])?.scope;
+      const threadScope = scope ?? cur?.scope ?? {};
+      const pageLine = pageLineId;
+      const pageProject = pageProjectId;
+      const handoverScope = recap.kind === 'line' && !recap.line && pageLine
+        ? { lineId: pageLine }
+        : recap.kind === 'project' && !recap.project && pageProject
+          ? { projectId: pageProject }
+          : threadScope;
+      const result = await savedHandover({...ctx(), conversationId:cid}, handoverScope, recap)
+        .catch(() => ({words:'I couldn’t read the saved records just now. Please try the handover again.', refs:[]}));
+      if ('unrecognised' in result && result.unrecognised) return false;
+      await appendTurn(patchStudy, cid, {id:uid(), at:Date.now(), who:WHO, kind:'reply', text:result.words, byCode:true,
+        ...(result.refs.length ? {used:[{at:Date.now(), callId:uid(), name:'saved_handover', title:recap.actionsOnly ? 'Open actions' : 'Saved records', kind:'read', status:'done', says:result.words, refs:result.refs}]} : {})});
+      if (hall) setHallGlass(result.words);
+      if (spokenNow && voiceOn.current) {
+        vMove({type:'reply-words'}); setSaying(result.words);
+        speak(result.words, finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });
+      } else if (voiceRef.current.speakOn) speak(result.words, reopen);
+      return true;
+    }
     const actFirst = conversationAct(text, todayISO());
     const docIntent = actFirst ? undefined : conversationalDoc(text);
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
@@ -1432,7 +1559,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     const room = checkIn ? [] : conversationFacts.room;
     if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
-    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room }) : null;
+    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
     const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
     if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
     const immediate = attendance?.words ?? hello;
@@ -1578,7 +1705,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         } else if (!briefing && wbList.length && !sourceTurn) return false;
         else if (briefing) reply = 'Which results would you like to present?';
         else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
-      } catch { reply = `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
+      } catch (error) { reply = error instanceof MissingVisualEvidence ? error.message : `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: reply, byCode: true, ...(artifact ? { artifactId: artifact.id, trackingOffer: !!artifact.recipe && !artifact.tracking } : {}) });
       if (hall) setHallGlass(reply);
       if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
@@ -1632,14 +1759,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       return true;
     }
     /* CONVERSATION ACTS (24 November): "remind me tomorrow", "make a report", "send this to jane@…" — done in code, no AI asked. */
-    const act = actFirst;
+    const speakReply = (words: string) => {
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(words, reopen);
+    };
+    if (resultIds) {
+      const chat = await getStudy(cid);
+      const available = new Set(chat ? outputsOfConversation(chat).results.map(r => r.id) : []);
+      if (!resultIds.length || resultIds.some(id => !available.has(id))) {
+        const words = 'I can no longer find all the figures behind that answer. Run the analysis again to recreate them.';
+        await appendTurn(patchStudy, cid, {id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true});
+        speakReply(words);
+        return true;
+      }
+    }
+    const act = resultIds && formatSelection(text) === 'A report' ? {kind: 'report' as const} : actFirst;
     if (act) {
-      const speakReply = (words: string) => {
-        if (spokenNow && voiceOn.current) {
-          vMove({ type: 'reply-words' }); setSaying(words);
-          speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-        } else if (voiceRef.current.speakOn) speak(words, reopen);
-      };
       const asLocal = async (name: string, input: Record<string, unknown>): Promise<boolean> => {
         const cap = capabilityByName(name);
         if (!cap || cap.kind !== 'local') return false;
@@ -1658,7 +1795,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       const convNow = (await getStudy(cid)) as ToolStudy | undefined;
       if (act.kind === 'report') {
-        const want = convNow ? reportInputOf(outputsOfConversation(convNow)) : null;
+        const want = convNow ? reportInputOf(outputsOfConversation(convNow), resultIds) : null;
         if (!want) {
           const words = reportTopicQuestion;
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
@@ -1708,21 +1845,35 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     if (conv) {
       const turns = turnsOfConversation(factsOfConversation(conv));
       const open = unansweredTurns(turns);
-      const lastReply = [...turns].reverse().find(t => t.kind === 'reply' && !t.answering);
-      if (open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) && lastReply?.suggestions?.includes('A table') && /^a table$/i.test(text.trim())) {
-        const o = outputsOfConversation(conv);
-        const r = [...o.results].sort((a, b) => b.at - a.at)[0];
+      const lastReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => t.kind === 'reply' && !t.answering);
+      const canChoose = open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering);
+      if (canChoose && lastReply?.suggestions?.includes('All formats') && acceptsOffer(text)) {
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: PRESENT_ASK, presentationResultIds: offeredResults(lastReply, turns), suggestions: [...PRESENT_CHIPS], byCode: true });
+        speakReply(PRESENT_ASK);
+        return true;
+      }
+      if (canChoose && lastReply?.suggestions?.includes('A table') && formatSelection(text) === 'A table') {
+        const o = presentationOutputs(outputsOfConversation(conv), resultIds);
+        const r = latestSaved(o.results);
         if (r) {
           const words = `Here it is as a table — ${r.title}.`;
           showWork({ kind: 'result', id: r.id, label: r.title, href: '' });
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true } as ColleagueTurn);
-          if (spokenNow && voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
-          else if (voiceRef.current.speakOn) speak(words, reopen);
+          speakReply(words);
           return true;
         }
       }
-      if (open.length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) && graphAsked(text, presentOffered(lastReply?.suggestions))) {
-        const o = outputsOfConversation(conv);
+      if (canChoose && (graphAsked(text, presentOffered(lastReply?.suggestions)) || (resultIds && formatSelection(text) === 'Graphs'))) {
+        const o = presentationOutputs(outputsOfConversation(conv), resultIds);
+        const recent = latestSaved(o.results);
+        const drawn = resultIds && recent && o.charts.find(c => chartNow(c).resultId === recent.id);
+        if (drawn) {
+          const words = 'Here is the graph of ' + recent.title + '.';
+          showWork({kind: 'chart', id: drawn.id, label: recent.title, href: ''});
+          await appendTurn(patchStudy, cid, {id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true});
+          speakReply(words);
+          return true;
+        }
         const want = resultToDraw(o.results, new Set(o.charts.flatMap(c => c.versions.map(v => v.resultId))));
         if (want) {
           const call = { id: uid(), name: 'make_chart', input: want } as CapCall;
@@ -1733,8 +1884,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             if (r.show) showWork(r.show);
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true,
               used: [usedOf({ call, title: 'Make a chart', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: want as unknown as Record<string, unknown> })] } as ColleagueTurn);
-            if (spokenNow && voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); }); }
-            else if (voiceRef.current.speakOn) speak(words, reopen);
+            speakReply(words);
             return true;
           }
         }
@@ -1753,10 +1903,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         if (r.ok) {
           if (r.show) showWork(r.show);
           const pack = ask.name === 'workbook_pack';
-          const words = pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says;
+          const profile = r.data as {purpose?: string; purposeIdentified?: boolean} | undefined;
+          if (ask.name === 'workbook_profile' && !profile?.purposeIdentified) return false;
+          const purpose = ask.name === 'workbook_profile' ? profile?.purpose : undefined;
+          const words = purpose ?? (pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says);
           const sug = pack ? [] : ((r.data as { suggestions?: string[]; look?: boolean } | undefined)?.look ? [(await import('../lib/workbook/lookPack')).PACK_OFFER, ...((r.data as { suggestions?: string[] }).suggestions ?? [])] : []);
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(sug.length ? { suggestions: sug } : {}),
-            used: [usedOf({ call, title: pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+            used: [usedOf({ call, title: purpose ? 'Explain the workbook' : pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: purpose ? 'read' : 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+          if (purpose) speakReply(words);
           return true;
         }
       }
@@ -1788,14 +1942,16 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   };
 
   const sending = useRef(false);
-  const send = (words?: string, sourceTurn?: string): Promise<void> => {
+  const send = (words?: string, sourceTurn?: string, heard = false): Promise<void> => {
     if (sending.current || asking) return Promise.resolve();
     sending.current = true;
     /* one Send at a time; the flag let go however it ends */
     return (async () => {
       stopSpeaking();
-      const text = (words ?? (ear.current ? await stopListening() : typingRef.current)).trim();
-      const wasSpoken = spoken.current && !words;
+      /* A room phrase is passed in. A typed line during the room keeps the microphone open. */
+      const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
+      const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
+      const wasSpoken = heard || (spoken.current && !words && !keepEar);
       if (roomDemo || demoStart(text)) {
         if (!text) return;
         clearDemoAdvance();
@@ -1827,6 +1983,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
         return;
       }
       const cid = await ensure();
+      /* An empty send on a note must not ask her. The lines stay until a line addresses her. */
+      if (!text && takingDown) return;
       if (text && checkIn) {
         await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: [], previousMeetingRoom: returningRoom } }));
         await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: 'reply', text: checkIn, byCode: true });
@@ -1834,10 +1992,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       }
       if (text) {
         if (hall) setHallGlass('');
-        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(spoken.current && !words ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
-        setBox(''); setSaid(null);
+        const selectedReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
+        const reportRequested = conversationAct(text, todayISO())?.kind === 'report' || formatSelection(text) === 'A report';
+        const resultIds = reportRequested || formatSelection(text) || graphAsked(text, true)
+          ? offeredResults(selectedReply, turns, reportRequested) : undefined;
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+        if (!heard) setBox('');
+        setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
-        if (await answeredInCode(cid, text, wasSpoken, sourceTurn)) return;
+        if (await answeredInCode(cid, text, wasSpoken, sourceTurn, resultIds)) return;
       }
       await ask(cid);
     })().finally(() => {
@@ -1847,11 +2010,76 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     });
   };
 
+  const chooseSuggestion = (turn: ColleagueTurn, label: string) => {
+    const loss = turn.lossChoices?.find(choice => choice.label === label);
+    if (loss || (presentOffered(turn.suggestions) && (formatSelection(label) || label === GRAPH_OFFER))) {
+      void send(loss?.prompt ?? label, turn.id);
+      return;
+    }
+    setBox(label);
+    box.current?.focus();
+  };
+
   /* WORDS FROM ANOTHER PAGE (Today's box, W7): sent through this same Send once the conversation is here — never twice, and NEVER
      DROPPED. Send refuses while she is working, and these words had already been taken when it did: a question asked from Today as
      her last answer was landing was lost without a word (22 November — the gate's own Today story, under load). Now they are taken
      only when Send can take them; said while she is still answering they WAIT, and go the moment she has finished. */
   const sendRef = useRef(send); sendRef.current = send;
+  /** Stop the room. The last phrase is kept. The sound is not. */
+  const stopRoom = async () => {
+    roomDown.current = false;
+    setRoomOn(false);
+    setHearing('');
+    clearTurn();
+    const live = ear.current;
+    if (!live) return;
+    ear.current = null;
+    setListening(false);
+    stopQuiet();
+    if (voiceRef.current.soundOn) earcon('stop');
+    const cut = await live.stop();
+    const said = cut.words.trim();
+    if (said) await sendRef.current(said, undefined, true);
+  };
+  const beginRoom = () => {
+    if (roomDown.current && ear.current) return;
+    roomDown.current = true;
+    setRoomOn(true);
+    setHearing('');
+    if (!ear.current) startListening({ room: true });
+  };
+  const startRoom = () => {
+    if (roomDown.current) { void stopRoom(); return; }
+    beginRoom();
+  };
+  beginRoomRef.current = beginRoom;
+  stopRoomRef.current = stopRoom;
+  const endNote = () => {
+    void (async () => {
+      if (roomDown.current) await stopRoom();
+      else if (ear.current) await stopListening();
+      const pending = typingRef.current.trim();
+      if (pending) await sendRef.current(pending);
+      (onEndNote ?? onNew)();
+    })();
+  };
+  /** The person names the place. A sentence does not set it. Yes on the offer does, and so does the box. Later photos stamp it. */
+  const keepPlace = (raw: string, alsoLine: boolean) => {
+    const said = raw.trim().slice(0, 120);
+    if (!said) return;
+    setPlaceAsk(null);
+    void (async () => {
+      const cid = await ensure();
+      const r = await runCall({ ...ctx(), conversationId: cid }, { id: uid(), name: 'set_position', input: { area: said, said } } as CapCall, { confirmed: false });
+      if (!r.ok) { setSaid({ text: r.why, bad: true }); return; }
+      if (alsoLine) {
+        setWhere('');
+        await sendRef.current(`At ${said}`, undefined, true);
+      }
+      setSaid({ text: `At ${said}. Photos taken after this keep that place.` });
+    })();
+  };
+  const markPlace = () => keepPlace(where, true);
   const askingRef = useRef(asking); askingRef.current = asking;
   const takeSaid = useRef(() => {
     if (sending.current || askingRef.current) return;
@@ -1892,6 +2120,26 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
   /** The end of what was said: sent into this conversation through the same Send — or a spoken command, or nothing yet. */
   endTurnRef.current = () => {
     clearTurn();
+    if (roomDown.current) {
+      if (asking || sending.current) {
+        turnTimer.current = window.setTimeout(() => lookTurn.current(ear.current?.now() ?? { final: '', interim: '' }), 400);
+        return;
+      }
+      const piece = ear.current?.cut();
+      const said = (piece?.words ?? '').trim();
+      setHearing('');
+      if (!said) return;
+      if (stopsRoom(said) || !noteKeeps(said, todayISO())) {
+        roomDown.current = false;
+        setRoomOn(false);
+        const live = ear.current;
+        ear.current = null;
+        setListening(false);
+        void live?.stop();
+      }
+      void send(said, undefined, true);
+      return;
+    }
     if (!voiceOn.current || asking || sending.current) return;
     const words = typingRef.current.trim();
     const cmd = voiceCommand(words);
@@ -2029,10 +2277,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
      and wins from then on. (`wide` is worked out below, once the work is known.) */
   const timers = useTimers();
   const reminders = useReminders(session?.user.id);
-  const canSend = !asking && (!!typing.trim() || (!!study && unansweredTurns(turns).length > 0));
+  const canSend = !asking && (typing.trim().length > 0 || (!takingDown && !!study && unansweredTurns(turns).length > 0));
   const waitingCard = turns.some(t => (t.used ?? []).some(u => u.status === 'waiting' && waits.current.has(u.callId)));
   /* Luna product env, before the first turn (24 November — ChatGPT chrome): orb, name, compose; chats in the left rail */
-  const envCalmEmpty = !dock && shown && turns.length === 0;
+  const envCalmEmpty = !dock && shown && turns.length === 0 && !takingDown;
   const lunaProductEmpty = envCalmEmpty && onEnvPage;
   const composeExtras: MoreItem[] = [
     { label: listening ? 'Stop listening' : 'Talk into the box', hint: 'your words come up in the box', run: () => { if (listening) void stopListening(); else startListening(); } },
@@ -2040,7 +2288,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     ...(!hall ? [{ label: 'Conversation mode', hint: 'full screen — speak only', run: () => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }) }] : []),
   ];
   const hintText = listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
-    : waitingCard ? `Faultline is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
+    : waitingCard ? `Luna is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
     : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
     : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
     : 'Nothing is changed until you tap Do it on a card.';
@@ -2176,10 +2424,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;
-  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} onClose={() => {
+  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} conversationPane={hall} onClose={() => {
     if (work.kind === 'chart' || work.kind === 'visuals') returnedChart.current = { cid: sid.current ?? id, work };
     visualDismissed.current = true; setWorkOpen(false);
-  }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); }} onPresent={presentReport} />;
+  }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); setWorkSays(''); }} onPresent={presentReport} />;
   const headCalm = envCalmEmpty && title === 'Luna' && timers.running.length === 0 && !(work && !workOpen);
   const headBare = headCalm && !!barSlot;
   useEffect(() => {
@@ -2268,20 +2516,30 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
 
         {threads.length>1&&<p className="sub">Conversation history · all subjects</p>}
         <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite">
-          {turns.length === 0 && (
+          {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
             </li>
           )}
-          {turns.map(t => t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}
+          {turns.length === 0 && takingDown && (
+            <li className="ai-empty" data-note-open>
+              <p className="ai-empty-g">What do you want to keep?</p>
+              <p className="sub">Write a line, press Record the room, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
+            </li>
+          )}
+          {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}
         </ol>
 
-        <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label="Ask Luna">
+        <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>
           {said && <p className={'sub ai-said' + (said.bad ? ' is-r' : '')} role="status">{said.text}</p>}
-          {listening && !voice && (
-            <p className="ai-state is-listening" role="status" data-ai-listening><span className="ai-pulse" aria-hidden />Listening…<span className="sub"> what you say comes up in the box</span>
+          {roomOn && (
+            <p className="ai-state is-listening" role="status" data-note-room-status><span className="ai-pulse" aria-hidden />{TAKING_DOWN}<span className="sub"> the words stay in the note. The sound is not kept.</span></p>
+          )}
+          {roomOn && hearing.trim() && <p className="sub" data-note-hearing>{hearing}</p>}
+          {listening && !voice && !roomOn && (
+            <p className="ai-state is-listening" role="status" data-ai-listening><span className="ai-pulse" aria-hidden />{takingDown ? 'Taking this down' : 'Listening…'}<span className="sub">{takingDown ? ' it stays in the note' : ' what you say comes up in the box'}</span>
               <button type="button" className="linkish ai-dict-x" data-dictate-cancel onClick={() => { const e = ear.current; ear.current = null; e?.abort(); setListening(false); stopQuiet(); if (voiceRef.current.soundOn) earcon('stop'); setBox(base.current); }}>Cancel</button>
               <button type="button" className="linkish" data-dictate-done onClick={() => void stopListening()}>Done</button>
             </p>
@@ -2291,6 +2549,41 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
               <Icon name="spark" size={13} />Speaking…
               <button type="button" className="linkish" onClick={() => { stopSpeaking(); if (talkOn) startListening(); }}>{talkOn ? 'Stop and talk' : 'Stop'}</button>
             </p>
+          )}
+          {takingDown && turns.length > 0 && (
+            <p className="sub" data-note-carry>Same note. Say record the room, or press the button. Come back any week.</p>
+          )}
+          {takingDown && (
+            <div className="note-acts" role="group" aria-label="Note">
+              <button type="button" className={'btn' + (roomOn ? ' btn-primary' : '')} data-note-room aria-pressed={roomOn} onClick={startRoom}>
+                <Icon name={roomOn ? 'stop' : 'mic'} size="1.1em" />{roomOn ? 'Stop' : 'Record the room'}
+              </button>
+              <button type="button" className="btn" data-note-photo onClick={takePhoto}>
+                <Icon name="camera" size="1.1em" />Take a photo
+              </button>
+              <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
+                <Icon name="close" size="1.1em" />Done for now
+              </button>
+            </div>
+          )}
+          {takingDown && placeAsk && (
+            <div className="note-where" data-note-place-offer role="group" aria-label="Keep this place">
+              <p className="sub">Keep “{placeAsk}” as where I am?</p>
+              <div className="note-acts">
+                <button type="button" className="btn btn-primary" data-note-place-yes onClick={() => keepPlace(placeAsk, false)}>Yes</button>
+                <button type="button" className="btn" data-note-place-no onClick={() => setPlaceAsk(null)}>Not now</button>
+              </div>
+            </div>
+          )}
+          {takingDown && (
+            <form className="note-where" data-note-where onSubmit={e => { e.preventDefault(); markPlace(); }}>
+              {walkF?.position && <p className="sub" data-note-place>Last place: {placeSaid(walkF.position) || 'A place not named'}</p>}
+              <label>
+                <span className="sub">Where I am</span>
+                <input value={where} maxLength={120} placeholder="The filler" aria-label="Where I am" onChange={e => setWhere(e.target.value)} />
+              </label>
+              <button type="submit" className="btn" data-note-place-set disabled={!where.trim()}>Keep this place</button>
+            </form>
           )}
           <form className="ai-type" onSubmit={e => { e.preventDefault(); if (canSend) void send(); }}>
             <input ref={photoIn} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
@@ -2310,14 +2603,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
             {imported && <p className="ai-imported" data-imported role="status">{imported} <button type="button" className="b ghost" aria-label="Close" onClick={() => setImported(null)}>×</button></p>}
             <div className="ai-box-wrap">
               <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
-                placeholder={listening ? 'Listening — talk…' : 'Ask Luna…'} aria-label="Ask Luna"
-                onChange={e => { const er = ear.current; if (er) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
+                placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
+                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
-              <button type="button" className={'ai-tb ai-mic ai-mic-in' + (listening ? ' is-on' : '')} aria-pressed={listening}
-                aria-label={listening ? 'Stop listening' : 'Talk into the box'} title={listening ? 'Stop listening' : 'Talk into the box'}
-                onClick={() => { if (listening) void stopListening(); else startListening(); }}>
-                <Icon name={listening ? 'stop' : 'mic'} size="1.25em" />
-              </button>
             </div>
             <div className="ai-tools">
               <div className="ai-attach" ref={attachRef}>
@@ -2352,10 +2640,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
                 onClick={() => { if (listening) void stopListening(); else startListening(); }}>
                 <Icon name={listening ? 'stop' : 'mic'} size="1.25em" />
               </button>
-              <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open>
+              {!takingDown && <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open>
                 <Icon name="wave" size="1.25em" /><span className="ai-voice-l">Talk</span>
-              </button>
-              {!hall && <button type="button" className="ai-tb ai-conversation" aria-label="Conversation mode" title="Conversation mode — full screen, speak only" onClick={() => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) })} data-conversation-open><Icon name="spark" size="1.25em" /></button>}
+              </button>}
+              {!hall && !takingDown && <button type="button" className="ai-tb ai-conversation" aria-label="Conversation mode" title="Conversation mode — full screen, speak only" onClick={() => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) })} data-conversation-open><Icon name="spark" size="1.25em" /></button>}
               <span className="ai-compose-more-wrap"><MoreMenu label="More" cls="ai-compose-more" named="More ways to talk to Luna" items={composeExtras} /></span>
               {asking
                 ? <button type="button" className="ai-send is-stop" aria-label="Stop" title="Stop — Luna stops where she is; what she has done is kept" disabled={stopping} onClick={stopNow} data-ai-stop><Icon name="stop" size="1.25em" /></button>
@@ -2388,15 +2676,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, screen
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
       {voice && (hall ? (
-        <ConversationMode work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <ConversationMode takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
-          thread={<ol className="ai-turns" aria-label="The conversation">{turns.map(t => t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => { const choice = t.lossChoices?.find(c => c.label === x); if (choice) { void send(choice.prompt, t.id); return; } setBox(x); box.current?.focus(); }} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}</ol>}
+          artifact={(work || workSays.trim()) ? {
+            work,
+            preview: workSays || work?.label || '',
+            open: workOpen && !!work,
+            onOpen: () => setWorkOpen(true),
+            onClose: () => setWorkOpen(false),
+            onDismiss: () => { setWorkSays(''); if (!workOpen) setWork(null); },
+            onPresent: presentReport,
+          } : undefined}
+          thread={<ol className="ai-turns" aria-label="The conversation">{turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
       ) : (
-        <VoiceMode state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice()} onEnd={() => void closeVoice()} bar={!!dock || !shown} />
       ))}
@@ -2502,9 +2799,11 @@ function RefChips({ refs: all, label = 'Records' }: { refs: readonly CapRef[]; l
 const stepIcon = (st: Used['status']): IconName => (st === 'done' ? 'check' : st === 'failed' || st === 'dropped' ? 'warning' : 'search');
 
 interface Outs extends VisualOutputs { artifacts: HtmlArtifact[] }
-function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery }: {
+function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery, hallThread }: {
   /** The job in hand while this turn is being worked (docs/LUNA-AGENT.md) — its plan, ticking. */
   job?: ColleagueJob;
+  /** Chat sheet inside Conversation mode — inline artifact cards. */
+  hallThread?: boolean;
   request: string; actionContext?: {workspaceId?:string;projectId?:string}; conversationId?: string; t: ColleagueTurn; here: boolean; words: string; live: ReadonlyMap<string, unknown>; hands: boolean; onCard: (callId: string, yes: boolean) => void; onSuggest: (x: string) => void; onAgain: () => void; outs?: Outs; onShow?: (r: WorkRef) => void; onPresent?: (reportId: string) => void; onDashboard?: (document: boolean) => void; onTrack?: (yes: boolean) => void; activeGallery?: boolean;
 }) {
   if (t.artifactId) {
@@ -2539,6 +2838,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
     </li>
   );
   const used = t.used ?? [];
+  const threadArtifacts = hallThread && !t.answering ? artifactRefs(used.flatMap(u => u.refs)) : [];
   /* what this turn made — a chart as the version it made, a report as its newest (docs/CONVERSATIONAL-DATA.md) */
   const made = used.flatMap(u => u.refs).filter(r => r.kind === 'chart' || r.kind === 'convreport' || r.kind === 'result').filter((r, i, all) => all.findIndex(x => x.kind === r.kind && x.id === r.id) === i);
   const visual = outs && !t.answering ? visualsOf(t, request, outs) : undefined;
@@ -2559,6 +2859,9 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {t.answering === 'failed' && <p className="sub ai-line is-off" data-ai-failed>{t.why ?? 'Luna could not answer.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {!t.answering && t.text && <Words text={t.text} check={t.unsure} />}
         {!activeGallery && !t.answering && outs && <ReplyCharts request={request} steps={used} results={outs.results} charts={outs.charts} onShow={onShow} />}
+        {threadArtifacts.map(r => onShow && (
+          <ConversationArtifactCard key={`${r.kind}:${r.id}`} ref={r} preview={used.find(u => u.refs.some(x => x.kind === r.kind && x.id === r.id))?.says} onOpen={() => onShow(r)} />
+        ))}
 
         {visualCount > 0 && <div className="luna-visual-actions">
           {visualCount > 1 && !activeGallery && <button type="button" className="linkish" onClick={() => onShow?.(galleryRef(t.id))}>Open visuals together</button>}
@@ -2604,7 +2907,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in Faultline</summary><CreateAction sources={[
           {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
           ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
-        ]} context={actionContext} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
+        ]} context={{...actionContext, workspaceId:(outs && findingLine(made, outs)) || actionContext?.workspaceId}} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
         {/* RECEIPTS (W3): a write that went in without a card — said yes to before, or inside the agreed investigation — one line
             each, what landed and where; a card only for what was asked */}
         {cards.filter(u => u.auto && u.status === 'done').map(u => (
@@ -2681,7 +2984,7 @@ type MakeFlow = {
    the task kept on this subject, in the order the method takes them, each saying where it stands as the line's own records say it —
    done, done since the task began, old, not done — and the next one, which the person can start by saying so. Read live: a stop timed or
    a study made anywhere in the app moves it. */
-const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done' };
+const TASK_WORD: Record<TaskStep['status'], string> = { known: 'Done', old: 'Old', missing: 'Not done', counted:'Counts only' };
 function TaskCard({ task, onSay }: { task: NonNullable<Thread['task']>; onSay: (words: string) => void }) {
   const [steps, setSteps] = useState<TaskStep[] | null>(null);
   useEffect(() => {
@@ -2951,10 +3254,10 @@ function workOutput(work: WorkRef, outs?: Outs, onPresent?: (reportId: string) =
   return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
 }
 
-function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label }: { work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void }) {
+function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label, conversationPane }: { work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void; conversationPane?: boolean }) {
   const made = extra ?? workOutput(work, outs, onPresent, conversationId);
   return (
-    <aside className={'ai-work' + (open ? ' is-open' : '')} aria-label={`The work — ${work.label}`} data-work data-work-href={work.href} data-work-kind={work.kind} {...(work.kind === 'artifact' ? { 'data-conversation-artifact-pane': '' } : {})}>
+    <aside className={'ai-work' + (open ? ' is-open' : '')} aria-label={`The work — ${work.label}`} data-work data-work-href={work.href} data-work-kind={work.kind} {...(work.kind === 'artifact' || conversationPane ? { 'data-conversation-artifact-pane': '' } : {})}>
       <header className="ai-work-h">
         <button type="button" className="btn ai-work-back" onClick={onClose} aria-label="Back to the conversation"><Icon name="chevronLeft" size="1.05em" />Conversation</button>
         <b className="ai-work-t">{label ?? work.label}</b>

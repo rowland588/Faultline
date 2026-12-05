@@ -53,12 +53,11 @@ export async function openLunaConversations(page) {
   await page.waitForTimeout(400);
 }
 
-/** Open a destination in the visible Luna sidebar using its summary, on desktop or in the phone drawer. */
+/** Open the named disclosure in the visible Luna drawer, keeping an already open section open. */
 export async function openLunaSection(page, section) {
-  const drawer = page.locator('[data-luna-drawer]:visible');
-  if (!await drawer.count()) await openLunaConversations(page);
-  const details = drawer.locator(`[data-luna-${section}]:visible > details`);
-  const summary = details.locator(':scope > summary');
-  await summary.waitFor();
-  if (!await details.evaluate(node => node.open)) await summary.click();
+  const drawer = page.locator('[data-luna-drawer]:visible').first();
+  if (!(await drawer.isVisible())) await openLunaConversations(page);
+  const details = drawer.locator(`[data-luna-${section}] > details`);
+  await details.waitFor({state: 'visible'});
+  if (!(await details.evaluate(el => el.open))) await details.locator(':scope > summary').click();
 }

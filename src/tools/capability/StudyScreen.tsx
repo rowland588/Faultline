@@ -25,7 +25,7 @@ import { can as canAt } from '../../lib/access';
 import { now, uid } from '../../lib/ids';
 import { niceDay, isoDay } from '../../lib/weeks';
 import { nav } from '../../state/useRoute';
-import { allowFailProblem, checksSay, confOf, judgeOf, passFailPlanOf, pctWord, sample, sampleLines, sampleSays, ticksAgreedWords, CONFIDENCES, CPK_FROM, SURE, type Judge, type SampleFigures, type SampleSays, FATES, fateOf, fateWord, moneySays, sampleMoney, weightUnit, type Fate } from './sample';
+import { allowFailProblem, checksSay, confOf, judgeOf, passFailPlanOf, pctWord, sample, sampleSays, ticksAgreedWords, CONFIDENCES, CPK_FROM, SURE, type Judge, type SampleFigures, type SampleSays, FATES, fateOf, fateWord, moneySays, sampleMoney, weightUnit, type Fate } from './sample';
 import type { AgreedReadings, StudyAbandoned, StudyReading, ToolStudy } from '../../lib/study';
 import { TOOL_WORDS } from '../../screens/StudiesScreen';
 import { StudyBand } from '../../ui/StudyActs';
@@ -36,6 +36,7 @@ import { LeanPlan, LeanClosing, LeanTiles } from '../../ui/Lean';
 import { bandPage } from '../../lib/lean';
 import { sampleClosing, sampleTiles } from './sampleLean';
 import { modeNotes, packersTne, spreadSays } from './sample';
+import { capabilityPictureSvg } from './capabilityPicture';
 import { depositsProblem, depositsText, parseDeposits } from './modes';
 import { modeAgreedWords, modeProblem } from './modes';
 import { RunsChart, UChart, Pareto, RateBars, RunsCapture, FaultsCapture, modeReadingWord } from './ModeParts';
@@ -134,7 +135,7 @@ function Study({ s, can, me }: { s: ToolStudy; can: ReturnType<typeof canAt>; me
               : a.kind === 'rejects' && f.runs ? <RunsChart r={f.runs} />
               : a.kind === 'faults' && f.faults ? <><UChart q={f.faults} /><Pareto q={f.faults} /></>
               : a.kind === 'rate' && f.rate ? <RateBars r={f.rate} unit={a.unit} />
-              : <><Dots f={f} a={a} readings={readings} said={said} /><Hist f={f} a={a} /></>}</div>
+              : <CapabilityPic f={f} a={a} readings={readings} said={said} />}</div>
             {!entryFirst && entry}
           </div>
           {/* NOTES ON THE TEST — what was seen while it ran (Rowland, 2 November: "allow me to put notes on the test … write my observations in"); written between the taps, kept with when and who, on the paper */}
@@ -492,87 +493,14 @@ function Says({ said, f, a }: { said: SampleSays; f: SampleFigures; a: AgreedRea
   );
 }
 
-/* ------------------------------------------------------------------ the dots between the limits */
-const DW = 600, DH = 230, PAD = { l: 10, r: 118, t: 16, b: 16 };
-
-/** The limits and the target as lines, for the dots and the histogram (lib/ie/sample sampleLines). */
-const limitLines = (f: SampleFigures, a: AgreedReadings) => sampleLines(f, a).map(l => ({ v: l.v, label: l.label, cls: `ie-${l.kind}` }));
-
-function Dots({ f, a, readings, said }: { f: SampleFigures; a: AgreedReadings; readings: StudyReading[]; said: SampleSays }) {
-  const kept = readings.filter(r => !r.struck && typeof r.value === 'number');
-  const lines = limitLines(f, a);
-  const vs = [...kept.map(r => r.value as number), ...lines.map(l => l.v), ...(f.mean !== undefined ? [f.mean] : [])];
-  if (!vs.length) return <p className="sub ie-pic-empty">Each reading lands here as a dot, between the limits.</p>;
-  let lo = Math.min(...vs), hi = Math.max(...vs);
-  const span = Math.max(hi - lo, Math.abs(hi) * 0.002, 1e-6);
-  lo -= span * 0.12; hi += span * 0.12;
-  const slots = Math.max(f.count, kept.length, 2);
-  const x = (i: number) => PAD.l + (i / (slots - 1)) * (DW - PAD.l - PAD.r);
-  const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (DH - PAD.t - PAD.b);
-  const outside = new Set(f.outside.map(o => o.id)), flagged = new Set(f.flagged);
-  return (
-    <svg className="ie-dots" viewBox={`0 0 ${DW} ${DH}`} role="img" aria-label={said.text}>
-      {lines.map(l => (
-        <g key={l.cls + l.v}>
-          <line className={l.cls} x1={PAD.l} x2={DW - PAD.r} y1={y(l.v)} y2={y(l.v)} />
-          <text className="ie-lw" x={DW - PAD.r + 8} y={y(l.v) + 5}>{l.label}</text>
-        </g>
-      ))}
-      {f.mean !== undefined && kept.length > 1 && (
-        <g>
-          <line className="ie-mean" x1={PAD.l} x2={DW - PAD.r} y1={y(f.mean)} y2={y(f.mean)} />
-          <text className="ie-lw ie-mw" x={DW - PAD.r + 8} y={y(f.mean) + 5}>mean {f.mean.toFixed(f.dp)}</text>
-        </g>
-      )}
-      {kept.map((r, i) => (
-        <g key={r.id}>
-          {flagged.has(r.id) && <circle className="ie-flag" cx={x(i)} cy={y(r.value as number)} r={10} />}
-          <circle className={'ie-dot' + (outside.has(r.id) ? ' is-out' : '')} cx={x(i)} cy={y(r.value as number)} r={6} />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ the histogram */
-const HW = 600, HH = 190, HP = { l: 10, r: 10, t: 26, b: 34 };
-
-/** THE HISTOGRAM (FC-103) — how the readings spread against the limits, so
- *  a person can judge the shape the check reads: about √n bars on a round
- *  width, the limits and the target drawn, a bar holding a reading outside
- *  in red (lib/ie/sample hist). */
-function Hist({ f, a }: { f: SampleFigures; a: AgreedReadings }) {
-  const h = f.hist;
-  if (!h || f.n < 2) return null;
-  const lines = limitLines(f, a);
-  const lo = h.edges[0], hi = h.edges[h.edges.length - 1], top = Math.max(...h.counts, 1);
-  const x = (v: number) => HP.l + ((v - lo) / (hi - lo)) * (HW - HP.l - HP.r);
-  const y = (c: number) => HH - HP.b - (c / top) * (HH - HP.t - HP.b);
-  const dp = Math.max(f.dp, h.width < 1 ? Math.min(3, Math.ceil(-Math.log10(h.width))) : 0);
-  const outs = h.out.filter(Boolean).length;
-  const label = `How the ${f.n} readings spread: ${h.counts.length} bars ${lo.toFixed(dp)} to ${hi.toFixed(dp)}${outs ? `, ${outs} holding a reading outside` : ''}.`;
-  return (
-    <>
-    <svg className="ie-hist" viewBox={`0 0 ${HW} ${HH}`} role="img" aria-label={label}>
-      {h.counts.map((c, i) => (
-        <g key={i}>
-          <rect className={'ie-bar' + (h.out[i] ? ' is-out' : '')} x={x(h.edges[i]) + 1} width={Math.max(1, x(h.edges[i + 1]) - x(h.edges[i]) - 2)} y={y(c)} height={HH - HP.b - y(c)} />
-          {c > 0 && <text className="ie-bar-n" x={(x(h.edges[i]) + x(h.edges[i + 1])) / 2} y={y(c) - 4} textAnchor="middle">{c}</text>}
-        </g>
-      ))}
-      <line className="ie-axis" x1={HP.l} x2={HW - HP.r} y1={HH - HP.b} y2={HH - HP.b} />
-      {lines.map(l => (
-        <g key={l.cls + l.v}>
-          <line className={l.cls} x1={x(l.v)} x2={x(l.v)} y1={HP.t - 6} y2={HH - HP.b} />
-          <text className="ie-lw ie-hw" x={x(l.v)} y={HP.t - 10} textAnchor={x(l.v) > HW - 90 ? 'end' : x(l.v) < 90 ? 'start' : 'middle'}>{l.label}</text>
-        </g>
-      ))}
-      <text className="ie-hx" x={HP.l} y={HH - 12}>{lo.toFixed(dp)}{a.unit ? ` ${a.unit}` : ''}</text>
-      <text className="ie-hx" x={HW - HP.r} y={HH - 12} textAnchor="end">{hi.toFixed(dp)}</text>
-    </svg>
+/* ------------------------------------------------------------------ the dots and the histogram, the same picture a slide draws */
+function CapabilityPic({ f, a, readings, said }: { f: SampleFigures; a: AgreedReadings; readings: StudyReading[]; said: SampleSays }) {
+  const svg = capabilityPictureSvg(f, a, readings, said);
+  if (!svg) return <p className="sub ie-pic-empty">Each reading lands here as a dot, between the limits.</p>;
+  return <>
+    <div dangerouslySetInnerHTML={{ __html: svg }} />
     {f.desc && <p className="sub ie-hist-says" data-describe>{spreadSays(f, a.unit)}</p>}
-    </>
-  );
+  </>;
 }
 
 function Ticks({ readings }: { readings: StudyReading[] }) {

@@ -18,6 +18,7 @@ export const makeMedia: Capability = {
   allowed: anyone,
   async run(ctx, input: { subject?: string; of?: 'this' | 'chart'; turnId?: string; chartId?: string }) {
     if (!ctx.conversationId) return { ok: false, why: 'A film is made in a conversation.' };
+    // The lesson builder also creates documents through the capability registry. Load it once the registry is ready.
     const { makeLessonFilm } = await import('../colleague/lessonFilm');
     const made = await makeLessonFilm(ctx.conversationId, {
       subject: input.subject?.trim() ?? '', ofThis: !!(input.of || input.turnId || input.chartId),
