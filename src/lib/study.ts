@@ -1241,6 +1241,8 @@ export interface StudyFacts {
   chapters?: StoryChapter[];
   /** THE STORY's visits — a day at the customer each (lib/visits, docs/CONSULTANT-WORKSPACE.md C3). */
   visits?: StoryVisit[];
+  /** What the person confirmed of this customer — where, what it is, products, and the process (lib/businessKnowledge). Struck, never deleted. */
+  business?: import('./businessKnowledge').BusinessKnowledge;
   /** FC-135 — the holds on a line's register (tools/hold): each its own entry, so two phones raising holds both keep theirs. */
   holds?: Hold[];
   readings?: StudyReading[];

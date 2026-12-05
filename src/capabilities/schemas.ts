@@ -680,6 +680,26 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({ entryId: str('The entry id, from notebook', 80) }, ['entryId']),
   },
   {
+    name: 'keep_business',
+    kind: 'write',
+    description: 'Keep where this customer is, what the business is, what it makes, and the process in the order the person said — only their words. Its own card every time. A new wording of where or what strikes the earlier one and keeps it. replaceProcess true strikes the earlier steps and keeps them, then keeps the steps just said. The same words again change nothing. Never a step, a product, a place or a number they did not say. Never another customer. A process step is not a line and not a place.',
+    input_schema: obj({
+      client: str('The customer, when they named one', 80),
+      where: str('Where it is, in their words', 80),
+      what: str('What the business is, in their words', 300),
+      products: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 80 }, description: 'The products they named' },
+      steps: { type: 'array', maxItems: 24, items: { type: 'string', maxLength: 240 }, description: 'The process steps they said, in order' },
+      product: str('The product these steps belong to, when they named it', 80),
+      replaceProcess: { type: 'boolean', description: 'The process they just said replaces the one kept' },
+    }, []),
+  },
+  {
+    name: 'business_knowledge',
+    kind: 'read',
+    description: 'What has been confirmed of this customer: where it is, what the business is, what it makes, and the process in their order. A step that is not listed was not told. Nothing of another customer. The same record is sent with the turn when something is kept. An old factory with nothing kept says so.',
+    input_schema: obj({ client: str('The customer', 80), lineId: str('A line of the customer', 80) }, []),
+  },
+  {
     name: 'work_out',
     kind: 'local',
     description: 'Do arithmetic through the app, never in your head — a difference, a share, a percentage, a per-week or per-shift rate, a conversion (minutes to hours). An expression of numbers with + − × ÷ and brackets, every number taken from a result, a step or what the person said (a few constants are allowed: 60, 24, 7, 52, 100, 365 …). Its answer is the app\'s, so the figure checks; a number it rests on that nothing holds is named, and the figure is marked. Write the figure as it gives it.',
