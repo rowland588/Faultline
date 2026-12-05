@@ -1,4 +1,5 @@
 import { chartMode } from '../../lib/methodToolMode';
+import { controlChartSvg } from './chartPicture';
 /* THE CONTROL CHART — its page (knowledge/specs/FC-086-charts.md, W2; 24 October 2026).
  *
  * Readings in the order taken against limits set from a steady period and kept, the signals said in
@@ -337,95 +338,10 @@ function ChartPad({ a, f, readings, onAdd, onAddMany, onNote, onStrike }: {
 }
 
 /* --------------------------------------------------------------- the picture */
-const sr0 = (f: ChartFigures): boolean => !!f.shortRun;
-const W = 640, H = 230, P = { l: 12, r: 112, t: 14, b: 22 };
-const MH = 90;
-
 function ChartPic({ f, a, said }: { f: ChartFigures; a: AgreedChart; said: string }) {
-  const pts = f.points;
-  if (!pts.length) return <p className="sub ie-pic-empty">Each reading lands here as a point, in the order taken, between its limits.</p>;
-  const dp = f.dp;
-  const slots = Math.max(pts.length, 20, 2);
-  const x = (i: number) => P.l + (i / (slots - 1)) * (W - P.l - P.r);
-  const ys = [...pts.map(p => p.y), ...(f.lcl !== undefined ? [f.lcl] : []), ...(f.ucl !== undefined ? [f.ucl] : []), ...(f.centre !== undefined ? [f.centre] : []),
-    ...(f.pre ? [f.pre.nominal - f.pre.t * 1.15, f.pre.nominal + f.pre.t * 1.15] : [])];
-  let lo = Math.min(...ys), hi = Math.max(...ys);
-  const span = Math.max(hi - lo, Math.abs(hi) * 0.002, 1e-6);
-  lo -= span * 0.1; hi += span * 0.1;
-  const y = (v: number) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
-  /* the lines the chart draws, each with its words on the right — a specification limit only when it falls inside what the
-     chart shows (a wide tolerance would flatten the limits), and the words nudged apart where two lines are close */
-  const inside = (v: number) => v >= lo && v <= hi;
-  const drawn: { v: number; cls: string; label: string }[] = [];
-  if (!f.pre && a.lower !== undefined && inside(a.lower)) drawn.push({ v: a.lower, cls: 'ie-lim2', label: `spec ${a.lower}` });
-  if (!f.pre && a.upper !== undefined && inside(a.upper)) drawn.push({ v: a.upper, cls: 'ie-lim2', label: `spec ${a.upper}` });
-  if (a.target !== undefined && !sr0(f) && inside(a.target)) drawn.push({ v: a.target, cls: 'ie-nom', label: `target ${a.target}` });
-  if (f.ucl !== undefined) drawn.push({ v: f.ucl, cls: 'ie-ucl' + (f.provisional ? ' is-prov' : ''), label: `UCL ${f.ucl.toFixed(dp + 1)}` });
-  if (f.lcl !== undefined) drawn.push({ v: f.lcl, cls: 'ie-ucl' + (f.provisional ? ' is-prov' : ''), label: `LCL ${f.lcl.toFixed(dp + 1)}` });
-  if (f.centre !== undefined && !f.pre) drawn.push({ v: f.centre, cls: 'ie-mean', label: `centre ${f.centre.toFixed(dp + 1)}` });
-  const placed = [...drawn].sort((p, q) => y(p.v) - y(q.v)).reduce<{ d: typeof drawn[number]; ty: number }[]>((acc, d) => { const ty = acc.length ? Math.max(y(d.v) + 5, acc[acc.length - 1].ty + 19) : y(d.v) + 5; acc.push({ d, ty }); return acc; }, []);
-  const lines = placed.map(({ d, ty }) => <g key={d.cls + d.label}><line className={d.cls} x1={P.l} x2={W - P.r} y1={y(d.v)} y2={y(d.v)} /><text className="ie-lw" x={W - P.r + 8} y={ty}>{d.label}</text></g>);
-  const sr = f.shortRun;
-  return (
-    <div className="ie-ch-pic">
-      <svg className="ie-dots ie-ch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={said}>
-        {f.pre && (
-          <g className="ie-ch-zones">
-            <rect className="z-red" x={P.l} width={W - P.l - P.r} y={y(f.pre.nominal + f.pre.t * 1.15)} height={y(f.pre.nominal + f.pre.t) - y(f.pre.nominal + f.pre.t * 1.15)} />
-            <rect className="z-amber" x={P.l} width={W - P.l - P.r} y={y(f.pre.nominal + f.pre.t)} height={y(f.pre.nominal + f.pre.t / 2) - y(f.pre.nominal + f.pre.t)} />
-            <rect className="z-green" x={P.l} width={W - P.l - P.r} y={y(f.pre.nominal + f.pre.t / 2)} height={y(f.pre.nominal - f.pre.t / 2) - y(f.pre.nominal + f.pre.t / 2)} />
-            <rect className="z-amber" x={P.l} width={W - P.l - P.r} y={y(f.pre.nominal - f.pre.t / 2)} height={y(f.pre.nominal - f.pre.t) - y(f.pre.nominal - f.pre.t / 2)} />
-            <rect className="z-red" x={P.l} width={W - P.l - P.r} y={y(f.pre.nominal - f.pre.t)} height={y(f.pre.nominal - f.pre.t * 1.15) - y(f.pre.nominal - f.pre.t)} />
-          </g>
-        )}
-        {lines}
-        {f.ewma && <polyline className="ie-ewma" fill="none" points={f.ewma.z.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />}
-        {sr?.boundaries.map(b => <g key={b}><line className="ie-bound" x1={(x(b - 2) + x(b - 1)) / 2} x2={(x(b - 2) + x(b - 1)) / 2} y1={P.t} y2={H - P.b} /><text className="ie-hx" x={(x(b - 2) + x(b - 1)) / 2 + 4} y={P.t + 8}>{pts[b - 1]?.product}</text></g>)}
-        {pts.map((p, i) => (
-          <g key={p.id + i} data-point={p.no} data-state={p.state}>
-            {p.state === 'signal' && <circle className="ie-flag" cx={x(i)} cy={y(p.y)} r={10} />}
-            <circle className={'ie-dot' + (p.state === 'beyond' ? ' is-out' : '') + (p.short ? ' is-short' : '') + (p.zone ? ' z-' + p.zone : '')} cx={x(i)} cy={y(p.y)} r={6} />
-            {p.note && <text className="ie-hx" x={x(i)} y={H - 6} textAnchor="middle">{p.note}</text>}
-          </g>
-        ))}
-      </svg>
-      {f.spreadUcl !== undefined && pts.some(p => p.spread !== undefined) && <SpreadPic f={f} slots={slots} />}
-      {f.cusum && <CusumPic f={f} slots={slots} unit={a.unit} />}
-    </div>
-  );
-}
-
-/** The moving range, or the subgroup's range (s), under the points against its own limit. */
-function SpreadPic({ f, slots }: { f: ChartFigures; slots: number }) {
-  const vs = f.points.map(p => p.spread).filter((v): v is number => v !== undefined);
-  const top = Math.max(f.spreadUcl ?? 0, ...vs) * 1.15 || 1;
-  const x = (i: number) => P.l + (i / (slots - 1)) * (W - P.l - P.r);
-  const bw = Math.max(3, (W - P.l - P.r) / slots - 4), yy = (v: number) => 14 + (1 - v / top) * (MH - 14 - 14);
-  return (
-    <svg className="ie-dots ie-ch-spread" viewBox={`0 0 ${W} ${MH}`} role="img" aria-label={f.kind === 'xmr' ? 'The moving range' : 'The range within each subgroup'}>
-      <text className="ie-hx" x={P.l} y={10}>{f.kind === 'xmr' ? 'moving range' : f.m && f.m > 10 ? 'standard deviation' : 'range'}</text>
-      {f.spreadUcl !== undefined && <g><line className="ie-ucl" x1={P.l} x2={W - P.r} y1={yy(f.spreadUcl)} y2={yy(f.spreadUcl)} /><text className="ie-lw" x={W - P.r + 8} y={yy(f.spreadUcl) + 5}>UCL {f.spreadUcl.toFixed(f.dp + 1)}</text></g>}
-      {f.points.map((p, i) => p.spread === undefined ? null : <rect key={p.id + i} className={'ie-bar' + (f.spreadUcl !== undefined && p.spread > f.spreadUcl ? ' is-out' : '')} x={x(i) - bw / 2} width={bw} y={yy(p.spread)} height={MH - 14 - yy(p.spread)} />)}
-    </svg>
-  );
-}
-
-/** The CUSUM's two sums against H, the signal marked. */
-function CusumPic({ f, slots, unit }: { f: ChartFigures; slots: number; unit?: string }) {
-  const c = f.cusum;
-  if (!c) return null;
-  const top = Math.max(c.h, ...c.plus, ...c.minus) * 1.15 || 1;
-  const x = (i: number) => P.l + (i / (slots - 1)) * (W - P.l - P.r), yy = (v: number) => 14 + (1 - v / top) * (MH - 14 - 14);
-  return (
-    <svg className="ie-dots ie-ch-cusum" viewBox={`0 0 ${W} ${MH}`} role="img" aria-label={c.signal !== undefined ? `CUSUM: signalled at ${c.signal}, since about ${c.since}` : 'CUSUM: no drift found'}>
-      <text className="ie-hx" x={P.l} y={10}>CUSUM{unit ? ` (${unit})` : ''} — high side and low side against H</text>
-      <g><line className="ie-lim" x1={P.l} x2={W - P.r} y1={yy(c.h)} y2={yy(c.h)} /><text className="ie-lw" x={W - P.r + 8} y={yy(c.h) + 5}>H {c.h.toFixed(f.dp + 1)}</text></g>
-      <polyline className="ie-cum" fill="none" points={c.plus.map((v, i) => `${x(i)},${yy(v)}`).join(' ')} />
-      <polyline className="ie-cum is-low" fill="none" points={c.minus.map((v, i) => `${x(i)},${yy(v)}`).join(' ')} />
-      {c.signal !== undefined && <circle className="ie-flag" cx={x(c.signal - 1)} cy={yy((c.side === 'above' ? c.plus : c.minus)[c.signal - 1])} r={9} />}
-      {c.since !== undefined && <text className="ie-hx" x={x(c.since - 1)} y={MH - 3} textAnchor="middle">since</text>}
-    </svg>
-  );
+  const svg = controlChartSvg(f, a, said);
+  if (!svg) return <p className="sub ie-pic-empty">Each reading lands here as a point, in the order taken, between its limits.</p>;
+  return <div className="ie-ch-pic" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 /* ----------------------------------------------------------- the readings */
