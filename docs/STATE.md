@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## The stage globe says I am the future · 5 December 2026
+
+The large globe — the door, empty Luna, full-screen voice, the room, and Present — carries the words “I am the future”, a slow gleam, and a few points of light. A small mark in the chat, the header, and Everything stays quiet. The ring’s colour is still the state the screen already names: sea while listening, indigo while thinking, gold while speaking. No new colour was added. The colleague prompt was not rewritten.
+
+The room tour was not given a new scene.
+
 ## Ordinary talk reasons low · 5 December 2026
 
 On Grok, an investigation, a write, a report, a job, a photo, and a round already under way still reason at the configured effort, which is high. A simple read, a spoken status question, and ordinary talk reason low, so the first words are not held behind a long think. The figures stay the code's. Nothing is deleted, and evidence is never marked verified.
