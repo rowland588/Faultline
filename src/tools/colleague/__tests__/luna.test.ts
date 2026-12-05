@@ -4,7 +4,7 @@
  * every walk set, and the spoken note. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COLLEAGUE_SYSTEM, SPOKEN_NOTE, colleagueRulesText } from '../colleagueAssist';
+import { COLLEAGUE_SYSTEM, COLLEAGUE_SYSTEM_LEAN, SPOKEN_NOTE, colleagueRulesText } from '../colleagueAssist';
 import { TALK_SYSTEM, talkSystemFor } from '../../talk/talkAssist';
 import { TALK_SETS } from '../../talk/talkSets';
 import { CAPABILITY_SCHEMAS } from '../../../capabilities/schemas';
@@ -76,6 +76,29 @@ describe('Luna, in the instructions Claude is sent', () => {
   it('calls method_knowledge before lecturing on theory', () => {
     expect(COLLEAGUE_SYSTEM).toMatch(/Call method_knowledge \(read\) first/);
     expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toMatch(/Call method_knowledge \(read\) first/);
+  });
+  it('starts from the work, and builds when no premade instrument fits', () => {
+    expect(COLLEAGUE_SYSTEM).toContain('The work comes first');
+    expect(COLLEAGUE_SYSTEM).toContain('HOW SHE WORKS');
+    expect(COLLEAGUE_SYSTEM).not.toContain('The app already has the tools; your job is to use the right one');
+    expect(COLLEAGUE_SYSTEM).toContain("not this factory's number");
+    expect(COLLEAGUE_SYSTEM).toMatch(/Building is create_sheet, write_document, adapt_draft or start_draft/);
+    expect(COLLEAGUE_SYSTEM).toContain('- When no tool fits, say so and propose a custom sheet');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('The work comes first');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain("not this factory's number");
+    const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
+    expect(gw).toContain('The work comes first');
+    expect(gw).not.toContain('The app already has the tools; your job is to use the right one');
+  });
+  it('looks up a machine and a business only when asked', () => {
+    expect(COLLEAGUE_SYSTEM).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
+    expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
+    expect(COLLEAGUE_SYSTEM).toMatch(/start a project, or go deeper on one part they name/);
+    expect(COLLEAGUE_SYSTEM).toContain('do not start a project');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('educate yourself');
+    expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('its rated capacity');
   });
   it('the gateway holds the same words as the app (synced)', () => {
     const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');

@@ -346,7 +346,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'create_sheet',
     kind: 'local',
-    description: 'When no tool fits, build a custom sheet the person described: sections of fields, and metrics the app works out itself — a sum, average, ratio (first ÷ second; unit "%" for a percentage), difference (first − second) or count over named fields (a list field\'s number column as "list.column"). No formulas. A draft until make_record is confirmed.',
+    description: 'Build the sheet the work needs when no premade tool is the right instrument: sections of fields, and metrics the app works out itself — a sum, average, ratio (first ÷ second; unit "%" for a percentage), difference (first − second) or count over named fields (a list field\'s number column as "list.column"). No formulas. A draft until make_record is confirmed. A step, a place, or a machine they did not name is not added.',
     input_schema: obj({
       title: str('The sheet\'s title', 120),
       purpose: str('What it is for, in a sentence', 400),
