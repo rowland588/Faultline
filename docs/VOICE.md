@@ -140,6 +140,7 @@ Functionality B (`docs/LUNA-ROOM.md` §5). The chat thread is hidden; **Chat** r
   the person addresses Luna. The note desk has Record the room, Take a photo, a line to write, and Done for now.
   Saying “record the room” presses that same control. Stop recording stops it. Done for now leaves the note in Notes.
   Opening it again continues the same note. While the room is on, the screen says *Recording the room*.
+  A line that is only a place asks once, on the screen, whether to keep it as where the person is. Yes sets the place. Not now leaves the words. The sentence alone does not.
   Faultline still does not receive, record, or keep the audio.
 - **Faultline's voice** is the phone's own text-to-speech; the reply's words are not sent anywhere to be spoken.
 - The Claude key stays server-side in the gateway; nothing of this changes the security model.

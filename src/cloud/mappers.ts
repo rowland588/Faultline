@@ -14,6 +14,7 @@ import type { Standard, StandardMark } from '../tools/linestandard/standard';
 import { factsOf, listById, type StudyUse, type ToolStudy } from '../lib/study';
 import { libraryMediaKeys } from '../colleague/mediaLibrary';
 import { footageKeys, forTheCloud } from '../tools/video/footage';
+import { stampWalkFacts } from '../lib/walk';
 import type { Segment, SnagAsset, Snag } from '../snag/types';
 import { isWaste } from '../tools/waste/waste';
 import { talkMediaKeys } from '../tools/talk/talk';
@@ -755,7 +756,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
         workspace_id: s.workspaceId ?? null, project_id: s.projectId || null,
         machine: s.machine ?? null, asset_id: s.assetId ?? null,
         product: s.product ?? null, program_id: s.programId ?? null, standard_id: s.standardId ?? null,
-        agreed: s.agreed ?? null, facts: forTheCloud(s.facts ?? {}), uses: s.uses ?? [],
+        agreed: s.agreed ?? null, facts: stampWalkFacts(forTheCloud(s.facts ?? {})), uses: s.uses ?? [],
         started_at: s.startedAt, closed_at: s.closedAt ?? null,
         receipt: s.receipt ?? null, overrule: s.overrule ?? null,
         created_at: s.createdAt, updated_at: s.updatedAt, deleted_at: s.deletedAt ?? null,

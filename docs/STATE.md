@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A note reaches the other device · 5 December 2026
+
+A note’s words, photographs, and walk stops reach the other signed-in device. Two devices adding lines keep both. Two devices adding stops keep both. A photograph’s file follows the note. Where the person is now is the later place. Two devices naming who is in the room keep both names, and a name one device took off stays off. A line that is only a place asks “Keep this as where I am?”. Yes sets that place. Not now leaves the words. The sentence alone does not set the place. The sound is not kept. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## Record the room is a button and a sentence · 5 December 2026
 
 Record the room is a button on the note. Saying “record the room” or “record the meeting” presses that same control. Stop recording stops it. The screen says Recording the room. The words stay in the note. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

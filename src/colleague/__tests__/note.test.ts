@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isoDay, niceDay } from '../../lib/weeks';
 import { focusText, newConversation, NOTE_FOCUS } from '../conversation';
-import { captureLabel, noteDayBreak, noteDayLabel, noteKeeps, noteSpan, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../note';
+import { captureLabel, noteDayBreak, noteDayLabel, noteKeeps, noteSpan, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../note';
 import { voiceHeardHint, voiceStatus } from '../speech';
 
 const day = '2026-12-05';
@@ -73,6 +73,24 @@ describe('a note keeps a line until Luna is addressed', () => {
     expect(stopsRoom('stop the line')).toBe(false);
     expect(noteKeeps('stop recording', day)).toBe(true);
     expect(startsNote('stop recording')).toBe(false);
+  });
+
+  it('asks before a place is kept, and does not set it from the sentence', () => {
+    expect(placeOffer("I'm at the filler")).toBe('the filler');
+    expect(placeOffer('At the filler')).toBe('the filler');
+    expect(placeOffer('I am in dispatch')).toBe('dispatch');
+    expect(placeOffer("I'm on line 3.")).toBe('line 3');
+    expect(placeOffer("I'm at the filler?")).toBeUndefined();
+    expect(placeOffer('Luna, I am at the filler')).toBeUndefined();
+    expect(placeOffer("I'm at the filler and the capper is slow")).toBeUndefined();
+    expect(placeOffer('Sarah said the capper is slow')).toBeUndefined();
+    expect(placeOffer('record the room')).toBeUndefined();
+    expect(placeOffer("I'm in the room")).toBeUndefined();
+    expect(noteKeeps("I'm at the filler", day)).toBe(true);
+    expect(placeAlready({ area: 'the filler' }, 'the filler')).toBe(true);
+    expect(placeAlready({ line: 'Line 3' }, 'line 3')).toBe(true);
+    expect(placeAlready({ area: 'the capper' }, 'the filler')).toBe(false);
+    expect(placeAlready(undefined, 'the filler')).toBe(false);
   });
 
   it('says Recording the room while listening, and Listening on an ordinary chat', () => {

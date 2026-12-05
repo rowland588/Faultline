@@ -97,7 +97,7 @@ import {
   isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
-import { isNote, noteDayBreak, noteDayLabel, noteKeeps, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
+import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
@@ -636,6 +636,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const [roomOn, setRoomOn] = useState(false);
   const [hearing, setHearing] = useState('');
   const [where, setWhere] = useState('');
+  /** A kept line that was only a place. Yes sets it. Not now leaves the words. */
+  const [placeAsk, setPlaceAsk] = useState<string | null>(null);
   const base = useRef('');
   const quiet = useRef<number | null>(null);
   const stopQuiet = () => { if (quiet.current !== null) { window.clearTimeout(quiet.current); quiet.current = null; } };
@@ -1477,6 +1479,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       if (noteKeeps(text, todayISO())) {
         if (recordsRoom(text)) beginRoomRef.current();
         else if (stopsRoom(text)) void stopRoomRef.current();
+        const offered = placeOffer(text);
+        if (offered && !placeAlready((noted as { position?: WalkStop }).position, offered)) setPlaceAsk(offered);
         if (voiceOn.current) { vMove({ type: 'answered-silently' }); reopen(true); }
         return true;
       }
@@ -2040,19 +2044,23 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       (onEndNote ?? onNew)();
     })();
   };
-  /** The person names the place. Speech is not read as a place. Later photos stamp it. */
-  const markPlace = () => {
-    const said = where.trim().slice(0, 120);
+  /** The person names the place. A sentence does not set it. Yes on the offer does, and so does the box. Later photos stamp it. */
+  const keepPlace = (raw: string, alsoLine: boolean) => {
+    const said = raw.trim().slice(0, 120);
     if (!said) return;
+    setPlaceAsk(null);
     void (async () => {
       const cid = await ensure();
       const r = await runCall({ ...ctx(), conversationId: cid }, { id: uid(), name: 'set_position', input: { area: said, said } } as CapCall, { confirmed: false });
       if (!r.ok) { setSaid({ text: r.why, bad: true }); return; }
-      setWhere('');
-      await sendRef.current(`At ${said}`, undefined, true);
+      if (alsoLine) {
+        setWhere('');
+        await sendRef.current(`At ${said}`, undefined, true);
+      }
       setSaid({ text: `At ${said}. Photos taken after this keep that place.` });
     })();
   };
+  const markPlace = () => keepPlace(where, true);
   const askingRef = useRef(asking); askingRef.current = asking;
   const takeSaid = useRef(() => {
     if (sending.current || askingRef.current) return;
@@ -2534,6 +2542,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
               <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
                 <Icon name="close" size="1.1em" />Done for now
               </button>
+            </div>
+          )}
+          {takingDown && placeAsk && (
+            <div className="note-where" data-note-place-offer role="group" aria-label="Keep this place">
+              <p className="sub">Keep “{placeAsk}” as where I am?</p>
+              <div className="note-acts">
+                <button type="button" className="btn btn-primary" data-note-place-yes onClick={() => keepPlace(placeAsk, false)}>Yes</button>
+                <button type="button" className="btn" data-note-place-no onClick={() => setPlaceAsk(null)}>Not now</button>
+              </div>
             </div>
           )}
           {takingDown && (
