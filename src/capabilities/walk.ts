@@ -24,7 +24,7 @@ import { machineKey } from '../lib/lineRecords';
 import { uid } from '../lib/ids';
 import type { ToolStudy } from '../lib/study';
 import type { Workspace } from '../types';
-import { isPhotoTurn, photosAtStops, placeSaid, samePlace, walkWith, type PhotoLink, type PhotoTarget, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
+import { isPhotoTurn, photosAtStops, placeSaid, samePlace, walkWith, withWalkId, type PhotoLink, type PhotoTarget, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { checkObject, ID } from './check';
 import { anyone, mayEdit } from './access';
 import { lineRef, notFound, plural, problemRef, projectRef } from './util';
@@ -85,23 +85,24 @@ export const setPosition: Capability = {
         notes.push(`“${stop.area}” is not a department in the app yet — it is kept as said; add_department records it, if the person wants it kept.`);
       }
     }
+    const placed = withWalkId(stop);
     const f = c.s.facts as WalkFacts & { threads?: ColleagueThread[] };
-    const moved = !samePlace(f.position, stop);
+    const moved = !samePlace(f.position, placed);
     await patchStudy(c.s.id, cur => {
       const cf = cur.facts as WalkFacts;
-      return { facts: { ...cur.facts, position: stop, walk: walkWith(cf.walk ?? [], stop) } as ToolStudy['facts'] };
+      return { facts: { ...cur.facts, position: placed, walk: walkWith(cf.walk ?? [], placed) } as ToolStudy['facts'] };
     });
     /* the open threads whose place is here — offered, never switched to */
     const threads = (f.threads ?? []).filter(t => t.status !== 'closed');
-    const here = threads.filter(t => (stop.lineId && t.scope.lineId === stop.lineId && (!stop.machine || !t.scope.machine || machineKey(t.scope.machine) === machineKey(stop.machine))));
+    const here = threads.filter(t => (placed.lineId && t.scope.lineId === placed.lineId && (!placed.machine || !t.scope.machine || machineKey(t.scope.machine) === machineKey(placed.machine))));
     const cur = threads.find(t => t.status === 'current');
     const says = [
-      moved ? `You are at ${placeSaid(stop)} (${hhmm(stop.at)}).` : `Still at ${placeSaid(stop)}.`,
+      moved ? `You are at ${placeSaid(placed)} (${hhmm(placed.at)}).` : `Still at ${placeSaid(placed)}.`,
       cur ? `A move, not a new subject — the subject stays “${cur.title}”.` : '',
       here.filter(t => t.id !== cur?.id).length ? `Open here: ${here.filter(t => t.id !== cur?.id).map(t => `“${t.title}” (${t.status}) [thread ${t.id}]`).join('; ')} — offer it; switch only if the person wants.` : '',
       ...notes,
     ].filter(Boolean).join(' ');
-    return { ok: true, says, data: { position: stop, moved, openHere: here.map(t => ({ id: t.id, title: t.title, status: t.status })) }, refs };
+    return { ok: true, says, data: { position: placed, moved, openHere: here.map(t => ({ id: t.id, title: t.title, status: t.status })) }, refs };
   },
 };
 

@@ -26,6 +26,7 @@ import type { VideoEvent, VideoSource } from '../tools/video/record';
 import type { FootageGone } from '../tools/video/footage';
 import type { ID } from '../types';
 import type { TalkTurn } from '../tools/talk/talk';
+import { stampWalkFacts } from './walk';
 import type { TalkSet } from '../tools/talk/talkSets';
 import type { Attachment } from './attachments';
 import type { AgreedHolds, Hold } from '../tools/hold/hold';
@@ -1435,7 +1436,7 @@ export function listById<T extends { id: string }>(v: unknown): T[] {
  *  an older one, must not lose what the newer one put in. */
 export function factsOf(v: unknown): StudyFacts {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-  return { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
+  const facts: StudyFacts = { ...o, ...(o.readings !== undefined ? { readings: listById<StudyReading>(o.readings) } : {}),
     ...(o.steps !== undefined ? { steps: listById<BalanceStep>(o.steps).map(st => ({ ...st, laps: listById<Lap>(st.laps) })) } : {}),
     ...(o.crew !== undefined ? { crew: listById<BalanceCrew>(o.crew) } : {}),
     ...(o.flow !== undefined ? { flow: listById<FlowStep>(o.flow) } : {}),
@@ -1453,4 +1454,5 @@ export function factsOf(v: unknown): StudyFacts {
     ...(o.tags !== undefined ? { tags: listById<LogTag>(o.tags) } : {}),
     ...(o.turns !== undefined ? { turns: listById<TalkTurn>(o.turns) } : {}),
     ...(o.docPhotos !== undefined ? { docPhotos: listById<DocPhoto>(o.docPhotos) } : {}) };
+  return stampWalkFacts(facts);
 }

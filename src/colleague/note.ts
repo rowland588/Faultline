@@ -7,6 +7,7 @@
  * The sidebar names what the note became. The person does not pick meeting, walk, or note first.
  * Writing, the room, and a walk stay in that same note. Opening it again, including weeks later, adds to it. */
 
+import { placeSaid, type WalkPlace } from '../lib/walk';
 import { isoDay, niceDay } from '../lib/weeks';
 import { conversationAct } from './acts';
 import { conversationalDoc } from './conversationalDocs';
@@ -59,6 +60,33 @@ export function noteKeeps(text: string, today: string): boolean {
   if (conversationAct(said, today) || conversationAct(s, today)) return false;
   if (conversationalDoc(said) || conversationalDoc(s)) return false;
   return true;
+}
+
+/** A kept line that is only a place. The screen may ask. The sentence does not set the place. */
+export function placeOffer(text: string): string | undefined {
+  if (/\?/.test(text) || addressesLuna(text)) return undefined;
+  const line = bare(text);
+  const matched = /^(?:i(?:['’]m| am) (?:at|in|on)|at|in|on)\s+(.+)$/i.exec(line);
+  if (!matched) return undefined;
+  const place = matched[1].trim();
+  if (!place || place.length > 80) return undefined;
+  if (/[.,;:]|\b(?:and|but|because|so|then)\b/i.test(place)) return undefined;
+  const words = place.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 6) return undefined;
+  if (/^(?:it|here|there|now|(?:the )?(?:room|meeting))$/i.test(place)) return undefined;
+  return place;
+}
+
+/** The place is already where they are. Asking again would only repeat the question. */
+export function placeAlready(position: WalkPlace | undefined, place: string): boolean {
+  const want = place.trim().toLowerCase();
+  if (!want) return false;
+  const said = placeSaid(position).toLowerCase();
+  if (!said) return false;
+  if (said === want) return true;
+  const parts = said.split(' › ');
+  for (const part of parts) if (part.trim().toLowerCase() === want) return true;
+  return false;
 }
 
 /** What the sidebar says the note became, from what is already in it. */

@@ -33,6 +33,8 @@ Rowland: *"I move around the factory, Luna moves with me."* Then his two decisio
 
 **Customer separation.** A department carries its client's words; the Lines tab shows a picked client's departments only; `set_position` and `file_photo` resolve only records on this device's own lines, departments, problems and projects, under the person's access (`mayEdit`; a client is refused every write).
 
+**Across signed-in devices.** The conversation’s words and photographs already travel with the study. Each walk stop carries an id, so two devices adding stops keep both. Where the person is now is the later place. On a note, a line that is only a place asks once whether to keep it. Yes calls `set_position`. Not now leaves the words. The sentence alone does not set the place.
+
 ## Proved by
 
 - `src/capabilities/__tests__/walk.test.ts`: a department never doubled with nothing under it; a move keeps the subject and offers the open thread here; filing by card only, a guess refused, the same blob key on the problem, a page reading only confirmed links.
