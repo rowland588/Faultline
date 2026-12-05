@@ -113,6 +113,9 @@ describe('read from the records — one number with the Today page, and only the
       const brief = today.briefing(read.rows, read.register, today.lastSeen(Date.now()));
       expect(brief.length).toBeGreaterThan(0);
       expect(said).toContain(`  Today: ${brief.map(b => b.says).join(' ')}`);
+      const { openingMatter } = await import('../standsFirst');
+      const one = openingMatter(await pic.openingBrief(), new Set(), 'Acme Foods');
+      if (one) expect(said).toContain(one.says);
       expect(said).toContain('Wrapper film tears');
       for (const not of ['Line B', 'Filler drips', 'Bea', 'Brook']) expect(said).not.toContain(not);
       expect(said).not.toContain('Closed long ago');

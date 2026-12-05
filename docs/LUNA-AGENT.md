@@ -126,6 +126,8 @@ She is finished when all three are true.
 
 A new build has to serve one of those three. The reading of 21 November in §2 stays the reading of that day. Rung 4 is not declared.
 
+The first slice of the second proof, 5 December: when one customer is in hand and Luna is open, she says the one thing Today's briefing already says wants the person (`colleague/StandsNews`, the sentences of `lib/today` `briefing`). A clear day is silent. Show me writes that sentence, worked in code, and opens the page the briefing already points at. A morning's job done more than once, and the eight marks in a real meeting, are still open.
+
 ## 4. The build, in order — each ships live on its own
 
 | | What | What changes for the person | Status |

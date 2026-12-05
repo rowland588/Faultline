@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## She speaks first with what wants you · 5 December 2026
+
+When one customer is in hand and Luna is open, she says the one thing Today's briefing already says wants the person. Late actions, a problem raised since this device was last in, the project furthest behind, or what is due soon. The words are that briefing's. A clear day is silent. Several customers and none in hand: she says nothing. Show me writes the sentence into the conversation and opens the page the briefing already points at. OK puts that sentence away on this device until the words change. No model is asked. A figure stays the code's. Nothing is deleted, and evidence is never marked verified.
+
+This is the first slice of the second proof of rung 4: she brings what the records already say, without being asked. A morning's job done more than once, and the eight marks in a real meeting, are still open. Rung 4 is not declared.
+
+The room tour was not given a new scene.
+
 ## The finished product is rung 4 · 5 December 2026
 
 Rowland agreed the finished product is one standing manufacturing colleague, rung 4 on the agent ladder. Build to that, then stop. A team of Lunas is not the target. An LLM is the voice. Agentic is the rung below: a job finished when handed over. A model trained on factory data is a different product. The app works the numbers. She remembers this customer's words, his preferences, and what was tried.
