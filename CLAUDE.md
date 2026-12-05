@@ -43,6 +43,8 @@ If not, it waits.
 
 **5 December 2026.** Rung 4, the standing colleague, is accepted by the person standard in `docs/LUNA-AGENT.md` (end of §3): eight marks, heard in one real meeting Rowland does not steer, and declared by him. The job exam stays. The colleague prompt is not rewritten for it. Rung 4 is not declared.
 
+**5 December 2026, the finish.** The finished product is rung 4, one standing manufacturing colleague. Rung 5 is not the target. She is finished only when a morning's job comes back right more than once, she brings what changed without being asked, and Rowland says yes to the person standard after one real meeting. A new build has to serve one of those three. An LLM is the voice. Agentic is rung 3. A model trained on factory data is a different product.
+
 **And her intelligence is graded as an AGENT's** — the same day, when the plan was still measured by questions answered: *"when I say
 intelligence level you must grade it in the future of the app. It's not just about reading files and spouting out numbers … it's to
 get to the level of ChatGPT agent, fully agentic … I need you to understand and build."* **Read `docs/LUNA-AGENT.md`**: the ladder
