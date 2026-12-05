@@ -334,7 +334,7 @@ describe('the client loop', () => {
     /* the last go's last steps run, then one close ask; that ask still only requested steps, so they are not run */
     expect(r.bodies).toHaveLength(MAX_LEGS * MAX_ROUNDS + 1);
     expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
-    expect(r.bodies.at(-1)?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
     expect(end).toMatchObject({ ok: true, capped: true, rounds: MAX_LEGS * MAX_ROUNDS + 1, legs: MAX_LEGS });
     expect(end.ok && end.reply).toContain(tooMany(MAX_LEGS * MAX_ROUNDS));
   });
@@ -349,8 +349,8 @@ describe('the client loop', () => {
     expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
     expect(end.ok && end.capped).toBeUndefined();
     expect(end.ok && end.reply).toContain('October against plan');
-    expect(r.bodies.at(-1)?.focus).toContain(CLOSE_NOW.slice(0, 40));
-    expect(r.bodies.at(-1)?.pending?.results.length).toBe(1);
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(r.bodies[r.bodies.length - 1]?.pending?.results.length).toBe(1);
   });
 
   it('…and never longer than its time: a go that ends after it is not carried on', async () => {
