@@ -5,6 +5,15 @@ import { colleagueReply, readColleagueAsk, readContent, type ColleagueAsk } from
 import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from '../colleagueRequest';
 
 const defaults = lunaModelSettings(() => undefined);
+/** Tool names on a request. The social reply has no tools, and a tool entry is a union. */
+function listedTools(params: object): string[] {
+  const tools = 'tools' in params ? params.tools : undefined;
+  if (!Array.isArray(tools)) return [];
+  return tools.flatMap(tool => {
+    if (!tool || typeof tool !== 'object' || !('name' in tool) || typeof tool.name !== 'string') return [];
+    return [tool.name];
+  });
+}
 function input(text: string): ColleagueAsk {
   const r = readColleagueAsk({
     turns: [{ role: 'person', text, at: '09:00' }], focus: 'Private customer production figures', today: 'Monday',
@@ -93,14 +102,14 @@ describe('Claude request cost and capability routing', () => {
     expect(read.tier).toBe('read');
     expect(read.effort).toBe('low');
     expect(read.params).not.toHaveProperty('betas');
-    const readNames = ('tools' in read.params ? read.params.tools : []).map(tool => 'name' in tool ? tool.name : '');
+    const readNames = listedTools(read.params);
     expect(readNames).toContain('list_problems');
     expect(readNames).not.toContain('query_workbook');
     const work = lunaClaudeRequest(input('Why did line 7 miss target?'), CAPABILITY_SCHEMAS, grok);
     expect(work.model).toBe('grok-4.7');
     expect(work.effort).toBe('high');
     expect(work.params.output_config).toEqual({ effort: 'high' });
-    const workNames = ('tools' in work.params ? work.params.tools : []).map(tool => 'name' in tool ? tool.name : '');
+    const workNames = listedTools(work.params);
     expect(workNames.length).toBeGreaterThan(readNames.length);
     expect(workNames).toContain('query_workbook');
   });
