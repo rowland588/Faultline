@@ -555,7 +555,12 @@ export const sourceFields: Capability = {
       const sheets = input.sheet ? p.sheets.filter(s => s.name.toLowerCase() === input.sheet?.toLowerCase()) : p.sheets.filter(s => s.read);
       if (!sheets.length) return { ok: false, why: `“${r.name}” has no sheet “${input.sheet}” — it has ${p.sheets.map(s => s.name).join(', ')}.` };
       const says = sheets.map(s => `${s.name} (${s.rows.toLocaleString('en-GB')} rows): ${s.columns.map(c => `${c.name} — ${c.type}${c.counts.blank ? `, ${c.counts.blank.toLocaleString('en-GB')} blank` : ''}${c.counts.text && c.type === 'number' ? `, ${c.counts.text} words` : ''}`).join('; ')}`).join(' · ');
-      return { ok: true, says: `“${r.name}” holds — ${says}.${p.notRead.length ? ` Not read: ${p.notRead.map(x => x.what).join(', ')}.` : ''}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
+      let unread = '';
+      if (p.notRead.length) {
+        unread = ` Not read: ${p.notRead.map(x => `${x.what} — ${x.detail}`).join(' · ')}.`;
+        if (unread.length > 1500) unread = `${unread.slice(0, 1400)}…`;
+      }
+      return { ok: true, says: `“${r.name}” holds — ${says}.${unread}`, refs: [], data: { sheets: sheets.map(s => ({ name: s.name, rows: s.rows, fields: s.columns.map(c => ({ name: c.name, type: c.type, blank: c.counts.blank, words: c.type === 'number' ? c.counts.text : 0 })) })) } };
     }
     const cov = fieldCoverage(r.dataset);
     return {
