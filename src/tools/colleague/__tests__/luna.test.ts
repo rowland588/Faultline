@@ -90,6 +90,16 @@ describe('Luna, in the instructions Claude is sent', () => {
     expect(gw).toContain('The work comes first');
     expect(gw).not.toContain('The app already has the tools; your job is to use the right one');
   });
+  it('looks up a machine and a business only when asked', () => {
+    expect(COLLEAGUE_SYSTEM).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
+    expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
+    expect(COLLEAGUE_SYSTEM).toMatch(/start a project, or go deeper on one part they name/);
+    expect(COLLEAGUE_SYSTEM).toContain('do not start a project');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM_LEAN).toContain('educate yourself');
+    expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('its rated capacity');
+  });
   it('the gateway holds the same words as the app (synced)', () => {
     const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
     const talk = readFileSync('supabase/functions/assist/talk/talkAssist.ts', 'utf8');
