@@ -19549,3 +19549,43 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 
 .acct-email small, .acct-name-form label { display: block; }
 .acct-name-form input { display: block; width: 100%; margin-block: var(--space-2); }
+
+/* PHONE TARGETS — Luna composer and Talk, the Factory line list, Actions, a capability study's primary controls, Present.
+   At 360px every one of these is at least 44px. No new colour and no new corner. */
+@media (max-width: 719px) {
+  .ai-compose .ai-tb,
+  .ai-compose .ai-send,
+  .ai-compose .ai-box,
+  .ai-compose .linkish,
+  .fac-line a[href],
+  .fac-line button,
+  .fac-line input:not([type="hidden"]),
+  .fac-line select,
+  .nv-main .act-li > .lt-row,
+  .act .chip,
+  .act .cw-link,
+  .act select,
+  .act .btn,
+  .ie .btn,
+  .ie .ie-confs .chip,
+  .ie .ie-cap-box .text-input,
+  .ie .ie-agree .text-input,
+  .ie .ie-agree select,
+  .capx .cap-st-h .btn-sm,
+  .capx .cap-st-h .cw-seg .chip,
+  .lr-present button,
+  .lr-present .btn {
+    min-height: 44px;
+  }
+  .ai-compose .ai-tb,
+  .ai-compose .ai-send,
+  .fac-line button,
+  .lr-present-exit {
+    min-width: 44px;
+  }
+  .act .cw-link,
+  .fac-line a[href] {
+    display: inline-flex;
+    align-items: center;
+  }
+}

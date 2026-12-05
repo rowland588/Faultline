@@ -12,6 +12,9 @@
  * Pure: no timers, no browser. The screen (screens/AiModeScreen with colleague/VoiceMode) feeds them what happened. */
 
 import { MAX_PIECE, phrases, splitLong, stubPhrase } from './delivery';
+import { briefJobClose, SPOKEN_WORD_CAP } from './job';
+
+export { SPOKEN_WORD_CAP };
 
 /* ================================================================ what is said out loud */
 
@@ -40,22 +43,39 @@ export function forSpeech(text: string): string {
 }
 
 
+/** How far into the cleaned reply the ear keeps. The cap is a leading prefix, the same cutter as a job close. */
+function earEnd(words: string): number {
+  const ear = briefJobClose(words, SPOKEN_WORD_CAP);
+  if (words.startsWith(ear)) return ear.length;
+  const bare = ear.endsWith('.') ? ear.slice(0, -1) : ear;
+  if (bare && words.startsWith(bare)) return bare.length;
+  return Math.min(ear.length, words.length);
+}
+
 /** The words in phrases (colleague/delivery phrases, 11 November): a sentence each — a fresh utterance gets the engine's own sentence
  *  intonation and the breath after it — very short sentences joined to the next, a long one broken at a clause so no utterance runs
- *  on (Chrome's network voices fall silent after about fifteen seconds of one). The first is a sentence, so it is said at once. */
+ *  on (Chrome's network voices fall silent after about fifteen seconds of one). The first is a sentence, so it is said at once.
+ *  A whole reply is cut to SPOKEN_WORD_CAP words first. The screen still shows the full reply. */
 export function speechChunks(text: string, max = MAX_PIECE): string[] {
-  const words = forSpeech(text);
+  const words = briefJobClose(forSpeech(text), SPOKEN_WORD_CAP);
   if (!words) return [];
   return phrases(words).flatMap(p => (p.length > max ? splitLong(p, max) : [p]));
 }
 
 /** A reply still being written: the finished sentences not yet handed to the voice (`said` characters of forSpeech so far),
- *  and how far that now reaches. The last sentence waits until it is finished — or until the reply is done. */
+ *  and how far that now reaches. The last sentence waits until it is finished — or until the reply is done.
+ *  Nothing past the ear cap is handed on. Once the cap is reached, `upTo` moves to the end of the cleaned reply so the rest stays on screen. */
 export function nextChunks(soFar: string, said: number, done: boolean): { chunks: string[]; upTo: number } {
   const words = forSpeech(soFar);
-  const rest = words.slice(said);
-  if (!rest.trim()) return { chunks: [], upTo: said };
-  if (done) return { chunks: speechChunks(rest), upTo: words.length };
+  const limit = earEnd(words);
+  const bound = limit < words.length;
+  if (said >= limit) return { chunks: [], upTo: done || bound ? words.length : said };
+  const rest = words.slice(said, limit);
+  if (!rest.trim()) return { chunks: [], upTo: done || bound ? words.length : said };
+  if (done || bound) {
+    const say = bound && !/[.!?…]$/.test(rest.trim()) ? `${rest.trim()}.` : rest;
+    return { chunks: speechChunks(say), upTo: words.length };
+  }
   /* only what ends at a sentence end is ready — a one-word stub (“Yes.”) waits for the next sentence, so it is not said alone */
   const m = [...rest.matchAll(/[.!?…](?=\s)/g)].pop();
   if (!m || m.index === undefined) return { chunks: [], upTo: said };

@@ -17,6 +17,8 @@
  * The pure parts (the phrases, the decisions, the silent sound, what each part says) are tested with fakes; the parts
  * that touch the phone take what they use as an `env`, so a test hands them a fake phone. */
 
+import { briefJobClose, SPOKEN_WORD_CAP, wordCount } from './job';
+
 /* ================================================================ said back: yes or no */
 
 /** The whole phrases that answer a waiting card — nothing else does. */
@@ -41,12 +43,16 @@ export function spokenAnswer(words: string): { answer: 'yes' | 'no'; said: strin
 /** What is said on a card while it waits and Conversation is on — the words that answer it. */
 export const SAY_TO_ANSWER = 'Or say “yes, do it”, “yes, send it” or “not now”.';
 
-/** The words spoken when a card is waiting and Conversation is on: what was said so far, what will happen, the ask. */
+/** The words spoken when a card is waiting and Conversation is on: what was said so far, what will happen, the ask.
+ *  The ask stays. A long reply in front of it is cut to the ear cap, the same way a spoken reply is. */
 export function cardPrompt(before: string, card: { title: string; preview?: string; name?: string }): string {
   const what = (card.preview ?? '').trim() || card.title.trim();
   const parts = [before.trim(), what].filter(Boolean).map(p => p.replace(/[.!?…]*$/, '.'));
   const ask = card.name === 'send_email' || /send this email/i.test(card.title) ? 'Shall I send it?' : 'Shall I do it?';
-  return [...parts, ask].join(' ');
+  const lead = parts.join(' ');
+  const room = SPOKEN_WORD_CAP - wordCount(ask);
+  const kept = room > 0 ? briefJobClose(lead, room) : '';
+  return [kept, ask].filter(Boolean).join(' ');
 }
 
 /** G5 — the job’s one card: a short ear-friendly line for several writes, not every field. */

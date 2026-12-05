@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A spoken reply stops at eighty words · 5 December 2026
+
+What is said out loud, after the reply is cleaned, stops at eighty words. The screen may still show the 160-word close. The question on a confirmation card still ends with “Shall I do it?” or “Shall I send it?”. On a phone, the composer, the Factory line list, Actions, a capability study’s primary controls, and Present are at least 44px tall. No new colour and no new corner. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A Luna project is told the line’s open records · 5 December 2026
 
 When the Luna folder is visible, the conversation is told that customer’s open problems, today’s actions, and the newest study on up to four lines. The study is named. No figure is given. Further lines are counted, not listed. Another customer’s lines stay out. If the folder is not visible, that standing picture stays out. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
