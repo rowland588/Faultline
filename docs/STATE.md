@@ -253,6 +253,10 @@ Spoken replies use the library voice `luna` through `/api/luna-speak`. The key s
 
 Luna checks the microphone transcript against playback before acting on a spoken command. Android recognition restarts discard unfinished playback fragments. A distinct spoken interruption still stops the reply. This changes conversation input only. Reports use the same saved records.
 
+## Dashboard guardrails · 2 December 2026
+
+Refresh and link changes recheck the dashboard workspace before saving. Stopping tracking requires a connected dashboard in that workspace. Artifact edits run against the current stored edition. Creating an HTML briefing or dashboard checks the source results behind chart and table sections, including both series of a comparison.
+
 ## Briefing source and phone charts · 2 December 2026
 
 Follow-up exports use the current reply or the source of its saved-file receipt. If a new question produced no usable results Luna asks which results to present. Phone detail bars use a signed scale shared with the comparison series. A manual dashboard refresh during an active read queues one forced check afterwards.

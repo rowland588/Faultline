@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { fieldCoverage, missingFields, runTable, NOT_RECORDED, type Dataset } from '../table';
 import { stopsDataset, testsDataset } from '../datasets';
-import { applyReportOp, evidenceSaid, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
+import { checkSection, applyReportOp, evidenceSaid, seriesOf, unbackedFigures, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult } from '../outputs';
 import { earlierReadings, fileKey, originKey, resolveSource, sourceSaid, suggestName, type Source } from '../sources';
 import { chartSvg } from '../chartSvg';
 import type { Observation } from '../../../types';
@@ -301,6 +301,13 @@ describe('the register', () => {
     expect(sourceSaid(s, undefined, { earlier: true })).toBe('“Shift report” — an earlier reading of the same file, came in 1 Nov; kept as it was read [source m]');
     expect(sourceSaid(s)).toBe('“Shift report” — shift.xlsx, came in 1 Nov, ready; holds Shift report (270 rows) [source m]');
   });
+});
+
+it('requires both underlying results before accepting a comparison chart as evidence', () => {
+  const R1 = res('R1', [['A', 12], ['B', 7]]);
+  const chart: Chart = { id: 'comparison', at: 0, versions: [{ resultId: R1.id, compareResultId: 'missing', title: 'Shift comparison', type: 'bar', measure: 0 }] };
+  const section = { id: 'plot', heading: 'Shifts', kind: 'chart' as const, chartId: chart.id };
+  expect(checkSection(section, new Map([[R1.id, R1]]), new Map([[chart.id, chart]])).ok).toBe(false);
 });
 
 it('verifies report percentages against the measured share even when raw minutes have the same number', () => {

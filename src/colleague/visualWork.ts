@@ -2,7 +2,7 @@ import type { CapRef } from '../capabilities/types';
 import { outputsOfConversation } from '../capabilities/data';
 import { getStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
-import { chartNow, resultLineId, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
+import { chartNow, checkSection, resultLineId, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
 import { factsOfConversation, turnsOfConversation, type ColleagueTurn } from './conversation';
 import { replyChartItems } from './autoChart';
 import { activeClientNow } from '../lib/activeClient';
@@ -76,6 +76,8 @@ export function dashboardRequest(text: string) {
 export function galleryRef(id: string, label = 'Visuals'): WorkRef { return { kind: 'visuals', id, label, href: '' }; }
 export function artifactRef(id: string, label: string): WorkRef { return { kind: 'artifact', id, label, href: '' }; }
 
+export class MissingVisualEvidence extends Error {}
+
 export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string, briefing = false) {
   const turns = turnsOfConversation(factsOfConversation(study)).filter(t => !t.struck);
   const requests = requestByReply(turns);
@@ -108,12 +110,18 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
     charts.set(chartId, { ...chart, id: chartId, versions: [spec] });
     sections.push({ id: chartId, kind: 'chart', chartId, heading: label, evidence: [spec.resultId] });
   }
+  const verified = sections.map(section => {
+    if (section.kind !== 'chart' && section.kind !== 'table') return section;
+    const checked = checkSection(section, outs.results, charts);
+    if (!checked.ok) throw new MissingVisualEvidence(checked.why);
+    return checked.s;
+  });
   const now = Date.now();
   const first = visual.charts[0];
   const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
   const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
   const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
-  const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections };
+  const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections: verified };
   const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
   const html = await reportHtml({ report, charts, results: outs.results, pictures: await studyPictures(report), printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
   const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);

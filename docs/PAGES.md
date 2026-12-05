@@ -589,6 +589,8 @@ Luna multi-chart replies show the lowest and highest plotted categories for each
 
 In the phone chart detail, signed values extend from a common zero and missing values retain their label. A follow-up briefing can chart a grouped result originally answered in words.
 
+Dashboard and briefing exports explain when a chart has missing evidence. Tracking changes apply in the customer workspace where the dashboard was created.
+
 Luna chat and Conversation mode can assign a line action with its owner and finding after confirmation. The tracker and customer paper use the existing action record. A report retried after a dropped reply reopens its saved record.
 
 In Luna chat, “Where did we leave off?” reads the current project or line. “Where did we get to on Line 2?” looks up that exact line. The reply links its saved records.

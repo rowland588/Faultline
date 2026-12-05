@@ -11,7 +11,7 @@ import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
-import { artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
+import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
@@ -1400,8 +1400,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             } else dashboardSaid = saved ? savedDashboardWords(saved) : 'There were no chart or report results to save as an HTML dashboard.';
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true, ...(saved ? { artifactId: saved.artifact.id, trackingOffer: !!saved.artifact.recipe && !trackingLive } : {}) });
             if (saved && shownNow.current && !visualDismissed.current) showWork(artifactRef(saved.artifact.id, saved.artifact.title), { made: true });
-          } catch {
-            dashboardSaid = 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
+          } catch (error) {
+            dashboardSaid = error instanceof MissingVisualEvidence ? error.message : 'I couldn’t save the HTML dashboard. You can try again from the visuals.';
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
           }
         } else if (!end.stopped && shownNow.current && !stopAsk.current && !visualDismissed.current) {
@@ -1700,7 +1700,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         } else if (!briefing && wbList.length && !sourceTurn) return false;
         else if (briefing) reply = 'Which results would you like to present?';
         else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
-      } catch { reply = `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
+      } catch (error) { reply = error instanceof MissingVisualEvidence ? error.message : `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: reply, byCode: true, ...(artifact ? { artifactId: artifact.id, trackingOffer: !!artifact.recipe && !artifact.tracking } : {}) });
       if (hall) setHallGlass(reply);
       if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
