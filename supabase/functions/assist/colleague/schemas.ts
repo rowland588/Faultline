@@ -1181,7 +1181,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'plan_investigation',
     kind: 'read',
-    description: 'When the person wants to investigate a problem with several tools: a method (theirs, the project’s, or one that fits) with its sections in order, the tools of each section, how each is used (fill · measure · analyse · calculate · report) and what already exists on the line or in the project — ending in the project report that brings every finding together. Offer it in a sentence or two; never start a project or a tool without their yes.',
+    description: 'When the person wants to investigate a problem with several tools: a method (theirs, the project’s, or one that fits) with its sections in order, the tools of each section, how each is used (fill · measure · analyse · calculate · report) and what already exists on the line or in the project — ending in the project report that brings every finding together. When they asked you to do this analysis, offer start_project with these tools in toolIds in the same turn. The card is the yes. Ask only if the line or the method is still unknown.',
     input_schema: obj({
       words: str('What is being investigated, in their words', 300),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'] },
@@ -1306,7 +1306,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'plan_job',
     kind: 'local',
-    description: 'Take a JOB — a piece of work the person hands you rather than a question ("find out why and put it in a report", "get me ready for Monday\u2019s meeting", "go through what is late and chase it"). goal: the job in their words. steps: YOUR plan of it, two to eight steps in the order you will do them, each a few words naming something you will actually do with the app (find the source; find where the variance sits; look for the why in the downtime log; price it; build the report). The person watches the list. Planned again half-way it keeps what each step had come to. Then start on step 1 in the same go \u2014 never stop after planning.',
+    description: 'Take a JOB — a piece of work the person hands you rather than a question ("find out why and put it in a report", "get me ready for Monday\u2019s meeting", "go through what is late and chase it"). goal: the job in their words. steps: YOUR plan of it, two to eight steps in the order you will do them, each a few words naming something you will actually do with the app (find the source; find where the variance sits; look for the why in the downtime log; price it; build the report). The person watches the list. Planned again half-way, with the same goal words, it keeps what each step had come to and replaces only the steps whose words changed — use that when a result changes the rest of the work. Then start on the step in hand in the same go — never stop after planning.',
     input_schema: obj({ goal: str('The job, in the person\u2019s words', 300), steps: { type: 'array', minItems: 2, maxItems: 8, items: { type: 'string', maxLength: 140 } } }, ['goal', 'steps']),
   },
   {

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## A job adapts and finishes · 5 December 2026
+
+One request with several outcomes is one job. When a step’s result changes the rest of the work, she plans again with the same goal and keeps the steps already done. The carry-on line no longer tells her to repeat steps that already ran. The last go runs its last steps, then one close ask turns them into the answer while time remains. An analysis she was asked to do is started in that same turn; the card is the yes. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
 ## One request can start the work · 4 December 2026
 
 Luna can start a project and add the openable catalogue tools named in the same confirmation. An analysis request recommends the tools and, once the line and method are known, offers to start that project and do the study from the connected file. A team action tracker is the existing Actions list: late work is read back with undated work ahead of a far date, and each new action is still one confirmed card. A dashboard of the KPIs in the connected file, or of the KPIs named, is saved by the app. Asking for continuous tracking turns that tracking on. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

@@ -11,8 +11,9 @@
  * A JOB IS CARRIED ON BY THE APP, NOT BY THE PERSON (21 November, docs/LUNA-AGENT.md — Rowland: "fully agentic"): when a go of six
  *   runs out with more wanted and it got something done, the loop starts another go itself — what this one said and what each of its
  *   steps found is handed on as the conversation's own record, with a line from the app saying carry on — up to MAX_LEGS goes and
- *   JOB_MS at it. It used to stop and ask the person to say "carry on". A go that got nothing done stops as before; the person can
- *   stop her at any moment (deps.stopped), and what she had done is kept.
+ *   JOB_MS at it. Those steps already ran; the line says so, so she does not ask for them again. The last go runs its last steps
+ *   too, then one close ask turns them into the answer while time remains. A go that got nothing done stops as before; the person
+ *   can stop her at any moment (deps.stopped), and what she had done is kept.
  * Whatever goes wrong — no signal, no cloud, the allowance spent, the gateway off — comes back in words, and nothing the
  * person said is touched: the turn says why it is not answered and can be asked again. Manual Mode is not affected.
  *
@@ -51,7 +52,9 @@ export const STOPPED = 'Stopped, as you asked. What I had done is kept — say "
 export const STOP_NOTE = 'THE PERSON PRESSED STOP. Ask for no more steps — none will be run. Say in a sentence or two where you got to and what is left.';
 export const NOT_RUN = 'Not run — the person pressed Stop.';
 /** What the app says to Luna when it carries her on into another go — never shown to the person, never counted as their words. */
-export const CARRY_ON = '(From the app, not the person: the steps for one go ran out while you were still working. Carry on from where you are — your plan and what each step found are above and in the threads. Do not start again and do not repeat a step that ran; the steps you asked for last did not run, so ask for them again if they are still wanted. When the work is finished, give the person the result in a brief close — at most one hundred and sixty words, as the job exam counts.)';
+export const CARRY_ON = '(From the app, not the person: the steps for one go ran out while you were still working. Carry on from where you are — your plan and what each step found are above and in the threads. Do not start again and do not repeat a step that ran. Every step of this go already ran; its result is above. Do not ask for a step again. When the work is finished, give the person the result in a brief close — at most one hundred and sixty words, as the job exam counts.)';
+/** What the app says when the last go has run its last steps and she must answer from them. Never shown to the person. */
+export const CLOSE_NOW = '(From the app, not the person: this is the last go. The steps you just asked for have now run; their results are in this round. Give the person the result now, in a brief close — at most one hundred and sixty words. Ask for no more steps. None will be run.)';
 
 /** Carry-on line with time and leg budget — effort by turn kind without changing gateway effort (cache-safe). */
 export function carryOnNote(o: { leg: number; legsMax: number; elapsedMs: number; jobStand?: string }): string {
@@ -424,7 +427,9 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     /* a second look is a go of its own in the loop's counting, never one of the job's */
     const jobLegs = () => leg - (looked ? 1 : 0);
     const history = conversationWindow(turns, questionIndex, ask.images?.map(i => i.photo));
-    for (let round = 1; round <= MAX_ROUNDS; round++) {
+    /* one close ask after the last go's last steps, only while time remains and the go got something done */
+    let closing = false;
+    for (let round = 1; round <= MAX_ROUNDS + (closing ? 1 : 0); round++) {
       /* STOP. With nothing run that the gateway has not heard of, she stops here. With steps run since the last ask, one more ask
          goes — it carries what they gave (so the record of what was done stays whole) and tells her to stop: she says where she
          got to, and whatever she asks for is not run. */
@@ -439,7 +444,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       const analysisFocus = needsShareQuery ? 'For this grouped share request, query the source rows once. Group by the requested category, sum the measure (or count rows for a share of records), and derive the share of that measure in the same query. Use the matched total across all groups. A file headline may omit groups.' : '';
       const body: ColleagueBody = {
         task: 'colleague', turns: history.turns, ...(ask.images?.length ? { images: ask.images } : {}),
-        focus: [history.excerpted && !fastStart ? historyNotice : '', discussion ? 'Discuss the hypothetical using available facts. Keep records and active plans unchanged.' : '', lossDiscovery, analysisFocus, focus, stopping ? STOP_NOTE : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
+        focus: [history.excerpted && !fastStart ? historyNotice : '', discussion ? 'Discuss the hypothetical using available facts. Keep records and active plans unchanged.' : '', lossDiscovery, analysisFocus, focus, stopping ? STOP_NOTE : '', closing ? CLOSE_NOW : ''].filter(Boolean).join('\n'), ...(prefs ? { preferences: prefs } : {}), today: ask.today, ...(ask.conversationId ? { conversationId: ask.conversationId } : {}), ...(pending ? { pending } : {}),
         ...(ask.spoken ? { spoken: true } : {}), ...(ask.client ? { client: ask.client } : {}),
       };
       const a = await (growing ? deps.invoke(body, growing) : deps.invoke(body));
@@ -496,11 +501,12 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         if (reply !== text()) { words.splice(0, words.length, reply); deps.onWords?.(reply); }
         return { ok: true, reply, suggestions: mergeSug(a.suggestions ?? []), unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), ...(a.room ? { room: a.room } : {}), rounds: total, ...(jobLegs() > 1 ? { legs: jobLegs() } : {}), ...(looked ? { looked: true } : {}), timing: timing(total) };
       }
-      /* THE LAST ROUND OF A GO (21 November, the audit — "one request in six is discarded"): what it asks for used to be thrown away
-         and asked for again by the next go. Now, when another go can follow — goes left, time left, not stopped — its steps ARE run,
-         and what they found is handed on with the rest of this go. Only when no go can follow are they left unrun: nothing she
-         asked for is done that she will not be told of. */
-      if (round === MAX_ROUNDS && (jobLegs() >= MAX_LEGS || now() - t0 >= JOB_MS || deps.stopped?.())) break;
+      /* A close ask only speaks. Steps asked for after the last go would run with no round left to use what they found. */
+      if (closing) return halted(tooMany(total - 1), { capped: true }, jobLegs());
+      /* THE LAST ROUND OF A GO (21 November, the audit — "one request in six is discarded"): what it asks for is run.
+         When another go can follow, what it found is handed on. When this is the last go and time remains, one close ask
+         turns those results into the answer. Out of time, or stopped before the round, she says how far she got. */
+      if (round === MAX_ROUNDS && deps.stopped?.()) break;
       const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason);
       outcomes.push(...results);
       for (const r of results) {
@@ -510,6 +516,14 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         if (call) { ran.add(call.name); legSteps.push(`[${deps.describe(call.name)?.title ?? call.name}: ${r.ok ? '' : r.declined ? 'declined — ' : 'failed — '}${r.says.slice(0, 900)}]`); }
       }
       pending = { assistant: a.assistant ?? null, results };
+      if (round === MAX_ROUNDS) {
+        const expired = now() - t0 >= JOB_MS;
+        if (jobLegs() >= MAX_LEGS || expired || !!deps.stopped?.()) {
+          if (expired || deps.stopped?.() || legOk === 0) break;
+          closing = true;
+          continue;
+        }
+      }
     }
     /* THE GO RAN OUT WITH MORE WANTED. Carried on by the app when it got something done, there are goes left and time; else she
        says so and stops, as she always did. */
