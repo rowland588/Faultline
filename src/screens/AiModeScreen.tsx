@@ -80,6 +80,7 @@ import { ServerJobNews } from '../colleague/ServerJobNews';
 import { handOpenJobToServer } from '../colleague/serverJobHandoff';
 import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
 import { StandingDigestNews } from '../colleague/StandingDigestNews';
+import { StandsNews } from '../colleague/StandsNews';
 import { asksForChatRecall } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
@@ -1055,6 +1056,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const showDigest = async (text: string) => {
     const cid = await ensure();
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true } as ColleagueTurn);
+  };
+  /* THE ONE THING THAT WANTS THEM (5 December, rung 4): Today's own sentence, written in code, then the page it already points at. */
+  const showStands = async (item: { says: string; to: string }) => {
+    const cid = await ensure();
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: item.says, byCode: true } as ColleagueTurn);
+    nav(item.to);
   };
 
   /* ---- ASKING — the client loop (colleague/colleagueAsk) ---- */
@@ -2489,6 +2496,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         {/* WHAT CHANGED WHILE YOU WERE AWAY (21 November, docs/LUNA-AGENT.md G2): she looks at her linked files by herself when she is
             opened, and says the ones that have changed — never asked */}
         <KeepUpNews onRead={(f, o, c) => pickDoc(f, o, c)} onShow={s => void showChanged(s)} />
+        <StandsNews onShow={item => void showStands(item)} />
         {reminders.due.map(r => (
           <p key={r.id} className="ai-rung" role="alert" data-luna-reminder-due>Reminder — {r.what}. <button type="button" className="linkish" onClick={() => reminders.dismiss(r.id)}>OK</button></p>
         ))}
