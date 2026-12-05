@@ -1,7 +1,10 @@
-import { DemoFilm, DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
-import { demoStops, entries, minutes, ranked, type RoomDemo } from './roomDemo';
+import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
+import { ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
+import { capacityView, evidenceLog, followView, handoverView, lossView, projectView, stopLog } from './demoLive';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
+import { ChartCard, ReportPresentBody, ResultTable } from './AiOutputs';
+import type { ConvReport } from '../lib/data/outputs';
 
 export function RoomLessonExample({
   demo,
@@ -13,101 +16,66 @@ export function RoomLessonExample({
   onEdit: TrackerEdit;
 }) {
   const lesson = lessonAt(demo.lesson);
-  const lead = entries(demo.selected)[0];
-  const group = ranked.rows.find((r) => r.category === demo.selected) ?? ranked.rows[0];
-  if (lesson.id === 'video') return <DemoFilm paused={demo.words.startsWith('Paused.')} onEnded={() => { if (demo.playing) respond('Next'); }} />;
+  if (lesson.id === 'partner') return (
+    <ol className="room-demo-partner">
+      <li><b>The conversation</b><span>You ask. I answer from the evidence in front of us.</span></li>
+      <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
+      <li><b>The HTML</b><span>A dashboard you keep. It moves when the numbers move.</span></li>
+      <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
+    </ol>
+  );
   if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
   if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;
   if (lesson.id === 'losses') return <DemoLossBars respond={respond} />;
-  let items: [string, string][];
-  switch (lesson.id) {
-    case 'sources':
-      items = [
-        ['Packing stop log', demoStops.length + ' recorded stops'],
-        ['Fields Luna can use', 'Day · machine · loss · minutes'],
-        [
-          'First record',
-          demoStops[0].asset + ' · ' + demoStops[0].category + ' · ' + minutes(demoStops[0]) + ' min',
-        ],
-      ];
-      break;
-    case 'evidence':
-      items = entries(demo.selected).map((r) => [
-        r.id + ' · ' + r.asset,
-        minutes(r) + ' min · ' + r.category,
-      ]);
-      break;
-    case 'projects':
-      items = [
-        ['Loss Engine', group.category + ' · ' + group.mins + ' measured minutes'],
-        ['Proposed action', 'Observe the next stop at the ' + lead.asset.toLowerCase()],
-        ['Review', 'Compare the next week on the same basis'],
-      ];
-      break;
-    case 'tools': {
-      const machines = [
-        { name: 'Filler', cycle: 4 },
-        { name: 'Bagger', cycle: 6 },
-        { name: 'Labeller', cycle: 5 },
-      ];
-      items = machines.map((m) => [
-        m.name,
-        m.cycle + ' seconds per pack → ' + 3600 / m.cycle + ' packs/hour',
-      ]);
-      items.push(['Check on the floor', 'Observe the queue, starvation and blocking over a representative run.'],
-        ['Test the constraint', 'Relieve the suspected constraint and compare good end-of-line packs per running hour for the same product.']);
-      break;
-    }
-    case 'training': {
-      const request = writingRequest(lesson.example);
-      const document = request && libraryDocument(request);
-      items = (document?.sections ?? [])
-        .slice(0, 3)
-        .map((section) => [section.heading, section.text?.split(/(?<=[.!?])\s/)[0] ?? '']);
-      break;
-    }
-    case 'handover':
-      items = [
-        ['Finding', group.category + ' · ' + group.mins + ' minutes'],
-        [
-          'Evidence',
-          entries(demo.selected)
-            .map((r) => r.id)
-            .join(' and '),
-        ],
-        ['Next shift', 'Observe the next stop and record the conditions'],
-      ];
-      break;
-    case 'followup':
-      items = [
-        ['Source', 'Packing stop log'],
-        ['Watch', 'Recorded ' + group.category.toLowerCase() + ' minutes per week'],
-        ['On refresh', 'Compare the latest week with ' + group.mins + ' baseline minutes'],
-      ];
-      break;
+  if (lesson.id === 'sources') return <ResultTable result={stopLog()} />;
+  if (lesson.id === 'evidence') return <ResultTable result={evidenceLog(demo.selected)} />;
+  if (lesson.id === 'tools') {
+    const view = capacityView();
+    return <ChartCard chart={view.chart} version={1} results={view.results} animated />;
   }
-  return (
-    <div className="room-demo-events">
-      {items.map(([name, value]) => (
-        <article key={name}>
-          <b>{name}</b>
-          <span>{value}</span>
-        </article>
-      ))}
-    </div>
-  );
+  if (lesson.id === 'training') return <LessonSlide ask={lesson.example} />;
+  if (lesson.id === 'handover') {
+    const view = handoverView(demo.selected);
+    return <ReportPresentBody report={view.report} results={view.results} charts={view.charts} animated />;
+  }
+  if (lesson.id === 'projects') {
+    const losses = lossView();
+    return <ReportPresentBody report={projectView(demo.selected)} results={losses.results} charts={new Map()} />;
+  }
+  return <ReportPresentBody report={followView(demo.selected)} results={new Map()} charts={new Map()} />;
+}
+
+function LessonSlide({ ask }: { ask: string }) {
+  const request = writingRequest(ask);
+  const document = request && libraryDocument(request);
+  const sections = (document?.sections ?? []).slice(0, 2);
+  const report: ConvReport = {
+    id: 'demo-lesson',
+    title: document?.title ?? 'Theory of constraints',
+    form: 'presentation',
+    version: 1,
+    at: 0,
+    updated: 0,
+    sourceNote: 'A general lesson. Not a finding about this packing line.',
+    sections: sections.length
+      ? sections.map((section, i) => ({ id: 's' + i, kind: 'text' as const, heading: section.heading, text: section.text }))
+      : [{ id: 's0', kind: 'text', heading: 'Theory of constraints', text: 'A general lesson. It does not describe this packing line.' }],
+  };
+  return <ReportPresentBody report={report} results={new Map()} charts={new Map()} />;
 }
 
 export function DemoLossBars({ respond }: { respond: (s: string) => void }) {
+  const view = lossView();
   return (
-    <div className="room-demo-bars">
-      {ranked.rows.map((r) => (
-        <button key={r.category} onClick={() => respond(r.category)}>
-          <span>{r.category}</span>
-          <i style={{ width: (r.mins / ranked.rows[0].mins) * 100 + '%' }} />
-          <b>{r.mins} min</b>
-        </button>
-      ))}
-    </div>
+    <>
+      <ChartCard chart={view.chart} version={1} results={view.results} animated />
+      <div className="room-demo-picks">
+        {ranked.rows.map((row) => (
+          <button key={row.category} type="button" onClick={() => respond(row.category)}>
+            {row.category} {row.mins} min
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

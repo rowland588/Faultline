@@ -1,93 +1,103 @@
-/** Each chapter teaches one request, the operation behind it and a visible example. */
+/** The room story. A partner, then the work, in the tools Luna already uses. */
 export const roomLessons = [
   {
-    id: 'video',
-    title: 'OEE in motion',
-    match: /video|film|movie/i,
-    example: 'Make me a short training video on OEE',
+    id: 'partner',
+    title: 'Your partner on the site',
+    shows: 'Not a report you run. A partner who stays with the work.',
+    match: /partner|colleague|work with (?:me|us)/i,
+    example: 'Introduce yourself',
     voice:
-      'Hi everyone, I’m Luna. The missing 129 packs. Watch this prepared packing-line lesson and decide which loss you would investigate first.',
+      'Hold on. Here we go. I’m Luna. I am your partner on the site, not a report you run. I take the data, I open the project, I build the HTML, and I write what the next shift needs. I will show you each one. And I will tell you when the figures stop.',
   },
-  {
-    id: 'sop',
-    title: 'From uploaded document to SOP',
-    match: /sop|procedure|standard work|work instructions/i,
-    example: 'Turn this document into an SOP',
-    voice:
-      'Give me a procedure and say “turn this into an SOP”. Watch this sample document open. I’m extracting its numbered steps now, preserving the original wording and linking each step to its page. This draft is ready for review.',
-  },
-  {
-    id: 'tracker',
-    title: 'A dashboard that changes with the numbers',
-    match: /kpi|html tracker|live html|interactive dashboard/i,
-    example: 'Build an HTML tracker for my weekly KPIs',
-    voice:
-      'Ask me for an HTML tracker for a measure that matters to you. Here is a working one. I’ll add a week and the chart will update. You can switch measures, enter your own demo reading, or ask me to save the tracker to Artifacts.',
-  },
-
   {
     id: 'sources',
     title: 'Bring your data to Luna',
+    shows: 'The records land in the result table.',
     match: /connect|source files?|upload|sharepoint|onedrive/i,
     example: 'Read this packing stop log',
     voice:
-      'Hi everyone. I’m Luna. I can read a workbook you upload or a source you connect, such as SharePoint. Say “read this packing stop log”. Here are the records I’ll use today. This is demo data. You can interrupt me or say next.',
+      'I take the data. A workbook you hand me, or a source you connect, such as SharePoint. This demo workbook is a downtime log. The five stops show where time was lost, so we can decide what to investigate first.',
   },
   {
     id: 'losses',
     title: 'Find and chart the losses',
+    shows: 'The chart draws itself from those minutes.',
     match: /charts?|graphs?|analyse|analyze|analysis|losses/i,
     example: 'Where did we lose time?',
     voice:
-      'Ask “where did we lose time?” I group the recorded stops by reason, add the minutes and rank them. Pick a bar by saying its name. You can also ask your own question about this log.',
-  },
-  {
-    id: 'evidence',
-    title: 'Trace a finding to its evidence',
-    match: /evidence|original|stop log|source record/i,
-    example: 'Show the records behind jams',
-    voice:
-      'Say “show the records behind jams”. I open the entries that make up the total, so you can challenge the finding. The timestamps tell us when. To establish why, I would ask for an observation from the floor.',
+      'I work it. I group the stops, add the minutes, and rank them. This is my chart. The longest bar is where the time sits. It does not yet say why. I keep that distinction.',
   },
   {
     id: 'projects',
     title: 'Turn a loss into a recovery project',
+    shows: 'The project. Finding, action and check, held together.',
     match: /project|recovery|dmaic|actions?/i,
     example: 'Start a Line Recovery project',
     voice:
-      'Say “start a Line Recovery project”. Every recovery starts with Loss Engine. Keep the finding, the action and the follow-up check together in the project. Here is how that would look for the bagger.',
+      'I open the project. This is Line Recovery. I do not hand you a chart and leave. The finding stays with the action and the check. Tell me who owns the next step. I show you the action, the line and the evidence, then save it when you confirm. When you come back, ask “Who owns the open actions on this line?” I read the current tracker, including the owner and any agreed due date.',
   },
   {
-    id: 'tools',
-    title: 'Choose a tool for the question',
-    match: /tools?|capacity|bottleneck/i,
-    example: 'Show me how to find the bottleneck',
+    id: 'tracker',
+    title: 'A dashboard that changes with the numbers',
+    shows: 'HTML you keep. Change a reading and the chart moves.',
+    match: /kpi|html tracker|live html|interactive dashboard/i,
+    example: 'Build an HTML tracker for my weekly KPIs',
     voice:
-      'Ask “show me how to find the bottleneck”. I can bring capacity analysis into the project step where you need it. With the same pack on each machine, the bagger has the lowest theoretical rate. That gives us a candidate. On the floor, I would look for a queue before it and check whether it waits for material or for the next machine. Then test whether relieving it raises good output from the whole line.',
+      'I build HTML you can keep. Here is a working one, already organised. Change a number and the chart moves. Save it to Artifacts and it still works on its own. It is yours.',
   },
   {
-    id: 'training',
-    title: 'Create a lesson people can use',
-    match: /training|teach|lesson|instructions?|sop/i,
-    example: 'Make a presentation explaining the Theory of Constraints',
+    id: 'sop',
+    title: 'From uploaded document to SOP',
+    shows: 'The steps arrive, wording kept, each one still pointing at its page.',
+    match: /sop|procedure|standard work|work instructions/i,
+    example: 'Turn this document into an SOP',
     voice:
-      'Ask me to teach a subject, or give me an approved procedure and ask for work instructions. Here is the opening of a Theory of Constraints lesson. A general lesson can start with a topic. Instructions for your machine need your source material.',
+      'I write the training. Give me a procedure and I turn it into steps your team can use. Watch them come in. The wording stays. Each step still points at its page.',
   },
   {
     id: 'handover',
     title: 'Give the next shift a useful handover',
+    shows: 'The briefing takes the screen. Same minutes, the chart, one check.',
     match: /hand.?over|report|presentation|artifact/i,
     example: 'Make a shift handover',
     voice:
-      'Say “make a shift handover”. I turn the finding into a readable report with a chart, the stop records and a next check. For slides from the same figures, say “present this to the shift leaders”. I’ll save the briefing in Artifacts.',
+      'I brief the room. The same minutes, the chart, and one check for the next shift. For slides from the same figures, say present this to the shift leaders. I will save the briefing in Artifacts.',
+  },
+  {
+    id: 'evidence',
+    title: 'Trace a finding to its evidence',
+    shows: 'The rows behind the bar. They do not say the cause.',
+    match: /evidence|original|stop log|source record/i,
+    example: 'Show the records behind jams',
+    voice:
+      'I open the records behind the bar, so you can challenge me. The timestamps say when. They do not say why. For why, I would ask someone to stand at the machine.',
+  },
+  {
+    id: 'tools',
+    title: 'Choose a tool for the question',
+    shows: 'Theoretical rate. The slowest is a candidate, not a proof.',
+    match: /tools?|capacity|bottleneck/i,
+    example: 'Show me how to find the bottleneck',
+    voice:
+      'I bring the tool the question needs. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line.',
+  },
+  {
+    id: 'training',
+    title: 'Create a lesson people can use',
+    shows: 'A lesson. A general subject, not a finding about this line.',
+    match: /training|teach|lesson|theory of constraints/i,
+    example: 'Make a presentation explaining the Theory of Constraints',
+    voice:
+      'I teach when you ask. Here is the opening of a Theory of Constraints lesson. A general subject can start from the topic. Instructions for your own machine need your source.',
   },
   {
     id: 'followup',
     title: 'Track what changes',
-    match: /monitor|track|dashboard|schedule|email|follow.?up/i,
+    shows: 'The rule for the next reading. Not a new conclusion.',
+    match: /monitor|schedule|email|follow.?up/i,
     example: 'Show me how to track this loss',
     voice:
-      'A snapshot records what you know today. For an ongoing source, ask me to track the same measure in a live HTML dashboard. With a schedule and a verified recipient you can also request an email update. This example shows the rule you would set.',
+      'I stay after the meeting. I can watch the same measure next week and compare it with today. A movement is not yet a cause. I will say so.',
   },
 ] as const;
 export type LessonId = (typeof roomLessons)[number]['id'];

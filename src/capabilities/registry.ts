@@ -8,6 +8,7 @@ import { archiveLunaProject, restoreLunaProject } from './lunaProjectLifecycle';
 import { composeProjectTools, projectKpi, saveProjectObservation, watchDashboard, watchProjectOee } from './projectWatch';
 import { moveIntoWorkspace, startLunaProject } from './lunaWorkspace';
 import { recall, rememberPreference } from './memory';
+import { assignAction } from './assignAction';
 import { addPhotoToProblem, raiseProblem, startProject, updateProblem } from './writes';
 import { factoryMapCap, resolveCap } from './factory';
 import { addToFactoryDraft, replaceMachine } from './factoryBuild';
@@ -23,6 +24,7 @@ import { LOOK } from './look';
 import { FILL } from './fill';
 import { WALK } from './walk';
 import { DATA } from './data';
+import { makeMedia } from './media';
 import { PRODUCTION } from './production';
 import { LOSS_ENGINE } from './lossEngine';
 import { businessSummary } from './business';
@@ -31,6 +33,7 @@ import { workOut } from './workout';
 import { MANUALS } from './manuals';
 import { DOCUMENTS } from './documents';
 import { NOTEBOOK } from './notebook';
+import { BUSINESS_KNOWLEDGE } from './businessKnowledge';
 import { SCOPE } from './scope';
 import { TEMPLATES } from './templates';
 import { VISITS } from './visits';
@@ -44,7 +47,7 @@ export const CAPABILITIES: readonly Capability[] = [
   find, lineState, listProblems, overdueActions, projectState, storyState, listCalculators, runCalculator, toolRecords, toolCatalogue, draftState,
   recall,
   setFocus, parkFocus, recordObservation, startTimer, remindMe, archiveLunaProject, restoreLunaProject, composeProjectTools, projectKpi, saveProjectObservation, watchDashboard, watchProjectOee, moveIntoWorkspace, startLunaProject, openPage, startDraft, resumeDocument, fillDraftCap, adaptDraftCap, createSheet,
-  raiseProblem, updateProblem, startProject, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,
+  assignAction, raiseProblem, updateProblem, startProject, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,
   /* the factory knowledge (docs/FACTORY-KNOWLEDGE.md F2) */
   factoryMapCap, resolveCap,
   /* onboarding a factory and keeping it current (F3–F5) */
@@ -66,6 +69,8 @@ export const CAPABILITIES: readonly Capability[] = [
   ...WALK,
   /* every source asked one way; results, charts and reports built in the conversation (10 November, docs/CONVERSATIONAL-DATA.md) */
   ...DATA,
+  /* a film or an animation, saved in Artifacts — a lesson, the calculated example, or the chart in front of her */
+  makeMedia,
   /* what Luna can do with a connected file (23 November, docs/LUNA-ABILITIES.md P1) */
   ...CONNECTION,
   /* business-wide figures worked out in the database as the person, the device's own offline (11 November, docs/ORGANISATION.md O4b) */
@@ -78,6 +83,8 @@ export const CAPABILITIES: readonly Capability[] = [
   ...DOCUMENTS,
   /* what a client's words mean, confirmed by the person (docs/LUNA-NEXT.md L3) */
   ...NOTEBOOK,
+  /* what the person confirmed of a customer — where, what it is, products, process (5 December 2026) */
+  ...BUSINESS_KNOWLEDGE,
   /* working within an agreed investigation — capture without a card inside it (docs/LUNA-WORKSPACE.md W3) */
   ...SCOPE,
   /* my templates — the consultant's own starting points, at any customer (docs/CONSULTANT-WORKSPACE.md C5) */

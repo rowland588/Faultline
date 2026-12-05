@@ -12,9 +12,10 @@
  *     table, a recommendation or plain text. A finding names the results it rests on; a figure written in it that none of them holds is
  *     flagged, never let stand as if worked out. A recommendation is marked as the colleague's or the person's view, not a finding.
  * Pure. */
+import { agreesWithUnit, figureToken, holdShare, matchesFigure, measureFigures, writtenUnit, type MeasuredFigure } from './figureEvidence';
 import type { QueryResult } from '../workbook/query';
 
-export interface ResultSource { kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
+export interface ResultSource { workspaceId?: string; kind: 'workbook' | 'dataset'; id: string; name: string; sheet?: string; sourceId?: string }
 export interface DataResult {
   id: string;
   title: string;
@@ -25,6 +26,12 @@ export interface DataResult {
   at: number;
   /** The result this one was asked from ("now just Line 2"). */
   from?: string;
+}
+
+export function resultLineId(result: DataResult): string | undefined {
+  if (result.source.workspaceId) return result.source.workspaceId;
+  const id = result.source.kind === 'dataset' && /^(?:stops|production|tests|problems):(.+)$/.exec(result.source.id);
+  return id && id[1] !== 'all' ? id[1] : undefined;
 }
 
 export type ChartType = 'bar' | 'column' | 'line' | 'pie' | 'pareto';
@@ -50,7 +57,21 @@ export interface ChartSpec {
   xLabel?: string;
   yLabel?: string;
   note?: string;
+  /** Measures drawn together, by index. Absent: `measure` alone. */
+  measures?: number[];
+  /** group: side by side when the units match. stack: parts of one whole, only when asked. small: one chart per measure. */
+  layout?: 'group' | 'stack' | 'small';
+  /** Which group key is its own chart. -1 keeps one chart. Absent: the first key when its name is a line. */
+  facet?: number;
+  /** The largest categories were kept so the picture fits, and can be cleared. */
+  topFit?: boolean;
+  /** Every category was asked for, so a busy result is not cut back. */
+  showAll?: boolean;
 }
+/** A ranking wider than this is drawn as its largest categories. A time series is never cut. */
+export const BUSY_CATEGORIES = 8;
+export interface MeasureColumn { measure: string; unit: string; values: (number | null)[] }
+export interface ChartPanel { heading: string; labels: string[]; columns: MeasureColumn[]; layout: 'single' | 'group' | 'stack' }
 export interface Chart { id: string; versions: ChartSpec[]; at: number }
 export const chartNow = (c: Chart): ChartSpec => c.versions[c.versions.length - 1];
 
@@ -64,6 +85,9 @@ export interface ReportSection {
   text?: string;
   chartId?: string;
   resultId?: string;
+  /** A control chart or capability plot already on a study. The deck draws that study's picture. */
+  studyId?: string;
+  picture?: 'control' | 'capability';
   /** The results a finding or a summary rests on. */
   evidence?: string[];
   /** Figures written in it that no result it rests on holds — said beside it, on the screen and on paper. */
@@ -71,7 +95,7 @@ export interface ReportSection {
   /** Who it is from: a recommendation is a view. */
   by?: 'luna' | 'person';
 }
-export interface ConvReport { delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number }
+export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number }
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
 
@@ -90,13 +114,89 @@ export interface Series {
   finding?: string;
   /** The value the finding is about, marked on the chart. */
   mark?: number;
+  /** More than one measure, or one chart per line. Every value is still from the result. */
+  panels?: ChartPanel[];
 }
 
 const numOf = (v: number | string | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** Outputs are appended in creation order, including when several have the same timestamp. */
+export function latestSaved<T extends {at:number}>(items: readonly T[]): T | undefined {
+  return items.reduce<T | undefined>((latest, item) => !latest || item.at >= latest.at ? item : latest, undefined);
+}
+
+/** A time series stays in order. A month key, or a question asked by day, week, month or year, is one. */
+export function chartIsTime(spec: ChartSpec, result: DataResult): boolean {
+  if (spec.type === 'line') return true;
+  if ((result.query as { time?: unknown }).time) return true;
+  const labels = result.result.groups.map(g => g.key.join(' · ').trim());
+  return labels.length >= 2 && labels.every(l => /^\d{4}(?:-\d{2}(?:-\d{2})?)?(?:-W\d{2})?$/.test(l));
+}
+
+/** The group key that becomes its own chart, when the result is already by line or the chart says so. */
+export function facetOf(spec: ChartSpec, result: DataResult): number | undefined {
+  const names = result.result.groupBy;
+  if (typeof spec.facet === 'number') {
+    if (spec.facet < 0 || spec.facet >= names.length || names.length < 2) return undefined;
+    return spec.facet;
+  }
+  if (names.length >= 2 && /\bline\b/i.test(names[0] ?? '')) return 0;
+  return undefined;
+}
+
+function measureIndexes(spec: ChartSpec, count: number): number[] {
+  const asked = spec.measures?.length ? spec.measures : [spec.measure];
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const n of asked) {
+    if (!Number.isInteger(n) || count < 1) continue;
+    const i = Math.min(Math.max(0, n), count - 1);
+    if (!seen.has(i)) { seen.add(i); out.push(i); }
+  }
+  return out.length ? out : [Math.min(Math.max(0, spec.measure), Math.max(0, count - 1))];
+}
+
+function unitOf(spec: ChartSpec, res: QueryResult, index: number): string {
+  const name = res.measures[index] ?? '';
+  const start = res.measures.length - (res.derived?.length ?? 0);
+  const derived = index >= start ? res.derived?.[index - start] : undefined;
+  if (spec.percent || derived?.format === 'percent' || derived?.fraction || /%|percent|\bshare\b/i.test(name)) return '%';
+  const token = name.match(/\b(minutes?|mins?|hours?|seconds?|kilograms?|kg|grams?|packs?|stops?|£|gbp)\b/i);
+  if (token) return token[1].toLowerCase();
+  if (/^count\b/i.test(name)) return 'count';
+  return spec.unit ?? '';
+}
+
+/** Record a busy ranking's top, and a by-line split, on the spec so a later change can clear them. */
+export function fitChart(spec: ChartSpec, result: DataResult | undefined): ChartSpec {
+  if (!result) return spec;
+  const next: ChartSpec = { ...spec };
+  if (next.facet === undefined && facetOf({ ...next, facet: undefined }, result) === 0 && result.result.groupBy.length >= 2 && /\bline\b/i.test(result.result.groupBy[0] ?? '')) next.facet = 0;
+  if (chartIsTime(next, result)) {
+    if (next.topFit) { delete next.top; delete next.topFit; }
+    return next;
+  }
+  if (next.showAll || next.top !== undefined || next.only?.length || next.exclude?.length) return next;
+  const facet = facetOf(next, result);
+  const counts = new Map<string, number>();
+  for (const g of result.result.groups) {
+    const key = facet === undefined ? '' : (g.key[facet] ?? '');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const widest = Math.max(0, ...counts.values());
+  if (widest > BUSY_CATEGORIES && next.type !== 'line') { next.top = BUSY_CATEGORIES; next.topFit = true; }
+  return next;
+}
+
+function restNamed(labels: string[]): string {
+  return labels.length <= 12 ? labels.join(', ') : `${labels.slice(0, 12).join(', ')} and ${labels.length - 12} more`;
+}
+
 export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResult>): Series | { why: string } {
   const r = results.get(spec.resultId);
   if (!r) return { why: 'The result this chart was drawn from is not in this conversation any more.' };
+  const indexes = measureIndexes(spec, r.result.measures.length);
+  if (indexes.length > 1 || facetOf(spec, r) !== undefined) return panelSeries(spec, r);
   const res = r.result;
   if (!res.groups.length) return { why: `“${r.title}” has no groups to draw — it is a total (${res.totals.map(v => v ?? 'not recorded').join(', ')}). Ask it by a field to chart it.` };
   const mi = Math.min(Math.max(0, spec.measure), res.measures.length - 1);
@@ -107,8 +207,12 @@ export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResul
   const low = (s: string) => s.trim().toLowerCase();
   if (spec.only?.length) { const keep = new Set(spec.only.map(low)); const before = rows.length; rows = rows.filter(x => keep.has(low(x.label)) || x.label.split(' · ').some(p => keep.has(low(p)))); if (rows.length < before) notes.push(`Only ${spec.only.join(', ')}.`); }
   if (spec.exclude?.length) { const out = new Set(spec.exclude.map(low)); const gone = rows.filter(x => out.has(low(x.label)) || x.label.split(' · ').some(p => out.has(low(p)))); rows = rows.filter(x => !gone.includes(x)); if (gone.length) notes.push(`Left out: ${gone.map(x => x.label).join(', ')}.`); }
-  if (spec.type === 'pareto' || spec.top) rows = [...rows].sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
-  if (spec.top && rows.length > spec.top) { notes.push(`The top ${spec.top} of ${rows.length}.`); rows = rows.slice(0, spec.top); }
+  if (!chartIsTime(spec, r) && (spec.type === 'pareto' || spec.top)) rows = [...rows].sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
+  if (!chartIsTime(spec, r) && spec.top && rows.length > spec.top) {
+    const rest = rows.slice(spec.top).map(x => x.label);
+    notes.push(`The top ${spec.top} of ${rows.length}. The rest, not drawn: ${restNamed(rest)}.`);
+    rows = rows.slice(0, spec.top);
+  } else if (chartIsTime(spec, r) && spec.top) notes.push('A time series stays in order, so it is not cut to the largest.');
   const missing = rows.filter(x => x.v === null).map(x => x.label);
   if (missing.length) notes.push(`Not recorded (no value, not zero): ${missing.join(', ')}.`);
   const shown = rows.reduce((s, x) => s + (x.v ?? 0), 0);
@@ -138,6 +242,117 @@ export function seriesOf(spec: ChartSpec, results: ReadonlyMap<string, DataResul
   const f = findingOf(spec, out);
   if (f) return { ...out, finding: sourceIsPartial ? `Showing ${res.groups.length} of ${res.groupsTotal} groups. Among these: ${f.text}` : f.text, ...(f.mark !== undefined ? { mark: f.mark } : {}) };
   return sourceIsPartial ? { ...out, finding: `Showing ${res.groups.length} of ${res.groupsTotal} groups; the other groups are not drawn.` } : out;
+}
+
+/** Hours beside a share, or a result already grouped by line: one picture per measure or per line. Every value is the result's. */
+function panelSeries(spec: ChartSpec, r: DataResult): Series | { why: string } {
+  const res = r.result;
+  if (!res.groups.length) return { why: `“${r.title}” has no groups to draw — it is a total (${res.totals.map(v => v ?? 'not recorded').join(', ')}). Ask it by a field to chart it.` };
+  const indexes = measureIndexes(spec, res.measures.length);
+  const facet = facetOf(spec, r);
+  const time = chartIsTime(spec, r);
+  const notes: string[] = [];
+  const sourceIsPartial = res.groupsTotal > res.groups.length;
+  if (sourceIsPartial) notes.push(`Showing ${res.groups.length} of ${res.groupsTotal} groups in the saved result; this chart and its finding use only those shown. Narrow the question to inspect the others.`);
+  const low = (s: string) => s.trim().toLowerCase();
+  type Row = { heading: string; label: string; full: string; vals: (number | null)[] };
+  let rows: Row[] = res.groups.map(g => {
+    const heading = facet === undefined ? '' : (g.key[facet] ?? '');
+    const rest = facet === undefined ? g.key : g.key.filter((_, i) => i !== facet);
+    return { heading, label: (rest.length ? rest : g.key).join(' · '), full: g.key.join(' · '), vals: indexes.map(i => numOf(g.values[i])) };
+  });
+  if (spec.only?.length) {
+    const keep = new Set(spec.only.map(low));
+    const before = rows.length;
+    rows = rows.filter(x => [x.full, x.label, x.heading].some(part => keep.has(low(part))) || x.full.split(' · ').some(p => keep.has(low(p))));
+    if (rows.length < before) notes.push(`Only ${spec.only.join(', ')}.`);
+  }
+  if (spec.exclude?.length) {
+    const out = new Set(spec.exclude.map(low));
+    const gone = rows.filter(x => out.has(low(x.full)) || out.has(low(x.label)) || x.full.split(' · ').some(p => out.has(low(p))));
+    rows = rows.filter(x => !gone.includes(x));
+    if (gone.length) notes.push(`Left out: ${gone.map(x => x.full).join(', ')}.`);
+  }
+  if (!rows.length) return { why: `“${r.title}” has nothing left to draw after that.` };
+  if (spec.percent && !rows.some(row => row.vals.some(v => v !== null && v !== 0))) return { why: 'Percentages need a total above zero among the values shown.' };
+  const units = indexes.map(i => unitOf(spec, res, i));
+  const same = new Set(units).size <= 1;
+  let mode: 'group' | 'stack' | 'small' = !same || spec.layout === 'small' ? 'small' : spec.layout === 'stack' ? 'stack' : 'group';
+  if (mode === 'stack' && (units[0] === '%' || rows.some(row => row.vals.some(v => v !== null && v < 0)))) {
+    notes.push(units[0] === '%' ? 'Shares are not stacked into one column. Drawn side by side.' : 'A value below zero is not stacked. Drawn side by side.');
+    mode = 'group';
+  }
+  if (!same) notes.push('These measures are not the same unit, so each has its own chart.');
+  if (spec.compareResultId && facet !== undefined) notes.push('The comparison is not drawn across the separate charts.');
+  if (time && spec.top) notes.push('A time series stays in order, so it is not cut to the largest.');
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const list = groups.get(row.heading) ?? [];
+    list.push(row);
+    groups.set(row.heading, list);
+  }
+  const panels: ChartPanel[] = [];
+  for (const [heading, list] of groups) {
+    let drawn = list;
+    if (!time && (spec.type === 'pareto' || spec.top)) drawn = [...drawn].sort((a, b) => ((b.vals[0] ?? -Infinity) - (a.vals[0] ?? -Infinity)));
+    if (!time && spec.top && drawn.length > spec.top) {
+      notes.push(`${heading ? `${heading}: ` : ''}The top ${spec.top} of ${drawn.length}. The rest, not drawn: ${restNamed(drawn.slice(spec.top).map(x => x.label))}.`);
+      drawn = drawn.slice(0, spec.top);
+    }
+    const labels = drawn.map(x => x.label);
+    const column = (k: number): MeasureColumn => {
+      const raw = drawn.map(x => x.vals[k]);
+      const shown = raw.reduce<number>((sum, v) => sum + (v ?? 0), 0);
+      const values = spec.percent && shown ? raw.map(v => (v === null ? null : Math.round((v / shown) * 1000) / 10)) : raw;
+      return { measure: res.measures[indexes[k]] ?? '', unit: spec.percent ? '%' : units[k], values };
+    };
+    if (mode === 'small') {
+      for (let k = 0; k < indexes.length; k += 1) {
+        const col = column(k);
+        panels.push({ heading: [heading, col.measure].filter(Boolean).join(' — '), labels, columns: [col], layout: 'single' });
+      }
+    } else {
+      const columns = indexes.map((_index, k) => column(k));
+      panels.push({ heading, labels, columns, layout: columns.length > 1 ? (mode === 'stack' ? 'stack' : 'group') : 'single' });
+    }
+  }
+  const missing = panels.flatMap(p => p.columns.flatMap(col => col.values.flatMap((v, i) => (v === null ? [`${p.heading ? `${p.heading} · ` : ''}${p.labels[i]}`] : []))));
+  if (missing.length) notes.push(`Not recorded (no value, not zero): ${missing.join(', ')}.`);
+  if (spec.percent) notes.push('Each value is its share of what that measure shows — not of anything left out.');
+  const unit = panels[0]?.columns[0]?.unit ?? '';
+  if (spec.target !== undefined) notes.push(`${spec.targetLabel ?? 'Target'}: ${spec.target}${unit ? ` ${unit}` : ''}.`);
+  for (const n of res.notes) notes.push(n);
+  const bits: string[] = [];
+  let mark: number | undefined;
+  for (const p of panels) {
+    for (const col of p.columns) {
+      const found = findingOf(spec, { labels: p.labels, values: col.values, unit: col.unit });
+      if (!found) continue;
+      const who = [p.heading, p.columns.length > 1 ? col.measure : ''].filter(Boolean).join(' · ');
+      bits.push(who ? `${who}: ${found.text}` : found.text);
+      if (mark === undefined && found.mark !== undefined) mark = found.mark;
+    }
+  }
+  const primary = panels[0]?.columns[0];
+  const shown = (primary?.values ?? []).reduce<number>((sum, v) => sum + (v ?? 0), 0);
+  const finding = bits.join(' ');
+  const out: Series = {
+    labels: panels[0]?.labels ?? [], values: primary?.values ?? [], unit, notes: [...new Set(notes)],
+    measure: primary?.measure ?? '', total: spec.percent ? 100 : shown, panels,
+    ...(finding ? { finding: sourceIsPartial ? `Showing ${res.groups.length} of ${res.groupsTotal} groups. Among these: ${finding}` : finding } : sourceIsPartial ? { finding: `Showing ${res.groups.length} of ${res.groupsTotal} groups; the other groups are not drawn.` } : {}),
+    ...(mark !== undefined ? { mark } : {}),
+  };
+  return out;
+}
+
+/** Every plotted figure, in the order drawn, for the sentence beside the chart. */
+export function seriesSaid(s: Series): string {
+  const one = (labels: string[], values: (number | null)[], unit: string) => labels.map((label, i) => `${label} ${values[i] === null ? 'not recorded' : `${values[i]}${unit === '%' ? '%' : ''}`}`).join(', ');
+  if (!s.panels?.length) return one(s.labels, s.values, s.unit);
+  return s.panels.map(p => {
+    const body = p.columns.map(col => `${p.columns.length > 1 ? `${col.measure}: ` : ''}${one(p.labels, col.values, col.unit)}`).join('; ');
+    return p.heading ? `${p.heading} — ${body}` : body;
+  }).join('. ');
 }
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -209,6 +424,9 @@ export function specChange(a: ChartSpec | undefined, b: ChartSpec): string {
   if (a.target !== b.target) out.push(b.target !== undefined ? `a target of ${b.target}` : 'no target');
   if (a.title !== b.title) out.push(`titled “${b.title}”`);
   if (a.measure !== b.measure) out.push('another measure');
+  if ((a.measures ?? []).join('|') !== (b.measures ?? []).join('|')) out.push(b.measures && b.measures.length > 1 ? 'more than one measure' : 'one measure');
+  if (a.layout !== b.layout) out.push(b.layout === 'stack' ? 'stacked' : b.layout === 'small' ? 'separate charts' : 'side by side');
+  if (a.facet !== b.facet) out.push(b.facet !== undefined && b.facet >= 0 ? 'one chart per group' : 'one chart');
   if (a.unit !== b.unit || a.xLabel !== b.xLabel || a.yLabel !== b.yLabel) out.push('its labels');
   return out.join('; ') || 'no change';
 }
@@ -218,10 +436,11 @@ const FIG = /(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?%?|(?<![\w.])-?\d+(?:\.\d+)
 
 /** Every number a result holds, and what can honestly be read off it: its values, totals, rows, shares of the total, rounded to
  *  1 and 0 places. */
-function heldNumbers(rs: readonly DataResult[]): number[] {
+function heldNumbers(rs: readonly DataResult[], measured: MeasuredFigure[]): number[] {
   const out: number[] = [];
   for (const r of rs) {
     const res = r.result;
+    measureFigures(res.measures, res.groups, res.totals, measured);
     out.push(res.rowsMatched, res.rowsScanned, res.groupsTotal, res.groups.length);
     res.totals.forEach(v => { if (typeof v === 'number') out.push(v); });
     /* a result that shows fewer groups than it has lends no share of the ones it shows — their sum is not the total (the same rule
@@ -233,53 +452,61 @@ function heldNumbers(rs: readonly DataResult[]): number[] {
     for (let mi = 0; mi < res.measures.length; mi++) {
       const vals = res.groups.map(g => numOf(g.values[mi]));
       if (mi >= firstDerived) {
-        const pct = !!res.derived?.[mi - firstDerived]?.fraction;
-        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) { out.push(v); if (pct) out.push(v * 100, Math.abs(v) * 100); }
+        const spec = res.derived?.[mi - firstDerived];
+        for (const v of [...vals, numOf(res.totals[mi] ?? null)]) if (v !== null) {
+          out.push(v);
+          const pct = !!spec?.fraction && (spec.op !== 'ratio' || spec.format === 'percent' || Math.abs(v) <= 2);
+          if (pct) holdShare(v * 100, out, measured);
+        }
         continue;
       }
       const shown = vals.reduce<number>((s, v) => s + (v ?? 0), 0);
       const whole = numOf(res.totals[mi] ?? null);
-      const tot = !cut ? shown : whole !== null && /^(sum of |count of |rows$)/i.test(res.measures[mi]) ? whole : 0;
-      for (const v of vals) if (v !== null) { out.push(v); if (tot) out.push((v / tot) * 100); }
-      if (!cut) out.push(shown);
+      const additive = /^(sum of |count of |rows$)/i.test(res.measures[mi]);
+      const tot = additive ? (cut ? whole ?? 0 : shown) : 0;
+      for (const v of vals) if (v !== null) { out.push(v); if (tot) holdShare((v / tot) * 100, out, measured); }
+      if (!cut && additive) out.push(shown);
     }
     for (const g of res.groups) out.push(g.rows);
   }
   return out;
 }
 
-const PACK_G = /^g\b/i;
-
-/** Numbers that are part of a row's label (500 in "500g"), never figures in a report. `labelSources` may be every result in the
- *  conversation, while `rs` is what the section rests on. */
-function labelNumbers(rs: readonly DataResult[]): Set<string> {
-  const out = new Set<string>();
-  for (const r of rs) for (const g of r.result.groups) for (const k of g.key) {
-    for (const m of k.match(FIG) ?? []) out.add(m);
-    for (const m of k.matchAll(/(\d+(?:\.\d+)?)\s*(?:g|kg|ml|l|lb|oz)\b/gi)) out.add(m[1].replace(/,/g, ''));
+/** Only the actual appearance of a complete row label is exempt. Its digits elsewhere are ordinary claims. */
+function labelRanges(text: string, rs: readonly DataResult[]) {
+  const prose = text.toLowerCase();
+  const labels = new Set(rs.flatMap(r => r.result.groups.flatMap(g => g.key)).filter(label => /\d/.test(label) && /\p{L}/u.test(label)));
+  const ranges: [number, number][] = [];
+  for (const original of labels) {
+    const label = original.trim().toLowerCase();
+    for (let start = prose.indexOf(label); start >= 0; start = prose.indexOf(label, start + label.length)) {
+      const end = start + label.length;
+      if (!/[\p{L}\d]/u.test(prose[start - 1] ?? '') && !/[\p{L}\d]/u.test(prose[end] ?? '')) ranges.push([start, end]);
+    }
   }
-  return out;
+  return ranges;
 }
-
-const heldHit = (h: number, n: number, tol: number) => Math.abs(h - n) <= tol || Math.abs(Math.abs(h) - Math.abs(n)) <= tol;
 
 /** The figures written in a text that none of its results hold (to the rounding written) — years, small counts of things named
  *  ("top five", "3 shifts" written as words or digits under 10) and the results' own labels are not figures. */
 export function unbackedFigures(text: string, rs: readonly DataResult[], labelSources?: readonly DataResult[]): string[] {
-  const held = heldNumbers(rs);
-  const labels = labelNumbers(labelSources ?? rs);
+  const measured: MeasuredFigure[] = [];
+  const held = heldNumbers(rs, measured);
+  const labels = labelRanges(text, labelSources ?? rs);
   const out: string[] = [];
   for (const m of text.matchAll(FIG)) {
     const raw = m[0];
     const at = m.index ?? 0;
-    const n = Number(raw.replace(/[,%]/g, ''));
-    if (!Number.isFinite(n) || labels.has(raw) || labels.has(raw.replace(/,/g, ''))) continue;
-    if (PACK_G.test(text.slice(at + raw.length, at + raw.length + 2))) continue;
-    if (Number.isInteger(n) && Math.abs(n) < 10) continue;
-    if (Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
+    const token = figureToken(text, m);
+    const unitName = writtenUnit(text, m);
+    const n = token.value;
+    if (!Number.isFinite(n) || labels.some(([start, end]) => at >= start && at + raw.length <= end)) continue;
+    if (!unitName && !token.explicit && !raw.endsWith('%') && Number.isInteger(n) && Math.abs(n) < 10) continue;
+    if (!unitName && !token.explicit && !raw.includes(',') && !raw.endsWith('%') && Number.isInteger(n) && n >= 1990 && n <= 2100) continue;
     const dp = (raw.replace('%', '').split('.')[1] ?? '').length;
     const tol = 0.5 * 10 ** -dp + 1e-9;
-    if (!held.some(h => heldHit(h, n, tol))) out.push(raw);
+    const matches = (h: number) => matchesFigure(h, n, tol, token.explicit);
+    if (!held.some(matches) || !agreesWithUnit(unitName, measured, matches)) out.push(token.raw);
   }
   return [...new Set(out)];
 }
@@ -320,6 +547,10 @@ export type ReportOp =
  *  conversation result that backs a figure still unmatched (build_report); off on refresh so stale results do not clear Check this. */
 export function checkSection(s: ReportSection, results: ReadonlyMap<string, DataResult>, charts: ReadonlyMap<string, Chart>, fillEvidence = true): { ok: true; s: ReportSection } | { ok: false; why: string } {
   if (s.kind === 'chart') {
+    if (s.studyId || s.picture) {
+      if (!s.studyId || (s.picture !== 'control' && s.picture !== 'capability')) return { ok: false, why: 'A study picture needs the study and whether it is the control chart or the capability plot. The picture is the one on that study; its numbers are not typed here.' };
+      return { ok: true, s: { ...s, chartId: undefined, evidence: s.evidence ?? [] } };
+    }
     const c = s.chartId ? charts.get(s.chartId) : undefined;
     if (!c) return { ok: false, why: 'A chart section needs a chart made in this conversation (its id).' };
     const spec = chartNow(c);

@@ -32,7 +32,7 @@ export interface RawCell { col: number; t: string; s: number; v?: string; f?: st
 export interface RawRow { row: number; cells: RawCell[]; /** Hidden — by a filter, or by hand. */ hidden?: boolean }
 
 const CELL = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g;
-const V = /<v>([\s\S]*?)<\/v>/;
+const V = /<v(?:\s[^>]*?)?>([\s\S]*?)<\/v>/;
 const F = /<f\b[^>]*?(?:\/>|>([\s\S]*?)<\/f>)/;
 const T = /<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g;
 

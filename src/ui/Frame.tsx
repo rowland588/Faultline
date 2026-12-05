@@ -198,8 +198,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
           <LunaSlot kind="panel" className="luna-slot-panel" />
           {panel === 'min' && (
             <button type="button" className="luna-min" data-luna-min onClick={() => setLunaPanel('open')}>
-              <LunaGlobe className="luna-min-orb" />
-              <span className="luna-min-l">Luna</span><span className="luna-min-s">tap to talk</span>
+              <LunaGlobe className="luna-min-orb" /><span className="luna-min-s">tap to talk</span>
             </button>
           )}
         </aside>
@@ -500,7 +499,6 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
         <div className="nv-rail-head">
           <button type="button" className="nv-rail-brand" onClick={() => nav('/')} aria-label={`${PRODUCT.name} — home`}>
             <LogoMark size={34} id="rail" />
-            <span className="nv-rail-name">{PRODUCT.mark}</span>
           </button>
           <p className="nv-rail-tag">{PRODUCT.line}</p>
         </div>

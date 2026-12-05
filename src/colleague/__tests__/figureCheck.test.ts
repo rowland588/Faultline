@@ -8,7 +8,7 @@ const result = { resultId: 'R1', result: { measures: ['sum of minutes'], groups:
 
 describe('checkFigures', () => {
   it('finds a result\'s figures, its shares and its rounding; marks what nothing holds', () => {
-    const text = 'Sealer lost 264 kg of the 429 — 61.5% of it. The Filler lost about 97 kg. That is 3 stations, 12 stops, in 2026 on 10/11 at 13:42; the Bagger is 15.9% and the wrapper lost 1,250 kg.';
+    const text = 'Sealer lost 264 minutes of the 429 — 61.5% of it. The Filler lost about 97 minutes. That is 3 stations, 12 stops, in 2026 on 10/11 at 13:42; the Bagger is 15.9% and the wrapper lost 1,250 kg.';
     const c = checkFigures(text, [{ says: 'Seen 12 stops.', data: result }], ['today 2026-11-10']);
     expect(c.unsure).toEqual(['1,250']);
     expect(c.checked).toBe(7);
@@ -199,5 +199,43 @@ describe('a year is not a figure — but a number with its thousands marked is n
     expect(checkFigures('August carries 30% of the rejects.', [{ data }], []).unsure).toEqual([]);
     /* a derived figure that is not a fraction lends itself only: a rank of 2 is not "200%" */
     expect(checkFigures('That is 200% of plan.', [{ data: { ...data, groups: [{ key: ['x'], values: [1, 1, null, null, 2] }], totals: [1, 1, null, null, null] } }], []).unsure).toEqual(['200%']);
+    /* a ratio well above one is the ratio, not a percentage, unless its format says percent */
+    const wide = {
+      measures: ['sum of Packs', 'sum of Target', 'packs a target'], groupsTotal: 1,
+      groups: [{ key: ['Line 1'], values: [9, 2, 4.5] }],
+      totals: [9, 2, 4.5],
+      derived: [{ as: 'packs a target', op: 'ratio', a: 'sum of Packs', b: 'sum of Target', fraction: true }],
+    };
+    expect(checkFigures('That is 450% of target.', [{ data: wide }], []).unsure).toEqual(['450%']);
+    expect(checkFigures('The ratio is 4.5.', [{ data: wide }], []).unsure).toEqual([]);
   });
+});
+
+it('checks the direction of an explicitly signed variance against the saved working', () => {
+  const source = [{says:'Shift A variance was −£88,536.'}];
+  expect(checkFigures('Variance was +£88,536.', source, []).unsure).toEqual(['+£88,536']);
+  expect(checkFigures('Variance was −£88,536.', source, []).unsure).toEqual([]);
+  expect(checkFigures('The shortfall was £88,536.', source, []).unsure).toEqual([]);
+  expect(markFigures('A −£88,536, B +£88,536.', ['+£88,536']).filter(x=>x.check)).toEqual([{text:'+£88,536',check:true}]);
+  expect(checkFigures('The adjustment was £4.', [], []).unsure).toEqual(['4']);
+  expect(checkFigures('Variance was −12%.', [{data:{v:-0.12}}], []).unsure).toEqual([]);
+});
+
+it('does not turn 42 documented minutes into £42 or 42 kg', () => {
+  const time = [{data:{result:{measures:['sum of minutes'], groups:[{key:['Bagger'],values:[42]}], totals:[42]}}}];
+  expect(checkFigures('Downtime cost £42.', time, []).unsure).toEqual(['42']);
+  expect(checkFigures('The Bagger lost 42 kg.', time, []).unsure).toEqual(['42']);
+  expect(checkFigures('The Bagger lost 42 minutes.', time, []).unsure).toEqual([]);
+  expect(checkFigures('Downtime cost £42.', [...time, {says:'Idle labour cost £42.'}], []).unsure).toEqual([]);
+  expect(checkFigures('The lost time cost £42.', [], ['We timed 42 minutes on Line B.']).unsure).toEqual(['42']);
+});
+
+it('checks a percentage against calculated shares separately from timed minutes', () => {
+  const data = {groups:[{values:[30]}, {values:[90]}], totals:[120], measures:['sum of minutes']};
+  expect(checkFigures('Jams accounted for 30%.', [{data}], []).unsure).toEqual(['30%']);
+  expect(checkFigures('Jams cost 30 minutes, or 25% of downtime.', [{data}], []).unsure).toEqual([]);
+  expect(checkFigures('The loss was 30%.', [], ['The verified loss rate was 0.3%.']).unsure).toEqual(['30%']);
+  expect(checkFigures('The loss was 0.3%.', [], ['The verified loss rate was 0.3%.']).unsure).toEqual([]);
+  const fraction = {groups:[{values:[0.3]}, {values:[0.9]}], measures:['avg of minutes']};
+  expect(checkFigures('The loss was 30%.', [{data:fraction}], []).unsure).toEqual(['30%']);
 });

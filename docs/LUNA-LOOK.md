@@ -1,3 +1,7 @@
+## 5 December — one instrument, the morning kept
+
+The room stays the pale morning. The bar’s coloured line is one filament of sea. The empty page holds one pool of sky and a hint of the horizon, not four coloured clouds. The globe is the same glass at every size: a deep core, a fine grid, one bright ring and two quiet ones. Listening keeps the sea. Thinking, getting ready and reconnecting take the under-way indigo, and the screen still says that word. Speaking takes the horizon’s gold. Ended and stopped stay quiet. The thinking ring turns slowly. Motion still stops when the person asks for less of it. The factory’s five state colours are unchanged, and a figure still sits on paper.
+
 ## 25 November — Luna’s globe across the app
 
 The empty Luna page uses a larger blue and turquoise sphere with a fine latitude/longitude grid and three slow orbital lines. The room stays pale and uncluttered, and the globe is larger on a phone so it is legible there. CSS motion stops for reduced-motion users. The same blue globe appears in the conversation header, replies, the compact voice bar, both full-screen voice surfaces and launchers. Small saved avatars stay still. Voice movement responds to the current listening, thinking and speaking state.

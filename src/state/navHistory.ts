@@ -72,8 +72,14 @@ export function startTrail(): void {
     listeners.forEach(f => f());
   });
 }
+function currentPosition(): number {
+  return typeof window === 'undefined' ? position : statePosition() ?? position;
+}
+export function previousPageHash(): string | undefined {
+  return previousPage(mem, here(), currentPosition())?.hash;
+}
 export function pageBackDistance(): number | undefined {
-  const at = typeof window === 'undefined' ? position : statePosition() ?? position;
+  const at = currentPosition();
   const previous = previousPage(mem, here(), at);
   return previous ? at - previous.position : undefined;
 }

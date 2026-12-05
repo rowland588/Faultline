@@ -347,6 +347,15 @@ export async function listAllPaceTodos(): Promise<PaceTodoRow[]> {
  *  without remembering to, and reopening a step clears it. A step that arrives
  *  already done from another device keeps the day it came with. */
 export async function putPaceTodo(t: PaceTodoRow, fromProjectLine = false): Promise<void> {
+  await writePaceTodo(t, fromProjectLine, false);
+}
+
+/** If confirmation is replayed, return what was actually kept, including subsequent edits. */
+export function createPaceTodoOnce(t: PaceTodoRow, fromProjectLine: boolean): Promise<PaceTodoRow> {
+  return writePaceTodo(t, fromProjectLine, true);
+}
+
+async function writePaceTodo(t: PaceTodoRow, fromProjectLine: boolean, createOnly: boolean): Promise<PaceTodoRow> {
   const db = await getDB();
   const tx = db.transaction(fromProjectLine ? ['pace_todos', 'pace_ppm'] : ['pace_todos'], 'readwrite');
   if (fromProjectLine) {
@@ -357,6 +366,7 @@ export async function putPaceTodo(t: PaceTodoRow, fromProjectLine = false): Prom
   }
   const store = tx.objectStore('pace_todos');
   const before = await store.get(t.id);
+  if (before && createOnly) { await tx.done; return before; }
   /* Stamped only on a real move to done. One already done before the day was
      kept stays as it was — it must not claim it was done today the next time
      somebody fixes a typo in it. */
@@ -365,6 +375,7 @@ export async function putPaceTodo(t: PaceTodoRow, fromProjectLine = false): Prom
   await store.put({ ...t, ownerId:t.ownerId ?? before?.ownerId, sources:withActionSources(before?.sources,t.sources ?? []), doneOn, updatedAt: now() });
   await tx.done;
   signalWrite();
+  return t;
 }
 export async function deletePaceTodo(id: ID): Promise<void> {
   const db = await getDB();

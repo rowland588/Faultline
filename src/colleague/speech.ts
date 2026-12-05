@@ -12,6 +12,9 @@
  * Pure: no timers, no browser. The screen (screens/AiModeScreen with colleague/VoiceMode) feeds them what happened. */
 
 import { MAX_PIECE, phrases, splitLong, stubPhrase } from './delivery';
+import { briefJobClose, SPOKEN_WORD_CAP } from './job';
+
+export { SPOKEN_WORD_CAP };
 
 /* ================================================================ what is said out loud */
 
@@ -40,22 +43,39 @@ export function forSpeech(text: string): string {
 }
 
 
+/** How far into the cleaned reply the ear keeps. The cap is a leading prefix, the same cutter as a job close. */
+function earEnd(words: string): number {
+  const ear = briefJobClose(words, SPOKEN_WORD_CAP);
+  if (words.startsWith(ear)) return ear.length;
+  const bare = ear.endsWith('.') ? ear.slice(0, -1) : ear;
+  if (bare && words.startsWith(bare)) return bare.length;
+  return Math.min(ear.length, words.length);
+}
+
 /** The words in phrases (colleague/delivery phrases, 11 November): a sentence each — a fresh utterance gets the engine's own sentence
  *  intonation and the breath after it — very short sentences joined to the next, a long one broken at a clause so no utterance runs
- *  on (Chrome's network voices fall silent after about fifteen seconds of one). The first is a sentence, so it is said at once. */
+ *  on (Chrome's network voices fall silent after about fifteen seconds of one). The first is a sentence, so it is said at once.
+ *  A whole reply is cut to SPOKEN_WORD_CAP words first. The screen still shows the full reply. */
 export function speechChunks(text: string, max = MAX_PIECE): string[] {
-  const words = forSpeech(text);
+  const words = briefJobClose(forSpeech(text), SPOKEN_WORD_CAP);
   if (!words) return [];
   return phrases(words).flatMap(p => (p.length > max ? splitLong(p, max) : [p]));
 }
 
 /** A reply still being written: the finished sentences not yet handed to the voice (`said` characters of forSpeech so far),
- *  and how far that now reaches. The last sentence waits until it is finished — or until the reply is done. */
+ *  and how far that now reaches. The last sentence waits until it is finished — or until the reply is done.
+ *  Nothing past the ear cap is handed on. Once the cap is reached, `upTo` moves to the end of the cleaned reply so the rest stays on screen. */
 export function nextChunks(soFar: string, said: number, done: boolean): { chunks: string[]; upTo: number } {
   const words = forSpeech(soFar);
-  const rest = words.slice(said);
-  if (!rest.trim()) return { chunks: [], upTo: said };
-  if (done) return { chunks: speechChunks(rest), upTo: words.length };
+  const limit = earEnd(words);
+  const bound = limit < words.length;
+  if (said >= limit) return { chunks: [], upTo: done || bound ? words.length : said };
+  const rest = words.slice(said, limit);
+  if (!rest.trim()) return { chunks: [], upTo: done || bound ? words.length : said };
+  if (done || bound) {
+    const say = bound && !/[.!?…]$/.test(rest.trim()) ? `${rest.trim()}.` : rest;
+    return { chunks: speechChunks(say), upTo: words.length };
+  }
   /* only what ends at a sentence end is ready — a one-word stub (“Yes.”) waits for the next sentence, so it is not said alone */
   const m = [...rest.matchAll(/[.!?…](?=\s)/g)].pop();
   if (!m || m.index === undefined) return { chunks: [], upTo: said };
@@ -102,37 +122,52 @@ export function voiceCommand(words: string): 'stop' | 'end' | null {
   return null;
 }
 
-/** Whether words heard while Faultline is speaking are its own voice coming back through the microphone — most of their words in
- *  what it is saying — and not the person. */
-export function isEcho(heard: string, speaking: string): boolean {
-  const h = heard.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+const playbackTokens = (text: string): string[] =>
+  text.toLowerCase().replace(/[’']/g, '').match(/[a-z0-9]+/g) ?? [];
+
+// Common recogniser variations that do not supply a different machine, quantity or negation.
+const echoFillers = new Set(['a', 'an', 'the', 'has', 'had', 'have', 'just', 'uh', 'um']);
+function matchesPlayback(h: string[], s: string[]): boolean {
   if (!h.length) return true;
-  const said = speaking.toLowerCase().match(/[a-z0-9']+/g) ?? [];
-  // An in-order phrase from playback is echo. A question can use all the same words in a different order.
-  return (' ' + said.join(' ') + ' ').includes(' ' + h.join(' ') + ' ');
+  for (let start = 0; start < s.length; start++) {
+    if (s[start] !== h[0]) continue;
+    let prefix = 1;
+    while (prefix < h.length && s[start + prefix] === h[prefix]) prefix++;
+    if (prefix === h.length) return true;
+    if (h.length < 4) continue;
+    for (const difference of [-1, 0, 1]) {
+      const end = start + h.length + difference;
+      if (end > s.length) continue;
+      let suffix = 0;
+      while (suffix < h.length - prefix && h[h.length - 1 - suffix] === s[end - 1 - suffix]) suffix++;
+      if (!suffix || prefix + suffix < Math.max(3, h.length - 1)) continue;
+      const heardGap = h.slice(prefix, h.length - suffix);
+      const spokenGap = s.slice(start + prefix, end - suffix);
+      if (heardGap.length <= 1 && spokenGap.length <= 1 &&
+          heardGap.every(word => echoFillers.has(word)) && spokenGap.every(word => echoFillers.has(word))) return true;
+      // “Several different figures” can be transcribed as “several figures”.
+      // Keep “a different machine” and other meaningful corrections audible.
+      if (!heardGap.length && spokenGap.length === 1 && spokenGap[0] === 'different' &&
+          /^(several|many|multiple|various)$/.test(h[prefix - 1])) return true;
+    }
+  }
+  return false;
+}
+
+export function isEcho(heard: string, speaking: string): boolean {
+  return matchesPlayback(playbackTokens(heard), playbackTokens(speaking));
 }
 
 /** Whether words heard just AFTER the voice stopped are its own last words arriving late from the recogniser, and not the
  *  person's answer: a run of three or more of its words in its own order, or its very last one or two words — never a short
  *  answer that merely shares a word with the question ("the wrapper" after "the wrapper or the filler?"). */
 export function isEchoTail(heard: string, said: string): boolean {
-  const h = heard.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const h = playbackTokens(heard);
   if (!h.length) return true;
-  const s = said.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const s = playbackTokens(said);
   if (!s.length) return false;
   if (h.length <= 2) return h.join(' ') === s.slice(-h.length).join(' ');
-  let best = 0;
-  for (let i = 0; i < s.length; i++) {
-    let k = 0;
-    while (k < h.length && i + k < s.length && s[i + k] === h[k]) k++;
-    best = Math.max(best, k);
-    for (let j = 1; j < h.length && best < h.length; j++) {
-      let m = 0;
-      while (j + m < h.length && i + m < s.length && s[i + m] === h[j + m]) m++;
-      best = Math.max(best, m);
-    }
-  }
-  return best >= 3 && best / h.length >= 0.6;
+  return matchesPlayback(h, s);
 }
 
 /* ================================================================ the conversation's states */
@@ -176,3 +211,18 @@ export const VOICE_SAID: Record<VoiceState, string> = {
   processing: 'Luna is thinking…', preparing: 'Getting the answer ready', speaking: 'Speaking', interrupted: 'Stopped — go ahead',
   recovering: 'Reconnecting…', error: 'Stopped', ended: 'Conversation ended',
 };
+
+/** A note says this while the phone is writing the room down. The ring stays the listening colour. The sound is not kept. */
+export const TAKING_DOWN = 'Recording the room';
+
+/** The word under the orb. A note that is listening says Recording the room. A card still says it is waiting. */
+export function voiceStatus(state: VoiceState, takingDown: boolean, cardWaiting: boolean): string {
+  if (cardWaiting && state !== 'speaking' && state !== 'preparing') return 'Waiting for your word — say “yes, do it” or “not now”';
+  if (takingDown && (state === 'listening' || state === 'transcribing' || state === 'interrupted')) return TAKING_DOWN;
+  return VOICE_SAID[state];
+}
+
+/** The line under the orb when nothing has been heard yet. */
+export function voiceHeardHint(takingDown: boolean): string {
+  return takingDown ? 'The words stay in the note. The sound is not kept.' : 'Say what you need — pause and Luna answers.';
+}

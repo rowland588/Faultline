@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run && vite build",
+    "build": "node scripts/factory-films.mjs && node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

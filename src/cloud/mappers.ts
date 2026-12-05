@@ -12,7 +12,9 @@ import type { Criterion, Program, ProgramState, SignOff } from '../lib/programs'
 import { statusFromRow } from '../lib/programStatus';
 import type { Standard, StandardMark } from '../tools/linestandard/standard';
 import { factsOf, listById, type StudyUse, type ToolStudy } from '../lib/study';
+import { libraryMediaKeys } from '../colleague/mediaLibrary';
 import { footageKeys, forTheCloud } from '../tools/video/footage';
+import { stampWalkFacts } from '../lib/walk';
 import type { Segment, SnagAsset, Snag } from '../snag/types';
 import { isWaste } from '../tools/waste/waste';
 import { talkMediaKeys } from '../tools/talk/talk';
@@ -745,7 +747,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
     /* A video study's footage and its poster, while it has them
        (supabase/VIDEO_MEDIA.sql: the cloud takes a file a study names). */
     /* a video study's footage, and a Line Talk's recordings and photos (lib/talk) */
-    mediaKeys: l => { const s = l as ToolStudy; return [...footageKeys(s.facts ?? {}), ...talkMediaKeys(s.facts ?? {}), ...docMediaKeys(s.facts ?? {}), ...attachMediaKeys(s.facts ?? {})].flatMap(f => k(f.key, f.mime, s.ownerId)); },
+    mediaKeys: l => { const s = l as ToolStudy; return [...footageKeys(s.facts ?? {}), ...talkMediaKeys(s.facts ?? {}), ...docMediaKeys(s.facts ?? {}), ...attachMediaKeys(s.facts ?? {}), ...libraryMediaKeys(s.facts ?? {})].flatMap(f => k(f.key, f.mime, s.ownerId)); },
     nested: ['facts'],
     toRow: (l, fallbackOwner) => {
       const s = l as ToolStudy;
@@ -754,7 +756,7 @@ export const MAPS: Record<SyncKind, EntityMap> = {
         workspace_id: s.workspaceId ?? null, project_id: s.projectId || null,
         machine: s.machine ?? null, asset_id: s.assetId ?? null,
         product: s.product ?? null, program_id: s.programId ?? null, standard_id: s.standardId ?? null,
-        agreed: s.agreed ?? null, facts: forTheCloud(s.facts ?? {}), uses: s.uses ?? [],
+        agreed: s.agreed ?? null, facts: stampWalkFacts(forTheCloud(s.facts ?? {})), uses: s.uses ?? [],
         started_at: s.startedAt, closed_at: s.closedAt ?? null,
         receipt: s.receipt ?? null, overrule: s.overrule ?? null,
         created_at: s.createdAt, updated_at: s.updatedAt, deleted_at: s.deletedAt ?? null,

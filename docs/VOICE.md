@@ -1,5 +1,7 @@
 # Voice — dictation and the two-way voice conversation (9 November)
 
+**2 December — Luna’s own voice.** When `XAI_API_KEY` is set, replies are spoken with the library voice `luna` (`/api/luna-speak`, signed-in only). The key is not in the browser. Speed still follows the existing delivery. Pitch stays with the phone’s voice. If the server has no key, the person has picked a phone voice, or a sentence fails, she uses `speechSynthesis` as before.
+
 **25 November — interrupting Luna.** Conversation listens during playback on speakers and headsets by default. Say “Luna, stop” to silence her and leave the microphone ready, or speak a new question to take the floor. A recognised command stays out of the chat. The first distinct words on speakers interrupt playback. On a recognised headset speech onset can silence it sooner. Voice settings also offer headset-only or tap-to-interrupt. The browser and device still supply speech recognition.
 
 
@@ -134,7 +136,12 @@ Functionality B (`docs/LUNA-ROOM.md` §5). The chat thread is hidden; **Chat** r
   on the phone itself when on-device recognition is offered and chosen. **Faultline never receives, records or keeps audio**; no
   microphone stream is opened by Faultline itself.
 - **The words** (the transcript) go to Faultline's `assist` gateway as the conversation's turns, as typed words do, and are kept in
-  the conversation (the person's own records, under RLS).
+  the conversation (the person's own records, under RLS). A note keeps those words in the chat and does not send them on until
+  the person addresses Luna. The note desk has Record the room, Take a photo, a line to write, and Done for now.
+  Saying “record the room” presses that same control. Stop recording stops it. Done for now leaves the note in Notes.
+  Opening it again continues the same note. While the room is on, the screen says *Recording the room*.
+  A line that is only a place asks once, on the screen, whether to keep it as where the person is. Yes sets the place. Not now leaves the words. The sentence alone does not.
+  Faultline still does not receive, record, or keep the audio.
 - **Faultline's voice** is the phone's own text-to-speech; the reply's words are not sent anywhere to be spoken.
 - The Claude key stays server-side in the gateway; nothing of this changes the security model.
 

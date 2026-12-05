@@ -1,7 +1,6 @@
 import { uid } from '../lib/ids';
 import { getProject, getWorkspace, getStudy, listStudies, patchStudy } from '../db';
-import { methodByKey, methodOfProject } from '../lib/methods';
-import { howTool, openable } from '../project/method/methodTools';
+import { howTool, openToolId } from '../project/method/methodTools';
 import { customerKey } from '../lib/customers';
 import { activeClientNow } from '../lib/activeClient';
 import { customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
@@ -92,16 +91,16 @@ export const composeProjectTools: Capability = {
   validate: raw => checkObject(raw, { toolIds: { kind: 'strings', label: 'catalogue tool IDs', required: true, min: 1, max: 20 } }),
   allowed: async ctx => { const p = await scopedProject(ctx); return p.ok ? mayEdit(ctx, p.id) : p; },
   async preview(_ctx, input: { toolIds: string[] }) {
-    const names = input.toolIds.map(id => { const h = howTool(id); return h.how === 'unknown' ? id : h.entry.name; });
+    const names = input.toolIds.map(id => { const resolved = openToolId(id) ?? id; const h = howTool(resolved); return h.how === 'unknown' ? id : h.entry.name; });
     return 'Set the project tools to ' + names.join(', ') + '?';
   },
   async run(ctx, input: { toolIds: string[] }) {
     const p = await scopedProject(ctx);
     if (!p.ok) return p;
-    const method = methodByKey(methodOfProject(p.project));
-    const available = new Set(method?.sections.flatMap(s => s.tools));
-    const toolIds = [...new Set(input.toolIds)];
-    if (toolIds.some(id => !available.has(id) || !openable(howTool(id)))) return { ok: false, why: 'Choose available catalogue tools from the linked method.' };
+    const resolved = input.toolIds.map(id => openToolId(id));
+    const missing = input.toolIds.filter((_, i) => !resolved[i]);
+    if (missing.length) return { ok: false, why: `These are not openable catalogue tools: ${missing.join(', ')}.` };
+    const toolIds = [...new Set(resolved.filter((id): id is string => !!id))];
     await patchStudy(p.folder.id, cur => ({ facts: { ...cur.facts, toolIds } }));
     return { ok: true, says: 'The tool set is saved in Project overview.', refs: [] };
   },

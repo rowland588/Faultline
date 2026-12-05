@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { conversationWindow } from '../conversationWindow';
+import type { GatewayTurn } from '../conversation';
+import { readColleagueAsk } from '../../tools/colleague/colleagueAssist';
+
+const person = (text: string, at: string): GatewayTurn => ({ role: 'person', text, at });
+const luna = (text: string, at: string): GatewayTurn => ({ role: 'colleague', text, at });
+
+describe('the history shared with the model', () => {
+  it('passes a short conversation through intact', () => {
+    const history = [person('Compare the two shifts', '1'), luna('On which machine?', '2'), person('Monarch', '3')];
+    expect(conversationWindow(history).turns).toBe(history);
+  });
+
+  it('resolves a short follow-up using the subject of the preceding question', () => {
+    const definition = person('Monarch is the carton sealer.', 'first');
+    const history = [definition, ...Array.from({length: 80}, (_, i) => person('Maintenance update', String(i))),
+      luna('Which shift on Monarch?', 'later'), person('Nights', 'now')];
+    expect(conversationWindow(history).turns).toContainEqual(definition);
+  });
+
+  it('keeps a spoken correction after the matched exchange even when the speaker omits the machine name', () => {
+    const correction = person('Sorry, Line B.', '3');
+    const history = [person('Monarch is a carton sealer on Line A.', '1'), luna('Understood.', '2'),
+      correction, luna('Got it.', '4'), ...Array.from({length: 80}, (_, i) => person('Shift handover logged.', String(i + 5))),
+      person('Where did we say Monarch belongs?', 'now')];
+    const selected = conversationWindow(history).turns;
+    expect(selected).toContainEqual(correction);
+    expect(selected.indexOf(correction)).toBeGreaterThan(selected.indexOf(history[0]));
+  });
+
+  it('keeps two consecutive corrections without extending recall into the next topic', () => {
+    const history = [person('Monarch is the carton sealer in Hall A.', '1'), luna('Understood.', '2'),
+      person('Sorry, Hall B.', '3'), luna('Understood.', '4'), person('Final correction: Hall C.', '5'),
+      luna('Understood.', '6'), person('What time is lunch?', '7'), luna('At twelve.', '8'),
+      ...Array.from({length: 80}, (_, i) => person('Maintenance handover filed.', String(i+9))),
+      person('Where did we put Monarch?', 'now')];
+    const sent = conversationWindow(history).turns;
+    expect(sent).toContainEqual(history[4]);
+    expect(sent).not.toContainEqual(history[6]);
+    expect(history[0].text).toContain('Hall A');
+  });
+
+  it('retrieves the original sentence from the middle of a long pasted shift handover', () => {
+    const detail = 'Monarch uses the Kestrel clutch. Its supplier reference is XA-918.';
+    const pasted = person('Briefing opens. ' + 'General shift notes. '.repeat(900) + detail + ' Routine shift notes.'.repeat(900) + ' End of briefing.', 'handover');
+    const question = person('Which clutch and supplier reference did we give for Monarch?', 'now');
+    const history = [pasted, ...Array.from({length:100}, (_, i) => person('Standard handover filed.', String(i))), question];
+    const selected = conversationWindow(history);
+    const sent = selected.turns.find(t => t.at === 'handover');
+    expect(sent?.text).toContain(detail);
+    expect(sent?.text).toMatch(/^Briefing opens[\s\S]*End of briefing\.$/);
+    expect(sent!.text.length).toBeLessThanOrEqual(12000);
+    expect(readColleagueAsk({turns:selected.turns}).ok).toBe(true);
+    expect(pasted.text.length).toBeGreaterThan(30000);
+  });
+
+  it('keeps the words following a rare label at the edge of a matching passage', () => {
+    const detail = 'Kestrel clutch, supplier reference XA-918.';
+    for (const gap of [14000, 14958, 14965, 14975, 14990]) {
+      const pasted = person('Shift '.repeat(Math.ceil(gap/6)).slice(0,gap) + ' ' + detail + ' Closing notes.'.repeat(900), 'paste');
+      const sent = conversationWindow([pasted, person('What was said about Kestrel?', 'now')]);
+      expect(sent.turns[0].text).toContain(detail);
+      expect(sent.turns[0].text.length).toBeLessThanOrEqual(12000);
+    }
+  });
+
+  it('fits a text-heavy chat including the original request and its final qualification across tool continuations', () => {
+    const history = Array.from({length: 35}, (_, i) => person('weekly handover '.repeat(800), String(i)));
+    const request = person('Compare the shifts. ' + 'detail '.repeat(2200) + 'Exclude planned downtime.', 'request');
+    const carry = [luna('working '.repeat(1600), 'working'), person('Continue the comparison.', 'now')];
+    const window = conversationWindow([...history, request, ...carry], history.length);
+    expect(window.excerpted).toBe(true);
+    const sent = window.turns.find(t => t.at === 'request');
+    expect(sent?.text).toMatch(/^Compare the shifts\.[\s\S]*Exclude planned downtime\.$/);
+    expect(window.turns[window.turns.length - 1]).toEqual(carry[1]);
+    expect(readColleagueAsk({turns: window.turns}).ok).toBe(true);
+    expect(window.turns.reduce((n, t) => n + t.text.length, 0)).toBeLessThan(75_000);
+  });
+});

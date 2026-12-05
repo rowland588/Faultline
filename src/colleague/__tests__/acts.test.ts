@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationAct, reportInputOf } from '../acts';
+import { conversationAct, discussionOnly, reportInputOf } from '../acts';
 import { addDays } from '../../lib/weeks';
 import type { Chart, DataResult } from '../../lib/data/outputs';
 
@@ -83,8 +83,34 @@ describe('reportInputOf — the latest chart, else the latest result', () => {
     expect(reportInputOf({ charts: [], results: [result('R1', 1)] })?.sections[0]).toMatchObject({ kind: 'table', resultId: 'R1' });
     expect(reportInputOf({ charts: [], results: [] })).toBeNull();
   });
+  it('includes every selected measure, even when only one has a chart', () => {
+    const data = {results:[result('Rtime', 1, 'Jam minutes'), result('Rcount', 2, 'Jam count'), result('Rcost', 3, 'Weekly cost')],
+      charts:[chart('Ctime', 'Rtime', 4), chart('Ccost', 'Rcost', 5)]};
+    const report = reportInputOf(data, ['Rtime','Rcount','Rtime']);
+    expect(report?.sections.filter(s => s.kind === 'chart').map(s=>s.chartId)).toEqual(['Ctime']);
+    expect(report?.sections.filter(s => s.kind === 'table').map(s=>s.resultId)).toEqual(['Rcount']);
+    expect(reportInputOf(data, [])).toBeNull();
+  });
   it('the newest chart wins', () => {
     const got = reportInputOf({ charts: [chart('Cold', 'R1', 1), chart('New', 'R1', 9)], results: [result('R1', 1)] });
     expect(got?.sections[0]?.chartId).toBe('New');
   });
+});
+
+
+it('keeps a discussion read-only for that turn and recognises an explicit next instruction', () => {
+  expect(discussionOnly('Luna, what would happen if we raised the target?')).toBe(true);
+  expect(discussionOnly('Let’s talk through the proposed action.')).toBe(true);
+  expect(discussionOnly('Please explain the change. Do not create any actions yet.')).toBe(true);
+  expect(discussionOnly('Discuss the options, then record the reading.')).toBe(false);
+  expect(discussionOnly('Record 181 grams and tell me what it means.')).toBe(false);
+  expect(discussionOnly('Should we log that 181 as a defect?')).toBe(true);
+  expect(discussionOnly('What if the jaws reached 181?')).toBe(true);
+  expect(discussionOnly('Would it help if we increased the limit?')).toBe(true);
+  expect(discussionOnly('Do we need to assign Priya to inspect the guide?')).toBe(true);
+  expect(discussionOnly('Could we consider assigning Priya to check the guide?')).toBe(true);
+  expect(discussionOnly('Do we need to assign this? Then assign Priya to inspect the guide.')).toBe(false);
+  expect(discussionOnly('Could you log the reading I measured?')).toBe(false);
+  expect(discussionOnly("Don't forget to log the reading.")).toBe(false);
+  expect(discussionOnly('What happened last week on Line 2?')).toBe(false);
 });

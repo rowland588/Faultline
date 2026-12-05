@@ -72,11 +72,11 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
-import { modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
+import { checkGrokModel, keyForProvider, provider as configuredProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
-import { allowance, costMicros, lunaDailyAllowance, usageParts } from "./video/gatewayUsage.ts";
+import { allowance, examAllowance, costMicros, lunaDailyAllowance, usageParts } from "./video/gatewayUsage.ts";
 import { VISION_LIMITS, VISION_SCHEMA, VISION_SYSTEM, checkLabels, visionUser, type LabelEvent, type LabelFrame } from "./video/visionCore.ts";
 import { STORY_SCHEMA, STORY_SYSTEM, checkStoryAnswer, readStoryAsk, storyUser, unsureStory } from "./story/storyAssist.ts";
 import { BRIEF_ALLOWANCE_WORDS, BRIEF_ASKS_SCHEMA, BRIEF_ASKS_SYSTEM, BRIEF_OFF, BRIEF_READ_SCHEMA, BRIEF_READ_SYSTEM, briefAsksUser, briefReadUser, checkAsks, checkBriefText, readBrief, readBriefPages } from "./story/briefAssist.ts";
@@ -93,11 +93,13 @@ const KEY = providerKey;
    Prices ($ per million tokens in / out, video/gatewayUsage PRICES): Opus 5.5 4 / 20 · Sonnet 5.5 2 / 10 · Haiku 5.5 0.10 / 0.50.
    Every figure is still a formula's and every quote and capability call is checked in code, so a cheaper model risks
    weaker words, never a wrong number. */
-const SONNET = "claude-sonnet-5-5", HAIKU = "claude-haiku-5-5";
+const GROK = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
+/* On Grok the task models are that one model. Their existing effort is sent as reasoning effort, so a label thinks less than an investigation. */
+const SONNET = configuredProvider === "grok" ? GROK : "claude-sonnet-5-5", HAIKU = configuredProvider === "grok" ? GROK : "claude-haiku-5-5";
 /* naming the work in a few frames of a video study: short labels — Haiku */
 const MODEL = Deno.env.get("ASSIST_MODEL") ?? HAIKU;
 /* AI Mode's colleague: picks capabilities, asks before writing — the most judgement, Opus until Sonnet is proved on it */
-const LUNA = lunaModelSettings(modelSetting);
+const LUNA = lunaModelSettings(modelSetting, "low", configuredProvider);
 /* the Story's chapter: business writing from the records' words — Sonnet */
 const STORY_MODEL = Deno.env.get("ASSIST_STORY_MODEL") ?? SONNET;
 /* a brief photographed or scanned: its words typed out exactly — Sonnet; split into asks, each quote checked in code — Haiku */
@@ -273,7 +275,7 @@ type ColleagueOut = Record<string, unknown>;
    of the refused round are not the answer). The finished answer is the same object either way, checked the same. */
 type ColleagueSay = (e: { delta: string } | { restart: true }) => void;
 type ColleagueMsg = { model?: string; stop_reason?: string; content?: unknown; usage?: Usage };
-async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay): Promise<ColleagueOut> {
+async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", say?: ColleagueSay, initialSettings = LUNA): Promise<ColleagueOut> {
   /* WHAT EACH REQUEST COST, IN ITS PARTS (12 November, supabase/ASSIST_USAGE_DETAIL.sql — Rowland: "measure model used, input
      tokens, output tokens, cached input tokens, cost per request, cost per conversation … usage by customer"). The row keeps the
      cache reads and writes apart, the conversation, the customer in hand, whether it was spoken, the round and how long it took.
@@ -287,7 +289,7 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
     round += 1;
     const p = usageParts(usage);
     const base = { user_id: userId, task: usageTask, model, input_tokens: p.fresh + p.read + p.write5m + p.write1h, output_tokens: p.out, cost_micros: costMicros(model, usage), ok };
-    const detail = { ...base, cache_read_tokens: p.read, cache_write_tokens: p.write5m, cache_write_1h_tokens: p.write1h, conversation_id: first.conversationId ?? null, client: first.client ?? null, spoken: first.spoken === true, round: (first.pending?.carry.rounds.length ?? 0) + round, ms, tools_mode: request.fast ? "none" : LUNA.tools, cache_ttl: request.cacheTTL };
+    const detail = { ...base, cache_read_tokens: p.read, cache_write_tokens: p.write5m, cache_write_1h_tokens: p.write1h, conversation_id: first.conversationId ?? null, client: first.client ?? null, spoken: first.spoken === true, round: (first.pending?.carry.rounds.length ?? 0) + round, ms, tools_mode: request.fast ? "none" : initialSettings.tools, cache_ttl: request.cacheTTL };
     const { error: noFast } = await admin.from("assist_usage").insert({ ...detail, fast_chat: request.fast, model_tier: request.tier, ended: ended ?? null, effort: request.effort });
     if (!noFast) return;
     const { error } = await admin.from("assist_usage").insert(detail);
@@ -304,7 +306,7 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
   }
   let ask = first;
   let answerFast = false;
-  let settings = LUNA;
+  let settings = initialSettings;
   try {
     for (let tries = 0; tries < 3; tries++) {
       const request = lunaClaudeRequest(ask, CAPABILITY_SCHEMAS, settings, usageTask === "colleague-check");
@@ -369,20 +371,22 @@ async function colleagueAnswer(client: ModelClient, admin: Admin, userId: string
     const detail = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
     if (e instanceof Anthropic.RateLimitError) return { ok: false, why: "AI Mode is busy — ask again in a minute. What you said is kept." };
     if (e instanceof Anthropic.AuthenticationError) return { off: true, why: "AI Mode's key is not accepted, so it cannot answer just now — Manual Mode does everything meanwhile." };
+    if (usageTask === "colleague-check" && e && typeof e === "object" && "status" in e && typeof e.status === "number")
+      return { ok: false, why: `The exam provider returned HTTP ${e.status}. Check its model access, credits and service status.` };
     console.error("colleague failed", detail);
     return { ok: false, why: "AI Mode could not answer just now — ask again. What you said is kept." };
   }
 }
 
 /* the colleague's answer whole, as JSON — the plain path, unchanged */
-async function answerColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Promise<Response> {
-  return json(await colleagueAnswer(client, admin, userId, first, usageTask));
+async function answerColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", settings = LUNA): Promise<Response> {
+  return json(await colleagueAnswer(client, admin, userId, first, usageTask, undefined, settings));
 }
 
 /* THE COLLEAGUE'S ANSWER AS IT IS WRITTEN — server-sent events: `{ delta }` the words as they come (a few at a time, never more
    often than every 60 ms), `{ restart: true }` when a round is asked again here, then ONE final event holding exactly the object
    the plain path returns. The allowance, the audit, the schemas' refusal and the figures' check are the same code. */
-function streamColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague"): Response {
+function streamColleague(client: ModelClient, admin: Admin, userId: string, first: ColleagueAsk, usageTask = "colleague", settings = LUNA): Response {
   const enc = new TextEncoder();
   const body = new ReadableStream({
     async start(ctrl) {
@@ -394,7 +398,7 @@ function streamColleague(client: ModelClient, admin: Admin, userId: string, firs
         held += e.delta;
         /* the first words go at once — later tokens may wait up to 60 ms so the stream is not a letter a packet */
         if (firstDelta || Date.now() - lastAt >= 60) { firstDelta = false; flush(); }
-      });
+      }, settings);
       flush();
       put(out);
       if (open) { try { ctrl.close(); } catch { /* gone */ } }
@@ -481,9 +485,9 @@ Deno.serve(async (req) => {
     const { data: keys } = await admin.from("push_keys").select("cron_key").eq("id", 1).single();
     const real = (keys as { cron_key?: string } | null)?.cron_key ?? "";
     if (real.length < 20 || real === "SET-ME" || checkKey !== real) return json({ ok: false, why: "no" }, 401);
-    if (!KEY) return json({ off: true, why: "No key is saved for the assistant." });
     let body: Record<string, unknown> = {};
     try { body = (await req.json()) ?? {}; } catch { /* no body */ }
+    if (body.task === "grok-model-access") return json(await checkGrokModel());
     /* THE COLLEAGUE CHECKED WITH THE REAL MODEL (11 November, docs/LUNA-EVAL.md): the same task by the same code — the same
        instructions, schemas, refusals and audit — asked by the evaluation harness, which runs the real app in a test browser and
        sends its colleague asks here with the database's key. Nothing is written to anyone's records: the capabilities run in the
@@ -495,18 +499,25 @@ Deno.serve(async (req) => {
       const { data: sup } = await admin.from("profiles").select("id").eq("is_super", true).limit(1).maybeSingle();
       const who = (sup as { id?: string } | null)?.id;
       if (!who) return json({ ok: false, why: "No administrator to keep the check's cost under." }, 400);
+      if (body.checkProvider !== undefined && body.checkProvider !== "grok")
+        return json({ ok: false, why: "Unknown exam provider." }, 400);
+      const selected = body.checkProvider === "grok" ? "grok" : undefined;
       const month = await monthLeft(admin);
       if (!month.ok) return json({ ok: false, code: month.spent === undefined ? "budget_unavailable" : "monthly_budget", why: month.why });
       const since = new Date(Date.now() - 86_400_000).toISOString();
-      const { data: rows, error: noUsage } = await admin.from("assist_usage").select("at, cost_micros").eq("user_id", who).eq("task", "colleague-check").gte("at", since);
+      const { data: rows, error: noUsage } = await admin.from("assist_usage").select("at, cost_micros, model").eq("user_id", who).eq("task", "colleague-check").gte("at", since);
       if (noUsage) return json({ ok: false, code: "budget_unavailable", why: "Luna could not check the exam allowance. Try again later." }, 503);
-      const left = allowance(rows ?? [], Date.now(), CHECK_LIMIT, COLLEAGUE_ALLOWANCE_WORDS);
+      const left = examAllowance(rows ?? [], Date.now(), CHECK_LIMIT, selected ?? configuredProvider);
       if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
       /* the check asks as the app does — streamed when the app's ask is */
-      const examClient = modelClient(KEY, 0);
-      if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check");
-      return answerColleague(examClient, admin, who, read.ask, "colleague-check");
+      const key = selected ? keyForProvider(selected) : KEY;
+      if (!key) return json({ off: true, why: "No API key is configured for the requested exam provider." });
+      const settings = selected ? lunaModelSettings(name => modelSetting(name, selected), "low", selected) : LUNA;
+      const examClient = modelClient(key, 0, selected);
+      if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check", settings);
+      return answerColleague(examClient, admin, who, read.ask, "colleague-check", settings);
     }
+    if (!KEY) return json({ off: true, why: "No key is saved for the assistant." });
     if (body.task !== "talk") return json({ ok: false, why: "The check asks a talk or the colleague only.", rules: await rulesPrint(), colleague: await colleaguePrint() }, 400);
     const read = readAsk(body);
     if (!read.ok) return json({ ok: false, why: read.why, rules: await rulesPrint() }, 400);

@@ -25,6 +25,27 @@ describe('her own words, late after she stops', () => {
     expect(isEchoTail('you most', said)).toBe(true);
     expect(isEchoTail('most', said)).toBe(true);
   });
+  it('recognises playback after a transcription change while preserving an interruption', () => {
+    for (const heard of ['the wrapper stopped twice this shift', 'the wrapper had stopped twice this shift', 'the wrapper has just stopped twice this shift']) {
+      expect(isEcho(heard, said)).toBe(true);
+    }
+    expect(isEcho('the wrapper has stopped again', said)).toBe(false);
+    expect(isEcho('Luna stop', said)).toBe(false);
+    expect(isEcho('Luna stop', 'To interrupt me say Luna, stop.')).toBe(true);
+  });
+  it('keeps an interruption that changes a fact even when most words match the playback', () => {
+    for (const [heard, playback] of [
+      ['the sealer is not running', 'The sealer is running.'],
+      ['line B is running', 'Line A is running.'],
+      ['the sealer lost fifteen minutes', 'The sealer lost fifty minutes.'],
+      ['no the sealer is running', 'The sealer is running.'],
+      ['the sealer is running again', 'The sealer is running.'],
+    ]) {
+      expect(isEcho(heard, playback), heard).toBe(false);
+      expect(isEchoTail(heard, playback), heard).toBe(false);
+    }
+    expect(isEchoTail('the sealer is running', 'The sealer is running.')).toBe(true);
+  });
   it('a short real answer that shares her words is the person’s', () => {
     expect(isEchoTail('the wrapper', said)).toBe(false);
     expect(isEchoTail('the filler', said)).toBe(false);

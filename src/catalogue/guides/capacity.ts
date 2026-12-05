@@ -436,6 +436,36 @@ export const CAPACITY_GUIDES: Record<string, Guide> = {
     ],
     watch: 'A count is only as good as its rate. If Rate a minute is a guess, so is every minute lost. Take it from Line capacity’s plate speed or a timed standard, and if the shift made more than expected the page says to check the rate or the count rather than showing a negative loss.',
   },
+  'FC-047': {
+    intro: 'For when two machines and the packs that sit between them make a simple sum misleading. The page runs many shifts from the times you type and shows the range, not one lucky shift.',
+    steps: [
+      {
+        step: 'Minutes in the shift',
+        means: 'The planned running minutes. Eight hours is 480. A break the line is not asked to run does not belong in the window, because every minute here is a minute the machines are meant to be making packs.',
+        doThis: 'Type Minutes in the shift. Leave out a break the line is stood for. The page will not fill this in from the shift pattern.',
+        youGet: 'The window every later figure is counted inside.',
+      },
+      {
+        step: 'Packs that can sit between them',
+        means: 'The buffer is how many packs can wait between the machine that fills it and the machine that empties it. Zero means the second machine can take only what was already there at the start of a minute.',
+        doThis: 'Type Packs that can sit between them from the physical space, not from a hope. Then name First machine and Second machine if the sentence should use the floor’s words.',
+        youGet: 'The buffer the range is about. The picture later shows the same stops with the buffer changed.',
+      },
+      {
+        step: 'While running, and the stops',
+        means: 'Each machine has a speed while it is up, a mean time between its own stops, and a mean repair. The page draws a stop at random around those times and counts it in whole minutes. A time you have not measured makes a precise-looking range from a guess.',
+        doThis: 'For each machine type While running in packs a minute, Minutes between stops, and A stop lasts. Take the times from timed stops. Do not use a figure shorter than a minute — this step cannot see it.',
+        youGet: 'Two machines the shifts can stop and start. The second machine’s packs are the line’s output.',
+      },
+      {
+        step: 'Shifts to run, and the seed',
+        means: 'One shift is not the answer. The page repeats the shift many times from the same seed, so the same inputs give the same range tomorrow. More shifts tighten the range. They do not make it a measurement of your line.',
+        doThis: 'Leave Shifts to run at two hundred unless you want a tighter band, and leave Seed unless you are checking whether the range moves. Thirty shifts is the least the page will call a range.',
+        youGet: 'A typical shift, a low shift, a high shift, the spread, and the packs if nothing stopped. The sentence says the spread is where the stops landed.',
+      },
+    ],
+    watch: 'The times between stops are what you typed. They are not read from the stop log. A guess is not refused, and the range then only repeats the guess.',
+  },
   'FC-051': {
     intro: 'For every stop on a line, however small — weigher blockages, film breaks, label jams. A person times each one with the machine and the reason, so the floor has a record of every loss, not only the big ones written on the shift sheet.',
     steps: [

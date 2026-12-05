@@ -5,7 +5,7 @@
  * for a graph, chart or trend and a result came of it, and Luna drew nothing — the app draws it itself, from that result, through the
  * same make_chart the colleague would have called: no second answer from the AI service, no figure that is not the result's own.
  * This only DECIDES; the screen runs make_chart. Pure. */
-import type { Chart, DataResult } from '../lib/data/outputs';
+import { latestSaved, type Chart, type DataResult } from '../lib/data/outputs';
 import type { Used } from './conversation';
 import { presentForm } from './presentAsk';
 
@@ -19,6 +19,7 @@ const GRAPH_ONLY = /^(yes|yeah|yep|ok|okay|sure|go on)?[,. ]*(please)?[,. ]*((ca
 const GRAPH_IT = /^(yes|ok|okay)?[,. ]*(please )?(graph|chart|plot) (it|that|this|them|those)( for me| for us)?[,. ]*(please)?[.!?]*$/i;
 const GRAPH_BARE = /^(yes|ok|okay)?[,. ]*(please )?(as|in|on) (a |the )?(graph|chart|plot)( format| form)?[,. ]*(please|thanks|thank you)?[.!?]*$/i;
 const YES_ONLY = /^(yes|yeah|yep|ok|okay|sure|go on)[,. ]*(please|thanks|thank you)?[.!]*$/i;
+export const acceptsOffer = (words: string) => YES_ONLY.test(words.trim());
 /** Luna already drew, changed or laid out a picture this turn. */
 const DREW = new Set(['make_chart', 'refine_chart', 'build_report']);
 
@@ -30,11 +31,11 @@ export function graphAsked(said: string, offered: boolean): boolean {
   const s = said.trim();
   if (!s || s.length > 80) return false;
   if (offered && /^graphs?$/i.test(s)) return true;
-  return (/(graph|chart|plot)/i.test(s) && (GRAPH_ONLY.test(s) || GRAPH_IT.test(s) || GRAPH_BARE.test(s))) || (offered && YES_ONLY.test(s));
+  return (/(graph|chart|plot)/i.test(s) && (GRAPH_ONLY.test(s) || GRAPH_IT.test(s) || GRAPH_BARE.test(s))) || (offered && acceptsOffer(s));
 }
 /** The newest result of the conversation no chart has been drawn from — two points is enough for a comparison they asked to graph. */
 export function resultToDraw(results: readonly DataResult[], drawn: ReadonlySet<string>): AutoChart | null {
-  const r = [...results].sort((a, b) => b.at - a.at)[0];
+  const r = latestSaved(results);
   if (!r || drawn.has(r.id)) return null;
   const points = r.result.groups.filter(g => typeof g.values[0] === 'number').length;
   if (points < 2) return null;
@@ -64,9 +65,13 @@ export function chartWorth(said: string, steps: readonly Used[], results: Readon
 
 /** An explicit instruction to create a dashboard can also accompany fresh analysis. */
 export function dashboardAsked(words: string): boolean {
-  if (!/\b(?:html\s+)?dashboard\b/i.test(words) || /\b(?:no|without|skip|don['’]?t|do not|instead of|rather than)\b/i.test(words)) return false;
+  const kpiTrack = /\bkpis?\b/i.test(words) && /\b(?:dashboard|track(?:ing)?|monitor|continuous)\b/i.test(words);
+  if (!kpiTrack && !/\b(?:html\s+)?dashboard\b/i.test(words)) return false;
+  if (/\b(?:no|without|skip|don['’]?t|do not|instead of|rather than)\b/i.test(words)) return false;
+  if (kpiTrack && !/\bdashboard\b/i.test(words)) return true;
   const command = words.trim().replace(/^(?:hey\s+)?(?:luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '');
-  if (/^(?:make|create|build|turn|convert|export|put|save|give)\b/i.test(command)) return true;
+  if (/^(?:make|create|build|generate|track|monitor|turn|convert|export|put|save|give|set(?:\s+up)?)\b/i.test(command)) return true;
+  if (/^(?:i\s+)?(?:want|need)\b/i.test(command)) return true;
   return /^(?:show|analyse|analyze|compare|plot|graph|chart)\b.+\b(?:as|into|in|on)\s+(?:an?\s+)?(?:interactive\s+|animated\s+)?(?:html\s+)?dashboard\b/i.test(command);
 }
 

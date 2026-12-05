@@ -46,8 +46,8 @@ const FIELD = obj({
    property is shared by the two question tools. */
 const DERIVE = {
   type: 'array', maxItems: 4,
-  description: 'Derive in this query, never work_out per group: actual/target by line = sum both, ratio a:0 b:1; month change = sum by month, change and pct_change a:0. Also difference, product, share, running, running_share, rank.',
-  items: obj({ as: str('Its name', 60), op: { type: 'string', enum: ['ratio', 'difference', 'product', 'share', 'change', 'pct_change', 'running', 'running_share', 'rank'] }, a: { type: ['integer', 'string'], description: 'A measure’s position (0 first) or a derived name' }, b: { type: ['integer', 'string'] } }, ['as', 'op', 'a']),
+  description: 'No work_out per group. Actual % of target: sum both, ratio a:0 b:1 format:percent. Month change: sum by month, change and pct_change a:0.',
+  items: obj({ as: str('Its name', 60), op: { type: 'string', enum: ['ratio', 'difference', 'product', 'share', 'change', 'pct_change', 'running', 'running_share', 'rank'] }, a: { type: ['integer', 'string'], description: 'A measure’s position (0 first) or a derived name' }, b: { type: ['integer', 'string'] }, format: { type: 'string', enum: ['percent'] } }, ['as', 'op', 'a']),
 };
 
 /* PARTS OF A DATE AS COLUMNS (22 November 2026 — docs/LUNA-ANALYSIS.md, G4 slice A2; lib/workbook/parts): "are Mondays worse?",
@@ -87,7 +87,10 @@ const MEASURES = { type: 'array', minItems: 1, maxItems: 6, items: obj({ op: { t
 /* A REPORT'S SECTION — one, or (22 November, the audit's limit 5) all of a report's sections together in one call. */
 const REPORT_SECTION = obj({
   kind: { type: 'string', enum: ['summary', 'finding', 'chart', 'table', 'recommendation', 'text', 'process'] }, heading: str('Its heading', 140), text: str('Its words', 6000),
-  chartId: str('The chart', 40), resultId: str('The result', 40), evidence: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 40 } },
+  chartId: str('The chart', 40), resultId: str('The result', 40),
+  studyId: str('The study whose control chart or capability plot this slide shows', 80),
+  picture: { type: 'string', enum: ['control', 'capability'], description: 'The study page\'s own picture. Do not type its limits or its readings.' },
+  evidence: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 40 } },
   by: { type: 'string', enum: ['luna', 'person'] },
 });
 
@@ -173,8 +176,8 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'draft_state',
     kind: 'read',
-    description: 'What a draft being built in this conversation holds: each field captured with its value and how it is known (and what a correction replaced), what is still missing, and a custom sheet\'s metrics as the app works them. With no draftId, every draft in the conversation. Use it when the person asks what has been captured or what is missing.',
-    input_schema: obj({ draftId: str('The draft\'s id; every draft when left out', 80) }),
+    description: 'What a draft being built in this conversation holds: each field captured with its value and how it is known (and what a correction replaced), what is still missing, and a custom sheet\'s metrics as the app works them. Pass the projectId to find your unfinished documents from earlier conversations on that project. Use its draftId and projectId to continue the original. Use it when the person asks what has been captured or what is missing.',
+    input_schema: obj({ projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id; every draft when left out', 80) }),
   },
   // ── Local: change only the conversation or the device, no confirmation ───────
   {
@@ -251,7 +254,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   },
   {
     name: 'compose_project_tools', kind: 'write',
-    description: 'Save the agreed tool set to the linked Luna project. Use available catalogue IDs for its method.',
+    description: 'Save the agreed tool set on the linked Luna project. Any openable catalogue tool, by id (FC-012), registry key or exact label — not only the method’s defaults. Replaces the saved set. Use it in the same request as start_project when the person names the tools or asks you to do an analysis.',
     input_schema: obj({ toolIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['toolIds']),
   },
   {
@@ -316,7 +319,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     kind: 'local',
     description: 'Put what the person said into a draft\'s fields — every value exactly as they said it, with how it is known; never a value they did not give, never a figure you worked out. A value given again for a field is a correction: it replaces the old one, which is kept beside it. Returns what was kept, corrected, refused and what is still missing.',
     input_schema: obj({
-      draftId: str('The draft\'s id', 80),
+      projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id', 80),
       values: {
         type: 'array', minItems: 1, maxItems: 30,
         items: obj({
@@ -344,7 +347,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'create_sheet',
     kind: 'local',
-    description: 'When no tool fits, build a custom sheet the person described: sections of fields, and metrics the app works out itself — a sum, average, ratio (first ÷ second; unit "%" for a percentage), difference (first − second) or count over named fields (a list field\'s number column as "list.column"). No formulas. A draft until make_record is confirmed.',
+    description: 'Build the sheet the work needs when no premade tool is the right instrument: sections of fields, and metrics the app works out itself — a sum, average, ratio (first ÷ second; unit "%" for a percentage), difference (first − second) or count over named fields (a list field\'s number column as "list.column"). No formulas. A draft until make_record is confirmed. A step, a place, or a machine they did not name is not added.',
     input_schema: obj({
       title: str('The sheet\'s title', 120),
       purpose: str('What it is for, in a sentence', 400),
@@ -366,6 +369,11 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['title', 'purpose', 'sections']),
   },
   // ── Writes: shown as a card, run only when the person confirms ───────────────
+  {
+    name: 'assign_action', kind: 'write',
+    description: 'Assign an actual action to a named person on a line. When asked to act on a finding, supply its saved result ID. Ask for any missing owner or ambiguous line. A discussion creates no action. For a team action tracker, call this once for each action they name, then they use Actions. Read overdue_actions for what is already open. Never delete an action.',
+    input_schema: obj({what:str('The work requested',600),owner:str('The person responsible',120),lineId:str('The line ID',80),resultId:str('Evidence result from this conversation',80),due:str('Due date YYYY-MM-DD',10)}, ['what','owner']),
+  },
   {
     name: 'raise_problem',
     kind: 'write',
@@ -399,13 +407,14 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'start_project',
     kind: 'write',
-    description: 'Start a project on one or more lines with one of the app\'s eight methods.',
+    description: 'Start a project on one or more lines with one of the app\'s methods. If they also ask to work inside it, use work_within with the returned projectId for its own confirmation. When they name tools, or ask you to do an analysis, pass those openable catalogue ids in toolIds — they are saved on the Luna project in this same confirmation.',
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
       linkToLuna: { type: 'boolean', description: 'When adding a method to the current Luna project, use its existing project identity after confirmation.' },
       program: { type: 'string', enum: ['line-recovery'], description: 'For an underperforming line or requested recovery, use line-recovery with DMAIC. Recovery starts with Loss Engine.' },
       lineIds: { type: 'array', items: { type: 'string', maxLength: 80 }, minItems: 1, maxItems: 8, description: 'The lines it is on' },
+      toolIds: { type: 'array', items: { type: 'string', maxLength: 80 }, maxItems: 20, description: 'Openable catalogue tools to add, by id, key or exact label' },
     }, ['name', 'method', 'lineIds']),
   },
   {
@@ -672,6 +681,26 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({ entryId: str('The entry id, from notebook', 80) }, ['entryId']),
   },
   {
+    name: 'keep_business',
+    kind: 'write',
+    description: 'Keep where this customer is, what the business is, what it makes, and the process in the order the person said — only their words. Its own card every time. A new wording of where or what strikes the earlier one and keeps it. replaceProcess true strikes the earlier steps and keeps them, then keeps the steps just said. The same words again change nothing. Never a step, a product, a place or a number they did not say. Never another customer. A process step is not a line and not a place.',
+    input_schema: obj({
+      client: str('The customer, when they named one', 80),
+      where: str('Where it is, in their words', 80),
+      what: str('What the business is, in their words', 300),
+      products: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 80 }, description: 'The products they named' },
+      steps: { type: 'array', maxItems: 24, items: { type: 'string', maxLength: 240 }, description: 'The process steps they said, in order' },
+      product: str('The product these steps belong to, when they named it', 80),
+      replaceProcess: { type: 'boolean', description: 'The process they just said replaces the one kept' },
+    }, []),
+  },
+  {
+    name: 'business_knowledge',
+    kind: 'read',
+    description: 'What has been confirmed of this customer: where it is, what the business is, what it makes, and the process in their order. A step that is not listed was not told. Nothing of another customer. The same record is sent with the turn when something is kept. An old factory with nothing kept says so.',
+    input_schema: obj({ client: str('The customer', 80), lineId: str('A line of the customer', 80) }, []),
+  },
+  {
     name: 'work_out',
     kind: 'local',
     description: 'Do arithmetic through the app, never in your head — a difference, a share, a percentage, a per-week or per-shift rate, a conversion (minutes to hours). An expression of numbers with + − × ÷ and brackets, every number taken from a result, a step or what the person said (a few constants are allowed: 60, 24, 7, 52, 100, 365 …). Its answer is the app\'s, so the figure checks; a number it rests on that nothing holds is named, and the figure is marked. Write the figure as it gives it.',
@@ -728,12 +757,15 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'make_chart',
     kind: 'local',
-    description: 'Draw a chart of a result — shown in the conversation with its download (SVG and PNG). Drawn only from a result\'s figures, never from words. Use it when the person asks for a graph or chart.',
+    description: 'Draw a chart of a result — shown in the conversation with its download (SVG and PNG). Drawn only from a result\'s figures, never from words. A busy ranking is drawn as its largest 8 categories and the rest are named. A time series is not cut. measures draws more than one: the same unit side by side, a different unit (hours and a share) as its own chart. Never one axis for different units. layout stack only when the values are parts of one whole in the same unit, none below zero. A result grouped by line is one chart per line. Use it when the person asks for a graph or chart.',
     input_schema: obj({
       resultId: str('The result to draw', 40),
       type: { type: 'string', enum: ['bar', 'column', 'line', 'pie', 'pareto'], description: 'column (default), bar (horizontal), line (over time), pie (shares), pareto (largest first with the cumulative share)' },
       title: str('Its title', 120),
       measure: { type: 'integer', minimum: 0, maximum: 5, description: 'Which measure of the result (0 = the first)' },
+      measures: { type: 'array', maxItems: 6, items: { type: 'integer', minimum: 0, maximum: 5 }, description: 'Measures to draw together, by index. Same unit: side by side. Different units: one chart each.' },
+      layout: { type: 'string', enum: ['group', 'stack', 'small'], description: 'group when the units match. stack only for parts of one whole in the same unit. small: one chart per measure.' },
+      facet: { type: 'integer', minimum: -1, maximum: 3, description: 'Which group key is its own chart. 0 is the first. -1 keeps one chart. A line grouping is split unless this is -1.' },
       percent: { type: 'boolean', description: 'Each value as its share of the total shown' },
       exclude: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Categories to leave out, by their label' },
       only: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Only these categories' },
@@ -751,10 +783,13 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     description: 'Change a chart — kept as a new version: its type, percentages, a category left out or the only ones shown, the top n, a target, a comparison, labels, or another result (after query_data for "just Line 2" or "the other workbook"). back: previous or original goes back. clear takes settings off by name (percent, exclude, only, top, target, compareResultId). "That" is the newest chart unless the person says otherwise; if unclear, ask.',
     input_schema: obj({
       chartId: str('The chart', 40), resultId: str('Another result to draw', 40), back: { type: 'string', enum: ['previous', 'original'] },
-      clear: { type: 'array', maxItems: 10, items: { type: 'string', enum: ['percent', 'exclude', 'only', 'top', 'target', 'targetLabel', 'compareResultId', 'compareLabel', 'unit', 'xLabel', 'yLabel'] } },
+      clear: { type: 'array', maxItems: 10, items: { type: 'string', enum: ['percent', 'exclude', 'only', 'top', 'target', 'targetLabel', 'compareResultId', 'compareLabel', 'unit', 'xLabel', 'yLabel', 'measures', 'layout', 'facet'] } },
       type: { type: 'string', enum: ['bar', 'column', 'line', 'pie', 'pareto'], description: 'column (default), bar (horizontal), line (over time), pie (shares), pareto (largest first with the cumulative share)' },
       title: str('Its title', 120),
       measure: { type: 'integer', minimum: 0, maximum: 5, description: 'Which measure of the result (0 = the first)' },
+      measures: { type: 'array', maxItems: 6, items: { type: 'integer', minimum: 0, maximum: 5 }, description: 'Measures to draw together, by index. Same unit: side by side. Different units: one chart each.' },
+      layout: { type: 'string', enum: ['group', 'stack', 'small'], description: 'group when the units match. stack only for parts of one whole in the same unit. small: one chart per measure.' },
+      facet: { type: 'integer', minimum: -1, maximum: 3, description: 'Which group key is its own chart. 0 is the first. -1 keeps one chart.' },
       percent: { type: 'boolean', description: 'Each value as its share of the total shown' },
       exclude: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Categories to leave out, by their label' },
       only: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 120 }, description: 'Only these categories' },
@@ -767,9 +802,18 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['chartId']),
   },
   {
+    name: 'make_media',
+    kind: 'local',
+    description: 'Make a playable film or animation and save it in Artifacts. Use it when the person asks for a film, a video or an animation. subject is the lesson (5S, SMED, changeover, the theory of constraints, OEE). of "this" animates the chart already in the conversation. Each ask makes a new piece. Do not reuse an old film. Do not invent figures for a subject with no lesson. OEE is the only film whose numbers are calculated, and they are an example, not the line. The prepared demo clip is not this ability.',
+    input_schema: obj({
+      subject: str('The lesson or subject', 120),
+      of: { type: 'string', enum: ['this'], description: 'Animate the chart already in this conversation' },
+    }),
+  },
+  {
     name: 'build_report',
     kind: 'local',
-    description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
+    description: 'Build a report or a presentation in the conversation — all its sections in ONE call (sections) when you hold what they rest on, else section by section (op): a summary, a finding, a chart (chartId), a study picture (studyId and picture control or capability — the study page\'s own picture; do not type its limits or readings), a table (resultId), an illustrated process (kind process, text holds 2–8 known steps in order, one per line), a recommendation or text. A finding and a summary name the results they rest on (evidence); a figure written that none of them holds is marked Check this. A recommendation is a view (by luna or person), never a finding. With no reportId a new one is started (title needed); with one, op adds, replaces, removes or moves a section; form report or presentation lays the same sections out either way. Keep every section the person approved; change only what they ask. Its card downloads PDF, slides or self-contained HTML.',
     input_schema: obj({
       reportId: str('The report (none: a new one)', 40), title: str('Its title', 140), form: { type: 'string', enum: ['report', 'presentation'] },
       delivery: { type: 'string', enum: ['pack'], description: 'Use when the person asks for all formats together. Include a chart from the saved result and a finding linked to the same result.' },
@@ -950,7 +994,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     name: 'make_record',
     kind: 'write',
     description: 'Make a draft into a real record through the app\'s own functions, once its essentials are captured — the person sees a card and confirms. On a draft already made, it updates that record with only what changed in the conversation since. On a factory draft it makes its lines (with their client, site and area) and puts its machines on them, matching what the app already holds — held while a document\'s proposal waits for the person\'s word or a difference is not picked. Never say it is saved until the result says so.',
-    input_schema: obj({ draftId: str('The draft\'s id', 80) }, ['draftId']),
+    input_schema: obj({ projectId: str('The operational project for a document started in an earlier chat', 80), draftId: str('The draft\'s id', 80) }, ['draftId']),
   },
   // ── Understanding the app, the person's aim and where the work belongs (9 November, docs/AI-CONTEXT.md) ──────
   {
@@ -1166,7 +1210,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'plan_investigation',
     kind: 'read',
-    description: 'When the person wants to investigate a problem with several tools: a method (theirs, the project’s, or one that fits) with its sections in order, the tools of each section, how each is used (fill · measure · analyse · calculate · report) and what already exists on the line or in the project — ending in the project report that brings every finding together. Offer it in a sentence or two; never start a project or a tool without their yes.',
+    description: 'When the person wants to investigate a problem with several tools: a method (theirs, the project’s, or one that fits) with its sections in order, the tools of each section, how each is used (fill · measure · analyse · calculate · report) and what already exists on the line or in the project — ending in the project report that brings every finding together. When they asked you to do this analysis, offer start_project with these tools in toolIds in the same turn. The card is the yes. Ask only if the line or the method is still unknown.',
     input_schema: obj({
       words: str('What is being investigated, in their words', 300),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'] },
@@ -1291,7 +1335,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'plan_job',
     kind: 'local',
-    description: 'Take a JOB — a piece of work the person hands you rather than a question ("find out why and put it in a report", "get me ready for Monday\u2019s meeting", "go through what is late and chase it"). goal: the job in their words. steps: YOUR plan of it, two to eight steps in the order you will do them, each a few words naming something you will actually do with the app (find the source; find where the variance sits; look for the why in the downtime log; price it; build the report). The person watches the list. Planned again half-way it keeps what each step had come to. Then start on step 1 in the same go \u2014 never stop after planning.',
+    description: 'Take a JOB — a piece of work the person hands you rather than a question ("find out why and put it in a report", "get me ready for Monday\u2019s meeting", "go through what is late and chase it"). goal: the job in their words. steps: YOUR plan of it, two to eight steps in the order you will do them, each a few words naming something you will actually do with the app (find the source; find where the variance sits; look for the why in the downtime log; price it; build the report). The person watches the list. Planned again half-way, with the same goal words, it keeps what each step had come to and replaces only the steps whose words changed — use that when a result changes the rest of the work. Then start on the step in hand in the same go — never stop after planning.',
     input_schema: obj({ goal: str('The job, in the person\u2019s words', 300), steps: { type: 'array', minItems: 2, maxItems: 8, items: { type: 'string', maxLength: 140 } } }, ['goal', 'steps']),
   },
   {

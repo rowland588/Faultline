@@ -2,7 +2,7 @@ import type { CapRef } from '../capabilities/types';
 import { outputsOfConversation } from '../capabilities/data';
 import { getStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
-import { chartNow, checkSection, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
+import { chartNow, checkSection, resultLineId, seriesOf, type Chart, type ConvReport, type DataResult, type ReportSection } from '../lib/data/outputs';
 import { factsOfConversation, turnsOfConversation, type ColleagueTurn } from './conversation';
 import { replyChartItems } from './autoChart';
 import { activeClientNow } from '../lib/activeClient';
@@ -11,6 +11,32 @@ import { getStandingArtifact, metricsFromResults, saveHtmlArtifact } from './htm
 
 export type WorkRef = CapRef | { kind: 'visuals' | 'artifact'; id: string; label: string; href: '' };
 export interface VisualOutputs { results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; reports: readonly ConvReport[]; by?: string }
+
+/** Follow the exact chart version the person was looking at when filing its action. */
+export function findingLine(refs: readonly CapRef[], outputs: VisualOutputs): string | undefined {
+  const results = new Set<string>();
+  for (const ref of refs) {
+    const [id, version] = ref.id.split('@');
+    if (ref.kind === 'result') results.add(id);
+    if (ref.kind === 'chart') {
+      const chart = outputs.charts.get(id);
+      const spec = chart && (version ? chart.versions[Number(version)-1] : chartNow(chart));
+      if (spec) {
+        results.add(spec.resultId);
+        if (spec.compareResultId) results.add(spec.compareResultId);
+      }
+    }
+    if (ref.kind === 'convreport') {
+      const report = outputs.reports.find(r => r.id === id);
+      for (const section of report?.sections ?? []) for (const evidence of section.evidence ?? []) results.add(evidence);
+    }
+  }
+  const lines = new Set([...results].map(id => {
+    const result = outputs.results.get(id);
+    return result && resultLineId(result);
+  }));
+  return lines.size === 1 ? [...lines][0] : undefined;
+}
 
 export function requestByReply(turns: readonly ColleagueTurn[]) {
   const requests = new Map<string, string>();
@@ -96,8 +122,8 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
   const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
   const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections: verified };
-  const { reportHtml } = await import('../lib/data/reportHtml');
-  const html = await reportHtml({ report, charts, results: outs.results, printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
+  const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
+  const html = await reportHtml({ report, charts, results: outs.results, pictures: await studyPictures(report), printed: new Date(now).toLocaleDateString('en-GB'), dashboard: !briefing }).text();
   const recipe = briefing ? undefined : dashboardRecipe(report, charts, outs.results, (await activeClientNow()).client);
   const used = recipe ? recipe.queries.map(q => outs.results.get(q.id)).filter((r): r is NonNullable<typeof r> => !!r) : [];
   const artifact = await saveHtmlArtifact(study.id, report, html, recipe, metricsFromResults(used));

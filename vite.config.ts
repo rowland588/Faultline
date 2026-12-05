@@ -51,7 +51,7 @@ export default defineConfig({
       manifest: {
         name: 'LUNA',
         short_name: 'LUNA',
-        description: 'The operational improvement system for production lines, by Opex Elevate: identify opportunities, diagnose problems, apply a method, organise the delivery and verify the result. Works offline on the floor.',
+        description: 'Talk to Luna about your manufacturing data. Find production losses, assign actions and turn saved evidence into reports and dashboards.',
         start_url: '/',
         scope: '/',
         display: 'standalone',

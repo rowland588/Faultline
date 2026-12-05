@@ -7,6 +7,8 @@
  * lines or investigations. A data ask is never swallowed as chit-chat. Work still goes to Luna through the gateway
  * (docs/LUNA-ROOM.md F1, docs/AI-COST.md). Pure. */
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
+import type { ColleagueJob } from '../capabilities/types';
+import { jobOpen, jobStands, nextOf } from './job';
 import { COLLEAGUE } from '../lib/product';
 
 /** The first word of a greeting — echo morning/afternoon/evening when they said it, else the hour. */
@@ -31,7 +33,12 @@ export function helloGuest(said: string, room?: readonly string[]): string | und
 }
 
 /** The reply, or null — classified chit-chat only; anything else goes to Luna. */
-export function helloSaid(said: string, o: { name?: string; hour: number; room?: readonly string[] }): string | null {
+export function helloSaid(said: string, o: { name?: string; hour: number; room?: readonly string[]; job?: ColleagueJob }): string | null {
+  const words = said.trim().toLowerCase().replace(/’/g, "'").replace(/^luna[, ]+/, '').replace(/[?.!]+$/, '').trim();
+  if (o.job && jobOpen(o.job) && /^(how(?:'s| is) it going|how are we doing|how is it coming along|any progress|where are we up to)$/.test(words)) {
+    const step = o.job.steps[nextOf(o.job) - 1];
+    return `${o.job.goal} — ${jobStands(o.job)}. ${step.status === 'doing' ? 'In progress' : 'Next'}: ${step.what}.`;
+  }
   const kind = fastChatKind(said);
   if (!kind) return null;
   if (kind === 'thanks') return 'Anytime.';

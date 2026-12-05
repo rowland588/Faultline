@@ -43,9 +43,11 @@ export function Landing() {
 
       <main className="door-main">
         <section className="door-hero">
-          <LunaGlobe className="door-globe" size="stage" />
-          <h1 className="door-name">{PRODUCT.name}</h1>
+          <div className="door-presence">
+            <LunaGlobe className="door-globe is-alive" size="stage" />
+          </div>
           <p className="door-lede">Ask a question, explore your data or pick up a project.</p>
+          <p className="door-alive">Figures first. Then the picture, the voice, and the film.</p>
         </section>
 
         <form className="door-card" onSubmit={e => { e.preventDefault(); void submit(); }}>

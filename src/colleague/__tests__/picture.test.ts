@@ -132,6 +132,20 @@ describe('read from the records — one number with the Today page, and only the
     expect(after).toContain('Line A — 1 critical problem');
   }, 60_000);
 
+  it('names one customer’s latest study and leaves the other customer out', async () => {
+    const { db, pic, a, b } = await seed();
+    const t = Date.UTC(2026, 11, 5, 9);
+    await db.putStudy({ id: 'cap-a', tool: 'capability', name: 'Fill weight', workspaceId: a.id, facts: {}, uses: [], startedAt: t, createdAt: t, updatedAt: t });
+    await db.putStudy({ id: 'cap-b', tool: 'capability', name: 'Brook seal', workspaceId: b.id, facts: {}, uses: [], startedAt: t, createdAt: t, updatedAt: t });
+    const said = (await pic.pictureNow(t, 'Acme Foods')) ?? '';
+    expect(said.startsWith(HEAD('Acme Foods'))).toBe(true);
+    expect(said).toContain('Latest study:');
+    expect(said).toContain('Line A — “Fill weight” (capability study');
+    expect(said).not.toContain('Brook');
+    expect(said).not.toContain('Filler drips');
+    expect(said).not.toContain('Line B');
+  }, 60_000);
+
   it('it moves with the records: a problem raised is in the next reading — no waiting', async () => {
     const { db, pic, c } = await seed();
     const before = (await pic.pictureNow()) ?? '';

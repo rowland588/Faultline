@@ -6,9 +6,10 @@ import { comparisonHtml, comparisonTable, guideAside, guideFigure, guideSectionF
 import mediaStyles from './presentationMedia.css?inline';
 import { chartMedia, processMedia } from './presentationMedia';
 import { chartSvg } from './chartSvg';
-import { textDocument, chartNow, evidenceSaid, seriesOf, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection } from './outputs';
+import { textDocument, chartNow, evidenceSaid, seriesOf, seriesSaid, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection } from './outputs';
 
-export interface HtmlReportInputs { dashboard?: boolean; report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string }
+export interface StudySlide { svg: string; caption?: string; why?: string; source?: string }
+export interface HtmlReportInputs { dashboard?: boolean; report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; pictures?: ReadonlyMap<string, StudySlide>; by?: string; printed: string }
 
 const esc = (s: unknown): string => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const value = (v: number | string | null): string => v === null ? 'not recorded' : typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 20 }) : String(v);
@@ -49,7 +50,11 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
   const check = s.unbacked?.length ? `<p class="check">Check this: ${esc(s.unbacked.join(', '))} — not in the results this section rests on.</p>` : '';
   const view = s.kind === 'recommendation' ? `<p class="view">A recommendation — ${s.by === 'person' ? 'your' : 'Luna’s'} view, not a finding.</p>` : '';
   let extra = '';
-  if (s.kind === 'chart' && s.chartId) {
+  if (s.kind === 'chart' && s.studyId && s.picture) {
+    const pic = i.pictures?.get(`${s.picture}:${s.studyId}`);
+    if (!pic?.svg) extra = `<p class="check">${esc(pic?.why || 'That study is not on this device. Its picture is not replaced with a different graph.')}</p>`;
+    else extra = `<figure class="chart">${pic.svg}<figcaption>${pic.caption ? `<p>${esc(pic.caption)}</p>` : ''}${pic.source ? `<p>Source · ${esc(pic.source)}</p>` : ''}</figcaption></figure>`;
+  } else if (s.kind === 'chart' && s.chartId) {
     const c = i.charts.get(s.chartId);
     if (!c) extra = '<p class="check">This chart is no longer in the conversation.</p>';
     else {
@@ -58,10 +63,14 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
       if ('why' in ser) extra = `<p class="check">${esc(ser.why)}</p>`;
       else {
         const svg = chartSvg(spec, ser, { animated: i.dashboard || i.report.form === 'presentation', mainLabel: i.results.get(spec.resultId)?.title, compareLabel: spec.compareLabel ?? (spec.compareResultId ? i.results.get(spec.compareResultId)?.title : undefined) });
-        const plotted = ser.labels.map((name, k) => [name, ser.values[k] === null ? 'not recorded' : `${value(ser.values[k])}${ser.unit === '%' ? '%' : ser.unit ? ` ${ser.unit}` : ''}`, ...(ser.compare ? [ser.compare[k] === null ? 'not recorded' : `${value(ser.compare[k])}${ser.unit === '%' ? '%' : ser.unit ? ` ${ser.unit}` : ''}`] : [])]);
-        extra = `<figure class="chart">${svg}<figcaption>Scroll the graphic to see every category. Exact values are below.${ser.notes.map(note => `<p>${esc(note)}</p>`).join('')}</figcaption></figure><details class="values"${i.dashboard ? '' : ' open'}><summary>All plotted values (${ser.labels.length})</summary>${table(['Category', 'Value', ...(ser.compare ? ['Comparison'] : [])], plotted)}</details>`;
+        const plotted = ser.panels?.length
+          ? ser.panels.flatMap(panel => panel.labels.map((name, k) => [panel.heading || panel.columns[0]?.measure || '', name, ...panel.columns.map(col => col.values[k] === null ? 'not recorded' : `${value(col.values[k])}${col.unit === '%' ? '%' : col.unit ? ` ${col.unit}` : ''}`)]))
+          : ser.labels.map((name, k) => [name, ser.values[k] === null ? 'not recorded' : `${value(ser.values[k])}${ser.unit === '%' ? '%' : ser.unit ? ` ${ser.unit}` : ''}`, ...(ser.compare ? [ser.compare[k] === null ? 'not recorded' : `${value(ser.compare[k])}${ser.unit === '%' ? '%' : ser.unit ? ` ${ser.unit}` : ''}`] : [])]);
+        const heads = ser.panels?.length ? ['Chart', 'Category', ...((ser.panels[0]?.columns.length ?? 1) > 1 ? ser.panels[0].columns.map(col => col.measure) : ['Value'])] : ['Category', 'Value', ...(ser.compare ? ['Comparison'] : [])];
+        const count = ser.panels?.reduce((sum, panel) => sum + panel.labels.length * panel.columns.length, 0) ?? ser.labels.length;
+        extra = `<figure class="chart">${svg}<figcaption>Scroll the graphic to see every category. Exact values are below.${ser.notes.map(note => `<p>${esc(note)}</p>`).join('')}<p>${esc(seriesSaid(ser))}</p></figcaption></figure><details class="values"${i.dashboard ? '' : ' open'}><summary>All plotted values (${count})</summary>${table(heads, plotted)}</details>`;
         const scene = (i.dashboard || i.report.form === 'presentation') ? chartMedia(spec, ser, i.results.get(spec.resultId)) : undefined;
-        if (scene) extra = `${scene}<details class="lm-details"><summary>Explore the full chart (${ser.labels.length})</summary>${extra}</details>`;
+        if (scene) extra = `${scene}<details class="lm-details"><summary>Explore the full chart (${count})</summary>${extra}</details>`;
       }
     }
   }

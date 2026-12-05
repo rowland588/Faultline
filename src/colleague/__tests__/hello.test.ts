@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { helloLead, helloSaid } from '../hello';
+import { planJob, stepJob } from '../job';
 import { COLLEAGUE_SYSTEM, colleagueFastChat, fastChatKind, readColleagueAsk } from '../../tools/colleague/colleagueAssist';
 
 const person = (text: string) => ({ role: 'person' as const, text, at: '10:00' });
@@ -43,6 +44,15 @@ describe('helloSaid — first words in the app, no gateway', () => {
     expect(helloSaid('the document I just uploaded — turn it into an SOP', { hour: 10 })).toBeNull();
     expect(helloSaid('show me top losses', { hour: 10, name: 'Rowland' })).toBeNull();
     expect(helloSaid('what happened last week compared to the week before', { hour: 10 })).toBeNull();
+  });
+  it('answers a spoken progress check from the current plan and distinguishes a social greeting', () => {
+    const plan = planJob('Investigate packing losses', ['Check the stop log', 'Compare shifts'], 1);
+    if (typeof plan === 'string') throw Error(plan);
+    const job = stepJob(plan, 1, 'done', 'Checked', 2);
+    if (typeof job === 'string') throw Error(job);
+    expect(helloSaid('Luna, how’s it going?', { hour: 10, job })).toBe('Investigate packing losses — 1 of 2 done. Next: Compare shifts.');
+    expect(helloSaid('How are you?', { hour: 10, job })).toContain('All good here');
+    expect(helloSaid('How is it going on line 3?', { hour: 10, job })).toBeNull();
   });
   it('the hour only fills in when they did not already say morning, afternoon or evening', () => {
     expect(helloLead('Hello', 9)).toBe('Morning');

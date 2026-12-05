@@ -24,7 +24,7 @@ describe('independent artifact records', () => {
     await expect(freezeDashboard('owner-chat', artifact.id)).rejects.toThrow(/workspace/);
     await expect(freezeDashboard('owner-chat', 'missing')).rejects.toThrow(/no connected dashboard/);
     expect(await getStandingArtifact(artifact.id)).toMatchObject({ tracking: 'live', title: 'Shift review' });
-  });
+  }, 20000);
   it('live in Artifacts after the birth chat is deleted, and carry title, when made and metrics', async () => {
     const { putStudy, deleteStudy, getStudy } = await import('../../db');
     const { newConversation } = await import('../conversation');

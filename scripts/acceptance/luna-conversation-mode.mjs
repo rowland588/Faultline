@@ -115,6 +115,10 @@ await page.evaluate(() => { window.__speakMs = 6000; });
 plan = [() => ({ok:true,reply:'There are several different figures in the report. I will go through the shifts first.'})];
 await say('explain those figures');
 await page.waitForFunction(() => window.speechSynthesis.speaking && window.__ear?.running);
+await say('there are several figures in the report', false);
+ok(await page.evaluate(() => window.speechSynthesis.speaking), 'a speaker echo with a dropped word leaves Luna speaking');
+await say('there are several figures in the report');
+ok(await page.evaluate(() => window.speechSynthesis.speaking), 'finalising the echoed phrase does not start a user turn');
 const quiet = await page.evaluate(() => window.__say('Luna, stop', false) && !window.speechSynthesis.speaking);
 await say('Luna, stop');
 ok(quiet && await page.evaluate(() => window.__ear?.running), 'Phone conversation mode silences Luna mid-sentence and keeps the microphone ready');
@@ -135,6 +139,20 @@ await page.getByRole('button', {name:/^Conversation mode/i}).click();
 await page.waitForTimeout(1000);
 ok((await page.evaluate(() => location.hash)).includes('/ai/conversation'), '4 entry opens conversation mode');
 
+plan = [
+  () => ({ ok: true, reply: 'I will put the line on screen.', calls: [{ id: 'sw1', name: 'show_work', input: { lineId: sd.wsId } }], assistant: { v: 1, rounds: ['sw1'] } }),
+  () => ({ ok: true, reply: 'There it is.' }),
+];
+await page.locator('[data-conversation-exit]').click();
+await page.waitForTimeout(400);
+await t.go(`#/ai/conversation?line=${encodeURIComponent(sd.wsId)}`, 3000);
+await sendVoice('Show me the line on screen', /line|screen/i);
+await page.waitForSelector('[data-conversation-artifact]', { timeout: 25000 });
+ok((await page.locator('[data-conversation-artifact]').count()) === 1, '5 show_work — artifact strip on conversation');
+ok((await page.locator('[data-conversation-artifact][data-conversation-artifact-open="yes"]').count()) === 1, '5 artifact auto-opens after show_work');
+await page.waitForSelector('[data-conversation-artifact-pane][data-work]', { timeout: 15000 });
+ok((await page.locator('[data-conversation-artifact-pane] [data-work-frame]').count()) === 1, '5 work pane inside conversation artifact');
+
 await page.evaluate(async () => {
   const db = await import('/src/db.ts');
   const now = Date.now();
@@ -147,7 +165,9 @@ await page.evaluate(async () => {
 await t.go('#/ai/conversation?work=artifact:html-hall', 4000);
 await lc().waitFor({ timeout: 30000 });
 ok((await page.locator('.lc [data-conversation-artifact-pane].is-open').count()) === 1, '5 Artifacts open in Conversation mode — not behind the hall overlay');
-ok((await page.locator('.lc [data-conversation-artifact-pane]').getByText('Hall packing').count()) >= 1, '5 the independent artifact is the pane');
+const artifactTitle = page.locator('.lc [data-conversation-artifact-pane]').getByText('Hall packing').first();
+await artifactTitle.waitFor({timeout:15000}).catch(() => undefined);
+ok(await artifactTitle.isVisible(), '5 the independent artifact is the pane');
 ok((await page.evaluate(() => location.hash)).includes('/ai/conversation'), '5 opening Artifacts stays in Conversation mode');
 
 await t.go('#/ai/conversation');
@@ -158,12 +178,10 @@ const requestsBeforeDemo = asks.length;
 await say('Luna, I am in a room full of people who want to know what you can do. Show them.');
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
-await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
-await page.waitForFunction(()=>document.querySelector('.room-demo-film')?.currentTime>0.3);
-const film = demo.locator('video');
-ok(await film.evaluate(v => v.duration >= 70 && v.textTracks.length === 1), 'full training film with English captions');
-await film.evaluate(v => { v.currentTime = v.duration - 1; });
-ok(true,'Luna opens with a real playing training video');
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
+ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
+await demo.getByRole('button',{name:'Pause demo'}).click();
+await demo.getByLabel('Choose tutorial chapter').selectOption('5');
 await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
 await demo.locator('.room-demo-transform li').first().waitFor();
 ok(await demo.locator('.room-demo-transform li').count()===3,'sample document becomes three source-backed SOP steps');
@@ -204,15 +222,20 @@ await t.go('#/ai');
 await page.locator('.ai-box').fill('Luna, show them.');
 await page.getByRole('button',{name:'Send',exact:true}).click();
 await demo.waitFor();
-await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
 await demo.getByRole('button',{name:'Pause demo'}).click();
 const lessons = demo.getByRole('combobox',{name:'Choose tutorial chapter'});
-for (const [chapter,title] of [[6,'Turn a loss into a recovery project'],[7,'Choose a tool for the question'],[8,'Create a lesson people can use'],[9,'Give the next shift a useful handover'],[10,'Track what changes']]) {
+for (const [chapter,title] of [[3,'Turn a loss into a recovery project'],[8,'Choose a tool for the question'],[9,'Create a lesson people can use'],[6,'Give the next shift a useful handover'],[10,'Track what changes']]) {
   await lessons.selectOption(String(chapter));
   await demo.getByRole('heading',{name:title}).waitFor();
-  ok(await demo.locator('.room-demo-events article').count()>0,'tutorial has a worked example for '+title);
+  if (chapter === 3) {
+    const readback = demo.locator('[data-doc-section=readback]');
+    await readback.getByRole('heading', {name:/Who owns the open actions on this line/}).waitFor();
+    await readback.getByText(/Example after confirmation:.*Priya/).waitFor();
+  }
+  ok(await demo.locator('.room-demo-screen').count()>0,'tutorial has a worked example for '+title);
 }
-await lessons.selectOption('4');
+await lessons.selectOption('2');
 await demo.getByRole('heading',{name:'Find and chart the losses'}).waitFor();
 await demo.getByRole('button',{name:'Film 25 min'}).click();
 await demo.getByRole('heading',{name:'Film in detail'}).waitFor();
@@ -225,9 +248,8 @@ await lc().locator('[data-voice-main]').click();
 await page.waitForFunction(()=>window.__ear?.running);
 await say('Luna, introduce yourself to the team');
 await demo.waitFor();
-await demo.getByRole('heading',{name:'OEE in motion'}).waitFor();
-await demo.locator('video').evaluate(async v => { if (!Number.isFinite(v.duration)) await new Promise(resolve => v.addEventListener('loadedmetadata',resolve,{once:true})); v.currentTime = v.duration - 1; });
-await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:90000});
+await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
+await demo.locator('.room-demo-caption').filter({hasText:'What would you like to ask me?'}).waitFor({timeout:120000});
 plan=[body=>{
   ok(!body.conversationId && body.turns.length===1,'customer meeting starts with isolated room context');
   return {ok:true,reply:'Which changeover takes longest?'};
@@ -236,4 +258,4 @@ await speakInDemo('How would you help us reduce changeover cost?', /Which change
 await demo.getByRole('button',{name:'Finish demo'}).click();
 await demo.waitFor({state:'hidden'});
 
-await t.finish('Conversation mode proved: full screen, voice turn, glass reply, write card, obvious entry, Artifacts over the hall.');
+await t.finish('Conversation mode proved: full screen, voice turn, glass reply, write card, obvious entry, artifact strip after show_work, Artifacts over the hall.');

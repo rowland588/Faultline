@@ -23,7 +23,7 @@ const errs = []; page.on('pageerror', e => errs.push(e.message));
 
 /* ---- 1 · #/ is Luna */
 await t.go('#/', 2600);
-await page.locator('.ai-empty-g').waitFor({ timeout: 60000 });
+await page.locator('.ai-empty .luna-globe').waitFor({ timeout: 60000 });
 ok((await page.locator('.nv-top.is-env').count()) === 1 && (await page.locator('[data-ai-slot="page"]').count()) === 1, '1 #/ opens the environment: Luna’s conversation is the page');
 ok((await page.locator('.nv.is-env .nv-rail:visible').count()) === 0 && (await page.locator('.nv-tabs:visible').count()) === 0 && (await page.locator('.nv.is-env .nv-bar:visible').count()) === 0 && (await page.locator('.nv-goto').count()) === 0,
   '1 Luna’s product shell — no factory rail, tabs or phone bar around her');
@@ -70,7 +70,7 @@ ok(menuItems.length <= 4 && !menuItems.some(x => /Speak replies|Conversation —
   `1 desk empty: Settings menu is short (${menuItems.join(' · ') || 'none'})`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 /* ---- 2 · the two names */
-ok((await t.words('.ai-empty-g')) === 'Luna', '2 the page names Luna — orb, name, compose; the bar does not repeat her');
+ok(await page.locator('.ai-empty .luna-globe').isVisible() && await page.locator('.ai-empty .luna-globe-name, .ai-empty-g').count() === 0, '2 the empty page is the globe, with no written name');
 ok(await page.locator('[data-env-lines]').count() === 0, 'no factory mode switch in the drawer');
 
 /* ---- 3 · Everything — from Settings, not the first screen */
@@ -183,7 +183,8 @@ const sd = await page.evaluate(async () => {
   const today = await import('/src/lib/today.ts');
   return { id, ln: ln.id, name: ln.name, open: snags.length, word: today.lineState(snags.length, snags.filter(s => s.priority === 'critical').length).word, first: snags[0]?.problem ?? '' };
 });
-await t.go(`#/ai?c=${sd.id}`, 2600);
+await t.go(`#/ai?c=${sd.id}`, 0);
+await page.locator('[data-work-context="line"] [data-wctx-record]').first().waitFor({ timeout: 45000 });
 ok((await page.locator('[data-work-context="line"]').isVisible()) && (await t.words('[data-work-context] .wctx-t')).startsWith(sd.name), `5 the conversation on ${sd.name}, begun: the line comes into view beside it`);
 ok((await t.words('[data-wctx-state]')) === sd.word, `5 its state as lib/today lineState says it: "${await t.words('[data-wctx-state]')}" = "${sd.word}"`);
 ok(!sd.first || (await t.words('[data-work-context] .wctx-list')).includes(sd.first), '5 its open problem named');
@@ -261,20 +262,14 @@ ok(over === 0, `8 Everything fits the phone (${over} past the edge)`);
 await page.keyboard.press('Escape');
 ok(errs.length === 0, `no page errors (${errs.slice(0, 2).join(' | ')})`);
 
-/* ---- the way out (13 November — Rowland: "I end up being on the main Luna interface, and then I can't get off it to get back into the
-   lines"): from a line's Tools the mark opens Luna; her bar offers Back to that page and Lines, said with its word on a phone too */
+/* Luna home is the top level, including after a visit to a named tool. */
 {
   const ws = await page.evaluate(async () => (await (await import('/src/db.ts')).listWorkspaces()).find(l => /smoke/.test(l.name))?.id ?? '');
   await page.setViewportSize({ width: 390, height: 844 });
   await t.go(`#/lines/${ws}?view=tools`, 2500);
-  await page.locator('.nv-mark').click(); await page.waitForTimeout(2200);
-  ok((await page.locator('.nv-top.is-env').count()) === 1 && (await page.locator('[data-env-back]').count()) === 1 && (await t.wide()) <= 1, 'the way out: on Luna’s page from a tool — Back, on a phone, nothing off the side');
-  await page.locator('.nv-top [data-ai-chats]').click(); await page.waitForTimeout(400);
-  ok(await page.locator('[data-env-lines]').count() === 0, 'drawer stays in Luna');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  await page.locator('[data-env-back]').click(); await page.waitForTimeout(1500);
-  ok(/\/lines\/.*view=tools/.test(await page.evaluate(() => location.hash)), 'the way out: Back returns to the line’s Tools');
-
+  await page.locator('.nv-mark').click();
+  await page.locator('.nv-top.is-env').waitFor();
+  ok(await page.locator('[data-env-back]').count() === 0 && (await t.wide()) <= 1, 'Luna home has no parent arrow after leaving a named tool');
 }
 
 /* ---- her box stays on the screen (13 November — Rowland's phone: "Back up at the top, I can't even see where I type"): a notice above

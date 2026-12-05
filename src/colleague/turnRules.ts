@@ -16,14 +16,17 @@ import { ORG_ROLES, roleName } from '../org/organisation';
 import { greetName } from '../lib/greetName';
 import { readBrand } from '../lib/brand';
 import { personSaid } from './person';
-import { getStudy, listAllStudies, patchStudy } from '../db';
+import { getProject, getStudy, listAllStudies, patchStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
 import { capabilityByName, runCall } from '../capabilities/registry';
 import { inAgreedScope } from '../capabilities/scope';
 import type { CapCall, CapCtx, CapResult } from '../capabilities/types';
 import type { Prepared, Step } from './colleagueAsk';
 import type { FigureSource } from './figureCheck';
-import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, turnsOfConversation, type Thread, type Used } from './conversation';
+import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, isConversation, turnsOfConversation, type Thread, type Used } from './conversation';
+import { carriedDraftLines } from '../capabilities/drafts';
+import { projectDocumentDrafts } from '../capabilities/draftStore';
+import { projectMethodLabel } from '../lib/planModel';
 import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
 import { customerOfFolder, folderTitle, isLunaFolder, type LunaFolderFacts } from './lunaFolder';
@@ -35,6 +38,7 @@ import { readTold } from './keepUp';
 import { pictureNow } from './picture';
 import { connectionHealthNow } from './connectionHealth';
 import { notebookText, readNotebooks } from './notebook';
+import { businessFocus } from '../capabilities/businessKnowledge';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow } from '../lib/activeClient';
 import type { ColleagueWorkbook } from '../capabilities/types';
@@ -94,7 +98,8 @@ export async function notebookFor(threads: readonly Thread[]): Promise<string> {
  *  workbooks; AI Mode adds what is on the screen beside her and the photos' labels. */
 type FocusOpts = NonNullable<Parameters<typeof focusText>[1]>;
 export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> & { preferredName?: string } = {}, ctx?: CapCtx): Promise<string> {
-  const f = factsOfConversation((await getStudy(cid)) as ToolStudy);
+  const study = (await getStudy(cid)) as ToolStudy;
+  const f = factsOfConversation(study);
   const wf = f as WalkFacts;
   const projectId = f.projectId ?? f.folderId;
   /* THIS CHAT'S FILES (24 November): attached here, and when the chat is in a Luna work folder, that folder's library —
@@ -104,12 +109,11 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   /* what changed in a file is told as news for a few days, and marked while her note of it is still up on this device (keepUp readTold) */
   /* independent reads together so the first work round does not wait on files then notebook then Today in a line */
   const picked = (f as { ownerSource?: { id: string; userId: string } }).ownerSource;
-  const [visible, nb, ac, studies, standing, connectionHealth] = await Promise.all([
+  const [visible, nb, ac, studies, connectionHealth] = await Promise.all([
     sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }),
     projectId ? undefined : notebookFor(f.threads ?? []),
     activeClientNow(),
     listAllStudies(),
-    projectId ? undefined : pictureNow().catch(e => { console.warn('what stands now could not be read', e); return undefined; }),
     projectId ? undefined : connectionHealthNow().catch(() => undefined),
   ]);
   const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
@@ -138,7 +142,28 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
     engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
   ].filter(Boolean).join('\n') : undefined;
-  const picture = [projectPicture, standing, connectionHealth].filter(Boolean).join('\n') || undefined;
+  /* a Luna project keeps the line picture when the customer matches; another customer's lines stay out */
+  const standingNow = (!projectId || projectVisible)
+    ? await pictureNow(Date.now(), projectVisible && client ? client : undefined).catch(e => { console.warn('what stands now could not be read', e); return undefined; })
+    : undefined;
+  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
+  const opId = currentThread(f.threads ?? [])?.scope.projectId;
+  let carriedDrafts: string[] | undefined;
+  if (opId && study && isConversation(study)) {
+    const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
+    const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
+    const here = new Set((f.drafts ?? []).map(d => d.id));
+    const open = rows.map(row => row.d).filter(d => d.status === 'draft' && !here.has(d.id));
+    const method = project && !project.deletedAt && !project.archivedAt ? projectMethodLabel(project) : undefined;
+    const said = carriedDraftLines(open, method);
+    if (said.length) carriedDrafts = said;
+  }
+  /* WHAT THE BUSINESS IS (lib/businessKnowledge): the line's customer, else the visit, else the customer in hand.
+     A Luna project is skipped, as the notebook is. Nothing kept, and not a new customer on a visit, stays quiet. */
+  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
+  const lineClient = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
+  const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
+  const works = bizClient ? await businessFocus(bizClient, !!v) : '';
   const o = outputsOfConversation({ facts: f } as ToolStudy);
   const sf = f.sessionFocus;
   const onScreen = sf ? o.reports.find(r => r.id === sf.reportId) : undefined;
@@ -146,7 +171,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     reportId: sf.reportId, version: sf.version, title: onScreen.title, form: onScreen.form,
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
-  return focusText(f.threads ?? [], { ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  return focusText(f.threads ?? [], { ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */

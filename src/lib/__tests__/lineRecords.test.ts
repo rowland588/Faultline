@@ -189,3 +189,9 @@ describe('a project\'s stage-only programs on its line', () => {
     expect(tile({ n: 0, proved: 0, late: 0 }).of).toBe('no program planned on the line');
   });
 });
+
+it('the line report distinguishes six untimed events from one timed stop', () => {
+  const base: LineReading = {name:'Fixture', problems:{open:0, late:0, critical:0}, programs:{n:0, proved:0, late:0}, stops:{n:6, minutes:0, untimed:6}, day:{missing:['its speed']}, jobs:0};
+  expect(lineTiles(base)[2]).toMatchObject({k:'Stops counted', v:'6', of:expect.stringContaining('no duration')});
+  expect(lineTiles({...base, stops:{n:7, untimed:6, minutes:12}})[2]).toMatchObject({v:'12 min', of:expect.stringMatching(/1 stop,.*6 more counted/)});
+});

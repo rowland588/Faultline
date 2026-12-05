@@ -1,6 +1,6 @@
 /* One gateway go for a parked server job (24 November 2026, docs/LUNA-G6-SERVER.md) — same colleague answer as AI Mode,
  * allowance debited to the owner, job row updated. Invoked with x-keepup-key from colleague-job cron, or the owner's JWT. */
-import { modelSetting, type ModelClient } from "../provider.ts";
+import { modelSetting, provider as configuredProvider, type ModelClient } from "../provider.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { allowance, costMicros, lunaDailyAllowance, usageParts, type Usage } from "../video/gatewayUsage.ts";
 import {
@@ -19,7 +19,7 @@ import { monthLeft } from "../budget.ts";
 import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from "./colleagueRequest.ts";
 import { CAPABILITY_SCHEMAS } from "./schemas.ts";
 
-const LUNA = lunaModelSettings(modelSetting, "high");
+const LUNA = lunaModelSettings(modelSetting, "high", configuredProvider);
 const COLLEAGUE_LIMIT = lunaDailyAllowance(name => Deno.env.get(name));
 const SERVER_JOB_ROUNDS = 6;
 

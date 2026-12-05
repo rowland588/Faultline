@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { allowance, costMicros } from '../gatewayUsage';
+import { examAllowance, allowance, costMicros } from '../gatewayUsage';
 
 describe('what naming the work costs, and the day’s allowance', () => {
   it('prices an answer by its model — cache reads at a tenth — and an unknown model as the dearest', () => {
@@ -18,6 +18,13 @@ describe('what naming the work costs, and the day’s allowance', () => {
     expect(costMicros('claude-opus-5-5', { cache_creation_input_tokens: 1_000_000, cache_creation: { ephemeral_1h_input_tokens: 1_000_000, ephemeral_5m_input_tokens: 0 } })).toBe(8_000_000);
     expect(costMicros('claude-opus-5-5', { cache_creation_input_tokens: 50_000, cache_creation: { ephemeral_1h_input_tokens: 45_000, ephemeral_5m_input_tokens: 5_000 } })).toBe(45_000 * 8 + 5_000 * 5);
     expect(costMicros('mystery', { input_tokens: 1_000_000 })).toBe(10_000_000);
+    /* Grok 4.7 short context is $2 / $0.50 cached / $6. At 200k prompt tokens the whole request doubles.
+       A search is $5 per 1,000 calls. Grok 4.3 is the published cheaper text model, not the dearest stand-in. */
+    expect(costMicros('grok-4.7', { input_tokens: 1_000, output_tokens: 100, cache_read_input_tokens: 4_000 })).toBe(Math.ceil(2 * 1_000 + 0.5 * 4_000 + 6 * 100));
+    expect(costMicros('grok-4.7', { input_tokens: 200_000, output_tokens: 1 })).toBe(Math.ceil(2 * (2 * 200_000 + 6)));
+    expect(costMicros('grok-4.3', { input_tokens: 1_000, output_tokens: 0 })).toBe(Math.ceil(1.25 * 1_000));
+    expect(costMicros('grok-4.3', { input_tokens: 200_000 })).toBe(Math.ceil(2 * 1.25 * 200_000));
+    expect(costMicros('grok-4.7', { server_tool_use: { web_search_requests: 1 } })).toBe(5_000);
   });
 
   it('holds a person to their day, by number and by cost', () => {
@@ -68,4 +75,17 @@ describe('the gateway’s copies', () => {
     expect(allowance(rows, now, { calls: 1, micros: 1e9 }, { calls: n => `${n} answers`, spent: u => `$${u} spent` })).toMatchObject({ ok: false, why: '1 answers' });
     expect(allowance(rows, now, { calls: 9, micros: 100 }, { calls: n => `${n} answers`, spent: u => `$${u} spent` })).toMatchObject({ ok: false, why: '$0.00 spent' });
   });
+});
+
+it('counts Grok and Claude exam responses separately and all billed costs together', () => {
+  const now = Date.now();
+  const limit = {calls: 2, micros: 300};
+  const claude = {at:now, model:'claude-opus', cost_micros:100};
+  const grok = {...claude, model:'grok-4.7'};
+  const unknown = {...claude, model:null};
+  expect(examAllowance([claude,claude],now,limit,'grok')).toMatchObject({ok:true,used:{calls:0,micros:200}});
+  expect(examAllowance([claude,claude],now,limit,'claude').ok).toBe(false);
+  expect(examAllowance([claude,claude,grok],now,limit,'grok')).toMatchObject({ok:false,used:{calls:1,micros:300}});
+  expect(examAllowance([grok,unknown],now,limit,'grok').ok).toBe(false);
+  expect(examAllowance([grok,{...unknown,at:now-86400000}],now,limit,'grok').ok).toBe(true);
 });

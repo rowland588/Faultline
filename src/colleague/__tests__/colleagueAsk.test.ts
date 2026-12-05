@@ -2,7 +2,8 @@
  * the person, Not now is sent back as declined, a write the person may not make never becomes a card, the rounds stop
  * at six, the gateway off is said (src/colleague/colleagueAsk). */
 import { describe, expect, it } from 'vitest';
-import { CARRY_ON, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carryOnNote, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
+import { CARRY_ON, CLOSE_NOW, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carryOnNote, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
+import { readColleagueAsk } from '../../tools/colleague/colleagueAssist';
 import { JOB_CLOSE_WORDS, wordCount } from '../job';
 import { LOOK_AGAIN, lendsNothing } from '../figureCheck';
 import type { CapCall, ColleagueJob, CapResult } from '../../capabilities/types';
@@ -33,6 +34,52 @@ function rig(answers: GatewayAnswer[], o: { confirm?: boolean; allowed?: boolean
 const ask = { turns: [{ role: 'person' as const, text: 'What is open on Line 3?', at: 'now' }], focus: () => 'Current: Line 3', today: 'Sunday 8 November 2026' };
 
 describe('the client loop', () => {
+  it('can return to an earlier named machine after 620 turns without losing the latest clarification or photo', async () => {
+    const first = { role: 'person' as const, text: 'Monarch is the carton sealer.', at: 'first' };
+    const photo = { role: 'person' as const, text: 'Carton seam (photo P1)', photo: 'P1', at: 'photo' };
+    const history = Array.from({length: 620}, (_, i) => ({
+      role: i % 2 ? 'colleague' as const : 'person' as const, text: 'Shift handover logged.', at: String(i),
+    }));
+    const last = [
+      { role: 'colleague' as const, text: 'Which shift should we compare?', at: 'before' },
+      { role: 'person' as const, text: 'Nights. What did we call Monarch?', at: 'now' },
+    ];
+    const turns = [first, photo, ...history, ...last];
+    const r = rig([{ ok: true, reply: 'The carton sealer.' }]);
+    await colleagueLoop({ ...ask, turns, images: [{photo: 'P1', data: 'YQ=='}] }, r.deps);
+    const sent = r.bodies[0];
+    expect(readColleagueAsk(sent)).toMatchObject({ ok: true });
+    expect(sent.turns).toContainEqual(first);
+    expect(sent.turns).toContainEqual(photo);
+    expect(sent.turns.slice(-2)).toEqual(last);
+    expect(sent.turns.length).toBeLessThan(65);
+    expect(turns).toHaveLength(624);
+  });
+
+  it('refuses a model-proposed job update on a recall question and keeps an explicit follow-on request actionable', async () => {
+    const exercise = async (text: string) => {
+      const r = rig([{ok: true, reply: '', calls: [{id: 'j', name: 'job_step', input: {n: 2}}]}, {ok: true, reply: 'Exclude planned downtime.'}]);
+      r.deps.describe = () => ({kind: 'local', title: 'Update the plan'});
+      await colleagueLoop({...ask, turns: [{role: 'person', text, at: 'now'}]}, r.deps);
+      return r;
+    };
+    const recall = await exercise('What is Monarch, and which downtime did we agree to exclude?');
+    expect(recall.ran).toEqual([]);
+    expect(recall.steps[0].status).toBe('refused');
+    const followUp = await exercise('What did we agree about Monarch? Was it Line B?');
+    expect(followUp.ran).toEqual([]);
+    const meeting = await exercise('What did Priya say about starting the sealer?');
+    expect(meeting.ran).toEqual([]);
+    const confirm = await exercise('What did Priya say about starting the sealer? Was it Line B?');
+    expect(confirm.ran).toEqual([]);
+    const instruction = await exercise('What did Priya say about the sealer? Then mark step two done.');
+    expect(instruction.ran.map(r => r.call.name)).toEqual(['job_step']);
+    const compound = await exercise('What did we agree? I want you to mark step two done.');
+    expect(compound.ran.map(r => r.call.name)).toEqual(['job_step']);
+    const work = await exercise('What did we agree? Then mark step two done.');
+    expect(work.ran.map(r => r.call.name)).toEqual(['job_step']);
+  });
+
   it('runs a read at once and sends its result back with pending, then ends on a reply with no calls', async () => {
     const r = rig([
       { ok: true, reply: '', calls: [{ id: 'c1', name: 'list_problems', input: { lineId: 'L3' } }], assistant: { opaque: 1 } },
@@ -262,6 +309,8 @@ describe('the client loop', () => {
     expect(r.bodies[6].turns[1]).toMatchObject({ role: 'colleague', text: `Reading the workbook.\n\nNow the report.\n${Array.from({ length: 6 }, () => '[Problems on the register: list_problems ran]').join(' ')}` });
     expect(r.bodies[6].turns[2].role).toBe('person');
     expect(r.bodies[6].turns[2].text).toContain(CARRY_ON.slice(0, 50));
+    expect(r.bodies[6].turns[2].text).toMatch(/already ran/);
+    expect(r.bodies[6].turns[2].text).not.toMatch(/did not run/);
     expect(r.bodies[6].turns[2].text).toMatch(/minutes left/);
     expect(r.bodies[7].pending).toEqual({ assistant: { round: 7 }, results: [{ id: 'c7', ok: true, says: 'list_problems ran', data: { n: 4 } }] });
     /* the budget line names minutes and gos, not data figures from the factory */
@@ -282,11 +331,26 @@ describe('the client loop', () => {
   it('a job that never ends is stopped after its goes — and says how far it got', async () => {
     const r = rig(Array.from({ length: 40 }, (_, i) => calling(i)));
     const end = await colleagueLoop(ask, r.deps);
-    expect(r.bodies).toHaveLength(MAX_LEGS * MAX_ROUNDS);
-    /* only the very last round's steps are left unrun: no go follows it, so nothing is done that she would never be told of */
-    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS - 1);
-    expect(end).toMatchObject({ ok: true, capped: true, rounds: MAX_LEGS * MAX_ROUNDS, legs: MAX_LEGS });
+    /* the last go's last steps run, then one close ask; that ask still only requested steps, so they are not run */
+    expect(r.bodies).toHaveLength(MAX_LEGS * MAX_ROUNDS + 1);
+    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(end).toMatchObject({ ok: true, capped: true, rounds: MAX_LEGS * MAX_ROUNDS + 1, legs: MAX_LEGS });
     expect(end.ok && end.reply).toContain(tooMany(MAX_LEGS * MAX_ROUNDS));
+  });
+
+  it('the last go closes from the steps it just ran', async () => {
+    const answers: GatewayAnswer[] = [
+      ...Array.from({ length: MAX_LEGS * MAX_ROUNDS }, (_, i) => calling(i, i === 0 ? 'Reading the workbook.' : '')),
+      { ok: true, reply: 'Done — the report is “October against plan”.', model: 'm' },
+    ];
+    const r = rig(answers);
+    const end = await colleagueLoop(ask, r.deps);
+    expect(r.ran).toHaveLength(MAX_LEGS * MAX_ROUNDS);
+    expect(end.ok && end.capped).toBeUndefined();
+    expect(end.ok && end.reply).toContain('October against plan');
+    expect(r.bodies[r.bodies.length - 1]?.focus).toContain(CLOSE_NOW.slice(0, 40));
+    expect(r.bodies[r.bodies.length - 1]?.pending?.results.length).toBe(1);
   });
 
   it('…and never longer than its time: a go that ends after it is not carried on', async () => {

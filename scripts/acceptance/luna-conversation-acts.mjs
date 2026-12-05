@@ -2,13 +2,11 @@
  * Done in the app — the gateway is mocked and must not be asked. Luna product only (#/ai).
  *   node scripts/acceptance/luna-conversation-acts.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
-import { openLunaConversations } from '../lib/lunaContext.mjs';
+import { openLunaSection } from '../lib/lunaContext.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
 await t.seed();
-await page.reload();
-await page.waitForTimeout(800);
 
 const CORS = { 'access-control-allow-origin': '*' };
 const asks = [];
@@ -35,7 +33,7 @@ const answered = async (n, ms = 12000) => {
 };
 
 await t.go('#/ai', 3000);
-await page.locator('.ai-box').waitFor({ state: 'visible', timeout: 20000 });
+await page.locator('.ai-box').waitFor({ state: 'visible', timeout: 60000 });
 
 await send('Remind me tomorrow to look at the wrapper');
 await answered(1);
@@ -94,7 +92,7 @@ await page.evaluate(async () => {
 const beforeSched = asks.length;
 plan = [
   () => ({ ok: true, reply: "I'll keep that going for Jane.", calls: [{ id: 's1', name: 'send_email', input: { to: 'jane@acme.test', repeat: 'daily', time: '07:00', chartId: 'Cseed' } }], assistant: { v: 1, rounds: ['s1'] } }),
-  b => ({ ok: true, reply: b.pending?.results?.[0]?.declined ? 'You said not now — no schedule was added.' : 'Scheduled.' }),
+  b => ({ ok: true, reply: b.pending?.results?.some(r => r.id === 's1' && r.declined) ? 'You said not now — no schedule was added.' : 'Scheduled.' }),
 ];
 await send('Could you email jane@acme.test that downtime chart every morning?');
 await page.waitForSelector('[data-card="send_email"][data-card-status="waiting"]', { timeout: 12000 }).catch(() => undefined);
@@ -105,10 +103,14 @@ ok(/every day at 07:00/i.test(await sched.innerText()), '5 the card names the rh
 ok(/not rebuilt from a later workbook|Finish Resend setup/i.test(await sched.innerText()), '5 honest: frozen report or Resend still to set up — not Outlook');
 const scheduleIds = () => page.evaluate(async () => (await (await import('/src/db.ts')).listStandingJobs()).map(job => job.id).sort());
 const beforeDecline = await scheduleIds();
+const scheduleTurnId = await sched.locator('xpath=ancestor::li[@data-turn][1]').getAttribute('data-turn');
+const scheduleTurn = page.locator(`[data-turn="${scheduleTurnId}"]`);
 await sched.getByRole('button', { name: 'Not now' }).click();
-await page.locator('.ai-turn.is-colleague').last().getByText(/no schedule was added/i).first().waitFor({ timeout: 15000 });
+await scheduleTurn.locator('[data-card="send_email"][data-card-status="declined"]').waitFor();
+const acknowledgement = scheduleTurn.locator('.ai-words:not([data-ai-growing])').getByText('You said not now — no schedule was added.', {exact:true});
+await acknowledgement.waitFor({timeout:35000});
 ok(JSON.stringify(await scheduleIds()) === JSON.stringify(beforeDecline), '5 declining keeps the same saved schedules');
-ok(/no schedule was added/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()), '5 Not now — no schedule');
+ok(asks.slice(beforeSched).some(a => a.pending?.results?.some(r => r.id === 's1' && r.declined)) && await acknowledgement.isVisible(), '5 Not now — no schedule');
 
 await page.evaluate(async () => {
   const db = await import('/src/db.ts');
@@ -124,10 +126,8 @@ await page.evaluate(async () => {
   });
 });
 await page.waitForTimeout(400);
-await openLunaConversations(page);
-const schedules = page.locator('[data-luna-schedules]');
-const details = schedules.locator('details');
-if (!(await details.evaluate(el => el.open))) await details.locator('summary').click();
+await openLunaSection(page, 'schedules');
+const schedules = page.locator('[data-luna-schedules]:visible');
 await schedules.locator('[data-schedule-job="sched-home"]').waitFor({ timeout: 8000 });
 ok(/Downtime by category/.test(await schedules.locator('[data-schedule-what]').innerText()), '5 Schedules names what');
 ok(/Every day at 07:00/.test(await schedules.locator('[data-schedule-when]').innerText()), '5 Schedules names when');

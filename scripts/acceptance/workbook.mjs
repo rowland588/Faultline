@@ -108,14 +108,16 @@ ok(biggestPost - before < 2_000_000 && biggestPost < 2_000_000, `1 nothing of th
 await round('What does this workbook contain?', [calls(['p', 'workbook_profile', {}], ['pd', 'workbook_profile', { sheet: 'Downtime' }]), then('It is a downtime log …')]);
 const p = result('p'), pd = result('pd');
 /* the map — every sheet in a line and the connections found from the values (10 November) — then one sheet in full */
-ok(p?.ok && /THE MAP — 3 sheets/.test(p.says) && /- “Downtime”: [\d,]+ rows, header row 3/.test(p.says) && /- “Lookups” \(hidden\)/.test(p.says) && /CONNECTIONS found from the values/.test(p.says) && /NOT read: A pivot table’s cache/.test(p.says), '2 the map: every sheet in a line, the connections, what is not read');
-ok(pd?.ok && /“Downtime” — [\d,]+ rows of data under the header in row 3 \(above it: Line downtime log — Plant 2\)/.test(pd.says) && /written more than one way: “Line 3”/.test(pd.says) && /with no saved value/.test(pd.says) && !/=F\d+\*60/.test(pd.says), '2 one sheet in full: what is wrong with it, said by Faultline, no formula quoted');
+ok(p?.ok && /THE MAP — 3 worksheets/.test(p.says) && /- “Downtime”: [\d,]+ rows, header row 3/.test(p.says) && /- “Lookups” \(hidden\)/.test(p.says) && /CONNECTIONS found from the values/.test(p.says) && /NOT read: A pivot table’s cache/.test(p.says), '2 the map: every sheet in a line, the connections, what is not read');
+ok(pd?.ok && /“Downtime” — [\d,]+ rows of data under the header in row 3 \(above it: Line downtime log — Plant 2\)/.test(pd.says) && /written more than one way: “Line 3”/.test(pd.says) && pd.says.includes(big.exp.formulasNoValue.toLocaleString('en-GB') + ' formulas read as blank') && !/=F\d+\*60/.test(pd.says), '2 one sheet in full: what is wrong with it, said by Faultline, no formula quoted');
 ok(asks.at(-1).focus && /Workbooks attached .*“Plant 2 downtime\.xlsx” \[wb-[^\]]+\] ready — Downtime [\d]+ rows/.test(asks.at(-1).focus), '2 the gateway is told the workbook is attached — its summary, never its cells');
 await round('Where are we losing the most production time?', [calls(['q', 'query_workbook', { sheet: 'Downtime', groupBy: ['Reason'], measures: [{ op: 'sum', column: 'Minutes' }, { op: 'count' }] }]), then('Bag presentation, by a distance …')]);
 const q = result('q');
 const byReason = Object.entries(big.exp.minutesByReason).sort((a, b) => b[1] - a[1]);
 ok(q?.ok && q.data.rowsScanned === big.exp.rows && byReason.every(([k, v], i) => q.data.groups[i]?.key[0] === k && Math.abs(q.data.groups[i].values[0] - v) < 1e-6 * v), `2 minutes by reason over all ${big.exp.rows.toLocaleString('en-GB')} rows, in order, each equal to the generator's — ${byReason[0][0]} ${byReason[0][1]}`);
-ok(new RegExp(`sum of Minutes: ${big.exp.minutesText.toLocaleString('en-GB')} cells not used — not a number`).test(q?.says ?? ''), `2 the ${big.exp.minutesText} "n/a" cells it could not add named, never dropped silently`);
+const {rows, minutesText, minutesBlank} = big.exp;
+const fmt = value => value.toLocaleString('en-GB');
+ok(q?.says.includes(`sum of Minutes: ${fmt(rows - minutesText - minutesBlank)} of ${fmt(rows)} rows considered had a usable value. Excluded ${fmt(minutesText + minutesBlank)} (${fmt(minutesBlank)} blank, ${fmt(minutesText)} other unusable).`), '2 usable minutes and both exclusion counts agree with the generated rows');
 await round('How has it moved month by month?', [calls(['m', 'query_workbook', { sheet: 'Downtime', time: { column: 'Date', by: 'month' }, measures: [{ op: 'sum', column: 'Minutes' }] }]), then('…')]);
 const m = result('m');
 ok(m?.ok && m.data.groups.length === 12 && m.data.groups.every(g => Math.abs(g.values[0] - big.exp.minutesByMonth[g.key[0]]) < 1e-6 * g.values[0]), '2 by month: twelve months, each equal to the generator\'s');
