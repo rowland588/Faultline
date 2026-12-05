@@ -5,7 +5,7 @@ import {
   type CapabilitySchema, type ColleagueAsk,
 } from './colleagueAssist.ts';
 import { lunaTurnDepthNote } from './colleagueTurnDepth.ts';
-import { lunaWorkModelTier, type LunaModelTier } from './modelTier.ts';
+import { lunaGrokEffort, lunaWorkModelTier, type LunaModelTier } from './modelTier.ts';
 
 export function lunaModelSettings(get: (name: string) => string | undefined, defaultEffort: 'low' | 'high' = 'low', selected = 'claude') {
   const grok = selected === 'grok';
@@ -54,8 +54,8 @@ export function lunaClaudeRequest(ask: ColleagueAsk, schemas: readonly Capabilit
   const model = tier === 'read' ? settings.read : settings.work;
   const grok = model.startsWith('grok-');
   /* Grok has no tool search. A simple read sends the core capabilities; investigation still sends every one.
-     Grok 4.7 reasons at high unless told otherwise, and that thinking is billed as output. */
-  const effort = grok && tier === 'read' ? 'low' : settings.effort;
+     Grok 4.7 thinks at the configured effort on an investigation. Ordinary talk, and a read, reason low so the first words are not held. */
+  const effort = grok ? lunaGrokEffort(ask, tier, settings.effort) : settings.effort;
   const core = new Set<string>(COLLEAGUE_CORE);
   const tools = grok && tier === 'read'
     ? colleagueTools(schemas.filter(schema => core.has(schema.name)), settings.cache)

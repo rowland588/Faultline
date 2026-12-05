@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Ordinary talk reasons low · 5 December 2026
+
+On Grok, an investigation, a write, a report, a job, a photo, and a round already under way still reason at the configured effort, which is high. A simple read, a spoken status question, and ordinary talk reason low, so the first words are not held behind a long think. The figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## She speaks first with what wants you · 5 December 2026
 
 When one customer is in hand and Luna is open, she says the one thing Today's briefing already says wants the person. Late actions, a problem raised since this device was last in, the project furthest behind, or what is due soon. The words are that briefing's. A clear day is silent. Several customers and none in hand: she says nothing. Show me writes the sentence into the conversation and opens the page the briefing already points at. OK puts that sentence away on this device until the words change. No model is asked. A figure stays the code's. Nothing is deleted, and evidence is never marked verified.
