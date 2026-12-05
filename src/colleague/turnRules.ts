@@ -108,12 +108,11 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   /* what changed in a file is told as news for a few days, and marked while her note of it is still up on this device (keepUp readTold) */
   /* independent reads together so the first work round does not wait on files then notebook then Today in a line */
   const picked = (f as { ownerSource?: { id: string; userId: string } }).ownerSource;
-  const [visible, nb, ac, studies, standing, connectionHealth] = await Promise.all([
+  const [visible, nb, ac, studies, connectionHealth] = await Promise.all([
     sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }),
     projectId ? undefined : notebookFor(f.threads ?? []),
     activeClientNow(),
     listAllStudies(),
-    projectId ? undefined : pictureNow().catch(e => { console.warn('what stands now could not be read', e); return undefined; }),
     projectId ? undefined : connectionHealthNow().catch(() => undefined),
   ]);
   const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
@@ -142,7 +141,11 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     ...(engagement?.visitNotes ?? []).slice(-3).map(n => `Reported on visit (unverified): ${n.text.slice(0, 360)}`),
     engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
   ].filter(Boolean).join('\n') : undefined;
-  const picture = [projectPicture, standing, connectionHealth].filter(Boolean).join('\n') || undefined;
+  /* a Luna project keeps the line picture when the customer matches; another customer's lines stay out */
+  const standingNow = (!projectId || projectVisible)
+    ? await pictureNow(Date.now(), projectVisible && client ? client : undefined).catch(e => { console.warn('what stands now could not be read', e); return undefined; })
+    : undefined;
+  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
   const opId = currentThread(f.threads ?? [])?.scope.projectId;
   let carriedDrafts: string[] | undefined;
   if (opId && study && isConversation(study)) {

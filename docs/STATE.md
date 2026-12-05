@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A Luna project is told the line’s open records · 5 December 2026
+
+When the Luna folder is visible, the conversation is told that customer’s open problems, today’s actions, and the newest study on up to four lines. The study is named. No figure is given. Further lines are counted, not listed. Another customer’s lines stay out. If the folder is not visible, that standing picture stays out. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## The study paper uses the same picture as the slide · 5 December 2026
 
 A capability histogram and a control chart on the study paper are the study’s own picture, the same one the slide draws, placed as an image because the paper cannot hold the drawing itself. When that picture was prepared and is missing, the paper says so and does not draw a different graph. A paper that was never prepared still draws the older bars, so it is not blank. Ticks, rejects, faults, and rate stay as bars. The control-chart words stay on the paper. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
