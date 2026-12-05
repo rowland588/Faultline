@@ -13,7 +13,7 @@ import { offerUndo } from '../ui/Undo';
 import { Icon, type IconName } from '../ui/Icon';
 import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, isConversation, newConversation } from './conversation';
-import { captureLabel, isNote } from './note';
+import { captureLabel, isNote, noteSpan } from './note';
 import { filesInHand } from './filesInHand';
 import type { InHand } from './keepUp';
 import { setActiveClient, useClientScope } from '../lib/activeClient';
@@ -236,7 +236,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       <li key={s.id} className="ai-conv-row">
         <button type="button" className={'ai-conv' + (s.id === openId ? ' is-on' : '')} aria-current={s.id === openId ? 'true' : undefined} data-conv={s.id} title={title} onClick={() => onPick(s.id)}>
           <b>{title}</b>
-          {isNote(f) && <span className="luna-chat-project">{captureLabel(f)}</span>}
+          {isNote(f) && <span className="luna-chat-project">{[captureLabel(f), noteSpan(f.turns)].filter(Boolean).join(' · ')}</span>}
           {chatProject && <span className="luna-chat-project">{folderTitle(chatProject)}</span>}
         </button>
         <button type="button" className="ai-conv-more" aria-label={`Options for “${title}”`} aria-haspopup="menu" aria-expanded={menu === s.id} data-conv-more={s.id} onClick={() => setMenu(m => (m === s.id ? null : s.id))}>⋯</button>

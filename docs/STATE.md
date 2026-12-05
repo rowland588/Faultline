@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## The same note carries on · 5 December 2026
+
+Writing, the room, and a factory walk stay in one note. Moving between them does not start another. Done for now stops the microphone and leaves the note in Notes. Opening that note again adds to it, including weeks later. Each day is named in the note, and the list shows the first day and the last. Where I am sets the place for later photos. A spoken line is not read as a place. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A note opens as its own desk · 5 December 2026
 
 New note opens a desk, not the Ask Luna page. It asks what to keep. Three controls stay on the screen: Take down the room, Take a photo, and a line to write. End note stops the microphone and leaves the note in Notes. Take down the room keeps each phrase in the note. The screen says Taking this down. The sound is not kept. She still answers only when the line addresses her, or asks for a document, a report, a reminder, or a send. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

@@ -4,8 +4,10 @@
  * start a job until the line addresses her or asks for a document, a report, a reminder, or a send.
  * The phone keeps the words. Faultline does not keep the sound (docs/VOICE.md). She may tidy wording.
  * She may not add a figure, a time, or a name that is not already written in the note.
- * The sidebar names what the note became. The person does not pick meeting, walk, or note first. */
+ * The sidebar names what the note became. The person does not pick meeting, walk, or note first.
+ * Writing, the room, and a walk stay in that same note. Opening it again, including weeks later, adds to it. */
 
+import { isoDay, niceDay } from '../lib/weeks';
 import { conversationAct } from './acts';
 import { conversationalDoc } from './conversationalDocs';
 
@@ -63,4 +65,30 @@ export function captureLabel(f: {
   if (walk) return 'Walk';
   if (meeting) return 'Meeting';
   return 'Note';
+}
+
+/** A new calendar day in the reader's own zone. The first line of a note is a new day. */
+export function noteDayBreak(prevAt: number | undefined, at: number): boolean {
+  if (prevAt === undefined) return true;
+  return isoDay(prevAt) !== isoDay(at);
+}
+
+/** The day a line was kept, as a person says it: "Fri 5 Dec". */
+export function noteDayLabel(at: number): string {
+  return niceDay(isoDay(at), { weekday: 'short' });
+}
+
+/** The note's span for the list. One day, or the first day through the last. */
+export function noteSpan(turns: readonly { at?: number }[] | undefined): string {
+  const times = (turns ?? []).map(t => t.at).filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
+  if (times.length === 0) return '';
+  let first = times[0];
+  let last = times[0];
+  for (const n of times) {
+    if (n < first) first = n;
+    if (n > last) last = n;
+  }
+  const a = niceDay(isoDay(first));
+  const b = niceDay(isoDay(last));
+  return a === b ? a : `${a} – ${b}`;
 }

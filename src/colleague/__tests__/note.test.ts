@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { isoDay, niceDay } from '../../lib/weeks';
 import { focusText, newConversation, NOTE_FOCUS } from '../conversation';
-import { captureLabel, noteKeeps, startsNote, wantsDocument } from '../note';
+import { captureLabel, noteDayBreak, noteDayLabel, noteKeeps, noteSpan, startsNote, wantsDocument } from '../note';
 import { voiceHeardHint, voiceStatus } from '../speech';
 
 const day = '2026-12-05';
@@ -8,6 +9,7 @@ const day = '2026-12-05';
 describe('a note keeps a line until Luna is addressed', () => {
   it('keeps a place, a question, and ordinary writing', () => {
     expect(noteKeeps("I'm at the filler", day)).toBe(true);
+    expect(noteKeeps('At the filler', day)).toBe(true);
     expect(noteKeeps('What is the OEE?', day)).toBe(true);
     expect(noteKeeps('Sarah said the capper is slow', day)).toBe(true);
   });
@@ -39,6 +41,22 @@ describe('a note keeps a line until Luna is addressed', () => {
     expect(s.facts).toMatchObject({ colleague: true, note: true });
     expect(focusText([], { note: true })).toContain(NOTE_FOCUS);
     expect(focusText([])).not.toContain('This is a note');
+  });
+
+  it('keeps one note across days, so a meeting can run for weeks', () => {
+    const fri = new Date(2026, 11, 4, 15, 0, 0).getTime();
+    const friLater = new Date(2026, 11, 4, 18, 30, 0).getTime();
+    const afterMidnight = new Date(2026, 11, 5, 0, 10, 0).getTime();
+    const twoWeeks = new Date(2026, 11, 18, 9, 0, 0).getTime();
+    expect(noteDayBreak(undefined, fri)).toBe(true);
+    expect(noteDayBreak(fri, friLater)).toBe(false);
+    expect(noteDayBreak(new Date(2026, 11, 4, 23, 50, 0).getTime(), afterMidnight)).toBe(true);
+    expect(noteDayBreak(fri, twoWeeks)).toBe(true);
+    expect(noteSpan([])).toBe('');
+    expect(noteSpan([{ at: friLater }, { at: fri }])).toBe(niceDay(isoDay(fri)));
+    expect(noteSpan([{ at: fri }, { at: twoWeeks }])).toBe(`${niceDay(isoDay(fri))} – ${niceDay(isoDay(twoWeeks))}`);
+    expect(noteSpan([{ at: fri }, { at: friLater }])).not.toContain('–');
+    expect(noteDayLabel(fri)).toBe(niceDay(isoDay(fri), { weekday: 'short' }));
   });
 
   it('says Taking this down while listening, and Listening on an ordinary chat', () => {

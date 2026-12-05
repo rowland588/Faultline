@@ -53,7 +53,7 @@ import { useSession } from '../cloud/session';
 import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
-import { niceDay, todayISO } from '../lib/weeks';
+import { isoDay, niceDay, todayISO } from '../lib/weeks';
 import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
@@ -97,7 +97,7 @@ import {
   isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
-import { isNote, noteKeeps, startsNote, wantsDocument } from '../colleague/note';
+import { isNote, noteDayBreak, noteDayLabel, noteKeeps, startsNote, wantsDocument } from '../colleague/note';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, setAiMode, useAiMode, useDeviceFlag } from '../colleague/aiMode';
@@ -159,6 +159,12 @@ import { fetchLink, fileLinkIn, linkKind } from '../lib/fileLink/link';
 import { LINK_FILE_EVENT, takeLink } from '../lib/fileLink/pending';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** A day rule in a note, before the first line of that day. An ordinary chat is unchanged. */
+function withNoteDay(turns: readonly { at: number }[], takingDown: boolean, i: number, row: JSX.Element): JSX.Element[] {
+  const t = turns[i];
+  if (!t || !takingDown || !noteDayBreak(i === 0 ? undefined : turns[i - 1].at, t.at)) return [row];
+  return [<li key={'day-' + isoDay(t.at)} className="note-day" data-note-day>{noteDayLabel(t.at)}</li>, row];
+}
 const longDay = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const QUIET_MS = 6000;
 /** How long after Luna stops before the microphone opens again (her speaker still ringing, its end said a little early). */
@@ -627,6 +633,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const roomDown = useRef(false);
   const [roomOn, setRoomOn] = useState(false);
   const [hearing, setHearing] = useState('');
+  const [where, setWhere] = useState('');
   const base = useRef('');
   const quiet = useRef<number | null>(null);
   const stopQuiet = () => { if (quiet.current !== null) { window.clearTimeout(quiet.current); quiet.current = null; } };
@@ -2023,6 +2030,19 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       (onEndNote ?? onNew)();
     })();
   };
+  /** The person names the place. Speech is not read as a place. Later photos stamp it. */
+  const markPlace = () => {
+    const said = where.trim().slice(0, 120);
+    if (!said) return;
+    void (async () => {
+      const cid = await ensure();
+      const r = await runCall({ ...ctx(), conversationId: cid }, { id: uid(), name: 'set_position', input: { area: said, said } } as CapCall, { confirmed: false });
+      if (!r.ok) { setSaid({ text: r.why, bad: true }); return; }
+      setWhere('');
+      await sendRef.current(`At ${said}`, undefined, true);
+      setSaid({ text: `At ${said}. Photos taken after this keep that place.` });
+    })();
+  };
   const askingRef = useRef(asking); askingRef.current = asking;
   const takeSaid = useRef(() => {
     if (sending.current || askingRef.current) return;
@@ -2464,12 +2484,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && takingDown && (
             <li className="ai-empty" data-note-open>
               <p className="ai-empty-g">What do you want to keep?</p>
-              <p className="sub">Write a line, take a picture, or take down the room. The words stay here. The sound is not kept.</p>
+              <p className="sub">Write, take down the room, or walk the factory. It is all this one note. Open it again next week and it carries on. The sound is not kept.</p>
             </li>
           )}
-          {turns.map(t => t.kind === 'reply'
+          {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}
         </ol>
 
         <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>
@@ -2490,6 +2510,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
               <button type="button" className="linkish" onClick={() => { stopSpeaking(); if (talkOn) startListening(); }}>{talkOn ? 'Stop and talk' : 'Stop'}</button>
             </p>
           )}
+          {takingDown && turns.length > 0 && (
+            <p className="sub" data-note-carry>Same note. Write, the room, or a walk. Come back any week.</p>
+          )}
           {takingDown && (
             <div className="note-acts" role="group" aria-label="Note">
               <button type="button" className={'btn' + (roomOn ? ' btn-primary' : '')} data-note-room aria-pressed={roomOn} onClick={startRoom}>
@@ -2498,10 +2521,20 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
               <button type="button" className="btn" data-note-photo onClick={takePhoto}>
                 <Icon name="camera" size="1.1em" />Take a photo
               </button>
-              <button type="button" className="btn" data-note-end onClick={endNote}>
-                <Icon name="close" size="1.1em" />End note
+              <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
+                <Icon name="close" size="1.1em" />Done for now
               </button>
             </div>
+          )}
+          {takingDown && (
+            <form className="note-where" data-note-where onSubmit={e => { e.preventDefault(); markPlace(); }}>
+              {walkF?.position && <p className="sub" data-note-place>Last place: {placeSaid(walkF.position) || 'A place not named'}</p>}
+              <label>
+                <span className="sub">Where I am</span>
+                <input value={where} maxLength={120} placeholder="The filler" aria-label="Where I am" onChange={e => setWhere(e.target.value)} />
+              </label>
+              <button type="submit" className="btn" data-note-place-set disabled={!where.trim()}>Keep this place</button>
+            </form>
           )}
           <form className="ai-type" onSubmit={e => { e.preventDefault(); if (canSend) void send(); }}>
             <input ref={photoIn} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
@@ -2596,9 +2629,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       {voice && (hall ? (
         <ConversationMode takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
-          thread={<ol className="ai-turns" aria-label="The conversation">{turns.map(t => t.kind === 'reply'
+          thread={<ol className="ai-turns" aria-label="The conversation">{turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />)}</ol>}
+            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
       ) : (
