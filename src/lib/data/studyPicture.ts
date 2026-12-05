@@ -1,5 +1,6 @@
-/* A study's own picture for a slide. The limits and the sentence stay in the tool. */
+/* A study's own picture for a slide and for the study's paper. The limits and the sentence stay in the tool. */
 import { getStudy } from '../../db';
+import type { ToolStudy } from '../study';
 import { capabilityPictureSvg } from '../../tools/capability/capabilityPicture';
 import { sample, sampleSays } from '../../tools/capability/sample';
 import { chartFigures, chartSays } from '../../tools/chart/chart';
@@ -20,9 +21,13 @@ export async function studyPictures(report: { sections: { kind: string; studyId?
   return out;
 }
 
-export async function studyPicture(studyId: string, picture: 'control' | 'capability'): Promise<StudyPicture | { why: string }> {
-  const study = await getStudy(studyId);
-  if (!study) return { why: 'That study is not on this device.' };
+/** Each `<svg>` in a picture, so a paper can place the chart and the histogram as the study page draws them. */
+export function svgDocuments(svg: string): string[] {
+  return [...svg.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/g)].map(m => m[0]);
+}
+
+/** The same picture `studyPicture` returns, from the study already in hand. Limits are not worked out a second way. */
+export function studySvg(study: ToolStudy, picture: 'control' | 'capability'): StudyPicture | { why: string } {
   if (picture === 'control') {
     const agreed = study.agreed?.chart;
     if (!agreed) return { why: 'That study has no control chart. The slide does not draw a different graph in its place.' };
@@ -41,4 +46,10 @@ export async function studyPicture(studyId: string, picture: 'control' | 'capabi
   const svg = capabilityPictureSvg(figures, agreed, readings, said, true);
   if (!svg) return { why: 'That capability study has no readings to draw.' };
   return { svg, caption: said.text, source: study.name };
+}
+
+export async function studyPicture(studyId: string, picture: 'control' | 'capability'): Promise<StudyPicture | { why: string }> {
+  const study = await getStudy(studyId);
+  if (!study) return { why: 'That study is not on this device.' };
+  return studySvg(study, picture);
 }

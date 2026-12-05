@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## The study paper uses the same picture as the slide · 5 December 2026
+
+A capability histogram and a control chart on the study paper are the study’s own picture, the same one the slide draws, placed as an image because the paper cannot hold the drawing itself. When that picture was prepared and is missing, the paper says so and does not draw a different graph. A paper that was never prepared still draws the older bars, so it is not blank. Ticks, rejects, faults, and rate stay as bars. The control-chart words stay on the paper. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## A workbook names what it did not turn into numbers · 5 December 2026
 
 A workbook reply names a pivot’s row, column, filter, and value fields, and still answers from the source rows. A chart sentence says the series is the cells already read, or that the chart is in the file and was not redrawn. Comments are the cell and the text. They are never added up, and no author is named. A macro with a name is named and never run. A macro project with no names says the names were not read and it was not run. `.xls` and `.xlsb` stay refused. The cloud copy stays 50 MB. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
