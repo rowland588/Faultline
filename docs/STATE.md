@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## An unfinished draft stays with the project · 5 December 2026
+
+A new conversation about a project is told the unfinished document drafts already on it: which draft, which required fields are still empty, and the saved method. She carries on with that draft. She does not start a second one unless asked, and she does not call it complete while a required field is empty. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour already shows an unfinished charter. This change was not given a new scene.
+
 ## Pictures on the slide · 5 December 2026
 
 A busy ranking is drawn as its largest eight categories, and the ones left out are named. A time series stays in order and is not cut. Hours and a share are separate charts. Measures in the same unit sit side by side. A result already grouped by line is one chart per line. A control chart or a capability plot on a study is that same picture on the slide. A live dashboard can be limited to a period or a line, and each control asks the saved questions again. The downloaded HTML is the picture of that view. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
