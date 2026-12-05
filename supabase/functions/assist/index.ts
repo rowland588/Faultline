@@ -93,11 +93,13 @@ const KEY = providerKey;
    Prices ($ per million tokens in / out, video/gatewayUsage PRICES): Opus 5.5 4 / 20 · Sonnet 5.5 2 / 10 · Haiku 5.5 0.10 / 0.50.
    Every figure is still a formula's and every quote and capability call is checked in code, so a cheaper model risks
    weaker words, never a wrong number. */
-const SONNET = "claude-sonnet-5-5", HAIKU = "claude-haiku-5-5";
+const GROK = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
+/* On Grok the task models are that one model. Their existing effort is sent as reasoning effort, so a label thinks less than an investigation. */
+const SONNET = configuredProvider === "grok" ? GROK : "claude-sonnet-5-5", HAIKU = configuredProvider === "grok" ? GROK : "claude-haiku-5-5";
 /* naming the work in a few frames of a video study: short labels — Haiku */
 const MODEL = Deno.env.get("ASSIST_MODEL") ?? HAIKU;
 /* AI Mode's colleague: picks capabilities, asks before writing — the most judgement, Opus until Sonnet is proved on it */
-const LUNA = lunaModelSettings(modelSetting);
+const LUNA = lunaModelSettings(modelSetting, "low", configuredProvider);
 /* the Story's chapter: business writing from the records' words — Sonnet */
 const STORY_MODEL = Deno.env.get("ASSIST_STORY_MODEL") ?? SONNET;
 /* a brief photographed or scanned: its words typed out exactly — Sonnet; split into asks, each quote checked in code — Haiku */
@@ -510,7 +512,7 @@ Deno.serve(async (req) => {
       /* the check asks as the app does — streamed when the app's ask is */
       const key = selected ? keyForProvider(selected) : KEY;
       if (!key) return json({ off: true, why: "No API key is configured for the requested exam provider." });
-      const settings = selected ? lunaModelSettings(name => modelSetting(name, selected)) : LUNA;
+      const settings = selected ? lunaModelSettings(name => modelSetting(name, selected), "low", selected) : LUNA;
       const examClient = modelClient(key, 0, selected);
       if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check", settings);
       return answerColleague(examClient, admin, who, read.ask, "colleague-check", settings);

@@ -79,6 +79,32 @@ describe('Claude request cost and capability routing', () => {
     expect(searchUnavailable(Object.assign(new Error('Rate limit reached'), { status: 429 }))).toBe(false);
   });
 
+  it('on Grok uses one configured model, thinks hard on the work, and sends a simple read less', () => {
+    const grok = lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_TOOLS' ? 'all' : undefined, 'low', 'grok');
+    expect(grok).toMatchObject({ work: 'grok-4.7', read: 'grok-4.7', social: 'grok-4.7', effort: 'high', tools: 'all' });
+    expect(lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_MODEL' ? 'claude-opus-5-5' : undefined, 'low', 'grok').work).toBe('grok-4.7');
+    expect(lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_SOCIAL_MODEL' ? 'grok-4.3' : undefined, 'low', 'grok').social).toBe('grok-4.3');
+    const hello = lunaClaudeRequest(input('Good morning, Luna!'), CAPABILITY_SCHEMAS, grok);
+    expect(hello.model).toBe('grok-4.7');
+    expect(hello.effort).toBe('low');
+    expect(hello.params).not.toHaveProperty('tools');
+    expect(hello.params).not.toHaveProperty('betas');
+    const read = lunaClaudeRequest(input('What is open on line 7?'), CAPABILITY_SCHEMAS, grok);
+    expect(read.tier).toBe('read');
+    expect(read.effort).toBe('low');
+    expect(read.params).not.toHaveProperty('betas');
+    const readNames = ('tools' in read.params ? read.params.tools : []).map(tool => 'name' in tool ? tool.name : '');
+    expect(readNames).toContain('list_problems');
+    expect(readNames).not.toContain('query_workbook');
+    const work = lunaClaudeRequest(input('Why did line 7 miss target?'), CAPABILITY_SCHEMAS, grok);
+    expect(work.model).toBe('grok-4.7');
+    expect(work.effort).toBe('high');
+    expect(work.params.output_config).toEqual({ effort: 'high' });
+    const workNames = ('tools' in work.params ? work.params.tools : []).map(tool => 'name' in tool ? tool.name : '');
+    expect(workNames.length).toBeGreaterThan(readNames.length);
+    expect(workNames).toContain('query_workbook');
+  });
+
   it('adds a cache-safe depth note on pending rounds without changing effort', () => {
     const ask = input('Carry on with the report.');
     const pending = { carry: { v: 1 as const, rounds: [], content: [], refused: [] }, results: [] };

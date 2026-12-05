@@ -5,6 +5,22 @@
  * by number and by cost, kept in assist_usage (supabase/ASSIST_USAGE.sql).
  * Copied into the gateway by scripts/sync-assist.mjs; this is the source. */
 
+/** Short-context $ per million tokens for a published Grok text model: input, cached input, output.
+ *  At 200k prompt tokens and above the whole request is billed at double (docs.grok.com pricing, 5 December 2026). */
+const GROK_SHORT: Record<string, [number, number, number]> = {
+  'grok-4.7': [2, 0.5, 6],
+  'grok-4.6': [2, 0.5, 6],
+  'grok-4.5': [2, 0.3, 6],
+  'grok-4.3': [1.25, 0.2, 2.5],
+  'grok-4.20': [1.25, 0.2, 2.5],
+};
+
+function grokShort(model: string): [number, number, number] | undefined {
+  if (/^grok-4\.20(?:$|-)/.test(model)) return GROK_SHORT['grok-4.20'];
+  const family = /^(grok-4\.(?:7|6|5|3))(?:$|-)/.exec(model);
+  return family ? GROK_SHORT[family[1]] : undefined;
+}
+
 /** $ per million tokens, input and output (the claude-api reference, 6 October 2026). */
 export const PRICES: Record<string, [number, number]> = {
   'claude-opus-5-5': [4, 20],
@@ -40,10 +56,12 @@ export function usageParts(u: Usage): { fresh: number; read: number; write5m: nu
  *  so a budget never runs over by a mistake. */
 export function costMicros(model: string, u: Usage): number {
   if (u.provider_cost_micros != null && Number.isFinite(u.provider_cost_micros) && u.provider_cost_micros >= 0) return Math.ceil(u.provider_cost_micros);
-  if (/^grok-4\.7(?:$|-)/.test(model)) {
+  const grok = grokShort(model);
+  if (grok) {
     const p = usageParts(u);
-    const tier = p.fresh + p.read >= 200000 ? 2 : 1;
-    return Math.ceil(tier * (2 * p.fresh + 0.5 * p.read + 6 * p.out)) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 5_000;
+    const tier = p.fresh + p.read >= 200_000 ? 2 : 1;
+    const [inP, cacheP, outP] = grok;
+    return Math.ceil(tier * (inP * p.fresh + cacheP * p.read + outP * p.out)) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 5_000;
   }
   const [inP, outP] = PRICES[model] ?? [10, 50];
   const p = usageParts(u);
