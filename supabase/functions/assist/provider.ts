@@ -30,10 +30,10 @@ export async function checkGrokModel() {
 export function modelClient(apiKey: string, maxRetries?: number, selected = provider) {
   if (selected === "claude") return new Anthropic({ apiKey, maxRetries });
   if (selected !== "grok") throw new Error("Unknown LUNA provider");
-  const model = grokModel();
   const api = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1", maxRetries: 0, timeout: 110000 });
   type Params = Parameters<Anthropic["beta"]["messages"]["create"]>[0];
-  const params = (request: Params) => grokRequest(request as unknown as ModelRequest, model) as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming;
+  const named = (request: Params) => /^grok[-.]/i.test(request.model) ? request.model : grokModel();
+  const params = (request: Params) => grokRequest(request as unknown as ModelRequest, named(request)) as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming;
   return { beta: { messages: {
     async create(request: Params) {
       const response = await api.responses.create(params(request));

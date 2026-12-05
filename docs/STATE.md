@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Grok serves the chat · 5 December 2026
+
+Live chat uses Grok 4.7. A greeting through the configured provider returned grok-4.7 ([handover](https://github.com/rowland588/Faultline/actions/runs/47508916315)). The parked-job worker was refreshed on the same code and the same secret. Claude stays in the repo. Set `LUNA_PROVIDER=claude` to switch back.
+
+A greeting and a simple read ask Grok to think less. An investigation still uses high reasoning and every capability. A simple read sends the core capabilities, because Grok has no tool search. The ledger prices the published Grok rates and prefers the cost xAI reports. Web search, citations, photographs and structured answers stay. Requests are not stored on xAI. Figures stay the code's. Paid image and video generation stay off.
+
 ## A job adapts and finishes · 5 December 2026
 
 One request with several outcomes is one job. When a step’s result changes the rest of the work, she plans again with the same goal and keeps the steps already done. The carry-on line no longer tells her to repeat steps that already ran. The last go runs its last steps, then one close ask turns them into the answer while time remains. An analysis she was asked to do is started in that same turn; the card is the yes. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.

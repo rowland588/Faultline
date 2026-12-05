@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 
 Deno.test('the background and streaming clients carry tool results through the xAI SDK', async () => {
   const previous = Deno.env.get('LUNA_PROVIDER');
+  const previousModel = Deno.env.get('LUNA_GROK_MODEL');
   const fetcher = globalThis.fetch;
   Deno.env.set('LUNA_PROVIDER', 'claude');
+  Deno.env.set('LUNA_GROK_MODEL', 'grok-4.7');
   try {
     const response = {model: 'grok-4.7', status:'completed', output:[{type:'message',content:[{type:'output_text',text:'Ready',annotations:[{type:'url_citation',url:'https://example.org/fixture'}]}]}],
       usage:{input_tokens:10,output_tokens:1}};
@@ -12,6 +14,7 @@ Deno.test('the background and streaming clients carry tool results through the x
       assert.equal(req.url, 'https://api.x.ai/v1/responses');
       assert.equal(req.headers.get('authorization'), 'Bearer fixture');
       const payload = await req.json();
+      assert.equal(payload.model, 'grok-4.7');
       assert.equal(payload.input[1].call_id, 'saved');
       assert.equal(payload.input[1].output, 'Done');
       assert.deepEqual(payload.tools, [{type:'web_search'}]);
@@ -41,6 +44,7 @@ Deno.test('the background and streaming clients carry tool results through the x
   } finally {
     globalThis.fetch = fetcher;
     if (previous === undefined) Deno.env.delete('LUNA_PROVIDER'); else Deno.env.set('LUNA_PROVIDER',previous);
+    if (previousModel === undefined) Deno.env.delete('LUNA_GROK_MODEL'); else Deno.env.set('LUNA_GROK_MODEL', previousModel);
   }
 });
 

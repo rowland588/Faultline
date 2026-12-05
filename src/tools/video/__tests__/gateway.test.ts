@@ -18,6 +18,13 @@ describe('what naming the work costs, and the day’s allowance', () => {
     expect(costMicros('claude-opus-5-5', { cache_creation_input_tokens: 1_000_000, cache_creation: { ephemeral_1h_input_tokens: 1_000_000, ephemeral_5m_input_tokens: 0 } })).toBe(8_000_000);
     expect(costMicros('claude-opus-5-5', { cache_creation_input_tokens: 50_000, cache_creation: { ephemeral_1h_input_tokens: 45_000, ephemeral_5m_input_tokens: 5_000 } })).toBe(45_000 * 8 + 5_000 * 5);
     expect(costMicros('mystery', { input_tokens: 1_000_000 })).toBe(10_000_000);
+    /* Grok 4.7 short context is $2 / $0.50 cached / $6. At 200k prompt tokens the whole request doubles.
+       A search is $5 per 1,000 calls. Grok 4.3 is the published cheaper text model, not the dearest stand-in. */
+    expect(costMicros('grok-4.7', { input_tokens: 1_000, output_tokens: 100, cache_read_input_tokens: 4_000 })).toBe(Math.ceil(2 * 1_000 + 0.5 * 4_000 + 6 * 100));
+    expect(costMicros('grok-4.7', { input_tokens: 200_000, output_tokens: 1 })).toBe(Math.ceil(2 * (2 * 200_000 + 6)));
+    expect(costMicros('grok-4.3', { input_tokens: 1_000, output_tokens: 0 })).toBe(Math.ceil(1.25 * 1_000));
+    expect(costMicros('grok-4.3', { input_tokens: 200_000 })).toBe(Math.ceil(2 * 1.25 * 200_000));
+    expect(costMicros('grok-4.7', { server_tool_use: { web_search_requests: 1 } })).toBe(5_000);
   });
 
   it('holds a person to their day, by number and by cost', () => {
