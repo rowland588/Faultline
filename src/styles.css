@@ -19557,6 +19557,10 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .acct-email small, .acct-name-form label { display: block; }
 .acct-name-form input { display: block; width: 100%; margin-block: var(--space-2); }
 
+/* A note's three controls. They stay on the screen. No new colour and no new corner. */
+.note-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-acts .btn { flex: 1 1 9em; }
+
 /* PHONE TARGETS — Luna composer and Talk, the Factory line list, Actions, a capability study's primary controls, Present.
    At 360px every one of these is at least 44px. No new colour and no new corner. */
 @media (max-width: 719px) {
