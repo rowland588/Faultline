@@ -19565,6 +19565,7 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .note-where label { flex: 1 1 12em; display: flex; flex-direction: column; gap: 4px; }
 .note-where input { min-height: var(--tap); }
 .note-where > .sub { flex: 1 1 100%; }
+.note-where .note-acts { flex: 1 1 100%; }
 
 /* PHONE TARGETS — Luna composer and Talk, the Factory line list, Actions, a capability study's primary controls, Present.
    At 360px every one of these is at least 44px. No new colour and no new corner. */

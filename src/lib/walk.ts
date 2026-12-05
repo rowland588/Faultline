@@ -22,6 +22,8 @@ export interface WalkPlace {
   machine?: string;
 }
 export interface WalkStop extends WalkPlace {
+  /** Stable across devices. The sync keeps a list by id, so two devices adding stops both keep them. */
+  id?: string;
   at: number;
   /** said: the person said where they are; picked: chosen on the screen. */
   how: 'said' | 'picked';
@@ -61,6 +63,64 @@ export function samePlace(a: WalkPlace | undefined, b: WalkPlace | undefined): b
   if (a.lineId || b.lineId) return a.lineId === b.lineId && low(a.machine) === low(b.machine);
   if (a.departmentId || b.departmentId) return a.departmentId === b.departmentId;
   return low(a.area) === low(b.area) && low(a.site) === low(b.site);
+}
+
+/** The same stop on two devices, including one saved before stops had an id. A stop that already has an id keeps it. */
+export function walkStopId(stop: WalkStop): string {
+  const existing = stop.id?.trim();
+  if (existing) return existing;
+  const bits = [stop.at, stop.how, stop.lineId, stop.departmentId, stop.machine, stop.area, stop.site, stop.client, stop.said]
+    .map(part => String(part ?? '').trim().toLowerCase())
+    .join('\u001f');
+  let hash = 5381;
+  for (let i = 0; i < bits.length; i++) hash = Math.imul(hash, 33) ^ bits.charCodeAt(i);
+  return `w${stop.at.toString(36)}-${(hash >>> 0).toString(16)}`;
+}
+
+export function withWalkId(stop: WalkStop): WalkStop {
+  const id = walkStopId(stop);
+  return stop.id === id ? stop : { ...stop, id };
+}
+
+function asWalkStop(v: unknown): WalkStop | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const stop = v as WalkStop;
+  if (typeof stop.at !== 'number' || !Number.isFinite(stop.at)) return undefined;
+  if (stop.how !== 'said' && stop.how !== 'picked') return undefined;
+  return stop;
+}
+
+/** One stop, id filled in. Anything that is not a stop is left as it came. */
+export function stampWalkStop(v: unknown): unknown {
+  if (v === undefined) return undefined;
+  const stop = asWalkStop(v);
+  if (!stop) return v;
+  return withWalkId(stop);
+}
+
+/** The trail, each stop with an id. A list that is not all stops is left as it came, so nothing is dropped. */
+export function stampWalkList(v: unknown): unknown {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v)) return v;
+  const out: WalkStop[] = [];
+  let changed = false;
+  for (const item of v) {
+    const stop = asWalkStop(item);
+    if (!stop) return v;
+    const next = withWalkId(stop);
+    if (next !== item) changed = true;
+    out.push(next);
+  }
+  return changed ? out : v;
+}
+
+/** A study's facts with the walk ready to merge. The current place and the trail gain ids. Nothing else moves. */
+export function stampWalkFacts<T extends object>(facts: T): T {
+  const raw = facts as T & { walk?: unknown; position?: unknown };
+  const walk = stampWalkList(raw.walk);
+  const position = stampWalkStop(raw.position);
+  if (walk === raw.walk && position === raw.position) return facts;
+  return { ...facts, ...(walk !== raw.walk ? { walk } : {}), ...(position !== raw.position ? { position } : {}) } as T;
 }
 
 /** The trail with a stop added — none added when it is the place already last on it; the oldest dropped past WALK_MAX. */

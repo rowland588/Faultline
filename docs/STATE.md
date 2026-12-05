@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A note reaches the other device · 5 December 2026
+
+A note’s words, photographs, and walk stops reach the other signed-in device. Two devices adding lines keep both. Two devices adding stops keep both. A photograph’s file follows the note. Where the person is now is the later place. Two devices naming who is in the room keep both names, and a name one device took off stays off. A line that is only a place asks “Keep this as where I am?”. Yes sets that place. Not now leaves the words. The sentence alone does not set the place. The sound is not kept. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## She looks up a machine or a business when asked · 5 December 2026
 
 When he asks, on a walk, what a machine can do, she looks up the maker and the model he read. She says what the maker publishes, including its rated capacity, and names the page. That rating is the maker's figure. It is not a reading from this factory. The serial is the plate on that one machine. It is not put in the search unless he asks. The model or the serial is kept on the machine only if he asks, on a card.
