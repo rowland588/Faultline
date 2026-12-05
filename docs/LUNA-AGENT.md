@@ -33,7 +33,7 @@ Agentic is not the top; it is a rung. The ladder Luna is graded on:
 | 1 · Chatbot | Answers from what is typed | Everything else | — |
 | 2 · Assistant | Looks things up and works figures out **when asked**. One question, one answer | Steers every step; says "carry on" | Most assistants |
 | 3 · Agent | Is given a **goal**. Plans it, does many steps by itself across its tools, checks its work, comes back with the finished thing; asks before anything it cannot undo | Hands over the job; approves what matters | ChatGPT agent (July 2025): its own virtual computer — a browser, a terminal, direct API access; above human on a data-science benchmark (DSBench), 45.5% on spreadsheet editing against 20.0% for Copilot in Excel |
-| 4 · Standing colleague | **Always on.** Linked to the data, keeps up with it, notices what changed, does its routine jobs, and comes to the person with what matters — "Jarvis" | Is told; decides | The start of it: assistants with scheduled tasks and morning briefings |
+| 4 · Standing colleague | **Always on.** Linked to the data, keeps up with it, notices what changed, does its routine jobs, and comes to the person with what matters — "Jarvis". Accepted only by the person standard at the end of §3 | Is told; decides | The start of it: assistants with scheduled tasks and morning briefings |
 | 5 · A team | Several of them running a function together, people approving | Sets direction | — |
 
 How the rungs are measured in public, and what is taken from each:
@@ -86,6 +86,27 @@ in ONE message; nothing more is said. It is marked on the **end state**, by code
 
 Scored pass^k, and reported as **the longest job she finishes alone**. The workbook suite and the investigation stay as they are —
 they keep the single answers honest.
+
+### The person standard — acceptance for rung 4 · 5 December 2026
+
+On 5 December Rowland set the marks below as the acceptance for rung 4. He had asked whether Luna is intelligent, intuitive, personal, able to hold a conversation, preemptive, and humanistic. The job exam above is unchanged. It marks a handed-over job. A finished job does not accept rung 4.
+
+Rung 4 is accepted only when he can say yes to all eight marks below, after one real meeting he does not steer. The reading of 21 November in §2 stays the reading of that day. This page does not move her up a rung. A pass is his declaration, written here afterwards. Until that declaration, rung 4 is not hers.
+
+The eight are heard in that meeting. They are not a new voice written into the colleague prompt. The prompt already asks for the colleague. These marks say whether she was one.
+
+1. **Intelligent.** The job comes back finished. The figures are the app's. A gap is named.
+2. **Intuitive.** She names the thing he did not say, from the records, and says why it matters.
+3. **A personality.** The same colleague for the whole meeting: warm, brief, British, willing to challenge him once. She does not play a character, and she does not invent a life.
+4. **Personal.** She uses his name, this customer, and something from earlier in the conversation without being reminded.
+5. **Talks like a human.** He can follow her out loud. One question, then she waits.
+6. **Holds a conversation.** The subject can change. She comes back to the earlier one, and the next message builds on the last.
+7. **Preemptive.** Once, unasked, she brings the next useful step from what she has already found. A write still waits for his yes.
+8. **Humanistic.** An operator, an engineer, and a director hear the depth they need. The facts stay the same.
+
+A reply that sounds human and gets a figure wrong fails the job exam. A reply that is right and sounds like a menu, a report, or a list of tools fails this standard. Both have to pass. The speed of her first words, in `docs/LUNA-EVAL.md`, stays a separate measure. It is not these eight.
+
+Trust stays as §5. The app works the numbers. A write waits for a yes. Nothing is deleted. Evidence is never marked verified. One customer's life stays with that customer.
 
 ## 4. The build, in order — each ships live on its own
 

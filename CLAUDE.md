@@ -41,6 +41,8 @@ briefings under **Schedules**. Briefings run when Luna opens. Automatic report m
 person hunt, put what she makes in its home, organise that data as a workspace, or answer better, faster and more like a person?**
 If not, it waits.
 
+**5 December 2026.** Rung 4, the standing colleague, is accepted by the person standard in `docs/LUNA-AGENT.md` (end of §3): eight marks, heard in one real meeting Rowland does not steer, and declared by him. The job exam stays. The colleague prompt is not rewritten for it. Rung 4 is not declared.
+
 **And her intelligence is graded as an AGENT's** — the same day, when the plan was still measured by questions answered: *"when I say
 intelligence level you must grade it in the future of the app. It's not just about reading files and spouting out numbers … it's to
 get to the level of ChatGPT agent, fully agentic … I need you to understand and build."* **Read `docs/LUNA-AGENT.md`**: the ladder
