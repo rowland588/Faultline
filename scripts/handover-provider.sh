@@ -57,10 +57,10 @@ if [ "$WHICH" = "handover-grok" ]; then
     echo "::error::The xAI catalogue check failed. Chat stays on its current provider."
     exit 1
   fi
-  supabase secrets set --project-ref "$PROJECT_REF" LUNA_PROVIDER=grok LUNA_GROK_MODEL=grok-4.7
+  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=grok LUNA_GROK_MODEL=grok-4.7
   echo "LUNA_PROVIDER=grok and LUNA_GROK_MODEL=grok-4.7. Restore with handover-claude."
 else
-  supabase secrets set --project-ref "$PROJECT_REF" LUNA_PROVIDER=claude
+  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=claude
   echo "LUNA_PROVIDER=claude. The Claude adapter is the rollback."
 fi
 
@@ -85,7 +85,7 @@ if printf '%s' "$PROOF" | grep -Eq '"code":"(check_allowance|monthly_budget|budg
   exit 0
 fi
 echo "::error::The proof reply was not served by Grok. Restoring LUNA_PROVIDER=claude."
-supabase secrets set --project-ref "$PROJECT_REF" LUNA_PROVIDER=claude
+supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=claude
 supabase functions deploy assist --project-ref "$PROJECT_REF" --yes
 supabase functions deploy colleague-job --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 exit 1
