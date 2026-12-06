@@ -31,6 +31,7 @@ import { PRODUCTION } from './production';
 import { LOSS_ENGINE } from './lossEngine';
 import { businessSummary } from './business';
 import { DIG } from './dig';
+import { readThePattern } from './readThePattern';
 import { workOut } from './workout';
 import { MANUALS } from './manuals';
 import { DOCUMENTS } from './documents';
@@ -78,7 +79,7 @@ export const CAPABILITIES: readonly Capability[] = [
   /* business-wide figures worked out in the database as the person, the device's own offline (11 November, docs/ORGANISATION.md O4b) */
   businessSummary,
   /* the analyst's moves: what changed and where, two results side by side, arithmetic through Faultline (docs/LUNA-NEXT.md) */
-  ...DIG, workOut,
+  ...DIG, readThePattern, workOut,
   /* a machine's documents: what its manual says, and the PM list the OEM stipulates (13 November, docs/ASSET-DOCUMENTS.md) */
   ...MANUALS,
   /* a PDF or Word file's first look: classified and extracted in code (27 November, Intelligent Document Processing) */

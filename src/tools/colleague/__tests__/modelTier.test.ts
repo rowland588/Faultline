@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readColleagueAsk } from '../colleagueAssist';
-import { lunaWorkModelTier } from '../modelTier';
+import { lunaGrokEffort, lunaWorkModelTier } from '../modelTier';
 
 function ask(text: string, focus = 'Private customer production figures') {
   const r = readColleagueAsk({
@@ -26,6 +26,9 @@ describe('lunaWorkModelTier', () => {
     expect(lunaWorkModelTier(ask('Why did we miss target yesterday?'))).toBe('opus');
     expect(lunaWorkModelTier(ask('Find out why we missed target and put it in a report'))).toBe('opus');
     expect(lunaWorkModelTier(ask('What share of downtime was on line 2 last week?'))).toBe('opus');
+    expect(lunaWorkModelTier(ask('Where is the loss?'))).toBe('opus');
+    expect(lunaGrokEffort(ask('Where is the loss?'), 'opus', 'high')).toBe('high');
+    expect(lunaGrokEffort(ask('What is open on line 7?'), 'read', 'high')).toBe('low');
     expect(lunaWorkModelTier(ask('Raise a problem on the wrapper'))).toBe('opus');
     expect(lunaWorkModelTier(ask('Make a chart of stops on line 7'))).toBe('opus');
     expect(lunaWorkModelTier(ask('What is open on line 7?', 'JOB IN HAND: Missed plan — doing step 2.'))).toBe('opus');

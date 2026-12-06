@@ -118,8 +118,11 @@ describe('Luna, in the instructions Claude is sent', () => {
       expect(prompt).toContain('use_the_work');
       expect(prompt).toContain("A rate from a page stays the maker's figure");
       expect(prompt).toContain('It refuses takt, the bottleneck, and the cost a pack');
+      expect(prompt).toContain('read_the_pattern');
+      expect(prompt).toContain('A cause the finding does not state stays out');
     }
     expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('Her world is sent with every turn');
+    expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('read_the_pattern');
   });
   it('the gateway holds the same words as the app (synced)', () => {
     const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
