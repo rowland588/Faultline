@@ -6,7 +6,7 @@ import { getMakerRate, listMakerRates, putMakerRate } from '../db/makerRates';
 import { uid } from '../lib/ids';
 import { isoDay } from '../lib/weeks';
 import {
-  MAKER_RATE_LABEL, makerKnownQuote, makerRateCardText, toPacksPerMin, type MakerRate,
+  MAKER_RATE_LABEL, makerKnownQuote, makerRateCardText, toPacksPerMin, unitNotPacks, type MakerRate,
 } from '../lib/makerRate';
 import type { Workspace } from '../types';
 import { mayEdit } from './access';
@@ -104,7 +104,7 @@ function alreadyThis(ws: Workspace, row: MakerRate): boolean {
 
 /** Write the published rate as the line's ideal rate. Refuses when the line already has a different rate. */
 export async function writeIdealFromMaker(lineId: string, row: MakerRate, at: number): Promise<{ ok: true; says: string } | { ok: false; why: string }> {
-  if (!(row.packsPerMin && row.packsPerMin > 0)) return { ok: false, why: `“${row.unit}” does not convert to packs a minute. It stays the maker's figure and is not written as the line's rate.` };
+  if (!(row.packsPerMin && row.packsPerMin > 0)) return { ok: false, why: unitNotPacks(row.unit) };
   const ws = await getWorkspace(lineId);
   if (!ws || ws.archived) return { ok: false, why: 'There is no line with that id.' };
   if (lineHasRate(ws) && !alreadyThis(ws, row)) return { ok: false, why: 'The line already has a rate. Nothing was written.' };
