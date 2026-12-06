@@ -54,7 +54,10 @@ async function workbookTable(ctx: CapCtx, input: PatternIn): Promise<{ fields: {
     ...(filters.length ? { filters } : {}),
     limit: 5000,
   });
-  if (!asked.ok) return { why: asked.cannot?.why ?? asked.why };
+  if (!asked.ok) {
+    const held = asked.cannot;
+    return { why: held && held.ok === false ? held.why : asked.why };
+  }
   const fields = [...groupBy.map(name => ({ name, type: 'text' as const })), ...numbers.map(name => ({ name, type: 'number' as const }))];
   const cells = asked.result.groups.map(g => [...g.key, ...g.values] as PatternCell[]);
   const notes = asked.result.notes.filter(n => n.startsWith('More than'));
