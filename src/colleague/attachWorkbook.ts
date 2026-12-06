@@ -85,6 +85,7 @@ async function lineMoney(lineId?: string): Promise<LineMoney | undefined> {
 
 /** A mapping card's answer, worked again in code. False when the words are not that card. */
 export async function speakColumn(c: CapCtx & { conversationId: string }, text: string): Promise<boolean> {
+  if (/^choose the columns again\.?$/i.test(text.trim())) return forgetColumnsAgain(c);
   const choice = columnChoice(text);
   if (!choice) return false;
   const study = await getStudy(c.conversationId);
@@ -94,32 +95,65 @@ export async function speakColumn(c: CapCtx & { conversationId: string }, text: 
   if (!ask.options.some(o => o.column === choice.column && o.sheet === choice.sheet)) return false;
   const profile = await workbooks().profile(ask.fileId);
   const line = await lineMoney(ask.lineId);
-  const report = await immediateFromWorkbook(ask.fileId, profile, { ...(line ? { line } : {}), force: { role: ask.role, column: choice.column, sheet: choice.sheet } });
+  const report = await immediateFromWorkbook(ask.fileId, profile, {
+    ...(line ? { line } : {}),
+    ...(ask.customer ? { customer: ask.customer } : {}),
+    force: { role: ask.role, column: choice.column, sheet: choice.sheet },
+  });
+  const held = { fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}), ...(ask.customer ? { customer: ask.customer } : {}) };
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
     ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
-    ...(report.mapping ? { mappingAsk: { ...report.mapping, fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}) } } : {}),
+    ...(report.mapping ? { mappingAsk: { ...report.mapping, ...held } } : {}),
+    ...(report.usedMemory ? { columnMemory: held } : {}),
+  });
+  return true;
+}
+
+/** Clear the saved column map for the file just read, and say the report without it. */
+async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promise<boolean> {
+  const study = await getStudy(c.conversationId);
+  if (!study) return false;
+  const held = [...turnsOfConversation(factsOfConversation(study))].reverse().find(t => t.columnMemory)?.columnMemory;
+  if (!held) return false;
+  const profile = await workbooks().profile(held.fileId);
+  const line = await lineMoney(held.lineId);
+  const report = await immediateFromWorkbook(held.fileId, profile, {
+    ...(line ? { line } : {}),
+    ...(held.customer ? { customer: held.customer } : {}),
+    forget: true,
+  });
+  await appendTurn(patchStudy, c.conversationId, {
+    id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
+    ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
+    ...(report.mapping ? { mappingAsk: { ...report.mapping, fileId: held.fileId, ...(held.lineId ? { lineId: held.lineId } : {}), ...(held.customer ? { customer: held.customer } : {}) } } : {}),
   });
   return true;
 }
 
 /** The first chat line after a workbook is read: the coded loss report, or the receipt when nothing can be added up. */
-export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<void> {
+export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string; client?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<void> {
   const parts: string[] = [];
   let suggestions: string[] | undefined;
-  let mappingAsk: { role: string; roleLabel: string; fileId: string; lineId?: string; options: { column: string; sheet: string }[] } | undefined;
+  let mappingAsk: { role: string; roleLabel: string; fileId: string; lineId?: string; customer?: string; options: { column: string; sheet: string }[] } | undefined;
+  let columnMemory: { fileId: string; lineId?: string; customer?: string } | undefined;
   let any = false;
   for (const f of files) {
     try {
       const profile = await workbooks().profile(f.id);
       const line = await lineMoney(f.lineId);
-      const report = await immediateFromWorkbook(f.id, profile, line ? { line } : {});
+      const named = f.client?.trim();
+      const fromLine = !named && f.lineId ? (await getWorkspace(f.lineId))?.clientName?.trim() : '';
+      const customer = named || fromLine || undefined;
+      const report = await immediateFromWorkbook(f.id, profile, { ...(line ? { line } : {}), ...(customer ? { customer } : {}) });
       if (report.analysable || report.mapping) {
         any = true;
         const device = f.localOnly ? `${f.name} is ready on this device.` : '';
         parts.push([device, report.text].filter(Boolean).join('\n'));
         if (!suggestions?.length) suggestions = report.suggestions;
-        if (!mappingAsk && report.mapping) mappingAsk = { ...report.mapping, fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}) };
+        const held = { fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}), ...(customer ? { customer } : {}) };
+        if (!mappingAsk && report.mapping) mappingAsk = { ...report.mapping, ...held };
+        if (!columnMemory && report.usedMemory) columnMemory = held;
       } else parts.push(report.text);
     } catch (e) {
       parts.push(`${f.name} could not be added up. ${e instanceof Error ? e.message : ''}`.trim());
@@ -131,6 +165,7 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true, workbookReceipt: true,
     ...(suggestions?.length ? { suggestions } : {}),
     ...(mappingAsk ? { mappingAsk } : {}),
+    ...(columnMemory ? { columnMemory } : {}),
   });
 }
 

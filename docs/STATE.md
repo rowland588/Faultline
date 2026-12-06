@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A heading can be misspelt, and a confirmed column is remembered · 6 December 2026
+
+The Immediate Loss Report still guesses the columns in code. The heading list now includes the words a UK food and FMCG export uses: stoppage, DT mins, down mins, event duration, stop code, fault description, article, recipe, batch, filler, packer, cell, resource, shift team, qty produced, cases, good units, rejects, giveaway, planned qty, order qty, run hrs, available hrs, shift hrs. An hours column is converted to minutes. A blank stays blank. A misspelling of six letters or more is accepted below an exact heading, so the exact column still wins and two close columns still wait. A very short word is not corrected: date and rate stay apart. A column the heading did not name can be suggested from the values the workbook reader already profiled — minutes, a repeated short reason, a date, a person’s name, a product code. That suggestion is a card. It is not added up until he confirms it. Confirming a column, or accepting a suggestion, saves the layout on this device: the customer when the attach knows it, then the sheet names and the headings. The next file with the same headings, or one heading added, removed or renamed, uses that map and does not ask again. The next confirmation of a role overwrites it. Choose the columns again clears the layout. The map is not synced. The loss engine is unchanged. Figures stay the code’s. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## An old Excel file is read · 6 December 2026
 
 `.xls` and `.xlsb` attach like `.xlsx`: from the chat, a link, or SharePoint or OneDrive. SheetJS Community Edition 0.20.3, loaded only in the workbook worker when such a file is opened, turns them into the workbook the reader already walks, and the Immediate Loss Report is the first message. An `.xls` that is really an HTML table or a CSV is sniffed and read as that table. The copy is the SheetJS CDN build 0.20.3 (Apache-2.0), past the prototype-pollution fix and the regular-expression fix. The npm registry’s 0.18.5 is not used.
