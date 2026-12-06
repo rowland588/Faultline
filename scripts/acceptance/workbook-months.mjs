@@ -34,7 +34,7 @@ await page.route('**/functions/v1/assist', async r => {
 });
 await t.go('#/ai', 3000);
 async function choose(files) {
-  const receipts = page.locator('.ai-turn.is-colleague [data-ai-code]').filter({ hasText: 'What would you like to do with them?' });
+  const receipts = page.locator('.ai-turn.is-colleague [data-ai-code]').filter({ hasText: 'Immediate loss report' });
   const before = await receipts.count();
   await page.locator('input[aria-label="Choose a factory document"]').setInputFiles(files);
   await receipts.nth(before).waitFor({ timeout: 120000 });
@@ -42,7 +42,7 @@ async function choose(files) {
 }
 
 const receipt = await choose([F('may'), F('march'), F('april')]);
-ok(/3 workbooks are ready/.test(receipt) && !/sheets|rows|columns/i.test(receipt), '1 one short receipt for the three workbooks');
+ok(/Immediate loss report/.test(receipt) && ['march', 'april', 'may'].every(m => receipt.includes('shift-report-' + m + '.xlsx')), '1 one coded loss report for the three workbooks');
 const looks = await page.evaluate(async () => {
   const studies = await (await import('/src/db.ts')).listAllStudies();
   const chat = studies.find(s => s.facts.looks?.some(l => l.name === 'shift-report-may.xlsx'));
@@ -74,7 +74,7 @@ await page.getByRole('button', { name: /New (chat|conversation)/ }).filter({ vis
 await page.waitForTimeout(900);
 const partial = await choose([bad, F('april'), join(dir, 'strip-shift-report-march.xlsx')]);
 ok(partial.includes('Couldn’t open June shift report.xlsx'), '3 the receipt names the failed file');
-ok(partial.includes('2 workbooks are ready'), '3 both readable files are ready');
+ok(/Immediate loss report/.test(partial) && partial.includes('shift-report-april.xlsx') && partial.includes('strip-shift-report-march.xlsx'), '3 both readable files are in the coded report');
 ok(asks.length === 0, `3 still nothing sent (${asks.length})`);
 
 /* ---- 4 · the phone ---- */

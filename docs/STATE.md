@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## She opens a file with the loss · 6 December 2026
+
+Drop in a workbook, a CSV or a TSV — from the chat, a link, or SharePoint or OneDrive — and her first message is the coded Immediate Loss Report. The columns are guessed in code. Minutes by reason, the crossing of line, shift, weekday, product and person, changeovers, the week-on-week move, and the gap between planned and actual are said when the file holds them. OEE, availability, performance, quality, packs short, idle labour, lost contribution and scrap come from the Loss Engine when a shift length and a rate are there. Labour and contribution stay apart. A missing crew size, £/hr or contribution per pack is named, and the time and the packs are still said. A blank is not zero. Two columns that both look like the minutes wait on a card; anything else is said without that gate. A file with nothing to add up still gets the short receipt, and she says what she found in it. The engine computes. The model is not asked for this message. She says she is Luna, Faultline’s colleague, and does not name a provider.
+
+The room tour was not given a new scene. The edge function that holds her prompt needs its own deploy before the provider line and the new-data paragraph are what she is told in a live answer. The report itself is in the app.
+
 ## She says where the loss sits · 6 December 2026
 
 Asked where the loss is, she calls one read. The app crosses the line, the weekday, the shift and the product, and the recorded reason. It says where the minutes sit, when that is only on one shift or one day, the cut that loses more and the cut that loses less, whether the later weeks moved, and a start or a changeover by product. A rate is minutes in every 100 of the run those rows recorded. A blank is not zero. A cause the finding does not state is not added. A field the source does not hold is said. The system's own rows stay the system's. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.

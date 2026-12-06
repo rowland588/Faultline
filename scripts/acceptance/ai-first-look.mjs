@@ -55,7 +55,7 @@ await page.waitForSelector('.ai-turn.is-colleague [data-ai-code]', { timeout: 60
 await page.waitForTimeout(600);
 const turn = page.locator('.ai-turn.is-colleague').last();
 const said = t.norm(await savedWorkbookReading(page, basename(file)));
-ok((await turn.innerText()).includes('What would you like to do with it?'), '1 the file is acknowledged once and the next step is open');
+ok((await turn.innerText()).includes('Immediate loss report'), '1 the file is acknowledged with the coded loss report');
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
 
 /* ---- 2 · what it says is the generator's own totals ---- */
@@ -79,7 +79,7 @@ has(`“Wrong line flag” marks ${exp.wrongRows.toLocaleString('en-GB')} rows o
 has(`None of the ${exp.logMinutes.toLocaleString('en-GB')} of “Minutes” on “Downtime log” has a reason: every row’s “Reason” is “Unclassified”.`, 'time lost with no reason at all said plainly');
 
 /* ---- 3 · the next questions; one tapped goes to Luna ---- */
-ok(await turn.locator('.ai-sug').count() === 0, '3 the attachment receipt has no unsolicited follow-ups');
+ok((await turn.locator('.ai-sug').count()) > 0 && asks.length === 0, '3 the report offers the next step, and nothing was sent until it is asked');
 await page.locator('.ai-box').fill('Why did “Direct P&L £ (fav +)” move from September to October?');
 await page.getByRole('button', { name: 'Send', exact: true }).click();
 await page.waitForFunction(() => document.querySelectorAll('.ai-turn.is-colleague').length >= 2 && !document.querySelector('.ai-thinking'), null, { timeout: 15000 }).catch(() => undefined);

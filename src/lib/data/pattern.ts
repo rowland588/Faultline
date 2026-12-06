@@ -368,7 +368,7 @@ function say(x: {
 
 function onlyOn(rows: readonly PatternRow[], sits: NonNullable<Pattern['sits']>): string[] {
   const anchorRows = rows.filter(r => r.dims[sits.field] === sits.value);
-  const fields = ['shift', 'weekday', 'product', 'line'].filter(f => f !== sits.field);
+  const fields = ['shift', 'weekday', 'product', 'line', 'person'].filter(f => f !== sits.field);
   const lines: string[] = [];
   for (const f of fields) {
     const values = new Set(rows.map(r => r.dims[f]).filter((v): v is string => !!v));
@@ -412,9 +412,10 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export type PatternCell = number | string | boolean | null;
 
-const LOSS_NAMES = ['downtime minutes', 'lost minutes', 'lost time', 'minutes'];
-const RUN_NAMES = ['run minutes', 'planned minutes'];
-const REASON_NAMES = ['downtime reason', 'category', 'reason'];
+const LOSS_NAMES = ['downtime minutes', 'downtime (mins)', 'downtime mins', 'lost minutes', 'lost time', 'time lost', 'stop minutes', 'duration', 'minutes'];
+const RUN_NAMES = ['run minutes', 'run time', 'run time (mins)', 'planned minutes'];
+const REASON_NAMES = ['downtime reason', 'stop reason', 'category', 'cause', 'fault', 'reason'];
+const PERSON_NAMES = ['operator', 'operative', 'person', 'team', 'crew'];
 const DAY_NAMES = ['day', 'date', 'shift day'];
 
 export interface TablePattern {
@@ -458,8 +459,9 @@ export function rowsOfTable(fields: { name: string; type?: string }[], cells: Pa
   if (opt.exposure?.trim() && !exposureField) return { why: `There is no field “${opt.exposure.trim()}” to set the run against.` };
   const dayName = named(fields, DAY_NAMES);
   const reasonName = named(fields, REASON_NAMES);
-  const lineName = named(fields, ['line']);
-  const productName = named(fields, ['product']);
+  const lineName = named(fields, ['line', 'production line']);
+  const productName = named(fields, ['product', 'sku', 'product code', 'product name']);
+  const personField = fields.find(f => PERSON_NAMES.includes(f.name.toLowerCase()) && f.type !== 'number' && f.type !== 'date');
   const shiftSaid = named(fields, ['shift']);
   const clockName = named(fields, ['clock shift']);
   const at = (name: string | undefined) => (name ? fields.findIndex(f => f.name === name) : -1);
@@ -469,6 +471,7 @@ export function rowsOfTable(fields: { name: string; type?: string }[], cells: Pa
   const reasonAt = at(reasonName);
   const lineAt = at(lineName);
   const productAt = at(productName);
+  const personAt = at(personField?.name);
   const shiftAt = at(shiftSaid);
   const clockAt = at(clockName);
   const shiftFilled = shiftAt >= 0 && cells.some(r => textOf(r[shiftAt] ?? null));
@@ -488,11 +491,12 @@ export function rowsOfTable(fields: { name: string; type?: string }[], cells: Pa
     if (shiftFilled && shiftAt >= 0) dims.shift = textOf(r[shiftAt] ?? null);
     else if (useClock) dims.shift = textOf(r[clockAt] ?? null);
     if (productAt >= 0) dims.product = textOf(r[productAt] ?? null);
+    if (personAt >= 0) dims.person = textOf(r[personAt] ?? null);
     if (reasonAt >= 0) dims.reason = textOf(r[reasonAt] ?? null);
     rows.push({ dims, loss: numOf(r[lossAt] ?? null), exposure: runAt >= 0 ? numOf(r[runAt] ?? null) : null, day });
   }
   const ask: PatternAsk = {
-    conditions: ['line', 'weekday', 'shift', 'product'],
+    conditions: ['line', 'weekday', 'shift', 'product', ...(personAt >= 0 ? ['person'] : [])],
     ...(reasonAt >= 0 ? { reason: 'reason' } : {}),
   };
   return { rows, ask, lossName: lossField.name, ...(exposureField ? { exposureName: exposureField.name } : {}), notes };

@@ -151,7 +151,7 @@ import { listWorkspaces as readFactoryLines } from '../db/workspaces';
 import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
 import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
-import { sayReceipt, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
+import { speakReady, speakColumn, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
 import { changedSaid } from '../colleague/knows';
@@ -925,7 +925,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too */
         const src = (await allSources()).find(x => x.facts.fileId === id);
         const kept = src ? await keepWorkbookFile(src.id, id, file) : 'too-big';
-        await sayReceipt(cid, [{ name: file.name, status: had.status, localOnly: kept !== 'kept' }]);
+        await speakReady({ ...ctx(), conversationId: cid }, [{ id, name: file.name, status: had.status, localOnly: kept !== 'kept', ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}) }]);
         setWb(current => current?.id === id ? null : current);
         return;
       } catch { /* not on this device: read it again */ }
@@ -989,7 +989,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => withCustomer(c => void readWorkbookFilesNow(given, c));
   const pickDocNow = (file: File, origin?: FileOrigin, client?: string) => {
     if (/\.(xls|xlsb)$/i.test(file.name)) { setImported(`“${file.name}” is an older Excel format (${/xlsb$/i.test(file.name) ? '.xlsb' : '.xls'}) — open it in Excel, save it as .xlsx and attach that.`); return; }
-    if (/\.(xlsx|xlsm)$/i.test(file.name)) {
+    if (/\.(xlsx|xlsm|csv|tsv)$/i.test(file.name)) {
       void readWorkbookFile(file, origin, client);
       if (file.size <= 8 * 1024 * 1024) void tryDowntime(file, client, true).catch(() => false);
       return;
@@ -1496,6 +1496,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       if (wantsDocument(text)) return false;
     }
     if (waits.current.size || discussionOnly(text)) return false;
+    if (await speakColumn({ ...ctx(), conversationId: cid }, text)) return true;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
       const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
@@ -2599,7 +2600,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
             <ConnectSheet open={connect} onClose={() => { setConnect(null); if (linkAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
-            <input ref={docIn} type="file" accept=".csv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input ref={docIn} type="file" accept=".csv,.tsv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,text/csv,text/tab-separated-values,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
             {wb && (
               <div className="ai-imported ai-wb" data-workbook={wb.p ? 'reading' : wb.bad ? 'failed' : 'read'} role="status">
                 {wb.p
@@ -2825,9 +2826,24 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
       </div></li>;
   }
   if (t.workbookReceipt) return (
-    <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-workbook-receipt>
+    <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-workbook-receipt {...((t.text ?? '').includes('Immediate loss report') ? { 'data-immediate-loss': '1' } : {})}>
       <LunaGlobe className="ai-avatar ai-orb" />
-      <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span><p data-ai-code="1">{t.text}</p></div>
+      <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span>
+        <div data-ai-code="1">{(t.text ?? '').split('\n').filter(line => line.trim()).map((line, i) => <p key={i}>{line}</p>)}</div>
+        {t.mappingAsk && (
+          <div className="card" data-mapping-ask>
+            <p><b>Which column is the {t.mappingAsk.roleLabel}?</b></p>
+            <div className="ai-sugs" role="group" aria-label="Which column">
+              {t.mappingAsk.options.map(o => <button key={o.column} type="button" className="chip ai-sug" onClick={() => onSuggest(`Use “${o.column}” on ${o.sheet} as the ${t.mappingAsk?.roleLabel}`)}>{o.column}</button>)}
+            </div>
+          </div>
+        )}
+        {!!t.suggestions?.length && !t.mappingAsk && (
+          <div className="ai-sugs" role="group" aria-label="Say next">
+            {t.suggestions.slice(0, 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+          </div>
+        )}
+      </div>
     </li>
   );
   if (t.documentLook) return (

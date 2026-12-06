@@ -39,7 +39,7 @@ function validate(raw: unknown): Checked<PatternIn> {
 async function workbookTable(ctx: CapCtx, input: PatternIn): Promise<{ fields: { name: string; type?: string }[]; cells: PatternCell[][]; notes: string[] } | { why: string }> {
   const fl = await fieldsOfSource(ctx, input.source, input.sheet);
   if (!fl.ok) return fl;
-  const want = ['line', 'day', 'date', 'shift day', 'shift', 'clock shift', 'product', 'downtime reason', 'category', 'reason', 'downtime minutes', 'lost minutes', 'lost time', 'minutes', 'run minutes', 'planned minutes'];
+  const want = ['line', 'production line', 'day', 'date', 'shift day', 'shift', 'clock shift', 'product', 'sku', 'product code', 'product name', 'operator', 'operative', 'person', 'team', 'crew', 'downtime reason', 'stop reason', 'category', 'cause', 'fault', 'reason', 'downtime minutes', 'downtime (mins)', 'downtime mins', 'lost minutes', 'lost time', 'time lost', 'stop minutes', 'duration', 'minutes', 'run minutes', 'run time', 'run time (mins)', 'planned minutes'];
   const named = [input.loss, input.exposure].filter((n): n is string => !!n).map(n => n.toLowerCase());
   const have = fl.fields.filter(f => want.includes(f.name.toLowerCase()) || named.includes(f.name.toLowerCase()));
   const groupBy = have.filter(f => f.type !== 'number').map(f => f.name);

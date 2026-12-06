@@ -83,7 +83,7 @@ if (process.env.WB_SIZES_ONLY) {
     await t.go('#/ai', 500); await page.reload(); await page.waitForTimeout(2500);
     const w = make(`size-${rows}.xlsx`, rows, 11 + i);
     const r = await readOne(w, `size ${i + 1}`);
-    ok(r.said.includes(w.f.split('/').pop()) && /is ready/.test(r.said), `size ${i + 1}: receipt for the completed workbook`);
+    ok(r.said.includes(w.f.split('/').pop()) && /Immediate loss report/.test(r.said), `size ${i + 1}: the coded loss report for the completed workbook`);
     turns = 0;
     await round('Where are we losing the most production time?', [calls(['q', 'query_workbook', { sheet: 'Downtime', groupBy: ['Reason'], measures: [{ op: 'sum', column: 'Minutes' }] }]), then('…')]);
     const q = result('q'); const top = Object.entries(w.exp.minutesByReason).sort((a, b) => b[1] - a[1])[0];
@@ -101,7 +101,7 @@ const before = biggestPost;
 const progress = page.locator('[data-workbook-pct]').first().waitFor({ timeout: 60000 }).then(() => true, () => false);
 const r1 = await readOne(big, 'the acceptance workbook');
 ok(await progress && (await page.locator('[data-workbook-stop]').count()) === 0, '1 progress is visible while reading and Stop disappears after completion');
-ok(r1.said.includes('Plant 2 downtime.xlsx is ready on this device.') && r1.said.includes('What would you like to do with it?'), '1 large file has a quiet local-only receipt');
+ok(r1.said.includes('Plant 2 downtime.xlsx is ready on this device.') && r1.said.includes('Immediate loss report'), '1 large file stays on this device and opens with the coded loss report');
 ok(biggestPost - before < 2_000_000 && biggestPost < 2_000_000, `1 nothing of the file sent anywhere — the largest request body was ${Math.round(biggestPost / 1024)} KB`);
 
 /* ---- 2 · ASK ---- */

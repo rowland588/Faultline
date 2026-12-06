@@ -689,4 +689,28 @@ export async function sourceRows(store: WorkbookStore, p: WorkbookProfile, q: { 
   return { sheet: s.name, matched, columns: show.map(c => c.name), rows: out };
 }
 
+/** Every data row of a sheet, up to 8,000, as plain values. The 50-row sample (`sourceRows`) stays for a person asking to see rows. */
+export async function sheetGrid(store: WorkbookStore, p: WorkbookProfile, q: { sheet: string; columns?: string[]; limit?: number }): Promise<{ sheet: string; matched: number; capped: boolean; columns: string[]; rows: (number | string | boolean | null)[][] }> {
+  const s = sheetOf(p, q.sheet);
+  const str = await stringsOf(store, p);
+  const show = q.columns?.length ? q.columns.map(n => columnOf(s, n)) : s.columns.filter(c => c.type !== 'empty' && !c.hidden).slice(0, 24);
+  const need = show.map(c => c.slot);
+  const limit = Math.min(8000, Math.max(1, q.limit ?? 8000));
+  const out: (number | string | boolean | null)[][] = [];
+  let matched = 0;
+  for (let ch = 0; ch < s.chunks && out.length < limit; ch += 1) {
+    const rb = await store.get(rowsKey(s.index, ch));
+    if (!rb) throw new QueryError(`Part of “${s.name}” is missing from this device’s storage — attach the workbook again.`);
+    const rows = new Int32Array(rb.buffer.slice(rb.byteOffset, rb.byteOffset + rb.byteLength));
+    const cols = await chunkCols(store, s.index, need, ch, rows.length);
+    const at = (slot: number) => cols.get(slot) ?? cols.blank;
+    for (let i = 0; i < rows.length && out.length < limit; i += 1) {
+      if (s.dataFrom && rows[i] < s.dataFrom) continue;
+      matched += 1;
+      out.push(show.map(c => { const col = at(c.slot); return cellValue(col.kinds[i], col.vals[i], str); }));
+    }
+  }
+  return { sheet: s.name, matched, capped: matched >= limit && s.rows > limit, columns: show.map(c => c.name), rows: out };
+}
+
 export { CHUNK };
