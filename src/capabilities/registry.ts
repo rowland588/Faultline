@@ -12,6 +12,7 @@ import { recall, rememberPreference } from './memory';
 import { assignAction } from './assignAction';
 import { addPhotoToProblem, raiseProblem, startProject, updateProblem } from './writes';
 import { useTheWork } from './useTheWork';
+import { MAKER_RATE } from './makerRate';
 import { factoryMapCap, resolveCap } from './factory';
 import { addToFactoryDraft, replaceMachine } from './factoryBuild';
 import { adaptDraftCap, createSheet, draftState, fillDraftCap, makeRecord, resumeDocument, startDraft, toolCatalogue } from './build';
@@ -50,7 +51,7 @@ export const CAPABILITIES: readonly Capability[] = [
   actionOutcomes, linkActionOutcome, find, lineState, listProblems, overdueActions, projectState, storyState, listCalculators, runCalculator, toolRecords, toolCatalogue, draftState,
   recall,
   setFocus, parkFocus, recordObservation, startTimer, remindMe, archiveLunaProject, restoreLunaProject, composeProjectTools, projectKpi, saveProjectObservation, watchDashboard, watchProjectOee, moveIntoWorkspace, startLunaProject, openPage, startDraft, resumeDocument, fillDraftCap, adaptDraftCap, createSheet,
-  assignAction, raiseProblem, updateProblem, startProject, useTheWork, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,
+  assignAction, raiseProblem, updateProblem, startProject, useTheWork, ...MAKER_RATE, saveCalculation, addPhotoToProblem, rememberPreference, makeRecord,
   /* the factory knowledge (docs/FACTORY-KNOWLEDGE.md F2) */
   factoryMapCap, resolveCap,
   /* onboarding a factory and keeping it current (F3–F5) */

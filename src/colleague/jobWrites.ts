@@ -10,6 +10,7 @@ export const JOB_WRITE_ALWAYS_ASK: ReadonlySet<string> = new Set([
   'raise_problem', 'close_problem', 'reassign_problem', 'decide_hold', 'raise_hold',
   'start_project', 'use_the_work', 'link_to_project', 'replace_machine', 'add_department',
   'note_meaning', 'forget_meaning', 'remember_preference', 'start_visit', 'end_visit', 'keep_business',
+  'save_maker_rate', 'apply_maker_rate',
   'send_email', 'file_photo', 'add_photo_to_problem', 'make_record', 'start_measurement',
 ]);
 

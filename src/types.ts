@@ -64,6 +64,11 @@ export interface Workspace {
     scrapPerReject?: number;
     labourPerHourPence?: number;
     assumed?: boolean;
+    /** Set when packs a minute was confirmed from a maker's published rate. */
+    packsPerMinSource?: 'maker' | 'line';
+    makerPageTitle?: string;
+    makerSourceUrl?: string;
+    makerRateId?: string;
   };
 
   // Sticky capture defaults so a repeat event is one tap (START).

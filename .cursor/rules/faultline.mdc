@@ -8,6 +8,6 @@ live, how a release is made, the first jobs in order and the build list from her
 or its report is built only through `.claude/skills/faultline-tool/SKILL.md` and `knowledge/STANDARD.md`: the
 specification first, independent cases, an acceptance script, the catalogue kept truthful. Nothing is done until the
 gate passes and the change is on `main` and built by Vercel; say "on a branch, not live" otherwise. Write what changed
-where the next reader looks (`docs/PAGES.md`, the gate list in `CLAUDE.md`, `docs/STATE.md`). No AI in a figure; two modes over
+where the next reader looks (`docs/PAGES.md`, the gate list in `CLAUDE.md`, `docs/STATE.md`). No AI in a figure — a figure from a page is never silently the factory's number; a maker's published rated speed may become a line's ideal rate only after the owner confirms a card labelled "the maker's published rate, not the factory's actual rate", the number copied from the cited page or a stored maker record, never estimated; two modes over
 one app — Manual Mode needs no AI, AI Mode operates it only through `src/capabilities/`, writes confirmed
 (`docs/AI-MODE.md`); every finding in money from the one cost model; one word per thing; paper is light. Nothing new is built until Rowland says go.

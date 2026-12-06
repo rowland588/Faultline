@@ -43,7 +43,7 @@ describe('judgeFills', () => {
     expect(j.refused.map(r => r.why).join(' ')).toMatch(/tool works that out/);
     expect(j.refused.map(r => r.why).join(' ')).toMatch(/not in the note/);
     expect(j.refused.map(r => r.why).join(' ')).toMatch(/not in those words/);
-    expect(j.refused.map(r => r.why).join(' ')).toMatch(/maker's figure/);
+    expect(j.refused.map(r => r.why).join(' ')).toMatch(/never silently the factory/);
   });
 
   it('keeps a charter sentence and a method question, and a rate that is in a file', () => {

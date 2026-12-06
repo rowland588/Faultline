@@ -431,7 +431,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'use_the_work',
     kind: 'write',
-    description: 'One card for a piece of work already in hand. Her world is sent with every turn. Call this once with the project name, a real line that exists (line or lineId), the method, and each value that belongs on Line capacity, the charter, or a method question. Each value gives the field, the words it came from (said), and where those words are (source note, file, or page; sourceName for a file or a page). The app keeps a value only when those words are in the note, a file it holds, or a named page. It refuses takt, the bottleneck, and the cost a pack. A rate from a page stays the maker\'s figure and is not written as this factory\'s. On yes it starts the project if that name is not already on the line, fills the agreed fields, and leaves the rest empty. Say what was filled, what was left empty, and the figures the tool worked out. On no, the note stays. If the line was not named, ask once. Do not start a second project of the same name on the same line.',
+    description: 'One card for a piece of work already in hand. Her world is sent with every turn. Call this once with the project name, a real line that exists (line or lineId), the method, and each value that belongs on Line capacity, the charter, or a method question. Each value gives the field, the words it came from (said), and where those words are (source note, file, or page; sourceName for a file or a page). The app keeps a value only when those words are in the note, a file it holds, or a named page. It refuses takt, the bottleneck, and the cost a pack. A figure from a page is never silently the factory\'s number. A maker\'s published rated speed becomes the line\'s ideal rate only on the card labelled "the maker\'s published rate, not the factory\'s actual rate", through save_maker_rate and apply_maker_rate, never through this card. On yes it starts the project if that name is not already on the line, fills the agreed fields, and leaves the rest empty. Say what was filled, what was left empty, and the figures the tool worked out. On no, the note stays. If the line was not named, ask once. Do not start a second project of the same name on the same line. Do not add a machine from a page. Do not start a project from a briefing.',
     input_schema: obj({
       name: str('The project\'s name', 120),
       method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
@@ -453,6 +453,38 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
         }, ['instrument', 'field', 'said', 'source']),
       },
     }, ['name', 'method']),
+  },
+  {
+    name: 'save_maker_rate',
+    kind: 'write',
+    description: 'Keep a rated speed copied from a maker\'s page. Call it when web_search has found a published rated speed for a maker and model the person named. Pass the number verbatim, the unit on the page, the page title, its http address, and the day it was found. The app does not estimate the number. The card stores the maker\'s figure and cites the page. It does not write the line\'s ideal rate.',
+    input_schema: obj({
+      maker: str('The maker, as the page names them', 80),
+      model: str('The model, as the page names it', 80),
+      ratedSpeed: { type: 'number', exclusiveMinimum: 0, description: 'The rated speed printed on the page. Never an estimate.' },
+      unit: str('The unit on the page, such as packs/min or units/hr', 40),
+      conditions: str('The conditions or format the page states, when it states any', 200),
+      sourceUrl: str('The page address, http or https', 400),
+      pageTitle: str('The page title', 160),
+      foundOn: str('The day it was found, YYYY-MM-DD', 10),
+    }, ['maker', 'model', 'ratedSpeed', 'unit', 'sourceUrl', 'pageTitle', 'foundOn']),
+  },
+  {
+    name: 'apply_maker_rate',
+    kind: 'write',
+    description: 'The confirm card labelled exactly "the maker\'s published rate, not the factory\'s actual rate". Call it only when the Immediate Loss Report has no rate column and the line has no packs a minute, and a stored maker record matches the line\'s machine or she has just found that published rate. On yes the app writes that packs-a-minute figure as the line\'s ideal rate, notes the source, and the report is run again with OEE performance based on the maker\'s published rate. On no, nothing is written. Never call it when the file has a rate column or Line economics already has a rate.',
+    input_schema: obj({
+      lineId: str('The line', 80),
+      recordId: str('The stored maker record, when one is already kept', 80),
+      maker: str('The maker, when there is no stored record yet', 80),
+      model: str('The model, when there is no stored record yet', 80),
+      ratedSpeed: { type: 'number', exclusiveMinimum: 0, description: 'The rated speed printed on the page. Never an estimate.' },
+      unit: str('The unit on the page', 40),
+      conditions: str('The conditions or format the page states', 200),
+      sourceUrl: str('The page address, http or https', 400),
+      pageTitle: str('The page title', 160),
+      foundOn: str('The day it was found, YYYY-MM-DD', 10),
+    }, ['lineId']),
   },
   {
     name: 'save_calculation',
