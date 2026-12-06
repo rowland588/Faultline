@@ -92,6 +92,10 @@ describe('Luna, in the instructions Claude is sent', () => {
   });
   it('looks up a machine and a business only when asked', () => {
     expect(COLLEAGUE_SYSTEM).toContain('its rated capacity');
+    expect(COLLEAGUE_SYSTEM).toContain('OEM manual');
+    expect(COLLEAGUE_SYSTEM).toContain('on a walk or at any other time');
+    expect(COLLEAGUE_SYSTEM).toContain('web_search the maker and the model with the word manual');
+    expect(COLLEAGUE_SYSTEM).toContain('Never invent a manual');
     expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
     expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
     expect(COLLEAGUE_SYSTEM).toContain('process of making its products');
