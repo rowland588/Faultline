@@ -18737,6 +18737,7 @@ html[data-luna-product] .ai-empty-av.ai-orb.is-big.is-hero { width: min(260px, 5
   .luna-globe[data-globe-size="stage"] .luna-globe-gleam::before { animation: lu-gleam 7.6s ease-in-out infinite; }
   .luna-globe[data-globe-size="stage"] .luna-globe-motes::before { animation: lu-motes 9s ease-in-out infinite alternate; }
   .luna-globe[data-globe-size="stage"] .luna-globe-motes::after { animation: lu-motes 12s ease-in-out infinite alternate-reverse; }
+  .luna-globe[data-globe-size="stage"] .luna-globe-iris { animation: lu-iris 22s linear infinite; }
   .door-presence::before { animation: lu-halo 7.2s ease-in-out infinite; }
 }
 @keyframes lu-orbit-one { from { transform: rotate(-27deg) scaleY(.48); } to { transform: rotate(333deg) scaleY(.48); } }
@@ -18754,7 +18755,13 @@ html[data-luna-product] .luna-globe .luna-globe-name {
   text-shadow: 0 1px 0 color-mix(in srgb, #ffffff 75%, transparent);
 }
 .luna-globe:has(.luna-globe-name) .luna-globe-core { opacity: .22; }
-/* The stage globe says the line. Small marks do not. The ring's colour is still the state the screen names. */
+/* The stage globe is an instrument. It writes nothing. The ring's colour is still the state the screen names. */
+.luna-globe-iris { position: absolute; inset: 24%; z-index: 3; pointer-events: none; border-radius: var(--radius-round);
+  border: 1px solid color-mix(in srgb, #ffffff 62%, var(--lu-sea));
+  mask: conic-gradient(#000 0 16%, transparent 16% 30%, #000 30% 72%, transparent 72% 86%, #000 86% 100%);
+  -webkit-mask: conic-gradient(#000 0 16%, transparent 16% 30%, #000 30% 72%, transparent 72% 86%, #000 86% 100%); }
+.luna-globe[data-globe-size="stage"] .luna-globe-core { inset: 36%; opacity: .62;
+  box-shadow: 0 0 16cqi color-mix(in srgb, var(--lu-sky) 55%, transparent); }
 .luna-globe-gleam { position: absolute; inset: 14%; z-index: 4; overflow: hidden; border-radius: var(--radius-round); pointer-events: none; }
 .luna-globe-gleam::before { content: ""; position: absolute; top: -20%; left: -60%; width: 38%; height: 150%;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, #ffffff 55%, transparent), transparent);
@@ -18763,16 +18770,9 @@ html[data-luna-product] .luna-globe .luna-globe-name {
 .luna-globe-motes::before, .luna-globe-motes::after { content: ""; position: absolute; width: 2px; height: 2px; border-radius: var(--radius-round); background: #ffffff; }
 .luna-globe-motes::before { top: 22%; left: 18%; opacity: .8; box-shadow: 22cqi 6cqi 0 #ffffff, -6cqi 28cqi 0 color-mix(in srgb, #ffffff 65%, transparent), 14cqi -8cqi 0 color-mix(in srgb, #ffffff 45%, transparent); }
 .luna-globe-motes::after { top: 58%; left: 64%; width: 1.5px; height: 1.5px; opacity: .55; box-shadow: -18cqi 4cqi 0 #ffffff, 8cqi 14cqi 0 color-mix(in srgb, #ffffff 40%, transparent); }
-.luna-globe .luna-globe-name.luna-globe-future,
-html[data-luna-product] .luna-globe .luna-globe-name.luna-globe-future {
-  align-content: center; gap: .34em; padding: 0 14%;
-  font-size: 7.6cqi; font-weight: 650; letter-spacing: .16em; line-height: 1.05; text-align: center; text-transform: uppercase;
-  color: #ffffff; -webkit-text-fill-color: #ffffff;
-  text-shadow: 0 0 12px color-mix(in srgb, var(--lu-zenith) 50%, transparent), 0 1px 0 color-mix(in srgb, #ffffff 50%, transparent);
-}
-.luna-globe-future span { white-space: nowrap; }
 @keyframes lu-gleam { 0%, 62% { transform: translateX(0) rotate(18deg); opacity: 0; } 74% { opacity: .85; } 100% { transform: translateX(420%) rotate(18deg); opacity: 0; } }
 @keyframes lu-motes { from { transform: translateY(0); } to { transform: translateY(-6%); } }
+@keyframes lu-iris { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: no-preference) {
   .luna-globe-name, .door-presence .door-name { animation: lu-shimmer 4.2s linear infinite; }
 }
