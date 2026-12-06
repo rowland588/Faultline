@@ -22,6 +22,7 @@ const OPUS_SIGNAL = new RegExp(
     String.raw`\b(report|pack|slides?|pptx|pdf|briefing|handover|dashboard)`,
     String.raw`\b(make|build|create|raise|start|attach|fill|update|change|set|confirm|archive|remind me|send( this)?|email)`,
     String.raw`\b(find out|sort this|get me ready|go through|put it in|prepare me|look at .+ and tell)`,
+    String.raw`\b(educate yourself|process of making|how (they|it) make|how .{0,40}made|learn (the |this |that )?(business|company))`,
     String.raw`\b(plan_job|job_step|workbook|excel|spreadsheet|query_data|work_out|run_analysis|run_calculator)`,
     String.raw`\b(share of|percentage|per line|per shift|by month|by week|top\s+\d|rank|derive|having)`,
     String.raw`\b(chart|graph|draw|visuali[sz])`,

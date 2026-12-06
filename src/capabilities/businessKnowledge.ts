@@ -68,7 +68,7 @@ export const keepBusiness: Capability = {
     if (!c.ok) return `${c.why} Nothing will be kept.`;
     const next = applyBusiness(keptOn(c.story), input, ctx.now, () => 'new');
     if (!next.changes.length) return `${c.customer.name} already has those words. Nothing will change.`;
-    return `Keep for ${c.customer.name}, from their words only: ${next.changes.join('; ')}. A step they did not say is not added. The earlier wording stays.`;
+    return `Keep for ${c.customer.name}, only what they confirm: ${next.changes.join('; ')}. A step they did not confirm is not added. The earlier wording stays.`;
   },
   async run(ctx, input: BusinessKeep & { client?: string }): Promise<CapResult> {
     const c = await customerIn(ctx, input);
