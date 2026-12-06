@@ -22,6 +22,7 @@ import type {
   Tombstone, PaceSnapshotRow, PaceLineRow, PaceTodoRow, PaceWinRow, TreeNodeRow, KeptPaperRow, DataConnectionRow, ProductionRecordRow, KnowledgeRow,
 } from './rows';
 import { now } from '../lib/ids';
+import { clearColumnMaps } from '../lib/immediate/columnMap';
 import type { Organisation, OrgMember } from '../org/organisation';
 
 
@@ -241,6 +242,7 @@ export async function wipeLocalData(): Promise<void> {
   try { opened?.close(); } catch { /* already closed */ }
   opened = null; dbp = null;
   await deleteDB(DB_NAME);
+  await clearColumnMaps();
   for (const k of Object.keys(localStorage)) {
     if (k.startsWith('fl:') || k.startsWith('faultline')) localStorage.removeItem(k);
   }

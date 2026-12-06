@@ -7,10 +7,22 @@ import { runLossEngine } from '../lossEngine/runLossEngine';
 import { formatPence, labourPenceForMinutes, perHourLabourPence } from '../lossEngine/money';
 import { parseLossShiftCsv } from '../lossEngine/importShiftCsv';
 import { isTotalLabel, textDate, textNumber } from '../workbook/textCells';
-import { guessColumns, ROLE_LABEL, type Picked, type Role } from './guessColumns';
+import { guessColumns, ROLE_LABEL, type Ambiguous, type Picked, type RememberedColumn, type Role, type Suggested } from './guessColumns';
 
 export type Cell = number | string | boolean | null;
-export interface ImmediateColumn { name: string; type?: string; duration?: boolean }
+export interface ImmediateColumn {
+  name: string;
+  type?: string;
+  duration?: boolean;
+  min?: number;
+  max?: number;
+  distinct?: number;
+  top?: [string, number][];
+  filled?: number;
+  percent?: boolean;
+  seq?: boolean;
+  colour?: boolean;
+}
 export interface ImmediateSheet { name: string; columns: ImmediateColumn[]; rows: Cell[][]; /** Rows on the sheet when the read was capped. */ rowCount?: number }
 export interface LineMoney {
   crew?: number;
@@ -25,6 +37,8 @@ export interface ImmediateInput {
   sheets: readonly ImmediateSheet[];
   line?: LineMoney;
   force?: { role: string; column: string; sheet: string };
+  /** A map this device already confirmed for this layout. Applied before the headings are guessed. */
+  remembered?: readonly RememberedColumn[];
 }
 export interface MappingAsk { role: string; roleLabel: string; options: { column: string; sheet: string }[] }
 export interface ImmediateReport {
@@ -32,6 +46,8 @@ export interface ImmediateReport {
   suggestions: string[];
   analysable: boolean;
   mapping?: MappingAsk;
+  /** A saved column map was applied. The person can clear it. */
+  usedMemory?: boolean;
 }
 
 const CHANGE = /\b(change[\s-]?over|changeover|set[\s-]?up|start[\s-]?up)\b/i;
@@ -348,15 +364,16 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
 export function lossReport(input: ImmediateInput): ImmediateReport {
   const shift = input.force ? null : fromShiftFile(input);
   if (shift) return shift;
-  const guess = guessColumns(input.sheets.map(s => ({ name: s.name, columns: s.columns })), input.force);
-  const mapping = guess.ambiguous[0];
+  const guess = guessColumns(input.sheets.map(s => ({ name: s.name, columns: s.columns })), input.force, input.remembered);
+  const mapping = askOfGuess(guess);
   const blocked = new Set(guess.ambiguous.map(a => `${a.sheet}:${a.role}`));
   const picked = guess.picked.filter(p => !blocked.has(`${p.sheet}:${p.role}`));
   const lossSheet = [...input.sheets].filter(s => at(s, picked, 'reason') && (at(s, picked, 'downtime') || (at(s, picked, 'start') && at(s, picked, 'end')))).sort((a, b) => b.rows.length - a.rows.length)[0];
   const outputSheet = [...input.sheets].filter(s => at(s, picked, 'planned') || at(s, picked, 'actual') || at(s, picked, 'good')).sort((a, b) => (at(b, picked, 'shiftLength') ? 1 : 0) - (at(a, picked, 'shiftLength') ? 1 : 0) || b.rows.length - a.rows.length)[0];
   if (!lossSheet && !outputSheet) {
     const text = foundText(input.fileName, input.sheets);
-    return mapping ? { text: `${text} ${unsure(mapping)}`, suggestions: mappingChips(mapping), analysable: false, mapping: askOf(mapping) } : { text, suggestions: [], analysable: false };
+    const withMemory = guess.fromMemory.length ? `${text} ${memorySaid()}` : text;
+    return mapping ? { text: `${withMemory} ${askSaid(mapping)}`, suggestions: mappingChips(mapping), analysable: false, mapping: askOf(mapping), ...(guess.fromMemory.length ? { usedMemory: true } : {}) } : { text: withMemory, suggestions: [], analysable: false, ...(guess.fromMemory.length ? { usedMemory: true } : {}) };
   }
 
   const read = lossSheet ? stopsOf(lossSheet, picked) : { stops: [] as Stop[], blankMins: 0, fromSpan: false };
@@ -493,11 +510,13 @@ export function lossReport(input: ImmediateInput): ImmediateReport {
   else suggestions.push('Show this as a Pareto');
   const next = suggestions.slice(0, 3);
   lines.push(`Next: ${next.join(', ').replace(/, ([^,]*)$/, ', or $1')}.`);
-  if (mapping && !input.force) {
-    lines.push(unsure(mapping));
-    return { text: lines.join('\n'), suggestions: mappingChips(mapping), analysable: hasTime || hasPacks, mapping: askOf(mapping) };
+  if (guess.fromMemory.length) lines.push(memorySaid());
+  if (mapping) {
+    lines.push(askSaid(mapping));
+    return { text: lines.join('\n'), suggestions: mappingChips(mapping), analysable: hasTime || hasPacks, mapping: askOf(mapping), ...(guess.fromMemory.length ? { usedMemory: true } : {}) };
   }
-  return { text: lines.join('\n'), suggestions: next, analysable: hasTime || hasPacks || coRows.length > 0 };
+  const chips = guess.fromMemory.length ? ['Choose the columns again', ...next].slice(0, 3) : next;
+  return { text: lines.join('\n'), suggestions: chips, analysable: hasTime || hasPacks || coRows.length > 0, ...(guess.fromMemory.length ? { usedMemory: true } : {}) };
 }
 
 function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma: number; run: number | null; good: number | null; actual: number | null; planned: number | null; scrap: number; scrapKnown: boolean; mixedLength: boolean } {
@@ -602,6 +621,21 @@ export function columnChoice(text: string): { column: string; sheet: string; rol
   return m ? { column: m[1], sheet: m[2], roleLabel: m[3] } : null;
 }
 
-const unsure = (a: { roleLabel: string; columns: string[]; sheet: string }) => `I am not sure which column is the ${a.roleLabel} — ${a.columns.join(' and ')} both look like it. I have not added either up.`;
-const askOf = (a: { role: string; roleLabel: string; columns: string[]; sheet: string }): MappingAsk => ({ role: a.role, roleLabel: a.roleLabel, options: a.columns.map(column => ({ column, sheet: a.sheet })) });
+type Ask = Ambiguous & { fromValues?: boolean };
+
+function askOfGuess(guess: { ambiguous: Ambiguous[]; suggestions: Suggested[] }): Ask | undefined {
+  if (guess.ambiguous[0]) return guess.ambiguous[0];
+  const s = guess.suggestions[0];
+  if (!s) return undefined;
+  return { role: s.role, roleLabel: s.roleLabel, sheet: s.sheet, columns: [...s.columns], fromValues: true };
+}
+
+const memorySaid = () => 'I have used the columns you confirmed for this layout. Say Choose the columns again to pick them once more.';
+const unsure = (a: { roleLabel: string; columns: string[] }) => `I am not sure which column is the ${a.roleLabel} — ${a.columns.join(' and ')} both look like it. I have not added either up.`;
+function askSaid(a: Ask): string {
+  if (!a.fromValues) return unsure(a);
+  if (a.columns.length === 1) return `“${a.columns[0]}” on ${a.sheet} looks like the ${a.roleLabel}, from the values. I have not added it up.`;
+  return `I am not sure which column is the ${a.roleLabel} — ${a.columns.join(' and ')} both look like it from the values. I have not added either up.`;
+}
+const askOf = (a: Ask): MappingAsk => ({ role: a.role, roleLabel: a.roleLabel, options: a.columns.map(column => ({ column, sheet: a.sheet })) });
 const mappingChips = (a: { roleLabel: string; columns: string[]; sheet: string }) => a.columns.map(column => `Use “${column}” on ${a.sheet} as the ${a.roleLabel}`);
