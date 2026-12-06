@@ -2,7 +2,7 @@
  * on it — the file read a slice at a time straight from the disk, the cells kept in the browser's private file storage on this device. */
 import { fromBlob } from './zip';
 import { readWorkbook, type WorkbookProfile } from './read';
-import { runQuery, sourceRows, type Query, type Filter } from './query';
+import { runQuery, sourceRows, sheetGrid, type Query, type Filter } from './query';
 import { getJson, MemoryStore, OpfsStore, type WorkbookStore } from './store';
 import { amendProfile, type Amend } from './amend';
 
@@ -12,6 +12,7 @@ export type WorkerIn =
   | { t: 'profile'; job: number; id: string }
   | { t: 'query'; job: number; id: string; q: Query }
   | { t: 'rows'; job: number; id: string; q: { sheet: string; filters?: Filter[]; columns?: string[]; limit?: number } }
+  | { t: 'grid'; job: number; id: string; q: { sheet: string; columns?: string[]; limit?: number } }
   | { t: 'amend'; job: number; id: string; a: Amend }
   | { t: 'forget'; job: number; id: string };
 export type WorkerOut =
@@ -56,6 +57,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
     } else if (m.t === 'profile') post({ t: 'done', job: m.job, value: await profileOf(m.id) });
     else if (m.t === 'query') post({ t: 'done', job: m.job, value: await runQuery(st(m.id), await profileOf(m.id), m.q) });
     else if (m.t === 'rows') post({ t: 'done', job: m.job, value: await sourceRows(st(m.id), await profileOf(m.id), m.q) });
+    else if (m.t === 'grid') post({ t: 'done', job: m.job, value: await sheetGrid(st(m.id), await profileOf(m.id), m.q) });
     else if (m.t === 'amend') post({ t: 'done', job: m.job, value: await amendProfile(st(m.id), await profileOf(m.id), m.a) });
     else if (m.t === 'forget') { await st(m.id).remove(); stores.delete(m.id); memory.delete(m.id); post({ t: 'done', job: m.job, value: true }); }
   } catch (err) {

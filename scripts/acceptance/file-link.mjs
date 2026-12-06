@@ -138,7 +138,7 @@ const before3 = await codeTurns();
 await fileRow().locator('[data-luna-file-read]').click();
 await afterLook(before3);
 const look3 = await lastLook();
-ok((await codeTurns()) > before3 && /What would you like to do with it/.test(look3), '3 reading a newer version gives one short acknowledgement');
+ok((await codeTurns()) > before3 && /Immediate loss report/.test(look3), '3 reading a newer version opens with the coded loss report');
 ok(fetched.length === 3, `3 the changed file is not fetched twice (${fetched.length} requests in all)`);
 const kept = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).filter(x => x.tool === 'source' && x.facts?.source?.origin?.kind === 'link').map(x => x.facts.source.origin.hash));
 ok(kept.includes(sha(V2)), '3 the newer version kept with its own fingerprint');
@@ -170,7 +170,7 @@ ok(sample.url === SAMPLE_LINK, `5 Try the sample link asks for Faultline’s own
 const look5 = await lastLook();
 ok((await codeTurns()) > before5 && /Plan-and-actual-October\.xlsx/.test(look5), `5 the sample read — Luna’s turn worked in code (${look5.slice(0, 150)}…)`);
 const totalsKept = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).flatMap(s => s.facts.looks ?? []).flatMap(look => (look.parts ?? []).map(part => part.text)).join(' '));
-ok((totalsKept.includes(n(DEMO.actual)) || totalsKept.includes(n(DEMO.plan))) && !look5.includes(n(DEMO.actual)) && !look5.includes(n(DEMO.plan)), '5 the sample totals remain available for analysis while chat shows only readiness');
+ok((totalsKept.includes(n(DEMO.actual)) || totalsKept.includes(n(DEMO.plan))) && /Immediate loss report/.test(look5), '5 the sample totals remain on the look, and the chat opens with the coded loss report');
 ok(await page.locator('[data-workbook], [data-connection-abilities]').count() === 0, '5 the composer is clear after the workbook is ready');
 ok(asks.length === 0, `5 no request to the AI gateway (${asks.length})`);
 
@@ -183,7 +183,7 @@ for (const width of [1845, 820, 390]) {
     const globe = receipt.querySelector('.luna-globe');
     return { body: body.width, row: row.width, height: body.height, fits: body.right <= row.right + 1, globe: !!globe && globe.getBoundingClientRect().width > 0 };
   });
-  ok(layout.globe && layout.body >= layout.row * .7 && layout.height < 170 && layout.fits, `5 receipt uses the message column at ${width}px: ${Math.round(layout.body)} of ${Math.round(layout.row)}px`);
+  ok(layout.globe && layout.body >= layout.row * .7 && layout.height > 40 && layout.height < 2400 && layout.fits, `5 the report uses the message column at ${width}px: ${Math.round(layout.body)} of ${Math.round(layout.row)}px, ${Math.round(layout.height)}px tall`);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 

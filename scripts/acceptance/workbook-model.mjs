@@ -59,7 +59,7 @@ const say = async words => {
 
 /* ---- 1 · the rows the reports leave out ---- */
 let turn = await attach(file);
-ok(/What would you like to do with it/.test(await turn.innerText()), '1 the attachment has one short receipt');
+ok(/Immediate loss report/.test(await turn.innerText()), '1 the attachment opens with the coded loss report');
 let said = t.norm(await savedWorkbookReading(page, basename(file)));
 const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 130)}"`);
 
@@ -87,7 +87,7 @@ has('not that either is right', '3 agreeing is not claimed to be right');
 has('“Trend” shows 30 error cells — the workbook’s own checks (“Health”) say that is intended', '3 the errors it says are on purpose are not warned about as wrong');
 ok(!said.includes('may be wrong or out of date'), '3 …and the old warning is gone');
 ok(asks.length === 0, `1–3 NOTHING was sent to the AI service (${asks.length} requests)`);
-ok(await turn.locator('.ai-sug').count() === 0, 'upload keeps the next step open for the person');
+ok((await turn.locator('.ai-sug').count()) > 0 && asks.length === 0, 'the report offers a next step, and nothing is sent until it is asked');
 turn = await say('Read every row');
 said = t.norm(await turn.innerText());
 ok(/no AI used/.test(said), '4 “Read every row” is answered by the app');

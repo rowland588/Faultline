@@ -150,7 +150,7 @@ await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague
 await page.waitForTimeout(800);
 ok((await page.locator('[data-ms-picker]').count()) === 0, '4 the picker closes once the file is downloaded');
 const look = (await page.locator('.ai-turn.is-colleague').last().innerText()).replace(/\s+/g, ' ');
-ok((await page.locator('[data-workbook-receipt]').filter({ hasText: 'Shift report September.xlsx' }).count()) === 1 && look.includes('What would you like to do with it?'), '4 the downloaded file has a quiet receipt');
+ok((await page.locator('[data-workbook-receipt]').filter({ hasText: 'Shift report September.xlsx' }).count()) === 1 && look.includes('Immediate loss report'), '4 the downloaded file opens with the coded loss report');
 ok(asks.length === 0, `4 no request to the gateway (${asks.length})`);
 const src = await page.evaluate(async () => {
   const db = await import('/src/db.ts');
@@ -203,7 +203,7 @@ await page.waitForFunction(n => document.querySelectorAll('.ai-turn.is-colleague
 await page.waitForTimeout(800);
 const again = (await page.locator('.ai-turn.is-colleague').last().innerText()).replace(/\s+/g, ' ');
 const updatedReading = await savedWorkbookReading(page, 'Shift report September.xlsx');
-ok(again.includes('is ready') && /Since “Shift report September.xlsx”/i.test(updatedReading), '9 newer version acknowledged and compared with the first reading');
+ok(again.includes('Immediate loss report') && /Since “Shift report September.xlsx”/i.test(updatedReading), '9 newer version opens with the coded loss report, and the reading is compared');
 const kept9 = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies()).filter(x => x.tool === 'source' && x.facts?.source?.origin?.itemId === 'W1').map(x => x.facts.source.origin.eTag));
 ok(kept9.includes('"{W1},2"'), `9 the newer version kept with its own version (${kept9.join(', ')})`);
 ok(asks.length === 0, `9 still no request to the gateway (${asks.length})`);

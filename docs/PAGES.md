@@ -4,6 +4,10 @@
 
 On Luna home and in a Luna conversation, when one customer is in hand, a note above the turns names the one thing Today's briefing says wants the person. The word beside it is Late, New, Behind, or Due soon. Show me writes that sentence into the conversation and opens Actions, the problem, or the project the briefing already points at. OK puts that sentence away on this device. A clear day shows no note. With several customers and none chosen, no note is shown.
 
+## A file opens with the loss · 6 December 2026
+
+After a workbook, CSV or TSV is attached in the conversation — from the computer, a link, or SharePoint or OneDrive — Luna’s first message is the coded Immediate Loss Report when the file has downtime or output. It names the top losses, the crossing she can support, the week-on-week move, the packs short, and OEE when the shift length and a rate are there. Money that is missing is named. Two columns that both read as the same figure show a card; she does not pick one. A file with nothing to add up gets the short receipt and a list of what she found.
+
 ## Luna conversations · 3 December 2026
 
 In a long chat, Luna sends the recent exchange, attached photo references and earlier messages that match the current question. Asking for a graph of unspecified losses keeps the measure open. A spoken choice carries its saved result into the follow-up. An immediate correction such as “Sorry, Line B” travels with the earlier exchange when there is room. The full transcript remains saved. Ask “How’s it going?” during an open plan to hear the recorded progress and next step. The room demo accepts “Show us a long chat” and uses a fictional machine named Monarch.

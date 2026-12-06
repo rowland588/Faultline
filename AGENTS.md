@@ -5,6 +5,8 @@ The [current Luna vision](docs/DIRECTION.md) governs product decisions. For a de
 This file is deliberately short. The rules are in **`CLAUDE.md`** (read it whole; it is not Claude-specific, it is the
 repo's law, in Rowland's words); the state is in **`docs/STATE.md`**; the product is in **`docs/DIRECTION.md`**.
 
+**On any new data source (upload, link, SharePoint, connection), Luna's first move is the coded Immediate Loss Report:** where the time and money went, the correlations (product × line × shift × person × week), what changed, and what she can't yet say. The engine computes; AI only narrates. Tools and templates are her instruments, never her limits; she researches the web, recommends projects and populates them.
+
 **Picking the work up from another agent?** **Jarvis / Projects (30 Nov):** read **`docs/LUNA-JARVIS-HANDOFF.md`** first — Rowland authorised the full Jarvis build on 1 December. Luna is the product and Faultline is its integrated operational toolset. Read the current STATE entry for release status. Otherwise read the newest entries in `docs/STATE.md`. To establish what is live, compare the commit on `origin/main` with the `id` in [production version.json](https://faultline.opexelevate.co.uk/version.json). Check GitHub for open pull requests before starting new work.
 
 The 22 November handoff covers **Luna, the AI colleague linked to the business’s data** — see

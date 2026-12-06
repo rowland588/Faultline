@@ -1,6 +1,6 @@
 # Workbooks in the conversation (10 November)
 
-On attachment Luna now acknowledges the workbook by name and asks what to do with it. Analysis, sheet profiles and period comparisons are available when requested. Large workbooks that stay on this device and partially readable workbooks are identified in the receipt. Multiple workbooks produce one acknowledgement. Progress disappears when reading finishes.
+On attachment Luna’s first message is the coded Immediate Loss Report when the file has downtime, output, or both (`.xlsx`, `.xlsm`, `.csv`, `.tsv`, including a file from a link or from SharePoint or OneDrive). The figures are the code’s. A model is not asked. The short receipt — the file is ready, what would you like to do with it — is kept only when nothing in the file can be added up, and then she says what she found. A workbook over the cloud’s 50 MB still says it stays on this device. Several workbooks are one message. Progress disappears when reading finishes. Analysis, sheet profiles and period comparisons stay available when asked.
 
 Rowland, 10 November: *"Attach an Excel workbook to the conversation and start talking to Faultline about the business information inside
 it. The complexity belongs in the infrastructure, not in the user's experience."* — for genuinely large manufacturing workbooks, 50 MB and

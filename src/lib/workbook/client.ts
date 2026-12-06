@@ -6,6 +6,8 @@ import type { WorkerIn, WorkerOut } from './worker';
 import type { Amend } from './amend';
 
 export type RowsQuery = { sheet: string; filters?: Filter[]; columns?: string[]; limit?: number };
+export type GridQuery = { sheet: string; columns?: string[]; limit?: number };
+export type GridResult = { sheet: string; matched: number; capped: boolean; columns: string[]; rows: (number | string | boolean | null)[][] };
 export type RowsResult = { sheet: string; matched: number; columns: string[]; rows: { row: number; cells: Record<string, { value: number | string | boolean | null; ref: string }> }[] };
 export type Progress = { stage: string; done: number; total: number };
 
@@ -15,6 +17,7 @@ export interface WorkbookBackend {
   profile(id: string): Promise<WorkbookProfile>;
   query(id: string, q: Query, sides?: LookupSides): Promise<QueryResult>;
   rows(id: string, q: RowsQuery): Promise<RowsResult>;
+  grid(id: string, q: GridQuery): Promise<GridResult>;
   /** The headings as the person says them (lib/workbook/amend) — the profile changed on this device, and what changed in words. */
   amend(id: string, a: Amend): Promise<{ profile: WorkbookProfile; said: string[] }>;
 }
@@ -75,6 +78,7 @@ class WorkerBackend implements WorkbookBackend {
   profile(id: string): Promise<WorkbookProfile> { return this.ask({ t: 'profile', id }); }
   query(id: string, q: Query): Promise<QueryResult> { return this.ask({ t: 'query', id, q }); }
   rows(id: string, q: RowsQuery): Promise<RowsResult> { return this.ask({ t: 'rows', id, q }); }
+  grid(id: string, q: GridQuery): Promise<GridResult> { return this.ask({ t: 'grid', id, q }); }
   amend(id: string, a: Amend): Promise<{ profile: WorkbookProfile; said: string[] }> { return this.ask({ t: 'amend', id, a }); }
 }
 
@@ -91,7 +95,7 @@ export function setWorkbookBackend(b: WorkbookBackend | null): void { backend = 
 
 /** A backend that runs here, on stores in memory — for the tests, and the same code the worker runs. */
 export async function directBackend(): Promise<WorkbookBackend> {
-  const [{ readWorkbook }, { runQuery, sourceRows }, { MemoryStore, getJson }, { fromBlob }, { amendProfile }] = await Promise.all([import('./read'), import('./query'), import('./store'), import('./zip'), import('./amend')]);
+  const [{ readWorkbook }, { runQuery, sourceRows, sheetGrid }, { MemoryStore, getJson }, { fromBlob }, { amendProfile }] = await Promise.all([import('./read'), import('./query'), import('./store'), import('./zip'), import('./amend')]);
   const stores = new Map<string, InstanceType<typeof MemoryStore>>();
   const signals = new Map<string, { stopped: boolean }>();
   const prof = async (id: string): Promise<WorkbookProfile> => {
@@ -105,6 +109,7 @@ export async function directBackend(): Promise<WorkbookBackend> {
     profile: prof,
     async query(id, q, sides) { const p = await prof(id); return runQuery(stores.get(id) as InstanceType<typeof MemoryStore>, p, q, sides); },
     async rows(id, q) { const p = await prof(id); return sourceRows(stores.get(id) as InstanceType<typeof MemoryStore>, p, q); },
+    async grid(id, q) { const p = await prof(id); return sheetGrid(stores.get(id) as InstanceType<typeof MemoryStore>, p, q); },
     async amend(id, a) { const p = await prof(id); return amendProfile(stores.get(id) as InstanceType<typeof MemoryStore>, p, a); },
   };
 }

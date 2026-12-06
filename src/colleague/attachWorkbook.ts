@@ -5,8 +5,10 @@
  * One place for it (20 November, docs/CONNECTED-LUNA.md X4): AI Mode's attach control and Connect to Microsoft (screens/AiModeScreen)
  * and the workbook exam (colleague/exam/workbook) both read a file through here, so the exam attaches a workbook exactly as a person
  * does — the same reader, the same register, the same first look. */
-import { patchStudy } from '../db';
+import { getStudy, patchStudy } from '../db';
 import { workbookReceipt } from './workbookReceipt';
+import { immediateFromWorkbook } from './immediateAttach';
+import { columnChoice, type LineMoney } from '../lib/immediate/lossReport';
 import { uid } from '../lib/ids';
 import { noteWorkbook, withWorkbookRead } from '../capabilities/workbook';
 import { workbooks, workbookId, type Progress } from '../lib/workbook/client';
@@ -16,7 +18,7 @@ import { keepWorkbookFile } from '../lib/workbook/carry';
 import { liveEntries, readNotebooks } from './notebook';
 import { getWorkspace } from '../db/workspaces';
 import { activeClientNow } from '../lib/activeClient';
-import { WHO, appendAction, appendTurn } from './conversation';
+import { WHO, appendAction, appendTurn, factsOfConversation, turnsOfConversation } from './conversation';
 import type { FileOrigin } from '../lib/data/sources';
 import type { WorkbookProfile } from '../lib/workbook/read';
 import { readXlsx } from '../lib/xlsxRead';
@@ -33,7 +35,7 @@ interface Read extends Attached { p: WorkbookProfile; lineId?: string; client?: 
 export async function attachWorkbook(c: CapCtx & { conversationId: string }, file: File, o: Opts = {}): Promise<Attached> {
   const r = await readInto(c, file, o);
   await prepareLook(c, r);
-  await sayReceipt(c.conversationId, [r]);
+  await speakReady(c, [r]);
   return strip(r);
 }
 
@@ -51,12 +53,85 @@ export async function attachWorkbooks(c: CapCtx & { conversationId: string }, fi
   }
   const ordered = inDateOrder(read);
   for (const r of ordered) await prepareLook(c, r);
-  await sayReceipt(c.conversationId, ordered, failed);
+  await speakReady(c, ordered, failed);
   return { read: ordered.map(strip), failed };
 }
 
 export async function sayReceipt(conversationId: string, files: Parameters<typeof workbookReceipt>[0], failed?: Parameters<typeof workbookReceipt>[1]): Promise<void> {
   await appendTurn(patchStudy, conversationId, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: workbookReceipt(files, failed), byCode: true, workbookReceipt: true });
+}
+
+async function lineMoney(lineId?: string): Promise<LineMoney | undefined> {
+  if (!lineId) return undefined;
+  const line = await getWorkspace(lineId);
+  if (!line) return undefined;
+  const snap = line.lossEngineEconomics;
+  const crew = snap?.crew ?? line.crew;
+  const wagePerHour = snap?.labourRatePerHour ?? line.labourRatePerHour;
+  const burden = snap?.labourBurden ?? line.labourBurden;
+  const packsPerMin = snap?.packsPerMin ?? line.packsPerMin;
+  const marginPerPack = snap?.marginPerPack ?? line.marginPerPack;
+  const scrapPerPack = snap?.scrapPerReject ?? line.materialsPerPack;
+  if (crew == null && wagePerHour == null && packsPerMin == null && marginPerPack == null && scrapPerPack == null) return undefined;
+  return {
+    ...(crew != null ? { crew } : {}),
+    ...(wagePerHour != null ? { wagePerHour } : {}),
+    ...(burden != null ? { burden } : {}),
+    ...(packsPerMin != null ? { packsPerMin } : {}),
+    ...(marginPerPack != null ? { marginPerPack } : {}),
+    ...(scrapPerPack != null ? { scrapPerPack } : {}),
+  };
+}
+
+/** A mapping card's answer, worked again in code. False when the words are not that card. */
+export async function speakColumn(c: CapCtx & { conversationId: string }, text: string): Promise<boolean> {
+  const choice = columnChoice(text);
+  if (!choice) return false;
+  const study = await getStudy(c.conversationId);
+  if (!study) return false;
+  const ask = [...turnsOfConversation(factsOfConversation(study))].reverse().find(t => t.mappingAsk)?.mappingAsk;
+  if (!ask || ask.roleLabel !== choice.roleLabel) return false;
+  if (!ask.options.some(o => o.column === choice.column && o.sheet === choice.sheet)) return false;
+  const profile = await workbooks().profile(ask.fileId);
+  const line = await lineMoney(ask.lineId);
+  const report = await immediateFromWorkbook(ask.fileId, profile, { ...(line ? { line } : {}), force: { role: ask.role, column: choice.column, sheet: choice.sheet } });
+  await appendTurn(patchStudy, c.conversationId, {
+    id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
+    ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
+    ...(report.mapping ? { mappingAsk: { ...report.mapping, fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}) } } : {}),
+  });
+  return true;
+}
+
+/** The first chat line after a workbook is read: the coded loss report, or the receipt when nothing can be added up. */
+export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<void> {
+  const parts: string[] = [];
+  let suggestions: string[] | undefined;
+  let mappingAsk: { role: string; roleLabel: string; fileId: string; lineId?: string; options: { column: string; sheet: string }[] } | undefined;
+  let any = false;
+  for (const f of files) {
+    try {
+      const profile = await workbooks().profile(f.id);
+      const line = await lineMoney(f.lineId);
+      const report = await immediateFromWorkbook(f.id, profile, line ? { line } : {});
+      if (report.analysable || report.mapping) {
+        any = true;
+        const device = f.localOnly ? `${f.name} is ready on this device.` : '';
+        parts.push([device, report.text].filter(Boolean).join('\n'));
+        if (!suggestions?.length) suggestions = report.suggestions;
+        if (!mappingAsk && report.mapping) mappingAsk = { ...report.mapping, fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}) };
+      } else parts.push(report.text);
+    } catch (e) {
+      parts.push(`${f.name} could not be added up. ${e instanceof Error ? e.message : ''}`.trim());
+    }
+  }
+  for (const fail of failed) parts.push(`Couldn’t open ${fail.name}. ${fail.why}`);
+  const text = any ? parts.join('\n\n') : [workbookReceipt(files, failed), parts.join(' ')].filter(Boolean).join(' ');
+  await appendTurn(patchStudy, c.conversationId, {
+    id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true, workbookReceipt: true,
+    ...(suggestions?.length ? { suggestions } : {}),
+    ...(mappingAsk ? { mappingAsk } : {}),
+  });
 }
 
 const strip = (r: Read): Attached => ({ id: r.id, name: r.name, status: r.status, said: r.said, ...(r.sourceId ? { sourceId: r.sourceId } : {}) });
