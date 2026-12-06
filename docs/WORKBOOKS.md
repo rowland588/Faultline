@@ -42,7 +42,7 @@ far beyond, through the chat's existing attach control.
 | `query.ts` | Filters, groups (and a date by day, week or month), sums, counts, averages, minimums, maximums and distinct counts over every row; the rows behind any answer with their cell references; values that could not be used counted and named, never dropped silently |
 
 Formulas are never recalculated: the value Excel saved with the file is used and said to be Excel's; a formula with no saved value is
-counted and named. `.xls` (the old binary format) and `.xlsb` are refused in words — they are different file formats.
+counted and named. `.xls` (BIFF8) and `.xlsb` are read on the device by SheetJS Community Edition 0.20.3 and handed to this same reader. An `.xls` that is really an HTML table or a CSV is sniffed and read as that table.
 
 ## In the conversation
 
@@ -79,7 +79,7 @@ read the 575 MB file with its own memory flat at about 1 GB at most. Asking a 14
 **Proved in the browser** (`scripts/acceptance/workbook.mjs`): the 57 MB workbook read, asked by reason, month and line, the rows behind a
 finding with their cells; no request carried the file (the largest to the gateway 6 KB); asked again after a reload with no second attach;
 said not on this device when its storage was cleared; a read stopped part way said partial; a read left by a reload said interrupted; two
-tabs reading two workbooks at once, each right; an old .xls refused in words; the phone.
+tabs reading two workbooks at once, each right; a .xls that is really a table is read; the phone.
 
 ## What it does not do, and the limits found
 
@@ -91,7 +91,7 @@ tabs reading two workbooks at once, each right; an old .xls refused in words; th
 - **Formulas are not recalculated** — the value Excel saved is used and said to be Excel's; a formula with no saved value counts as blank and
   is counted. A workbook saved by a program that saves no values (some exports) is said to have formulas with no saved value.
 - **Not read:** pivot tables' own layouts (their source data is; the reply names the row, column, and filter fields), external links' targets, data connections, a Power Pivot data model,
-  macros (named, never run), charts (named; a series is drawn only from cells already read, otherwise the chart is in the file and not redrawn), comments (listed with their cells, never added up) — each listed by the profile. `.xls` and `.xlsb` are refused in words. The cloud copy stays 50 MB.
+  macros (named, never run), charts (named; a series is drawn only from cells already read, otherwise the chart is in the file and not redrawn), comments (listed with their cells, never added up) — each listed by the profile. `.xls` and `.xlsb` are read into this same profile. The cloud copy stays 50 MB.
   Cell colours painted by hand ARE read since 13 November (last section); colours set by a rule, and font colours, are not.
 - **The header** is found as the first row that is mostly words with data under it, and said; a sheet laid out differently (headers of
   numbers such as years, several tables on one sheet) may be read with the wrong header — the profile says the row it used and the colleague
@@ -370,7 +370,7 @@ That a shape it did not recognise is not there; that a reading is the meaning (a
 matter). **Not read:** tables side by side on the same rows are left as one wide table (it reads correctly today, by its headings);
 a grid with periods DOWN and names across; three or more rows of headings; forms laid out in two or more pairs of columns; text
 numbers in a column where fewer than nine in ten read. A table made from sheets is made when the workbook is read: saying afterwards
-where one tab's headings are does not remake it — attach the workbook again. Old `.xls` and `.xlsb` are refused in words, as before.
+where one tab's headings are does not remake it — attach the workbook again. Old `.xls` and `.xlsb` are read on the device into this same reader.
 
 ### Proof
 

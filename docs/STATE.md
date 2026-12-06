@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## An old Excel file is read · 6 December 2026
+
+`.xls` and `.xlsb` attach like `.xlsx`: from the chat, a link, or SharePoint or OneDrive. SheetJS Community Edition 0.20.3, loaded only in the workbook worker when such a file is opened, turns them into the workbook the reader already walks, and the Immediate Loss Report is the first message. An `.xls` that is really an HTML table or a CSV is sniffed and read as that table. The copy is the SheetJS CDN build 0.20.3 (Apache-2.0), past the prototype-pollution fix and the regular-expression fix. The npm registry’s 0.18.5 is not used.
+
+The room tour was not given a new scene.
+
 ## She opens a file with the loss · 6 December 2026
 
 Drop in a workbook, a CSV or a TSV — from the chat, a link, or SharePoint or OneDrive — and her first message is the coded Immediate Loss Report. The columns are guessed in code. Minutes by reason, the crossing of line, shift, weekday, product and person, changeovers, the week-on-week move, and the gap between planned and actual are said when the file holds them. OEE, availability, performance, quality, packs short, idle labour, lost contribution and scrap come from the Loss Engine when a shift length and a rate are there. Labour and contribution stay apart. A missing crew size, £/hr or contribution per pack is named, and the time and the packs are still said. A blank is not zero. Two columns that both look like the minutes wait on a card; anything else is said without that gate. A file with nothing to add up still gets the short receipt, and she says what she found in it. The engine computes. The model is not asked for this message. She says she is Luna, Faultline’s colleague, and does not name a provider.

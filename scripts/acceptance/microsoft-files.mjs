@@ -141,7 +141,7 @@ ok(mine.join(' | ') === 'Locked | Reports | Notes.xlsx', `3 folders first, then 
 await page.locator('[data-ms-item="Reports"]').click(); await page.waitForTimeout(800);
 ok(/My files › Reports/.test(await t.words('[data-ms-where]')) && (await page.locator('.msp-back').count()) === 1, '3 a folder opened, its path said and the way back');
 await page.locator('[data-ms-item="Old summary.xls"]').click(); await page.waitForTimeout(300);
-ok(/older Excel format/.test(await t.words('[data-ms-error]')), '3 an older .xls said why it cannot be read');
+ok(!/save it as \.xlsx/.test(await t.words('[data-ms-error]')), '3 an .xls is not refused as an old format');
 
 /* ---- 4 · a workbook chosen and read ---- */
 const before = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
