@@ -1,7 +1,7 @@
 /* A published rate stays the maker's until the labelled card is confirmed. Conversion is exact. */
 import { describe, expect, it } from 'vitest';
 import { fileCarriesRate, lossReport, type ImmediateSheet } from '../immediate/lossReport';
-import { MAKER_RATE_LABEL, machineMatches, makerRateCardText, pickMakerRate, toPacksPerMin, type MakerRate } from '../makerRate';
+import { MAKER_RATE_LABEL, machineMatches, makerRateCardText, pickMakerRate, pickedMaker, toPacksPerMin, type MakerRate } from '../makerRate';
 import { nameOnlyStart, nextOnboardingQuestion, researchScope } from '../../colleague/onboarding';
 
 const row = (over: Partial<MakerRate> = {}): MakerRate => ({
@@ -15,17 +15,26 @@ const sheet = (columns: string[], rows: ImmediateSheet['rows']): ImmediateSheet 
 });
 
 describe('unit conversion', () => {
-  it('converts packs, units and pieces by the minute, the hour and the second', () => {
+  it('converts a count by the minute, the hour and the second', () => {
     expect(toPacksPerMin(120, 'packs/min')).toBe(120);
     expect(toPacksPerMin(120, 'packs a minute')).toBe(120);
     expect(toPacksPerMin(7200, 'units/hr')).toBe(120);
     expect(toPacksPerMin(2, 'pieces per second')).toBe(120);
     expect(toPacksPerMin(90, 'ppm')).toBe(90);
+    expect(toPacksPerMin(40, 'bags/min')).toBe(40);
+    expect(toPacksPerMin(60, 'cases/hr')).toBe(1);
+    expect(toPacksPerMin(30, 'trays/min')).toBe(30);
+    expect(toPacksPerMin(120, 'bottles/hr')).toBe(2);
+    expect(toPacksPerMin(15, 'cartons a minute')).toBe(15);
+    expect(toPacksPerMin(90, 'jars per min')).toBe(90);
+    expect(toPacksPerMin(180, 'tubs/hour')).toBe(3);
+    expect(toPacksPerMin(12, 'items/min')).toBe(12);
+    expect(toPacksPerMin(600, 'cans per hour')).toBe(10);
   });
 
-  it('does not invent a conversion for a unit that is not packs', () => {
-    expect(toPacksPerMin(40, 'bags/min')).toBeUndefined();
+  it('does not invent a conversion for a unit that is not a count', () => {
     expect(toPacksPerMin(40, 'cycles/min')).toBeUndefined();
+    expect(toPacksPerMin(40, 'metres/min')).toBeUndefined();
     expect(toPacksPerMin(0, 'packs/min')).toBeUndefined();
     expect(toPacksPerMin(40, 'fast')).toBeUndefined();
   });
@@ -36,8 +45,31 @@ describe('matching a line’s machine', () => {
     expect(machineMatches(row(), { name: 'Wrapper', model: 'Delta 200', maker: 'Ilapak' })).toBe(true);
     expect(machineMatches(row(), { name: 'Delta 200' })).toBe(true);
     expect(machineMatches(row(), { name: 'Wrapper', model: 'Delta 200', maker: 'Bosch' })).toBe(false);
+    expect(machineMatches(row({ model: 'ABC' }), { name: 'ABC' })).toBe(true);
     expect(pickMakerRate([row(), row({ id: 'other', model: 'Other', packsPerMin: 10 })], [{ name: 'Delta 200' }])?.id).toBe('m1');
     expect(pickMakerRate([row()], [])).toBeUndefined();
+  });
+
+  it('does not match a machine name shorter than three characters', () => {
+    expect(machineMatches(row(), { name: 'De' })).toBe(false);
+    expect(machineMatches(row(), { name: 'A', model: 'De' })).toBe(false);
+    expect(machineMatches(row({ model: 'L2' }), { name: 'L2', model: 'L2' })).toBe(false);
+  });
+
+  it('prefers the slowest confirmed machine and names it', () => {
+    const fast = row({ id: 'fast', packsPerMin: 120, confirmed: true, updatedAt: 9 });
+    const slow = row({ id: 'slow', maker: 'Ishida', model: 'Mini', packsPerMin: 40, confirmed: true, updatedAt: 1 });
+    const machines = [{ name: 'Wrapper', model: 'Delta 200' }, { name: 'Bagger', model: 'Mini' }];
+    const picked = pickedMaker([fast, slow], machines);
+    expect(picked?.rate.id).toBe('slow');
+    expect(picked?.bottleneck).toContain('Bagger');
+    expect(picked?.bottleneck).toContain('slowest confirmed machine');
+    expect(picked?.bottleneck).toContain('40 packs a minute');
+    const onlyConfirmed = pickMakerRate([
+      row({ id: 'unconfirmed', maker: 'Ishida', model: 'Mini', packsPerMin: 10, confirmed: false, updatedAt: 20 }),
+      fast,
+    ], machines);
+    expect(onlyConfirmed?.id).toBe('fast');
   });
 });
 
@@ -84,6 +116,14 @@ describe('the card', () => {
     expect(text).toContain('120 packs a minute');
     expect(text).toContain('https://maker.example/delta-200');
     expect(text).toContain('No changes nothing');
+  });
+
+  it('says plainly when the unit does not convert', () => {
+    const text = makerRateCardText({ ...row(), unit: 'cycles/min', ratedSpeed: 40, packsPerMin: undefined });
+    expect(text.startsWith(MAKER_RATE_LABEL)).toBe(true);
+    expect(text).toContain('“cycles/min” does not convert to packs a minute');
+    expect(text).toContain('not written as the line\'s rate');
+    expect(text).not.toContain('Yes writes this');
   });
 });
 

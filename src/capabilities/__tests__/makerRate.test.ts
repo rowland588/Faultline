@@ -27,7 +27,7 @@ async function seed() {
   const flow = await import('../../colleague/makerRateFlow');
   const line = await lines.addLineToFactory('Line 2');
   await db.putAsset({ id: 'bagger', projectId: '', workspaceId: line.id, name: 'Wrapper', oem: 'Ilapak', model: 'Delta 200', state: 'running', sort: 0, updatedAt: 1 });
-  return { db, reg, flow, line };
+  return { db, reg, flow, line, lines };
 }
 
 describe('save_maker_rate', () => {
@@ -103,5 +103,122 @@ describe('the loss-report card', () => {
     expect((await db.getWorkspace(line.id))?.packsPerMin).toBeUndefined();
     const after = talk.turnsOfConversation(talk.factsOfConversation((await db.getStudy(studyId))!));
     expect(after.find(t => t.id === 't1')?.makerRateAsk?.answer).toBe('no');
+  });
+
+  it('says so when the unit does not convert, and does not offer a write', async () => {
+    const { reg, line } = await seed();
+    const preview = await reg.capabilityByName('apply_maker_rate')?.preview?.(ctx(), {
+      lineId: line.id, maker: 'Ilapak', model: 'Delta 200', ratedSpeed: 40, unit: 'cycles/min',
+      sourceUrl: 'https://maker.example/delta-200', pageTitle: 'Delta 200 specifications', foundOn: '2026-12-06',
+    });
+    expect(preview).toContain('does not convert to packs a minute');
+    expect(preview).not.toContain('Yes writes this');
+  });
+
+  it('re-runs the report with the customer and the column the person confirmed', async () => {
+    const { db, reg, flow, line } = await seed();
+    await reg.runCall(ctx(), call('save_maker_rate', figure), { confirmed: true });
+    const client = await import('../../lib/workbook/client');
+    client.setWorkbookBackend({
+      read: async () => { throw new Error('not used'); },
+      stop() {},
+      profile: async () => ({ name: 'week.csv', sheets: [] }) as never,
+      query: async () => { throw new Error('not used'); },
+      rows: async () => { throw new Error('not used'); },
+      grid: async () => ({ sheet: 'Output', matched: 0, capped: false, columns: [], rows: [] }),
+      amend: async () => { throw new Error('not used'); },
+    });
+    const attach = await import('../../colleague/immediateAttach');
+    const spy = vi.spyOn(attach, 'immediateFromWorkbook').mockResolvedValue({
+      text: 'Read again with the confirmed columns.',
+      suggestions: [], analysable: true, input: { fileName: 'week.csv', sheets: [] },
+    });
+    const input = {
+      fileName: 'week.csv',
+      sheets: [{ name: 'Output', columns: [{ name: 'Shift length' }, { name: 'Good' }], rows: [[480, 4000]] }],
+      force: { role: 'downtime', column: 'DT mins', sheet: 'Output' },
+    };
+    const ask = await flow.makerAskFor(input, line.id, 'file-1', undefined, { customer: 'Acme' });
+    expect(ask?.customer).toBe('Acme');
+    expect(ask?.force).toEqual({ role: 'downtime', column: 'DT mins', sheet: 'Output' });
+    const studyId = 'chat-rerun';
+    const talk = await import('../../colleague/conversation');
+    await db.putStudy(talk.newConversation({ id: studyId, at: 1, name: 'Week' }));
+    await db.patchStudy(studyId, cur => ({ facts: { ...cur.facts, turns: [{ id: 't1', at: 1, kind: 'reply', who: 'The app', text: 'report', workbookReceipt: true, makerRateAsk: ask }] } }));
+    expect(await flow.answerMakerRate({ ...ctx(), conversationId: studyId }, 't1', true)).toBe(true);
+    expect(spy).toHaveBeenCalledWith('file-1', expect.anything(), expect.objectContaining({
+      customer: 'Acme',
+      force: { role: 'downtime', column: 'DT mins', sheet: 'Output' },
+    }));
+    const after = talk.turnsOfConversation(talk.factsOfConversation((await db.getStudy(studyId))!));
+    expect(after.some(t => t.text?.includes('Read again with the confirmed columns.'))).toBe(true);
+    spy.mockRestore();
+    client.setWorkbookBackend(null);
+  });
+});
+
+describe('a file dropped with no line', () => {
+  const input = { fileName: 'week.csv', sheets: [{ name: 'Output', columns: [{ name: 'Shift length' }, { name: 'Good' }], rows: [[480, 4000]] }] };
+
+  async function twoLines() {
+    const seeded = await seed();
+    const other = await seeded.lines.addLineToFactory('Line 4');
+    await seeded.db.putAsset({ id: 'mini', projectId: '', workspaceId: other.id, name: 'Bagger', oem: 'Ishida', model: 'Mini', state: 'running', sort: 0, updatedAt: 1 });
+    await seeded.reg.runCall(ctx(), call('save_maker_rate', figure), { confirmed: true });
+    await seeded.reg.runCall(ctx(), call('save_maker_rate', { ...figure, maker: 'Ishida', model: 'Mini', ratedSpeed: 40, unit: 'bags/min', sourceUrl: 'https://maker.example/mini', pageTitle: 'Mini specifications' }), { confirmed: true });
+    return { ...seeded, other };
+  }
+
+  it('offers the rate for the line the file names, and writes only on Yes', async () => {
+    const { db, flow, line, other } = await twoLines();
+    const named = {
+      fileName: 'week.csv',
+      sheets: [{ name: 'Output', columns: [{ name: 'Line' }, { name: 'Shift length' }, { name: 'Good' }], rows: [['Line 4', 480, 4000]] }],
+    };
+    expect(flow.lineNamesIn(named)).toEqual(['Line 4']);
+    const ask = await flow.makerAskFor(named, undefined, 'file-1');
+    expect(ask?.lineId).toBe(other.id);
+    expect(ask?.effect).toContain('Offered for Line 4');
+    expect(ask?.packsPerMin).toBe(40);
+    expect((await db.getWorkspace(other.id))?.packsPerMin).toBeUndefined();
+    expect((await db.getWorkspace(line.id))?.packsPerMin).toBeUndefined();
+  });
+
+  it('asks which line when several match, and Yes alone writes nothing', async () => {
+    const { db, flow, line, other } = await twoLines();
+    const ask = await flow.makerAskFor(input, undefined, 'file-1');
+    expect(ask?.lineId).toBeUndefined();
+    expect(ask?.lineChoices?.map(c => c.name)).toEqual(['Line 2', 'Line 4']);
+    expect(ask?.effect).toContain('Which line should this apply to?');
+    const studyId = 'chat-which';
+    const talk = await import('../../colleague/conversation');
+    await db.putStudy(talk.newConversation({ id: studyId, at: 1, name: 'Week' }));
+    await db.patchStudy(studyId, cur => ({ facts: { ...cur.facts, turns: [{ id: 't1', at: 1, kind: 'reply', who: 'The app', text: 'report', workbookReceipt: true, makerRateAsk: ask }] } }));
+    const c = { ...ctx(), conversationId: studyId };
+    expect(await flow.answerMakerRate(c, 't1', true)).toBe(true);
+    expect((await db.getWorkspace(line.id))?.packsPerMin).toBeUndefined();
+    expect((await db.getWorkspace(other.id))?.packsPerMin).toBeUndefined();
+    expect(await flow.speakMakerRate(c, 'Line 4')).toBe(true);
+    expect((await db.getWorkspace(other.id))?.packsPerMin).toBeUndefined();
+    const open = talk.turnsOfConversation(talk.factsOfConversation((await db.getStudy(studyId))!)).find(t => t.id === 't1');
+    expect(open?.makerRateAsk?.lineId).toBe(other.id);
+    expect(open?.makerRateAsk?.answer).toBeUndefined();
+    expect(open?.makerRateAsk?.packsPerMin).toBe(40);
+    expect(await flow.answerMakerRate(c, 't1', true)).toBe(true);
+    expect((await db.getWorkspace(other.id))?.packsPerMin).toBe(40);
+    expect((await db.getWorkspace(line.id))?.packsPerMin).toBeUndefined();
+  });
+
+  it('does not offer a line of another customer', async () => {
+    const { db, flow, lines, reg } = await seed();
+    const brook = await lines.addLineToFactory('Brook line', undefined, undefined, { clientName: 'Brook' });
+    const acme = await lines.addLineToFactory('Acme line', undefined, undefined, { clientName: 'Acme' });
+    await db.putAsset({ id: 'brook-m', projectId: '', workspaceId: brook.id, name: 'Wrapper', oem: 'Ilapak', model: 'Delta 200', state: 'running', sort: 0, updatedAt: 1 });
+    await db.putAsset({ id: 'acme-m', projectId: '', workspaceId: acme.id, name: 'Wrapper', oem: 'Ilapak', model: 'Delta 200', state: 'running', sort: 0, updatedAt: 1 });
+    await reg.runCall(ctx(), call('save_maker_rate', figure), { confirmed: true });
+    const ask = await flow.makerAskFor(input, undefined, 'file-1', undefined, { customer: 'Brook' });
+    expect(ask?.lineId).toBe(brook.id);
+    expect(ask?.effect).toContain('Offered for Brook line');
+    expect(await flow.makerAskFor(input, undefined, 'file-1', undefined, { customer: 'Nobody' })).toBeUndefined();
   });
 });

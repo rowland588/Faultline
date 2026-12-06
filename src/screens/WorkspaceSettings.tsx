@@ -21,6 +21,7 @@ import { todayISO } from '../lib/weeks';
 import { plannedOf } from '../tools/losses/losses';
 import { Icon } from '../ui/Icon';
 import { LineEconomicsGuide } from '../ui/LineEconomicsGuide';
+import { packsPerMinEdited } from '../lib/lossEngine/economicsRecord';
 import { useCanStartProjects } from '../cloud/access';
 
 function ChipEditor({ title, items, addLabel, usageOf, onAdd, onRename, onDelete, onMove }: {
@@ -273,7 +274,7 @@ export function WorkspaceSettings({ bare = false, direct = false, linePage = fal
                   onBlur={e => {
                     const raw = e.target.value.trim(); const v = parseFloat(raw);
                     if (raw && !(Number.isFinite(v) && v > 0)) { setToast('Speed needs a number above 0'); return; }
-                    void save({ packsPerMin: raw && v > 0 ? v : undefined });
+                    void save(packsPerMinEdited(workspace, raw && v > 0 ? v : undefined));
                   }} />
               </div>
               <div style={{ flex: 1 }}>
