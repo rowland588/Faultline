@@ -430,6 +430,32 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['name', 'method', 'lineIds']),
   },
   {
+    name: 'use_the_work',
+    kind: 'write',
+    description: 'One card for a piece of work already in hand. Her world is sent with every turn. Call this once with the project name, a real line that exists (line or lineId), the method, and each value that belongs on Line capacity, the charter, or a method question. Each value gives the field, the words it came from (said), and where those words are (source note, file, or page; sourceName for a file or a page). The app keeps a value only when those words are in the note, a file it holds, or a named page. It refuses takt, the bottleneck, and the cost a pack. A rate from a page stays the maker\'s figure and is not written as this factory\'s. On yes it starts the project if that name is not already on the line, fills the agreed fields, and leaves the rest empty. Say what was filled, what was left empty, and the figures the tool worked out. On no, the note stays. If the line was not named, ask once. Do not start a second project of the same name on the same line.',
+    input_schema: obj({
+      name: str('The project\'s name', 120),
+      method: { type: 'string', enum: ['pdca', 'dmaic', 'eight-d', 'a3', 'stage-gate', 'kaizen-event', 'kata', 'toc'], description: 'The method' },
+      lineId: str('The line\'s id, when known', 80),
+      line: str('The line\'s name, when the id is not known. One of line or lineId is required.', 80),
+      product: str('The product, only when those words are already in the note or a file', 120),
+      fills: {
+        type: 'array',
+        maxItems: 30,
+        description: 'Each value to write. Empty when nothing she holds fills a field.',
+        items: obj({
+          instrument: { type: 'string', enum: ['capacity', 'charter', 'method'], description: 'Line capacity, the charter, or a method question' },
+          field: str('The station name, the charter field, or the method question', 120),
+          value: str('Left unused. The app reads the figure from the words.', 500),
+          how: str('Ignored. The app reads how it is known from the words.', 20),
+          said: str('The words it came from, already in the note, the file, or the named page', 500),
+          source: { type: 'string', enum: ['note', 'file', 'page'], description: 'Where those words already are' },
+          sourceName: str('The file name, or the page title', 160),
+        }, ['instrument', 'field', 'said', 'source']),
+      },
+    }, ['name', 'method']),
+  },
+  {
     name: 'save_calculation',
     kind: 'write',
     description: 'Keep a calculator\'s figures as a record, so it shows in the app with its sentence and paper.',

@@ -97,8 +97,8 @@ export interface Station {
   /** Percent of what it handles that goes on as good. Default 100. */
   goodPct?: number;
   /** How the speed is known — the plate, timed by somebody, a person's
-   *  standard time from the time study, or a guess. */
-  source?: 'plate' | 'timed' | 'standard' | 'estimate';
+   *  standard time from the time study, a guess, or reported in his words. */
+  source?: 'plate' | 'timed' | 'standard' | 'estimate' | 'reported';
   note?: string;
   /** The machine name its stops are logged under, when that is not its name. */
   asset?: string;
@@ -1639,7 +1639,7 @@ export interface CapacityReportLine {
   }[];
 }
 
-const SOURCE_WORD: Record<NonNullable<Station['source']>, string> = { plate: 'on the plate', timed: 'timed', standard: 'standard time, from the line balance', estimate: 'a guess' };
+const SOURCE_WORD: Record<NonNullable<Station['source']>, string> = { plate: 'on the plate', timed: 'timed', standard: 'standard time, from the line balance', estimate: 'a guess', reported: 'reported' };
 const PER_WORDS: Record<RatePer, string> = { sec: 'a second', min: 'a minute', hour: 'an hour' };
 
 /** One station's detail line for the report — every figure that went into

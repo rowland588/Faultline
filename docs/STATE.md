@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## She uses the work she already holds · 6 December 2026
+
+A note, a walk, a meeting and a chat are the same hearing. Each turn she is told her world: the customer, the open note, the lines and machines, the files, and the open project with its method and the tools that method uses. When he asks her to put the information into the method, one card covers the project and every value. The app keeps a value only when those words are already in the note, a file it holds, or a named page. A rate he reported is written on Line capacity as reported, in his words. A station he named and did not rate stays empty. Takt, the bottleneck and the cost a pack stay the tool's figures. A rate from a page stays the maker's figure and is not written as this factory's. A second project of the same name is not started on the same line. On no, the note stays. If the line was not named, she asks once. A later conversation is told what is still empty and the figures the tool already worked out. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## She finds the OEM manual · 6 December 2026
 
 On a walk, or at any other time, he can say the machine model and ask for the OEM manual. She looks first in the files already uploaded and in the documents kept on the machine. If one is that manual, she names it and reads it from its own pages. If none is, she searches the public web for the maker, the model, and the word manual, and names the title and the page. A walk does not lock this, and being away from the walk does not lock it. She does not invent a manual, a link, or a page. A page is the maker's published manual. It is not a reading from this factory. The serial stays off the search unless he asks. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.

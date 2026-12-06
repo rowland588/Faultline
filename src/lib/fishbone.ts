@@ -695,7 +695,7 @@ export function suggestionsFor(problem: Case, data: FishboneData, today = Date.n
       const stopsNotSpeed = r.limitAtRunning && r.limitAtRunning.index !== r.limit.index ? ' — its stops, not its speed, hold the line' : '';
       out.push(mk('capacity', st.id, st.kind === 'people' ? 'people' : 'machine',
         `${nm} limits the line at ${fmtN(r.line)} ${r.unit}/min${short}`,
-        st.source === 'estimate' ? 'reported' : 'measured',
+        st.source === 'estimate' || st.source === 'reported' ? 'reported' : 'measured',
         { detail: `${r.limit.feed}${stopsNotSpeed}`, label: nm }));
     }
   }

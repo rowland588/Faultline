@@ -64,7 +64,7 @@ import { machineKey, machinesOf } from '../../lib/lineRecords';
 
 const PER_WORD: Record<RatePer, string> = { sec: 'a second', min: 'a minute', hour: 'an hour' };
 const SOURCES: { id: NonNullable<Station['source']>; label: string }[] = [
-  { id: 'plate', label: 'On the plate' }, { id: 'timed', label: 'I timed it' }, { id: 'standard', label: 'The line balance' }, { id: 'estimate', label: 'A guess' },
+  { id: 'plate', label: 'On the plate' }, { id: 'timed', label: 'I timed it' }, { id: 'standard', label: 'The line balance' }, { id: 'estimate', label: 'A guess' }, { id: 'reported', label: 'Reported' },
 ];
 
 /* ============================ the capacity sheet ============================
@@ -75,7 +75,7 @@ const SOURCES: { id: NonNullable<Station['source']>; label: string }[] = [
  * hour in the line's unit once its stops count, its share of the bottleneck's
  * and what the target needs of it — over 100% red: it cannot. Read here;
  * changed on the station's card below. */
-const HOW: Record<NonNullable<Station['source']>, string> = { plate: 'on the plate', timed: 'timed', standard: 'standard time — the line balance', estimate: 'a guess' };
+const HOW: Record<NonNullable<Station['source']>, string> = { plate: 'on the plate', timed: 'timed', standard: 'standard time — the line balance', estimate: 'a guess', reported: 'Reported' };
 function CapacitySheet({ r, v, target, study, onUse }: { r: ReturnType<typeof analyse>; v: ReturnType<typeof vCurve>; target?: number;
   /** A person's standard time from the line balance on this standard — seconds a piece of the line's unit, by name. */
   study?: Map<string, number>; onUse?: (stationId: string, cycleSec: number) => void }) {
