@@ -7,6 +7,7 @@ import { runLossEngine } from '../lossEngine/runLossEngine';
 import { formatPence, labourPenceForMinutes, perHourLabourPence } from '../lossEngine/money';
 import { parseLossShiftCsv } from '../lossEngine/importShiftCsv';
 import { isTotalLabel, textDate, textNumber } from '../workbook/textCells';
+import { reshapeForLoss } from '../workbook/reshape';
 import { guessColumns, ROLE_LABEL, type Ambiguous, type Picked, type RememberedColumn, type Role, type Suggested } from './guessColumns';
 
 export type Cell = number | string | boolean | null;
@@ -360,8 +361,17 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
   return { text: lines.join('\n'), suggestions: suggestions.slice(0, 3), analysable: true };
 }
 
-/** The first message. Fully coded. */
+/** The first message. Fully coded. A wide sheet is read as rows first; a sheet that is already long is the same object. */
 export function lossReport(input: ImmediateInput): ImmediateReport {
+  const shaped = reshapeForLoss(input.sheets);
+  const report = writeLossReport(shaped.note ? { ...input, sheets: shaped.sheets } : input);
+  if (!shaped.note) return report;
+  const nl = report.text.indexOf('\n');
+  const text = nl < 0 ? `${report.text}\n${shaped.note}` : `${report.text.slice(0, nl)}\n${shaped.note}${report.text.slice(nl)}`;
+  return { ...report, text };
+}
+
+function writeLossReport(input: ImmediateInput): ImmediateReport {
   const shift = input.force ? null : fromShiftFile(input);
   if (shift) return shift;
   const guess = guessColumns(input.sheets.map(s => ({ name: s.name, columns: s.columns })), input.force, input.remembered);
