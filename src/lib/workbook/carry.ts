@@ -26,6 +26,39 @@ async function sourceOf(id: string): Promise<ToolStudy | undefined> {
   return (await listAllStudies()).find(s => s.tool === 'source' && !s.deletedAt && (s.facts as { source?: { fileId?: string } }).source?.fileId === id);
 }
 
+/** What to say when a workbook already read on this device cannot be copied for the others. The read stands. */
+export function keepFailedSaid(name: string, why: string): string {
+  const detail = why.trim().replace(/\s+/g, ' ');
+  return detail
+    ? `“${name}” is already read on this device. It could not be kept for your other devices: ${detail}`
+    : `“${name}” is already read on this device. It could not be kept for your other devices.`;
+}
+
+export type KeptCopy = { ok: true; kept: 'kept' | 'too-big' } | { ok: false; said: string };
+
+/** Keep the file for the other devices. A failure is said; it is not treated as the workbook having never been read. */
+export async function keepWorkbookCopy(sourceId: string | undefined, id: string, file: Blob & { name?: string }): Promise<KeptCopy> {
+  if (!sourceId) return { ok: true, kept: 'too-big' };
+  try {
+    return { ok: true, kept: await keepWorkbookFile(sourceId, id, file) };
+  } catch (e) {
+    return { ok: false, said: keepFailedSaid(file.name || 'This workbook', e instanceof Error ? e.message : String(e)) };
+  }
+}
+
+/** The quiet downtime import is a second summary. It runs only when the loss report did not take the file, and only for a small csv, tsv, xlsx or xlsm. */
+const DOWNTIME_BESIDE_LIMIT = 8 * 1024 * 1024;
+export function downtimeBesideLoss(file: { name: string; size: number }, lossTook: boolean): boolean {
+  if (lossTook) return false;
+  return /\.(csv|tsv|xlsx|xlsm)$/i.test(file.name) && file.size <= DOWNTIME_BESIDE_LIMIT;
+}
+
+/** Skip the downtime receipt when the loss report already took the file, so the totals are said once. */
+export async function importDowntimeUnlessLossTook(file: { name: string; size: number }, lossTook: boolean, run: () => Promise<unknown>): Promise<void> {
+  if (!downtimeBesideLoss(file, lossTook)) return;
+  await run().catch(() => undefined);
+}
+
 /** Keep the workbook's file with its record so the person's other devices can read it. Too big for the cloud: kept nowhere but here, said. */
 export async function keepWorkbookFile(sourceId: string, id: string, file: Blob & { name?: string }, now = Date.now()): Promise<'kept' | 'too-big'> {
   const { CLOUD_FILE_LIMIT } = await import('../transcode');

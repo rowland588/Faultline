@@ -93,9 +93,10 @@ export async function speakColumn(c: CapCtx & { conversationId: string }, text: 
   if (!choice) return false;
   const study = await getStudy(c.conversationId);
   if (!study) return false;
-  const ask = [...turnsOfConversation(factsOfConversation(study))].reverse().find(t => t.mappingAsk)?.mappingAsk;
-  if (!ask || ask.roleLabel !== choice.roleLabel) return false;
-  if (!ask.options.some(o => o.column === choice.column && o.sheet === choice.sheet)) return false;
+  /* Several files can each be waiting on a column. The chip names its own file, so the latest card is not the only one that can be answered. */
+  const ask = [...turnsOfConversation(factsOfConversation(study))].reverse().map(t => t.mappingAsk).find(a =>
+    a && a.roleLabel === choice.roleLabel && a.options.some(o => o.column === choice.column && o.sheet === choice.sheet));
+  if (!ask) return false;
   const profile = await workbooks().profile(ask.fileId);
   const line = await lineMoney(ask.lineId);
   const report = await immediateFromWorkbook(ask.fileId, profile, {
@@ -138,13 +139,40 @@ async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promi
   return true;
 }
 
-/** The first chat line after a workbook is read: the coded loss report, or the receipt when nothing can be added up. */
+type MappingCard = { role: string; roleLabel: string; fileId: string; lineId?: string; customer?: string; options: { column: string; sheet: string }[] };
+type MemoryCard = { fileId: string; lineId?: string; customer?: string };
+type ReadyPiece = {
+  text: string;
+  suggestions?: string[];
+  mappingAsk?: MappingCard;
+  columnMemory?: MemoryCard;
+  makerRateAsk?: Awaited<ReturnType<typeof makerAskFor>>;
+};
+
+/** A later file would lose its column card, its saved map, or its maker-rate card on one shared turn. */
+function asksCollide(pieces: readonly ReadyPiece[]): boolean {
+  let map = false, memory = false, maker = false;
+  for (const p of pieces) {
+    if (p.mappingAsk && map) return true;
+    if (p.columnMemory && memory) return true;
+    if (p.makerRateAsk && maker) return true;
+    if (p.mappingAsk) map = true;
+    if (p.columnMemory) memory = true;
+    if (p.makerRateAsk) maker = true;
+  }
+  return false;
+}
+
+/** The first chat line after a workbook is read: the coded loss report, or the receipt when nothing can be added up.
+ *  One file, or several with nothing to ask, stays one turn. When a later file has its own column, map or maker-rate
+ *  card, each file is its own turn so that file’s “I am not sure which column” words have that file’s chips. */
 export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string; client?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<void> {
   const parts: string[] = [];
+  const pieces: ReadyPiece[] = [];
   let suggestions: string[] | undefined;
-  let mappingAsk: { role: string; roleLabel: string; fileId: string; lineId?: string; customer?: string; options: { column: string; sheet: string }[] } | undefined;
-  let columnMemory: { fileId: string; lineId?: string; customer?: string } | undefined;
-  let makerRateAsk: Awaited<ReturnType<typeof makerAskFor>> | undefined;
+  let mappingAsk: MappingCard | undefined;
+  let columnMemory: MemoryCard | undefined;
+  let makerRateAsk: ReadyPiece['makerRateAsk'];
   let any = false;
   for (const f of files) {
     try {
@@ -154,21 +182,58 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
       const fromLine = !named && f.lineId ? (await getWorkspace(f.lineId))?.clientName?.trim() : '';
       const customer = named || fromLine || undefined;
       const report = await immediateFromWorkbook(f.id, profile, { ...(line ? { line } : {}), ...(customer ? { customer } : {}) });
-      if (!makerRateAsk && f.lineId) makerRateAsk = await makerAskFor(report.input, f.lineId, f.id);
+      const held = { fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}), ...(customer ? { customer } : {}) };
+      let fileMaker: ReadyPiece['makerRateAsk'];
+      if (f.lineId) {
+        const ask = await makerAskFor(report.input, f.lineId, f.id);
+        if (ask) { fileMaker = ask; if (!makerRateAsk) makerRateAsk = ask; }
+      }
+      const piece: ReadyPiece = { text: '' };
+      if (fileMaker) piece.makerRateAsk = fileMaker;
       if (report.analysable || report.mapping) {
         any = true;
         const device = f.localOnly ? `${f.name} is ready on this device.` : '';
-        parts.push([device, report.text].filter(Boolean).join('\n'));
+        const text = [device, report.text].filter(Boolean).join('\n');
+        parts.push(text);
+        piece.text = text;
+        piece.suggestions = report.suggestions;
         if (!suggestions?.length) suggestions = report.suggestions;
-        const held = { fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}), ...(customer ? { customer } : {}) };
-        if (!mappingAsk && report.mapping) mappingAsk = { ...report.mapping, ...held };
-        if (!columnMemory && report.usedMemory) columnMemory = held;
-      } else parts.push(report.text);
+        if (report.mapping) {
+          piece.mappingAsk = { ...report.mapping, ...held };
+          if (!mappingAsk) mappingAsk = piece.mappingAsk;
+        }
+        if (report.usedMemory) {
+          piece.columnMemory = held;
+          if (!columnMemory) columnMemory = held;
+        }
+      } else {
+        parts.push(report.text);
+        piece.text = report.text;
+      }
+      pieces.push(piece);
     } catch (e) {
-      parts.push(`${f.name} could not be added up. ${e instanceof Error ? e.message : ''}`.trim());
+      const text = `${f.name} could not be added up. ${e instanceof Error ? e.message : ''}`.trim();
+      parts.push(text);
+      pieces.push({ text });
     }
   }
-  for (const fail of failed) parts.push(`Couldn’t open ${fail.name}. ${fail.why}`);
+  for (const fail of failed) {
+    const text = `Couldn’t open ${fail.name}. ${fail.why}`;
+    parts.push(text);
+    pieces.push({ text });
+  }
+  if (asksCollide(pieces)) {
+    for (const p of pieces) {
+      await appendTurn(patchStudy, c.conversationId, {
+        id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: p.text, byCode: true, workbookReceipt: true,
+        ...(p.suggestions?.length ? { suggestions: p.suggestions } : {}),
+        ...(p.mappingAsk ? { mappingAsk: p.mappingAsk } : {}),
+        ...(p.columnMemory ? { columnMemory: p.columnMemory } : {}),
+        ...(p.makerRateAsk ? { makerRateAsk: p.makerRateAsk } : {}),
+      });
+    }
+    return;
+  }
   const text = any ? parts.join('\n\n') : [workbookReceipt(files, failed), parts.join(' ')].filter(Boolean).join(' ');
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true, workbookReceipt: true,
@@ -223,10 +288,21 @@ async function readLocked(c: CapCtx & { conversationId: string }, file: File, o:
     await noteWorkbook(c, { ...base, status: p.status, sheets, seconds: p.seconds, ...(p.status === 'partial' ? { why: p.sheets.filter(x => x.why).map(x => `${x.name}: ${x.why}`).join(' ') } : {}) });
     /* THE REGISTER (docs/CONVERSATIONAL-DATA.md): the file kept as a record of its own — its identity, its original name, what it holds —
        so it can be named, described and asked for by name in any later conversation; its cells stay on this device */
-    const src = await registerFile(c, { ...(o.origin ? { origin: o.origin } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status, sheets: p.sheets.filter(x => x.read).map(x => ({ name: x.name, rows: x.rows, columns: x.columns.map(cl => ({ name: cl.name, type: cl.type })) })), notRead: p.notRead.map(x => x.what), ...(o.lineId ? { lineId: o.lineId } : {}), ...(o.projectId ? { projectId: o.projectId } : {}) });
+    /* The workbook is already read. A register failure must not mark that read failed or throw the attach away. */
+    let src: Awaited<ReturnType<typeof registerFile>>;
+    let unregistered = '';
+    try {
+      src = await registerFile(c, { ...(o.origin ? { origin: o.origin } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status, sheets: p.sheets.filter(x => x.read).map(x => ({ name: x.name, rows: x.rows, columns: x.columns.map(cl => ({ name: cl.name, type: cl.type })) })), notRead: p.notRead.map(x => x.what), ...(o.lineId ? { lineId: o.lineId } : {}), ...(o.projectId ? { projectId: o.projectId } : {}) });
+    } catch (e) {
+      src = undefined;
+      const detail = (e instanceof Error ? e.message : String(e)).trim().replace(/\s+/g, ' ').slice(0, 300);
+      const sentence = detail ? (/[.!?]$/.test(detail) ? detail : `${detail}.`) : '';
+      const led = sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : '';
+      unregistered = led ? ` It isn’t in the register. ${led}` : ' It isn’t in the register.';
+    }
     const kept = src ? await keepWorkbookFile(src.id, id, file).catch(() => undefined) : undefined;
     const said = `${readSaid} ${whereSaid(kept)}`;
-    const named = src ? ` It is in the register as “${src.facts.name}” — name it as you like.` : '';
+    const named = src ? ` It is in the register as “${src.facts.name}” — name it as you like.` : unregistered;
     await appendAction(patchStudy, cid, { callId: uid(), name: 'workbook_read', title: 'Read a workbook', status: 'done', says: said + named, refs: [], at: Date.now() });
     return { id, name: file.name, status: p.status, said: said + named, p, localOnly: kept !== 'kept', client: o.client, ...(src ? { sourceId: src.id } : {}), ...(o.lineId ? { lineId: o.lineId } : {}) };
   } catch (e) {
