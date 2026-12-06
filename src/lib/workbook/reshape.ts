@@ -6,18 +6,36 @@
  *
  * The reader's column types are trusted (`type: 'number'` is a number). A column the reader called text, a date, or
  * mixed is not melted as minutes. Headers are matched through guessColumns, so a planned, actual, good, scrap, run,
- * shift length or rate column is never taken for a reason. */
+ * shift length or rate column is never taken for a reason — it is carried onto the melted rows. A figure that is
+ * added up (planned, actual, good, scrap, run) is written once per source row, so it is not counted once per reason.
+ * A figure that is one value for the shift (shift length, rate, crew, wage, margin) is repeated on every melted row. */
 
 import { guessColumns, type Role } from '../immediate/guessColumns';
 import { isSummaryHeading, isTotalLabel, periodOf, textNumber } from './textCells';
 
 export type WideCell = number | string | boolean | null;
-export interface WideColumn { name: string; type?: string; duration?: boolean }
+export interface WideColumn {
+  name: string;
+  type?: string;
+  duration?: boolean;
+  min?: number;
+  max?: number;
+  distinct?: number;
+  top?: [string, number][];
+  filled?: number;
+  percent?: boolean;
+  seq?: boolean;
+  colour?: boolean;
+}
 export interface WideSheet {
   name: string;
   columns: WideColumn[];
   rows: WideCell[][];
   rowCount?: number;
+  /** Columns before a read cap. Kept when the sheet is melted. */
+  columnCount?: number;
+  /** Columns actually on the sheet that was melted. */
+  columnsRead?: number;
 }
 
 /** The bars. A sheet must clear all of them for its layout. They are tight on purpose. */
@@ -39,7 +57,7 @@ export const RESHAPE = {
   fractionShare: 0.5,
   /** Filled minute cells the sheet must hold, so one stray number is not a layout. */
   minPositive: 3,
-  /** Known output columns (planned, actual, good, scrap, run, shift length, rate, …). Two or more and it is an output sheet. */
+  /** Known output columns (planned, actual, good, scrap, run, shift length, rate, …). A sheet that does not clear the reason bars stays an output sheet. The columns themselves are carried when the reasons do clear it. */
   productionBlock: 2,
   /** Field names down the side, and how many of them must be ones the loss report already knows. */
   minFields: 4,
@@ -56,7 +74,6 @@ const MEASURE_ROLES = new Set<Role>([
   'planned', 'actual', 'good', 'scrap', 'run', 'shiftLength', 'rate', 'crewSize', 'margin', 'wage',
   'downtime', 'start', 'end',
 ]);
-const PRODUCTION_ROLES = new Set<Role>(['planned', 'actual', 'good', 'scrap', 'run', 'shiftLength', 'rate', 'crewSize', 'margin', 'wage']);
 /** A transposed sheet is only worth reading when it holds something the loss report can add up. */
 const USEFUL_ROLES = new Set<Role>(['downtime', 'reason', 'planned', 'actual', 'good', 'scrap', 'run', 'shiftLength', 'start', 'end', 'changeover']);
 
@@ -218,10 +235,66 @@ function lineLike(values: readonly string[]): boolean {
   return filled.filter(v => /^line\b/i.test(v)).length / filled.length >= 0.6;
 }
 
-interface Hit { sheet: WideSheet; kind: 'reasons' | 'dates' | 'sideways'; count: number }
+interface Hit { sheet: WideSheet; kind: 'reasons' | 'dates' | 'sideways'; count: number; omitted: string[] }
 
-function columnOf(name: string, type: string): WideColumn {
-  return { name, type };
+/** Added up once per source row. Repeated on every melted row, they would be counted once per reason. */
+const ONCE_ROLES = new Set<Role>(['planned', 'actual', 'good', 'scrap', 'run', 'downtime', 'start', 'end']);
+
+function columnFrom(src: WideColumn, name = src.name, type?: string): WideColumn {
+  const picked = type ?? src.type;
+  const top = src.top?.slice(0, 8);
+  return {
+    name,
+    ...(picked ? { type: picked } : {}),
+    ...(src.duration ? { duration: true } : {}),
+    ...(src.min != null ? { min: src.min } : {}),
+    ...(src.max != null ? { max: src.max } : {}),
+    ...(src.distinct != null ? { distinct: src.distinct } : {}),
+    ...(top?.length ? { top } : {}),
+    ...(src.filled != null ? { filled: src.filled } : {}),
+    ...(src.percent ? { percent: true } : {}),
+    ...(src.seq ? { seq: true } : {}),
+    ...(src.colour ? { colour: true } : {}),
+  };
+}
+
+function profiled(name: string, type: string, values: readonly WideCell[]): WideColumn {
+  if (type === 'number') {
+    const nums = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (!nums.length) return { name, type, filled: 0, distinct: 0 };
+    let min = nums[0];
+    let max = nums[0];
+    for (const n of nums) { if (n < min) min = n; if (n > max) max = n; }
+    return { name, type, filled: nums.length, distinct: new Set(nums).size, min, max };
+  }
+  const counts = new Map<string, number>();
+  for (const v of values) {
+    if (v == null || v === '' || typeof v === 'boolean') continue;
+    const t = String(v).trim();
+    if (!t) continue;
+    counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5) as [string, number][];
+  const filled = [...counts.values()].reduce((n, c) => n + c, 0);
+  return { name, type, filled, distinct: counts.size, ...(top.length ? { top } : {}) };
+}
+
+function keptSheet(sheet: WideSheet, columns: WideColumn[], rows: WideCell[][]): WideSheet {
+  return {
+    name: sheet.name,
+    columns,
+    rows,
+    ...(sheet.rowCount != null ? { rowCount: sheet.rowCount } : {}),
+    ...(sheet.columnCount != null ? { columnCount: sheet.columnCount } : {}),
+    ...(sheet.columnsRead != null ? { columnsRead: sheet.columnsRead } : {}),
+  };
+}
+
+function listed(names: readonly string[]): string {
+  const quoted = names.map(n => `“${n}”`);
+  if (!quoted.length) return '';
+  if (quoted.length === 1) return ` Left out ${quoted[0]}.`;
+  return ` Left out ${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}.`;
 }
 
 function alreadyLong(sheet: WideSheet, roles: readonly (Role | undefined)[]): boolean {
@@ -235,28 +308,31 @@ function alreadyLong(sheet: WideSheet, roles: readonly (Role | undefined)[]): bo
  * whose heading is a reason word ("Failure", "Alarm") is still one of the reason columns. */
 function tryReasons(sheet: WideSheet, roles: readonly (Role | undefined)[]): Hit | null {
   if (roles.some((role, i) => role === 'reason' && !numericBody(sheet, i))) return null;
-  if (roles.filter(r => r && PRODUCTION_ROLES.has(r)).length >= RESHAPE.productionBlock) return null;
   const data = dataRows(sheet);
   if (!data.length) return null;
   const carry: number[] = [];
   const candidates: { index: number; name: string }[] = [];
+  const omitted: string[] = [];
   let numeric = 0;
+  const skip = (name: string) => { const n = norm(name); if (n) omitted.push(n); };
   for (let i = 0; i < sheet.columns.length; i += 1) {
     const col = sheet.columns[i];
     const role = roles[i];
-    if (isTotalHeading(col.name)) continue;
+    if (isTotalHeading(col.name)) { skip(col.name); continue; }
     const identity = (!!role && ID_ROLES.has(role)) || col.type === 'date';
     if (identity && !genericHeader(col.name)) { carry.push(i); continue; }
+    if (col.percent || col.seq || col.colour) { carry.push(i); continue; }
     if (!numericBody(sheet, i)) {
       if (!genericHeader(col.name) && !role) carry.push(i);
+      else skip(col.name);
       continue;
     }
-    if (genericHeader(col.name)) continue;
-    numeric += 1;
-    if (role && MEASURE_ROLES.has(role)) continue;
-    if (dateHeading(col.name) || periodOf(norm(col.name))) continue;
+    if (genericHeader(col.name)) { skip(col.name); continue; }
+    if (role && MEASURE_ROLES.has(role)) { carry.push(i); continue; }
+    if (dateHeading(col.name) || periodOf(norm(col.name))) { skip(col.name); continue; }
     const name = norm(col.name);
-    if (name.length > 48 || !/[a-z]/i.test(name)) continue;
+    if (name.length > 48 || !/[a-z]/i.test(name)) { skip(name); continue; }
+    numeric += 1;
     candidates.push({ index: i, name });
   }
   const hasId = carry.some(i => (!!roles[i] && ID_ROLES.has(roles[i] as Role)) || sheet.columns[i].type === 'date');
@@ -274,23 +350,26 @@ function tryReasons(sheet: WideSheet, roles: readonly (Role | undefined)[]): Hit
   if (!minuteLike(positives)) return null;
   const rows: WideCell[][] = [];
   for (const row of data) {
-    const kept = carry.map(i => row[i] ?? null);
+    let first = true;
     for (const c of candidates) {
       const n = asMinutes(row[c.index]);
       if (n == null || n <= 0) continue;
+      const kept = carry.map(i => {
+        const role = roles[i];
+        if (!first && role && ONCE_ROLES.has(role)) return null;
+        return row[i] ?? null;
+      });
       rows.push([...kept, c.name, n]);
+      first = false;
     }
   }
   if (!rows.length) return null;
   const columns: WideColumn[] = [
-    ...carry.map(i => {
-      const src = sheet.columns[i];
-      return { name: src.name, ...(src.type ? { type: src.type } : {}), ...(src.duration ? { duration: true } : {}) };
-    }),
-    columnOf('Stop reason', 'text'),
-    columnOf('Downtime minutes', 'number'),
+    ...carry.map(i => columnFrom(sheet.columns[i])),
+    profiled('Stop reason', 'text', rows.map(r => r[carry.length])),
+    profiled('Downtime minutes', 'number', rows.map(r => r[carry.length + 1])),
   ];
-  return { kind: 'reasons', count: candidates.length, sheet: { name: sheet.name, columns, rows, rowCount: rows.length } };
+  return { kind: 'reasons', count: candidates.length, omitted, sheet: keptSheet(sheet, columns, rows) };
 }
 
 /** Dates, weeks or weekdays across the top. The rows are reasons or lines. The cells are minutes. */
@@ -341,7 +420,6 @@ function tryDates(sheet: WideSheet): Hit | null {
     if (role && ID_ROLES.has(role)) add(l.c.name, l.c.type ?? 'text', l.index);
   }
   const dated = dates.every(d => d.date?.iso);
-  const columns: WideColumn[] = [...specs.map(s => columnOf(s.name, s.type)), columnOf('Date', dated ? 'date' : 'text'), columnOf('Downtime minutes', 'number')];
   const rows: WideCell[][] = [];
   for (const row of data) {
     for (const d of dates) {
@@ -352,7 +430,15 @@ function tryDates(sheet: WideSheet): Hit | null {
     }
   }
   if (!rows.length) return null;
-  return { kind: 'dates', count: dates.length, sheet: { name: sheet.name, columns, rows, rowCount: rows.length } };
+  const columns: WideColumn[] = [
+    ...specs.map(s => columnFrom(sheet.columns[s.index], s.name, s.type)),
+    profiled('Date', dated ? 'date' : 'text', rows.map(r => r[specs.length])),
+    profiled('Downtime minutes', 'number', rows.map(r => r[specs.length + 1])),
+  ];
+  const used = new Set(specs.map(s => s.index));
+  const dateCols = new Set(dates.map(d => d.index));
+  const omitted = marked.filter(x => !used.has(x.index) && !dateCols.has(x.index)).map(x => norm(x.c.name)).filter(Boolean);
+  return { kind: 'dates', count: dates.length, omitted, sheet: keptSheet(sheet, columns, rows) };
 }
 
 function inferType(values: readonly WideCell[]): string {
@@ -388,12 +474,6 @@ function trySideways(sheet: WideSheet): Hit | null {
   const hasDate = fields.some(f => headerRole(f.label) === 'date');
   const heads = kept.map(rec => dateHeading(rec.c.name));
   const headDates = !hasDate && heads.every(h => h);
-  const columns: WideColumn[] = [];
-  if (headDates) columns.push(columnOf('Date', heads.every(h => h?.iso) ? 'date' : 'text'));
-  for (const f of fields) {
-    const values = kept.map(rec => f.row[rec.index] ?? null);
-    columns.push(columnOf(f.label, inferType(values)));
-  }
   const rows: WideCell[][] = kept.map((rec, r) => {
     const cells: WideCell[] = [];
     if (headDates) {
@@ -404,7 +484,19 @@ function trySideways(sheet: WideSheet): Hit | null {
     return cells;
   });
   if (!rows.length) return null;
-  return { kind: 'sideways', count: rows.length, sheet: { name: sheet.name, columns, rows, rowCount: rows.length } };
+  const columns: WideColumn[] = [];
+  let at = 0;
+  if (headDates) {
+    columns.push(profiled('Date', heads.every(h => h?.iso) ? 'date' : 'text', rows.map(r => r[at])));
+    at += 1;
+  }
+  for (const f of fields) {
+    const values = rows.map(r => r[at]);
+    at += 1;
+    columns.push(profiled(f.label, inferType(values), values));
+  }
+  const omitted = sheet.columns.filter(c => isTotalHeading(c.name)).map(c => norm(c.name)).filter(Boolean);
+  return { kind: 'sideways', count: rows.length, omitted, sheet: keptSheet(sheet, columns, rows) };
 }
 
 function reshapeSheet(sheet: WideSheet): Hit | null {
@@ -416,15 +508,45 @@ function reshapeSheet(sheet: WideSheet): Hit | null {
 
 function sentence(hit: Hit, many: boolean): string {
   const on = many ? ` on “${hit.sheet.name}”` : '';
-  if (hit.kind === 'reasons') return `Read ${hit.count} reason columns${on} across the top as stop reasons.`;
-  if (hit.kind === 'dates') return `Read ${hit.count} date columns${on} across the top as stop days.`;
-  return many ? `Read “${hit.sheet.name}” sideways, with the field names down the side.` : 'Read the sheet sideways, with the field names down the side.';
+  const base = hit.kind === 'reasons'
+    ? `Read ${hit.count} reason columns${on} across the top as stop reasons.`
+    : hit.kind === 'dates'
+      ? `Read ${hit.count} date columns${on} across the top as stop days.`
+      : many ? `Read “${hit.sheet.name}” sideways, with the field names down the side.` : 'Read the sheet sideways, with the field names down the side.';
+  return base + listed(hit.omitted);
 }
 
 /**
  * The sheets the loss report should read. When nothing is wide, `sheets` is the same array that came in
  * and `note` is null. Otherwise the wide sheets are replaced and `note` is one line for the message.
  */
+/** A list is read 24 columns deep. A sheet whose headings are a wide layout is read 200 deep, so a month of days is not cut off. */
+export const NARROW_COLUMN_CAP = 24;
+export const WIDE_COLUMN_CAP = 200;
+
+export function columnCapFor(columns: readonly { name: string; type?: string }[]): number {
+  return headingsLookWide(columns) ? WIDE_COLUMN_CAP : NARROW_COLUMN_CAP;
+}
+
+function headingsLookWide(columns: readonly { name: string; type?: string }[]): boolean {
+  const body = columns.filter(c => !isTotalHeading(c.name));
+  let dates = 0;
+  let reasons = 0;
+  let identity = false;
+  for (const c of body) {
+    if (dateHeading(c.name)) { dates += 1; continue; }
+    if (periodOf(norm(c.name))) continue;
+    const role = headerRole(c.name, c.type);
+    if ((role && ID_ROLES.has(role)) || c.type === 'date') { identity = true; continue; }
+    if (genericHeader(c.name) || (role && MEASURE_ROLES.has(role))) continue;
+    const name = norm(c.name);
+    if (!name || name.length > 48 || !/[a-z]/i.test(name)) continue;
+    reasons += 1;
+  }
+  if (dates >= RESHAPE.minDateColumns) return true;
+  return identity && reasons >= RESHAPE.minReasonColumns;
+}
+
 export function reshapeForLoss(sheets: readonly WideSheet[]): { sheets: readonly WideSheet[]; note: string | null } {
   const hits = sheets.map(reshapeSheet);
   if (hits.every(h => !h)) return { sheets, note: null };

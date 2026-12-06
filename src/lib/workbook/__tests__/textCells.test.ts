@@ -2,7 +2,8 @@
  * units and its dates as words, and writes its own totals into its rows. These are read — never guessed: a code is not a number, a
  * product whose name starts with "Total" is not a total, a time of day is not time lost. */
 import { describe, it, expect } from 'vitest';
-import { textNumber, textDate, isTotalLabel, periodOf, isSummaryHeading, DURATION, NAMING } from '../textCells';
+import { minutesOf, numberOf } from '../../immediate/lossReport';
+import { bareNumber, textNumber, textDate, isTotalLabel, periodOf, isSummaryHeading, DURATION, NAMING } from '../textCells';
 
 describe('a number written as words', () => {
   it('is read with its unit', () => {
@@ -34,6 +35,33 @@ describe('a number written as words', () => {
     expect(textNumber('120 kg/hr')).toMatchObject({ value: 120, unit: 'kg/hr' });
     expect(textNumber('45 packs per hr')).toMatchObject({ value: 45, unit: 'packs per hr' });
     expect(textNumber('30 min')).toMatchObject({ value: 30, unit: 'min' });
+  });
+  it('a lone comma and one or two digits is a decimal; three digits stay thousands; an ambiguous comma stays words', () => {
+    expect(textNumber('1,5')).toEqual({ value: 1.5, unit: '', percent: false });
+    expect(textNumber('12,5')).toMatchObject({ value: 12.5 });
+    expect(textNumber('2,5')).toMatchObject({ value: 2.5 });
+    expect(textNumber('1,25')).toMatchObject({ value: 1.25 });
+    expect(textNumber('12,50 kg')).toMatchObject({ value: 12.5, unit: 'kg' });
+    expect(textNumber('£1,50')).toMatchObject({ value: 1.5, unit: '£' });
+    expect(textNumber('85,5%')).toEqual({ value: 0.855, unit: '%', percent: true });
+    expect(textNumber('1,000')?.value).toBe(1000);
+    expect(textNumber('1,250')).toEqual({ value: 1250, unit: '', percent: false });
+    expect(textNumber('£1,250.50')?.value).toBe(1250.5);
+    expect(textNumber('1,2345')).toBeNull();
+    expect(textNumber('1,23,456')).toBeNull();
+    expect(textNumber('1.234,56')).toBeNull();
+    expect(bareNumber('1,5')).toBe(1.5);
+    expect(bareNumber('12,5')).toBe(12.5);
+    expect(bareNumber('1,250')).toBe(1250);
+    expect(bareNumber('1,2345')).toBeNull();
+    expect(bareNumber('£1,50')).toBeNull();
+    expect(bareNumber('45 min')).toBeNull();
+    expect(bareNumber('1.50')).toBeNull();
+    expect(numberOf('1,5')).toBe(1.5);
+    expect(numberOf('12,5')).toBe(12.5);
+    expect(numberOf('1,250')).toBe(1250);
+    expect(minutesOf('2,5', 'Minutes')).toBe(2.5);
+    expect(minutesOf('1,250', 'Minutes')).toBe(1250);
     expect(NAMING.test('Product')).toBe(true);
     expect(NAMING.test('Product code')).toBe(true);
     expect(NAMING.test('Item description')).toBe(true);

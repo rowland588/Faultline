@@ -7,7 +7,7 @@
  * A factory export named .xls is often an HTML table or a CSV. Those are sniffed and read as tables, not sent to the BIFF reader. */
 import * as XLSX from 'xlsx';
 import { ZipError } from './zip';
-import { parseTabular, tabularToXlsx } from './csv';
+import { decodeTabularBytes, parseTabular, tabularToXlsx } from './csv';
 
 export type LegacyKind = 'biff' | 'xlsb' | 'html' | 'csv';
 
@@ -45,8 +45,7 @@ export function classifyLegacy(name: string, head: Uint8Array, isZip: boolean): 
 }
 
 function decodeText(bytes: Uint8Array): string {
-  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  return new TextDecoder().decode(bytes).replace(/^\uFEFF/, '');
+  return decodeTabularBytes(bytes).text.replace(/^\uFEFF/, '');
 }
 
 function decodeEntities(s: string): string {
@@ -74,7 +73,7 @@ export function htmlTables(html: string): string[][][] {
 function sheetJsToXlsx(bytes: Uint8Array): Uint8Array {
   let book;
   try {
-    book = XLSX.read(bytes, { type: 'array', cellDates: false });
+    book = XLSX.read(bytes, { type: 'array', cellDates: true, cellNF: true });
   } catch (e) {
     throw new ZipError(`This workbook could not be read. ${e instanceof Error ? e.message : ''}`.trim());
   }
