@@ -7,10 +7,29 @@ export interface TextNumber { value: number; unit: string; percent: boolean }
 /* the unit is one word, or a rate of it ("kg/hr", "packs per hr") — never a word after it: "500g bag" is a product's NAME, not 500 of
    anything (20 November, docs/CONNECTED-LUNA.md X4: a production log's Product column was added up as 54,378) */
 const NUM = /^\(?\s*([-−])?\s*([£$€])?\s*([-−])?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*\)?\s*(%|[a-zA-Z°µ]{1,8}(?:\s?\/\s?[a-zA-Z]{1,6}|\s(?:per\s)?(?:hrs?|hours?|mins?|secs?|days?|shifts?|wks?|weeks?))?)?\s*$/;
+
+/** A comma in a number. A lone comma and 1 or 2 digits is a decimal; groups of three are thousands.
+ *  Anything else is ambiguous and is left as words — never a guess. Null means “do not read this as a number”. */
+function normaliseCommas(text: string): string | null {
+  const commas = text.split(',').length - 1;
+  if (commas === 0) return text;
+  if (text.includes('.')) return NUM.test(text) ? text : null;
+  if (commas === 1) {
+    const m = /^(.*?)(\d+),(\d+)(.*)$/.exec(text);
+    if (!m) return text;
+    if (m[3].length === 3) return text;
+    if (m[3].length === 1 || m[3].length === 2) return `${m[1]}${m[2]}.${m[3]}${m[4]}`;
+    return null;
+  }
+  return NUM.test(text) ? text : null;
+}
+
 /** A number written as words — with its unit when it has one; a percentage as a fraction. */
 export function textNumber(text: string): TextNumber | null {
-  const t = text.trim();
-  if (!t || t.length > 24) return null;
+  const raw = text.trim();
+  if (!raw || raw.length > 24) return null;
+  const t = normaliseCommas(raw);
+  if (t == null) return null;
   const m = NUM.exec(t);
   if (!m) return null;
   const digits = m[4];
@@ -18,10 +37,23 @@ export function textNumber(text: string): TextNumber | null {
   if (digits.length > 1 && digits.startsWith('0') && !m[5] && !digits.includes(',')) return null;
   const v = Number(digits.replace(/,/g, '') + (m[5] ?? ''));
   if (!Number.isFinite(v)) return null;
-  const neg = !!m[1] || !!m[3] || (t.startsWith('(') && t.endsWith(')'));
+  const neg = !!m[1] || !!m[3] || (raw.startsWith('(') && raw.endsWith(')'));
   const unit = m[6] ?? (m[2] ?? '');
   const percent = unit === '%';
   return { value: (neg ? -v : v) / (percent ? 100 : 1), unit, percent };
+}
+
+/** A cell that is only a number: a plain digit string, a thousands group, or a lone decimal comma.
+ *  A unit, a currency sign, a percentage or an ambiguous comma stays words. */
+export function bareNumber(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  const plain = Number(t);
+  if (Number.isFinite(plain) && String(plain) === t) return plain;
+  if (!t.includes(',')) return null;
+  const parsed = textNumber(t);
+  if (!parsed || parsed.unit || parsed.percent) return null;
+  return parsed.value;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

@@ -5,7 +5,8 @@ import { guessColumns } from '../../immediate/guessColumns';
 import { PACKING_STOPS, OUTPUT_HEAD, SHIFT_MINUTES, STOP_HEAD, outputRows } from '../../immediate/fixtures/packingWeek';
 import { lossReport, type Cell, type ImmediateSheet } from '../../immediate/lossReport';
 import { sheetGrid } from '../query';
-import { dateHeading, reshapeForLoss, RESHAPE } from '../reshape';
+import { valueRole } from '../../immediate/columnValues';
+import { columnCapFor, dateHeading, NARROW_COLUMN_CAP, reshapeForLoss, RESHAPE, WIDE_COLUMN_CAP } from '../reshape';
 import { readTiny, type TinyCell } from './tinyBook';
 
 const col = (names: readonly string[], type?: string): ImmediateSheet['columns'] => names.map(name => ({ name, ...(type ? { type } : {}) }));
@@ -76,7 +77,7 @@ describe('one column per reason', () => {
 
   it('melts the reason columns, drops blanks, zeros and totals, and says so', () => {
     const shaped = reshapeForLoss([wide]);
-    expect(shaped.note).toBe(`Read ${reasons.length} reason columns across the top as stop reasons.`);
+    expect(shaped.note).toBe(`Read ${reasons.length} reason columns across the top as stop reasons. Left out “Total”.`);
     expect(shaped.sheets[0]).not.toBe(wide);
     const names = shaped.sheets[0].columns.map(c => c.name);
     expect(names).toEqual(['Date', 'Shift', 'Line', 'Product', 'Stop reason', 'Downtime minutes']);
@@ -95,7 +96,7 @@ describe('one column per reason', () => {
     expect(guessed.picked.find(p => p.role === 'reason')?.column).toBe('Stop reason');
     expect(guessed.picked.find(p => p.role === 'downtime')?.column).toBe('Downtime minutes');
     const text = lossReport({ fileName: 'reasons-across.xlsx', sheets: [wide] }).text;
-    expect(text.split('\n')[1]).toBe('Read 5 reason columns across the top as stop reasons.');
+    expect(text.split('\n')[1]).toBe('Read 5 reason columns across the top as stop reasons. Left out “Total”.');
     expect(text).toContain('120 min lost');
     expect(text).toContain('Film break leads');
     expect(text).toContain('No film, 30 min');
@@ -144,7 +145,8 @@ describe('one column per reason', () => {
     const mixed = reshapeForLoss([withChangeover]);
     expect(mixed.note).toBe('Read 4 reason columns across the top as stop reasons.');
     expect(mixed.sheets[0].rows.some(r => r.includes('Changeover'))).toBe(true);
-    expect(mixed.sheets[0].rows.some(r => r.includes(4800))).toBe(false);
+    const plannedAt = mixed.sheets[0].columns.findIndex(c => c.name === 'Planned');
+    expect(mixed.sheets[0].rows.map(r => r[plannedAt]).filter(v => v != null)).toEqual([4800, 4800]);
 
     const outputish = sheet('Both', [
       { name: 'Date', type: 'date' },
@@ -153,9 +155,12 @@ describe('one column per reason', () => {
       ['2026-11-02', 40, 10, 8, 5, 100, 2],
       ['2026-11-03', 6, 4, 5, 9, 80, 1],
     ]);
-    const blocked = [outputish];
-    expect(reshapeForLoss(blocked).note).toBeNull();
-    expect(reshapeForLoss(blocked).sheets).toBe(blocked);
+    const carried = reshapeForLoss([outputish]);
+    expect(carried.note).toBe('Read 4 reason columns across the top as stop reasons.');
+    const plannedCol = carried.sheets[0].columns.findIndex(c => c.name === 'Planned');
+    const scrapAt = carried.sheets[0].columns.findIndex(c => c.name === 'Scrap');
+    expect(carried.sheets[0].rows.map(r => r[plannedCol]).filter(v => v != null)).toEqual([100, 80]);
+    expect(carried.sheets[0].rows.map(r => r[scrapAt]).filter(v => v != null)).toEqual([2, 1]);
 
     const faults = sheet('Faults', [
       { name: 'Date', type: 'date' },
@@ -188,7 +193,7 @@ describe('dates across the top', () => {
 
   it('reads each date as a day and leaves the total row and the zero cells out', () => {
     const shaped = reshapeForLoss([wide]);
-    expect(shaped.note).toBe(`Read ${RESHAPE.minDateColumns} date columns across the top as stop days.`);
+    expect(shaped.note).toBe(`Read ${RESHAPE.minDateColumns} date columns across the top as stop days. Left out “Grand Total”.`);
     const rows = shaped.sheets[0].rows;
     const film = rows.filter(r => r[0] === 'Film break').map(r => r[2]);
     expect(film).toEqual([40, 10, 20]);
@@ -198,7 +203,8 @@ describe('dates across the top', () => {
     expect(text).toContain('Read 4 date columns across the top as stop days.');
     expect(text).toContain('146 min lost');
     expect(text).toContain('Film break');
-    expect(text).not.toContain('Grand Total');
+    expect(text).toContain('Left out “Grand Total”.');
+    expect(text).not.toMatch(/Grand Total leads|Grand Total,/);
   });
 });
 
@@ -331,5 +337,79 @@ describe('the reader’s own column types', () => {
     expect(text).toContain('105 min lost');
     expect(text).toContain('Film break leads');
     expect(text).toContain('No film, 30 min');
+  });
+});
+
+describe('a reason sheet that also holds the shift', () => {
+  const wide = sheet('Stops', [
+    { name: 'Date', type: 'date' },
+    { name: 'Shift', type: 'text' },
+    { name: 'Line', type: 'text', distinct: 1, filled: 2, top: [['Line 2', 2]] },
+    ...col(['Film break', 'No film', 'Jam', 'Sealer'], 'number'),
+    { name: 'Shift length', type: 'number', distinct: 1, filled: 2, min: 480, max: 480 },
+    { name: 'Planned', type: 'number' },
+    { name: 'Actual', type: 'number' },
+    { name: 'Good', type: 'number' },
+    { name: 'Scrap', type: 'number' },
+    { name: 'Rate', type: 'number', distinct: 1, filled: 2, min: 10, max: 10 },
+    { name: 'Yield', type: 'number', percent: true, distinct: 4, filled: 4, min: 15, max: 40 },
+    { name: 'Index', type: 'number', seq: true, distinct: 3, filled: 3, min: 20, max: 40 },
+    { name: 'Who', type: 'text', distinct: 2, filled: 4, top: [['Ana', 2], ['Ben', 2]] },
+    { name: 'Tint', type: 'text', colour: true, distinct: 1, filled: 2, top: [['Blue', 2]] },
+  ], [
+    ['2026-11-02', 'Nights', 'Line 2', 40, 0, 10, 5, 480, 4800, 4700, 4600, 100, 10, 15, 20, 'Ana', 'Blue'],
+    ['2026-11-03', 'Days', 'Line 2', 0, 30, 8, 12, 480, 4800, 4700, 4600, 100, 10, 40, 30, 'Ben', 'Blue'],
+  ]);
+
+  it('keeps the shift length on every row and the packs once, and the report still says OEE', () => {
+    const shaped = reshapeForLoss([wide]);
+    expect(shaped.note).toBe('Read 4 reason columns across the top as stop reasons.');
+    const names = shaped.sheets[0].columns.map(c => c.name);
+    expect(names).toEqual(['Date', 'Shift', 'Line', 'Shift length', 'Planned', 'Actual', 'Good', 'Scrap', 'Rate', 'Yield', 'Index', 'Who', 'Tint', 'Stop reason', 'Downtime minutes']);
+    const at = (name: string) => shaped.sheets[0].columns.findIndex(c => c.name === name);
+    const rows = shaped.sheets[0].rows;
+    expect(rows.map(r => r[at('Shift length')])).toEqual([480, 480, 480, 480, 480, 480]);
+    expect(rows.map(r => r[at('Rate')]).every(v => v === 10)).toBe(true);
+    expect(rows.map(r => r[at('Planned')]).filter(v => v != null)).toEqual([4800, 4800]);
+    expect(rows.map(r => r[at('Good')]).filter(v => v != null)).toEqual([4600, 4600]);
+    expect(rows.map(r => r[at('Scrap')]).filter(v => v != null)).toEqual([100, 100]);
+    const line = shaped.sheets[0].columns[at('Line')];
+    expect(line).toMatchObject({ distinct: 1, filled: 2, top: [['Line 2', 2]] });
+    const yieldCol = shaped.sheets[0].columns[at('Yield')];
+    expect(yieldCol.percent).toBe(true);
+    expect(valueRole(yieldCol)).toBeNull();
+    const index = shaped.sheets[0].columns[at('Index')];
+    expect(index.seq).toBe(true);
+    expect(valueRole(index)).toBeNull();
+    expect(valueRole(shaped.sheets[0].columns[at('Who')])).toMatchObject({ role: 'person' });
+    expect(shaped.sheets[0].columns[at('Tint')].colour).toBe(true);
+    expect(valueRole(shaped.sheets[0].columns[at('Tint')])).toBeNull();
+    expect(shaped.sheets[0].columns[at('Stop reason')].top?.length).toBeGreaterThan(0);
+    expect(shaped.sheets[0].columns[at('Downtime minutes')].filled).toBe(rows.length);
+    const text = lossReport({ fileName: 'oee-wide.xlsx', sheets: [wide] }).text;
+    expect(text).toContain('105 minutes were lost');
+    expect(text).toContain('Planned 9,600 packs, made 9,400');
+    expect(text).toContain('OEE');
+    expect(text).not.toContain('28,800');
+  });
+
+  it('keeps a capped sheet’s row count, so the 8,000-row warning still shows', () => {
+    const capped = { ...wide, rowCount: 9000 };
+    const shaped = reshapeForLoss([capped]);
+    expect(shaped.sheets[0].rowCount).toBe(9000);
+    expect(shaped.sheets[0].rows.length).toBeLessThan(9000);
+    const text = lossReport({ fileName: 'capped.xlsx', sheets: [capped] }).text;
+    expect(text).toContain('The first 8,000 rows were read. The sheet has more.');
+  });
+});
+
+describe('how many columns a sheet is allowed', () => {
+  it('raises the cap when the headings are dates across, and leaves an ordinary list at 24', () => {
+    const days = ['Stop reason', ...Array.from({ length: 31 }, (_, i) => `${i + 1} Dec`)];
+    expect(columnCapFor(days.map(name => ({ name, type: name === 'Stop reason' ? 'text' : 'number' })))).toBe(WIDE_COLUMN_CAP);
+    const ordinary = Array.from({ length: 30 }, (_, i) => ({ name: `Widget ${i + 1}`, type: 'text' }));
+    expect(columnCapFor(ordinary)).toBe(NARROW_COLUMN_CAP);
+    expect(NARROW_COLUMN_CAP).toBe(24);
+    expect(WIDE_COLUMN_CAP).toBe(200);
   });
 });

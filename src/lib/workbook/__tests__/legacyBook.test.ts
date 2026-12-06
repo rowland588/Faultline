@@ -68,4 +68,22 @@ describe('old Excel is the same report', () => {
     expect(csvText).toContain('354 minutes');
     expect(csvText).toContain('Film break leads');
   });
+
+  it('keeps a BIFF date as a date', async () => {
+    const epoch = Date.UTC(1899, 11, 30);
+    const serial = (Date.UTC(2026, 3, 6) - epoch) / 86_400_000;
+    const ws = XLSX.utils.aoa_to_sheet([['Date', 'Line', 'Downtime (mins)'], [serial, 'Line 2', 40]]);
+    ws['A2'] = { t: 'n', v: serial, z: 'dd/mm/yyyy' };
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, ws, 'Stops');
+    const bytes = XLSX.write(book, { type: 'array', bookType: 'biff8' });
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const src = { size: u8.length, read: async (s: number, e: number) => u8.subarray(s, e) };
+    const store = new MemoryStore();
+    const p = await readWorkbook(src, store, { id: 'biff-date', name: 'dates.xls' });
+    expect(p.sheets[0].columns.find(c => c.name === 'Date')?.type).toBe('date');
+    const grid = await sheetGrid(store, p, { sheet: p.sheets[0].name, columns: ['Date', 'Line'] });
+    expect(grid.rows[0][0]).toBe('2026-04-06');
+    expect(grid.rows[0][1]).toBe('Line 2');
+  });
 });
