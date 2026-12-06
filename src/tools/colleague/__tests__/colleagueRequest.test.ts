@@ -85,8 +85,9 @@ describe('Claude request cost and capability routing', () => {
     expect(JSON.stringify(live.params.system)).toContain('The work comes first');
     expect(JSON.stringify(live.params.system)).toContain('rated capacity');
     expect(JSON.stringify(live.params.system)).toContain('they asked you to learn');
+    expect(JSON.stringify(live.params.system)).toContain('process of making its products');
     expect(JSON.stringify(live.params.system)).toContain('set that business up as a customer');
-    expect(JSON.stringify(live.params.system)).toContain('A figure on a page is not kept');
+    expect(JSON.stringify(live.params.system)).toContain("A figure on a page stays the page's");
     const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
     expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
     expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');
@@ -119,6 +120,9 @@ describe('Claude request cost and capability routing', () => {
     const ordinary = lunaClaudeRequest(input('Review the line data.'), CAPABILITY_SCHEMAS, grok);
     expect(ordinary.tier).toBe('opus');
     expect(ordinary.effort).toBe('low');
+    const learn = lunaClaudeRequest(input('Educate yourself on the process of making their products.'), CAPABILITY_SCHEMAS, grok);
+    expect(learn.tier).toBe('opus');
+    expect(learn.effort).toBe('high');
     const spokenRead = lunaClaudeRequest({ ...input('What is open on line 7?'), spoken: true }, CAPABILITY_SCHEMAS, grok);
     expect(spokenRead.tier).toBe('read');
     expect(spokenRead.effort).toBe('low');
