@@ -36,6 +36,7 @@ import { jobOpen } from './job';
 import { jobWriteMayAuto } from './jobWrites';
 import { readTold } from './keepUp';
 import { pictureNow } from './picture';
+import { worldNow } from './world';
 import { connectionHealthNow } from './connectionHealth';
 import { notebookText, readNotebooks } from './notebook';
 import { businessFocus } from '../capabilities/businessKnowledge';
@@ -164,6 +165,27 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   const lineClient = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
   const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
   const works = bizClient ? await businessFocus(bizClient, !!v) : '';
+  /* HER WORLD — the open note and the method in one picture, so a note sees the fields and a later chat sees what is still empty */
+  let world = '';
+  try {
+    const noteBits: string[] = [];
+    if (f.note) {
+      for (const t of turnsOfConversation(f)) {
+        if (t.struck || t.kind === 'reply') continue;
+        const words = (t.text || t.heard || t.transcript || '').trim();
+        if (words) noteBits.push(words);
+      }
+      for (const thread of f.threads ?? []) for (const n of thread.notes) if (n.text?.trim()) noteBits.push(n.text.trim());
+    }
+    const worldCustomer = (projectVisible && client ? client : '') || lineClient || v?.client || ac.client || '';
+    world = await worldNow({
+      ...(worldCustomer ? { customer: worldCustomer } : {}),
+      ...(noteBits.length ? { note: noteBits.join('\n') } : {}),
+      ...(visible.length ? { files: visible.map(s => s.facts.name || s.facts.fileName).filter(Boolean) } : {}),
+      studies,
+      ...(folder && projectVisible ? { folder } : {}),
+    });
+  } catch (e) { console.warn('her world could not be read', e); }
   const o = outputsOfConversation({ facts: f } as ToolStudy);
   const sf = f.sessionFocus;
   const onScreen = sf ? o.reports.find(r => r.id === sf.reportId) : undefined;
@@ -171,7 +193,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     reportId: sf.reportId, version: sf.version, title: onScreen.title, form: onScreen.form,
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
-  return focusText(f.threads ?? [], { ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  return focusText(f.threads ?? [], { ...(world ? { world } : {}), ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */

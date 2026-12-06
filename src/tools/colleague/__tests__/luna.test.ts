@@ -112,6 +112,15 @@ describe('Luna, in the instructions Claude is sent', () => {
     expect(COLLEAGUE_SYSTEM_LEAN).toContain('educate yourself');
     expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('its rated capacity');
   });
+  it('sends her world with every turn and fills from what she already holds', () => {
+    for (const prompt of [COLLEAGUE_SYSTEM, COLLEAGUE_SYSTEM_LEAN]) {
+      expect(prompt).toContain('Her world is sent with every turn');
+      expect(prompt).toContain('use_the_work');
+      expect(prompt).toContain("A rate from a page stays the maker's figure");
+      expect(prompt).toContain('It refuses takt, the bottleneck, and the cost a pack');
+    }
+    expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('Her world is sent with every turn');
+  });
   it('the gateway holds the same words as the app (synced)', () => {
     const gw = readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8');
     const talk = readFileSync('supabase/functions/assist/talk/talkAssist.ts', 'utf8');
