@@ -68,7 +68,6 @@ export function MicrosoftPicker({ open, guest = false, onClose, onPick, onPickMa
   const where = () => trail.map(t => t.name).join(' › ');
   const openItem = async (i: MsItem) => {
     if (i.folder) { void show([...trail, { name: i.name, load: () => folder(i.driveId, i.id, i.where) }]); return; }
-    if (/\.(xls|xlsb)$/i.test(i.name)) { setErr(`“${i.name}” is an older Excel format — open it in Excel, save it as .xlsx in the same place, and choose that.`); return; }
     setBusy(`Downloading “${i.name}” (${size(i.size)}) to this device…`); setErr('');
     try {
       const { file, origin } = await download(i, [where(), i.name].filter(Boolean).join(' › '));

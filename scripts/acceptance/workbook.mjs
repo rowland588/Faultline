@@ -188,10 +188,10 @@ ok(Math.abs(ta - a7.exp.minutesTotal) < 1e-6 * ta && Math.abs(tb - b7.exp.minute
 await p2.close();
 
 /* ---- 8 · REFUSED, AND THE PHONE ---- */
-const xls = join(dir, 'old.xls'); writeFileSync(xls, 'not really');
+const xls = join(dir, 'old.xls'); writeFileSync(xls, 'Date,Stop reason,Downtime (mins)\n2026-11-02,Film break,40\n');
 await attach(xls);
-await page.waitForTimeout(500);
-ok(/older Excel format \(\.xls\) — open it in Excel, save it as \.xlsx and attach that/.test(await t.words('[data-imported]')), '8 an old .xls is refused in words');
+await receipt(page, 'old.xls').waitFor({ timeout: 60000 });
+ok(/Immediate loss report/.test(await receipt(page, 'old.xls').innerText()) && /Film break/.test(await receipt(page, 'old.xls').innerText()), '8 a .xls that is really a table is read');
 await page.setViewportSize({ width: 390, height: 844 });
 await t.go('#/ai', 2500);
 await attach(make('small.xlsx', 20000, 51).f);

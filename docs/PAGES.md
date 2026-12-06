@@ -6,7 +6,7 @@ On Luna home and in a Luna conversation, when one customer is in hand, a note ab
 
 ## A file opens with the loss · 6 December 2026
 
-After a workbook, CSV or TSV is attached in the conversation — from the computer, a link, or SharePoint or OneDrive — Luna’s first message is the coded Immediate Loss Report when the file has downtime or output. It names the top losses, the crossing she can support, the week-on-week move, the packs short, and OEE when the shift length and a rate are there. Money that is missing is named. Two columns that both read as the same figure show a card; she does not pick one. A file with nothing to add up gets the short receipt and a list of what she found.
+After a workbook (.xlsx, .xlsm, .xls or .xlsb), CSV or TSV is attached in the conversation — from the computer, a link, or SharePoint or OneDrive — Luna’s first message is the coded Immediate Loss Report when the file has downtime or output. An `.xls` that is really an HTML table or a CSV is read as that table. It names the top losses, the crossing she can support, the week-on-week move, the packs short, and OEE when the shift length and a rate are there. Money that is missing is named. Two columns that both read as the same figure show a card; she does not pick one. A file with nothing to add up gets the short receipt and a list of what she found.
 
 ## Luna conversations · 3 December 2026
 

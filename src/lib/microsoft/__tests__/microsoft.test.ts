@@ -38,7 +38,7 @@ describe('the Application ID and Microsoft’s words', () => {
 });
 
 describe('the files offered', () => {
-  it('offers workbooks, CSV and documents, and an older Excel only to say why it cannot be read', () => {
+  it('offers workbooks, including .xls and .xlsb, CSV and documents', () => {
     expect(['a.xlsx', 'b.XLSM', 'c.csv', 'd.pdf', 'e.docx', 'f.xls', 'g.xlsb'].every(offered)).toBe(true);
     expect(['h.pptx', 'i.png', 'j.txt'].some(offered)).toBe(false);
   });

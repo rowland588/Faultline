@@ -5,7 +5,7 @@ import { xlsx } from '../../__tests__/xlsxFixture';
 import { readWorkbook } from '../read';
 import { runQuery } from '../query';
 import { MemoryStore } from '../store';
-import { ZipError, type ByteSource } from '../zip';
+import { type ByteSource } from '../zip';
 
 const asSource = (buf: ArrayBuffer | Uint8Array): ByteSource => {
   const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -99,13 +99,12 @@ describe('a workbook says what it holds and does not treat it as numbers', () =>
     expect(p.notRead.find(n => n.what === 'Comments')!.detail).toMatch(/not added up/);
   });
 
-  it('an old .xls and a binary .xlsb are still refused in words', async () => {
+  it('a text file named .xls that is not a table, and a damaged .xlsb, are said in words', async () => {
     const old = new Uint8Array(64);
     old.set(new TextEncoder().encode('this is an old spreadsheet, not a zip'));
     await expect(readWorkbook(asSource(old), new MemoryStore(), { id: 'x', name: 'old.xls' })).rejects.toThrow(/old \.xls/);
     const bin = zipSync({ 'xl/workbook.bin': strToU8('no') });
-    await expect(readWorkbook(asSource(bin), new MemoryStore(), { id: 'b', name: 'book.xlsb' })).rejects.toThrow(ZipError);
-    await expect(readWorkbook(asSource(bin), new MemoryStore(), { id: 'b', name: 'book.xlsb' })).rejects.toThrow(/binary workbook \(\.xlsb\)/);
+    await expect(readWorkbook(asSource(bin), new MemoryStore(), { id: 'b', name: 'book.xlsb' })).rejects.toThrow(/could not be read/);
   });
 
   it('a macro project with no readable name is still not run', async () => {

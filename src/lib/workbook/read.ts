@@ -13,6 +13,7 @@ import { fillWords } from './colours';
 import { criteriaOf } from './criteria';
 import { weekOf, weekNames, type WorkWeek } from './week';
 import { isTabularName, tabularBytesFrom } from './csv';
+import { asModernWorkbook } from './legacyBook';
 import { chartDetail, commentLines, commentsDetail, macroDetail, macroNames, pivotDetail, pivotLayout, spanOf } from './aside';
 
 export const PROFILE_VERSION = 1;
@@ -696,8 +697,17 @@ export class SheetBuilder {
 /** Read a workbook into the store and say what is in it. Never throws for a damaged sheet: that sheet is said unread and the rest go on. */
 export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: ReadOptions): Promise<WorkbookProfile> {
   const t0 = Date.now();
-  const head = src.size > 0 ? await src.read(0, Math.min(4, src.size)) : new Uint8Array();
+  const legacyName = /\.xlsb?$/i.test(opts.name);
+  const head = src.size > 0 ? await src.read(0, Math.min(legacyName ? 4096 : 4, src.size)) : new Uint8Array();
   const isZip = head.length >= 2 && head[0] === 0x50 && head[1] === 0x4b;
+  if (legacyName || (head.length >= 8 && head[0] === 0xd0 && head[1] === 0xcf)) {
+    const modern = await asModernWorkbook(src, opts.name, head, isZip);
+    if (modern) {
+      const wrapped: ByteSource = { size: modern.length, read: async (s, e) => modern.subarray(s, e) };
+      const p = await readWorkbook(wrapped, store, { ...opts, name: 'converted.xlsx' });
+      return { ...p, name: opts.name };
+    }
+  }
   if (!isZip && isTabularName(opts.name)) {
     try {
       const xlsx = await tabularBytesFrom(src, opts.name);
@@ -729,7 +739,13 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
     return out;
   };
   if (!by.has('xl/workbook.xml')) {
-    if (by.has('xl/workbook.bin')) throw new ZipError('This is a binary workbook (.xlsb). Save it as .xlsx in Excel and attach that.');
+    if (by.has('xl/workbook.bin')) {
+      const modern = await asModernWorkbook(src, opts.name.endsWith('.xlsb') ? opts.name : `${opts.name}.xlsb`, await src.read(0, Math.min(8, src.size)), true);
+      if (!modern) throw new ZipError('This binary workbook (.xlsb) could not be read.');
+      const wrapped: ByteSource = { size: modern.length, read: async (s, e) => modern.subarray(s, e) };
+      const p = await readWorkbook(wrapped, store, { ...opts, name: 'converted.xlsx' });
+      return { ...p, name: opts.name };
+    }
     throw new ZipError('This zip holds no Excel workbook.');
   }
   const wbXml = (await get('xl/workbook.xml')) ?? '';

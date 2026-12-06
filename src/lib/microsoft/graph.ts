@@ -2,7 +2,7 @@
  *
  * Read-only: lists what the signed-in person can already open — their own OneDrive, the SharePoint sites they can
  * find and those sites' libraries — and downloads ONE chosen file to this device, where the same reader as an upload reads it. Nothing
- * is written, moved or deleted in Microsoft 365. Only the files Faultline can read are offered: workbooks (.xlsx, .xlsm), CSV, and a
+ * is written, moved or deleted in Microsoft 365. Only the files Faultline can read are offered: workbooks (.xlsx, .xlsm, .xls, .xlsb), CSV, and a
  * factory's documents (PDF, Word). */
 import { accessToken } from './auth';
 
@@ -18,9 +18,9 @@ export interface MsItem {
 /** Where a file came from — kept on its record so its version can be checked and every figure said to come from it. */
 export interface MsOrigin { kind: 'microsoft'; driveId: string; itemId: string; eTag?: string; webUrl?: string; path: string; modifiedAt: number }
 
-const READABLE = /\.(xlsx|xlsm|csv|pdf|docx)$/i;
-/** A file the reader can take; an older Excel format is offered so the person is told why it cannot be read. */
-export const offered = (name: string): boolean => READABLE.test(name) || /\.(xls|xlsb)$/i.test(name);
+const READABLE = /\.(xlsx|xlsm|xls|xlsb|csv|pdf|docx)$/i;
+/** A file the reader can take, including the older Excel formats, which are read on the device. */
+export const offered = (name: string): boolean => READABLE.test(name);
 
 interface GraphItem {
   id: string; name: string; size?: number; lastModifiedDateTime?: string; eTag?: string; webUrl?: string; folder?: object; file?: object;

@@ -964,7 +964,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
   /* what was chosen in the attach box: several workbooks read together; otherwise the first file, as before */
   const pickDocs = (files: File[]) => {
-    const books = files.filter(f => /\.(xlsx|xlsm)$/i.test(f.name));
+    const books = files.filter(f => /\.(xlsx|xlsm|xls|xlsb)$/i.test(f.name));
     if (books.length > 1) { readWorkbookFiles(books); return; }
     const first = books[0] ?? files[0];
     if (first) pickDoc(first);
@@ -988,8 +988,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   }, []);
   const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => withCustomer(c => void readWorkbookFilesNow(given, c));
   const pickDocNow = (file: File, origin?: FileOrigin, client?: string) => {
-    if (/\.(xls|xlsb)$/i.test(file.name)) { setImported(`“${file.name}” is an older Excel format (${/xlsb$/i.test(file.name) ? '.xlsb' : '.xls'}) — open it in Excel, save it as .xlsx and attach that.`); return; }
-    if (/\.(xlsx|xlsm|csv|tsv)$/i.test(file.name)) {
+    if (/\.(xlsx|xlsm|xls|xlsb|csv|tsv)$/i.test(file.name)) {
       void readWorkbookFile(file, origin, client);
       if (file.size <= 8 * 1024 * 1024) void tryDowntime(file, client, true).catch(() => false);
       return;
@@ -2600,7 +2599,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
             <ConnectSheet open={connect} onClose={() => { setConnect(null); if (linkAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
-            <input ref={docIn} type="file" accept=".csv,.tsv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,text/csv,text/tab-separated-values,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input ref={docIn} type="file" accept=".csv,.tsv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,.xlsb,text/csv,text/tab-separated-values,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
             {wb && (
               <div className="ai-imported ai-wb" data-workbook={wb.p ? 'reading' : wb.bad ? 'failed' : 'read'} role="status">
                 {wb.p
