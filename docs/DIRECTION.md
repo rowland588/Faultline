@@ -207,7 +207,7 @@ handling and an audit record.
    a name that is no customer, and a person let in only to a project, are refused before any card. **Nothing else of hers archives,
    removes or deletes**: `capabilities.test` refuses any capability named for it, and holds this one name with his words and the date
    beside it — a second is never added without his word.
-4. **The AI never works out a figure.** Sums are the calculators' and the tools' modules', as in Manual Mode.
+4. **The AI never works out a figure.** Sums are the calculators' and the tools' modules', as in Manual Mode. **6 December 2026.** A figure from a page is never silently the factory's number. A maker's published rated speed may become a line's ideal rate only after the owner confirms a card labelled "the maker's published rate, not the factory's actual rate". The number is copied from the cited page or a stored maker record. It is never estimated. A machine is not added from a page. A project is not started from a briefing.
 5. **The AI may populate, adapt and create working records** — a tool filled from the conversation, fields added to
    one record, a custom sheet of sections, fields and code-worked metrics — always as a draft shown with how each value
    is known, saved only when the person confirms, through the same functions Manual Mode uses; it never changes the

@@ -44,3 +44,4 @@ export * from './db/studies';
 export * from './db/lineRecords';
 export * from './db/machineMerge';
 export * from './db/standingJobs';
+export * from './db/makerRates';

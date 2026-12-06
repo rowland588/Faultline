@@ -32,6 +32,9 @@ export interface LineMoney {
   packsPerMin?: number;
   marginPerPack?: number;
   scrapPerPack?: number;
+  /** Set only after the owner confirmed the maker-rate card. Absent: the line's own rate. */
+  rateBasis?: 'maker';
+  makerTitle?: string;
 }
 export interface ImmediateInput {
   fileName: string;
@@ -296,7 +299,7 @@ function csvOf(sheet: ImmediateSheet): string {
   return [sheet.columns.map(c => cell(c.name)).join(','), ...sheet.rows.map(r => sheet.columns.map((_, i) => cell(r[i] ?? null)).join(','))].join('\n');
 }
 
-function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: number, scrap: number, shortHint: boolean, gapSaid: boolean): { lines: string[]; missing: string[]; report?: ReturnType<typeof runLossEngine> } {
+function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: number, scrap: number, shortHint: boolean, gapSaid: boolean, maker = false): { lines: string[]; missing: string[]; report?: ReturnType<typeof runLossEngine> } {
   const line = input.line;
   const missing: string[] = [];
   const crew = line?.crew ?? 0;
@@ -324,6 +327,7 @@ function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: num
   });
   const lines: string[] = [];
   lines.push(`OEE ${pct(report.oee)} of the ${num(report.availableMinutes ?? report.sigmaMinutes)} available minutes. Calculated.`);
+  if (maker) lines.push("OEE performance is based on the maker's published rate.");
   if (!gapSaid) lines.push(`${num(report.shortPacks)} packs short of the ${num(report.expectedPacks)} the rate would make. Calculated.`);
   if (crew > 0 && wage > 0) {
     lines.push(`Idle labour ${formatPence(report.money.idleLabourPence)} for the minutes short of the rate. Calculated.`);
@@ -343,7 +347,8 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
   const rate = parsed.facts.ratePerMin ?? input.line?.packsPerMin ?? 0;
   const scrap = parsed.facts.rejectPacks ?? 0;
   const lines: string[] = [`Immediate loss report — ${input.fileName}`];
-  const money = rate > 0 ? moneyLine(input, rate, parsed.facts.sigmaMinutes, parsed.facts.goodPacks, scrap, true, false) : { lines: [] as string[], missing: ['a rate', 'crew size', '£/hr', 'contribution per pack'] };
+  const makerRate = parsed.facts.ratePerMin == null && input.line?.rateBasis === 'maker';
+  const money = rate > 0 ? moneyLine(input, rate, parsed.facts.sigmaMinutes, parsed.facts.goodPacks, scrap, true, false, makerRate) : { lines: [] as string[], missing: ['a rate', 'crew size', '£/hr', 'contribution per pack'] };
   lines.push(money.missing.length ? 'Part counted — the shift is in. Some of the money is still missing.' : 'Counted — time, packs and money.');
   lines.push(`Shift length ${num(parsed.facts.sigmaMinutes)} minutes. Good packs ${num(parsed.facts.goodPacks)}. Measured.`);
   if (parsed.ledger.length) {
@@ -351,7 +356,11 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
     lines.push(`Top losses: ${top.map(r => `${r.label} ${num(r.minutes)} min`).join('. ')}.`);
   }
   if (rate > 0) {
-    const how = parsed.facts.ratePerMin != null ? 'The rate is in the file. Measured.' : 'The rate is the line’s. Assumed for this file.';
+    const how = parsed.facts.ratePerMin != null
+      ? 'The rate is in the file. Measured.'
+      : input.line?.rateBasis === 'maker'
+        ? `The rate is ${num(rate)} packs a minute. It is the maker's published rate, not the factory's actual rate${input.line.makerTitle ? `, from “${input.line.makerTitle}”` : ''}.`
+        : 'The rate is the line’s. Assumed for this file.';
     lines.push(how);
     lines.push(...money.lines);
   } else lines.push('OEE needs a rate. The file has no rate a minute, and Line economics has none.');
@@ -487,7 +496,7 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
     rateSaid = rateChoice.said;
   }
   const gapSaid = planned != null && (actual != null || good != null);
-  const money = rate > 0 && sigma > 0 && good != null ? moneyLine(input, rate, sigma, good, out?.scrapKnown ? scrap : 0, (planned ?? 0) > (good ?? 0), gapSaid) : null;
+  const money = rate > 0 && sigma > 0 && good != null ? moneyLine(input, rate, sigma, good, out?.scrapKnown ? scrap : 0, (planned ?? 0) > (good ?? 0), gapSaid, rateChoice?.from === 'maker') : null;
   if (rateSaid) lines.push(rateSaid);
   if (money) {
     const avail = money.report?.availableMinutes ?? sigma;
@@ -590,21 +599,34 @@ function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma
   };
 }
 
-function chooseRate(sheet: ImmediateSheet | undefined, picked: readonly Picked[], line: LineMoney | undefined, planned: number | null, sigma: number): { rate: number; said: string } | null {
+function chooseRate(sheet: ImmediateSheet | undefined, picked: readonly Picked[], line: LineMoney | undefined, planned: number | null, sigma: number): { rate: number; said: string; from: 'file' | 'line' | 'maker' | 'planned' } | null {
   if (sheet) {
     const rateC = at(sheet, picked, 'rate');
     if (rateC) {
       const values = sheet.rows.map(r => numberOf(r[rateC.index] ?? null)).filter((n): n is number => n != null && n > 0);
       const one = oneOf(values.map(v => /\b(hour|hr)\b/i.test(rateC.name) ? v / 60 : v));
-      if (one != null) return { rate: one, said: `The rate is ${num(one)} packs a minute, from “${rateC.name}”. ${/\b(hour|hr)\b/i.test(rateC.name) ? 'Calculated from a rate an hour.' : 'Measured.'}` };
+      if (one != null) return { rate: one, said: `The rate is ${num(one)} packs a minute, from “${rateC.name}”. ${/\b(hour|hr)\b/i.test(rateC.name) ? 'Calculated from a rate an hour.' : 'Measured.'}`, from: 'file' };
       if (values.length > 1) {
         /* fall through — a total rate is worked from the totals, and the mix is said */
       }
     }
   }
-  if (line?.packsPerMin && line.packsPerMin > 0) return { rate: line.packsPerMin, said: `The rate is ${num(line.packsPerMin)} packs a minute, from Line economics. Assumed for this file.` };
-  if (planned != null && planned > 0 && sigma > 0) return { rate: planned / sigma, said: `The rate is ${num(planned / sigma)} packs a minute. Estimated: planned packs divided by the shift minutes.` };
+  if (line?.packsPerMin && line.packsPerMin > 0) {
+    if (line.rateBasis === 'maker') {
+      return { rate: line.packsPerMin, said: `The rate is ${num(line.packsPerMin)} packs a minute. It is the maker's published rate, not the factory's actual rate${line.makerTitle ? `, from “${line.makerTitle}”` : ''}.`, from: 'maker' };
+    }
+    return { rate: line.packsPerMin, said: `The rate is ${num(line.packsPerMin)} packs a minute, from Line economics. Assumed for this file.`, from: 'line' };
+  }
+  if (planned != null && planned > 0 && sigma > 0) return { rate: planned / sigma, said: `The rate is ${num(planned / sigma)} packs a minute. Estimated: planned packs divided by the shift minutes.`, from: 'planned' };
   return null;
+}
+
+/** The file itself names a rate. A maker's published rate is not offered over that column. */
+export function fileCarriesRate(input: ImmediateInput): boolean {
+  const sheets = reshapeForLoss(input.sheets).sheets;
+  const guess = guessColumns(sheets.map(s => ({ name: s.name, columns: s.columns })), input.force, input.remembered);
+  if (guess.picked.some(p => p.role === 'rate') || guess.ambiguous.some(a => a.role === 'rate')) return true;
+  return sheets.some(s => shiftShape(s) && s.columns.some(c => /\brate\b/i.test(c.name)));
 }
 
 function weekTotals(rows: { day: string | null; n: number | null }[]): { key: string; n: number }[] {

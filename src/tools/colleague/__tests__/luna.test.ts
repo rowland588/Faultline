@@ -97,15 +97,15 @@ describe('Luna, in the instructions Claude is sent', () => {
     expect(COLLEAGUE_SYSTEM).toContain('web_search the maker and the model with the word manual');
     expect(COLLEAGUE_SYSTEM).toContain('Never invent a manual');
     expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
-    expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
-    expect(COLLEAGUE_SYSTEM).toContain('process of making its products');
-    expect(COLLEAGUE_SYSTEM).toContain('the published process in the order the pages give');
+    expect(COLLEAGUE_SYSTEM).toContain('A business name does not say what this site makes');
+    expect(COLLEAGUE_SYSTEM).toContain('which products this specific site makes');
+    expect(COLLEAGUE_SYSTEM).toContain('Cite the page');
     expect(COLLEAGUE_SYSTEM).toContain('What you found is for the thing they ask next');
-    expect(COLLEAGUE_SYSTEM).toContain('set that business up as a customer');
     expect(COLLEAGUE_SYSTEM).toContain('start_visit with the name they gave');
     expect(COLLEAGUE_SYSTEM).toContain('keep_business on its own card');
-    expect(COLLEAGUE_SYSTEM).toContain("A figure on a page stays the page's");
-    expect(COLLEAGUE_SYSTEM).toMatch(/go deeper on one part they name/);
+    expect(COLLEAGUE_SYSTEM).toContain('the maker\'s published rate, not the factory\'s actual rate');
+    expect(COLLEAGUE_SYSTEM).toContain('save_maker_rate');
+    expect(COLLEAGUE_SYSTEM).toMatch(/No tangent he did not open/);
     expect(COLLEAGUE_SYSTEM).toMatch(/do not start a project until a real line exists/i);
     expect(COLLEAGUE_SYSTEM).not.toContain('do not start a visit');
     expect(COLLEAGUE_SYSTEM_LEAN).toContain('its rated capacity');
@@ -116,7 +116,7 @@ describe('Luna, in the instructions Claude is sent', () => {
     for (const prompt of [COLLEAGUE_SYSTEM, COLLEAGUE_SYSTEM_LEAN]) {
       expect(prompt).toContain('Her world is sent with every turn');
       expect(prompt).toContain('use_the_work');
-      expect(prompt).toContain("A rate from a page stays the maker's figure");
+      expect(prompt).toContain("A figure from a page is never silently the factory's number");
       expect(prompt).toContain('It refuses takt, the bottleneck, and the cost a pack');
       expect(prompt).toContain('read_the_pattern');
       expect(prompt).toContain('A cause the finding does not state stays out');

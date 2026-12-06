@@ -3,6 +3,8 @@
 **Read this before touching Luna's loop, her capabilities or how she is measured.** It is the measure CLAUDE.md's first section
 points at. Where `docs/LUNA-EVAL.md` §6 speaks of an "analyst benchmark", this document is what it became the same day.
 
+**6 December 2026.** A figure from a page is never silently the factory's number. A maker's published rated speed becomes a line's ideal rate only on the card labelled "the maker's published rate, not the factory's actual rate". Naming a business asks one missing site fact at a time. Research covers what he confirms. The record is `docs/STATE.md`.
+
 **24 November — the product around the agent** is `docs/LUNA-PRODUCT.md`: she **acts** (schedules, overnight jobs, remind, report,
 send); **Artifacts** are the home of what she makes; Luna’s folders are **workspaces**, not projects; her voice is natural and
 feminine. This page stays the ladder and G1–G7. The ☰ drawer now says **Workspaces** and has Artifacts and Schedules. See `docs/LUNA-AUDIT-20261124.md` for what each part has actually proved.

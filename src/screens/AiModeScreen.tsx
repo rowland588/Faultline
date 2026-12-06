@@ -152,6 +152,7 @@ import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
 import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
 import { speakReady, speakColumn, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
+import { answerMakerRate, speakMakerRate } from '../colleague/makerRateFlow';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
 import { changedSaid } from '../colleague/knows';
@@ -1475,6 +1476,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     setWaitTick(n => n + 1);
     res(yes);
   };
+  const onMaker = (turnId: string, yes: boolean) => {
+    const cid = sid.current;
+    if (cid) void answerMakerRate({ ...ctx(), conversationId: cid }, turnId, yes);
+  };
 
   /* ANSWERED IN CODE (12 November, docs/AI-COST.md step 0): while stops are timed, words that are exactly a tap said out loud — the
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
@@ -1496,6 +1501,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     }
     if (waits.current.size || discussionOnly(text)) return false;
     if (await speakColumn({ ...ctx(), conversationId: cid }, text)) return true;
+    if (await speakMakerRate({ ...ctx(), conversationId: cid }, text)) return true;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
       const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
@@ -2536,7 +2542,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             </li>
           )}
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}
         </ol>
 
@@ -2696,7 +2702,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             onPresent: presentReport,
           } : undefined}
           thread={<ol className="ai-turns" aria-label="The conversation">{turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
-            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
+            ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
@@ -2807,12 +2813,12 @@ function RefChips({ refs: all, label = 'Records' }: { refs: readonly CapRef[]; l
 const stepIcon = (st: Used['status']): IconName => (st === 'done' ? 'check' : st === 'failed' || st === 'dropped' ? 'warning' : 'search');
 
 interface Outs extends VisualOutputs { artifacts: HtmlArtifact[] }
-function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery, hallThread }: {
+function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery, hallThread, onMakerRate }: {
   /** The job in hand while this turn is being worked (docs/LUNA-AGENT.md) — its plan, ticking. */
   job?: ColleagueJob;
   /** Chat sheet inside Conversation mode — inline artifact cards. */
   hallThread?: boolean;
-  request: string; actionContext?: {workspaceId?:string;projectId?:string}; conversationId?: string; t: ColleagueTurn; here: boolean; words: string; live: ReadonlyMap<string, unknown>; hands: boolean; onCard: (callId: string, yes: boolean) => void; onSuggest: (x: string) => void; onAgain: () => void; outs?: Outs; onShow?: (r: WorkRef) => void; onPresent?: (reportId: string) => void; onDashboard?: (document: boolean) => void; onTrack?: (yes: boolean) => void; activeGallery?: boolean;
+  request: string; actionContext?: {workspaceId?:string;projectId?:string}; conversationId?: string; t: ColleagueTurn; here: boolean; words: string; live: ReadonlyMap<string, unknown>; hands: boolean; onCard: (callId: string, yes: boolean) => void; onSuggest: (x: string) => void; onAgain: () => void; outs?: Outs; onShow?: (r: WorkRef) => void; onPresent?: (reportId: string) => void; onDashboard?: (document: boolean) => void; onTrack?: (yes: boolean) => void; activeGallery?: boolean; onMakerRate?: (turnId: string, yes: boolean) => void;
 }) {
   if (t.artifactId) {
     const artifact = outs?.artifacts.find(a => a.id === t.artifactId);
@@ -2835,6 +2841,23 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
             <div className="ai-sugs" role="group" aria-label="Which column">
               {t.mappingAsk.options.map(o => <button key={o.column} type="button" className="chip ai-sug" onClick={() => onSuggest(`Use “${o.column}” on ${o.sheet} as the ${t.mappingAsk?.roleLabel}`)}>{o.column}</button>)}
             </div>
+          </div>
+        )}
+        {t.makerRateAsk && (
+          <div className="card ai-card" data-maker-rate data-card-status={t.makerRateAsk.answer ?? 'waiting'}>
+            <p className="ai-card-t">the maker's published rate, not the factory's actual rate</p>
+            <p>{t.makerRateAsk.maker} {t.makerRateAsk.model}: {t.makerRateAsk.ratedSpeed} {t.makerRateAsk.unit}{t.makerRateAsk.packsPerMin !== t.makerRateAsk.ratedSpeed ? ` (${t.makerRateAsk.packsPerMin} packs a minute)` : ''}.</p>
+            {t.makerRateAsk.conditions && <p>{t.makerRateAsk.conditions}</p>}
+            <p><a href={t.makerRateAsk.sourceUrl} target="_blank" rel="noreferrer">{t.makerRateAsk.pageTitle}</a></p>
+            {t.makerRateAsk.effect.split('\n').filter(Boolean).map(line => <p key={line}>{line}</p>)}
+            {t.makerRateAsk.answer === 'yes' && <p className="ai-card-s is-done">Written as the line’s ideal rate. The report is run again.</p>}
+            {t.makerRateAsk.answer === 'no' && <p className="sub">Nothing was written.</p>}
+            {!t.makerRateAsk.answer && (
+              <div className="ai-card-acts">
+                <button type="button" className="btn btn-primary" data-maker-rate-yes onClick={() => onMakerRate?.(t.id, true)}>Yes</button>
+                <button type="button" className="btn" data-maker-rate-no onClick={() => onMakerRate?.(t.id, false)}>Not now</button>
+              </div>
+            )}
           </div>
         )}
         {!!t.suggestions?.length && !t.mappingAsk && (

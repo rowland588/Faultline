@@ -15,6 +15,10 @@ export interface LossEngineEconomicsRecord {
   scrapPerReject?: number;
   labourPerHourPence?: number;
   assumed?: boolean;
+  packsPerMinSource?: 'maker' | 'line';
+  makerPageTitle?: string;
+  makerSourceUrl?: string;
+  makerRateId?: string;
 }
 
 export function economicsStatus(ws: Pick<Workspace, 'crew' | 'labourRatePerHour' | 'packsPerMin' | 'marginPerPack' | 'materialsPerPack' | 'lossEngineEconomics'>): { word: 'g' | 'a' | 'n'; says: string; complete: boolean } {

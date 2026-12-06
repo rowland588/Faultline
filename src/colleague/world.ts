@@ -147,7 +147,7 @@ function methodField(method: MethodKey | undefined, field: string): { id: string
   return { why: `“${field}” is not a question of this method.` };
 }
 
-/** Where each proposed fact belongs. A derived figure is refused. A page's rate is not this factory's. */
+/** Where each proposed fact belongs. A derived figure is refused. A page's rate is not written here. */
 export function judgeFills(fills: readonly ProposedFill[], held: Held, method?: MethodKey): Judgement {
   const accepted: KeptFill[] = [];
   const refused: RefusedFill[] = [];
@@ -168,7 +168,7 @@ export function judgeFills(fills: readonly ProposedFill[], held: Held, method?: 
     const said = (fill.said ?? '').trim().slice(0, 500);
     if (instrument === 'capacity') {
       if ((fill.source ?? 'note') === 'page') {
-        refused.push({ field: label, why: "A rate from a page stays the maker's figure. It is not written as this factory's." });
+        refused.push({ field: label, why: "A figure from a page is never silently the factory's number. It becomes the line's ideal rate only on the card labelled the maker's published rate, not the factory's actual rate." });
         continue;
       }
       if (!field) { refused.push({ field: 'a station', why: 'A station needs its name.' }); continue; }

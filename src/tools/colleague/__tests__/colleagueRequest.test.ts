@@ -84,12 +84,14 @@ describe('Claude request cost and capability routing', () => {
     expect(JSON.stringify(live.params.system)).toContain("not this factory's number");
     expect(JSON.stringify(live.params.system)).toContain('The work comes first');
     expect(JSON.stringify(live.params.system)).toContain('rated capacity');
-    expect(JSON.stringify(live.params.system)).toContain('they asked you to learn');
-    expect(JSON.stringify(live.params.system)).toContain('process of making its products');
+    expect(JSON.stringify(live.params.system)).toContain('A business name does not say what this site makes');
+    expect(JSON.stringify(live.params.system)).toContain('how they are made');
     expect(JSON.stringify(live.params.system)).toContain('OEM manual');
     expect(JSON.stringify(live.params.system)).toContain('word manual');
     expect(JSON.stringify(live.params.system)).toContain('set that business up as a customer');
-    expect(JSON.stringify(live.params.system)).toContain("A figure on a page stays the page's");
+    expect(JSON.stringify(live.params.system)).toContain("the maker's published rate, not the factory's actual rate");
+    expect(JSON.stringify(live.params.system)).toContain('Cite the page');
+    expect(JSON.stringify(live.params.system)).toContain('Notes are saved only on confirm');
     const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
     expect(JSON.stringify(blocked.params)).not.toContain('web_search_20250305');
     expect(JSON.stringify(blocked.params.system)).toContain('Live web search is unavailable');

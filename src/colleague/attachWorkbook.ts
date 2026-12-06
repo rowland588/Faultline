@@ -9,6 +9,7 @@ import { getStudy, patchStudy } from '../db';
 import { workbookReceipt } from './workbookReceipt';
 import { immediateFromWorkbook } from './immediateAttach';
 import { columnChoice, type LineMoney } from '../lib/immediate/lossReport';
+import { makerAskFor, makerBasisOf } from './makerRateFlow';
 import { uid } from '../lib/ids';
 import { noteWorkbook, withWorkbookRead } from '../capabilities/workbook';
 import { workbooks, workbookId, type Progress } from '../lib/workbook/client';
@@ -70,6 +71,7 @@ async function lineMoney(lineId?: string): Promise<LineMoney | undefined> {
   const wagePerHour = snap?.labourRatePerHour ?? line.labourRatePerHour;
   const burden = snap?.labourBurden ?? line.labourBurden;
   const packsPerMin = snap?.packsPerMin ?? line.packsPerMin;
+  const basis = makerBasisOf(line);
   const marginPerPack = snap?.marginPerPack ?? line.marginPerPack;
   const scrapPerPack = snap?.scrapPerReject ?? line.materialsPerPack;
   if (crew == null && wagePerHour == null && packsPerMin == null && marginPerPack == null && scrapPerPack == null) return undefined;
@@ -78,6 +80,7 @@ async function lineMoney(lineId?: string): Promise<LineMoney | undefined> {
     ...(wagePerHour != null ? { wagePerHour } : {}),
     ...(burden != null ? { burden } : {}),
     ...(packsPerMin != null ? { packsPerMin } : {}),
+    ...basis,
     ...(marginPerPack != null ? { marginPerPack } : {}),
     ...(scrapPerPack != null ? { scrapPerPack } : {}),
   };
@@ -101,11 +104,13 @@ export async function speakColumn(c: CapCtx & { conversationId: string }, text: 
     force: { role: ask.role, column: choice.column, sheet: choice.sheet },
   });
   const held = { fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}), ...(ask.customer ? { customer: ask.customer } : {}) };
+  const makerRateAsk = ask.lineId ? await makerAskFor(report.input, ask.lineId, ask.fileId) : undefined;
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
     ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
     ...(report.mapping ? { mappingAsk: { ...report.mapping, ...held } } : {}),
     ...(report.usedMemory ? { columnMemory: held } : {}),
+    ...(makerRateAsk ? { makerRateAsk } : {}),
   });
   return true;
 }
@@ -123,10 +128,12 @@ async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promi
     ...(held.customer ? { customer: held.customer } : {}),
     forget: true,
   });
+  const makerRateAsk = held.lineId ? await makerAskFor(report.input, held.lineId, held.fileId) : undefined;
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
     ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
     ...(report.mapping ? { mappingAsk: { ...report.mapping, fileId: held.fileId, ...(held.lineId ? { lineId: held.lineId } : {}), ...(held.customer ? { customer: held.customer } : {}) } } : {}),
+    ...(makerRateAsk ? { makerRateAsk } : {}),
   });
   return true;
 }
@@ -137,6 +144,7 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
   let suggestions: string[] | undefined;
   let mappingAsk: { role: string; roleLabel: string; fileId: string; lineId?: string; customer?: string; options: { column: string; sheet: string }[] } | undefined;
   let columnMemory: { fileId: string; lineId?: string; customer?: string } | undefined;
+  let makerRateAsk: Awaited<ReturnType<typeof makerAskFor>> | undefined;
   let any = false;
   for (const f of files) {
     try {
@@ -146,6 +154,7 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
       const fromLine = !named && f.lineId ? (await getWorkspace(f.lineId))?.clientName?.trim() : '';
       const customer = named || fromLine || undefined;
       const report = await immediateFromWorkbook(f.id, profile, { ...(line ? { line } : {}), ...(customer ? { customer } : {}) });
+      if (!makerRateAsk && f.lineId) makerRateAsk = await makerAskFor(report.input, f.lineId, f.id);
       if (report.analysable || report.mapping) {
         any = true;
         const device = f.localOnly ? `${f.name} is ready on this device.` : '';
@@ -166,6 +175,7 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
     ...(suggestions?.length ? { suggestions } : {}),
     ...(mappingAsk ? { mappingAsk } : {}),
     ...(columnMemory ? { columnMemory } : {}),
+    ...(makerRateAsk ? { makerRateAsk } : {}),
   });
 }
 
