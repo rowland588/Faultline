@@ -18,7 +18,8 @@ const JOB_IN_FOCUS = /\bJOB IN HAND\b/i;
 /** Investigation, writes, reports, analysis, jobs — never the read tier. */
 const OPUS_SIGNAL = new RegExp(
   [
-    String.raw`\b(why|root cause|diagnos|investigat|analys|analyz|compare|trend|recover|missed target|shortfall)`,
+    String.raw`\b(why|root cause|diagnos|investigat|analys|analyz|compare|trend|recover|missed target|shortfall|lost time|night shift)`,
+    String.raw`\bwhere(?:'s| is| does)? the loss`,
     String.raw`\b(report|pack|slides?|pptx|pdf|briefing|handover|dashboard)`,
     String.raw`\b(make|build|create|raise|start|attach|fill|update|change|set|confirm|archive|remind me|send( this)?|email)`,
     String.raw`\b(find out|sort this|get me ready|go through|put it in|prepare me|look at .+ and tell)`,

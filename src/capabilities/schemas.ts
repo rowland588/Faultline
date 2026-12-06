@@ -592,6 +592,17 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     }, ['source', 'title', 'measure', 'date', 'before', 'after']),
   },
   {
+    name: 'read_the_pattern',
+    kind: 'read',
+    description: 'WHERE THE LOSS SITS, across the conditions the rows actually hold. One call on the source that holds the minutes (production:…, stops:…, or a file). The app crosses line, weekday (worked from the day), shift and product, and the recorded reason. It says where the minutes sit, when that is only on one shift or one day, the cut with the higher loss and the cut with less, whether the later weeks moved, and a start or a changeover by product. Every figure is a sum of the rows. A blank is not zero. A rate is minutes in every 100 run, only where the run was recorded. A cause it does not state is not one. Leave loss and exposure unset unless the person named a different number. from and to, both YYYY-MM-DD, limit the days. Speak its findings. A finer cut after that is query_data.',
+    input_schema: obj({
+      source: str('The source id', 120), sheet: str('A workbook\'s sheet', 120),
+      loss: str('The number field to add up — leave unset for downtime minutes, or minutes', 120),
+      exposure: str('The run the loss is set against — leave unset for run minutes', 120),
+      from: str('First day, YYYY-MM-DD', 10), to: str('Last day, YYYY-MM-DD', 10),
+    }, ['source']),
+  },
+  {
     name: 'explain_variance',
     kind: 'read',
     description: 'PLAN AGAINST ACTUAL — WHERE THE VARIANCE SITS: the analyst\'s first move for "why is there a significant variance?", "why are we behind plan?", "where did we miss budget?". The plan (or budget, target, standard) and the actual may be two number columns on the same rows of one sheet, or two sheets — a plan sheet and a log of what was made — matched by the fields they share by name (or by same, when the person says "Line No is our Line"). The totals, the variance (actual − plan) and its %, and for every field it can be broken by (by, else every field of words with a few values both sides hold) each value\'s plan, actual and variance, ranked by how much of the whole variance it carries; the field that concentrates it most; then within its biggest contributor, the next field down. Worked over every row by the app\'s code, kept as a result (plan · actual · variance) to chart or report. It says WHERE the variance is, never WHY: the why comes from the other sheets (a downtime log, rejects, changeovers) asked for the same line and period with query_workbook. better: which way is good ("higher" for output, "lower" for cost or scrap) — leave it out when not plain.',
