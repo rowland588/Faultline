@@ -134,7 +134,7 @@ import { FactoryDocSheet, FactoryDraftBox, type DocPicked } from '../colleague/A
 import { photoSaid, placeSaid, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { VideoRecorder, videoCaptureSupported } from '../tools/video/VideoRecorder';
 import { allSources, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
-import { keepWorkbookFile } from '../lib/workbook/carry';
+import { importDowntimeUnlessLossTook, keepWorkbookCopy } from '../lib/workbook/carry';
 
 import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
@@ -908,13 +908,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
   /* A WORKBOOK (docs/WORKBOOKS.md): an .xlsx of any size is read on this device in a background worker — never uploaded, never sent to
      the model — its progress shown here with a Stop; the colleague then asks it with workbook_profile, query_workbook and workbook_rows.
-     A small one that is a downtime table is also kept as imported downtime, as before. */
+     A small downtime table is kept as imported downtime only when the loss report did not take the file, so the totals are said once. */
   const [wb, setWb] = useState<{ id: string; name: string; p?: Progress; said?: string; bad?: boolean; /** The workbook being read when several are — what Stop stops. */ stop?: string; /** Register id when read — for Luna can… */ sourceId?: string } | null>(null);
   const [attachAbilities, setAttachAbilities] = useState<ConnectionKind | null>(null);
   const wbRunning = useRef(new Set<string>());
   const wbList: ColleagueWorkbook[] = useMemo(() => ((facts as { workbooks?: ColleagueWorkbook[] } | undefined)?.workbooks ?? []), [facts]);
   useEffect(() => { if (sid.current && wbList.some(w => w.status === 'reading' && !wbRunning.current.has(w.id))) void settleWorkbooks(ctx(), wbRunning.current); }, [wbList, ctx]);
-  const readWorkbookFile = async (file: File, origin?: FileOrigin, client?: string) => {
+  const readWorkbookFile = async (file: File, origin?: FileOrigin, client?: string): Promise<boolean> => {
     setImported(null); setAttachAbilities(null);
     const id = workbookId(file);
     const cid = await ensure();
@@ -923,12 +923,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     if (had) {
       try {
         await workbooks().profile(id);
-        /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too */
+        /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too.
+           A failure to keep it is said. The file is already read, so it is not read again in silence. */
         const src = (await allSources()).find(x => x.facts.fileId === id);
-        const kept = src ? await keepWorkbookFile(src.id, id, file) : 'too-big';
-        await speakReady({ ...ctx(), conversationId: cid }, [{ id, name: file.name, status: had.status, localOnly: kept !== 'kept', ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}) }]);
+        const kept = await keepWorkbookCopy(src?.id, id, file);
+        if (!kept.ok) {
+          setWb({ id, name: file.name, said: kept.said, bad: true });
+          return true;
+        }
+        await speakReady({ ...ctx(), conversationId: cid }, [{ id, name: file.name, status: had.status, localOnly: kept.kept !== 'kept', ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}) }]);
         setWb(current => current?.id === id ? null : current);
-        return;
+        return true;
       } catch { /* not on this device: read it again */ }
     }
     wbRunning.current.add(id);
@@ -937,9 +942,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     try {
       await attachWorkbook(c, file, { ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}), onProgress: prog => setWb(x => (x && x.id === id ? { ...x, p: prog } : x)) });
       setWb(current => current?.id === id ? null : current);
+      return true;
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       setWb({ id, name: file.name, said: `“${file.name}” could not be read: ${why}`, bad: true });
+      return false;
     } finally { wbRunning.current.delete(id); }
   };
   /* SEVERAL WORKBOOKS CHOSEN AT ONCE (20 November, docs/CONNECTED-LUNA.md — a file a month): each read on this device, then their
@@ -953,15 +960,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     wbRunning.current.add(key);
     setWb({ id: key, name: `${files.length} workbooks`, p: { stage: 'opening them', done: 0, total: 1 } });
     let at = { i: 0, name: files[0]?.name ?? '' };
+    const taken = new Set<string>();
     try {
-      await attachWorkbooks(c, given, {
+      const attached = await attachWorkbooks(c, given, {
         ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}),
         onFile: (i, of, name) => { at = { i, name }; const f = files[i]; setWb(x => (x && x.id === key ? { ...x, name: `${name} (${i + 1} of ${of})`, ...(f ? { stop: workbookId(f) } : {}) } : x)); },
         onProgress: prog => setWb(x => (x && x.id === key ? { ...x, p: { ...prog, stage: `${at.name}, ${at.i + 1} of ${files.length} — ${prog.stage}` } } : x)),
       });
+      for (const r of attached.read) taken.add(r.name);
       setWb(current => current?.id === key ? null : current);
     } finally { wbRunning.current.delete(key); }
-    for (const f of files) if (f.size <= 8 * 1024 * 1024) void tryDowntime(f, client, true).catch(() => false);
+    for (const f of files) void importDowntimeUnlessLossTook(f, taken.has(f.name), () => tryDowntime(f, client, true));
   };
   /* what was chosen in the attach box: several workbooks read together; otherwise the first file, as before */
   const pickDocs = (files: File[]) => {
@@ -990,8 +999,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => withCustomer(c => void readWorkbookFilesNow(given, c));
   const pickDocNow = (file: File, origin?: FileOrigin, client?: string) => {
     if (/\.(xlsx|xlsm|xls|xlsb|csv|tsv)$/i.test(file.name)) {
-      void readWorkbookFile(file, origin, client);
-      if (file.size <= 8 * 1024 * 1024) void tryDowntime(file, client, true).catch(() => false);
+      void readWorkbookFile(file, origin, client).then(took => importDowntimeUnlessLossTook(file, took, () => tryDowntime(file, client, true)));
       return;
     }
     if (isChatDocument(file)) { void readChatDocument(file, origin, client); return; }
