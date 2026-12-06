@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A looked-up business can become the customer · 6 December 2026
+
+Internet search stays on unless the server says it is off. When he asks her to learn a business, she looks the name up and names each page. When the briefing is done she sets that business up as a customer if he asked, and offers it if he only asked her to learn it. That is a visit card with the name he gave. A site goes on the card only if he said one or confirms a site the pages named. After he says yes, a second card keeps only the points he confirms: where, what the business is, and what it makes. A page is not written in by itself. A process, a machine, a line, and a figure from a page are not kept. A project is not started from the briefing. He can still ask to go deeper on one part. If the search fails she says so, invents nothing, and can still start the visit with the name he gave. Figures stay the code's. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene.
+
 ## The globe writes nothing · 6 December 2026
 
 The words came off the globe. Rowland had asked for the look of the future, not a caption. The stage globe stays a glass instrument: an aperture, a slow gleam, a brighter core, and a few points of light. A small mark stays quiet. The ring’s colour is still the state the screen names. No new colour was added.
