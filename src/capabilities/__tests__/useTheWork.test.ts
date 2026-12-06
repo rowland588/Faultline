@@ -44,7 +44,10 @@ describe('use_the_work', () => {
     expect(bagger).toMatchObject({ rate: 80, ratePer: 'min', source: 'reported' });
     expect(bagger?.note).toContain('80 bags a minute');
     expect(sealer?.rate).toBeUndefined();
-    expect(run.says).toContain(cap.analyse(stds[0].capacity!).sentence);
+    const sheet = stds[0]?.capacity;
+    expect(sheet).toBeTruthy();
+    if (!sheet) return;
+    expect(run.says).toContain(cap.analyse(sheet).sentence);
     expect(run.says).toContain('Cost a pack stays empty');
     expect(run.says).toMatch(/Left empty: Sealer/);
     const items = await db.listTestItems(String((run.data as { id: string }).id));

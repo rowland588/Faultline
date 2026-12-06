@@ -81,6 +81,34 @@ function productHeld(product: string, held: Held): boolean {
   return held.files.some(f => wordsHeld(f.text, product));
 }
 
+async function openProject(ctx: CapCtx, input: PieceIn, lineId: string, clientName: string | undefined, withCapacity: boolean): Promise<{ ok: true; id: string; started: boolean } | { ok: false; why: string }> {
+  const had = await existingProject(input.name, lineId, ctx);
+  if (had) {
+    if (ctx.conversationId) {
+      const chat = await getStudy(ctx.conversationId);
+      const folderId = chat ? folderIdOf(chat) : undefined;
+      const folder = folderId ? await getStudy(folderId) : undefined;
+      if (folder && isLunaFolder(folder) && !(folder.facts as LunaFolderFacts).faultlineProjectId) {
+        await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: had.id } }));
+      }
+    }
+    return { ok: true, id: had.id, started: false };
+  }
+  let link = false;
+  if (ctx.conversationId) {
+    const chat = await getStudy(ctx.conversationId);
+    if (chat && !folderIdOf(chat)) {
+      const moved = await startLunaProject.run(ctx, { name: input.name, ...(clientName ? { customer: clientName } : {}) });
+      link = moved.ok && !!(moved.data as { folderId?: string } | undefined)?.folderId;
+    } else if (chat && folderIdOf(chat)) link = true;
+  }
+  const made = await startProject.run(ctx, { name: input.name, method: input.method, lineIds: [lineId], ...(link ? { linkToLuna: true } : {}), ...(withCapacity ? { toolIds: ['FC-034'] } : {}) });
+  if (!made.ok) return made;
+  const id = String((made.data as { id?: string } | undefined)?.id ?? '');
+  if (!id) return { ok: false, why: 'The project was not started.' };
+  return { ok: true, id, started: true };
+}
+
 async function existingProject(name: string, lineId: string, ctx: CapCtx): Promise<{ id: string; name: string } | undefined> {
   const twin = (await alikeProjects(name, [lineId])).find(p => p.name.trim().toLowerCase() === name.trim().toLowerCase());
   if (twin) return { id: twin.id, name: twin.name };
@@ -150,31 +178,10 @@ export const useTheWork: Capability = {
     const product = input.product && productHeld(input.product, held) ? input.product : undefined;
     const capacity = judged.accepted.filter((r): r is Extract<KeptFill, { instrument: 'capacity' }> => r.instrument === 'capacity');
     const accepted = capacity.length && !product ? judged.accepted.filter(r => r.instrument !== 'capacity') : judged.accepted;
-    const had = await existingProject(input.name, line.line.id, ctx);
-    let projectId = had?.id ?? '';
-    let started = false;
-    if (!projectId) {
-      let link = false;
-      if (ctx.conversationId) {
-        const chat = await getStudy(ctx.conversationId);
-        if (chat && !folderIdOf(chat)) {
-          const moved = await startLunaProject.run(ctx, { name: input.name, ...(line.line.clientName ? { customer: line.line.clientName } : {}) });
-          link = moved.ok && !!(moved.data as { folderId?: string } | undefined)?.folderId;
-        } else if (chat && folderIdOf(chat)) link = true;
-      }
-      const made = await startProject.run(ctx, { name: input.name, method: input.method, lineIds: [line.line.id], ...(link ? { linkToLuna: true } : {}), ...(capacity.length && product ? { toolIds: ['FC-034'] } : {}) });
-      if (!made.ok) return made;
-      projectId = String((made.data as { id?: string } | undefined)?.id ?? '');
-      started = true;
-    } else if (ctx.conversationId) {
-      const chat = await getStudy(ctx.conversationId);
-      const folderId = chat ? folderIdOf(chat) : undefined;
-      const folder = folderId ? await getStudy(folderId) : undefined;
-      if (folder && isLunaFolder(folder) && !(folder.facts as LunaFolderFacts).faultlineProjectId) {
-        await patchStudy(folder.id, cur => ({ facts: { ...cur.facts, faultlineProjectId: projectId } }));
-      }
-    }
-    if (!projectId) return { ok: false, why: 'The project was not started.' };
+    const opened = await openProject(ctx, input, line.line.id, line.line.clientName, capacity.length > 0 && !!product);
+    if (!opened.ok) return opened;
+    const projectId = opened.id;
+    const started = opened.started;
     const wrote: string[] = [];
     const empty: string[] = [];
     let toolSentence = '';
@@ -227,7 +234,7 @@ export const useTheWork: Capability = {
       }
     }
     const method = methodByKey(input.method)?.name ?? input.method;
-    const head = started ? `Started “${input.name}”, a ${method} project on ${line.line.name}.` : `“${had?.name ?? input.name}” on ${line.line.name} — the project already there. Nothing new was started.`;
+    const head = started ? `Started “${input.name}”, a ${method} project on ${line.line.name}.` : `“${input.name}” on ${line.line.name} — the project already there. Nothing new was started.`;
     const says = [
       head,
       wrote.length ? `Filled: ${wrote.join('; ')}.` : 'Nothing was filled.',
