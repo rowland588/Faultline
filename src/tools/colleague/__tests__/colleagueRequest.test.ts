@@ -86,6 +86,8 @@ describe('Claude request cost and capability routing', () => {
     expect(JSON.stringify(live.params.system)).toContain('rated capacity');
     expect(JSON.stringify(live.params.system)).toContain('they asked you to learn');
     expect(JSON.stringify(live.params.system)).toContain('process of making its products');
+    expect(JSON.stringify(live.params.system)).toContain('OEM manual');
+    expect(JSON.stringify(live.params.system)).toContain('word manual');
     expect(JSON.stringify(live.params.system)).toContain('set that business up as a customer');
     expect(JSON.stringify(live.params.system)).toContain("A figure on a page stays the page's");
     const blocked = lunaClaudeRequest(unknown, CAPABILITY_SCHEMAS, { ...defaults, webSearch: false });
