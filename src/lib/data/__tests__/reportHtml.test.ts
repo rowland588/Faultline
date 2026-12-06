@@ -42,4 +42,19 @@ describe('Luna standalone HTML', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;bad()&lt;/script&gt;');
   });
+
+  it('names the dashboard slice and an empty range without adding a script', async () => {
+    const blob = reportHtml({
+      dashboard: true, report, results: new Map([['R1', result]]), charts: new Map([['C1', chart]]), printed: '6 December 2026',
+      slice: { caption: 'Showing 1 Jan 2026 – 7 Jan 2026. Hidden: Scrap <script>.', empty: true },
+    });
+    const html = await blob.text();
+    expect(html).toContain('<body class="dashboard">');
+    expect(html).toContain("script-src 'none'");
+    expect(html).toContain('Showing 1 Jan 2026 – 7 Jan 2026. Hidden: Scrap &lt;script&gt;.');
+    expect(html).toContain('No data in this range.');
+    expect(html).not.toContain('<script>');
+    const full = await reportHtml({ dashboard: true, report, results: new Map([['R1', result]]), charts: new Map([['C1', chart]]), printed: '6 December 2026' }).text();
+    expect(full).not.toContain('No data in this range.');
+  });
 });

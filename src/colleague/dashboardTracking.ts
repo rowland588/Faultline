@@ -5,7 +5,7 @@ import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
-import { acceptsLine, acceptsPeriod, sliceChoices, withView, type DashboardChoices, type DashboardView } from './dashboardView';
+import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, withSlice, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
@@ -14,7 +14,7 @@ export interface DashboardRecipe {
   charts: Chart[];
   queries: Binding[];
   client: string;
-  /** The period and line last applied. Absent: the whole saved question. */
+  /** The period and line tracking follows. A custom range, hidden KPI or temporary line lives on the artifact, not here, until that look is pinned. Absent: the whole saved question. */
   view?: DashboardView;
   /** Periods and lines from an unfiltered reading, so a filtered picture does not empty the list. */
   choices?: DashboardChoices;
@@ -139,11 +139,82 @@ function requireSameEdition(current: HtmlArtifact, original: HtmlArtifact) {
   if (current.updatedAt !== original.updatedAt) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
 }
 
-export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, enable = false, force = false, view?: DashboardView | null): Promise<HtmlArtifact> {
+export interface DashboardRefreshOpts {
+  /** Rebuild the HTML even when the linked file has not changed. */
+  repaint?: boolean;
+  /** The saved look becomes what tracking refreshes. */
+  pin?: boolean;
+  /** Drop the look and paint the tracking period and line. */
+  clearExplore?: boolean;
+}
+
+function sliceActive(slice: DashboardSlice | undefined): boolean {
+  return !!(slice?.period || slice?.line || slice?.from || slice?.to);
+}
+
+/** Undefined when the HTML is the plain tracking picture, so older artifacts gain no new field. */
+function paintKeyFor(slice: DashboardSlice, hidden: readonly string[], tracking: DashboardView | undefined): string | undefined {
+  const plain = !slice.from && !slice.to && !hidden.length
+    && (slice.period ?? '') === (tracking?.period ?? '')
+    && (slice.line ?? '') === (tracking?.line ?? '');
+  if (plain) return undefined;
+  return JSON.stringify({ from: slice.from ?? '', to: slice.to ?? '', period: slice.period ?? '', line: slice.line ?? '', hidden: [...hidden] });
+}
+
+async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCtx: CapCtx, slice: DashboardSlice | undefined, liveCheck: boolean): Promise<Map<string, DataResult>> {
+  const found = new Map<string, DataResult>();
+  for (const query of recipe.queries) {
+    const { sheet, ...params } = withSlice(query.query as Partial<Query>, slice, askCtx.now);
+    const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
+    const sourceId = query.source.sourceId ?? query.source.id;
+    const source = currentSource(sourceId, sources);
+    if (liveCheck && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
+    const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question);
+    if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
+    found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: answer.name } });
+  }
+  return found;
+}
+
+async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<string, DataResult>, hiddenIds: readonly string[] | undefined, slice: DashboardSlice | undefined): Promise<{ html: string; metrics: HtmlArtifact['metrics']; headings: string[] }> {
+  const charts = new Map(recipe.charts.map(c => [c.id, c]));
+  const picked = applyHidden(recipe.report.sections, hiddenIds);
+  const sections = picked.sections.map(s => {
+    const checked = checkSection(s, results, charts, false);
+    if (!checked.ok) throw new Error(checked.why);
+    return checked.s;
+  });
+  const report = { ...recipe.report, title, sections };
+  const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
+  const caption = sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) });
+  const empty = !!(slice?.from && slice?.to) && rangeHasNoData(results.values());
+  const sliceNote = caption || empty ? { ...(caption ? { caption } : {}), ...(empty ? { empty: true as const } : {}) } : undefined;
+  const html = await reportHtml({ dashboard: true, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();
+  return { html, metrics: metricsFromResults(results.values()), headings: sections.map(s => s.heading) };
+}
+
+function paintOf(tracking: DashboardView | undefined, state: DashboardViewState | undefined, view: DashboardView | null | undefined, sections: { id: string }[]): { slice: DashboardSlice; hidden: string[]; key: string | undefined } {
+  if (view !== undefined) {
+    const chosen = view && (view.period || view.line) ? view : undefined;
+    const slice: DashboardSlice = { ...(chosen?.period ? { period: chosen.period } : {}), ...(chosen?.line ? { line: chosen.line } : {}) };
+    return { slice, hidden: [], key: paintKeyFor(slice, [], chosen) };
+  }
+  const slice = trackingSlice(tracking, state);
+  const hidden = state?.pinned ? applyHidden(sections, state.hiddenKpis).hidden.map(section => section.id) : [];
+  return { slice, hidden, key: paintKeyFor(slice, hidden, tracking) };
+}
+
+export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, enable = false, force = false, view?: DashboardView | null, opts?: DashboardRefreshOpts): Promise<HtmlArtifact> {
   const saved = await getStandingArtifact(id);
   if (!saved?.recipe) throw new Error('This dashboard has no data connection to regenerate from.');
   const recipe = saved.recipe;
   await requireDashboardWorkspace(recipe.client);
+  if (opts?.pin) {
+    const sectionIds = recipe.report.sections.map(section => section.id);
+    if (!saved.viewState || !explorationOn({ ...saved.viewState, pinned: false })) throw new Error('Choose a range, a line or which KPIs to show before pinning this view.');
+    const tidy = tidyViewState({ ...saved.viewState, pinned: true }, sectionIds);
+    if (!tidy?.from && !tidy?.hiddenKpis?.length && tidy?.line === undefined) throw new Error('Choose a range, a line or which KPIs to show before pinning this view.');
+  }
   const birth = saved.conversationId || cid;
   const birthStudy = birth ? await getStudy(birth) : undefined;
   const askCtx: CapCtx = { ...ctx, ...(birthStudy ? { conversationId: birthStudy.id } : {}) };
@@ -166,58 +237,54 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
   const sources = linked.size && live ? await allSources() : originalSources;
   const checkedAt = checks.length ? Math.min(...checks) : Date.now();
   const revision = live ? await workbookRevision(recipe, saved.title, sources) : undefined;
-  if (revision && revision === saved.workbookRevision && saved.tracking === 'live' && saved.recalculatedAt) {
-    if ((saved.checkedAt ?? 0) >= checkedAt) return saved;
-    const updated = await patchHtmlArtifact(id, a => a.updatedAt === saved.updatedAt && a.workbookRevision === revision && (a.checkedAt ?? 0) < checkedAt ? { ...a, checkedAt } : a);
-    if (!updated) throw new Error('This dashboard is no longer available.');
-    return updated;
+  const sectionIds = recipe.report.sections.map(section => section.id);
+  let look = opts?.clearExplore ? undefined : saved.viewState;
+  if (opts?.pin) {
+    if (!saved.viewState || !explorationOn({ ...saved.viewState, pinned: false })) throw new Error('Choose a range, a line or which KPIs to show before pinning this view.');
+    const tidy = tidyViewState({ ...saved.viewState, pinned: true }, sectionIds);
+    if (!tidy?.from && !tidy?.hiddenKpis?.length && tidy?.line === undefined) throw new Error('Choose a range, a line or which KPIs to show before pinning this view.');
+    look = tidy;
+  } else if (view !== undefined && saved.viewState?.pinned) {
+    look = tidyViewState({ ...saved.viewState, pinned: false }, sectionIds);
   }
   const askedView = view === undefined ? recipe.view : view === null ? undefined : view;
   const nextView: DashboardView | undefined = askedView && (askedView.period || askedView.line)
     ? { ...(askedView.period ? { period: askedView.period } : {}), ...(askedView.line ? { line: askedView.line } : {}) }
     : undefined;
+  const paint = paintOf(recipe.view, look, view, recipe.report.sections);
+  const skipCache = view !== undefined || !!opts?.repaint || !!opts?.pin || !!opts?.clearExplore || paint.key !== (saved.paintKey ?? undefined);
+  if (!skipCache && revision && revision === saved.workbookRevision && saved.tracking === 'live' && saved.recalculatedAt) {
+    if ((saved.checkedAt ?? 0) >= checkedAt) return saved;
+    const updated = await patchHtmlArtifact(id, a => a.updatedAt === saved.updatedAt && a.workbookRevision === revision && (a.checkedAt ?? 0) < checkedAt ? { ...a, checkedAt } : a);
+    if (!updated) throw new Error('This dashboard is no longer available.');
+    return updated;
+  }
   const queries = recipe.queries.map(q => ({ ...q, query: q.query as Partial<Query> }));
   if (nextView?.period && !queries.some(q => acceptsPeriod(q.query, nextView.period ?? ''))) {
     throw new Error(queries.some(q => q.query.time?.column) ? 'That period is not in this data.' : 'This data has no period to filter.');
   }
-  if (nextView?.line && !queries.some(q => acceptsLine(q.query))) throw new Error('This data is not split by line.');
-  const ask = async (useView: DashboardView | undefined) => {
-    const found = new Map<string, DataResult>();
-    for (const query of recipe.queries) {
-      const { sheet, ...params } = withView(query.query as Partial<Query>, useView, ctx.now);
-      const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
-      const sourceId = query.source.sourceId ?? query.source.id;
-      const source = currentSource(sourceId, sources);
-      if ((enable || saved.tracking === 'live') && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
-      const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question);
-      if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
-      found.set(query.id, { ...query, at: ctx.now, result: answer.result, source: { ...query.source, id: answer.id, name: answer.name } });
-    }
-    return found;
-  };
+  if ((paint.slice.from || paint.slice.to) && !queries.some(q => q.query.time?.column)) throw new Error('This data has no period to filter.');
+  if ((nextView?.line || paint.slice.line) && !queries.some(q => acceptsLine(q.query))) throw new Error('This data is not split by line.');
+  const liveCheck = enable || saved.tracking === 'live';
+  const ask = (slice: DashboardSlice | undefined) => askAll(recipe, sources, askCtx, slice, liveCheck);
   const needChoices = view !== undefined || force || enable || !recipe.choices;
   const plain = needChoices ? await ask(undefined) : undefined;
   const choices = plain ? sliceChoices(queries, plain) : recipe.choices;
-  const results = nextView && plain ? await ask(nextView) : plain ?? await ask(nextView);
-  const charts = new Map(recipe.charts.map(c => [c.id, c]));
-  const sections = recipe.report.sections.map(s => {
-    const checked = checkSection(s, results, charts, false);
-    if (!checked.ok) throw new Error(checked.why);
-    return checked.s;
-  });
-  const report = { ...recipe.report, title: saved.title, sections };
-  const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
-  const html = await reportHtml({ dashboard: true, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB') }).text();
-  const metrics = metricsFromResults(results.values());
+  const filtering = sliceActive(paint.slice);
+  const results = filtering && plain ? await ask(paint.slice) : plain ?? await ask(filtering ? paint.slice : undefined);
+  const { html, metrics } = await htmlFor(recipe, saved.title, results, paint.hidden, paint.slice);
   const tracking = enable || saved.tracking === 'live' ? 'live' as const : saved.tracking;
   await requireDashboardWorkspace(recipe.client);
   const recipeNext: DashboardRecipe = { ...recipe, ...(choices ? { choices } : {}) };
   if (nextView) recipeNext.view = nextView;
   else delete recipeNext.view;
+  const viewStateNext = opts?.clearExplore ? undefined : look;
   const revisionNext = live ? await workbookRevision(recipeNext, saved.title, sources) : undefined;
   const sameRecipe = JSON.stringify(recipe.view ?? null) === JSON.stringify(recipeNext.view ?? null) && JSON.stringify(recipe.choices ?? null) === JSON.stringify(recipeNext.choices ?? null);
   const recalculatedAt = Date.now();
-  const changed = saved.html !== html || saved.tracking !== tracking || !sameRecipe || JSON.stringify(saved.metrics ?? []) !== JSON.stringify(metrics);
+  const viewStateChanged = JSON.stringify(saved.viewState ?? null) !== JSON.stringify(viewStateNext ?? null);
+  const paintChanged = (saved.paintKey ?? undefined) !== paint.key;
+  const changed = saved.html !== html || saved.tracking !== tracking || !sameRecipe || JSON.stringify(saved.metrics ?? []) !== JSON.stringify(metrics ?? []) || viewStateChanged || paintChanged || (!!opts?.clearExplore && !!saved.viewHtml);
   // Local datasets are queried on data-change signals, including our own write. Only checkpoint unchanged
   // local results periodically or on a manual check. The open view still sees the actual calculation time.
   if (!changed && !revision && !enable && !force && saved.recalculatedAt && recalculatedAt - saved.recalculatedAt < 300000) {
@@ -243,10 +310,56 @@ export async function refreshDashboard(ctx: CapCtx, cid: string, id: string, ena
     const kept: DashboardRecipe = { ...a.recipe, ...(choices ? { choices } : {}) };
     if (nextView) kept.view = nextView;
     else delete kept.view;
-    return { ...a, html, recipe: kept, ...(tracking ? { tracking } : {}), metrics, workbookRevision: revisionNext, ...(live ? { checkedAt } : {}), recalculatedAt, updatedAt: Date.now(), refreshedAt: Date.now() };
+    const edition: HtmlArtifact = { ...a, html, recipe: kept, ...(tracking ? { tracking } : {}), metrics, workbookRevision: revisionNext, ...(live ? { checkedAt } : {}), recalculatedAt, updatedAt: Date.now(), refreshedAt: Date.now() };
+    if (opts?.clearExplore) {
+      delete edition.viewState;
+      delete edition.viewHtml;
+    } else if (viewStateChanged && viewStateNext) edition.viewState = viewStateNext;
+    else if (viewStateChanged) delete edition.viewState;
+    if (opts?.pin || opts?.clearExplore) delete edition.viewHtml;
+    if (paint.key) edition.paintKey = paint.key;
+    else delete edition.paintKey;
+    return edition;
   });
   if (!next) throw new Error('This dashboard is no longer available.');
   return next;
+}
+
+/** The picture being looked at. Tracking's HTML and its period and line stay as they are. */
+export async function exploreDashboard(ctx: CapCtx, cid: string, id: string, state?: DashboardViewState): Promise<HtmlArtifact> {
+  const saved = await getStandingArtifact(id);
+  if (!saved?.recipe) throw new Error('This dashboard has no data connection to regenerate from.');
+  await requireDashboardWorkspace(saved.recipe.client);
+  const incoming = state ?? saved.viewState;
+  if (!incoming) return saved;
+  const tidy = tidyViewState({ ...incoming, pinned: false }, saved.recipe.report.sections.map(section => section.id));
+  if (!tidy) return refreshDashboard(ctx, cid, id, false, false, undefined, { repaint: true, clearExplore: true });
+  const slice = exploreSlice(saved.recipe.view, tidy);
+  const queries = saved.recipe.queries.map(q => ({ ...q, query: q.query as Partial<Query> }));
+  if ((slice.from || slice.to) && !queries.some(q => q.query.time?.column)) throw new Error('This data has no period to filter.');
+  if (slice.line && !queries.some(q => acceptsLine(q.query))) throw new Error('This data is not split by line.');
+  const birth = saved.conversationId || cid;
+  const birthStudy = birth ? await getStudy(birth) : undefined;
+  const askCtx: CapCtx = { ...ctx, ...(birthStudy ? { conversationId: birthStudy.id } : {}) };
+  const sources = await allSources();
+  const results = await askAll(saved.recipe, sources, askCtx, slice, saved.tracking === 'live');
+  const hidden = applyHidden(saved.recipe.report.sections, tidy.hiddenKpis).hidden.map(section => section.id);
+  const { html } = await htmlFor(saved.recipe, saved.title, results, hidden, slice);
+  const next = await patchHtmlArtifact(id, a => {
+    requireSameEdition(a, saved);
+    if (!a.recipe) throw new Error('This dashboard no longer has a data connection.');
+    return { ...a, viewState: tidy, viewHtml: html, updatedAt: Date.now() };
+  });
+  if (!next) throw new Error('This dashboard is no longer available.');
+  return next;
+}
+
+export function pinDashboardView(ctx: CapCtx, cid: string, id: string) {
+  return refreshDashboard(ctx, cid, id, false, false, undefined, { repaint: true, pin: true });
+}
+
+export function resetDashboardView(ctx: CapCtx, cid: string, id: string) {
+  return refreshDashboard(ctx, cid, id, false, false, undefined, { repaint: true, clearExplore: true });
 }
 
 export async function freezeDashboard(_cid: string, id: string) {

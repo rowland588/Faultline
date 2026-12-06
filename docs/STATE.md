@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## A dashboard look is not the tracking view · 6 December 2026
+
+On a branch, not live. The HTML dashboard toolbar adds a from and to date, Last 7, 30 and 90 days, this week, last week and this week against last week, and a KPI checklist that always leaves one metric shown. Period and Line still save onto the recipe, as before. A custom range, a hidden KPI, or a line chosen while that look is open, is stored on the artifact as `viewState` and does not change what tracking refreshes until Pin this view for tracking. Reset to latest clears that look. An artifact saved without those fields refreshes as it did. The file names the range and the hidden KPIs. The content security policy and the iframe sandbox are unchanged, and the HTML still has no script.
+
 ## A published rate waits for a labelled card · 6 December 2026
 
 A figure from a page is never silently the factory's number. When web search finds a maker's rated speed, `save_maker_rate` keeps that number, the unit, the page and the day, on a confirm card. It does not write the line. The store is on this device (`maker_rates`). A cloud table was not added.

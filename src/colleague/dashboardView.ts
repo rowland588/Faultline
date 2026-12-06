@@ -1,6 +1,8 @@
-/* A live dashboard's two controls. Period and line are filters the query engine already understands.
+/* A live dashboard's controls. Period and line are filters the query engine already understands.
    The choices come from an unfiltered reading. A filtered picture never drops a line from the list.
-   No new arithmetic: a date is a YYYY-MM-DD bound, and a line is an equality on the column grouped by. */
+   No new arithmetic: a date is a YYYY-MM-DD bound, and a line is an equality on the column grouped by.
+   A custom range, a hidden KPI and a temporary line are a look at the picture. Tracking uses them only
+   when that look is pinned. */
 import type { Filter, Query } from '../lib/workbook/query';
 import { bucket } from '../lib/workbook/parts';
 
@@ -10,6 +12,31 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 export interface DashboardView { period?: string; line?: string }
 export interface DashboardChoice { value: string; label: string }
 export interface DashboardChoices { periods: DashboardChoice[]; lines: string[] }
+
+/** Closed date bounds for the picture being looked at. Presets write these dates; they are not re-rolled later. */
+export type RangePreset = '7' | '30' | '90' | 'this-week' | 'last-week' | 'both-weeks';
+export interface DashboardSlice { period?: string; line?: string; from?: string; to?: string }
+/**
+ * The look on one dashboard. Optional on older artifacts, which have none of these fields.
+ * `line: null` is an explicit all-lines look. Absent `line` keeps the tracking line.
+ * `pinned` is the only way this look becomes what tracking refreshes.
+ */
+export interface DashboardViewState {
+  from?: string;
+  to?: string;
+  preset?: RangePreset | 'custom';
+  hiddenKpis?: string[];
+  line?: string | null;
+  pinned?: boolean;
+}
+export const RANGE_PRESETS: { id: RangePreset; label: string }[] = [
+  { id: '7', label: 'Last 7 days' },
+  { id: '30', label: 'Last 30 days' },
+  { id: '90', label: 'Last 90 days' },
+  { id: 'both-weeks', label: 'This week vs last week' },
+  { id: 'this-week', label: 'This week' },
+  { id: 'last-week', label: 'Last week' },
+];
 
 const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
@@ -136,4 +163,140 @@ export function sliceChoices(
     periods: dated ? [{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, ...buckets] : [],
     lines: [...lines].sort((a, b) => a.localeCompare(b)),
   };
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A closed range a person typed. The end is included. An end before the start is not a range. */
+export function customRange(from: string, to: string): { from: string; to: string } | undefined {
+  if (!ISO_DAY.test(from) || !ISO_DAY.test(to) || from > to) return undefined;
+  return { from, to };
+}
+
+function weekSpan(now: number, which: 'this' | 'last'): { from: string; to: string } | undefined {
+  const stamp = which === 'this' ? now : now - 7 * DAY;
+  const span = periodRange('week', bucket(stamp, 'week'));
+  if (!span || !('from' in span)) return undefined;
+  return span;
+}
+
+/** Last 7, 30 and 90 days end on the UTC day of `now`, the same first day as the rolling period filter.
+ *  This week and last week are the ISO weeks the query engine already groups by. */
+export function presetRange(preset: RangePreset, now: number): { from: string; to: string } | undefined {
+  if (preset === '7' || preset === '30' || preset === '90') {
+    const days = Number(preset);
+    return { from: isoDay(now - (days - 1) * DAY), to: isoDay(now) };
+  }
+  if (preset === 'this-week' || preset === 'last-week') return weekSpan(now, preset === 'this-week' ? 'this' : 'last');
+  const current = weekSpan(now, 'this');
+  const previous = weekSpan(now, 'last');
+  if (!current || !previous) return undefined;
+  return { from: previous.from, to: current.to };
+}
+
+export function rangeFilter(column: string, from: string, to: string): Filter | undefined {
+  const range = customRange(from, to);
+  if (!column || !range) return undefined;
+  return { column, op: 'between', from: range.from, to: range.to };
+}
+
+/** The saved question plus a slice. A custom range replaces the period for this picture. The saved question is not changed. */
+export function withSlice(query: Partial<Query>, slice: DashboardSlice | undefined, now: number): Partial<Query> {
+  if (!slice) return query;
+  const range = slice.from && slice.to ? customRange(slice.from, slice.to) : undefined;
+  const view: DashboardView = {};
+  if (slice.line) view.line = slice.line;
+  if (!range && slice.period) view.period = slice.period;
+  const next = withView(query, view.period || view.line ? view : undefined, now);
+  if (!range || !query.time?.column) return next;
+  const filter = rangeFilter(query.time.column, range.from, range.to);
+  if (!filter) return next;
+  if (next === query) return { ...query, filters: [...(query.filters ?? []), filter] };
+  return { ...next, filters: [...(next.filters ?? []), filter] };
+}
+
+export function rangeLabel(from: string, to: string): string {
+  const say = (iso: string) => {
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!parts) return iso;
+    const month = MON[Number(parts[2]) - 1];
+    return month ? `${Number(parts[3])} ${month} ${parts[1]}` : iso;
+  };
+  const range = customRange(from, to);
+  if (!range) return '';
+  return range.from === range.to ? say(range.from) : `${say(range.from)} – ${say(range.to)}`;
+}
+
+/** Words for the HTML file, so a download says which slice it is. */
+export function sliceCaption(input: { from?: string; to?: string; hidden?: string[] }): string {
+  const parts: string[] = [];
+  if (input.from && input.to && customRange(input.from, input.to)) parts.push('Showing ' + rangeLabel(input.from, input.to));
+  if (input.hidden?.length) parts.push('Hidden: ' + input.hidden.join(', '));
+  return parts.length ? parts.join('. ') + '.' : '';
+}
+
+/** True when every result that was asked matched no rows. An empty list is not a claim that the range is empty. */
+export function rangeHasNoData(results: Iterable<{ result?: { rowsMatched?: number } }>): boolean {
+  const list = [...results];
+  return list.length > 0 && list.every(row => (row.result?.rowsMatched ?? 0) === 0);
+}
+
+export function kpiLabel(section: { heading?: string; id: string }): string {
+  const heading = section.heading?.trim();
+  return heading || section.id;
+}
+
+/** Hide one KPI, or show it again. The last visible KPI stays. */
+export function toggleKpi(hidden: readonly string[], id: string, ids: readonly string[]): string[] {
+  if (!ids.includes(id)) return [...hidden];
+  if (hidden.includes(id)) return hidden.filter(item => item !== id);
+  const visible = ids.filter(item => !hidden.includes(item));
+  if (visible.length <= 1) return [...hidden];
+  return [...hidden, id];
+}
+
+/** Sections still on the picture, and the ones actually left out. Hiding every KPI leaves the picture as it was. */
+export function applyHidden<T extends { id: string }>(sections: readonly T[], hidden: readonly string[] | undefined): { sections: T[]; hidden: T[] } {
+  if (!hidden?.length) return { sections: [...sections], hidden: [] };
+  const hide = new Set(hidden);
+  const shown = sections.filter(section => !hide.has(section.id));
+  if (!shown.length) return { sections: [...sections], hidden: [] };
+  return { sections: shown, hidden: sections.filter(section => hide.has(section.id)) };
+}
+
+/** Drop a range that is not a real span, and a hide list that would remove every KPI. */
+export function tidyViewState(state: DashboardViewState, ids: readonly string[]): DashboardViewState | undefined {
+  const range = state.from && state.to ? customRange(state.from, state.to) : undefined;
+  const hiddenKpis = applyHidden(ids.map(id => ({ id })), state.hiddenKpis).hidden.map(section => section.id);
+  const line = state.line === null ? null : state.line?.trim() ? state.line.trim() : undefined;
+  const next: DashboardViewState = {
+    ...(range ? { from: range.from, to: range.to, preset: state.preset ?? 'custom' } : {}),
+    ...(hiddenKpis.length ? { hiddenKpis } : {}),
+    ...(line !== undefined ? { line } : {}),
+    ...(state.pinned ? { pinned: true } : {}),
+  };
+  if (!next.from && !next.hiddenKpis && next.line === undefined && !next.pinned) return undefined;
+  return next;
+}
+
+/** A look the person has not pinned. Pinned is the tracking picture, not an exploration. */
+export function explorationOn(state: DashboardViewState | undefined): boolean {
+  if (!state || state.pinned) return false;
+  return !!(state.from || state.to || state.preset || state.hiddenKpis?.length || state.line !== undefined);
+}
+
+/** The picture being looked at. A range replaces the period. A null line means all lines. */
+export function exploreSlice(tracking: DashboardView | undefined, state: DashboardViewState): DashboardSlice {
+  const range = state.from && state.to ? customRange(state.from, state.to) : undefined;
+  const line = state.line === null ? undefined : state.line ?? tracking?.line;
+  return {
+    ...(range ? { from: range.from, to: range.to } : (tracking?.period ? { period: tracking.period } : {})),
+    ...(line ? { line } : {}),
+  };
+}
+
+/** What a tracking refresh asks. An unpinned look is ignored. A saved period and line are kept. */
+export function trackingSlice(tracking: DashboardView | undefined, state: DashboardViewState | undefined): DashboardSlice {
+  if (state?.pinned) return exploreSlice(tracking, state);
+  return { ...(tracking?.period ? { period: tracking.period } : {}), ...(tracking?.line ? { line: tracking.line } : {}) };
 }

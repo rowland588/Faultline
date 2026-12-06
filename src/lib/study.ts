@@ -1236,7 +1236,7 @@ export interface StudyFacts {
   /** The catalogue mode chosen at launch. It preselects setup until the user agrees the actual design. */
   methodEntry?: string;
   /** Luna HTML files — independent Artifacts records, or leftover copies on a conversation until lifted. Deleted items retain a tombstone for cloud sync. */
-  htmlArtifacts?: { id: string; format?: 'lesson-film'; reportId: string; reportVersion: number; recipe?: import('../colleague/dashboardTracking').DashboardRecipe; tracking?: 'live' | 'snapshot'; checkedAt?: number; recalculatedAt?: number; workbookRevision?: string; refreshedAt?: number; title: string; html: string; at: number; updatedAt: number; deletedAt?: number; metrics?: { label: string; value: string }[] }[];
+  htmlArtifacts?: { id: string; format?: 'lesson-film'; reportId: string; reportVersion: number; recipe?: import('../colleague/dashboardTracking').DashboardRecipe; tracking?: 'live' | 'snapshot'; checkedAt?: number; recalculatedAt?: number; workbookRevision?: string; refreshedAt?: number; title: string; html: string; at: number; updatedAt: number; deletedAt?: number; metrics?: { label: string; value: string }[]; /** A look at this file — range, hidden KPIs, a temporary line. Absent on artifacts saved before it existed. */ viewState?: import('../colleague/dashboardView').DashboardViewState; /** The HTML of that look, when it is not what tracking refreshes. */ viewHtml?: string; /** Set when the saved HTML was painted for a pinned look, so a later refresh can tell. */ paintKey?: string }[];
   /** THE STORY's chapters, oldest first (docs/STORY.md). */
   chapters?: StoryChapter[];
   /** THE STORY's visits — a day at the customer each (lib/visits, docs/CONSULTANT-WORKSPACE.md C3). */
