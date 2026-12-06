@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## The globe writes nothing · 6 December 2026
+
+The words came off the globe. Rowland had asked for the look of the future, not a caption. The stage globe stays a glass instrument: an aperture, a slow gleam, a brighter core, and a few points of light. A small mark stays quiet. The ring’s colour is still the state the screen names. No new colour was added.
+
+The room tour was not given a new scene.
+
 ## The stage globe says I am the future · 5 December 2026
 
 The large globe — the door, empty Luna, full-screen voice, the room, and Present — carries the words “I am the future”, a slow gleam, and a few points of light. A small mark in the chat, the header, and Everything stays quiet. The ring’s colour is still the state the screen already names: sea while listening, indigo while thinking, gold while speaking. No new colour was added. The colleague prompt was not rewritten.
