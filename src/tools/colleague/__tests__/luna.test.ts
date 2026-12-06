@@ -94,8 +94,13 @@ describe('Luna, in the instructions Claude is sent', () => {
     expect(COLLEAGUE_SYSTEM).toContain('its rated capacity');
     expect(COLLEAGUE_SYSTEM).toContain('educate yourself');
     expect(COLLEAGUE_SYSTEM).toContain('A business name they asked you to learn is the search');
-    expect(COLLEAGUE_SYSTEM).toMatch(/start a project, or go deeper on one part they name/);
+    expect(COLLEAGUE_SYSTEM).toContain('set that business up as a customer');
+    expect(COLLEAGUE_SYSTEM).toContain('start_visit with the name they gave');
+    expect(COLLEAGUE_SYSTEM).toContain('keep_business on its own card');
+    expect(COLLEAGUE_SYSTEM).toContain('A figure on a page is not kept');
+    expect(COLLEAGUE_SYSTEM).toMatch(/go deeper on one part they name/);
     expect(COLLEAGUE_SYSTEM).toContain('do not start a project');
+    expect(COLLEAGUE_SYSTEM).not.toContain('do not start a visit');
     expect(COLLEAGUE_SYSTEM_LEAN).toContain('its rated capacity');
     expect(COLLEAGUE_SYSTEM_LEAN).toContain('educate yourself');
     expect(readFileSync('supabase/functions/assist/colleague/colleagueAssist.ts', 'utf8')).toContain('its rated capacity');
