@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## A stale sign-in updates itself · 9 December 2026
+
+Phones and laptops that had opened the app were still showing the old Faultline sign-in — the F, “The Operational Improvement System”, “Install Faultline” — while the live page was already Luna. The worker precached every script, font and picture (377 URLs on the live build; 373 files, 17.5 MiB, measured with that same rule on this build) and served `/` from that cache. The registration script only called `register()`. An open tab did not reload when a new worker took over, so a phone that never finished installing the large cache kept the old document.
+
+The new worker calls `skipWaiting` and `clientsClaim`. It reloads a window that is still on the previous worker, once. The page does the same when a worker it already had is replaced, and ignores a second claim so the two cannot loop. On startup the page reads `/version.json` with the cache bypassed. If that id is not the id baked into this build, it unregisters the workers, deletes Cache Storage, and reloads once. IndexedDB, localStorage and the sign-in are not touched. `version.json` is network-only. A navigation tries the network for three seconds and, if that fails, opens the precached shell, so the app still opens with no signal.
+
+The precache is the document, the entry script, its stylesheet, React, Supabase and the icons: 11 files, 5.2 MiB, as the worker reports it. Lazy chunks, fonts, pictures and the guide are cached when they are first used.
+
+The Microsoft return page says Luna. Install takes its name from the product record (still “Install Luna”). The icons, the favicon and the share image were already the Luna globe. Report lines that still print Faultline as a credit were left as they are.
+
+The room tour was not given a new scene. It is live when this commit is the production build. No server function changed.
+
 ## A page opener is not xAI’s open_page · 9 December 2026
 
 Live chat was refusing every colleague turn: xAI `400 Duplicate tool names: open_page`. Web search registers its own `open_page`. Luna’s capability of that name opens a page in the app. With both on the request, Grok rejects it. The function sent to Grok is `open_app_page`, and the call is mapped back to `open_page` before it runs. Claude and ChatGPT still receive `open_page`. A tool name is sent once on every provider. It is live when this commit is the production build.

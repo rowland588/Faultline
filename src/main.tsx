@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { startTrail } from './state/navHistory';
 import { startSync } from './cloud/sync';
+import { startShellUpdates } from './lib/swRegister';
 /* The type is bundled, not fetched: this app has to look like itself on a
    factory floor with no signal. Variable weight axis only — one file a family. */
 /* LUNA (11 November): Geist — the face of the app; Instrument Serif — the few moments Luna speaks to you (a greeting, a page's name).
@@ -29,16 +30,10 @@ startSync();
 startTrail();
 void import('./db/machineMerge').then(m => m.oneRecordPerMachine()).catch(() => { /* tried again on the next start */ });
 
-// Fetch a newer build in the BACKGROUND so the next time the app is opened it's
-// current. We deliberately do NOT force a reload mid-session — that yanks you off
-// whatever screen you're on. The update simply applies on the next fresh open.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.ready.then(reg => {
-    const check = () => { void reg.update().catch(() => {}); };
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  }).catch(() => { /* no SW (e.g. dev) — fine */ });
-}
+/* A published build replaces a cached shell on the next open: one reload when
+ * the worker takes over, and a version check that drops Cache Storage only.
+ * IndexedDB and the sign-in stay. See src/lib/swRegister. */
+void startShellUpdates();
 
 /* A NEW BUILD TAKES OVER WHILE AN OLD PAGE IS OPEN. The new service worker
    drops the old hashed chunks, and Vercel no longer serves them, so the old

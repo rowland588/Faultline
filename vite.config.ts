@@ -1,7 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import identity from './src/brand/identity.json';
+import { isAppNavigation, navigationHandler } from './src/lib/navigationShell';
+import { PRECACHE_GLOBS, choosePrecache } from './src/lib/shellPrecache';
 import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/* Set once the build's out dir is known, including a test build's --outDir. */
+let builtDir = resolve('dist');
 
 // Luna — local-first PWA. The service worker precaches the app shell so it
 // launches with no network (data already lives in IndexedDB); autoUpdate keeps
@@ -40,14 +47,17 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    { name: 'faultline-build-dir', configResolved(config) { builtDir = resolve(config.root, config.build.outDir); } },
     { name: 'faultline-version',
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: version }); },
       configureServer(server) { server.middlewares.use('/version.json', (_req, res) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(version); }); },
     },
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
-      includeAssets: ['mark.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
+      /* The page registers the worker itself (src/lib/swRegister), so a new
+         build reloads once and checks again on a timer. The injected script
+         only called register(), and an open tab kept the old sign-in. */
+      injectRegister: null,
       manifest: {
         name: 'LUNA',
         short_name: 'LUNA',
@@ -72,18 +82,78 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // the entry chunk passed 2 MiB with the calculators and the reliability family (25 Oct); it is precached whole so the app opens offline — splitting the tools' papers out is the real fix (docs/OPEN.md)
+        // the entry chunk passed 2 MiB (25 Oct). It stays in the precache so the
+        // shell opens offline. Lazy chunks, fonts and pictures are fetched when used.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2,ttf}'],   // ttf: the PDFs' typeface, so a report prints in it offline too
-        // the guide's screenshots and the social share card are first-visit
-        // assets, not floor tools — don't make every install download them
-        globIgnores: ['**/guide/**', '**/og.png', '**/demo/**'],
-        navigateFallback: '/index.html',
-        /* Microsoft's sign-in comes back to its own small page (src/lib/microsoft/auth), never the whole app */
-        navigateFallbackDenylist: [/^\/ms-auth\.html/],
+        globPatterns: PRECACHE_GLOBS,
+        globIgnores: ['**/guide/**', '**/og.png', '**/demo/**', '**/version.json'],
+        manifestTransforms: [entries => {
+          let html: string | null = null;
+          try { html = readFileSync(resolve(builtDir, 'index.html'), 'utf8'); } catch { html = null; }
+          return { manifest: choosePrecache(entries, html), warnings: [] };
+        }],
+        /* `/` must not be answered from the precached index. That cache-first
+           match is what kept the old sign-in on screen while the network had Luna. */
+        directoryIndex: null,
+        navigateFallback: null,
+        skipWaiting: true,
+        clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // the push handler: a reminder that arrives while the app is closed
-        importScripts: ['push-sw.js'],
+        // push handler, and the one-time reload of a window still on the old worker
+        importScripts: ['push-sw.js', 'sw-takeover.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/version\.json(?:\?.*)?$/,
+            handler: 'NetworkOnly',
+            options: { fetchOptions: { cache: 'no-store' } },
+          },
+          {
+            urlPattern: isAppNavigation,
+            handler: navigationHandler,
+          },
+          {
+            urlPattern: ({ request, url }: { request: Request; url: URL }) => {
+              if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/version.json')) return false;
+              if (request.destination === 'script' || request.destination === 'style') return true;
+              return /\.(?:js|css)$/.test(url.pathname);
+            },
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'assets',
+              expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: ({ request, url }: { request: Request; url: URL }) =>
+              request.destination === 'font' || /\.(?:woff2|ttf|otf)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fonts',
+              expiration: { maxEntries: 24, maxAgeSeconds: 180 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: ({ request }: { request: Request }) => request.destination === 'image',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'images',
+              expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: ({ request }: { request: Request }) =>
+              request.destination === 'video' || request.destination === 'audio',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'media',
+              expiration: { maxEntries: 8, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
     }),
   ],
