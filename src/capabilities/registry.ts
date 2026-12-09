@@ -44,6 +44,7 @@ import { VISITS } from './visits';
 import { BRAIN } from './brain';
 import { CONNECTION } from './connection';
 import { MAIL } from './mail';
+import { PHOTO_DOCS } from './photoDocs';
 import type { CapCall, CapCtx, CapResult, Capability } from './types';
 import { readOutOfHand } from './hand';
 
@@ -101,6 +102,8 @@ export const CAPABILITIES: readonly Capability[] = [
   ...LOSS_ENGINE,
   /* send this email (24 November, docs/LUNA-MAIL.md) — confirm card, Graph Mail.Send */
   ...MAIL,
+  /* a photographed board, confirmed, then a document built from that reading */
+  ...PHOTO_DOCS,
   /* the homework done before the question — each line's findings kept, with how sure and what they rest on (12 November, docs/LUNAR-BRAIN.md B1) */
   ...BRAIN,
 ];

@@ -11,6 +11,7 @@ import { placeSaid, type WalkPlace } from '../lib/walk';
 import { isoDay, niceDay } from '../lib/weeks';
 import { conversationAct } from './acts';
 import { conversationalDoc } from './conversationalDocs';
+import { photoDocInterruptsNote } from './photoDocs/intent';
 
 export const isNote = (f: { note?: boolean } | undefined): boolean => f?.note === true;
 
@@ -55,6 +56,7 @@ export function noteKeeps(text: string, today: string): boolean {
   if (!s) return true;
   if (startsNote(s) || stopsRoom(s)) return true;
   if (addressesLuna(s)) return false;
+  if (photoDocInterruptsNote(s)) return false;
   if (wantsDocument(s)) return false;
   const said = bare(s);
   if (conversationAct(said, today) || conversationAct(s, today)) return false;

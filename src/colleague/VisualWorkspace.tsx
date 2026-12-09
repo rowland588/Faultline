@@ -9,6 +9,7 @@ import { onDataChange } from '../db';
 import { dashboardTimes, exploreDashboard, pinDashboardView, refreshDashboard, resetDashboardView } from './dashboardTracking';
 import { customRange, explorationOn, kpiLabel, presetRange, RANGE_PRESETS, toggleKpi, type DashboardView, type DashboardViewState, type RangePreset } from './dashboardView';
 import { deliverBlob } from '../lib/savePdf';
+import { downloadBoardDocx } from './photoDocs/docx';
 import { paneSrc, WORK_PANE } from '../lib/pane';
 import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
@@ -195,6 +196,7 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
       </span>}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}
       <button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button>
+      {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} data-artifact-preview={artifact.id} />}
   </div>;
