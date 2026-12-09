@@ -10,6 +10,8 @@ import { filmRequest } from '../colleague/lessonFilm';
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
+import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
+import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
@@ -1532,6 +1534,18 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         return true;
       }
       if (noteKeeps(text, todayISO())) {
+        if (/^(?:not now|leave it)$/i.test(text.trim())) {
+          const declined = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
+          if (declined) {
+            await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: declined.words, byCode: true } as ColleagueTurn);
+            if (hall) setHallGlass(declined.words);
+            if (spokenNow && voiceOn.current) {
+              vMove({ type: 'reply-words' }); setSaying(declined.words);
+              speak(declined.words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+            }
+            return true;
+          }
+        }
         if (recordsRoom(text)) beginRoomRef.current();
         else if (stopsRoom(text)) void stopRoomRef.current();
         const offered = placeOffer(text);
@@ -1542,6 +1556,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       if (wantsDocument(text)) return false;
     }
     if (waits.current.size || discussionOnly(text)) return false;
+    const photo = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
+    if (photo) {
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: photo.words, byCode: photo.byCode, ...(photo.suggestions.length ? { suggestions: photo.suggestions } : {}), ...(photo.photoReading ? { photoReading: true } : {}), ...(photo.artifact ? { artifactId: photo.artifact.id } : {}) } as ColleagueTurn);
+      if (photo.artifact && shownNow.current) showWork(artifactRef(photo.artifact.id, photo.artifact.title), { made: true });
+      if (hall) setHallGlass(photo.words);
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(photo.words);
+        speak(photo.words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(photo.words, reopen);
+      return true;
+    }
     if (await speakColumn({ ...ctx(), conversationId: cid }, text)) return true;
     if (await speakMakerRate({ ...ctx(), conversationId: cid }, text)) return true;
     if (presentWholePack(text)) {
@@ -3001,7 +3026,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {t.answering === 'waiting' && here && job && <JobList job={job} live />}
         {t.answering === 'waiting' && !here && <p className="sub ai-line">{t.why ?? 'Not answered yet.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {t.answering === 'failed' && <p className="sub ai-line is-off" data-ai-failed>{t.why ?? 'Luna could not answer.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
-        {!t.answering && t.text && <Words text={t.text} check={t.unsure} />}
+        {t.photoReading && !t.answering ? <PhotoReadingCard text={t.text ?? ''} onUse={edited => onSuggest(edited)} onLeave={() => onSuggest('Not now')} /> : !t.answering && t.text ? <Words text={t.text} check={t.unsure} /> : null}
         {!activeGallery && !t.answering && outs && <ReplyCharts request={request} steps={used} results={outs.results} charts={outs.charts} onShow={onShow} />}
         {threadArtifacts.map(r => onShow && (
           <ConversationArtifactCard key={`${r.kind}:${r.id}`} ref={r} preview={used.find(u => u.refs.some(x => x.kind === r.kind && x.id === r.id))?.says} onOpen={() => onShow(r)} />

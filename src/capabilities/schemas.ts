@@ -1593,4 +1593,16 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
       reportId: str('A report in this conversation, when they named one rather than “this”', 80),
     }, ['to']),
   },
+  {
+    name: 'confirm_board_reading',
+    kind: 'write',
+    description: 'Keep the reading of a photographed board as the source for the documents that follow. Call it only after he has confirmed or corrected the reading. Pass edited when he changed the words. Do not invent a line, a name, or a figure. [unclear] stays until he replaces it.',
+    input_schema: obj({ edited: str('The corrected reading, when he changed it', 20000) }),
+  },
+  {
+    name: 'save_board_document',
+    kind: 'write',
+    description: 'Save the document that is waiting, built from the confirmed board reading, into Artifacts. Call it only after he says to save it. The layout is the app\'s. A figure must already be in the photo, his words, or an earlier document in the set.',
+    input_schema: obj({}),
+  },
 ];
