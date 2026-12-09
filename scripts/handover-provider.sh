@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Switch Luna's live chat provider. Prints secret names and the proof's model id. Never prints a secret value.
-# Usage: handover-provider.sh handover-grok|handover-claude
+# Usage: handover-provider.sh handover-grok|handover-claude|handover-openai
 set -euo pipefail
 
 WHICH="${1:-}"
 PROJECT_REF="${PROJECT_REF:-eqdigvzbljofxznqtfia}"
-if [ "$WHICH" != "handover-grok" ] && [ "$WHICH" != "handover-claude" ]; then
-  echo "::error::Use handover-grok or handover-claude."
+if [ "$WHICH" != "handover-grok" ] && [ "$WHICH" != "handover-claude" ] && [ "$WHICH" != "handover-openai" ]; then
+  echo "::error::Use handover-grok, handover-claude or handover-openai."
   exit 1
 fi
 if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
@@ -16,12 +16,16 @@ fi
 
 NAMES=$(supabase secrets list --project-ref "$PROJECT_REF" --output json | jq -r '.[].name')
 echo "Secret names present:"
-printf '%s\n' "$NAMES" | grep -E '^(XAI_API_KEY|ANTHROPIC_API_KEY|LUNA_PROVIDER|LUNA_GROK_MODEL)$' | sort || true
+printf '%s\n' "$NAMES" | grep -E '^(XAI_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|LUNA_PROVIDER|LUNA_GROK_MODEL|LUNA_OPENAI_MODEL)$' | sort || true
 
 has() { printf '%s\n' "$NAMES" | grep -qx "$1"; }
 
 if [ "$WHICH" = "handover-grok" ] && ! has XAI_API_KEY; then
   echo "::error::XAI_API_KEY is not on this project. Chat stays on its current provider."
+  exit 1
+fi
+if [ "$WHICH" = "handover-openai" ] && ! has OPENAI_API_KEY; then
+  echo "::error::OPENAI_API_KEY is not on this project. Add it under Edge Functions secrets. Chat stays on its current provider."
   exit 1
 fi
 
@@ -49,7 +53,10 @@ ask() {
 
 load_check_key
 
-if [ "$WHICH" = "handover-grok" ]; then
+if [ "$WHICH" = "handover-openai" ]; then
+  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=openai
+  echo "LUNA_PROVIDER=openai. Restore with handover-grok. The key itself was not set by this script."
+elif [ "$WHICH" = "handover-grok" ]; then
   echo "Catalogue check before the switch:"
   CATALOGUE=$(ask '{"task":"grok-model-access"}')
   echo "$CATALOGUE"
@@ -68,7 +75,7 @@ echo "Refreshing assist and the parked-job worker so they read the provider."
 supabase functions deploy assist --project-ref "$PROJECT_REF" --yes
 supabase functions deploy colleague-job --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 
-if [ "$WHICH" != "handover-grok" ]; then
+if [ "$WHICH" = "handover-claude" ]; then
   exit 0
 fi
 
@@ -76,16 +83,25 @@ TODAY=$(date -u +%F)
 echo "Proof reply, using the configured provider:"
 PROOF=$(ask "{\"task\":\"colleague\",\"turns\":[{\"role\":\"person\",\"text\":\"Hello Luna.\"}],\"images\":[],\"focus\":\"\",\"today\":\"${TODAY}\"}")
 echo "$PROOF"
-if printf '%s' "$PROOF" | grep -Eq '"model":"grok[-.]'; then
+if [ "$WHICH" = "handover-openai" ] && printf '%s' "$PROOF" | grep -Eq '"model":"(gpt-|o[0-9])'; then
+  echo "Handover proved: the live colleague reply used ChatGPT."
+  exit 0
+fi
+if [ "$WHICH" = "handover-grok" ] && printf '%s' "$PROOF" | grep -Eq '"model":"grok[-.]'; then
   echo "Handover proved: the live colleague reply used Grok."
   exit 0
 fi
 if printf '%s' "$PROOF" | grep -Eq '"code":"(check_allowance|monthly_budget|budget_unavailable)"'; then
-  echo "::warning::The provider secret is grok. The proof reply was not sent because the exam allowance or the monthly budget refused it."
+  echo "::warning::The provider secret was set. The proof reply was not sent because the exam allowance or the monthly budget refused it."
   exit 0
 fi
-echo "::error::The proof reply was not served by Grok. Restoring LUNA_PROVIDER=claude."
-supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=claude
+if [ "$WHICH" = "handover-openai" ]; then
+  echo "::error::The proof reply was not served by ChatGPT. Restoring LUNA_PROVIDER=grok."
+  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=grok
+else
+  echo "::error::The proof reply was not served by Grok. Restoring LUNA_PROVIDER=claude."
+  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=claude
+fi
 supabase functions deploy assist --project-ref "$PROJECT_REF" --yes
 supabase functions deploy colleague-job --project-ref "$PROJECT_REF" --no-verify-jwt --yes
 exit 1

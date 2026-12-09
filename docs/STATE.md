@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## ChatGPT is ready, and Grok still speaks · 9 December 2026
+
+Luna can use ChatGPT as well as Grok and Claude. The live provider stays Grok. Nothing in a normal answer changes until the owner switches. The switch is `LUNA_PROVIDER=grok|claude|openai` (unset means grok). An owner-only row in Luna’s Settings shows which one is on, asks before it changes, and has Test ChatGPT, which checks the key and does not switch. If ChatGPT is selected and `OPENAI_API_KEY` is missing, the gateway says “ChatGPT key isn't set yet” and does not fall back. Model ids sit in `src/lib/lunaProvider.ts` (`gpt-6.2-sol` for the work, `gpt-6-luna` for a light turn). Usage is priced on the same ledger. Figures stay the app’s. The key is a Supabase Edge Function secret. It is not set in this change, and it never reaches the browser. The in-app switch also needs `supabase/LUNA_PROVIDER.sql` applied by hand; until that table exists, the env is the switch. Speech stays on xAI. Mail stays on Resend or Outlook. There is no embedding model and no transcription model: the phone’s own hearing still writes the words.
+
+The room tour was not given a new scene. It is live when this commit is the production build. The assist and colleague-job functions are live when the Deploy server functions action for this commit has succeeded.
+
 ## A photographed board becomes a document · 9 December 2026
 
 It is live when this commit is the production build. He photographs a whiteboard, a flip chart, a tier board, a sticky-note session or a printed sheet — with the camera (`capture=environment`) or an upload, including a photograph already on the note. A live walk stores each one as a photo turn (`walkPhotoRecord`, with its caption). “Read this board” uses those turns. Luna reads the photos through the existing `brief-read` task (the same assist function and the same allowance). The reply is “Here's what I read from the board”, in a box he can correct. A word that could not be read stays `[unclear]`. Nothing is invented. “Use this reading” keeps that reading as the source for the set. Until then, no document is built.

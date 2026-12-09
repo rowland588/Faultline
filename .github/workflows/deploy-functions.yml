@@ -6,8 +6,9 @@
 # (Account › Access Tokens). It never appears in the app, in a log or in a commit. Without it, the job stops at its first step and
 # says so; nothing is deployed and the live functions are untouched.
 #
-# Run this workflow by hand with function `handover-grok` to make Grok the live chat provider, or `handover-claude` to switch back.
-# That path checks the xAI key is present, sets LUNA_PROVIDER, and refreshes assist and colleague-job. It prints secret names only.
+# Run this workflow by hand with function `handover-grok` to make Grok the live chat provider, `handover-claude` to switch to Claude,
+# or `handover-openai` to switch to ChatGPT. That path checks the matching key name is present, sets LUNA_PROVIDER, and refreshes
+# assist and colleague-job. It prints secret names only. It never writes OPENAI_API_KEY.
 #
 # Before deploying, the gateway's copies are checked against the app's own sources (scripts/sync-assist.mjs): a copy that has drifted
 # fails the job, so the live AI service always runs the same words, schemas and checks the app was tested with.
@@ -87,7 +88,7 @@ jobs:
       - name: Deploy
         run: |
           WHICH="${{ github.event.inputs.function || 'all' }}"
-          if [ "$WHICH" = "handover-grok" ] || [ "$WHICH" = "handover-claude" ]; then
+          if [ "$WHICH" = "handover-grok" ] || [ "$WHICH" = "handover-claude" ] || [ "$WHICH" = "handover-openai" ]; then
             bash scripts/handover-provider.sh "$WHICH"
             exit 0
           fi
