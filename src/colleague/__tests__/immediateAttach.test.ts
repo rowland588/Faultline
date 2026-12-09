@@ -62,5 +62,16 @@ describe('how many columns the loss report reads', () => {
     expect(result.input.sheets[0].columnCount).toBe(30);
     expect(result.input.sheets[0].columnsRead).toBe(24);
     expect(result.input.sheets[0].columns).toHaveLength(24);
+    expect(result.text.startsWith('By day: 24 of 30 columns read.')).toBe(true);
+  });
+
+  it('says a Windows-1252 note from the profile above the headline', async () => {
+    const columns = [column('Cause', 'text', 0), column('Lost time', 'number', 1)];
+    setWorkbookBackend({
+      grid: async () => ({ sheet: 'By day', matched: 1, capped: false, columns: ['Cause', 'Lost time'], rows: [['Jam', 10]] }),
+    } as unknown as WorkbookBackend);
+    const result = await immediateFromWorkbook('w', { ...profile(columns), encodingNote: 'Read as Windows-1252; the file is not UTF-8.' });
+    expect(result.input.encodingNote).toBe('Read as Windows-1252; the file is not UTF-8.');
+    expect(result.text.startsWith('Read as Windows-1252; the file is not UTF-8.\nImmediate loss report')).toBe(true);
   });
 });

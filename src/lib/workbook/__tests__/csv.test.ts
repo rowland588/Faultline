@@ -55,6 +55,7 @@ describe('a comma- or tab-separated table', () => {
     const p = await readWorkbook(bytesOf(raw), store, { id: 'cp', name: 'costs.csv' });
     const grid = await sheetGrid(store, p, { sheet: p.sheets[0].name, columns: ['Note'] });
     expect(grid.rows[0][0]).toBe('£ lost');
+    expect(p.encodingNote).toBe('Read as Windows-1252; the file is not UTF-8.');
 
     const text = 'Reason,Minutes\nJam,40\nFilm,10\n';
     const utf16 = new Uint8Array(2 + text.length * 2);
@@ -65,6 +66,7 @@ describe('a comma- or tab-separated table', () => {
     expect(tabularEncodingNote(wide)).toBeNull();
     const store2 = new MemoryStore();
     const p2 = await readWorkbook(bytesOf(utf16), store2, { id: 'u16', name: 'wide.csv' });
+    expect(p2.encodingNote).toBeUndefined();
     const summed = await runQuery(store2, p2, { sheet: p2.sheets[0].name, groupBy: [], measures: [{ op: 'sum', column: 'Minutes' }] });
     expect(summed.totals).toEqual([50]);
   });

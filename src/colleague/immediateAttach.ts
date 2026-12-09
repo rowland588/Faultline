@@ -7,15 +7,6 @@ import { roleOfLabel } from '../lib/immediate/guessColumns';
 import { lossReport, type ImmediateInput, type ImmediateReport, type ImmediateSheet, type LineMoney } from '../lib/immediate/lossReport';
 import { columnCapFor } from '../lib/workbook/reshape';
 
-declare module '../lib/immediate/lossReport' {
-  interface ImmediateSheet {
-    /** Visible columns on the sheet before the read was capped. */
-    columnCount?: number;
-    /** Visible columns actually read. */
-    columnsRead?: number;
-  }
-}
-
 function filled(c: ColumnProfile): number {
   return c.counts.number + c.counts.text + c.counts.date + c.counts.bool;
 }
@@ -62,6 +53,7 @@ export async function immediateFromWorkbook(id: string, profile: WorkbookProfile
     ...(o.line ? { line: o.line } : {}),
     ...(o.force ? { force: o.force } : {}),
     ...(remembered.length ? { remembered } : {}),
+    ...(profile.encodingNote ? { encodingNote: profile.encodingNote } : {}),
   };
   return { ...lossReport(input), input };
 }
