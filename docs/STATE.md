@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A document emailed in the same turn is the document · 9 December 2026
+
+When he asks Luna to make a document and email it, the document is saved before the confirm card. The card names each file, its size, and a preview of the words. The email attaches the HTML the app already exports, and a PDF and a Word file of the same words, with a short summary in the message. An empty file is refused and nothing is sent. A chart still goes as its SVG. A dictated message is unchanged.
+
+The room tour was not given a new scene. Resend accepts the HTML, PDF and Word files once the luna-mail function from this commit is deployed. A chart email and a message with no file are unchanged.
+
 ## ChatGPT is ready, and Grok still speaks · 9 December 2026
 
 Luna can use ChatGPT as well as Grok and Claude. The live provider stays Grok. Nothing in a normal answer changes until the owner switches. The switch is `LUNA_PROVIDER=grok|claude|openai` (unset means grok). An owner-only row in Luna’s Settings shows which one is on, asks before it changes, and has Test ChatGPT, which checks the key and does not switch. If ChatGPT is selected and `OPENAI_API_KEY` is missing, the gateway says “ChatGPT key isn't set yet” and does not fall back. Model ids sit in `src/lib/lunaProvider.ts` (`gpt-6.2-sol` for the work, `gpt-6-luna` for a light turn). Usage is priced on the same ledger. Figures stay the app’s. The key is a Supabase Edge Function secret. It is not set in this change, and it never reaches the browser. The in-app switch also needs `supabase/LUNA_PROVIDER.sql` applied by hand; until that table exists, the env is the switch. Speech stays on xAI. Mail stays on Resend or Outlook. There is no embedding model and no transcription model: the phone’s own hearing still writes the words.

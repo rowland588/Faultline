@@ -2,7 +2,7 @@
  * the person, Not now is sent back as declined, a write the person may not make never becomes a card, the rounds stop
  * at six, the gateway off is said (src/colleague/colleagueAsk). */
 import { describe, expect, it } from 'vitest';
-import { CARRY_ON, CLOSE_NOW, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carryOnNote, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
+import { CARRY_ON, CLOSE_NOW, JOB_MS, MAX_LEGS, MAX_ROUNDS, NOT_RUN, STOPPED, STOP_NOTE, TOO_MANY, carryOnNote, carriedText, colleagueLoop, lookAgain, lookNotFinishedSaid, orderCalls, readAnswer, tooMany, type ColleagueBody, type GatewayAnswer, type LoopDeps, type Step } from '../colleagueAsk';
 import { readColleagueAsk } from '../../tools/colleague/colleagueAssist';
 import { JOB_CLOSE_WORDS, wordCount } from '../job';
 import { LOOK_AGAIN, lendsNothing } from '../figureCheck';
@@ -641,6 +641,28 @@ describe('carryOnNote', () => {
     expect(note).toContain(CARRY_ON.slice(0, 40));
     expect(note).toMatch(/minute/);
     expect(note).toMatch(/2 of 4 done/);
+  });
+});
+
+describe('a document is saved before the email card', () => {
+  const callOf = (id: string, name: string) => ({ id, name, input: {} });
+  it('moves a document asked after the email to before the card, and leaves a normal round in order', () => {
+    expect(orderCalls([callOf('e', 'send_email'), callOf('d', 'build_report')]).map(c => c.name)).toEqual(['build_report', 'send_email']);
+    expect(orderCalls([callOf('q', 'query_data'), callOf('e', 'send_email'), callOf('w', 'write_document')]).map(c => c.name)).toEqual(['write_document', 'query_data', 'send_email']);
+    expect(orderCalls([callOf('d', 'build_report'), callOf('e', 'send_email')]).map(c => c.name)).toEqual(['build_report', 'send_email']);
+    expect(orderCalls([callOf('e', 'send_email'), callOf('r', 'list_problems')]).map(c => c.name)).toEqual(['send_email', 'list_problems']);
+  });
+  it('runs the document before the email card is prepared', async () => {
+    const events: string[] = [];
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'e', name: 'send_email', input: { to: 'a@b.test' } }, { id: 'd', name: 'build_report', input: { title: 'Shift note' } }] },
+      { ok: true, reply: 'Have a look at the card.' },
+    ], { confirm: true });
+    r.deps.describe = n => n === 'build_report' ? { kind: 'local', title: 'Build the report' } : n === 'send_email' ? { kind: 'write', title: 'Send this email' } : undefined;
+    r.deps.run = async call => { events.push('run:' + call.name); return { ok: true, says: call.name + ' ran', refs: [] }; };
+    r.deps.prepare = async call => { events.push('prepare:' + call.name); return { ok: true, title: 'Send this email', preview: 'Sending.', input: {} }; };
+    await colleagueLoop(ask, r.deps);
+    expect(events).toEqual(['run:build_report', 'prepare:send_email', 'run:send_email']);
   });
 });
 

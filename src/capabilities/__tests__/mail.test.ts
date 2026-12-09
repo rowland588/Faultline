@@ -295,10 +295,52 @@ describe('contacts and the confirm gate', () => {
     const sent = await reg.runCall(ctx(), command, { confirmed: true });
     expect(sent.ok).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const posted = JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body) as { message: { attachments?: { name: string; contentType: string }[] } };
+    const posted = JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body) as { message: { attachments?: { name: string; contentType: string; contentBytes: string }[] } };
     expect(posted.message.attachments?.[0]).toMatchObject({ name: 'Line-2-downtime.html', contentType: 'text/html' });
     const study = await db.getStudy('conv');
     const reports = (study?.facts as { reports?: { sent?: { to: string; name?: string; subject: string }[] }[] }).reports;
     expect(reports?.[0].sent).toEqual([expect.objectContaining({ to: 'dave.smith@acme.test', name: 'Dave Smith', subject: 'Line 2 downtime' })]);
+    const html = atob(posted.message.attachments?.[0].contentBytes as string);
+    expect(html).toContain('Jams cost 15 minutes.');
+    expect(html.length).toBeGreaterThan(80);
+  });
+
+  it('a document made in this turn is attached in full, and an empty one is refused', async () => {
+    const { reg } = await seed();
+    const fetch = vi.fn(async () => ({ status: 202 }));
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('faultline.ms.session', JSON.stringify({ access: 'tok', expiresAt: Date.now() + 3_600_000, mail: true }));
+    const words = 'The filler stopped for a jam at the infeed and the crew cleared it.';
+    const made = await reg.runCall(ctx(), call('build_report', {
+      title: 'Shift handover',
+      sections: [{ kind: 'text', heading: 'What happened', text: words }],
+    }), { confirmed: false });
+    expect(made.ok).toBe(true);
+    const command = call('send_email', { to: 'dave.smith@acme.test', who: 'Dave Smith' });
+    const preview = await reg.previewCall(ctx(), command);
+    expect(preview.ok && preview.says).toMatch(/Preview: .*filler stopped/);
+    expect(preview.ok && preview.says).toMatch(/Attachment: Shift-handover\.html \(\d/);
+    expect(preview.ok && preview.says).toMatch(/Shift-handover\.pdf/);
+    expect(preview.ok && preview.says).toMatch(/Shift-handover\.docx/);
+    expect(fetch).not.toHaveBeenCalled();
+    const sent = await reg.runCall(ctx(), command, { confirmed: true });
+    expect(sent.ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const posted = JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body) as { message: { body: { content: string }; attachments: { name: string; contentType: string; contentBytes: string }[] } };
+    expect(posted.message.body.content).toContain(words);
+    expect(posted.message.body.content).toContain('The full document is attached.');
+    const html = posted.message.attachments.find(a => a.name.endsWith('.html'));
+    expect(html?.contentType).toBe('text/html');
+    expect(atob(html!.contentBytes)).toContain(words);
+    expect(atob(posted.message.attachments.find(a => a.name.endsWith('.pdf'))!.contentBytes).startsWith('%PDF')).toBe(true);
+    expect(posted.message.attachments.find(a => a.name.endsWith('.docx'))!.contentBytes.length).toBeGreaterThan(40);
+
+    const blank = await reg.runCall(ctx(), call('build_report', { title: 'Empty note' }), { confirmed: false });
+    expect(blank.ok).toBe(true);
+    fetch.mockClear();
+    const refused = await reg.runCall(ctx(), call('send_email', { to: 'dave.smith@acme.test' }), { confirmed: true });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.why).toMatch(/no content yet/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

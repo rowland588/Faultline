@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deliver, validMail, type DeliveryStore, type Reservation } from './resend';
+import { attachmentBytes, deliver, validMail, type DeliveryStore, type Reservation } from './resend';
 
 const mail = { to: 'recipient@example.test', subject: 'Shift handover', body: 'Please review line A.' };
 const config = { apiKey: 'unit-test', from: 'Luna <luna@example.test>' };
@@ -26,7 +26,8 @@ describe('Resend delivery', () => {
   });
   it('retries the original body after a lost response, including its attachment', async () => {
     const { store } = ledger();
-    const chart = { ...mail, attachments: [{ name: 'Downtime.svg', contentType: 'image/svg+xml', bytes: 'YQ==' }] };
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><text>Downtime</text></svg>';
+    const chart = { ...mail, attachments: [{ name: 'Downtime.svg', contentType: 'image/svg+xml', bytes: btoa(svg) }] };
     const failed = vi.fn(async () => { throw new Error('timeout'); });
     await expect(deliver(store, 'owner', key, chart, config, failed)).rejects.toThrow('timeout');
     await expect(deliver(store, 'owner', key, { ...mail, to: 'different@example.test' }, config, failed)).rejects.toThrow('different recipient');
@@ -47,5 +48,16 @@ describe('Resend delivery', () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(validMail({ ...mail, to: mail.to + ',second@example.test' })).toBe(false);
     expect(validMail({ ...mail, subject: 'Subject\r\nOther' })).toBe(false);
+  });
+  it('accepts an HTML document that round-trips, and refuses an empty attachment', () => {
+    const html = '<p>The filler stopped for a jam at the infeed and the crew cleared it.</p>';
+    const bytes = btoa(html);
+    const file = { name: 'Shift-handover.html', contentType: 'text/html', bytes };
+    expect(validMail({ ...mail, attachments: [file] })).toBe(true);
+    expect(new TextDecoder().decode(attachmentBytes(bytes)!)).toBe(html);
+    expect(validMail({ ...mail, attachments: [{ ...file, bytes: 'YQ==' }] })).toBe(false);
+    expect(validMail({ ...mail, attachments: [{ ...file, bytes: '' }] })).toBe(false);
+    expect(attachmentBytes('YQ==')?.length).toBe(1);
+    expect(validMail({ ...mail, attachments: [{ name: 'Shift-handover.html', contentType: 'image/svg+xml', bytes }] })).toBe(false);
   });
 });

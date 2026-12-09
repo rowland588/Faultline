@@ -5,6 +5,7 @@
  * already assembled by the app (lib/mail/draft) — this only posts them. */
 import { GRAPH, SignInNeeded } from './graph';
 import { accessToken, mailConnected } from './auth';
+import { filesSendable } from '../mail/draft';
 
 export const CONNECT_OUTLOOK = '/factory/data?ms=1&mail=1';
 export const CONNECT_SAYS = 'Outlook is not connected — Connect Outlook on Data connections so Luna can send from your Microsoft 365 mailbox. Nothing was sent.';
@@ -32,6 +33,8 @@ export async function sendMail(m: GraphMail): Promise<{ ok: true } | { ok: false
     toRecipients: [{ emailAddress: { address: m.to, ...(m.toName ? { name: m.toName } : {}) } }],
   };
   if (m.attachments?.length) {
+    const empty = filesSendable(m.attachments);
+    if (empty) return { ok: false, why: empty };
     message.attachments = m.attachments.map(a => ({
       '@odata.type': '#microsoft.graph.fileAttachment',
       name: a.name, contentType: a.contentType, contentBytes: a.bytes,
