@@ -137,3 +137,4 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
 
 export function reportHtml(i: HtmlReportInputs): Blob {
   return new Blob([reportHtmlDocument(i)], { type: 'text/html;charset=utf-8' });
+}
