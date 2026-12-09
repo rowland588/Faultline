@@ -45,3 +45,4 @@ export * from './db/lineRecords';
 export * from './db/machineMerge';
 export * from './db/standingJobs';
 export * from './db/makerRates';
+export * from './db/mailContacts';

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Contacts · 9 December 2026
+
+Luna → Settings → Contacts (`#/ai/contacts`). Add, edit and delete a person: name, email, role, and an optional team. A bad email and a duplicate email are said in words. The page says adding someone does not invite them to Faultline and does not create an account. The list is the people Luna can match when he says send the report to a name, a role or a team.
+
 ## She speaks first · 5 December 2026
 
 On Luna home and in a Luna conversation, when one customer is in hand, a note above the turns names the one thing Today's briefing says wants the person. The word beside it is Late, New, Behind, or Due soon. Show me writes that sentence into the conversation and opens Actions, the problem, or the project the briefing already points at. OK puts that sentence away on this device. A clear day shows no note. With several customers and none chosen, no note is shown.

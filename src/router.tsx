@@ -86,6 +86,7 @@ import { LunaProductTheme } from './colleague/lunaProductTheme';
 import { useAiMode } from './colleague/aiMode';
 const MyTemplatesScreen = lazy(() => import('./screens/MyTemplatesScreen').then(m => ({ default: m.MyTemplatesScreen })));
 const AiUsageScreen = lazy(() => import('./screens/AiUsageScreen').then(m => ({ default: m.AiUsageScreen })));
+const MailContactsScreen = lazy(() => import('./screens/MailContactsScreen').then(m => ({ default: m.MailContactsScreen })));
 const LunaExamScreen = lazy(() => import('./screens/LunaExamScreen').then(m => ({ default: m.LunaExamScreen })));
 const DocScreen = lazy(() => import('./tools/doc/DocScreen').then(m => ({ default: m.DocScreen })));
 const ScoredScreen = lazy(() => import('./tools/scored/ScoredScreen').then(m => ({ default: m.ScoredScreen })));
@@ -291,6 +292,7 @@ function app(route: Route, aiOn: boolean) {
   if (route.name === 'business') return <BusinessPeopleScreen />;
   /* AI MODE (8 November, src/colleague) — the colleague's conversation; the door is in the top bar, not the menu */
   if (route.name === 'aiUsage') return <AiUsageScreen />;
+  if (route.name === 'aiContacts') return <MailContactsScreen />;
   if (route.name === 'aiExam') return <LunaExamScreen />;
   if (route.name === 'tools') return <ToolsScreen />;
   /* MY TEMPLATES (C5) — the consultant's own, offered at any customer */

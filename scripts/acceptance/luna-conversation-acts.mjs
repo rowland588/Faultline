@@ -77,7 +77,7 @@ ok(asks.length === 0, '4 send — no gateway');
 const card = page.locator('[data-card="send_email"]');
 await card.waitFor({ state: 'visible', timeout: 8000 });
 ok((await card.getAttribute('data-card-status')) === 'waiting', '4 a confirm card — nothing sent yet');
-await card.getByRole('button', { name: 'Not now' }).click();
+await card.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(400);
 ok((await page.locator('[data-card="send_email"][data-card-status="declined"]').count()) === 1, '4 Not now — nothing sent');
 ok(/not now|nothing was sent/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()), '4 she says nothing was sent');
@@ -105,7 +105,7 @@ const scheduleIds = () => page.evaluate(async () => (await (await import('/src/d
 const beforeDecline = await scheduleIds();
 const scheduleTurnId = await sched.locator('xpath=ancestor::li[@data-turn][1]').getAttribute('data-turn');
 const scheduleTurn = page.locator(`[data-turn="${scheduleTurnId}"]`);
-await sched.getByRole('button', { name: 'Not now' }).click();
+await sched.getByRole('button', { name: 'Cancel' }).click();
 await scheduleTurn.locator('[data-card="send_email"][data-card-status="declined"]').waitFor();
 const acknowledgement = scheduleTurn.locator('.ai-words:not([data-ai-growing])').getByText('You said not now — no schedule was added.', {exact:true});
 await acknowledgement.waitFor({timeout:35000});

@@ -1036,6 +1036,24 @@ export const MAPS: Record<SyncKind, EntityMap> = {
     }),
   },
 
+  mail_contacts: {
+    clock: l => (l as import('../lib/mail/contacts').MailContact).updatedAt,
+    mediaKeys: () => [],
+    toRow: (l, fallbackOwner) => {
+      const c = l as import('../lib/mail/contacts').MailContact;
+      return {
+        id: c.id, owner_id: fallbackOwner, name: c.name, email: c.email,
+        role: c.role ?? null, team: c.team ?? null,
+        created_at: c.createdAt, updated_at: c.updatedAt, deleted_at: c.deletedAt ?? null,
+      };
+    },
+    fromRow: (r) => ({
+      id: r.id as string, name: (r.name as string) ?? '', email: (r.email as string) ?? '',
+      ...(r.role ? { role: r.role as string } : {}), ...(r.team ? { team: r.team as string } : {}),
+      createdAt: Number(r.created_at) || 0, updatedAt: Number(r.updated_at) || 0, deletedAt: n(r.deleted_at),
+    }),
+  },
+
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1089,5 +1107,7 @@ export const SYNC_KINDS: SyncKind[] = [
   // Faultline's knowledge (supabase/KNOWLEDGE.sql): last of all, after every record an entry can name, so a cloud without it refuses it alone
   'knowledge',
   'standing_jobs', 'standing_job_runs',
+  // last, so a cloud that has not had MAIL_CONTACTS.sql yet skips this kind alone (supabase/MAIL_CONTACTS.sql)
+  'mail_contacts',
 ];
 

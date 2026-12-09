@@ -213,6 +213,11 @@ export function ReportCard({ documentView = false, report, version, latest, resu
     <div className="ai-out ai-report" data-report={report.id} data-report-version={report.version}>
       <p className="ai-out-k">{report.form === 'presentation' ? 'Presentation' : 'Report'} {report.id} · version {report.version}</p>
       <p className="ai-out-t">{report.title}</p>
+      {report.sent?.length ? (
+        <ul className="sub" data-report-sent={report.id}>
+          {report.sent.map(s => <li key={`${s.at}:${s.to}`}>Sent to {s.name ? `${s.name} <${s.to}>` : s.to} · {new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · {s.subject}</li>)}
+        </ul>
+      ) : null}
       {report.sourceNote && <p className="sub">{report.sourceNote}</p>}
       {opening ? (
         <>

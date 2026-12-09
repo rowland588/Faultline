@@ -72,7 +72,9 @@ describe('what this attaches', () => {
     if ('why' in t) return;
     expect(t.kind).toBe('report');
     expect(t.body).toContain('Jams cost 15 minutes.');
-    expect(t.file).toBeUndefined();
+    expect(t.file?.contentType).toBe('text/html');
+    expect(t.file?.name).toMatch(/\.html$/);
+    expect(t.file?.bytes).toBeTruthy();
   });
   it('nothing to send is said; a covering line sits above and does not replace the figures', () => {
     expect(thisOf({ results: [], charts: [], reports: [] })).toEqual({ why: expect.stringMatching(/nothing in this conversation/i) });

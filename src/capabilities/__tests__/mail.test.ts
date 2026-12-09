@@ -64,7 +64,7 @@ describe('find_person', () => {
     const { setActiveClient } = await import('../../lib/activeClient');
     setActiveClient('Acme Foods');
     const inHand = await reg.runCall(ctx(), call('find_person', { who: 'John Brook' }), { confirmed: false });
-    expect(inHand.ok && inHand.says).toMatch(/Nobody in People/);
+    expect(inHand.ok && inHand.says).toMatch(/Nobody in People or in Contacts/);
     expect(JSON.stringify(inHand)).not.toMatch(/Filler drips/);
   }, 30_000);
   it('hides archived and unassigned People addresses while keeping active, explicitly placed recipients', async () => {
@@ -245,5 +245,60 @@ describe('Luna sender', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.why).toMatch(/Finish Resend setup/);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('contacts and the confirm gate', () => {
+  it('resolves Dave, a role and a team, and asks when it is ambiguous or unknown', async () => {
+    const { db, reg } = await seed();
+    await db.saveMailContact({ name: 'Dave Smith', email: 'dave.smith@acme.test', role: 'Shift manager', team: 'Nights' });
+    await db.saveMailContact({ name: 'Dana Cole', email: 'dana@acme.test', role: 'Engineer', team: 'Days' });
+    const who = async (name: string) => {
+      const result = await reg.runCall(ctx(), call('find_person', { who: name }), { confirmed: false });
+      return result.ok ? result.data : undefined;
+    };
+    expect(await who('Dave Smith')).toMatchObject({ kind: 'one', to: 'dave.smith@acme.test' });
+    expect(await who('Dave')).toMatchObject({ kind: 'one', to: 'dave.smith@acme.test' });
+    expect(await who('shift managers')).toMatchObject({ kind: 'one', to: 'dave.smith@acme.test' });
+    expect(await who('Nights')).toMatchObject({ kind: 'one', to: 'dave.smith@acme.test' });
+    await db.saveMailContact({ name: 'Dave Jones', email: 'dave.jones@acme.test', role: 'Shift manager', team: 'Days' });
+    expect(await who('Dave')).toMatchObject({ kind: 'several' });
+    expect(await who('shift managers')).toMatchObject({ kind: 'several' });
+    expect(await who('Pat Nobody')).toMatchObject({ kind: 'none' });
+    const members = await (await (await import('../../db/core')).getDB()).getAll('organisation_members');
+    expect(members.map(m => m.email)).not.toContain('dave.smith@acme.test');
+    expect(members.map(m => m.email)).not.toContain('dave.jones@acme.test');
+  });
+
+  it('shows who, the subject, a preview and the attachment, and sends nothing until confirmed', async () => {
+    const { db, reg } = await seed();
+    const t = Date.now();
+    await db.patchStudy('conv', cur => ({
+      facts: {
+        ...cur.facts,
+        reports: [{ id: 'D1', title: 'Line 2 downtime', form: 'report', at: t, updated: t, version: 1, sections: [{ id: 's1', kind: 'finding', heading: 'Where the time goes', text: 'Jams cost 15 minutes.', evidence: ['R1'] }] }],
+      } as never,
+    }));
+    const fetch = vi.fn(async () => ({ status: 202 }));
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('faultline.ms.session', JSON.stringify({ access: 'tok', expiresAt: Date.now() + 3_600_000, mail: true }));
+    const command = call('send_email', { to: 'dave.smith@acme.test', who: 'Dave Smith', reportId: 'D1' });
+    const preview = await reg.previewCall(ctx(), command);
+    expect(preview.ok && preview.says).toMatch(/To: Dave Smith <dave\.smith@acme\.test>/);
+    expect(preview.ok && preview.says).toMatch(/Subject: Line 2 downtime/);
+    expect(preview.ok && preview.says).toMatch(/Jams cost 15 minutes/);
+    expect(preview.ok && preview.says).toMatch(/Attachment: Line-2-downtime\.html/);
+    expect(fetch).not.toHaveBeenCalled();
+    const waiting = await reg.runCall(ctx(), command, { confirmed: false });
+    expect(waiting.ok).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    const sent = await reg.runCall(ctx(), command, { confirmed: true });
+    expect(sent.ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const posted = JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body) as { message: { attachments?: { name: string; contentType: string }[] } };
+    expect(posted.message.attachments?.[0]).toMatchObject({ name: 'Line-2-downtime.html', contentType: 'text/html' });
+    const study = await db.getStudy('conv');
+    const reports = (study?.facts as { reports?: { sent?: { to: string; name?: string; subject: string }[] }[] }).reports;
+    expect(reports?.[0].sent).toEqual([expect.objectContaining({ to: 'dave.smith@acme.test', name: 'Dave Smith', subject: 'Line 2 downtime' })]);
   });
 });

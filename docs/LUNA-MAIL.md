@@ -1,6 +1,8 @@
 # Email from Luna
 
-“Email me” uses the current signed-in address. For a name, Luna checks People entries attributable to the customer and owners on saved problems. The verified Faultline owner can name an archived customer to look up a contact. Opening an archived file never resumes that customer's automatic email schedule.
+“Email me” uses the current signed-in address. For a name, a role or a team, Luna checks Contacts (Settings → Contacts), then People entries attributable to the customer and owners on saved problems. A contact is not an app user: saving one does not invite them and does not create an account. One match is that address. Several matches, or none, and she asks which — she does not pick. The verified Faultline owner can name an archived customer to look up a People contact. Opening an archived file never resumes that customer's automatic email schedule.
+
+Contacts are kept on this device and sync with the other workspace rows (`public.mail_contacts`, `supabase/MAIL_CONTACTS.sql`). The confirm card names who it goes to, the subject, a short preview and the attachment. A chart stays its SVG. A report is attached as the HTML the app already exports. Send and Cancel. A confirmed send is written on that report: who, when, and the subject.
 
 
 The owner can ask Luna by voice or text to send a written message, a chart or a conversation report. Luna resolves a name with **find_person** using People and the current customer’s records. Ambiguous matches need an address. The confirmation card shows the recipient, sender, subject and content. A chart includes its SVG. A conversation report includes its sections in the email body. Each send has its own confirmation, including during an approved job.

@@ -2688,6 +2688,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       {prefsSheet && <PreferencesSheet open={prefsSheet} onClose={() => setPrefsSheet(false)} />}
       <Sheet open={settingsSheet} onClose={() => setSettingsSheet(false)} title="Settings">
         <SheetRow label="How I work" hint="what Luna always knows about how you work" onClick={() => { setSettingsSheet(false); setPrefsSheet(true); }} />
+        <SheetRow label="Contacts" hint="people you email a report to — not app users" onClick={() => { setSettingsSheet(false); nav('/ai/contacts'); }} />
         {canSpeak() && <SheetRow label="Speak replies" value={speakOn ? 'On' : 'Off'} onClick={() => { if (speakOn) stopSpeaking(); setSpeakOn(!speakOn); }} />}
         <SheetRow label="Conversation" value={talkOn ? 'On' : 'Off'} hint="she listens after each reply" onClick={() => { setTalkOn(!talkOn); if (!talkOn && !speakOn && canSpeak()) setSpeakOn(true); }} />
         <SheetRow label="Sounds" value={soundOn ? 'On' : 'Off'} onClick={() => setSoundOn(!soundOn)} />
@@ -3014,8 +3015,8 @@ function WriteCard({ u, live, hands, onCard }: { u: Used; live: boolean; hands: 
       {u.said && <p className="ai-card-said" data-card-said>Said: {u.said}</p>}
       {u.status === 'waiting' && liveCard && (
         <div className="ai-card-acts">
-          <button type="button" className="btn btn-primary" onClick={() => onCard(u.callId, true)}>Do it</button>
-          <button type="button" className="btn" onClick={() => onCard(u.callId, false)}>Not now</button>
+          <button type="button" className="btn btn-primary" onClick={() => onCard(u.callId, true)}>{u.name === 'send_email' ? 'Send' : 'Do it'}</button>
+          <button type="button" className="btn" onClick={() => onCard(u.callId, false)}>{u.name === 'send_email' ? 'Cancel' : 'Not now'}</button>
           {hands && <span className="sub ai-card-say">{SAY_TO_ANSWER}</span>}
         </div>
       )}

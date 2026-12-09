@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Contacts, and send the report to a name · 9 December 2026
+
+Settings → Contacts (`#/ai/contacts`) keeps people Luna can email: name, email, role, and an optional team. They are stored on this device and sync with the other workspace rows (`public.mail_contacts`, owner only, `supabase/MAIL_CONTACTS.sql`). Adding a contact does not invite them and does not create an account. People, and the invite that opens the front door, are unchanged.
+
+“Send the report to Dave”, a role, or a team is `find_person`. One match is that address. Several, or none, and she asks which — she does not pick. Send is a confirm card: who, subject, a short preview, and the attachment (a chart stays its SVG; a report is the HTML the app already exports). Send and Cancel. Nothing goes out before that tap. The path is the one already wired: Resend when `RESEND_API_KEY` is set, otherwise Microsoft Graph `sendMail` as the signed-in person after Connect Outlook. A confirmed send of a report is written on that report (who, when, subject).
+
+The room tour was not given a new scene. A live send still needs Resend (`RESEND_API_KEY` on the luna-mail function) or Connect Outlook. No new secret was added.
+
 ## A dashboard look is not the tracking view · 6 December 2026
 
 On a branch, not live. The HTML dashboard toolbar adds a from and to date, Last 7, 30 and 90 days, this week, last week and this week against last week, and a KPI checklist that always leaves one metric shown. Period and Line still save onto the recipe, as before. A custom range, a hidden KPI, or a line chosen while that look is open, is stored on the artifact as `viewState` and does not change what tracking refreshes until Pin this view for tracking. Reset to latest clears that look. An artifact saved without those fields refreshes as it did. The file names the range and the hidden KPIs. The content security policy and the iframe sandbox are unchanged, and the HTML still has no script.
