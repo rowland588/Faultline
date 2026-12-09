@@ -18,6 +18,7 @@ describe('the words that answer a card', () => {
   it('declines on no and not now', () => {
     expect(spokenAnswer('No.')).toEqual({ answer: 'no', said: 'No' });
     expect(spokenAnswer('Not now')?.answer).toBe('no');
+    expect(spokenAnswer('Cancel')?.answer).toBe('no');
   });
   it('never answers on anything else — a phrase inside other words, a near miss, nothing', () => {
     for (const w of ['yes', 'yeah do it', 'do it later', "don't do it", 'go ahead and check the wrapper', 'no idea what the wrapper is doing',

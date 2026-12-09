@@ -101,7 +101,8 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
   return `<section class="slide" tabindex="-1" id="s${n + 1}"><div class="slide-head"><span class="eyebrow">${esc(label)} · ${group.indexOf(s) + 1} / ${group.length}</span><h2>${esc(s.heading || label)}</h2></div><div class="slide-body">${lesson}${check}${view}${extra}</div>${footer}</section>`;
 }
 
-export function reportHtml(i: HtmlReportInputs): Blob {
+/** The same HTML the Download button saves, as text, so an email can attach it without a second layout. */
+export function reportHtmlDocument(i: HtmlReportInputs): string {
   const written = !i.dashboard && textDocument(i.report);
   const lead = i.dashboard ? undefined : guideFigure(i.report);
   const used = new Set<string>();
@@ -131,5 +132,8 @@ export function reportHtml(i: HtmlReportInputs): Blob {
   .dashboard-grid .slide{min-width:0;min-height:0;margin:0;padding:clamp(14px,2vw,25px)}.dashboard-grid h2{font-size:clamp(20px,2.6vw,33px);overflow-wrap:anywhere}
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.dashboard || written ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
-  return new Blob([html], { type: 'text/html;charset=utf-8' });
+  return html;
 }
+
+export function reportHtml(i: HtmlReportInputs): Blob {
+  return new Blob([reportHtmlDocument(i)], { type: 'text/html;charset=utf-8' });

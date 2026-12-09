@@ -23,7 +23,7 @@ import { briefJobClose, SPOKEN_WORD_CAP, wordCount } from './job';
 
 /** The whole phrases that answer a waiting card — nothing else does. */
 export const YES_PHRASES = ['yes do it', 'do it', 'go ahead', 'yes send it', 'send it'] as const;
-export const NO_PHRASES = ['no', 'not now'] as const;
+export const NO_PHRASES = ['no', 'not now', 'cancel'] as const;
 
 /** Words as compared: lower case, punctuation gone, one space between words. */
 export function normalise(s: string): string {

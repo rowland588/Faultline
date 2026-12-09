@@ -6,7 +6,11 @@ export interface Person {
   /** How they are known — a name, or the local part of an address. */
   name: string;
   email?: string;
-  /** Where they were found, in words (“People”, “Line A · owner”). */
+  /** A job they do, when a contact was saved with one (“Shift manager”). */
+  role?: string;
+  /** A team they belong to, when a contact was saved with one (“Nights”). */
+  team?: string;
+  /** Where they were found, in words (“People”, “Contacts”, “Line A · owner”). */
   how: string;
 }
 
@@ -20,7 +24,12 @@ const localOf = (email?: string): string => (email ?? '').split('@')[0] ?? '';
 /** A name from an address: “john.smith@…” → “john smith”. Never a made-up given name. */
 export const nameFromEmail = (email: string): string => localOf(email).replace(/[._]+/g, ' ').trim() || email;
 
-const hay = (p: Person): string => `${p.name} ${p.email ?? ''} ${localOf(p.email)}`.toLowerCase();
+const hay = (p: Person): string => `${p.name} ${p.role ?? ''} ${p.team ?? ''} ${p.email ?? ''} ${localOf(p.email)}`.toLowerCase();
+
+const LITTLE = new Set(['the', 'a', 'an', 'to', 'of', 'for', 'and', 'this', 'these', 'those', 'our', 'my']);
+const wordsOf = (s: string): string[] => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** “managers” matches a saved role “manager”. A short word is left as it is, so “as” does not become “a”. */
+const stem = (w: string): string => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 
 /** The same person once: by address when they have one, else by name and where. */
 export function uniquePeople(people: readonly Person[]): Person[] {
@@ -45,10 +54,11 @@ export function matchPerson(who: string, people: readonly Person[]): PersonMatch
     const one: Person = known ?? { name: nameFromEmail(email), email, how: 'typed' };
     return { kind: 'one', hits: [one] };
   }
-  const words = q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const words = wordsOf(q).filter(w => !LITTLE.has(w));
+  if (!words.length) return { kind: 'none', hits: [] };
   const hits = uniquePeople(people).filter(p => {
-    const h = hay(p);
-    return words.every(w => h.includes(w));
+    const bag = new Set(wordsOf(hay(p)));
+    return words.every(w => bag.has(w) || bag.has(stem(w)));
   });
   if (hits.length === 1 && !hits[0].email) return { kind: 'no-email', hits: [hits[0]] };
   if (hits.length === 1) return { kind: 'one', hits: [hits[0]] };

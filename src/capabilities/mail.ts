@@ -1,10 +1,12 @@
 /* Confirmed one-off email and recurring delivery from Luna. */
-import { listAllSnags, listWorkspaces } from '../db';
+import { listAllSnags, listMailContacts, listWorkspaces, patchStudy } from '../db';
 import { listOrgMembers } from '../org/orgData';
-import { covers } from '../org/organisation';
+import { covers, normEmail } from '../org/organisation';
 import { myBusinessOnDevice } from './business';
 import { customerKey } from '../lib/customers';
+import { contactAsPerson } from '../lib/mail/contacts';
 import { EMAIL, nameFromEmail, matchPerson, uniquePeople, type Person } from '../lib/mail/people';
+import type { ConvReport, ReportSent } from '../lib/data/outputs';
 import { emailBody, emailSubject, thisOf, type MailOutputs } from '../lib/mail/draft';
 import { CONNECT_OUTLOOK, CONNECT_SAYS, outlookReady, sendMail } from '../lib/microsoft/mail';
 import { lunaMailStatus, sendWithLuna, saveMailSchedule } from '../lib/mail/luna';
@@ -36,6 +38,7 @@ async function peopleNow(ctx: CapCtx, customer?: string): Promise<Person[]> {
   const members = business.org ? await listOrgMembers(business.org.id) : [];
   const directoryLines = lines.filter(line => line.orgId === business.org?.id);
   const people: Person[] = [];
+  const contacts = await listMailContacts();
   for (const member of members) {
     // An invitation grants access. It does not establish which customer an unassigned address belongs to.
     if (requested || hand.filtering || hand.archived.length) {
@@ -56,6 +59,14 @@ async function peopleNow(ctx: CapCtx, customer?: string): Promise<Person[]> {
     const email = EMAIL.test(owner) ? owner : undefined;
     people.push({ name: email ? nameFromEmail(email) : owner, ...(email ? { email } : {}), how: `${lineName(s.workspaceId)} · owner` });
   }
+  for (const c of contacts) {
+    const person = contactAsPerson(c);
+    const email = normEmail(c.email);
+    const i = people.findIndex(p => p.email && normEmail(p.email) === email);
+    if (i < 0) { people.push(person); continue; }
+    const cur = people[i];
+    people[i] = { ...cur, name: person.name || cur.name, ...(person.role ? { role: person.role } : {}), ...(person.team ? { team: person.team } : {}), how: cur.how.includes('Contacts') ? cur.how : `${cur.how}; Contacts` };
+  }
   return uniquePeople(people);
 }
 
@@ -70,7 +81,7 @@ function matchSays(who: string, m: ReturnType<typeof matchPerson>): string {
   if (m.kind === 'one') return `${m.hits[0].name} <${m.hits[0].email}> (${m.hits[0].how}).`;
   if (m.kind === 'no-email') return `${m.hits[0].name} is on ${m.hits[0].how}, but has no email address — ask once for it.`;
   if (m.kind === 'several') return `Several people match “${who}”: ${m.hits.slice(0, 8).map(p => `${p.name}${p.email ? ` <${p.email}>` : ''} (${p.how})`).join('; ')}. Ask which.`;
-  return `Nobody in People or on this customer’s owners is called “${who}”. Ask once who they are and for the address.`;
+  return `Nobody in People or in Contacts is called “${who}”. Ask once who they are and for the address.`;
 }
 
 interface DraftIn { to?: string; who?: string; subject?: string; note?: string; message?: string; chartId?: string; reportId?: string; repeat?: 'weekly' | 'daily'; time?: string; weekday?: number }
@@ -105,7 +116,19 @@ async function draftOf(ctx: CapCtx, input: DraftIn) {
   const title = artifact?.title ?? (input.repeat && !input.message ? 'Line and problem briefing' : 'Message from Luna');
   const subject = artifact ? emailSubject(artifact, input.subject) : input.subject || (input.repeat ? title + ' — ' + client : title);
   const body = artifact ? emailBody(artifact, input.note) : input.message || 'Active synced lines and their open problems for ' + client;
-  return { ok: true as const, to, toName, subject, body, file: frozen ? undefined : artifact?.file, artifactTitle: title, sender, client, outlook: outlookReady(), frozen };
+  return {
+    ok: true as const, to, toName, subject, body, file: frozen ? undefined : artifact?.file, artifactTitle: title, sender, client, outlook: outlookReady(), frozen,
+    ...(artifact?.kind === 'report' ? { reportId: artifact.id } : {}),
+  };
+}
+
+async function noteReportSent(conversationId: string, reportId: string, entry: ReportSent): Promise<void> {
+  await patchStudy(conversationId, cur => {
+    const reports = ((cur.facts as { reports?: ConvReport[] }).reports ?? []).map(r => r.id === reportId
+      ? { ...r, sent: [...(r.sent ?? []).filter(s => !(s.to === entry.to && s.at === entry.at && s.subject === entry.subject)), entry] }
+      : r);
+    return { facts: { ...cur.facts, reports } as typeof cur.facts };
+  });
 }
 
 // Keep only a fingerprint of the card on the device. An edit or change of sender needs a fresh confirmation.
@@ -188,7 +211,10 @@ export const sendEmail: Capability = {
       return 'Email ' + destination + ' ' + when + ' at ' + (input.time || '07:00') + ' London time for ' + d.client + '. Subject: ' + d.subject + '. Message: ' + d.body + shut;
     }
     const source = d.sender.ready ? 'Luna' : 'Outlook';
-    return 'Send this email to ' + destination + ' from ' + source + ': “' + d.subject + '”' + attach + '. ' + d.body + (d.sender.ready || d.outlook ? '' : ' ' + CONNECT_SAYS);
+    const whoLine = 'To: ' + (d.toName ? d.toName + ' <' + input.to + '>' : input.to);
+    const preview = d.body.replace(/\s+/g, ' ').trim().slice(0, 240);
+    const fileLine = d.file ? 'Attachment: ' + d.file.name : 'Attachment: none';
+    return whoLine + '\nSubject: ' + d.subject + '\n' + preview + '\n' + fileLine + '\nSend this email to ' + destination + ' from ' + source + ': “' + d.subject + '”' + attach + '. ' + d.body + (d.sender.ready || d.outlook ? '' : ' ' + CONNECT_SAYS);
   },
   async run(ctx, input: SendIn): Promise<CapResult> {
     const d = await draftOf(ctx, input);
@@ -217,7 +243,14 @@ export const sendEmail: Capability = {
     const sent = d.sender.ready && ctx.callId ? await sendWithLuna(ctx.callId, mail) : await sendMail(mail);
     if (!sent.ok) return { ok: false, why: sent.why };
     const says = d.sender.ready ? 'Resend accepted the email to ' : 'Sent to ';
-    return { ok: true, says: says + input.to + ': “' + d.subject + '”.', data: { to: input.to, subject: d.subject }, refs: [] };
+    if (d.reportId && ctx.conversationId) {
+      try {
+        await noteReportSent(ctx.conversationId, d.reportId, { to: input.to, ...(input.who || d.toName ? { name: input.who || d.toName } : {}), at: ctx.now, subject: d.subject });
+      } catch {
+        return { ok: true, says: says + input.to + ': “' + d.subject + '”. The send was not written on the report.', data: { to: input.to, subject: d.subject }, refs: [] };
+      }
+    }
+    return { ok: true, says: says + input.to + ': “' + d.subject + '”.', data: { to: input.to, subject: d.subject, ...(d.reportId ? { reportId: d.reportId } : {}) }, refs: [] };
   },
 };
 

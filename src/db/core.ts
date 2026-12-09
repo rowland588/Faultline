@@ -25,6 +25,7 @@ import { now } from '../lib/ids';
 import { clearColumnMaps } from '../lib/immediate/columnMap';
 import type { Organisation, OrgMember } from '../org/organisation';
 import type { MakerRate } from '../lib/makerRate';
+import type { MailContact } from '../lib/mail/contacts';
 
 
 /** The schema, exported because the sync layer types its raw store access
@@ -144,6 +145,8 @@ export interface AppDB extends DBSchema {
   standing_job_runs: { key: string; value: import('../lib/standingJob/types').StandingJobRunRow; indexes: { by_job: string } };
   /* A maker's published rated speed (v27). Local to the device: the number is the page's, and applying it is a confirm on this device. */
   maker_rates: { key: string; value: MakerRate };
+  /* People Luna can email (v28, supabase/MAIL_CONTACTS.sql). Not app users — saving one never invites. */
+  mail_contacts: { key: string; value: MailContact };
 }
 
 /* The app's local database. LEGACY_DBS are names this app shipped under before
@@ -152,7 +155,7 @@ export interface AppDB extends DBSchema {
  * versions of that name belonged to an unrelated app and are left alone.) */
 const DB_NAME = 'faultline';
 const LEGACY_DBS = ['finder-qc', 'finder'] as const;
-const DB_VERSION = 27; // v27: maker published rates (local); v26: standing jobs (G7); v25: knowledge ledger (K1)
+const DB_VERSION = 28; // v28: mail contacts; v27: maker published rates (local); v26: standing jobs (G7)
 const OPEN_TIMEOUT_MS = 12_000;
 
 let dbp: Promise<IDBPDatabase<AppDB>> | null = null;
@@ -273,7 +276,7 @@ async function openAndImport(): Promise<IDBPDatabase<AppDB>> {
 /** Every store the app cannot run without. Exported so the sync tests can
  *  assert against this list rather than grepping a file for store names — which
  *  broke the moment db.ts became a barrel. */
-export const REQUIRED_STORES = ['workspaces', 'observations', 'media', 'meta', 'segments', 'snag_assets', 'snags', 'tombstones', 'cases', 'projects', 'project_targets', 'project_actuals', 'pace_snapshots', 'pace_lines', 'pace_todos', 'pace_ppm', 'pace_wins', 'tree_nodes', 'commission_assets', 'tests', 'test_items', 'targets', 'readings', 'materials', 'programs', 'standards', 'studies', 'methods', 'flow_records', 'activity_log', 'kept_papers', 'organisations', 'organisation_members', 'data_connections', 'production_records', 'knowledge', 'standing_jobs', 'standing_job_runs', 'maker_rates'] as const;
+export const REQUIRED_STORES = ['workspaces', 'observations', 'media', 'meta', 'segments', 'snag_assets', 'snags', 'tombstones', 'cases', 'projects', 'project_targets', 'project_actuals', 'pace_snapshots', 'pace_lines', 'pace_todos', 'pace_ppm', 'pace_wins', 'tree_nodes', 'commission_assets', 'tests', 'test_items', 'targets', 'readings', 'materials', 'programs', 'standards', 'studies', 'methods', 'flow_records', 'activity_log', 'kept_papers', 'organisations', 'organisation_members', 'data_connections', 'production_records', 'knowledge', 'standing_jobs', 'standing_job_runs', 'maker_rates', 'mail_contacts'] as const;
 
 /** Create any store our schema needs that the DB lacks. Version-agnostic and
  *  idempotent, so it works whether we open a fresh DB or one another build left
@@ -354,6 +357,7 @@ function ensureStores(db: IDBPDatabase<AppDB>): void {
     db.createObjectStore('standing_job_runs', { keyPath: 'id' }).createIndex('by_job', 'jobId');
   }
   if (!db.objectStoreNames.contains('maker_rates')) db.createObjectStore('maker_rates', { keyPath: 'id' });
+  if (!db.objectStoreNames.contains('mail_contacts')) db.createObjectStore('mail_contacts', { keyPath: 'id' });
   if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
   if (!db.objectStoreNames.contains('segments')) {
     db.createObjectStore('segments', { keyPath: 'id' }).createIndex('by_workspace', 'workspaceId');

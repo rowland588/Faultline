@@ -1557,7 +1557,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'find_person',
     kind: 'read',
-    description: 'Who “John” is, among People in the app and owners on the customer in hand. One match with an address: return that address. Several: name them and ask which. None, or a name with no address: ask once who they are and for the address. An address typed is used as typed. Never guess an address. Pass customer when the person names a business, even if archived. The signed-in owner can explicitly look up its contacts. For “me”, use the signed-in address.',
+    description: 'Who “Dave” is, among Contacts (a name, a role or a team), People in the app and owners on the customer in hand. Contacts are not app users and this never invites them. One match with an address: return that address. Several: name them and ask which. None, or a name with no address: ask once who they are and for the address. An address typed is used as typed. Never guess an address or pick one of several. Pass customer when the person names a business, even if archived. The signed-in owner can explicitly look up its contacts. For “me”, use the signed-in address.',
     input_schema: obj({ who: str('The name or address, including “me”', 120), customer: str('Only when the person names the business', 120) }, ['who']),
   },
   {
@@ -1580,7 +1580,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'send_email',
     kind: 'write',
-    description: 'Email one confirmed address from Luna or the connected Outlook mailbox. Always show its own confirmation card. Use find_person for a name. For written instructions use message. For this chart or report use its ID, or omit message to use the latest. When they ask in their own words for a report or briefing on a rhythm, pass repeat and the London time and weekday they meant. A recurring email of this report freezes those words and Resend sends them while the app is shut. A recurring email with no message and no report sends a fresh line and problem briefing. Never invent a schedule they did not ask for. Outlook is not used for a schedule.',
+    description: 'Email one confirmed address from Luna or the connected Outlook mailbox. Always show its own confirmation card (who, subject, a short preview, the attachment) and send only after Send. Use find_person for a name, role or team. For written instructions use message. For this chart or report use its ID, or omit message to use the latest. The report is attached as the HTML the app already exports. When they ask in their own words for a report or briefing on a rhythm, pass repeat and the London time and weekday they meant. A recurring email of this report freezes those words and Resend sends them while the app is shut. A recurring email with no message and no report sends a fresh line and problem briefing. Never invent a schedule they did not ask for. Outlook is not used for a schedule.',
     input_schema: obj({
       to: str('The recipient’s email address — required; never a name alone', 200),
       who: str('Their name, for the card and the To line', 120),

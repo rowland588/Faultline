@@ -206,6 +206,12 @@ const isMissingRev = (e: { code?: string; message?: string }) =>
 const isMissingTable = (e: { code?: string; message?: string }) =>
   e.code === '42P01' || /relation .* does not exist|could not find the table/i.test(e.message ?? '');
 
+/* Contacts sync once MAIL_CONTACTS.sql is applied. Until then the table is missing on purpose:
+ * skip the kind, and do not tell the person the whole backup is behind SYNC_UPGRADE.sql. */
+const QUIET_UNTIL_SQL = new Set<SyncKind>(['mail_contacts']);
+const missingQuietly = (kind: SyncKind, error: { code?: string; message?: string }) =>
+  QUIET_UNTIL_SQL.has(kind) && isMissingTable(error);
+
 /** A COLUMN this build writes that the cloud doesn't have yet — the same
  *  situation as a missing table, one migration smaller. Without this a single
  *  un-migrated column threw and aborted the whole sync pass, so every other
@@ -980,7 +986,7 @@ export async function syncNow(): Promise<void> {
           if (error) {
             ok = false;
             if (isNoConnection(error)) throw new NoConnection(error.message);
-            if (isMissingTable(error) || isMissingColumn(error)) set({ schemaOutdated: true });
+            if ((isMissingTable(error) || isMissingColumn(error)) && !missingQuietly(kind, error)) set({ schemaOutdated: true });
             else firstError ??= `tombstone ${kind}: ${error.message}`;
           }
         }
@@ -1094,7 +1100,7 @@ export async function syncNow(): Promise<void> {
             .gt('rev', since).order('rev', { ascending: true }).limit(PAGE);
           if (error) {
             if (isNoConnection(error)) throw new NoConnection(error.message);
-            if (isMissingTable(error)) { absent = true; set({ schemaOutdated: true }); break; } // its SQL not run yet — skip this kind
+            if (isMissingTable(error)) { absent = true; if (!missingQuietly(kind, error)) set({ schemaOutdated: true }); break; } // its SQL not run yet — skip this kind
             if (isMissingRev(error)) { noRev.add(kind); set({ schemaOutdated: true }); break; }
             /* One kind the cloud will not give us is that kind's problem —
                it used to throw here and every kind after it went unpulled
@@ -1121,7 +1127,7 @@ export async function syncNow(): Promise<void> {
             .range(from, from + PAGE - 1);
           if (error) {
             if (isNoConnection(error)) throw new NoConnection(error.message);
-            if (isMissingTable(error)) { set({ schemaOutdated: true }); break; }
+            if (isMissingTable(error)) { if (!missingQuietly(kind, error)) set({ schemaOutdated: true }); break; }
             firstError ??= `pull ${kind}: ${error.message}`;
             break;
           }
@@ -1214,8 +1220,10 @@ export async function syncNow(): Promise<void> {
         if (isMissingTable(error) || isMissingColumn(error)) {
           // rows for this kind wait for their SQL. Nothing is recorded as sent,
           // so they simply go again next pass — no cursor to hold back.
-          refused.push({ kind, rows: fresh.length - i + edits.length, message: error.message });
-          set({ schemaOutdated: true });
+          if (!missingQuietly(kind, error)) {
+            refused.push({ kind, rows: fresh.length - i + edits.length, message: error.message });
+            set({ schemaOutdated: true });
+          }
           stop = true; break;
         }
         /* ONE BAD ROW IS ONE BAD ROW. An upsert is one statement: a single
@@ -1240,7 +1248,10 @@ export async function syncNow(): Promise<void> {
           const { data, error } = await supabase.from(kind).update(cur.row).eq('id', cur.row.id as string).eq('rev', onRev).select(want);
           if (error) {
             if (isNoConnection(error)) throw new NoConnection(error.message);
-            if (isMissingTable(error) || isMissingColumn(error)) { refused.push({ kind, rows: 1, message: error.message }); set({ schemaOutdated: true }); stop = true; break; }
+            if (isMissingTable(error) || isMissingColumn(error)) {
+              if (!missingQuietly(kind, error)) { refused.push({ kind, rows: 1, message: error.message }); set({ schemaOutdated: true }); }
+              stop = true; break;
+            }
             refusedRows++; refusedMessage ||= error.message;
             tr(`push ${kind} ${short(cur.row.id)} refused: ${error.message.slice(0, 80)}`);
             break;

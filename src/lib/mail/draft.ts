@@ -2,6 +2,7 @@
  * The body is those artifacts’ own words and figures, already in the app. Pure: no send, no AI. */
 import { chartNow, seriesOf, type Chart, type ConvReport, type DataResult } from '../data/outputs';
 import { chartSvg as drawChart } from '../data/chartSvg';
+import { reportHtmlDocument } from '../data/reportHtml';
 
 export interface MailThis {
   kind: 'chart' | 'report';
@@ -46,16 +47,24 @@ function chartBody(c: Chart, results: ReadonlyMap<string, DataResult>): MailThis
   };
 }
 
-function reportBody(r: ConvReport): MailThis {
+function reportBody(r: ConvReport, o: MailOutputs): MailThis {
   const parts = r.sections.map(s => {
     const head = s.heading;
     const text = (s.text ?? '').trim();
     const flag = s.unbacked?.length ? `\n(Check this: ${s.unbacked.join(', ')} — not in its results.)` : '';
     return text ? `${head}\n${text}${flag}` : `${head}${flag}`;
   }).filter(Boolean);
+  const printed = new Date(r.updated || r.at || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const html = reportHtmlDocument({
+    report: r,
+    results: resultMap(o),
+    charts: new Map(o.charts.map(c => [c.id, c])),
+    printed,
+  });
   return {
     kind: 'report', id: r.id, title: r.title,
     body: [`${r.title}`, ...parts].join('\n\n'),
+    file: { name: fileName(r.title, 'html'), contentType: 'text/html', bytes: b64(html) },
   };
 }
 
@@ -70,12 +79,12 @@ export function thisOf(o: MailOutputs, want: { chartId?: string; reportId?: stri
   if (want.reportId) {
     const r = o.reports.find(x => x.id === want.reportId);
     if (!r) return { why: `There is no report ${want.reportId} in this conversation.` };
-    return reportBody(r);
+    return reportBody(r, o);
   }
   const chart = o.charts[o.charts.length - 1];
   if (chart) return chartBody(chart, results);
   const report = o.reports[o.reports.length - 1];
-  if (report) return reportBody(report);
+  if (report) return reportBody(report, o);
   return { why: 'There is nothing in this conversation to send — make a chart or a report first.' };
 }
 

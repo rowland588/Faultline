@@ -55,6 +55,7 @@ const KEPT: [string, string, Record<string, string | undefined>?][] = [
   [`#/w/${W}/standards`, 'lineStandards', { wsId: W }], [`#/w/${W}/standards/x1`, 'lineStandards', { wsId: W, id: 'x1' }],
   [`#/w/${W}/trend`, 'trend', { wsId: W }], [`#/w/${W}/history/a1`, 'history', { wsId: W, id: 'a1' }],
   [`#/w/${W}/report`, 'report', { wsId: W }], [`#/w/${W}/case/c1`, 'case', { wsId: W, id: 'c1' }],
+  ['#/ai/contacts', 'aiContacts'],
   ['#/somewhere-unknown', 'home'],
 ];
 

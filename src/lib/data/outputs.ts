@@ -95,7 +95,9 @@ export interface ReportSection {
   /** Who it is from: a recommendation is a view. */
   by?: 'luna' | 'person';
 }
-export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number }
+/** One confirmed send of this report. Written by the app after the provider accepts it — never by the model. */
+export interface ReportSent { to: string; name?: string; at: number; subject: string }
+export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
 
