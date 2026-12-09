@@ -3,6 +3,8 @@ import { CAPABILITY_SCHEMAS } from '../../../capabilities/schemas';
 import { allowance, costMicros, lunaDailyAllowance } from '../../video/gatewayUsage';
 import { colleagueReply, readColleagueAsk, readContent, type ColleagueAsk } from '../colleagueAssist';
 import { lunaClaudeRequest, lunaModelSettings, searchUnavailable } from '../colleagueRequest';
+import { grokMessage, grokRequest } from '../../../../supabase/functions/assist/grokProtocol';
+import { openaiRequest } from '../../../lib/openaiProtocol';
 
 const defaults = lunaModelSettings(() => undefined);
 /** Tool names on a request. The social reply has no tools, and a tool entry is a union. */
@@ -143,6 +145,44 @@ describe('Claude request cost and capability routing', () => {
     const r = lunaClaudeRequest({ ...ask, pending }, CAPABILITY_SCHEMAS, defaults);
     expect(r.effort).toBe('low');
     expect(JSON.stringify(r.params.messages)).toMatch(/DEPTH FOR THIS TURN/i);
+  });
+
+  it('sends each tool name once, and does not hand Grok a function named open_page beside web search', () => {
+    const open = CAPABILITY_SCHEMAS.find(s => s.name === 'open_page');
+    if (!open) throw new Error('open_page');
+    const doubled = [...CAPABILITY_SCHEMAS, open];
+    const claude = lunaClaudeRequest(input('Why did line 7 miss target?'), doubled, defaults);
+    const claudeNames = listedTools(claude.params);
+    expect(new Set(claudeNames).size).toBe(claudeNames.length);
+    expect(claudeNames.filter(name => name === 'open_page')).toEqual(['open_page']);
+    const grokSettings = lunaModelSettings(name => name === 'ASSIST_COLLEAGUE_TOOLS' ? 'all' : undefined, 'low', 'grok');
+    const read = lunaClaudeRequest(input('What is open on line 7?'), doubled, grokSettings);
+    const work = lunaClaudeRequest(input('Why did line 7 miss target?'), doubled, grokSettings);
+    for (const made of [read, work]) {
+      const names = listedTools(made.params);
+      expect(new Set(names).size).toBe(names.length);
+      const sent = grokRequest(made.params as unknown as Parameters<typeof grokRequest>[0], 'grok-4.7');
+      const sentNames = (sent.tools ?? []).flatMap(tool => 'name' in tool && tool.name ? [tool.name] : []);
+      expect(new Set(sentNames).size).toBe(sentNames.length);
+      expect(sentNames.filter(name => name === 'open_page')).toEqual([]);
+      expect(sent.tools?.some(tool => tool.type === 'web_search')).toBe(true);
+    }
+    expect((grokRequest(work.params as unknown as Parameters<typeof grokRequest>[0], 'grok-4.7').tools ?? []).some(tool => tool.type === 'function' && tool.name === 'open_app_page')).toBe(true);
+    const back = grokMessage({
+      status: 'completed', model: 'grok-4.7',
+      output: [{ type: 'function_call', name: 'open_app_page', call_id: 'c1', arguments: '{"href":"/room"}', status: 'completed' }],
+      usage: { input_tokens: 3, output_tokens: 1 },
+    });
+    expect(back.content[0]).toMatchObject({ type: 'tool_use', name: 'open_page' });
+    const openai = lunaModelSettings(() => undefined, 'low', 'openai');
+    const chatgpt = lunaClaudeRequest(input('Why did line 7 miss target?'), doubled, openai);
+    const chatgptNames = listedTools(chatgpt.params);
+    expect(new Set(chatgptNames).size).toBe(chatgptNames.length);
+    expect(chatgptNames.filter(name => name === 'open_page')).toEqual(['open_page']);
+    const openaiSent = openaiRequest(chatgpt.params as unknown as Parameters<typeof openaiRequest>[0], openai.work);
+    const openaiNames = (openaiSent.tools ?? []).flatMap(tool => 'name' in tool && tool.name ? [tool.name] : []);
+    expect(new Set(openaiNames).size).toBe(openaiNames.length);
+    expect(openaiNames.filter(name => name === 'open_page')).toEqual(['open_page']);
   });
 
   it('both job paths express an eight-dollar daily cap in microdollars', () => {

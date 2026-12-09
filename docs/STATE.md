@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## A page opener is not xAI’s open_page · 9 December 2026
+
+Live chat was refusing every colleague turn: xAI `400 Duplicate tool names: open_page`. Web search registers its own `open_page`. Luna’s capability of that name opens a page in the app. With both on the request, Grok rejects it. The function sent to Grok is `open_app_page`, and the call is mapped back to `open_page` before it runs. Claude and ChatGPT still receive `open_page`. A tool name is sent once on every provider. It is live when this commit is the production build.
+
 ## A document emailed in the same turn is the document · 9 December 2026
 
 When he asks Luna to make a document and email it, the document is saved before the confirm card. The card names each file, its size, and a preview of the words. The email attaches the HTML the app already exports, and a PDF and a Word file of the same words, with a short summary in the message. An empty file is refused and nothing is sent. A chart still goes as its SVG. A dictated message is unchanged.
