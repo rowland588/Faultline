@@ -41,10 +41,13 @@ export function openaiRequest(request: OpenAIModelRequest, model: string) {
     }
   }
   const search = request.tools?.find(t => t.type === 'web_search_20250305' && t.name === 'web_search');
-  const functions = request.tools?.filter(t => t.input_schema).map(t => ({
-    type: 'function', name: t.name, description: t.description, parameters: t.input_schema, strict: false,
-  }));
-  const tools = [...(functions ?? []), ...(search ? [{ type: 'web_search' as const }] : [])];
+  const seen = new Set<string>();
+  const functions = (request.tools ?? []).filter(t => t.input_schema).flatMap(t => {
+    if (!t.name || seen.has(t.name)) return [];
+    seen.add(t.name);
+    return [{ type: 'function' as const, name: t.name, description: t.description, parameters: t.input_schema, strict: false }];
+  });
+  const tools = [...functions, ...(search ? [{ type: 'web_search' as const }] : [])];
   const effort = request.output_config?.effort;
   const reasoning = effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'xhigh' ? { effort } : undefined;
   return {

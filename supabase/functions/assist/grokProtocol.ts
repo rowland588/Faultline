@@ -10,6 +10,24 @@ export type ModelRequest = {
   max_tokens: number; tools?: { name: string; type?: string; max_uses?: number; description?: string; input_schema?: object }[];
   output_config?: { effort?: string; format?: { schema: object } };
 };
+/** xAI registers these itself when `web_search` is on the request. A client function of the same name is refused. */
+const XAI_WEB_FUNCTIONS = new Set(['web_search', 'web_search_with_snippets', 'browse_page', 'open_page', 'open_page_with_find', 'search_images', 'view_image']);
+/** The app's open_page, under another name, so web search can stay on. Mapped back when the call returns. */
+export const GROK_OPEN_PAGE = 'open_app_page';
+
+/** First tool of each name. A later copy is dropped. */
+export function dedupeNamed<T extends { name?: string }>(tools: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const tool of tools) {
+    const name = tool.name ?? '';
+    if (name && seen.has(name)) continue;
+    if (name) seen.add(name);
+    out.push(tool);
+  }
+  return out;
+}
+
 export function grokRequest(request: ModelRequest, model: string) {
   const input: Record<string, unknown>[] = [];
   for (const message of request.messages) {
@@ -36,10 +54,15 @@ export function grokRequest(request: ModelRequest, model: string) {
     }
   }
   const search = request.tools?.find(t => t.type === 'web_search_20250305' && t.name === 'web_search');
-  const functions = request.tools?.filter(t => t.input_schema).map(t => ({
-    type: 'function', name: t.name, description: t.description, parameters: t.input_schema, strict: false,
-  }));
-  const tools = [...(functions ?? []), ...(search ? [{ type: 'web_search' as const }] : [])];
+  const web = !!search;
+  const functions = dedupeNamed((request.tools ?? []).filter(t => t.input_schema).map(t => ({
+    type: 'function' as const,
+    name: web && t.name === 'open_page' ? GROK_OPEN_PAGE : t.name,
+    description: t.description,
+    parameters: t.input_schema,
+    strict: false,
+  })).filter(t => !(web && XAI_WEB_FUNCTIONS.has(t.name))));
+  const tools = [...functions, ...(search ? [{ type: 'web_search' as const }] : [])];
   const effort = request.output_config?.effort;
   const reasoning = effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'xhigh' ? { effort } : undefined;
   return { model, ...(reasoning ? { reasoning } : {}), ...(search ? { max_turns: search.max_uses ?? 3 } : {}), store: false, instructions: typeof request.system === 'string' ? request.system : request.system.map(s => s.text).join('\n\n'),
@@ -67,10 +90,11 @@ export function grokMessage(response: GrokResponse) {
     } else if (item.type === 'function_call' && response.status === 'completed') {
       if (item.status && item.status !== 'completed') throw new Error('Grok returned an unfinished function call');
       if (!item.name || !item.call_id) throw new Error('Incomplete Grok function call');
+      const called = item.name === GROK_OPEN_PAGE ? 'open_page' : item.name;
       let input: unknown = {};
       try { input = item.arguments ? JSON.parse(item.arguments) : {}; }
       catch { input = {}; }
-      content.push({ type: 'tool_use', id: item.call_id, name: item.name, input });
+      content.push({ type: 'tool_use', id: item.call_id, name: called, input });
       if (ended !== 'refusal') ended = 'tool_use';
     }
   }
