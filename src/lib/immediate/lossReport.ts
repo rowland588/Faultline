@@ -24,7 +24,17 @@ export interface ImmediateColumn {
   seq?: boolean;
   colour?: boolean;
 }
-export interface ImmediateSheet { name: string; columns: ImmediateColumn[]; rows: Cell[][]; /** Rows on the sheet when the read was capped. */ rowCount?: number }
+export interface ImmediateSheet {
+  name: string;
+  columns: ImmediateColumn[];
+  rows: Cell[][];
+  /** Rows on the sheet when the read was capped. */
+  rowCount?: number;
+  /** Visible columns before the read was capped. */
+  columnCount?: number;
+  /** Visible columns actually read. */
+  columnsRead?: number;
+}
 export interface LineMoney {
   crew?: number;
   wagePerHour?: number;
@@ -43,6 +53,8 @@ export interface ImmediateInput {
   force?: { role: string; column: string; sheet: string };
   /** A map this device already confirmed for this layout. Applied before the headings are guessed. */
   remembered?: readonly RememberedColumn[];
+  /** Set when the file was not UTF-8 and was read as Windows-1252. Said above the headline. */
+  encodingNote?: string;
 }
 export interface MappingAsk { role: string; roleLabel: string; options: { column: string; sheet: string }[] }
 export interface ImmediateReport {
@@ -70,6 +82,12 @@ const ratioText = (n: number): string => {
   const r = Math.round(n * 10) / 10;
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 };
+/** True when the figure would be printed as more than 100%. */
+const over100 = (n: number): boolean => Math.round(n * 1000) / 10 > 100;
+function overNote(oee: boolean, performance: boolean): string {
+  const what = oee && performance ? 'OEE and performance' : oee ? 'OEE' : 'Performance';
+  return `${what} came out above 100%, so the ideal rate looks too low or rows are double counted.`;
+}
 
 export function minutesOf(v: Cell, header: string, alreadyMinutes = false): number | null {
   if (v == null || v === '' || typeof v === 'boolean') return null;
@@ -90,7 +108,9 @@ export function minutesOf(v: Cell, header: string, alreadyMinutes = false): numb
       if (/^s/i.test(tn.unit)) return tn.value / 60;
       return tn.value;
     }
-    const n = Number(t.replace(/,/g, ''));
+    /* An ambiguous comma is not a number. Stripping it would guess thousands or a decimal. */
+    if (t.includes(',')) return null;
+    const n = Number(t);
     if (!Number.isFinite(n) || n < 0) return null;
     return scale(n, header, alreadyMinutes);
   }
@@ -113,8 +133,17 @@ export function numberOf(v: Cell): number | null {
   if (!t) return null;
   const tn = textNumber(t);
   if (tn && !tn.percent) return tn.value;
-  const n = Number(t.replace(/,/g, ''));
+  if (t.includes(',')) return null;
+  const n = Number(t);
   return Number.isFinite(n) ? n : null;
+}
+
+/** A comma textNumber would not read. Counting it as a number would be a guess. */
+function commaUnread(v: Cell): boolean {
+  if (typeof v !== 'string') return false;
+  const t = v.trim();
+  if (!t.includes(',')) return false;
+  return textNumber(t) == null;
 }
 
 function clock(v: Cell): { abs: number | null; tod: number | null } | null {
@@ -205,7 +234,7 @@ function oneOf(values: number[]): number | null {
   return u.length === 1 ? u[0] : null;
 }
 
-interface Stop { reason: string | null; mins: number | null; line: string | null; shift: string | null; product: string | null; person: string | null; machine: string | null; day: string | null; changeover: boolean }
+interface Stop { reason: string | null; mins: number | null; line: string | null; shift: string | null; product: string | null; person: string | null; machine: string | null; day: string | null; changeover: boolean; /** Minutes the row had in which to lose them, when the row names a run. */ exposure: number | null }
 
 function stopsOf(sheet: ImmediateSheet, picked: readonly Picked[]): { stops: Stop[]; blankMins: number; fromSpan: boolean } {
   const reason = at(sheet, picked, 'reason');
@@ -218,6 +247,7 @@ function stopsOf(sheet: ImmediateSheet, picked: readonly Picked[]): { stops: Sto
   const person = at(sheet, picked, 'person');
   const machine = at(sheet, picked, 'machine');
   const date = at(sheet, picked, 'date');
+  const run = at(sheet, picked, 'run');
   const fromSpan = !down && !!start && !!end;
   const stops: Stop[] = [];
   let blankMins = 0;
@@ -225,10 +255,12 @@ function stopsOf(sheet: ImmediateSheet, picked: readonly Picked[]): { stops: Sto
     if (isTotal(row)) continue;
     const why = reason ? textAt(row, reason.index) : null;
     let mins: number | null = null;
-    if (down) mins = minutesOf(row[down.index] ?? null, down.name, down.duration);
+    const downCell = down ? (row[down.index] ?? null) : null;
+    const downUnread = !!down && commaUnread(downCell);
+    if (down && !downUnread) mins = minutesOf(downCell, down.name, down.duration);
     else if (fromSpan && start && end) mins = spanMinutes(row[start.index] ?? null, row[end.index] ?? null);
     if (reason && !why && mins == null) continue;
-    if ((down || fromSpan) && mins == null && (why || textAt(row, product?.index))) blankMins += 1;
+    if ((down || fromSpan) && mins == null && !downUnread && (why || textAt(row, product?.index))) blankMins += 1;
     stops.push({
       reason: why,
       mins,
@@ -239,6 +271,7 @@ function stopsOf(sheet: ImmediateSheet, picked: readonly Picked[]): { stops: Sto
       machine: textAt(row, machine?.index),
       day: date ? dayOf(row[date.index] ?? null) : null,
       changeover: !!why && CHANGE.test(why),
+      exposure: run && !commaUnread(row[run.index] ?? null) ? minutesOf(row[run.index] ?? null, run.name, run.duration) : null,
     });
   }
   return { stops, blankMins, fromSpan };
@@ -246,32 +279,37 @@ function stopsOf(sheet: ImmediateSheet, picked: readonly Picked[]): { stops: Sto
 
 function standout(stops: readonly Stop[]): string | null {
   const pairs: [keyof Stop, keyof Stop][] = [['product', 'shift'], ['product', 'line'], ['line', 'shift'], ['person', 'shift'], ['person', 'product']];
-  let best: { ratio: number; a: string; high: string; low: string; only: boolean } | null = null;
+  let best: { ratio: number; a: string; high: string; low: string; only: boolean; unit: string } | null = null;
   for (const [f, g] of pairs) {
-    const groups = new Map<string, Map<string, { loss: number; n: number }>>();
+    const groups = new Map<string, Map<string, { loss: number; n: number; exposure: number }>>();
     for (const s of stops) {
       if (s.mins == null || s.mins <= 0 || s.changeover) continue;
       const a = s[f];
       const b = s[g];
       if (typeof a !== 'string' || typeof b !== 'string') continue;
       const by = groups.get(a) ?? new Map();
-      const cur = by.get(b) ?? { loss: 0, n: 0 };
+      const cur = by.get(b) ?? { loss: 0, n: 0, exposure: 0 };
       cur.loss += s.mins;
       cur.n += 1;
+      if (s.exposure != null && s.exposure > 0) cur.exposure += s.exposure;
       by.set(b, cur);
       groups.set(a, by);
     }
     for (const [a, by] of groups) {
-      const parts = [...by.entries()].filter(([, v]) => v.n >= 3 && v.loss > 0).sort((x, y) => y[1].loss - x[1].loss);
+      const parts = [...by.entries()].filter(([, v]) => v.n >= 3 && v.loss > 0);
       if (parts.length < 2) continue;
-      const ratio = parts[0][1].loss / parts[parts.length - 1][1].loss;
+      const useHours = parts.every(([, v]) => v.exposure >= 30);
+      const rateOf = (v: { loss: number; n: number; exposure: number }) => (useHours ? v.loss / v.exposure : v.loss / v.n);
+      parts.sort((x, y) => rateOf(y[1]) - rateOf(x[1]));
+      const ratio = rateOf(parts[0][1]) / rateOf(parts[parts.length - 1][1]);
       if (ratio < 1.5) continue;
       const only = groups.size === 1;
-      if (!best || ratio > best.ratio) best = { ratio, a, high: parts[0][0], low: parts[parts.length - 1][0], only };
+      const unit = useHours ? 'an hour' : 'a run';
+      if (!best || ratio > best.ratio) best = { ratio, a, high: parts[0][0], low: parts[parts.length - 1][0], only, unit };
     }
   }
   if (!best) return null;
-  const times = `${ratioText(best.ratio)}× the minutes of ${best.low}`;
+  const times = `${ratioText(best.ratio)}× as many minutes ${best.unit} as ${best.low}`;
   return best.only ? `${best.high} loses ${times}.` : `${best.a} on ${best.high} loses ${times}.`;
 }
 
@@ -299,7 +337,7 @@ function csvOf(sheet: ImmediateSheet): string {
   return [sheet.columns.map(c => cell(c.name)).join(','), ...sheet.rows.map(r => sheet.columns.map((_, i) => cell(r[i] ?? null)).join(','))].join('\n');
 }
 
-function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: number, scrap: number, shortHint: boolean, gapSaid: boolean, maker = false): { lines: string[]; missing: string[]; report?: ReturnType<typeof runLossEngine> } {
+function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: number, scrap: number, shortHint: boolean, gapSaid: boolean, maker = false): { lines: string[]; missing: string[]; report?: ReturnType<typeof runLossEngine>; oeeOver: boolean } {
   const line = input.line;
   const missing: string[] = [];
   const crew = line?.crew ?? 0;
@@ -310,7 +348,7 @@ function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: num
   const scrapCost = line?.scrapPerPack;
   if (margin == null && shortHint) missing.push('contribution per pack');
   if (scrap > 0 && scrapCost == null) missing.push('scrap cost a reject');
-  if (!(sigma > 0) || !(rate > 0) || good < 0) return { lines: [], missing };
+  if (!(sigma > 0) || !(rate > 0) || good < 0) return { lines: [], missing, oeeOver: false };
   const report = runLossEngine({
     sigmaMinutes: sigma,
     goodPacks: good,
@@ -326,17 +364,20 @@ function moneyLine(input: ImmediateInput, rate: number, sigma: number, good: num
     structure: { plannedChangeoverMinutes: 0 },
   });
   const lines: string[] = [];
-  lines.push(`OEE ${pct(report.oee)} of the ${num(report.availableMinutes ?? report.sigmaMinutes)} available minutes. Calculated.`);
+  const oeeOver = over100(report.oee);
+  if (!oeeOver) lines.push(`OEE ${pct(report.oee)} of the ${num(report.availableMinutes ?? report.sigmaMinutes)} available minutes. Calculated.`);
   if (maker) lines.push("OEE performance is based on the maker's published rate.");
-  if (!gapSaid) lines.push(`${num(report.shortPacks)} packs short of the ${num(report.expectedPacks)} the rate would make. Calculated.`);
-  if (crew > 0 && wage > 0) {
-    lines.push(`Idle labour ${formatPence(report.money.idleLabourPence)} for the minutes short of the rate. Calculated.`);
+  if (!oeeOver) {
+    if (!gapSaid) lines.push(`${num(report.shortPacks)} packs short of the ${num(report.expectedPacks)} the rate would make. Calculated.`);
+    if (crew > 0 && wage > 0) {
+      lines.push(`Idle labour ${formatPence(report.money.idleLabourPence)} for the minutes short of the rate. Calculated.`);
+    }
+    if (report.money.contributionPence != null) lines.push(`Lost contribution ${formatPence(report.money.contributionPence)} — kept apart from labour.`);
+    if (report.money.scrapPence != null) lines.push(`Scrap ${formatPence(report.money.scrapPence)} from rejects — kept apart from labour and from contribution.`);
   }
-  if (report.money.contributionPence != null) lines.push(`Lost contribution ${formatPence(report.money.contributionPence)} — kept apart from labour.`);
-  if (report.money.scrapPence != null) lines.push(`Scrap ${formatPence(report.money.scrapPence)} from rejects — kept apart from labour and from contribution.`);
   if (missing.length) lines.push(`Still missing: ${missing.join(', ')}.`);
   lines.push('Planned changeover was not taken off the shift length. Assumed, because the file does not give it apart from the loss. Breaks were not in the file, so they stay in the shift length.');
-  return { lines, missing, report };
+  return { lines, missing, report, oeeOver };
 }
 
 function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
@@ -345,12 +386,14 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
   const parsed = parseLossShiftCsv(csvOf(sheet));
   if (!(parsed.facts.sigmaMinutes > 0) || parsed.facts.goodPacks == null || parsed.facts.goodPacks < 0) return null;
   const rate = parsed.facts.ratePerMin ?? input.line?.packsPerMin ?? 0;
+  const scrapKnown = parsed.facts.rejectPacks != null;
   const scrap = parsed.facts.rejectPacks ?? 0;
   const lines: string[] = [`Immediate loss report — ${input.fileName}`];
   const makerRate = parsed.facts.ratePerMin == null && input.line?.rateBasis === 'maker';
-  const money = rate > 0 ? moneyLine(input, rate, parsed.facts.sigmaMinutes, parsed.facts.goodPacks, scrap, true, false, makerRate) : { lines: [] as string[], missing: ['a rate', 'crew size', '£/hr', 'contribution per pack'] };
+  const money = rate > 0 ? moneyLine(input, rate, parsed.facts.sigmaMinutes, parsed.facts.goodPacks, scrapKnown ? scrap : 0, true, false, makerRate) : { lines: [] as string[], missing: ['a rate', 'crew size', '£/hr', 'contribution per pack'], oeeOver: false };
   lines.push(money.missing.length ? 'Part counted — the shift is in. Some of the money is still missing.' : 'Counted — time, packs and money.');
   lines.push(`Shift length ${num(parsed.facts.sigmaMinutes)} minutes. Good packs ${num(parsed.facts.goodPacks)}. Measured.`);
+  if (!scrapKnown) lines.push('Quality wasn\'t measured.');
   if (parsed.ledger.length) {
     const top = [...parsed.ledger].sort((a, b) => b.minutes - a.minutes).slice(0, 3);
     lines.push(`Top losses: ${top.map(r => `${r.label} ${num(r.minutes)} min`).join('. ')}.`);
@@ -362,6 +405,7 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
         ? `The rate is ${num(rate)} packs a minute. It is the maker's published rate, not the factory's actual rate${input.line.makerTitle ? `, from “${input.line.makerTitle}”` : ''}.`
         : 'The rate is the line’s. Assumed for this file.';
     lines.push(how);
+    if (money.oeeOver) lines.push(overNote(true, false));
     lines.push(...money.lines);
   } else lines.push('OEE needs a rate. The file has no rate a minute, and Line economics has none.');
   if (parsed.refused.length) lines.push(`Rows left out: ${parsed.refused.slice(0, 3).join(' ')}`);
@@ -370,14 +414,32 @@ function fromShiftFile(input: ImmediateInput): ImmediateReport | null {
   return { text: lines.join('\n'), suggestions: suggestions.slice(0, 3), analysable: true };
 }
 
+/** Rows or columns the read left out, and a Windows-1252 note, above the headline. */
+function cutWarning(sheets: readonly ImmediateSheet[], encodingNote?: string): string {
+  const lines: string[] = [];
+  for (const s of sheets) {
+    const parts: string[] = [];
+    if (s.rowCount != null && s.rowCount > s.rows.length) parts.push(`${num(s.rows.length)} of ${num(s.rowCount)} rows read`);
+    if (s.columnCount != null && s.columnsRead != null && s.columnsRead < s.columnCount) parts.push(`${num(s.columnsRead)} of ${num(s.columnCount)} columns read`);
+    if (parts.length) lines.push(`${s.name}: ${parts.join('. ')}.`);
+  }
+  if (encodingNote) lines.push(encodingNote.endsWith('.') ? encodingNote : `${encodingNote}.`);
+  return lines.join('\n');
+}
+
 /** The first message. Fully coded. A wide sheet is read as rows first; a sheet that is already long is the same object. */
 export function lossReport(input: ImmediateInput): ImmediateReport {
   const shaped = reshapeForLoss(input.sheets);
-  const report = writeLossReport(shaped.note ? { ...input, sheets: shaped.sheets } : input);
-  if (!shaped.note) return report;
-  const nl = report.text.indexOf('\n');
-  const text = nl < 0 ? `${report.text}\n${shaped.note}` : `${report.text.slice(0, nl)}\n${shaped.note}${report.text.slice(nl)}`;
-  return { ...report, text };
+  const next = shaped.note ? { ...input, sheets: shaped.sheets } : input;
+  const report = writeLossReport(next);
+  const warn = cutWarning(next.sheets, input.encodingNote);
+  let text = report.text;
+  if (shaped.note) {
+    const nl = text.indexOf('\n');
+    text = nl < 0 ? `${text}\n${shaped.note}` : `${text.slice(0, nl)}\n${shaped.note}${text.slice(nl)}`;
+  }
+  if (warn) text = `${warn}\n${text}`;
+  return text === report.text ? report : { ...report, text };
 }
 
 function writeLossReport(input: ImmediateInput): ImmediateReport {
@@ -414,7 +476,7 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
   const patternRows: PatternRow[] = read.stops.map(s => ({
     dims: { line: s.line, weekday: s.day ? weekdayOf(s.day) : null, shift: s.shift, product: s.product, person: s.person, reason: s.reason },
     loss: s.mins,
-    exposure: null,
+    exposure: s.exposure,
     day: s.day,
   }));
   const pattern = patternRows.some(r => r.loss != null) ? patternOf(patternRows, { conditions: ['line', 'weekday', 'shift', 'product', 'person'], reason: 'reason' }) : undefined;
@@ -439,9 +501,10 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
   else if (hasTime) lines.push('Counted — the minutes are in. The packs are not in this file.');
   else lines.push('Part counted — the packs are in. The minutes lost are not.');
 
-  if (input.sheets.some(s => s.rowCount != null && s.rowCount > s.rows.length)) lines.push('The first 8,000 rows were read. The sheet has more.');
   const used = picked.filter(p => (lossSheet && p.sheet === lossSheet.name) || (outputSheet && p.sheet === outputSheet.name)).slice(0, 8);
   if (used.length) lines.push(`Columns: ${used.map(p => `${ROLE_LABEL[p.role]} “${p.column}”`).join(', ')}.`);
+  const unread = unreadValues(lossSheet, outputSheet, picked);
+  if (unread) lines.push(unreadNote(unread));
 
   if (downtimeOnly && pareto?.says) {
     lines.push(pareto.says);
@@ -476,7 +539,11 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
   if (weeks.length >= 2) {
     const prev = weeks[weeks.length - 2];
     const last = weeks[weeks.length - 1];
-    lines.push(`The week of ${dayLabel(prev.key)} lost ${num(prev.n)} minutes; the week of ${dayLabel(last.key)} lost ${num(last.n)}. ${cap(moved(prev.n, last.n))}.`);
+    if (prev.days === last.days) lines.push(`The week of ${dayLabel(prev.key)} lost ${num(prev.n)} minutes; the week of ${dayLabel(last.key)} lost ${num(last.n)}. ${cap(moved(prev.n, last.n))}.`);
+    else {
+      const dayWord = (d: number) => (d === 1 ? 'day' : 'days');
+      lines.push(`The week of ${dayLabel(prev.key)} covered ${prev.days} ${dayWord(prev.days)} and lost ${num(prev.n / prev.days)} minutes a day; the week of ${dayLabel(last.key)} covered ${last.days} ${dayWord(last.days)} and lost ${num(last.n / last.days)} minutes a day. ${cap(moved(prev.n / prev.days, last.n / last.days))}. A short week is not compared as a full week.`);
+    }
   }
   const linesNamed = [...new Set(read.stops.map(s => s.line).filter((x): x is string => !!x))];
   if (linesNamed.length === 1) lines.push(`All of this is on ${linesNamed[0]}.`);
@@ -489,25 +556,38 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
     lines.push(`Made ${num((good ?? actual) as number)} packs. Measured. No plan is in the file, so the gap is not known.`);
   }
   if (out?.scrapKnown && scrap === 0) lines.push('Rejects were 0. Measured.');
+  if (out && (actual != null || good != null) && !out.scrapKnown) lines.push('Quality wasn\'t measured.');
+  if (out && out.loneRows > 1) {
+    lines.push(out.keyedRows === 0
+      ? 'No date, shift or line was on these rows, so each row is counted on its own. They were not pooled.'
+      : 'Rows with no date, shift or line were counted on their own. They were not pooled.');
+  }
   let rate = 0;
   let rateSaid = '';
-  if (rateChoice) {
+  if (rateChoice && rateChoice.rate > 0) {
     rate = rateChoice.rate;
     rateSaid = rateChoice.said;
-  }
+  } else if (rateChoice?.said) rateSaid = rateChoice.said;
   const gapSaid = planned != null && (actual != null || good != null);
   const money = rate > 0 && sigma > 0 && good != null ? moneyLine(input, rate, sigma, good, out?.scrapKnown ? scrap : 0, (planned ?? 0) > (good ?? 0), gapSaid, rateChoice?.from === 'maker') : null;
   if (rateSaid) lines.push(rateSaid);
   if (money) {
     const avail = money.report?.availableMinutes ?? sigma;
     const run = out?.run ?? null;
+    let perfOver = false;
     if (run != null && avail > 0 && run <= avail * 1.02) {
       const a = run / avail;
       const madeCount = (good ?? 0) + (out?.scrapKnown ? scrap : 0);
-      const p = out?.scrapKnown && run > 0 ? madeCount / (run * rate) : null;
-      const q = out?.scrapKnown && madeCount > 0 ? (good ?? 0) / madeCount : null;
-      lines.push(`Availability ${pct(a)}${p != null ? `, performance ${pct(p)}` : ''}${q != null ? `, quality ${pct(q)}` : ''}. Calculated.`);
+      const p = out?.scrapKnown && good != null && run > 0 ? madeCount / (run * rate) : null;
+      const q = out?.scrapKnown && good != null && madeCount > 0 ? good / madeCount : null;
+      perfOver = p != null && over100(p);
+      const bits: string[] = [];
+      if (!over100(a)) bits.push(`Availability ${pct(a)}`);
+      if (p != null && !over100(p)) bits.push(`performance ${pct(p)}`);
+      if (q != null && !over100(q)) bits.push(`quality ${pct(q)}`);
+      if (bits.length) lines.push(`${bits[0].charAt(0).toUpperCase()}${bits[0].slice(1)}${bits.length > 1 ? `, ${bits.slice(1).join(', ')}` : ''}. Calculated.`);
     } else if (good != null) lines.push('Availability, performance and quality are not split. The file does not give run time apart from the shift.');
+    if (money.oeeOver || perfOver) lines.push(overNote(money.oeeOver, perfOver));
     lines.push(...money.lines);
   } else if (hasTime && !hasPacks) {
     lines.push('The output is not in this file, so the packs, the rate and the money are not said.');
@@ -538,7 +618,7 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
   return { text: lines.join('\n'), suggestions: chips, analysable: hasTime || hasPacks || coRows.length > 0, ...(guess.fromMemory.length ? { usedMemory: true } : {}) };
 }
 
-function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma: number; run: number | null; good: number | null; actual: number | null; planned: number | null; scrap: number; scrapKnown: boolean; mixedLength: boolean } {
+function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma: number; run: number | null; good: number | null; actual: number | null; planned: number | null; scrap: number; scrapKnown: boolean; mixedLength: boolean; loneRows: number; keyedRows: number } {
   const date = at(sheet, picked, 'date');
   const shift = at(sheet, picked, 'shift');
   const line = at(sheet, picked, 'line');
@@ -559,12 +639,26 @@ function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma
   let goodN = 0;
   let scrap = 0;
   let scrapN = 0;
+  let derived = 0;
+  let derivedN = 0;
+  let dataRows = 0;
+  let loneRows = 0;
+  let keyedRows = 0;
   let mixed = false;
   sheet.rows.forEach((row, i) => {
     if (isTotal(row)) return;
-    const key = [date ? dayOf(row[date.index] ?? null) : '', textAt(row, shift?.index) ?? '', textAt(row, line?.index) ?? ''].join('|') || `row-${i}`;
+    dataRows += 1;
+    const day = date ? dayOf(row[date.index] ?? null) : null;
+    const shiftName = textAt(row, shift?.index);
+    const lineName = textAt(row, line?.index);
+    const named = [day, shiftName, lineName].filter((x): x is string => !!x);
+    const key = named.length ? named.join('|') : `row-${i}`;
+    if (named.length) keyedRows += 1;
+    else loneRows += 1;
+    const readMin = (cell: Cell, header: string, duration: boolean): number | null => (commaUnread(cell) ? null : minutesOf(cell, header, duration));
+    const readNum = (cell: Cell): number | null => (commaUnread(cell) ? null : numberOf(cell));
     if (length) {
-      const n = minutesOf(row[length.index] ?? null, length.name, length.duration);
+      const n = readMin(row[length.index] ?? null, length.name, length.duration);
       if (n != null) {
         const list = buckets.get(key) ?? [];
         list.push(n);
@@ -579,11 +673,15 @@ function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma
       if (into === 'good') { good += v; goodN += 1; }
       if (into === 'scrap') { scrap += v; scrapN += 1; }
     };
-    if (runC) add(minutesOf(row[runC.index] ?? null, runC.name, runC.duration), 'run');
-    if (plannedC) add(numberOf(row[plannedC.index] ?? null), 'planned');
-    if (actualC) add(numberOf(row[actualC.index] ?? null), 'actual');
-    if (goodC) add(numberOf(row[goodC.index] ?? null), 'good');
-    if (scrapC && numberOf(row[scrapC.index] ?? null) != null) add(numberOf(row[scrapC.index] ?? null), 'scrap');
+    if (runC) add(readMin(row[runC.index] ?? null, runC.name, runC.duration), 'run');
+    if (plannedC) add(readNum(row[plannedC.index] ?? null), 'planned');
+    const actualV = actualC ? readNum(row[actualC.index] ?? null) : null;
+    const goodV = goodC ? readNum(row[goodC.index] ?? null) : null;
+    const scrapV = scrapC ? readNum(row[scrapC.index] ?? null) : null;
+    if (actualC) add(actualV, 'actual');
+    if (goodC) add(goodV, 'good');
+    if (scrapV != null) add(scrapV, 'scrap');
+    if (!goodC && actualV != null && scrapV != null && actualV >= scrapV) { derived += actualV - scrapV; derivedN += 1; }
   });
   let sigma = 0;
   for (const list of buckets.values()) {
@@ -591,23 +689,47 @@ function outputTotals(sheet: ImmediateSheet, picked: readonly Picked[]): { sigma
     if (uniq.size === 1) sigma += list[0];
     else { sigma += list.reduce((a, b) => a + b, 0); mixed = true; }
   }
-  const goodPacks = goodN ? good : (actualN && scrapC ? null : (actualN ? actual : null));
+  const scrapKnown = !!scrapC && dataRows > 0 && scrapN * 2 > dataRows;
+  const goodPacks = goodN ? good : (scrapKnown && derivedN ? derived : null);
   return {
     sigma, mixedLength: mixed, run: runN ? run : null,
-    good: goodN ? good : goodPacks, actual: actualN ? actual : null, planned: plannedN ? planned : null,
-    scrap, scrapKnown: !!scrapC && scrapN > 0 || (!!scrapC && scrap === 0 && sheet.rows.some(r => scrapC && numberOf(r[scrapC.index] ?? null) === 0)),
+    good: goodPacks, actual: actualN ? actual : null, planned: plannedN ? planned : null,
+    scrap, scrapKnown, loneRows, keyedRows,
   };
+}
+
+function listedRates(values: number[]): string {
+  const uniq = [...new Set(values.map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+  const shown = uniq.slice(0, 4).map(v => num(v));
+  const tail = uniq.length > 4 ? ' and more' : '';
+  if (shown.length === 1) return shown[0] + tail;
+  if (shown.length === 2) return `${shown[0]} and ${shown[1]}${tail}`;
+  return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}${tail}`;
 }
 
 function chooseRate(sheet: ImmediateSheet | undefined, picked: readonly Picked[], line: LineMoney | undefined, planned: number | null, sigma: number): { rate: number; said: string; from: 'file' | 'line' | 'maker' | 'planned' } | null {
   if (sheet) {
     const rateC = at(sheet, picked, 'rate');
     if (rateC) {
-      const values = sheet.rows.map(r => numberOf(r[rateC.index] ?? null)).filter((n): n is number => n != null && n > 0);
-      const one = oneOf(values.map(v => /\b(hour|hr)\b/i.test(rateC.name) ? v / 60 : v));
-      if (one != null) return { rate: one, said: `The rate is ${num(one)} packs a minute, from “${rateC.name}”. ${/\b(hour|hr)\b/i.test(rateC.name) ? 'Calculated from a rate an hour.' : 'Measured.'}`, from: 'file' };
+      const hourly = /\b(hour|hr)\b/i.test(rateC.name);
+      const values = sheet.rows.map(r => {
+        const n = commaUnread(r[rateC.index] ?? null) ? null : numberOf(r[rateC.index] ?? null);
+        if (n == null || n <= 0) return null;
+        return hourly ? n / 60 : n;
+      }).filter((n): n is number => n != null);
+      const one = oneOf(values);
+      if (one != null) return { rate: one, said: `The rate is ${num(one)} packs a minute, from “${rateC.name}”. ${hourly ? 'Calculated from a rate an hour.' : 'Measured.'}`, from: 'file' };
       if (values.length > 1) {
-        /* fall through — a total rate is worked from the totals, and the mix is said */
+        const mix = `The rate column “${rateC.name}” has mixed values (${listedRates(values)}).`;
+        if (planned != null && planned > 0 && sigma > 0) {
+          const rate = planned / sigma;
+          return { rate, said: `${mix} The rate used is ${num(rate)} packs a minute, from planned packs divided by the shift minutes. Calculated.`, from: 'planned' };
+        }
+        if (line?.packsPerMin && line.packsPerMin > 0 && line.rateBasis !== 'maker') {
+          return { rate: line.packsPerMin, said: `${mix} The rate used is ${num(line.packsPerMin)} packs a minute, from Line economics.`, from: 'line' };
+        }
+        const refused = line?.rateBasis === 'maker' ? ' The maker\'s published rate is not used in its place.' : ' No single rate was used.';
+        return { rate: 0, said: `${mix}${refused}`, from: 'file' };
       }
     }
   }
@@ -629,15 +751,45 @@ export function fileCarriesRate(input: ImmediateInput): boolean {
   return sheets.some(s => shiftShape(s) && s.columns.some(c => /\brate\b/i.test(c.name)));
 }
 
-function weekTotals(rows: { day: string | null; n: number | null }[]): { key: string; n: number }[] {
-  const map = new Map<string, number>();
+function weekTotals(rows: { day: string | null; n: number | null }[]): { key: string; n: number; days: number }[] {
+  const map = new Map<string, { n: number; days: Set<string> }>();
   for (const r of rows) {
     if (!r.day || r.n == null) continue;
     const key = mondayOf(r.day);
     if (!key) continue;
-    map.set(key, (map.get(key) ?? 0) + r.n);
+    const cur = map.get(key) ?? { n: 0, days: new Set<string>() };
+    cur.n += r.n;
+    cur.days.add(r.day);
+    map.set(key, cur);
   }
-  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, n]) => ({ key, n }));
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, v]) => ({ key, n: v.n, days: v.days.size }));
+}
+
+const UNREAD_ROLES: Role[] = ['downtime', 'shiftLength', 'run', 'planned', 'actual', 'good', 'scrap', 'rate'];
+
+function unreadValues(lossSheet: ImmediateSheet | undefined, outputSheet: ImmediateSheet | undefined, picked: readonly Picked[]): number {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const sheet of [lossSheet, outputSheet]) {
+    if (!sheet) continue;
+    for (const role of UNREAD_ROLES) {
+      const col = at(sheet, picked, role);
+      if (!col) continue;
+      const mark = `${sheet.name}:${col.index}`;
+      if (seen.has(mark)) continue;
+      seen.add(mark);
+      for (const row of sheet.rows) {
+        if (isTotal(row)) continue;
+        if (commaUnread(row[col.index] ?? null)) n += 1;
+      }
+    }
+  }
+  return n;
+}
+
+function unreadNote(n: number): string {
+  const word = n === 1 ? '1 value was not read' : `${num(n)} values were not read`;
+  return `Values not read: ${word}. A comma in ${n === 1 ? 'it' : 'them'} could be a decimal or a thousands mark, so ${n === 1 ? 'it was' : 'they were'} left out.`;
 }
 
 function labourPerHour(line?: LineMoney): number | undefined {

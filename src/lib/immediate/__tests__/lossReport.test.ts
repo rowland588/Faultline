@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guessColumns } from '../guessColumns';
-import { dayOf, lossReport, minutesOf, spanMinutes, type Cell, type ImmediateSheet } from '../lossReport';
+import { dayOf, lossReport, minutesOf, numberOf, spanMinutes, type Cell, type ImmediateSheet } from '../lossReport';
 import { LOSS_MINUTES, OUTPUT_HEAD, PACKING_STOPS, SHIFT_MINUTES, STOP_HEAD, outputRows } from '../fixtures/packingWeek';
 import { readTiny, type TinyCell } from '../../workbook/__tests__/tinyBook';
 import { sheetGrid } from '../../workbook/query';
@@ -75,7 +75,7 @@ describe('the first message', () => {
     expect(text).toContain('Jam 36 min');
     expect(text).not.toContain('Ghost');
     expect(text).toContain('The minutes sit with Film break: 220 of 354.');
-    expect(text).toContain('Nights loses 7.9× the minutes of Days.');
+    expect(text).toContain('Nights loses 4.5× as many minutes a run as Days.');
     expect(text).toContain('Ana holds 286 of the 354 minutes.');
     expect(text).toContain('Changeovers: 2, 32 minutes.');
     expect(text).toContain('The week of 2 Nov lost 188 minutes; the week of 9 Nov lost 166. Lower.');
@@ -175,7 +175,7 @@ describe('the same file through the workbook reader', () => {
     }
     const text = lossReport({ fileName: p.name, sheets }).text;
     expect(text).toContain('354 minutes');
-    expect(text).toContain('Nights loses 7.9× the minutes of Days.');
+    expect(text).toContain('Nights loses 4.5× as many minutes a run as Days.');
     expect(text).toContain('3,540 packs short');
   });
 });
@@ -201,5 +201,171 @@ describe('the pattern crosses a person', () => {
     const pattern = patternOf(built.rows, built.ask);
     expect(pattern.totalLoss).toBe(136);
     expect(pattern.said).toContain('Ana');
+  });
+});
+
+describe('an honest loss report', () => {
+  const col = (names: readonly string[]): ImmediateSheet['columns'] => names.map(name => ({ name }));
+
+  it('does not pool rows that have no date, shift or line, and does not call an impossible OEE calculated', () => {
+    const rows: Cell[][] = Array.from({ length: 20 }, () => [480, 500]);
+    const text = lossReport({
+      fileName: 'shifts.csv',
+      sheets: [{ name: 'Output', columns: col(['Shift length', 'Good']), rows }],
+      line: { packsPerMin: 10 },
+    }).text;
+    expect(text).toContain('each row is counted on its own');
+    expect(text).toContain('They were not pooled.');
+    expect(text).toContain('OEE 10.4%');
+    expect(text).toContain('Calculated.');
+    expect(text).not.toMatch(/OEE [2-9]\d\d/);
+  });
+
+  it('withholds OEE and performance above 100%', () => {
+    const text = lossReport({
+      fileName: 'high.csv',
+      sheets: [{
+        name: 'Output',
+        columns: col(['Date', 'Shift length', 'Good', 'Scrap', 'Run time (mins)']),
+        rows: [['2026-11-02', 480, 10000, 0, 400]],
+      }],
+      line: { packsPerMin: 10 },
+    }).text;
+    expect(text).toContain('OEE and performance came out above 100%, so the ideal rate looks too low or rows are double counted.');
+    expect(text).not.toMatch(/OEE \d.*Calculated/);
+    expect(text).not.toMatch(/performance \d.*Calculated/);
+  });
+
+  it('works out good as actual minus scrap, and does not call quality 100% when scrap is missing', () => {
+    const known = lossReport({
+      fileName: 'yield.csv',
+      sheets: [{
+        name: 'Output',
+        columns: col(['Date', 'Shift length', 'Actual', 'Scrap', 'Run time (mins)']),
+        rows: [['2026-11-02', 480, 1000, 100, 400]],
+      }],
+      line: { packsPerMin: 10 },
+    }).text;
+    expect(known).toContain('quality 90%');
+    expect(known).not.toContain("Quality wasn't measured.");
+
+    const unknown = lossReport({
+      fileName: 'actual.csv',
+      sheets: [{
+        name: 'Output',
+        columns: col(['Date', 'Shift length', 'Actual']),
+        rows: [['2026-11-02', 480, 1000]],
+      }],
+      line: { packsPerMin: 10 },
+    }).text;
+    expect(unknown).toContain("Quality wasn't measured.");
+    expect(unknown).not.toContain('quality 100%');
+    expect(unknown).not.toMatch(/OEE \d.*Calculated/);
+  });
+
+  it('treats scrap as known only when most rows have a scrap value', () => {
+    const rows: Cell[][] = [
+      ...Array.from({ length: 3 }, () => ['2026-11-02', 480, 100, 5]),
+      ...Array.from({ length: 7 }, () => ['2026-11-03', 480, 100, null]),
+    ];
+    const sparse = lossReport({
+      fileName: 'sparse.csv',
+      sheets: [{ name: 'Output', columns: col(['Date', 'Shift length', 'Good', 'Scrap']), rows }],
+    }).text;
+    expect(sparse).toContain("Quality wasn't measured.");
+    expect(sparse).not.toContain('Rejects were 0');
+
+    const mostly = lossReport({
+      fileName: 'mostly.csv',
+      sheets: [{
+        name: 'Output',
+        columns: col(['Date', 'Shift length', 'Good', 'Rejects']),
+        rows: [
+          ...Array.from({ length: 8 }, () => ['2026-11-02', 480, 100, 0]),
+          ...Array.from({ length: 2 }, () => ['2026-11-03', 480, 100, null]),
+        ],
+      }],
+    }).text;
+    expect(mostly).toContain('Rejects were 0. Measured.');
+    expect(mostly).not.toContain("Quality wasn't measured.");
+  });
+
+  it('names a mixed rate column and does not let a maker rate replace it', () => {
+    const text = lossReport({
+      fileName: 'rates.csv',
+      sheets: [{
+        name: 'Output',
+        columns: col(['Date', 'Shift length', 'Planned', 'Good', 'Rate']),
+        rows: [
+          ['2026-11-02', 480, 4800, 4000, 8],
+          ['2026-11-03', 480, 4800, 4000, 12],
+        ],
+      }],
+      line: { packsPerMin: 50, rateBasis: 'maker', makerTitle: 'Delta 200 specifications' },
+    }).text;
+    expect(text).toContain('The rate column “Rate” has mixed values (8 and 12).');
+    expect(text).toContain('The rate used is 10 packs a minute, from planned packs divided by the shift minutes.');
+    expect(text).not.toContain("maker's published rate");
+    expect(text).not.toContain('Delta 200');
+  });
+
+  it('compares a short week by the minutes a day', () => {
+    const text = lossReport({
+      fileName: 'weeks.csv',
+      sheets: [{
+        name: 'Stops',
+        columns: col(['Date', 'Shift', 'Stop reason', 'Downtime (mins)']),
+        rows: [
+          ['2026-11-02', 'Days', 'Jam', 10],
+          ['2026-11-03', 'Days', 'Jam', 10],
+          ['2026-11-09', 'Days', 'Jam', 10],
+          ['2026-11-10', 'Days', 'Jam', 10],
+          ['2026-11-11', 'Days', 'Jam', 10],
+          ['2026-11-12', 'Days', 'Jam', 10],
+          ['2026-11-13', 'Days', 'Jam', 10],
+        ],
+      }],
+    }).text;
+    expect(text).toContain('covered 2 days and lost 10 minutes a day');
+    expect(text).toContain('covered 5 days and lost 10 minutes a day');
+    expect(text).toContain('A short week is not compared as a full week.');
+    expect(text).not.toContain('lost 20 minutes; the week of 9 Nov lost 50. Higher.');
+  });
+
+  it('picks the standout by minutes a run, not by the raw total', () => {
+    const rows: Cell[][] = [
+      ...Array.from({ length: 3 }, (_, i) => [`2026-11-0${2 + i}`, 'Days', 'Line 2', 'Jam', 10]),
+      ...Array.from({ length: 9 }, (_, i) => [`2026-11-${String(9 + i).padStart(2, '0')}`, 'Nights', 'Line 2', 'Jam', 20]),
+    ];
+    const text = lossReport({
+      fileName: 'runs.csv',
+      sheets: [{ name: 'Stops', columns: col(['Date', 'Shift', 'Line', 'Stop reason', 'Downtime (mins)']), rows }],
+    }).text;
+    expect(text).toContain('Nights loses 2× as many minutes a run as Days.');
+    expect(text).not.toContain('6×');
+  });
+
+  it('puts a cut warning and a Windows-1252 note above the headline, and leaves an ambiguous comma unread', () => {
+    expect(numberOf('1,2345')).toBeNull();
+    expect(numberOf('1,250')).toBe(1250);
+    expect(minutesOf('1,2345', 'Minutes')).toBeNull();
+    expect(minutesOf('1,250', 'Minutes')).toBe(1250);
+    const text = lossReport({
+      fileName: 'cut.csv',
+      encodingNote: 'Read as Windows-1252; the file is not UTF-8.',
+      sheets: [{
+        name: 'Stops',
+        columns: col(['Cause', 'Lost time']),
+        rows: [['Jam', '1,2345'], ['Film', 10]],
+        rowCount: 12000,
+        columnCount: 30,
+        columnsRead: 24,
+      }],
+    }).text;
+    expect(text.startsWith('Stops: 2 of 12,000 rows read. 24 of 30 columns read.\nRead as Windows-1252; the file is not UTF-8.\nImmediate loss report')).toBe(true);
+    expect(text).toContain('Values not read: 1 value was not read.');
+    expect(text).toContain('10');
+    expect(text).not.toContain('12,345');
+    expect(text).not.toContain('12345');
   });
 });

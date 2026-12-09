@@ -46,7 +46,7 @@ describe('old Excel is the same report', () => {
     expect(body(xls)).toBe(body(xlsx));
     expect(body(xlsb)).toBe(body(xlsx));
     expect(xls).toContain('354 minutes');
-    expect(xls).toContain('Nights loses 7.9× the minutes of Days.');
+    expect(xls).toContain('Nights loses 4.5× as many minutes a run as Days.');
     expect(xls).toContain('3,540 packs short');
   });
 

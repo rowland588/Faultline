@@ -9,7 +9,7 @@ import { getStudy, patchStudy } from '../db';
 import { workbookReceipt } from './workbookReceipt';
 import { immediateFromWorkbook } from './immediateAttach';
 import { columnChoice, type LineMoney } from '../lib/immediate/lossReport';
-import { makerAskFor, makerBasisOf } from './makerRateFlow';
+import { makerAskFor, lineMoney as lineMoneyOf } from './makerRateFlow';
 import { uid } from '../lib/ids';
 import { noteWorkbook, withWorkbookRead } from '../capabilities/workbook';
 import { workbooks, workbookId, type Progress } from '../lib/workbook/client';
@@ -62,28 +62,20 @@ export async function sayReceipt(conversationId: string, files: Parameters<typeo
   await appendTurn(patchStudy, conversationId, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: workbookReceipt(files, failed), byCode: true, workbookReceipt: true });
 }
 
+/** The shared line money. A line's own packs a minute wins over a saved snapshot. */
 async function lineMoney(lineId?: string): Promise<LineMoney | undefined> {
   if (!lineId) return undefined;
   const line = await getWorkspace(lineId);
   if (!line) return undefined;
-  const snap = line.lossEngineEconomics;
-  const crew = snap?.crew ?? line.crew;
-  const wagePerHour = snap?.labourRatePerHour ?? line.labourRatePerHour;
-  const burden = snap?.labourBurden ?? line.labourBurden;
-  const packsPerMin = snap?.packsPerMin ?? line.packsPerMin;
-  const basis = makerBasisOf(line);
-  const marginPerPack = snap?.marginPerPack ?? line.marginPerPack;
-  const scrapPerPack = snap?.scrapPerReject ?? line.materialsPerPack;
-  if (crew == null && wagePerHour == null && packsPerMin == null && marginPerPack == null && scrapPerPack == null) return undefined;
-  return {
-    ...(crew != null ? { crew } : {}),
-    ...(wagePerHour != null ? { wagePerHour } : {}),
-    ...(burden != null ? { burden } : {}),
-    ...(packsPerMin != null ? { packsPerMin } : {}),
-    ...basis,
-    ...(marginPerPack != null ? { marginPerPack } : {}),
-    ...(scrapPerPack != null ? { scrapPerPack } : {}),
-  };
+  const money = lineMoneyOf(line);
+  if (money.crew == null && money.wagePerHour == null && money.packsPerMin == null && money.marginPerPack == null && money.scrapPerPack == null && money.rateBasis == null) return undefined;
+  return money;
+}
+
+/** A maker card, including when no line is on the turn. Nothing is written here. */
+function makerCard(input: Parameters<typeof makerAskFor>[0], lineId: string | undefined, fileId: string, customer?: string) {
+  const named = customer?.trim();
+  return makerAskFor(input, lineId, fileId, undefined, named ? { customer: named } : undefined);
 }
 
 /** A mapping card's answer, worked again in code. False when the words are not that card. */
@@ -105,7 +97,7 @@ export async function speakColumn(c: CapCtx & { conversationId: string }, text: 
     force: { role: ask.role, column: choice.column, sheet: choice.sheet },
   });
   const held = { fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}), ...(ask.customer ? { customer: ask.customer } : {}) };
-  const makerRateAsk = ask.lineId ? await makerAskFor(report.input, ask.lineId, ask.fileId) : undefined;
+  const makerRateAsk = await makerCard(report.input, ask.lineId, ask.fileId, ask.customer);
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
     ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
@@ -129,7 +121,7 @@ async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promi
     ...(held.customer ? { customer: held.customer } : {}),
     forget: true,
   });
-  const makerRateAsk = held.lineId ? await makerAskFor(report.input, held.lineId, held.fileId) : undefined;
+  const makerRateAsk = await makerCard(report.input, held.lineId, held.fileId, held.customer);
   await appendTurn(patchStudy, c.conversationId, {
     id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: report.text, byCode: true, workbookReceipt: true,
     ...(report.suggestions.length ? { suggestions: report.suggestions } : {}),
@@ -184,10 +176,8 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
       const report = await immediateFromWorkbook(f.id, profile, { ...(line ? { line } : {}), ...(customer ? { customer } : {}) });
       const held = { fileId: f.id, ...(f.lineId ? { lineId: f.lineId } : {}), ...(customer ? { customer } : {}) };
       let fileMaker: ReadyPiece['makerRateAsk'];
-      if (f.lineId) {
-        const ask = await makerAskFor(report.input, f.lineId, f.id);
-        if (ask) { fileMaker = ask; if (!makerRateAsk) makerRateAsk = ask; }
-      }
+      const ask = await makerCard(report.input, f.lineId, f.id, customer);
+      if (ask) { fileMaker = ask; if (!makerRateAsk) makerRateAsk = ask; }
       const piece: ReadyPiece = { text: '' };
       if (fileMaker) piece.makerRateAsk = fileMaker;
       if (report.analysable || report.mapping) {

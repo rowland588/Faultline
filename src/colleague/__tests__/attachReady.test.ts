@@ -13,6 +13,7 @@ const h = vi.hoisted(() => {
     keepWorkbookFile: vi.fn(),
     immediateFromWorkbook: vi.fn(),
     makerAskFor: vi.fn(),
+    getWorkspace: vi.fn(async () => undefined as unknown),
     appendTurn: vi.fn(),
     appendAction: vi.fn(),
     getStudy: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('../../db', async (importOriginal) => {
 });
 vi.mock('../../db/workspaces', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../db/workspaces')>();
-  return { ...actual, getWorkspace: vi.fn(async () => undefined) };
+  return { ...actual, getWorkspace: h.getWorkspace };
 });
 vi.mock('../../capabilities/data', () => ({ registerFile: h.registerFile }));
 vi.mock('../../lib/workbook/carry', () => ({ keepWorkbookFile: h.keepWorkbookFile }));
@@ -38,7 +39,10 @@ vi.mock('../../capabilities/look', () => ({ workLook: vi.fn(async () => undefine
 vi.mock('../notebook', () => ({ readNotebooks: vi.fn(async () => ({})), liveEntries: () => [] }));
 vi.mock('../../lib/activeClient', () => ({ activeClientNow: async () => ({ client: 'Packing', clients: ['Packing'] }) }));
 vi.mock('../immediateAttach', () => ({ immediateFromWorkbook: h.immediateFromWorkbook }));
-vi.mock('../makerRateFlow', () => ({ makerAskFor: h.makerAskFor, makerBasisOf: () => ({}) }));
+vi.mock('../makerRateFlow', async () => {
+  const actual = await vi.importActual<typeof import('../makerRateFlow')>('../makerRateFlow');
+  return { ...actual, makerAskFor: h.makerAskFor };
+});
 vi.mock('../../lib/workbook/client', async () => {
   const actual = await vi.importActual<typeof import('../../lib/workbook/client')>('../../lib/workbook/client');
   return { ...actual, workbooks: () => ({ profile: h.profile, read: h.read, stop() { /* unused */ } }) };
@@ -74,6 +78,7 @@ beforeEach(() => {
   h.keepWorkbookFile.mockReset().mockResolvedValue('kept');
   h.immediateFromWorkbook.mockReset().mockResolvedValue(plain('Nothing to add up.', { analysable: false, suggestions: [] }));
   h.makerAskFor.mockReset().mockResolvedValue(undefined);
+  h.getWorkspace.mockReset().mockResolvedValue(undefined);
   h.appendTurn.mockReset().mockResolvedValue(undefined);
   h.appendAction.mockReset().mockResolvedValue(undefined);
   h.getStudy.mockReset().mockResolvedValue(undefined);
@@ -191,5 +196,29 @@ describe('each file keeps its own column card', () => {
       force: { role: 'minutes', column: 'Stop mins', sheet: 'Stops' },
     }));
     expect(turns()[0].text).toBe('Minutes are Stop mins.');
+  });
+
+  it('a first drop with no line still asks which line, and nothing is written', async () => {
+    h.makerAskFor.mockResolvedValue({
+      fileId: 'a', maker: 'Acme', model: 'F1', ratedSpeed: 100, unit: 'packs a minute', packsPerMin: 100,
+      sourceUrl: 'https://example.test/rate', pageTitle: 'Acme F1', foundOn: '2026-12-06',
+      effect: 'Which line should this apply to?\nNothing is written until you name the line and confirm.',
+      lineChoices: [{ id: 'l1', name: 'Line 2' }],
+    });
+    await speakReady(ctx, [{ id: 'a', name: 'March.xlsx', status: 'ready', client: 'Acme' }]);
+    expect(h.makerAskFor).toHaveBeenCalledWith(expect.anything(), undefined, 'a', undefined, { customer: 'Acme' });
+    expect(turns()[0].makerRateAsk?.lineId).toBeUndefined();
+    expect(turns()[0].makerRateAsk?.effect).toMatch(/Nothing is written until you name the line and confirm/);
+  });
+
+  it('uses the line’s own packs a minute, not a saved maker snapshot', async () => {
+    h.getWorkspace.mockResolvedValue({
+      id: 'line-1', name: 'Line 2', packsPerMin: 80,
+      lossEngineEconomics: { packsPerMin: 120, packsPerMinSource: 'maker', makerPageTitle: 'Delta' },
+    });
+    await speakReady(ctx, [{ id: 'a', name: 'March.xlsx', status: 'ready', lineId: 'line-1' }]);
+    const opts = h.immediateFromWorkbook.mock.calls[0][2] as { line: { packsPerMin?: number; rateBasis?: string } };
+    expect(opts.line.packsPerMin).toBe(80);
+    expect(opts.line.rateBasis).toBeUndefined();
   });
 });

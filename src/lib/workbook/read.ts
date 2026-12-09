@@ -12,7 +12,7 @@ import { normalise } from './shapes';
 import { fillWords } from './colours';
 import { criteriaOf } from './criteria';
 import { weekOf, weekNames, type WorkWeek } from './week';
-import { isTabularName, tabularBytesFrom } from './csv';
+import { isTabularName, tabularBytesFrom, tabularEncodingNote } from './csv';
 import { asModernWorkbook } from './legacyBook';
 import { chartDetail, commentLines, commentsDetail, macroDetail, macroNames, pivotDetail, pivotLayout, spanOf } from './aside';
 
@@ -118,6 +118,8 @@ export interface WorkbookProfile {
   notRead: { what: string; detail: string }[];
   /** The workbook's own week, when a date column keeps to one weekday — a question grouped by week follows it (lib/workbook/week). */
   week?: WorkWeek;
+  /** A CSV or TSV that was not UTF-8. The loss report says this above its headline. */
+  encodingNote?: string;
 }
 
 export interface ReadOptions {
@@ -711,9 +713,10 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   if (!isZip && isTabularName(opts.name)) {
     try {
       const xlsx = await tabularBytesFrom(src, opts.name);
+      const note = tabularEncodingNote(xlsx);
       const wrapped: ByteSource = { size: xlsx.length, read: async (s, e) => xlsx.subarray(s, e) };
       const p = await readWorkbook(wrapped, store, { ...opts, name: opts.name.replace(/\.(csv|tsv|txt)$/i, '.xlsx') });
-      return { ...p, name: opts.name };
+      return { ...p, name: opts.name, ...(note ? { encodingNote: note } : {}) };
     } catch (e) {
       throw new ZipError(e instanceof Error ? e.message : 'This is not a table the reader can read.');
     }

@@ -22,7 +22,7 @@ On the floor, 354 minutes were lost. Measured.
 Top losses: Film break 220 min, 62%. No film 66 min, 19%. Jam 36 min, 10%.
 1 row had no minutes recorded, so it stays out of the total.
 The minutes sit with Film break: 220 of 354.
-Nights loses 7.9× the minutes of Days.
+Nights loses 4.5× as many minutes a run as Days.
 Ana holds 286 of the 354 minutes.
 Changeovers: 2, 32 minutes. Measured.
 The week of 2 Nov lost 188 minutes; the week of 9 Nov lost 166. Lower.
@@ -399,7 +399,8 @@ describe('a reason sheet that also holds the shift', () => {
     expect(shaped.sheets[0].rowCount).toBe(9000);
     expect(shaped.sheets[0].rows.length).toBeLessThan(9000);
     const text = lossReport({ fileName: 'capped.xlsx', sheets: [capped] }).text;
-    expect(text).toContain('The first 8,000 rows were read. The sheet has more.');
+    expect(text.startsWith('Stops: 6 of 9,000 rows read.')).toBe(true);
+    expect(text.indexOf('Stops: 6 of 9,000 rows read.')).toBeLessThan(text.indexOf('Immediate loss report'));
   });
 });
 
