@@ -50,9 +50,13 @@ describe('what he says', () => {
     expect(photoDocIntent('make the document', { hasReading: true })?.kind).toBe('make');
     expect(photoDocIntent('make the document')).toBeUndefined();
     expect(photoDocIntent('make an agenda from that')).toMatchObject({ kind: 'make', templateId: 'agenda' });
+    expect(photoDocIntent('make an agenda', { hasReading: true })).toMatchObject({ kind: 'make', templateId: 'agenda' });
     expect(photoDocIntent('make a SIPOC for this meeting')).toMatchObject({ kind: 'make', templateId: 'sipoc' });
     expect(photoDocIntent('add the scrap log to the agenda')).toMatchObject({ kind: 'add', text: 'the scrap log', to: 'agenda' });
     expect(photoDocIntent('what documents can you make?')?.kind).toBe('list');
+    expect(photoDocIntent('Build me a 5S training guide for this workbench in HTML')).toBeUndefined();
+    expect(photoDocIntent('Make me a training document for lockout tagout')).toBeUndefined();
+    expect(photoDocIntent('Make me a blank shift handover worksheet and then save it as HTML')).toBeUndefined();
     expect(photoDocIntent('turn this file into an SOP')).toBeUndefined();
     expect(photoDocIntent('what is the OEE?')).toBeUndefined();
     expect(photoDocIntent('make me a report')).toBeUndefined();

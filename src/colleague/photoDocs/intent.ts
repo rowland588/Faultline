@@ -58,8 +58,11 @@ export function photoDocIntent(text: string, ctx: IntentContext = {}): PhotoInte
   if (made && !/^report\b/i.test(made[1])) {
     const rest = made[1].trim();
     const known = templateByWords(rest);
-    const fromBoard = /\b(?:board|photo|whiteboard|meeting|that|this)\b/i.test(rest);
-    const named = known && (fromBoard || !/^(?:standard-work|training)$/.test(known.id) || ctx.hasReading);
+    /* “this workbench” is not the board. Only a board, a photo, a meeting, or “from that”. */
+    const fromBoard = /\b(?:board|whiteboard|flip ?chart|tier board|photo|photos|picture|pictures)\b/i.test(rest)
+      || /\bfor (?:this|that|the) meeting\b/i.test(rest)
+      || /\bfrom (?:that|this)\b/i.test(rest);
+    const named = !!known && (fromBoard || !!ctx.hasReading);
     if (named && known) {
       const focus = rest.replace(new RegExp(known.also.concat(known.title).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i'), '').replace(/^(?:for|from|of|on)\s+/i, '').trim();
       return { kind: 'make', templateId: known.id, ...(focus ? { focus } : {}) };
