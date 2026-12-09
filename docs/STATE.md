@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A live walk listens until he asks · 9 December 2026
+
+On a note, Stop, Continue and Photo sit above Record the room. “Luna stop”, “Luna, stop” and “stop Luna” say “Stopping”, cut her voice at once, and leave “Paused, listening”. She keeps the microphone and the lines. Another person talking does not get a reply. “Luna continue” says “Continuing”. “Don’t reply, just listen”, “wait”, “I’ll talk, you listen”, or a long stretch that does not address her, is listen-and-capture. “Luna, what did you get?” reads the lines and photographs back in code, with the time, the place and the caption that were recorded. “Luna, write that up” may be narrated from those words. A photograph is one tap of the phone camera, stored in IndexedDB on the note the same way a walk photograph already syncs, and scaled when it is large. “That photo is the filler jam” captions the latest one. The screen stays awake during the note where the phone allows a wake lock. “Bus stop” and “don’t stop the line” do not pause her. An ordinary chat is unchanged. No figure is added. Nothing is deleted, and evidence is never marked verified.
+
+The room tour was not given a new scene. It is live when this commit is the production build.
+
 ## Contacts, and send the report to a name · 9 December 2026
 
 Settings → Contacts (`#/ai/contacts`) keeps people Luna can email: name, email, role, and an optional team. They are stored on this device and sync with the other workspace rows (`public.mail_contacts`, owner only, `supabase/MAIL_CONTACTS.sql`). Adding a contact does not invite them and does not create an account. People, and the invite that opens the front door, are unchanged.

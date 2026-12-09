@@ -186,5 +186,6 @@ export function photoSaid(label: string, t: WalkTurn): string {
   const when = new Date(t.at).toTimeString().slice(0, 5);
   const where = placeSaid(t.where);
   const filed = (t.filed ?? []).map(l => l.label);
-  return `${label} = photoKey ${t.media?.blobKey} (taken ${when}${where ? ` at ${where}` : ', no place said'}${filed.length ? `; filed to ${filed.join(', ')}` : '; not filed'})`;
+  const caption = t.text?.trim();
+  return `${label} = photoKey ${t.media?.blobKey} (taken ${when}${where ? ` at ${where}` : ', no place said'}${caption ? `; caption: ${caption}` : ''}${filed.length ? `; filed to ${filed.join(', ')}` : '; not filed'})`;
 }

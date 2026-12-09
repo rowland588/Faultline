@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## A live walk · 9 December 2026
+
+On a note, three controls stay above Record the room: Stop, Continue and Photo. Each is at least 56px. Stop says “Stopping”, cuts whatever she is saying, and leaves the screen on “Paused, listening”. The microphone stays open and later words stay in the note. Someone else talking, including a question that names her, does not get a reply until Continue. Continue says “Continuing”. “Don’t reply, just listen”, “wait”, “I’ll talk, you listen”, or a long stretch that does not address her, shows “Listening, not replying” and keeps every line with its time. “Luna, what did you get?” reads back the lines and photographs in code. “Luna, write that up” may be narrated; a time, a place and a caption stay the ones recorded. Photo opens the phone camera in one tap (`capture=environment`) without leaving the note. The photograph is kept with the time and the place already set, scaled down when it is large, and a later “that photo is …” is its caption. The screen stays awake while the note is open, where the phone allows it. An ordinary chat has none of these controls.
+
 ## Contacts · 9 December 2026
 
 Luna → Settings → Contacts (`#/ai/contacts`). Add, edit and delete a person: name, email, role, and an optional team. A bad email and a duplicate email are said in words. The page says adding someone does not invite them to Faultline and does not create an account. The list is the people Luna can match when he says send the report to a name, a role or a team.

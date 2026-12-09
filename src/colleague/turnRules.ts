@@ -29,6 +29,7 @@ import { projectDocumentDrafts } from '../capabilities/draftStore';
 import { projectMethodLabel } from '../lib/planModel';
 import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
+import { photoLabels } from '../tools/talk/talk';
 import { customerOfFolder, folderTitle, isLunaFolder, type LunaFolderFacts } from './lunaFolder';
 import { customerKey } from '../lib/customers';
 import { filesKnown } from './knows';
@@ -36,6 +37,7 @@ import { jobOpen } from './job';
 import { jobWriteMayAuto } from './jobWrites';
 import { readTold } from './keepUp';
 import { pictureNow } from './picture';
+import { walkPhotoLine } from './liveWalk';
 import { worldNow } from './world';
 import { connectionHealthNow } from './connectionHealth';
 import { notebookText, readNotebooks } from './notebook';
@@ -170,8 +172,13 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   try {
     const noteBits: string[] = [];
     if (f.note) {
+      const labels = photoLabels(turnsOfConversation(f));
       for (const t of turnsOfConversation(f)) {
         if (t.struck || t.kind === 'reply') continue;
+        if (t.kind === 'photo') {
+          noteBits.push(walkPhotoLine(t, labels.get(t.id)));
+          continue;
+        }
         const words = (t.text || t.heard || t.transcript || '').trim();
         if (words) noteBits.push(words);
       }

@@ -100,6 +100,8 @@ import {
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
+import { LiveWalkBar } from '../colleague/LiveWalkBar';
+import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, useAiMode, useDeviceFlag } from '../colleague/aiMode';
@@ -446,6 +448,16 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
 
   const facts = study ? factsOfConversation(study) : undefined;
   const takingDown = isNote(facts) || (!study && !!asNote);
+  const takingDownRef = useRef(false);
+  takingDownRef.current = takingDown;
+  const storedWalk = (facts as { liveWalk?: WalkVoiceMode } | undefined)?.liveWalk;
+  const [walkMode, setWalkMode] = useState<WalkVoiceMode>('replying');
+  const walkModeRef = useRef<WalkVoiceMode>('replying');
+  useEffect(() => {
+    const next: WalkVoiceMode = storedWalk === 'paused' || storedWalk === 'listening' ? storedWalk : 'replying';
+    walkModeRef.current = next;
+    setWalkMode(next);
+  }, [study?.id, storedWalk]);
   const openingChat = useRef(id);
   const [returningRoom, setReturningRoom] = useState<string[]>([]);
   useEffect(() => {
@@ -636,6 +648,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const roomDown = useRef(false);
   const beginRoomRef = useRef<() => void>(() => undefined);
   const stopRoomRef = useRef<() => Promise<void>>(async () => undefined);
+  /** A walk phrase already in the note. True when the model must not be asked. */
+  const finishWalkRef = useRef<(cid: string, text: string) => Promise<boolean>>(async () => false);
+  const pressWalkRef = useRef<(text: string, listenAfter: boolean) => Promise<void>>(async () => undefined);
   const [roomOn, setRoomOn] = useState(false);
   const [hearing, setHearing] = useState('');
   const [where, setWhere] = useState('');
@@ -700,7 +715,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         }
         if (ear.current !== e) return;
         echoSeen.current = null;
-        if (voiceRef.current.talkOn && voiceCommand(heardWords) === 'stop') {
+        /* A walk stop or listen cuts her voice at once. The words still end the turn, so “stop the line” is kept. */
+        const walkCueNow = takingDownRef.current ? readWalkCue(heardWords).kind : 'none';
+        if (walkCueNow === 'stop' || walkCueNow === 'listen') {
+          cutSpeech();
+          if (walkCueNow === 'stop') takeFloor.current();
+        } else if (voiceRef.current.talkOn && voiceCommand(heardWords) === 'stop') {
           // Silence playback on an interim command. Consume only the final, so “stop the line” can still be a question.
           clearTurn(); stopQuiet(); cutSpeech();
           if (!h.interim.trim()) {
@@ -866,6 +886,13 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       void floorKit.current.b?.resume();
     }
   }, [shown, talkOn, voice]);
+  /* A walk keeps the screen awake. Where the phone refuses, the walk still runs. */
+  useEffect(() => {
+    if (!takingDown) return undefined;
+    const k = new ScreenKeeper(realEnv(), () => undefined);
+    void k.hold();
+    return () => { k.letGo(); };
+  }, [takingDown]);
   useEffect(() => {
     if (!onEnvPage && !dock) pauseVoiceHardware.current();
   }, [onEnvPage, dock]);
@@ -880,12 +907,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const cid = await ensure();
     for (const f of files) {
       if (!f.type.startsWith('image/')) continue;
+      const image = takingDownRef.current ? await fitWalkPhoto(f) : f;
       const at = Date.now(), blobKey = `talk-${uid()}`;
-      await putBlob(blobKey, f);
+      await putBlob(blobKey, image);
       const here = ((await getStudy(cid))?.facts as WalkFacts | undefined)?.position;
       /* THE VISIT IN HAND (lib/visits, C3): the photo says it was taken on it — so the visit reads it even before any place is said */
       const visitId = (await import('../lib/visits')).storedVisit()?.id;
-      await appendTurn(patchStudy, cid, { id: uid(), at, ...(me ? { who: me } : {}), kind: 'photo', media: { blobKey, mime: f.type || 'image/jpeg', capturedAt: at }, ...(here ? { where: here } : {}), ...(visitId ? { visitId } : {}) } as WalkTurn);
+      const row = walkPhotoRecord({ id: uid(), at, blobKey, mime: image.type || 'image/jpeg', ...(here ? { where: here } : {}), ...(visitId ? { visitId } : {}) });
+      await appendTurn(patchStudy, cid, { ...row, ...(me ? { who: me } : {}) } as WalkTurn);
     }
   };
 
@@ -1497,6 +1526,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     if (isNote(noted) || startsNote(text)) {
       if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
+      if ((isNote(noted) || takingDownRef.current) && await finishWalkRef.current(cid, text)) {
+        if (recordsRoom(text)) beginRoomRef.current();
+        else if (stopsRoom(text)) void stopRoomRef.current();
+        return true;
+      }
       if (noteKeeps(text, todayISO())) {
         if (recordsRoom(text)) beginRoomRef.current();
         else if (stopsRoom(text)) void stopRoomRef.current();
@@ -2075,6 +2109,58 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
   beginRoomRef.current = beginRoom;
   stopRoomRef.current = stopRoom;
+  finishWalkRef.current = async (cid, text) => {
+    const decision = decideWalk(walkModeRef.current, text);
+    if (decision.mode !== walkModeRef.current) {
+      walkModeRef.current = decision.mode;
+      setWalkMode(decision.mode);
+      await patchStudy(cid, cur => ({ facts: { ...cur.facts, liveWalk: decision.mode } as ToolStudy['facts'] }));
+    }
+    if (decision.say) {
+      cutSpeech();
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: decision.say, byCode: true });
+      setSaying(decision.say);
+      if (canSpeak()) {
+        if (voiceOn.current) vMove({ type: 'reply-words' });
+        speak(decision.say, finished => { if (finished && voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' })); });
+      }
+    }
+    if (decision.caption) {
+      const fresh = await getStudy(cid);
+      const turns = fresh ? turnsOfConversation(factsOfConversation(fresh)) : [];
+      const attached = attachPhotoCaption(turns, decision.caption);
+      if (attached.photoId) await changeTurn(patchStudy, cid, attached.photoId, t => ({ ...t, text: decision.caption }));
+    }
+    if (decision.recap) {
+      const fresh = await getStudy(cid);
+      const turns = fresh ? turnsOfConversation(factsOfConversation(fresh)) : [];
+      const words = walkReceipt(turns);
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true });
+      setSaying(words);
+      if (canSpeak()) {
+        if (voiceOn.current) vMove({ type: 'reply-words' });
+        speak(words, finished => { if (finished && voiceOn.current) reopen(true, () => vMove({ type: 'speak-end' })); });
+      }
+      return true;
+    }
+    if (!decision.hold) return false;
+    if (decision.cue === 'stop' || decision.cue === 'listen') {
+      if (!roomDown.current) beginRoom();
+    }
+    const offered = placeOffer(text);
+    const position = (await getStudy(cid))?.facts as { position?: WalkStop } | undefined;
+    if (offered && !placeAlready(position?.position, offered)) setPlaceAsk(offered);
+    if (voiceOn.current && !decision.say) { vMove({ type: 'answered-silently' }); reopen(true); }
+    return true;
+  };
+  pressWalkRef.current = async (text, listenAfter) => {
+    cutSpeech();
+    if (readWalkCue(text).kind === 'stop') takeFloor.current();
+    const cid = await ensure();
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), kind: 'said', heard: text, text });
+    await finishWalkRef.current(cid, text);
+    if (listenAfter && !roomDown.current) beginRoom();
+  };
   const endNote = () => {
     void (async () => {
       if (roomDown.current) await stopRoom();
@@ -2574,6 +2660,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           )}
           {takingDown && turns.length > 0 && (
             <p className="sub" data-note-carry>Same note. Say record the room, or press the button. Come back any week.</p>
+          )}
+          {takingDown && (
+            <LiveWalkBar mode={walkMode} onStop={() => void pressWalkRef.current('Luna stop', true)} onContinue={() => void pressWalkRef.current('Luna continue', false)} onPhoto={() => camIn.current?.click()} />
           )}
           {takingDown && (
             <div className="note-acts" role="group" aria-label="Note">

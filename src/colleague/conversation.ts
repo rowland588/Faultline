@@ -168,7 +168,7 @@ export const IT_SAYS = 'It says';
 /** …and the words that lead what CHANGED in it since the reading before (G2b). */
 export const CHANGED = 'Changed since it was read before';
 /** What a note tells the model: tidy wording, and add nothing that was not already written. */
-export const NOTE_FOCUS = 'This is a note. The words and pictures already in it are what was taken down. The phone kept the words, not the sound. Tidy wording when asked for a document. Do not add a figure, a time, or a name that is not already written here.';
+export const NOTE_FOCUS = 'This is a note. The words and pictures already in it are what was taken down. The phone kept the words, not the sound. Tidy wording when asked for a document. Do not add a figure, a time, or a name that is not already written here. A photograph is included with the time, the place and the caption that were recorded with it. Do not invent a time, a place, or a caption.';
 
 /** THE FOCUS AS THE GATEWAY READS IT — the current thread with its place and notes, then the parked ones by title, then
  *  the photos the person can have attached by key. */

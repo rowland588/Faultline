@@ -19604,6 +19604,10 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 
 /* A note's controls stay on the screen. No new colour and no new corner. */
 .note-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A live walk: Stop, Continue and Photo, one hand, no new colour. */
+.walk-live { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
+.walk-live-btns { display: flex; gap: 8px; }
+.walk-live-btns .btn { flex: 1 1 0; min-height: 56px; }
 .note-acts .btn { flex: 1 1 9em; }
 .note-day { list-style: none; margin: 14px 0 6px; padding: 0; color: var(--muted); font-size: var(--t-detail); }
 .note-where { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
