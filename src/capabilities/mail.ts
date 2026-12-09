@@ -7,10 +7,9 @@ import { customerKey } from '../lib/customers';
 import { contactAsPerson } from '../lib/mail/contacts';
 import { EMAIL, nameFromEmail, matchPerson, uniquePeople, type Person } from '../lib/mail/people';
 import type { ConvReport, ReportSent } from '../lib/data/outputs';
-import { emailBody, emailSubject, thisOf, type MailOutputs } from '../lib/mail/draft';
+import { attachmentSize, emailBody, emailSubject, filesSendable, thisOf, type MailFile, type MailOutputs, type MailThis } from '../lib/mail/draft';
 import { CONNECT_OUTLOOK, CONNECT_SAYS, outlookReady, sendMail } from '../lib/microsoft/mail';
 import { lunaMailStatus, sendWithLuna, saveMailSchedule } from '../lib/mail/luna';
-import type { MailThis } from '../lib/mail/draft';
 import { anyone, mayEdit } from './access';
 import { conversation } from './draftStore';
 import { checkObject } from './check';
@@ -94,7 +93,7 @@ async function draftOf(ctx: CapCtx, input: DraftIn) {
   if ((!input.message && !input.repeat) || input.chartId || input.reportId) {
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const out = thisOf(outputsOf(c.s.facts), { chartId: input.chartId, reportId: input.reportId });
+    const out = thisOf(outputsOf(c.s.facts), { chartId: input.chartId, reportId: input.reportId, now: ctx.now });
     if ('why' in out) return { ok: false as const, why: out.why };
     artifact = out;
   }
@@ -115,11 +114,18 @@ async function draftOf(ctx: CapCtx, input: DraftIn) {
   }
   const title = artifact?.title ?? (input.repeat && !input.message ? 'Line and problem briefing' : 'Message from Luna');
   const subject = artifact ? emailSubject(artifact, input.subject) : input.subject || (input.repeat ? title + ' — ' + client : title);
-  const body = artifact ? emailBody(artifact, input.note) : input.message || 'Active synced lines and their open problems for ' + client;
+  const files = frozen ? undefined : artifact?.files;
+  let body = artifact ? emailBody(artifact, input.note) : input.message || 'Active synced lines and their open problems for ' + client;
+  if (artifact?.kind === 'report' && !input.repeat && files?.length) body += '\n\nThe full document is attached.';
   return {
-    ok: true as const, to, toName, subject, body, file: frozen ? undefined : artifact?.file, artifactTitle: title, sender, client, outlook: outlookReady(), frozen,
+    ok: true as const, to, toName, subject, body, files, file: files?.[0], artifactTitle: title, sender, client, outlook: outlookReady(), frozen,
     ...(artifact?.kind === 'report' ? { reportId: artifact.id } : {}),
   };
+}
+
+function attachmentLine(files?: MailFile[]): string {
+  if (!files?.length) return 'Attachment: none';
+  return 'Attachment: ' + files.map(f => `${f.name} (${attachmentSize(f.bytes)})`).join(', ');
 }
 
 async function noteReportSent(conversationId: string, reportId: string, entry: ReportSent): Promise<void> {
@@ -177,7 +183,7 @@ export const draftEmail: Capability = {
     const d = await draftOf(ctx, input);
     if (!d.ok) return d;
     const to = d.to ? `to ${d.toName ? `${d.toName} <${d.to}>` : d.to}` : '— who it is sent to is not yet known';
-    const attach = d.file ? ` Attached: ${d.file.name}.` : '';
+    const attach = d.files?.length ? ` Attached: ${d.files.map(f => `${f.name} (${attachmentSize(f.bytes)})`).join(', ')}.` : '';
     const outlook = d.sender.ready || d.outlook ? '' : ` ${CONNECT_SAYS}`;
     return {
       ok: true,
@@ -195,8 +201,8 @@ export const sendEmail: Capability = {
   async preview(ctx, input: SendIn) {
     const d = await draftOf(ctx, input);
     if (!d.ok) return d.why;
-    await emailCard(ctx, JSON.stringify([input, d.client, d.subject, d.body, d.file, d.sender.ready]), true);
-    const attach = d.file ? `, with ${d.file.name} attached` : '';
+    await emailCard(ctx, JSON.stringify([input, d.client, d.subject, d.body, d.files, d.sender.ready]), true);
+    const attach = d.files?.length ? `, with ${d.files.map(f => f.name).join(', ')} attached` : '';
     const destination = input.who ? input.who + ' (' + input.to + ')' : input.to;
     if (input.repeat) {
       const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -213,13 +219,13 @@ export const sendEmail: Capability = {
     const source = d.sender.ready ? 'Luna' : 'Outlook';
     const whoLine = 'To: ' + (d.toName ? d.toName + ' <' + input.to + '>' : input.to);
     const preview = d.body.replace(/\s+/g, ' ').trim().slice(0, 240);
-    const fileLine = d.file ? 'Attachment: ' + d.file.name : 'Attachment: none';
-    return whoLine + '\nSubject: ' + d.subject + '\n' + preview + '\n' + fileLine + '\nSend this email to ' + destination + ' from ' + source + ': “' + d.subject + '”' + attach + '. ' + d.body + (d.sender.ready || d.outlook ? '' : ' ' + CONNECT_SAYS);
+    if (!preview) return 'The document has no content yet, so nothing was sent. Finish writing it, then ask to send it again.';
+    return whoLine + '\nSubject: ' + d.subject + '\nPreview: ' + preview + '\n' + attachmentLine(d.files) + '\nSend this email to ' + destination + ' from ' + source + ': “' + d.subject + '”' + attach + '. ' + d.body + (d.sender.ready || d.outlook ? '' : ' ' + CONNECT_SAYS);
   },
   async run(ctx, input: SendIn): Promise<CapResult> {
     const d = await draftOf(ctx, input);
     if (!d.ok) return d;
-    if (!await emailCard(ctx, JSON.stringify([input, d.client, d.subject, d.body, d.file, d.sender.ready]), false)) {
+    if (!await emailCard(ctx, JSON.stringify([input, d.client, d.subject, d.body, d.files, d.sender.ready]), false)) {
       return { ok: false, why: 'The message, customer or sender changed. Ask Luna for a fresh confirmation.' };
     }
     if (input.repeat) {
@@ -238,7 +244,11 @@ export const sendEmail: Capability = {
       } catch (e) { return { ok: false, why: (e as Error).message }; }
       return { ok: true, says: 'Scheduled email to ' + input.to + '. It lives in Luna → Schedules, not only in this chat.', refs: [] };
     }
-    const mail = { to: input.to, toName: input.who || d.toName, subject: d.subject, body: d.body, ...(d.file ? { attachments: [d.file] } : {}) };
+    if (d.files?.length) {
+      const why = filesSendable(d.files);
+      if (why) return { ok: false, why };
+    }
+    const mail = { to: input.to, toName: input.who || d.toName, subject: d.subject, body: d.body, ...(d.files?.length ? { attachments: d.files } : {}) };
     if (d.sender.ready && !ctx.callId) return { ok: false, why: 'Confirm this email first.' };
     const sent = d.sender.ready && ctx.callId ? await sendWithLuna(ctx.callId, mail) : await sendMail(mail);
     if (!sent.ok) return { ok: false, why: sent.why };

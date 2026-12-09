@@ -1,7 +1,8 @@
 /* Who “John” is and what “this” attaches (24 November 2026, docs/LUNA-MAIL.md) — pure: no send, no AI, no figure invented. */
+import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { matchPerson, nameFromEmail, uniquePeople, type Person } from '../people';
-import { emailBody, emailSubject, thisOf, type MailOutputs } from '../draft';
+import { decodeBytes, emailBody, emailSubject, encodeBytes, filesSendable, thisOf, type MailOutputs } from '../draft';
 import type { Chart, ConvReport, DataResult } from '../../data/outputs';
 
 const people: Person[] = [
@@ -75,6 +76,39 @@ describe('what this attaches', () => {
     expect(t.file?.contentType).toBe('text/html');
     expect(t.file?.name).toMatch(/\.html$/);
     expect(t.file?.bytes).toBeTruthy();
+  });
+  it('utf-8 bytes round-trip, and a one-byte file is refused', () => {
+    const text = 'The filler stopped — 15 minutes.';
+    const encoded = encodeBytes(new TextEncoder().encode(text));
+    expect(new TextDecoder().decode(decodeBytes(encoded)!)).toBe(text);
+    expect(filesSendable([{ name: 'note.html', contentType: 'text/html', bytes: 'YQ==' }])).toMatch(/empty/);
+  });
+  it('a report with no words is refused, and a document just saved is attached ahead of an older chart', () => {
+    const empty = report('D0', 'Empty note', '');
+    empty.sections = [{ id: 's0', kind: 'text', heading: 'Title only' }];
+    expect(thisOf({ results: [], charts: [], reports: [empty] }, { now: empty.updated + 1 })).toEqual({ why: expect.stringMatching(/no content yet/) });
+    const words = 'The filler stopped for a jam at the infeed and the crew cleared it.';
+    const made = report('D9', 'Shift handover', words);
+    made.updated = 100;
+    const older = chart('C1', 'R1');
+    older.at = 1;
+    const t = thisOf({ results: [jam], charts: [older], reports: [made] }, { now: 101 });
+    expect('why' in t).toBe(false);
+    if ('why' in t) return;
+    expect(t.kind).toBe('report');
+    expect(t.files?.map(f => f.contentType)).toEqual(['text/html', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+    const html = new TextDecoder().decode(decodeBytes(t.files![0].bytes)!);
+    expect(html).toContain(words);
+    expect(html.length).toBeGreaterThan(words.length);
+    const pdf = new TextDecoder().decode(decodeBytes(t.files![1].bytes)!);
+    expect(pdf.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdf).toContain('filler stopped');
+    const docx = decodeBytes(t.files![2].bytes)!;
+    expect(String.fromCharCode(docx[0], docx[1])).toBe('PK');
+    expect(strFromU8(unzipSync(docx)['word/document.xml'])).toContain('filler stopped');
+    const later = thisOf({ results: [jam], charts: [older], reports: [made] }, { now: made.updated + 10 * 60 * 1000 });
+    expect('why' in later).toBe(false);
+    if (!('why' in later)) expect(later.kind).toBe('chart');
   });
   it('nothing to send is said; a covering line sits above and does not replace the figures', () => {
     expect(thisOf({ results: [], charts: [], reports: [] })).toEqual({ why: expect.stringMatching(/nothing in this conversation/i) });

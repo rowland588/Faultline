@@ -596,12 +596,27 @@ export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, re
   batch.length = 0;
 }
 
+const SAVES_BEFORE_EMAIL = new Set(['build_report', 'write_document']);
+
+/** A document asked for in the same round is saved before the email card is built. A round with no new document stays in the order she asked. */
+export function orderCalls(calls: readonly CapCall[]): CapCall[] {
+  const send = calls.findIndex(c => c.name === 'send_email');
+  if (send < 0) return [...calls];
+  const after = calls.slice(send + 1);
+  if (!after.some(c => SAVES_BEFORE_EMAIL.has(c.name))) return [...calls];
+  const before = calls.slice(0, send);
+  const docs = [...before, ...after].filter(c => SAVES_BEFORE_EMAIL.has(c.name));
+  const restBefore = before.filter(c => !SAVES_BEFORE_EMAIL.has(c.name));
+  const restAfter = after.filter(c => !SAVES_BEFORE_EMAIL.has(c.name));
+  return [...docs, ...restBefore, calls[send], ...restAfter];
+}
+
 async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
 
-  for (const call of calls) {
+  for (const call of orderCalls(calls)) {
     if (deps.stopped?.()) {
       if (jobBatch.length) {
         for (const w of jobBatch) results.push({ id: w.call.id, ok: false, declined: true, says: 'The person said not now; nothing was written.' });

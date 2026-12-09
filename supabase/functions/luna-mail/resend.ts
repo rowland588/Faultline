@@ -5,6 +5,43 @@ export interface Mail {
   attachments?: { name: string; contentType: string; bytes: string }[];
 }
 
+const MIN_ATTACHMENT_BYTES = 32;
+const TYPES: Record<string, string> = {
+  svg: "image/svg+xml",
+  html: "text/html",
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+/** The bytes a base64 attachment will carry, or null when it is not that encoding. Round-trips with btoa. */
+export function attachmentBytes(b64: string): Uint8Array | null {
+  if (typeof b64 !== "string" || b64.length === 0 || b64.length > 2000000 || b64.length % 4 !== 0) return null;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  try {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 255;
+    let back = "";
+    for (const b of out) back += String.fromCharCode(b);
+    if (btoa(back) !== b64) return null;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function attachmentOk(a: { name?: string; contentType?: string; bytes?: string }): boolean {
+  if (!a || typeof a.name !== "string" || typeof a.contentType !== "string" || typeof a.bytes !== "string") return false;
+  const ext = /\.([a-z0-9]+)$/i.exec(a.name)?.[1]?.toLowerCase();
+  if (!ext || TYPES[ext] !== a.contentType) return false;
+  if (!/^[\p{L}\p{N}._-]{1,80}\.(svg|html|pdf|docx)$/iu.test(a.name)) return false;
+  const raw = attachmentBytes(a.bytes);
+  if (!raw) return false;
+  let solid = 0;
+  for (const b of raw) if (b !== 9 && b !== 10 && b !== 13 && b !== 32) solid++;
+  return solid >= MIN_ATTACHMENT_BYTES;
+}
+
 export function validMail(value: unknown): value is Mail {
   if (!value || typeof value !== "object") return false;
   const m = value as Mail;
@@ -12,10 +49,7 @@ export function validMail(value: unknown): value is Mail {
   if (typeof m.subject !== "string" || /[\r\n]/.test(m.subject) || !m.subject.trim() || m.subject.length > 200) return false;
   if (typeof m.body !== "string" || !m.body.trim() || m.body.length > 100000) return false;
   if (m.attachments === undefined) return true;
-  return Array.isArray(m.attachments) && m.attachments.length <= 1 && m.attachments.every(a =>
-    a && typeof a.name === "string" && /^[\p{L}\p{N}._-]{1,100}\.svg$/u.test(a.name) &&
-    a.contentType === "image/svg+xml" && typeof a.bytes === "string" && a.bytes.length <= 2000000 &&
-    /^[A-Za-z0-9+/]+={0,2}$/.test(a.bytes));
+  return Array.isArray(m.attachments) && m.attachments.length >= 1 && m.attachments.length <= 3 && m.attachments.every(attachmentOk);
 }
 
 export function resendPayload(from: string, mail: Mail) {
