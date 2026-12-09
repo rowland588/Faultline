@@ -8,19 +8,23 @@ import { lunaGrokEffort, lunaWorkModelTier, type LunaModelTier } from './modelTi
 
 export function lunaModelSettings(get: (name: string) => string | undefined, defaultEffort: 'low' | 'high' = 'low', selected = 'claude') {
   const grok = selected === 'grok';
-  /* A Claude model id left in a secret must not be sent to xAI. An unnamed Grok tier uses the one configured model. */
-  const chosen = (name: string, claude: string, fallback: string) => {
+  const openai = selected === 'openai';
+  /* A foreign model id left in a secret is not sent. Grok keeps its one model. OpenAI ids match lib/lunaProvider OPENAI_MODELS. */
+  const chosen = (name: string, claude: string, grokFallback: string, openaiFallback = grokFallback) => {
     const set = get(name);
-    if (!grok) return set || claude;
-    return set && /^grok[-.]/i.test(set) ? set : fallback;
+    if (grok) return set && /^grok[-.]/i.test(set) ? set : grokFallback;
+    if (openai) return set && /^(gpt-|o\d)/i.test(set) ? set : openaiFallback;
+    return set || claude;
   };
-  const work = chosen('ASSIST_COLLEAGUE_MODEL', 'claude-opus-5-5', get('LUNA_GROK_MODEL') || 'grok-4.7');
+  const openaiWork = get('LUNA_OPENAI_MODEL') && /^(gpt-|o\d)/i.test(get('LUNA_OPENAI_MODEL') || '') ? (get('LUNA_OPENAI_MODEL') as string) : 'gpt-6.2-sol';
+  const openaiFast = get('LUNA_OPENAI_FAST_MODEL') && /^(gpt-|o\d)/i.test(get('LUNA_OPENAI_FAST_MODEL') || '') ? (get('LUNA_OPENAI_FAST_MODEL') as string) : 'gpt-6-luna';
+  const work = chosen('ASSIST_COLLEAGUE_MODEL', 'claude-opus-5-5', get('LUNA_GROK_MODEL') || 'grok-4.7', openaiWork);
   return {
     webSearch: get('LUNA_WEB_SEARCH') !== 'off',
     work,
-    read: chosen('ASSIST_COLLEAGUE_READ_MODEL', 'claude-sonnet-5-5', work),
-    social: chosen('ASSIST_COLLEAGUE_SOCIAL_MODEL', 'claude-haiku-5-5', work),
-    effort: get('ASSIST_COLLEAGUE_EFFORT') || (grok ? 'high' : defaultEffort),
+    read: chosen('ASSIST_COLLEAGUE_READ_MODEL', 'claude-sonnet-5-5', work, openaiFast),
+    social: chosen('ASSIST_COLLEAGUE_SOCIAL_MODEL', 'claude-haiku-5-5', work, openaiFast),
+    effort: get('ASSIST_COLLEAGUE_EFFORT') || (grok || openai ? 'high' : defaultEffort),
     maxTokens: colleagueRoom(get('ASSIST_COLLEAGUE_MAX_TOKENS')),
     tools: colleagueToolsMode(get('ASSIST_COLLEAGUE_TOOLS')),
     rules: colleagueSystemMode(get('ASSIST_COLLEAGUE_SYSTEM')),
@@ -52,11 +56,13 @@ export function lunaClaudeRequest(ask: ColleagueAsk, schemas: readonly Capabilit
   const tier: LunaModelTier = lunaWorkModelTier(ask) === 'read' ? 'read' : 'opus';
   const model = tier === 'read' ? settings.read : settings.work;
   const grok = model.startsWith('grok-');
-  /* Grok has no tool search. A simple read sends the core capabilities; investigation still sends every one.
-     Grok 4.7 thinks at the configured effort on an investigation. Ordinary talk, and a read, reason low so the first words are not held. */
-  const effort = grok ? lunaGrokEffort(ask, tier, settings.effort) : settings.effort;
+  const chatGpt = /^(gpt-|o\d)/i.test(model);
+  /* Grok has no tool search, and OpenAI is given the same explicit list. A simple read sends the core capabilities; investigation still sends every one.
+     An investigation thinks at the configured effort. Ordinary talk, and a read, reason low so the first words are not held. */
+  const portable = grok || chatGpt;
+  const effort = portable ? lunaGrokEffort(ask, tier, settings.effort) : settings.effort;
   const core = new Set<string>(COLLEAGUE_CORE);
-  const tools = grok && tier === 'read'
+  const tools = portable && tier === 'read'
     ? colleagueTools(schemas.filter(schema => core.has(schema.name)), settings.cache)
     : colleagueToolsFor(schemas, settings.tools, settings.cache);
   const research = settings.webSearch && !evaluation;

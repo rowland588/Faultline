@@ -31,7 +31,7 @@ voice), `docs/LUNA-AGENT.md` (the ladder, the build G1–G7, the person standard
    build with its report, prove with an acceptance script, update the catalogue truthfully
    (`node scripts/catalogue.mjs summary --write`, `check`).
 5. **No AI in a figure; two modes over one app.** Every number on a screen or paper comes from a formula in `src/`. A figure from a page is never silently the factory's number. A maker's published rated speed may become a line's ideal rate only after the owner confirms a card labelled "the maker's published rate, not the factory's actual rate". The number is copied from the cited page or a stored maker record, and is never estimated. A machine is not added from a page, and a project is not started from a briefing, unless the owner asks. The AI
-   uses the `assist` gateway. Claude is the default. The Grok adapter must pass the funded commissioning checks before cutover. Since 8 November it may operate the app in **AI Mode** — only through
+   uses the `assist` gateway. Live chat is Grok. Claude remains. OpenAI (ChatGPT) is a third provider, ready behind `LUNA_PROVIDER=openai` and the server secret `OPENAI_API_KEY`, and it is not live until that switch. Since 8 November it may operate the app in **AI Mode** — only through
    the approved capabilities in `src/capabilities/`, as the signed-in person, every write confirmed, never deleting,
    never marking evidence verified — while **Manual Mode** stays complete without it (`docs/AI-MODE.md`).
 6. **Everything derives a cost** from the one cost model (`knowledge/MONEY.md`); a missing input is named, never

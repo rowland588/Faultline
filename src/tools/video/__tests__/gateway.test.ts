@@ -25,6 +25,12 @@ describe('what naming the work costs, and the day’s allowance', () => {
     expect(costMicros('grok-4.3', { input_tokens: 1_000, output_tokens: 0 })).toBe(Math.ceil(1.25 * 1_000));
     expect(costMicros('grok-4.3', { input_tokens: 200_000 })).toBe(Math.ceil(2 * 1.25 * 200_000));
     expect(costMicros('grok-4.7', { server_tool_use: { web_search_requests: 1 } })).toBe(5_000);
+    /* ChatGPT short context, published 9 December 2026. A search is $10 per 1,000 calls. An unknown gpt id is the dearest flagship. */
+    expect(costMicros('gpt-6.2-sol', { input_tokens: 1_000, output_tokens: 100, cache_read_input_tokens: 4_000 })).toBe(Math.ceil(2 * 1_000 + 0.1 * 4_000 + 10 * 100));
+    expect(costMicros('gpt-6-luna', { input_tokens: 1_000, output_tokens: 0 })).toBe(Math.ceil(0.1 * 1_000));
+    expect(costMicros('gpt-6.2-sol', { input_tokens: 272_000, output_tokens: 1 })).toBe(Math.ceil(4 * 272_000 + 15));
+    expect(costMicros('gpt-6.2-sol', { server_tool_use: { web_search_requests: 1 } })).toBe(10_000);
+    expect(costMicros('gpt-unknown', { input_tokens: 1_000, output_tokens: 0 })).toBe(Math.ceil(10 * 1_000));
   });
 
   it('holds a person to their day, by number and by cost', () => {
@@ -88,4 +94,8 @@ it('counts Grok and Claude exam responses separately and all billed costs togeth
   expect(examAllowance([claude,claude,grok],now,limit,'grok')).toMatchObject({ok:false,used:{calls:1,micros:300}});
   expect(examAllowance([grok,unknown],now,limit,'grok').ok).toBe(false);
   expect(examAllowance([grok,{...unknown,at:now-86400000}],now,limit,'grok').ok).toBe(true);
+  const chatgpt = {...claude, model:'gpt-6.2-sol'};
+  expect(examAllowance([chatgpt],now,limit,'grok')).toMatchObject({ok:true,used:{calls:0,micros:100}});
+  expect(examAllowance([chatgpt,chatgpt],now,limit,'openai').ok).toBe(false);
+  expect(examAllowance([chatgpt],now,limit,'claude')).toMatchObject({ok:true,used:{calls:0,micros:100}});
 });

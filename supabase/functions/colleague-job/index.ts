@@ -3,7 +3,7 @@
  * Called every fifteen minutes by pg_cron (supabase/LUNA_G6_JOBS.sql), and immediately when the device hands a job over
  * (owner JWT + jobId). Picks queued/running rows within the overnight deadline and max_legs, runs one go of gateway
  * rounds each (plan_job / job_step on the server). Reads that need the device wait; writes never auto-approve. */
-import { modelClient, providerKey } from "../assist/provider.ts";
+import { CHATGPT_KEY_MISSING, keyForProvider, liveProvider, modelClient } from "../assist/provider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -13,7 +13,6 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const db = createClient(url, service, { auth: { persistSession: false } });
-const KEY = providerKey;
 const MOST = 2;
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-keepup-key" };
@@ -56,12 +55,14 @@ async function handleJob(req: Request): Promise<Response> {
 
   const gate = await who(req);
   if (gate instanceof Response) return gate;
-  if (!KEY) return new Response(JSON.stringify({ ok: false, why: "No assistant key." }), { status: 503, headers: { "Content-Type": "application/json", ...CORS } });
+  const selected = await liveProvider(db);
+  const key = keyForProvider(selected);
+  if (!key) return new Response(JSON.stringify({ ok: false, why: selected === "openai" ? CHATGPT_KEY_MISSING : "No assistant key." }), { status: 503, headers: { "Content-Type": "application/json", ...CORS } });
 
   let body: { jobId?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
-  const client = modelClient(KEY);
+  const client = modelClient(key, undefined, selected);
 
   if (body.jobId) {
     if ("userId" in gate) {

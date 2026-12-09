@@ -72,7 +72,8 @@
  * Model and effort are configuration (ASSIST_MODEL, ASSIST_ASK_EFFORT for
  * the frames; ASSIST_TALK_MODEL for the talk, ASSIST_TALK_EFFORT for a
  * document asked of it, ASSIST_TALK_CHAT_EFFORT for the conversation). */
-import { checkGrokModel, keyForProvider, provider as configuredProvider, modelClient, modelSetting, providerKey, type ModelClient } from "./provider.ts";
+import { checkGrokModel, checkOpenAI, keyForProvider, liveProvider, provider as configuredProvider, modelClient, modelSetting, providerKey, providerStatus, writeSavedProvider, type ModelClient } from "./provider.ts";
+import { CHATGPT_KEY_MISSING, openaiModel, parseProvider, providerForTask } from "./lunaProvider.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
@@ -94,8 +95,11 @@ const KEY = providerKey;
    Every figure is still a formula's and every quote and capability call is checked in code, so a cheaper model risks
    weaker words, never a wrong number. */
 const GROK = Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
-/* On Grok the task models are that one model. Their existing effort is sent as reasoning effort, so a label thinks less than an investigation. */
-const SONNET = configuredProvider === "grok" ? GROK : "claude-sonnet-5-5", HAIKU = configuredProvider === "grok" ? GROK : "claude-haiku-5-5";
+/* On Grok the task models are that one model. Their existing effort is sent as reasoning effort, so a label thinks less than an investigation.
+   On ChatGPT the strong tasks use the work model and the light tasks the fast model. Both accept images. Ids live in lunaProvider. */
+const envGet = (name: string) => Deno.env.get(name) ?? undefined;
+const SONNET = configuredProvider === "grok" ? GROK : configuredProvider === "openai" ? openaiModel("work", envGet) : "claude-sonnet-5-5";
+const HAIKU = configuredProvider === "grok" ? GROK : configuredProvider === "openai" ? openaiModel("fast", envGet) : "claude-haiku-5-5";
 /* naming the work in a few frames of a video study: short labels — Haiku */
 const MODEL = Deno.env.get("ASSIST_MODEL") ?? HAIKU;
 /* AI Mode's colleague: picks capabilities, asks before writing — the most judgement, Opus until Sonnet is proved on it */
@@ -103,10 +107,10 @@ const LUNA = lunaModelSettings(modelSetting, "low", configuredProvider);
 /* the Story's chapter: business writing from the records' words — Sonnet */
 const STORY_MODEL = Deno.env.get("ASSIST_STORY_MODEL") ?? SONNET;
 /* a brief photographed or scanned: its words typed out exactly — Sonnet; split into asks, each quote checked in code — Haiku */
-const BRIEF_READ_MODEL = Deno.env.get("ASSIST_BRIEF_READ_MODEL") ?? SONNET;
+const BRIEF_READ_MODEL = Deno.env.get("ASSIST_BRIEF_READ_MODEL") ?? (configuredProvider === "openai" ? openaiModel("vision", envGet) : SONNET);
 const BRIEF_ASKS_MODEL = Deno.env.get("ASSIST_BRIEF_ASKS_MODEL") ?? HAIKU;
 /* a factory document read for what it holds, every quote checked in code — Sonnet */
-const FACTORY_READ_MODEL = Deno.env.get("ASSIST_FACTORY_READ_MODEL") ?? SONNET;
+const FACTORY_READ_MODEL = Deno.env.get("ASSIST_FACTORY_READ_MODEL") ?? (configuredProvider === "openai" ? openaiModel("vision", envGet) : SONNET);
 /* the server-side fallback on a refusal (the "default" form) is offered by Opus 5.5 and Sonnet 5.5 — not by Haiku 5.5, which
    takes no fallbacks parameter: a Haiku call goes without it and a refusal is said as one */
 const fallbackFor = (model: string): Record<string, unknown> =>
@@ -499,9 +503,10 @@ Deno.serve(async (req) => {
       const { data: sup } = await admin.from("profiles").select("id").eq("is_super", true).limit(1).maybeSingle();
       const who = (sup as { id?: string } | null)?.id;
       if (!who) return json({ ok: false, why: "No administrator to keep the check's cost under." }, 400);
-      if (body.checkProvider !== undefined && body.checkProvider !== "grok")
+      const asked = body.checkProvider === undefined ? undefined : parseProvider(body.checkProvider);
+      if (body.checkProvider !== undefined && !asked)
         return json({ ok: false, why: "Unknown exam provider." }, 400);
-      const selected = body.checkProvider === "grok" ? "grok" : undefined;
+      const selected = asked;
       const month = await monthLeft(admin);
       if (!month.ok) return json({ ok: false, code: month.spent === undefined ? "budget_unavailable" : "monthly_budget", why: month.why });
       const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -511,7 +516,7 @@ Deno.serve(async (req) => {
       if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
       /* the check asks as the app does — streamed when the app's ask is */
       const key = selected ? keyForProvider(selected) : KEY;
-      if (!key) return json({ off: true, why: "No API key is configured for the requested exam provider." });
+      if (!key) return json({ off: true, why: selected === "openai" ? CHATGPT_KEY_MISSING : "No API key is configured for the requested exam provider." });
       const settings = selected ? lunaModelSettings(name => modelSetting(name, selected), "low", selected) : LUNA;
       const examClient = modelClient(key, 0, selected);
       if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check", settings);
@@ -530,8 +535,10 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = (await req.json()) ?? {}; } catch { /* no body */ }
   const task = String(body.task ?? "");
-  /* each task says it is off in its own words — the work named by hand, or the talk kept unanswered */
-  if (!KEY) return json({ off: true, why: task === "talk" ? "Line Talk's assistant is not switched on for this app yet — everything you say, type and photograph is kept." : task === "colleague" ? COLLEAGUE_OFF : BRIEF_TASKS.includes(task) ? BRIEF_OFF : task === "factory-read" ? FACTORY_READ_OFF : task === "story" ? "The assistant is not switched on for this app yet — the chapter is written from the records' words." : "Naming the work from the frames is not switched on for this app yet — name it as you review; everything else works the same." });
+  const providerAdminTask = task === "provider-status" || task === "provider-switch" || task === "chatgpt-test";
+  /* each task says it is off in its own words — the work named by hand, or the talk kept unanswered.
+     ChatGPT with no key says so and does not fall back to Grok or Claude. The owner can still open the setting and run the test. */
+  if (!KEY && !providerAdminTask) return json({ off: true, why: configuredProvider === "openai" ? CHATGPT_KEY_MISSING : task === "talk" ? "Line Talk's assistant is not switched on for this app yet — everything you say, type and photograph is kept." : task === "colleague" ? COLLEAGUE_OFF : BRIEF_TASKS.includes(task) ? BRIEF_OFF : task === "factory-read" ? FACTORY_READ_OFF : task === "story" ? "The assistant is not switched on for this app yet — the chapter is written from the records' words." : "Naming the work from the frames is not switched on for this app yet — name it as you review; everything else works the same." });
   /* AI Mode switched off on its own, everything else as it is */
   if (task === "colleague" && Deno.env.get("ASSIST_COLLEAGUE_ENABLED") === "false") return json({ off: true, why: COLLEAGUE_OFF });
 
@@ -540,6 +547,19 @@ Deno.serve(async (req) => {
   const asThem = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: { user } } = await asThem.auth.getUser();
   if (!user) return json({ ok: false, why: "Sign in to use the assistant." }, 401);
+  /* THE OWNER'S PROVIDER (9 December). Status, a confirmed switch, and Test ChatGPT. None of them changes a figure.
+     Test ChatGPT does not switch. A missing key is said and is not replaced with another provider. */
+  if (providerAdminTask) {
+    const { data: me } = await admin.from("profiles").select("is_super").eq("id", user.id).maybeSingle();
+    if (!(me as { is_super?: boolean } | null)?.is_super) return json({ ok: false, why: "The chat provider is the owner's to set." }, 403);
+    if (task === "chatgpt-test") return json(await checkOpenAI());
+    if (task === "provider-status") return json(await providerStatus(admin));
+    const next = parseProvider(body.provider);
+    if (!next) return json({ ok: false, why: "Choose Grok, Claude or ChatGPT." }, 400);
+    if (body.confirm !== true) return json({ ok: false, needsConfirm: true, provider: next, why: "Confirm the switch before it is saved." }, 400);
+    const wrote = await writeSavedProvider(admin, next);
+    return json(wrote, wrote.ok ? 200 : 503);
+  }
   /* THE BUDGET, READ (12 November, Rowland: "in my profile setup i want to see the budget and as it goes down"): what the month's
      ceiling is, what has been spent against it and when it comes back. No model is asked and nothing is charged. It is the whole
      service's bill, so it is the administrator's to see. */
@@ -564,7 +584,11 @@ Deno.serve(async (req) => {
   const { data: rows, error: noTable } = await admin.from("assist_usage").select("at, cost_micros").eq("user_id", user.id).in("task", BRIEF_TASKS.includes(task) ? BRIEF_TASKS : task === "colleague" ? ["colleague", "colleague-server"] : [task]).gte("at", since);
   /* no allowance to keep, no assistant: it never runs without its cost control (supabase/ASSIST_USAGE.sql) */
   if (noTable) return json({ off: true, why: task === "colleague" ? COLLEAGUE_OFF : BRIEF_TASKS.includes(task) ? BRIEF_OFF : task === "factory-read" ? FACTORY_READ_OFF : task === "talk" ? "Line Talk's allowance is not set up yet, so it cannot answer — everything you say, type and photograph is kept." : "The allowance for naming the work is not set up yet — name it as you review until it is." });
-  const client = modelClient(KEY);
+  const selected = providerForTask(task, await liveProvider(admin), Deno.env.get("LUNA_TASK_PROVIDERS") ?? undefined);
+  const taskKey = keyForProvider(selected);
+  if (!taskKey) return json({ off: true, why: selected === "openai" ? CHATGPT_KEY_MISSING : selected === "grok" ? "The Grok key isn't set." : "The Claude key isn't set." });
+  const client = modelClient(taskKey, undefined, selected);
+  const colleagueSettings = selected === configuredProvider ? LUNA : lunaModelSettings(name => modelSetting(name, selected), "low", selected);
 
   /* AI MODE'S COLLEAGUE */
   if (task === "colleague") {
@@ -572,8 +596,8 @@ Deno.serve(async (req) => {
     if (!read.ok) return json({ ok: false, why: read.why }, 400);
     const left = allowance(rows ?? [], Date.now(), COLLEAGUE_LIMIT, COLLEAGUE_ALLOWANCE_WORDS);
     if (!left.ok) return json({ ok: false, why: left.why });
-    if (body.stream === true) return streamColleague(client, admin, user.id, read.ask);
-    return answerColleague(client, admin, user.id, read.ask);
+    if (body.stream === true) return streamColleague(client, admin, user.id, read.ask, "colleague", colleagueSettings);
+    return answerColleague(client, admin, user.id, read.ask, "colleague", colleagueSettings);
   }
 
   /* A FACTORY DOCUMENT */

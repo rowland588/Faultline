@@ -21,6 +21,36 @@ function grokShort(model: string): [number, number, number] | undefined {
   return family ? GROK_SHORT[family[1]] : undefined;
 }
 
+/** Short-context and long-context $ per million tokens: input, cached input, output.
+ *  Long context starts at 272k input tokens (developers.openai.com pricing, 9 December 2026).
+ *  An unknown gpt id is priced as gpt-6-astra, the dearest flagship, so a budget cannot run over by a miss. */
+const OPENAI_RATES: Record<string, { short: [number, number, number]; long: [number, number, number] }> = {
+  'gpt-6.2-astra': { short: [8, 0.4, 40], long: [16, 0.8, 60] },
+  'gpt-6.2-sol': { short: [2, 0.1, 10], long: [4, 0.2, 15] },
+  'gpt-6.1-sol': { short: [2, 0.1, 10], long: [4, 0.2, 15] },
+  'gpt-6.1-terra': { short: [1, 0.05, 5], long: [2, 0.1, 7.5] },
+  'gpt-6-luna': { short: [0.1, 0.01, 0.5], long: [0.2, 0.02, 0.75] },
+  'gpt-6-sol': { short: [2, 0.2, 10], long: [4, 0.4, 15] },
+  'gpt-6-astra': { short: [10, 1, 50], long: [20, 2, 75] },
+};
+
+function openaiRates(model: string): { short: [number, number, number]; long: [number, number, number] } | undefined {
+  const id = model.toLowerCase();
+  if (OPENAI_RATES[id]) return OPENAI_RATES[id];
+  const known = Object.keys(OPENAI_RATES).find(k => id.startsWith(k + '-'));
+  if (known) return OPENAI_RATES[known];
+  if (id.startsWith('gpt-') || id.startsWith('chatgpt-') || /^o\d/.test(id)) return OPENAI_RATES['gpt-6-astra'];
+  return undefined;
+}
+
+function modelFamily(model: string | null): string | undefined {
+  const id = model ?? '';
+  if (/^claude(?:[.-]|$)/i.test(id)) return 'claude';
+  if (/^grok(?:[.-]|$)/i.test(id)) return 'grok';
+  if (/^(?:gpt-|chatgpt-|o\d)/i.test(id)) return 'openai';
+  return undefined;
+}
+
 /** $ per million tokens, input and output (the claude-api reference, 6 October 2026). */
 export const PRICES: Record<string, [number, number]> = {
   'claude-opus-5-5': [4, 20],
@@ -62,6 +92,13 @@ export function costMicros(model: string, u: Usage): number {
     const tier = p.fresh + p.read >= 200_000 ? 2 : 1;
     const [inP, cacheP, outP] = grok;
     return Math.ceil(tier * (inP * p.fresh + cacheP * p.read + outP * p.out)) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 5_000;
+  }
+  const openai = openaiRates(model);
+  if (openai) {
+    const p = usageParts(u);
+    const [inP, cacheP, outP] = p.fresh + p.read >= 272_000 ? openai.long : openai.short;
+    const writes = p.write5m * inP * 1.25 + p.write1h * inP * 2;
+    return Math.ceil(inP * p.fresh + cacheP * p.read + writes + outP * p.out) + Math.max(0, u.server_tool_use?.web_search_requests ?? 0) * 10_000;
   }
   const [inP, outP] = PRICES[model] ?? [10, 50];
   const p = usageParts(u);
@@ -105,7 +142,7 @@ export function examAllowance(rows: readonly {at: string | number; cost_micros: 
     spent: (usd: string) => `The exams have reached their shared $${usd} allowance for the last 24 hours.`,
   };
   return allowance(rows, now, limit, words, row => {
-    const family = /^(claude|grok)(?:[.-]|$)/i.exec(row.model ?? '')?.[1].toLowerCase();
+    const family = modelFamily(row.model);
     return !family || family === provider;
   });
 }

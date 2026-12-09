@@ -25,6 +25,7 @@ Deno.test('the background and streaming clients carry tool results through the x
     };
     const {modelClient, modelSetting} = await import('./provider.ts');
     assert.equal(modelSetting('ASSIST_COLLEAGUE_TOOLS', 'grok'), 'all');
+    assert.equal(modelSetting('ASSIST_COLLEAGUE_TOOLS', 'openai'), 'all');
     const client = modelClient('fixture', 0, 'grok');
     const params = {model:'claude-placeholder',system:'Use the job records',max_tokens:80,tools:[{type:'web_search_20250305' as const,name:'web_search' as const,max_uses:3}],messages:[
       {role:'assistant' as const,content:[{type:'tool_use' as const,name:'plan_job',id:'saved',input:{}}]},
@@ -69,5 +70,61 @@ Deno.test('catalogue check uses the configured Grok model and performs only a re
     globalThis.fetch=fetcher;
     for (const [k,v] of [['XAI_API_KEY',key],['LUNA_GROK_MODEL',model]] as const)
       if (v === undefined) Deno.env.delete(k); else Deno.env.set(k,v);
+  }
+});
+
+Deno.test('ChatGPT uses the Responses API and a missing key is said without a call', async () => {
+  const fetcher = globalThis.fetch;
+  const key = Deno.env.get('OPENAI_API_KEY');
+  const model = Deno.env.get('LUNA_OPENAI_MODEL');
+  try {
+    Deno.env.delete('OPENAI_API_KEY');
+    const {checkOpenAI, modelClient} = await import('./provider.ts');
+    const missed = await checkOpenAI();
+    assert.equal(missed.ok, false);
+    if (!missed.ok) assert.equal(missed.why, "ChatGPT key isn't set yet");
+    Deno.env.set('OPENAI_API_KEY', 'fixture');
+    Deno.env.set('LUNA_OPENAI_MODEL', 'gpt-6.2-sol');
+    let called = false;
+    globalThis.fetch = async (input, init) => {
+      called = true;
+      const req = new Request(input, init);
+      assert.equal(req.url, 'https://api.openai.com/v1/responses');
+      assert.equal(req.headers.get('authorization'), 'Bearer fixture');
+      const payload = await req.json();
+      assert.equal(payload.model, 'gpt-6.2-sol');
+      assert.equal(payload.store, false);
+      assert.equal(payload.input[0].content[0].type, 'input_image');
+      assert.equal(payload.tools[0].type, 'function');
+      assert.equal(payload.text.format.type, 'json_schema');
+      const response = {model:'gpt-6.2-sol', status:'completed', output:[{type:'message', content:[{type:'output_text', text:'Ready'}]}], usage:{input_tokens:3, output_tokens:1}};
+      if (!payload.stream) return Response.json(response);
+      const events = [{type:'response.output_text.delta', delta:'Ready'}, {type:'response.completed', response}];
+      return new Response(events.map(e => 'data: '+JSON.stringify(e)+'\n\n').join(''), {headers:{'Content-Type':'text/event-stream'}});
+    };
+    const client = modelClient('fixture', 0, 'openai');
+    const params = {model:'claude-sonnet-5-5', system:'Words only', max_tokens:40, output_config:{effort:'low' as const, format:{schema:{type:'object'}}}, tools:[{name:'read_project', input_schema:{type:'object'}}], messages:[
+      {role:'user' as const, content:[{type:'image' as const, source:{type:'base64' as const, media_type:'image/jpeg' as const, data:'abcd'}}]},
+    ]};
+    const message = await client.beta.messages.create(params as never) as {stop_reason?: string};
+    assert.equal(message.stop_reason, 'end_turn');
+    const stream = client.beta.messages.stream(params as never);
+    const deltas: string[] = [];
+    stream.on('text', (text: string) => deltas.push(text));
+    const final = await stream.finalMessage();
+    assert.equal(final.stop_reason, 'end_turn');
+    assert.deepEqual(deltas, ['Ready']);
+    assert.equal(called, true);
+    globalThis.fetch = async (input) => {
+      const req = new Request(input);
+      assert.equal(req.method, 'GET');
+      assert.equal(req.url, 'https://api.openai.com/v1/models/gpt-6.2-sol');
+      return Response.json({id:'gpt-6.2-sol'});
+    };
+    assert.deepEqual(await checkOpenAI(), {ok:true, requested:'gpt-6.2-sol', model:'gpt-6.2-sol'});
+  } finally {
+    globalThis.fetch = fetcher;
+    if (key === undefined) Deno.env.delete('OPENAI_API_KEY'); else Deno.env.set('OPENAI_API_KEY', key);
+    if (model === undefined) Deno.env.delete('LUNA_OPENAI_MODEL'); else Deno.env.set('LUNA_OPENAI_MODEL', model);
   }
 });

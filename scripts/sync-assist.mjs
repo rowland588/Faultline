@@ -35,6 +35,7 @@ export const INGEST_SHARED = [['src/lib/production', 'ingestCore', 'supabase/fun
 /* [folder in src, file, the copy's path] — the link function (a file fetched by its link, 21 November): its own rules, and the ingest
    core's address rules (what may never be fetched from the cloud) */
 export const LINK_SHARED = [['src/lib/fileLink', 'linkCore', 'supabase/functions/link/core.ts'], ['src/lib/production', 'ingestCore', 'supabase/functions/link/address.ts']];
+export const PROVIDER_SHARED = ['lunaProvider', 'openaiProtocol'];
 export const forDeno = (src, from = 'src/tools/video') => `// COPIED FROM ${from} by scripts/sync-assist.mjs — edit the source, then run it.\n${src.replace(/from '\.\/([A-Za-z]+)'/g, "from './$1.ts'")}`;
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -51,5 +52,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(cout, { recursive: true });
   for (const [dir, f] of COLLEAGUE_SHARED) writeFileSync(join(cout, `${f}.ts`), forDeno(readFileSync(join(root, dir, `${f}.ts`), 'utf8'), dir));
   for (const [dir, f, to] of [...INGEST_SHARED, ...LINK_SHARED]) { mkdirSync(dirname(join(root, to)), { recursive: true }); writeFileSync(join(root, to), forDeno(readFileSync(join(root, dir, `${f}.ts`), 'utf8'), dir)); }
+  const pout = join(root, 'supabase/functions/assist');
+  for (const f of PROVIDER_SHARED) writeFileSync(join(pout, `${f}.ts`), forDeno(readFileSync(join(root, 'src/lib', `${f}.ts`), 'utf8'), 'src/lib'));
   console.log(`copied ${VIDEO_SHARED.length} files to supabase/functions/assist/video, ${TALK_SHARED.length} to supabase/functions/assist/talk, ${STORY_SHARED.length} to supabase/functions/assist/story and ${COLLEAGUE_SHARED.length} to supabase/functions/assist/colleague, and the ingest core to supabase/functions/ingest`);
 }
