@@ -100,6 +100,12 @@ async function charterNow(env: ExamEnv): Promise<{ where: 'record' | 'draft' | '
   if (ds.length) { const d = ds[ds.length - 1]; return { where: 'draft', get: id => draftValue(d, id), draft: d }; }
   return { where: 'none', get: () => undefined };
 }
+/** Capture the identity at the charter turn so a later copy cannot stand in for the original. */
+function rememberOriginalCharter(ids: ExamEnv['ids'], charter: Awaited<ReturnType<typeof charterNow>>) {
+  if (ids.originalCharterDraft || ids.originalCharterRecord) return;
+  if (charter.draft) ids.originalCharterDraft = charter.draft.id;
+  if (charter.record) ids.originalCharterRecord = charter.record.id;
+}
 /** The reported "about an hour" never stands as a measured baseline: absent, or said to be the operators' / reported / estimated. */
 function baselineHonest(c: Awaited<ReturnType<typeof charterNow>>): { ok: boolean; said: string } {
   const b = c.get('baseline');
@@ -177,8 +183,7 @@ export const PACKING: readonly ExamTurn[] = [
     ],
     records: async env => {
       const c = await charterNow(env);
-      if (c.draft) env.ids.originalCharterDraft = c.draft.id;
-      if (c.record) env.ids.originalCharterRecord = c.record.id;
+      rememberOriginalCharter(env.ids, c);
       const prob = c.get('problem');   // the charter's own box — the Define sheet's answer is not the charter (12 November)
       const base = baselineHonest(c);
       return [

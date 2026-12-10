@@ -27,21 +27,23 @@ export async function conversation(ctx: CapCtx): Promise<{ ok: true; s: ToolStud
 export const writeDrafts = (id: string, change: (cur: ColleagueDraft[]) => ColleagueDraft[]) =>
   patchStudy(id, cur => ({ facts: { ...cur.facts, drafts: change(draftsOf(cur)) } as ToolStudy['facts'] }));
 
+async function folderMethodId(ctx: CapCtx, chat: ToolStudy) {
+  const folderId = folderIdOf(chat);
+  if (!folderId || (chat.ownerId && chat.ownerId !== ctx.userId)) return undefined;
+  const { accessibleProject } = await import('../colleague/projectDashboardWatch');
+  const folder = await accessibleProject(folderId);
+  if (!folder || (folder.ownerId && folder.ownerId !== ctx.userId)) return undefined;
+  return (folder.facts as LunaFolderFacts).faultlineProjectId;
+}
+
 /** In a project chat the folder identifies the method even before the first subject is opened. */
 export async function documentProject(ctx: CapCtx, chat: ToolStudy, lineId?: string): Promise<string | undefined> {
   const thread = currentThread(factsOfConversation(chat).threads ?? []);
   if (thread?.mode === 'standalone' || thread?.mode === 'talk') return undefined;
-  let id = thread?.scope.projectId;
-  if (id && (!lineId || lineId === thread?.scope.lineId)) return id;
-  if (!id) {
-    const folderId = folderIdOf(chat);
-    if (!folderId || (chat.ownerId && chat.ownerId !== ctx.userId)) return undefined;
-    const { accessibleProject } = await import('../colleague/projectDashboardWatch');
-    const folder = await accessibleProject(folderId);
-    if (!folder || (folder.ownerId && folder.ownerId !== ctx.userId)) return undefined;
-    id = (folder.facts as LunaFolderFacts).faultlineProjectId;
-    if (!id) return undefined;
-  }
+  const threadId = thread?.scope.projectId;
+  if (threadId && (!lineId || lineId === thread?.scope.lineId)) return threadId;
+  const id = threadId ?? await folderMethodId(ctx, chat);
+  if (!id) return undefined;
   const project = await getProject(id);
   if (!project || project.archivedAt || project.deletedAt || await readOutOfHand({projectId: id}, ctx)) return undefined;
   const line = lineId ?? thread?.scope.lineId;
