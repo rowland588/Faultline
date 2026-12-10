@@ -126,7 +126,6 @@ function ActionsPage({ read, name, projectId, cs, line, source }: { read: Projec
         papers={[{ label: 'The action list', for: 'every open action as seen here — for the meeting', disabled: !!printing, make: () => paper() },
           { label: 'The action list — Excel', for: 'the same rows as a workbook to sort, filter and add to', make: () => void import('../lib/listXlsx').then(m => m.saveXlsx([m.actionsSheet(completed ? read.completed ?? [] : read.rows, every)], title, 'actions', read.today)) }]}
       />
-      <LeanTiles tiles={actionTiles(read.rows, read.done, read.today)} className="act-tiles" />
       {created && <p className="sub" role="status">Action saved. <button type="button" className="linkish" onClick={()=>openActionRecord(created)}>Open action</button></p>}
       <div className="chip-row" role="tablist" aria-label="Action lists">
         <button type="button" role="tab" className={'chip'+(!completed ? ' on' : '')} aria-selected={!completed} onClick={()=>{setCompleted(false);setOnly('all');}}>Open</button>
@@ -178,6 +177,10 @@ function ActionsPage({ read, name, projectId, cs, line, source }: { read: Projec
           </ul>
         </Fold>
       ))}
+      {/* the list first (UI review #9, 10 December): the numbers fold under it, one line until opened */}
+      <Fold id="act-numbers" title="The numbers" says="Open, late, this week, nobody yet, no date and done — shut on a phone">
+        <LeanTiles tiles={actionTiles(read.rows, read.done, read.today)} className="act-tiles" />
+      </Fold>
       <LeanClosing closing={closing} />
     </div>
   );

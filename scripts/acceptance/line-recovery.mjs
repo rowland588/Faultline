@@ -54,7 +54,7 @@ await page.evaluate(async workspaceId => {
       count, timing: 'stopwatch', note: '', media: [], createdAt: now, updatedAt: now });
   }
 }, second);
-await page.getByRole('button', { name: 'Problem', exact: true }).click();
+await page.getByRole('button', { name: 'Add problem', exact: true }).click();
 const capture = page.getByRole('dialog');
 const words = capture.getByPlaceholder(/Guard on the infeed conveyor/);
 const place = capture.getByLabel('Which line', { exact: true });

@@ -58,3 +58,14 @@
 .wn-w b { overflow-wrap: anywhere; }
 .wn-acts { display: flex; gap: 8px; flex: none; }
 .wn-acts .btn { min-height: 44px; }
+
+/* ---- Reports (#10): every report with Hand over first, then saved pages */
+.lr-sec { margin: 8px 0 22px; }
+.lr-h { font-size: var(--t-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3, inherit); margin: 0 0 6px; }
+.lr-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.lr-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.lr-w { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.lr-w b { overflow-wrap: anywhere; }
+.lr-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.lr-acts .btn { min-height: 44px; }
+.ai-drawer-all { display: block; margin: 6px 0 2px; padding: 12px 10px; min-height: 44px; background: none; border: 0; color: var(--brand, inherit); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }

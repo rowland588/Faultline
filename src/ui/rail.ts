@@ -590,7 +590,7 @@ export function projectGroups(o: {
 
 /** ＋ in the middle of a phone's bar: a new problem, where you are — one tap, as the
  *  round button was (docs/STRUCTURE.md §5.3; D6). */
-export const plusLine = (): RailLine => ({ key: 'plus', label: 'Problem', on: false, state: 'n', bare: true, icon: 'plus' });
+export const plusLine = (): RailLine => ({ key: 'plus', label: 'Add problem', on: false, state: 'n', bare: true, icon: 'plus' });
 
 
 /** WHICH PAGE OF ITS SCOPE a route is — the rail line that is on (docs/STRUCTURE.md §5.2). */

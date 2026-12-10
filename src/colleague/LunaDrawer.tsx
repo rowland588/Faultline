@@ -24,6 +24,7 @@ import { LibraryPlayer } from './LibraryPlayer';
 import { keepMedia, mediaLibrary, type KeptMedia } from './mediaLibrary';
 import { FACTORY_SCIENCE } from './filmLibrary';
 import { deliverBlob } from '../lib/savePdf';
+import { nav } from '../state/useRoute';
 import {
   chatsInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
   standingOfNamed,
@@ -334,6 +335,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             <button type="button" role="menuitem" className="is-danger" onClick={() => void removeArtifact(a)}>Delete</button>
           </div>}</>}
       </li>)}</ul> : <p className="sub ai-list-none">No reports yet.</p>}
+      <button type="button" className="ai-drawer-all" onClick={() => nav('/ai/reports')} data-luna-reports-link>All reports ›</button>
     </details>
   </section>;
 
