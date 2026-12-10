@@ -168,12 +168,12 @@ export function drawingBlock(png: { dataUrl: string; width: number; height: numb
 }
 
 /** Photos two to a row (or one), each at its column's width, the caption and what was read from it under it. */
-export function photoGrid(photos: readonly { img?: { dataUrl: string; width: number; height: number }; said: string; read?: string }[], columns: 1 | 2 | 3): Block[] {
+export function photoGrid(photos: readonly { img?: { dataUrl: string; width: number; height: number }; said: string; read?: string }[], columns: 1 | 2 | 3, oneMaxH = 420): Block[] {
   const out: Block[] = [];
   for (let i = 0; i < photos.length; i += columns) {
     const row = photos.slice(i, i + columns);
     const colW = (f: Frame) => (f.w - (columns - 1) * 10) / columns;
-    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 114 : 108) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
+    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? oneMaxH : columns === 2 ? 114 : 108) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
     const capLines = (f: Frame, p: (typeof row)[number]) => wrap(f.doc, p.said + (p.read ? ' — Read from it: ' + p.read : ''), colW(f), 7.4).slice(0, 4);
     const h = (f: Frame) => Math.max(...row.map(p => fit(f, p).h + 6 + capLines(f, p).length * 9));
     out.push({

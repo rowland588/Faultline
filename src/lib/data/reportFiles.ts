@@ -185,7 +185,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       if (s.band) out.push(look.callout(s.band.label, s.band.said));
       if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));
       const photosFrom = out.length;
-      if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photoColumns ?? 2));
+      if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photos.length === 1 && !s.photoColumns ? 1 : s.photoColumns ?? 2, s.photos.length === 1 && !s.photoColumns ? 320 : 420));
       if (s.unbacked?.length) out.push(text({ text: `CHECK THIS — ${s.unbacked.join(', ')}: not in the results this rests on.`, size: SIZE.small, colour: WARN, style: 'bold', after: 7 }));
       /* a section a page could hold is kept whole: it starts overleaf rather than leave its last callout or photo alone on the next page */
       const body = out.slice(first, photosFrom);   /* its words and callouts; the photos may go on to the next page, a callout may not be left behind */
