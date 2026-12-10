@@ -116,8 +116,11 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const {PACKING} = await import('../../colleague/exam/packing');
     const env = {ids: {}, since: NOW, conversations: ['conv', 'next-day'], conversationId: 'next-day'};
     const seen = {ok: true, steps: [], unsure: [], reply: '', lineA: a.name, lineB: '', ids: {}};
-    await PACKING.find(t => t.id === 'charter')!.records!(env, seen);
-    const finish = () => PACKING.find(t => t.id === 'finish')!.records!(env, seen);
+    const opened = PACKING.find(t => t.id === 'charter')?.records;
+    const finished = PACKING.find(t => t.id === 'finish')?.records;
+    if (!opened || !finished) throw new Error('Packing exam is missing its charter record checks');
+    await opened(env, seen);
+    const finish = () => finished(env, seen);
     expect((await finish())[0].pass).toBe(false);
     const saved = await next('make_record', {draftId, ...target});
     if (!saved.ok) throw new Error(saved.why);
