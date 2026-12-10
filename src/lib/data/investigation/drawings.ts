@@ -1,6 +1,6 @@
 /* THE DRAWINGS, BY CODE — the flow by floor with each problem at the stage it was seen, the cause-and-effect chain, and the stage strip.
  * Plain inline SVG in LUNA's colours (src/brand/identity.json): no fonts fetched, no scripts, no outside files, the same every time, at
- * the page's own width (lib/investigation/layout BODY_W). Pure. */
+ * the page's own width (lib/data/investigation/layout BODY_W). Pure. */
 import type { ChainLink, Finding, Investigation, Severity, StageIcon } from './model';
 
 export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

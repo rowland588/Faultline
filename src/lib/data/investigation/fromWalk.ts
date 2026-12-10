@@ -1,9 +1,9 @@
-/* A WALK, FILED AS FINDINGS (lib/investigation/model). What was said and photographed on a walk, in order, put into the model by code:
+/* A WALK, FILED AS FINDINGS (lib/data/investigation/model). What was said and photographed on a walk, in order, put into the model by code:
  * the stage it was said at (the last stage named — "now in mixing", "floor 4, the prover"), the line, the TIMWOODS waste its words
  * describe, each figure said with a unit as a measurement STATED on the walk (a figure Luna read from a photo as MEASURED, from that
  * photo), the person's quotes, the actions and the questions still open. Nothing is worked out here and nothing is added: no figure is
- * made, and the target picked from the walk alone is said to need confirming. Luna's extraction (lib/investigation/extract) adds
- * structure on top when she has read the walk; the sums are always code (lib/investigation/maths). Pure. */
+ * made, and the target picked from the walk alone is said to need confirming. Luna's extraction (lib/data/investigation/extract) adds
+ * structure on top when she has read the walk; the sums are always code (lib/data/investigation/maths). Pure. */
 import type { Action, Finding, Investigation, Measurement, Photo, Stage, StageIcon, Waste } from './model';
 
 export interface WalkLine { at: number; kind: 'said' | 'photo'; text: string; blobKey?: string; read?: string }

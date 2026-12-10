@@ -1,17 +1,17 @@
-/* The engine end to end in code — a walk filed into findings, the extraction applied, the pages planned and drawn, the checks run. No
+/* The engine end to end in code — a walk filed into findings, the extraction applied, poured into the report kit and drawn by its builders, the checks run. No
  * model is asked anywhere. Example figures. */
 import { describe, expect, it } from 'vitest';
 import { example, exampleLines } from './fixture';
 import { investigationFromWalk, figuresIn, stageIn, wastesIn } from '../fromWalk';
 import { readExtraction, extractionPrompt, EXTRACTION_SCHEMA } from '../extract';
-import { BODY_H, PHOTO_H, findingHeight, photoRowHeight, planFindingPages, planPages, textHeight, COL_W } from '../layout';
-import { investigationHtml } from '../html';
 import { checksSaid, numbersIn, preHandoverChecks, traces } from '../checks';
 import { houseRuleIntent, houseRulesText, layoutOfRules, withRule } from '../houseRules';
-import { spills } from '../pdf';
 import { investigationReport } from '../toReport';
 import { makeCalc } from '../maths';
-import type { Finding, Investigation } from '../model';
+import type { Investigation } from '../model';
+import { unzipSync, strFromU8 } from 'fflate';
+import { reportHtmlDocument } from '../../reportHtml';
+import { reportDocx } from '../../reportDocx';
 
 describe('a walk filed into the model', () => {
   const inv = investigationFromWalk(exampleLines, { id: 'w', place: 'Example area', audience: 'out' });
@@ -78,75 +78,59 @@ describe('the extraction — inputs only, the sums are code', () => {
   });
 });
 
-describe('the pages, planned by code', () => {
-  const f = (id: string, words: number, photos: string[] = []): Finding => ({ id, stage: 'divider', waste: [], title: id, observation: 'word '.repeat(words), severity: 'medium', photos, measurements: [], quotes: [] });
-  it('measures text conservatively and grows with it', () => {
-    expect(textHeight('', 600)).toBe(0);
-    expect(textHeight('a '.repeat(400), 600)).toBeGreaterThan(textHeight('a '.repeat(100), 600));
+describe('the report, poured into the kit', () => {
+  const r = investigationReport(example(), 1, 1);
+  const heads = r.sections.map(s => s.heading);
+  it('keeps the fixed order, with the investigation look and a cover', () => {
+    expect(r.look).toBe('investigation');
+    expect(r.cover?.kicker).toBe('INVESTIGATION REPORT');
+    expect(r.cover?.drawing?.svg).toMatch(/^<svg/);
+    const at = (h: string | RegExp) => heads.findIndex(x => (typeof h === 'string' ? x === h : h.test(x ?? '')));
+    const order = [at('The problem'), at('The impact'), at('Top three actions'), at(/^The flow/), r.sections.findIndex(s => s.kind === 'finding'), at('Impact — every number worked'), at('Cause and effect'), at('Where we attack'), at('Key points'), at(/^Appendix/)];
+    expect(order.every(n => n >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(r.sections[0].ownPage).toBe(true);
   });
-  it('sizes a photo row to its photos, no taller than the frame', () => {
-    expect(photoRowHeight([{ aspect: 0.5 }], false)).toBeCloseTo(COL_W * 0.5, 5);
-    expect(photoRowHeight([{ aspect: 2 }, { aspect: 0.5 }], false)).toBe(PHOTO_H);
-    expect(photoRowHeight([{}], false)).toBe(PHOTO_H);
+  it('carries every figure as a calculation with its working, formula and sources, estimates marked', () => {
+    const impact = r.sections.find(s => s.heading === 'The impact')!;
+    expect(impact.tiles).toBe(true);
+    const all = r.sections.find(s => s.heading === 'Impact — every number worked')!.calcs!;
+    expect(all.map(x => x.worked).join('\n')).toMatch(/50 stops × 1 min × 2 shifts × 41 ppm = 4,100 packs a day/);
+    expect(all.some(x => x.source === 'estimated')).toBe(true);
+    expect(all.flatMap(x => x.inputs).some(i => i.source === 'convention')).toBe(true);
   });
-  it('gives findings new pages when the page is full, and names one too long for any page', () => {
-    const plan = planFindingPages({ stages: [{ id: 'divider', name: 'Divider', icon: 'divider' }], findings: [f('a', 60, ['p1', 'p2']), f('b', 60, ['p3']), f('c', 60, ['p4']), f('d', 4000)] });
-    expect(plan.pages.length).toBeGreaterThanOrEqual(3);
-    for (const p of plan.pages.slice(0, -1)) expect(p.need).toBeLessThanOrEqual(BODY_H);
-    expect(plan.overflow).toEqual([expect.stringMatching(/“d” is too long for one page/)]);
-    expect(findingHeight(f('a', 10, ['p1']), {}, true)).toBeGreaterThan(findingHeight(f('a', 10, ['p1'])));
+  it('gives a finding its severity, stage, meaning and photos by their keys', () => {
+    const f = r.sections.find(s => s.kind === 'finding' && s.severity === 'high')!;
+    expect(f).toBeDefined();
+    expect(r.sections.filter(s => s.kind === 'finding').every(s => !!s.severity)).toBe(true);
+    expect(f.stage).toMatch(/^Stage \d+ · /);
+    expect(r.sections.flatMap(s => s.photos ?? []).map(p => p.blobKey)).toEqual(expect.arrayContaining(['blob-1', 'blob-2']));
   });
-  it('keeps the fixed skeleton, in order', () => {
-    const plan = planPages(example());
-    const kinds = [...new Set(plan.pages.map(p => p.kind))];
-    expect(kinds).toEqual(['cover', 'summary', 'flow', 'findings', 'impact', 'compare', 'chain', 'attack', 'points', 'appendix']);
-    expect(plan.overflow).toEqual([]);
-  });
-  it('leaves an enlarged part of a photo out of the appendix', () => {
-    const inv = example();
-    inv.photos.push({ id: 'p1c', of: 'p1', caption: 'screen, enlarged' });
-    const ap = planPages(inv).pages.filter(p => p.kind === 'appendix').flatMap(p => p.photos ?? []);
-    expect(ap.map(p => p.id)).toEqual(['p1', 'p2']);
-  });
-  it('says a page that spills in the browser', () => {
-    expect(spills([{ kind: 'summary', scrollHeight: 900, clientHeight: 929 }, { kind: 'findings', scrollHeight: 1000, clientHeight: 929 }])).toEqual([expect.stringMatching(/^Page 2 \(findings\) runs 71 px past its page/)]);
-  });
-});
-
-describe('the report drawn', () => {
-  const { html, plan } = investigationHtml({ inv: example(), images: new Map([['p1', { dataUrl: 'data:image/jpeg;base64,AAAA' }]]), printed: '10/12/2026' });
-  it('draws a fixed A4 page for each planned page, in order', () => {
-    expect([...html.matchAll(/<section class="page[^"]*" data-kind="(\w+)"/g)].map(m => m[1])).toEqual(plan.pages.map(p => p.kind));
-    expect(html).toMatch(/@page \{ size: A4; margin: 0 \}/);
-    expect(html).toMatch(/height: 1122px/);
-  });
-  it('prints every formula and marks an estimate in plain sight', () => {
-    expect(html).toMatch(/50 stops × 1 min × 2 shifts × 41 ppm = 4,100 packs a day/);
-    expect(html).toMatch(/<span class="tag e">ESTIMATE<\/span>/);
-    expect(html).toMatch(/Convention/);
-  });
-  it('makes Where we attack a page of its own, with “to assign” for a blank owner', () => {
-    const attack = html.split('data-kind="attack"')[1].split('</section>')[0];
-    expect(attack).toMatch(/Where we attack/);
-    expect(attack).toMatch(/Divider: hold the weight/);
-    expect(attack).toMatch(/to assign/);
-    expect(attack).toMatch(/stands on its own/);
-  });
-  it('names a photo that is not on this device, never replaces it', () => {
-    expect(html).toMatch(/Photo 2 is not on this device: Red reject bin/);
-    expect(html).toMatch(/LUNA/);
+  it('makes Where we attack a page of its own, every action with its owner or none', () => {
+    const w = r.sections.find(s => s.heading === 'Where we attack')!;
+    expect(w.ownPage).toBe(true);
+    expect(w.actions?.length).toBeGreaterThan(0);
+    expect(w.actions!.some(x => !x.owner)).toBe(true);
+    expect(w.drawing?.svg).toMatch(/^<svg/);
   });
   it('follows a house rule: money first', () => {
-    const plain = investigationHtml({ inv: example(), images: new Map(), printed: 'x' }).html.split('data-kind="summary"')[1];
-    const money = investigationHtml({ inv: example(), images: new Map(), printed: 'x', rules: [{ id: 'money-first', text: '', at: 1 }] }).html.split('data-kind="summary"')[1];
-    expect(plain.indexOf('The problem')).toBeLessThan(plain.indexOf('The impact'));
+    const money = investigationReport(example(), 1, 1, [{ id: 'money-first' }]).sections.map(s => s.heading);
+    expect(heads.indexOf('The problem')).toBeLessThan(heads.indexOf('The impact'));
     expect(money.indexOf('The impact')).toBeLessThan(money.indexOf('The problem'));
   });
-  it('pours the same report into Word sections, photos by their keys', () => {
-    const r = investigationReport(example(), 1);
-    expect(r.sections.map(s => s.heading)).toEqual(expect.arrayContaining(['Executive summary', 'Impact — every number worked', 'Where we attack', 'Key points']));
-    expect(r.sections.flatMap(s => s.photos ?? []).map(p => p.blobKey)).toEqual(['blob-1', 'blob-2']);
-    expect(r.sections.find(s => s.heading === 'Where we attack')?.text).toMatch(/owner: to assign/);
+  it('is drawn by the kit’s HTML and Word builders, with the look’s parts, and “to assign” for a blank owner', () => {
+    const html = reportHtmlDocument({ report: r, results: new Map(), charts: new Map(), images: new Map(), printed: '10/12/2026' });
+    expect(html).toContain('lk-sev');
+    expect(html).toMatch(/ESTIMATE/);
+    expect(html).toMatch(/to assign/);
+    expect(html).not.toMatch(/(?:src="|url\(')https?:/);
+    const doc = strFromU8(unzipSync(reportDocx(r, new Map(), '10/12/2026'))['word/document.xml']);
+    expect(doc).toMatch(/Where we attack/);
+    expect(doc).toMatch(/to assign/);
+    expect(doc).toMatch(/4,100/);
+  });
+  it('draws the flow and the chain as SVG made by code, nothing remote', () => {
+    for (const s of r.sections.filter(s => s.drawing)) { expect(s.drawing!.svg).toMatch(/^<svg/); expect(s.drawing!.svg).not.toMatch(/href="https?:/); }
   });
 });
 
@@ -210,25 +194,5 @@ describe('house rules', () => {
     expect(layoutOfRules(rs)).toEqual({ moneyFirst: true, concise: true, photosLarge: false });
     expect(houseRulesText(rs)).toMatch(/^MY HOUSE RULES FOR REPORTS/);
     expect(houseRulesText([])).toBe('');
-  });
-});
-
-describe('the look — LUNA, drawn by code', () => {
-  it('draws the designed parts: cover art, numbered sections, headline tiles with their working, finding cards and the poster', () => {
-    const { html } = investigationHtml({ inv: example(), images: new Map(), printed: '10 December 2026', fonts: { display: '/assets/display.woff2', body: '/assets/body.woff2' } });
-    expect(html).toContain('@font-face { font-family: LunaDisplay');
-    expect(html).toContain('class="art"');
-    expect(html).toMatch(/class="tile hero/);
-    expect(html).toMatch(/class="fx">[^<]+=/);
-    expect(html).toContain('<div class="band" style="background:');
-    expect(html).toContain('.callout');
-    expect(html).toContain('ONE-PAGE HANDOUT');
-    expect(html).toContain('pill assign');
-    expect(html).not.toMatch(/(?:src="|url\(')https?:/);
-  });
-  it('falls back to the faces the device has when no font is given', () => {
-    const { html } = investigationHtml({ inv: example(), images: new Map(), printed: '10 December 2026' });
-    expect(html).not.toContain('@font-face');
-    expect(html).toContain('Outfit');
   });
 });

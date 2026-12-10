@@ -1,7 +1,7 @@
-/* WHAT LUNA EXTRACTS, AND NOTHING MORE (lib/investigation/model). When she reads a walk she returns this JSON — the findings by stage,
+/* WHAT LUNA EXTRACTS, AND NOTHING MORE (lib/data/investigation/model). When she reads a walk she returns this JSON — the findings by stage,
  * each figure with its unit and its source, the inputs of the sums (stops, speeds, weights), the target, the actions — through the
  * provider's JSON or tool output, against EXTRACTION_SCHEMA. She never returns a result, a layout or a page: applyExtraction checks what
- * she gave, drops what does not fit the model, and the code works every figure (lib/investigation/maths). A giveaway she cannot work
+ * she gave, drops what does not fit the model, and the code works every figure (lib/data/investigation/maths). A giveaway she cannot work
  * from the readings becomes an open item that says which reading is needed. Pure. */
 import type { Calc, Finding, Investigation, Measurement, Severity, Source, Waste } from './model';
 import { WASTES } from './model';

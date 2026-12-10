@@ -2,7 +2,7 @@
  * bullets — and a section's photos as real pictures with their caption and what was read from them. Built with fflate, which the app
  * already carries (the same package a photo document uses); no script, no remote file. Pure: the pictures are handed in. */
 import { strToU8, zipSync } from 'fflate';
-import type { ConvReport } from './outputs';
+import { FIGURE_SOURCE_WORD, SEVERITY_SAID, type ConvReport, type ReportCalc } from './outputs';
 import type { PhotoImage } from './reportPhotos';
 
 const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,6 +43,21 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
   let n = 0;
   for (const s of report.sections) {
     blocks.push(para(s.heading, 'Heading1'));
+    /* a section's extras (lib/data/outputs ReportSectionExtras): plainer than the paper, the same facts */
+    const src = (c: ReportCalc['source'] | 'convention') => (c === 'convention' ? 'Convention' : FIGURE_SOURCE_WORD[c]);
+    if (s.stage || s.severity) blocks.push(`<w:p>${run([s.stage, s.severity ? 'Severity: ' + SEVERITY_SAID[s.severity] : ''].filter(Boolean).join(' · '), true, true)}</w:p>`);
+    const extras = () => {
+      if (s.meaning) blocks.push(`<w:p>${run('What it means: ', true)}${run(s.meaning)}</w:p>`);
+      if (s.open) blocks.push(`<w:p>${run('Still open: ', true)}${run(s.open)}</w:p>`);
+      for (const c of s.calcs ?? []) {
+        blocks.push(`<w:p>${run(c.result + ' ' + c.unit + ' — ' + c.label + ' ', true)}${run('[' + src(c.source) + ']', false, true)}</w:p>`);
+        blocks.push(`<w:p>${run(c.worked + '  (' + c.formula + ')', false, true)}</w:p>`);
+        if (!s.tiles) blocks.push(`<w:p>${run(c.inputs.map(x => x.said + ' [' + src(x.source) + ']' + (x.from ? ' ' + x.from : '')).join(' · ') + (c.note ? ' ' + c.note : ''), false, true)}</w:p>`);
+      }
+      (s.actions ?? []).forEach((a, k) => blocks.push(para(`${k + 1}. ${a.text}${a.stage ? ' (' + a.stage + ')' : ''} — owner: ${a.owner?.trim() || 'to assign'}, by: ${a.due?.trim() || 'to assign'}`)));
+    };
+    if (s.photos?.length && report.look) for (const line of (s.text ?? '').split('\n')) { if (line.trim()) blocks.push(para(line.trim().replace(/^[-*•]\s+/, '• '))); }
+    if (s.photos?.length) extras();
     if (s.photos?.length) {
       s.photos.forEach((p, i) => {
         const img = images.get(p.blobKey);
@@ -53,7 +68,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
           rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${file}"/>`);
           blocks.push(picture(n, rid, img, `Photo ${i + 1}`));
         } else blocks.push(`<w:p>${run('The picture is not on this device.', false, true)}</w:p>`);
-        blocks.push(`<w:p>${run(`Photo ${i + 1} · ${time}${p.caption ? ' — ' + p.caption : ''}`, true)}</w:p>`);
+        blocks.push(`<w:p>${run(`Photo ${p.n ?? i + 1}${p.enlarged ? ', enlarged' : ''} · ${time}${p.caption ? ' — ' + p.caption : ''}`, true)}</w:p>`);
         if (p.read) blocks.push(`<w:p>${run('Read from it: ' + p.read, false, true)}</w:p>`);
       });
       continue;
@@ -63,6 +78,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
       if (item) blocks.push(para('• ' + item[1]));
       else if (line.trim()) blocks.push(para(line.trim()));
     }
+    extras();
   }
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${blocks.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;

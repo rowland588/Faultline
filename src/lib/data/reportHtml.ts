@@ -7,6 +7,7 @@ import mediaStyles from './presentationMedia.css?inline';
 import { chartMedia, processMedia } from './presentationMedia';
 import { chartSvg } from './chartSvg';
 import type { PhotoImage } from './reportPhotos';
+import { calcsHtml, extrasHtml, lookStyles, severityHtml } from './reportLookHtml';
 import { textDocument, chartNow, evidenceSaid, seriesOf, seriesSaid, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection } from './outputs';
 
 export interface StudySlide { svg: string; caption?: string; why?: string; source?: string }
@@ -55,12 +56,12 @@ export function photosHtml(photos: readonly import('./outputs').ReportPhoto[], i
   return '<div class="walk-photos">' + photos.map((p, n) => {
     const img = images?.get(p.blobKey);
     const picture = img ? `<img src="${img.dataUrl}" width="${img.width}" height="${img.height}" alt="${esc(p.caption || 'Photo ' + (n + 1))}">` : '<p class="check">The picture is not on this device, so it is not shown here.</p>';
-    return `<figure class="walk-photo">${picture}<figcaption><b>Photo ${n + 1} · ${esc(time(p.at))}</b>${p.caption ? ' — ' + esc(p.caption) : ''}${p.read ? `<span class="read">Read from it: ${esc(p.read)}</span>` : ''}</figcaption></figure>`;
+    return `<figure class="walk-photo">${picture}<figcaption><b>Photo ${p.n ?? n + 1}${p.enlarged ? ', enlarged' : ''} · ${esc(time(p.at))}</b>${p.caption ? ' — ' + esc(p.caption) : ''}${p.read ? `<span class="read">Read from it: ${esc(p.read)}</span>` : ''}</figcaption></figure>`;
   }).join('') + '</div>';
 }
 
 function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSources: boolean): string {
-  const illustration = i.dashboard ? undefined : guideSectionFigure(i.report, s);
+  const illustration = i.dashboard || i.report.look ? undefined : guideSectionFigure(i.report, s);
   const written = !i.dashboard && textDocument(i.report);
   const aside = written && guideAside(s.heading);
   const group = written ? i.report.sections.filter(sec => guideAside(sec.heading) === !!aside) : i.report.sections;
@@ -108,17 +109,20 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
       extra = `${table(head, rows)}<p class="totals">Totals across all matched rows: ${esc(q.totals.map(value).join(' · '))}.</p>${q.groupsTotal > q.groups.length ? `<p class="check">Showing ${q.groups.length} of ${q.groupsTotal} groups in the saved result. Narrow the question to inspect the others.</p>` : ''}`;
     }
   }
+  /* a report with a look (lib/data/reportLookHtml): its words, worked figures, callouts, drawing, actions and photos, in that order */
+  const lookTable = i.report.look && s.kind === 'text' ? comparisonTable(s.text) : undefined;
+  const lookBody = i.report.look ? (s.calcs?.length && s.tiles ? calcsHtml(s.calcs, true) : '') + (lookTable ? comparisonHtml(lookTable) : s.text ? documentProse(s.text) : '') + extrasHtml(s, !!lookTable) + shots + check : undefined;
   const last = n + 1 === i.report.sections.length;
   const footer = i.report.form === 'presentation'
     ? sceneNavigation(n ? 's' + n : 'contents', last ? (hasSources ? 'sources' : 's1') : 's' + (n + 2), last ? (hasSources ? 'View sources' : 'Replay') : 'Next scene')
     : '<div class="slide-foot"><span>Made with Luna</span><a href="#contents">Contents ↑</a></div>';
-  return `<section class="slide" tabindex="-1" id="s${n + 1}"><div class="slide-head"><span class="eyebrow">${esc(label)} · ${group.indexOf(s) + 1} / ${group.length}</span><h2>${esc(s.heading || label)}</h2></div><div class="slide-body">${lesson}${check}${view}${extra}</div>${footer}</section>`;
+  return `<section class="slide" tabindex="-1" id="s${n + 1}"><div class="slide-head"><span class="eyebrow">${esc(label)} · ${group.indexOf(s) + 1} / ${group.length}</span><h2>${esc(s.heading || label)}${severityHtml(s)}</h2>${s.stage ? '<span class="lk-stage">' + esc(s.stage) + '</span>' : ''}</div><div class="slide-body">${lookBody ?? lesson + check + view + extra}</div>${footer}</section>`;
 }
 
 /** The same HTML the Download button saves, as text, so an email can attach it without a second layout. */
 export function reportHtmlDocument(i: HtmlReportInputs): string {
   const written = !i.dashboard && textDocument(i.report);
-  const lead = i.dashboard ? undefined : guideFigure(i.report);
+  const lead = i.dashboard || i.report.look ? undefined : guideFigure(i.report);
   const used = new Set<string>();
   for (const s of i.report.sections) {
     for (const id of s.evidence ?? []) used.add(id);
@@ -138,6 +142,7 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   :root{color-scheme:light;font-family:Arial,Helvetica,sans-serif;--ink:#15263a;--muted:#526174;--line:#d9e2e9;--blue:#2359bb;--coral:#db624b;--paper:#fff}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:linear-gradient(145deg,#eaf3ff,#f7fbfa 42%,#fff5ee);font-size:16px;line-height:1.55}a{color:var(--blue)}.wrap{max-width:1100px;margin:auto;padding:22px clamp(16px,4vw,44px) 56px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--blue)}.hero{padding:clamp(44px,9vw,110px) 0 32px}.hero h1{font-size:clamp(38px,7vw,78px);line-height:1.04;letter-spacing:-.04em;max-width:850px;margin:16px 0}.meta,.intro,.eyebrow,.note{color:var(--muted)}.intro{max-width:760px}.contents{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:12px 0 30px}.contents a{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);font-weight:650}.contents a:hover,.contents a:focus-visible{border-color:var(--blue);box-shadow:0 4px 16px #2359bb22}.contents span{color:var(--coral);margin-right:10px}.slide{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,42px);margin:22px 0;min-height:320px;box-shadow:0 12px 38px #18324b0c}.slide-head{border-bottom:1px solid var(--line);padding-bottom:16px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--blue)}h2{font-size:clamp(27px,4vw,46px);line-height:1.12;letter-spacing:-.03em;margin:9px 0}h3{font-size:19px}.slide-body{padding-top:22px}.slide-body>p{max-width:80ch;white-space:normal}.check{border-left:4px solid var(--coral);background:#fff4ee;padding:12px 15px;border-radius:8px}.view,.totals,.note{font-size:14px}.chart{margin:18px 0;overflow-x:auto}.chart svg{max-width:none;height:auto;display:block;margin:auto}.chart figcaption{font-size:13px;color:var(--muted)}.table-scroll{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:9px 11px;vertical-align:top}th{background:#f2f7fb;white-space:nowrap}.values{margin-top:18px}.values summary{cursor:pointer;color:var(--blue);font-weight:700;min-height:44px;display:flex;align-items:center}.slide-foot{display:flex;justify-content:space-between;gap:12px;margin-top:28px;padding-top:15px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.sources article{border-bottom:1px solid var(--line);padding:8px 0}.presentation .slide{min-height:80vh;scroll-margin-top:12px}.presentation .slide:target{outline:3px solid #2359bb44}@media(prefers-reduced-motion:no-preference){.presentation .slide:target .slide-body{animation:enter .55s ease-out both}@keyframes enter{from{opacity:.35;transform:translateY(12px)}to{opacity:1;transform:none}}}@media print{html{scroll-behavior:auto}body{background:#fff}.wrap{max-width:none;padding:0}.slide{box-shadow:none;break-after:page;border-radius:0;margin:0;min-height:0}.contents a{border-radius:0}.slide-foot a{display:none}}
   ${guideStyles}
   ${mediaStyles}
+  ${i.report.look ? lookStyles : ''}
   .walk-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:.4em 0}.walk-photo{margin:0;break-inside:avoid;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--paper)}.walk-photo img{display:block;width:100%;height:auto;max-height:9cm;object-fit:contain;background:#fff}.walk-photo figcaption{margin-top:6px;font-size:.92em;overflow-wrap:anywhere}.walk-photo .read{display:block;margin-top:3px;color:var(--muted)}@media print{.walk-photos{display:block}.walk-photo{margin:.6em 0}.walk-photo img{max-height:8cm;width:auto;max-width:100%}}
   .document .wrap{max-width:920px}.document .hero{padding:clamp(28px,6vw,68px) 0 18px}.document .hero h1{font-size:clamp(34px,6vw,60px);overflow-wrap:anywhere}.document .slide{min-height:0}.document .slide-body{padding-top:6px;overflow-wrap:anywhere}.document .slide h2{font-size:clamp(24px,3.5vw,35px)}.document .slide-body>p{max-width:74ch}.document li+li{margin-top:.4em}
   @media print{.document .slide{break-after:auto;margin:1em 0;padding:12px;border:0}.document .slide-head{break-after:avoid}.document .slide-foot,.document nav{display:none}}
@@ -146,7 +151,7 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:1rem;align-items:start}
   .dashboard-grid .slide{min-width:0;min-height:0;margin:0;padding:clamp(14px,2vw,25px)}.dashboard-grid h2{font-size:clamp(20px,2.6vw,33px);overflow-wrap:anywhere}
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}
-  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.dashboard || written ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
   return html;
 }
 

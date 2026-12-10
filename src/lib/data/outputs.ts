@@ -78,7 +78,7 @@ export const chartNow = (c: Chart): ChartSpec => c.versions[c.versions.length - 
 export type SectionKind = 'summary' | 'finding' | 'chart' | 'table' | 'recommendation' | 'text' | 'process';
 export const SECTION_WORD: Record<SectionKind, string> = { summary: 'Summary', finding: 'Finding', chart: 'Chart', table: 'Table', recommendation: 'Recommendation', text: 'Text', process: 'Process' };
 export const processSteps = (text = '') => text.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
-export interface ReportSection {
+export interface ReportSection extends ReportSectionExtras {
   id: string;
   kind: SectionKind;
   heading: string;
@@ -98,10 +98,44 @@ export interface ReportSection {
   photos?: ReportPhoto[];
 }
 /** A photo in a report: where it is kept on this device, when it was taken, what was said of it, and what Luna read from it. */
-export interface ReportPhoto { blobKey: string; at: number; caption: string; read?: string }
+export interface ReportPhoto { blobKey: string; at: number; caption: string; read?: string; /** Its number as printed, when a report numbers photos across sections (an appendix repeats them). */ n?: number; /** A part of another photo, enlarged (a screen cut from the photo of the machine). */ enlarged?: boolean }
+/* WORKED FIGURES, SEVERITY AND DRAWINGS (10 December — the trusted investigation report, lib/data/investigation). Optional on any section,
+ * so every report kind can use them and the same PDF, HTML and Word builders draw them. A figure here was worked by the app's code
+ * (lib/data/investigation/maths), never by the model: the worked line, the formula and every input with where it came from. */
+/** Where a figure came from: read from a screen, scale or count; said on the walk; or not measured — an estimate, printed in amber. */
+export type FigureSource = 'measured' | 'stated' | 'estimated';
+export const FIGURE_SOURCE_WORD: Record<FigureSource, string> = { measured: 'Measured', stated: 'Stated on the walk', estimated: 'ESTIMATE' };
+export interface ReportCalcInput { said: string; source: FigureSource | 'convention'; from?: string }
+export interface ReportCalc { label: string; result: string; unit: string; worked: string; formula: string; source: FigureSource; inputs: ReportCalcInput[]; note?: string }
+export type ReportSeverity = 'high' | 'medium' | 'low' | 'open';
+export const SEVERITY_SAID: Record<ReportSeverity, string> = { high: 'High', medium: 'Medium', low: 'Low', open: 'Open — to investigate' };
+/** An action as the handout prints it: a blank owner or date is printed as "to assign", never left out. */
+export interface ReportAction { text: string; owner?: string; due?: string; stage?: string }
+/** A picture drawn by the app's code (a flow, a cause-and-effect chain): plain SVG, no fonts fetched, no script. */
+export interface ReportDrawing { svg: string; caption?: string }
+export interface ReportSectionExtras {
+  /** Worked figures: as big tiles (a summary's headline numbers) or as rows with the full working. */
+  calcs?: ReportCalc[];
+  tiles?: boolean;
+  severity?: ReportSeverity;
+  /** The stage of the process it was seen at, said above the heading. */
+  stage?: string;
+  /** "What it means", set apart from the observation. */
+  meaning?: string;
+  /** Still to find out about it. */
+  open?: string;
+  drawing?: ReportDrawing;
+  actions?: ReportAction[];
+  /** Photos one to a row (1) or two (2, the default for a report with a look). */
+  photoColumns?: 1 | 2;
+  /** Starts on a page of its own — a handout that is printed on its own. */
+  ownPage?: boolean;
+}
 /** One confirmed send of this report. Written by the app after the provider accepts it — never by the model. */
 export interface ReportSent { to: string; name?: string; at: number; subject: string }
-export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
+/** A report's look: 'investigation' is the trusted investigation report's LUNA cover and cards (lib/data/investigation). */
+export interface ReportCover { kicker: string; meta: string[]; drawing?: ReportDrawing }
+export interface ConvReport { look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
 

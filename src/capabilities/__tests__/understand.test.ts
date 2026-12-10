@@ -10,6 +10,10 @@ import { CAPABILITY_SCHEMAS } from '../schemas';
 import { APP_TOOLS } from '../../catalogue/registry';
 import type { CapCtx, CapResult, ColleagueDraft, ColleagueThread } from '../types';
 
+/* each test imports the app's modules afresh (vi.resetModules), and on a busy build machine that alone ran past vitest's 5 s: the
+   production build of #202 failed on it (10 December). The work is the same; it is given the time. */
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.resetModules();

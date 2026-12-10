@@ -13,7 +13,7 @@ import { factsOfConversation } from './conversation';
 import { isNote } from './note';
 import { handOverIntent, type HandFormat } from './handIntent';
 import { finishWalkReport, type WalkReportState, type WalkReportTurn } from './walkReport';
-import { checksSaid } from '../lib/investigation/checks';
+import { checksSaid } from '../lib/data/investigation/checks';
 import { setHandChecks } from '../lib/handChecks';
 
 export interface HandOverDeps {
@@ -22,12 +22,11 @@ export interface HandOverDeps {
   docx(report: ConvReport, images: ReadonlyMap<string, PhotoImage>, printed: string): Blob;
   /** Download it and hold it for the bar. 'ready' = the browser would not download; the bar still has it. */
   deliver(blob: Blob, filename: string, keep: boolean): Promise<'downloaded' | 'ready'>;
-  /** THE TRUSTED INVESTIGATION REPORT (lib/investigation): a walk's report drawn as fixed A4 pages and checked before it goes. Absent, the
-   *  report is made as before. */
+  /** THE TRUSTED INVESTIGATION REPORT (lib/data/investigation): a walk's report filed into findings, worked, poured into the report kit's
+   *  own sections and checked before it goes — the same PDF and Word builders as every report (pdf, docx above). Absent, the report is made
+   *  as before. */
   investigation?: {
-    /** The pages as a PDF, and any page the browser measured as spilling. */
-    pdf(html: string): Promise<{ blob: Blob; overflow: string[] }>;
-    rules(): Promise<import('../lib/investigation/houseRules').HouseRule[]>;
+    rules(): Promise<import('../lib/data/investigation/houseRules').HouseRule[]>;
   };
 }
 const browser: HandOverDeps = {
@@ -36,8 +35,7 @@ const browser: HandOverDeps = {
   docx: (report, images, printed) => reportDocxBlob(report, images, printed),
   deliver: async (blob, filename, keep) => (await import('../lib/savePdf')).deliverBlob(blob, filename, { keep }),
   investigation: {
-    pdf: async html => (await import('../lib/investigation/pdf')).investigationPdf(html),
-    rules: async () => (await import('../lib/investigation/houseRuleStore')).loadHouseRules().catch(() => []),
+    rules: async () => (await import('../lib/data/investigation/houseRuleStore')).loadHouseRules().catch(() => []),
   },
 };
 /** The doors, replaceable by a test. */
@@ -98,21 +96,13 @@ async function handInvestigation(study: import('../lib/study').ToolStudy, state:
     const inv0 = walkInvestigation(study, state, report.title);
     const images = await deps.images(photoCarrier(inv0, now)).catch(() => new Map<string, PhotoImage>());
     const printed = new Date(now).toLocaleDateString('en-GB');
-    const drawn = drawInvestigation(inv0, images, printed, await engine.rules());
-    let checks = drawn.checks;
-    let blob: Blob;
-    if (format === 'docx') {
-      const { investigationReport } = await import('../lib/investigation/toReport');
-      blob = deps.docx(investigationReport(drawn.inv, now, report.version), images, printed);
-    } else {
-      const made = await engine.pdf(drawn.html);
-      blob = made.blob;
-      checks = [...made.overflow.map(text => ({ level: 'block' as const, text })), ...checks];
-    }
+    const drawn = drawInvestigation(inv0, images, now, report.version, await engine.rules());
+    const checks = drawn.checks;
+    const blob = format === 'docx' ? deps.docx(drawn.report, images, printed) : await deps.pdf(drawn.report, images, printed);
     const filename = `${fileName(report.title)}.${format}`;
     setHandChecks(filename, checks);
     const how = await deps.deliver(blob, filename, format === 'pdf');
-    const shown = drawn.inv.photos.filter(p => p.blobKey && images.has(p.blobKey)).length;
+    const shown = drawn.inv.photos.filter(p => !p.of && p.blobKey && images.has(p.blobKey)).length;
     const pics = drawn.inv.photos.length ? ` with ${shown} photo${shown === 1 ? '' : 's'}` : '';
     const where = how === 'downloaded' ? 'It is downloaded to this device. Tap Open to read it first, then Send.' : 'It is ready below. Tap Open to read it first, then Send.';
     return `Your report “${report.title}” is made as a ${label(format)}${pics}, laid out and checked by the app. ${where} ${checksSaid(checks)}`;

@@ -1,8 +1,9 @@
 /* HOUSE RULES FOR REPORTS (10 December — "She learns your playbook"). When the person corrects a report's style — "lead with money", "too
- * wordy", "pictures side by side" — it is kept as a rule of his (on this device: lib/investigation/houseRuleStore), applied by the layout
- * where the layout can do it (money first, shorter text, larger photos), and sent to Luna with How I work so her words follow it too.
+ * wordy", "pictures side by side" — it is kept as a rule of his (on this device: lib/data/investigation/houseRuleStore), applied to the
+ * report where it can be (money first, shorter text, larger photos), and sent to Luna with How I work so her words follow it too.
  * Read in code, whole-line, so an ordinary sentence on a walk is never taken for one. Pure. */
-import type { LayoutOptions } from './layout';
+/** What the report's order and words can do with a rule (lib/data/investigation/toReport). */
+export interface LayoutOptions { photosLarge?: boolean; concise?: boolean }
 
 export interface HouseRule { id: string; text: string; at: number }
 export const HOUSE_RULES_MAX = 12;

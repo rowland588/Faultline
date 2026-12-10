@@ -1,6 +1,6 @@
-/* CHECK BEFORE SENDING — what the checks found when a report was handed over (lib/investigation/checks), held for the bar that offers
+/* CHECK BEFORE SENDING — what the checks found when a report was handed over (lib/data/investigation/checks), held for the bar that offers
  * the file (ui/PdfReady), by the file's name. A list to read, never a lock: Send still sends. */
-import type { CheckIssue } from './investigation/checks';
+import type { CheckIssue } from './data/investigation/checks';
 
 let held: { filename: string; issues: CheckIssue[] } | null = null;
 const subs = new Set<() => void>();

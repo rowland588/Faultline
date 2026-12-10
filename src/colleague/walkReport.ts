@@ -21,7 +21,7 @@ import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
 import { resumeIntent } from './resume';
 import { recallIntent } from './recall';
 import { handOverIntent } from './handIntent';
-import { houseRuleIntent } from '../lib/investigation/houseRules';
+import { houseRuleIntent } from '../lib/data/investigation/houseRules';
 
 export type Audience = 'out' | 'us';
 export interface WalkReportState { status: 'asked' | 'building' | 'done'; audience: Audience; reportId: string; askedAt: number; startedAt?: number; finishedAt?: number; artifactId?: string; title?: string }
@@ -119,7 +119,7 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   /* the photos go in as pictures, small enough to travel as an email attachment (lib/data/reportPhotos) */
   const images = built.photos ? await reportPhotoImages(built.report, HTML_PHOTO_BUDGET).catch(() => undefined) : undefined;
   /* The draft kept in Artifacts (and emailed) is the plain walk report: one picture each, small enough to travel. The handed-over PDF and
-     Word file are the trusted investigation report (colleague/handOver → lib/investigation), drawn from the same walk. */
+     Word file are the trusted investigation report (colleague/handOver → lib/data/investigation), drawn from the same walk. */
   const blob = reportHtml({ report: built.report, results: new Map(), charts: new Map(), printed: new Date(now).toLocaleDateString('en-GB'), ...(images ? { images } : {}) });
   const html = await blob.text();
   const artifact = await saveHtmlArtifact(cid, built.report, html);
@@ -141,11 +141,11 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   if (!study) return undefined;
   const state = (factsOfConversation(study) as Facts).walkReport;
   const setState = (s: WalkReportState) => patchStudy(cid, cur => ({ facts: { ...cur.facts, walkReport: s } as ToolStudy['facts'] }));
-  /* A HOUSE RULE (lib/investigation/houseRules): "lead with money", "too wordy", "pictures side by side" — kept on this device and used in
+  /* A HOUSE RULE (lib/data/investigation/houseRules): "lead with money", "too wordy", "pictures side by side" — kept on this device and used in
      every report from now on, by the layout and in what she is told. */
   const rule = state ? houseRuleIntent(text) : null;
   if (rule) {
-    const { addHouseRule } = await import('../lib/investigation/houseRuleStore');
+    const { addHouseRule } = await import('../lib/data/investigation/houseRuleStore');
     await addHouseRule(rule, now);
     if (state?.status === 'building') void saveWalkReport(cid, now).catch(e => console.warn('the walk report draft could not be saved', e));
     return { words: `Noted as a house rule for your reports: ${rule.text} It is used in this report and every one after.` };
