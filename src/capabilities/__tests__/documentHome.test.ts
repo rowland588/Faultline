@@ -68,7 +68,8 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const { runCall } = await import('../registry');
     const { newLunaFolder } = await import('../../colleague/lunaFolder');
     const folder = newLunaFolder({id: 'bagger-work', name: 'Bagger project', at: NOW});
-    await db.putStudy({...folder, facts: {...folder.facts, faultlineProjectId: pid}});
+    const linkedFolder = {...folder, facts: {...folder.facts, faultlineProjectId: pid}};
+    await db.putStudy(linkedFolder);
     const fileIn = link === 'folder' ? {folderId: folder.id} : {};
     await db.putStudy(newConversation({id: 'conv', name: 'AI', at: NOW, ...fileIn}));
     const target = link === 'folder' ? {} : {projectId: pid};
@@ -134,14 +135,16 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const {newConversation} = await import('../../colleague/conversation');
     const {newLunaFolder} = await import('../../colleague/lunaFolder');
     const folder = newLunaFolder({id: 'folder', name: 'Packing project', at: NOW});
-    await db.putStudy({...folder, facts: {...folder.facts, faultlineProjectId: pid}});
+    const linkedFolder = {...folder, facts: {...folder.facts, faultlineProjectId: pid}};
+    await db.putStudy(linkedFolder);
     const ctx = {now: NOW};
     const chat = newConversation({id: 'chat', name: 'Packing', folderId: folder.id, at: NOW});
     expect(await documentProject(ctx, chat)).toBe(pid);
     expect(await documentProject(ctx, chat, 'other-line')).toBeUndefined();
     const thread = {id: 'loose', title: 'Separate work', scope: {}, status: 'current' as const,
       mode: 'standalone' as const, notes: [], refs: [], at: NOW};
-    expect(await documentProject(ctx, {...chat, facts: {...chat.facts, threads: [thread]}})).toBeUndefined();
+    const standalone = {...chat, facts: {...chat.facts, threads: [thread]}};
+    expect(await documentProject(ctx, standalone)).toBeUndefined();
     await db.patchStudy(folder.id, s => ({facts: {...s.facts, projectArchivedAt: NOW + 1}}));
     expect(await documentProject(ctx, chat)).toBeUndefined();
   });
