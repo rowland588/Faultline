@@ -168,12 +168,12 @@ export function drawingBlock(png: { dataUrl: string; width: number; height: numb
 }
 
 /** Photos two to a row (or one), each at its column's width, the caption and what was read from it under it. */
-export function photoGrid(photos: readonly { img?: { dataUrl: string; width: number; height: number }; said: string; read?: string }[], columns: 1 | 2 | 3): Block[] {
+export function photoGrid(photos: readonly { img?: { dataUrl: string; width: number; height: number }; said: string; read?: string }[], columns: 1 | 2 | 3, oneMaxH = 420): Block[] {
   const out: Block[] = [];
   for (let i = 0; i < photos.length; i += columns) {
     const row = photos.slice(i, i + columns);
     const colW = (f: Frame) => (f.w - (columns - 1) * 10) / columns;
-    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 190 : 108) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
+    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? oneMaxH : columns === 2 ? 114 : 108) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
     const capLines = (f: Frame, p: (typeof row)[number]) => wrap(f.doc, p.said + (p.read ? ' — Read from it: ' + p.read : ''), colW(f), 7.4).slice(0, 4);
     const h = (f: Frame) => Math.max(...row.map(p => fit(f, p).h + 6 + capLines(f, p).length * 9));
     out.push({
@@ -409,8 +409,14 @@ export function findingPair(secs: readonly ReportSection[]): Block {
     const w = colW(f) - 24;
     const stage = s.stage ? wrap(f.doc, s.stage.toUpperCase(), w, 6.4, 'bold').slice(0, 3) : [];
     const head = nameWrap(f.doc, s.heading, w, 11);
-    const body = (s.text ?? '').split('\n').map(l => l.trim()).filter(Boolean).flatMap(l => { const b = /^[-*•]\s+(.+)$/.exec(l); return wrap(f.doc, b ? '• ' + b[1] : l, w, 8.8).concat(['']); });
-    if (body.length && body[body.length - 1] === '') body.pop();
+    /* a bullet is a dot drawn beside its words (the font's own bullet prints glued to them), so its lines are measured one indent narrower */
+    const body: { t: string; dot?: boolean }[] = [];
+    for (const raw of (s.text ?? '').split('\n').map(l => l.trim()).filter(Boolean)) {
+      const b = /^[-*•]\s+(.+)$/.exec(raw);
+      wrap(f.doc, b ? b[1] : raw, b ? w - 10 : w, 8.8).forEach((t, j) => body.push({ t, dot: !!b && j === 0 }));
+      body.push({ t: '' });
+    }
+    if (body.length && body[body.length - 1].t === '') body.pop();
     const meaning = s.meaning ? wrap(f.doc, s.meaning, w - 14, 8.5) : [];
     const open = s.open ? wrap(f.doc, s.open, w - 14, 8.5) : [];
     const h = 14 + stage.length * 8 + 16 + head.length * 13 + 6 + body.length * 11.4 + (meaning.length ? 14 + 20 + meaning.length * 10.8 : 0) + (open.length ? 8 + 20 + open.length * 10.8 : 0) + 12;
@@ -431,7 +437,14 @@ export function findingPair(secs: readonly ReportSection[]): Block {
         ty += 20;
         nameFont(f.doc, 11, INK); l.head.forEach(ln => { f.doc.text(ln, x + 12, ty); ty += 13; });
         ty += 6;
-        font(f.doc, 8.8, 'normal', INK); l.body.forEach(ln => { f.doc.text(ln, x + 12, ty); ty += 11.4; });
+        font(f.doc, 8.8, 'normal', INK);
+        const bulleted = (k: number) => { for (let j = k; j >= 0 && l.body[j].t !== ''; j--) if (l.body[j].dot) return true; return false; };
+        l.body.forEach((ln, k) => {
+          const inset = bulleted(k) ? 10 : 0;
+          if (ln.dot) { f.doc.setFillColor(C.accent); f.doc.circle(x + 15, ty - 2.6, 1.4, 'F'); }
+          if (ln.t) f.doc.text(ln.t, x + 12 + inset, ty);
+          ty += 11.4;
+        });
         const box = (label: string, lines: string[], fill: string, ink: string) => {
           ty += 8; const bh = 20 + lines.length * 10.8;
           f.doc.setFillColor(fill); f.doc.roundedRect(x + 8, ty - 8, w - 16, bh, 5, 5, 'F');
@@ -444,4 +457,40 @@ export function findingPair(secs: readonly ReportSection[]): Block {
       });
     },
   };
+}
+
+/** KEY POINTS AS A PAGE OF THEIR OWN (a fixed page, like the poster): a navy band with the title large, the first point as a navy card — the
+ *  headline — the rest as white cards with a numbered disc, spread to fill the page, and what is still open and assumed as two panels at the
+ *  foot. Returns false — drawing nothing — when it will not all fit one page; the caller then pours the section as ordinary blocks. */
+export function keyPointsPage(d: Doc, o: { kicker: string; title: string; sub: string; points: readonly string[]; panels: readonly ReportPanel[]; mark: string }, g: { w: number; h: number }, draw: boolean): boolean {
+  const m = 42, cw = g.w - 2 * m, bottom = g.h - 46, hb = 128, GAP = 9;
+  const frame: Frame = { doc: d, x: m, w: cw, top: m, bottom, density: 'comfortable', dry: false };
+  const pan = o.panels.length ? panelsBlock(o.panels) : undefined;
+  const panH = pan ? pan.height(frame) : 0;
+  /* the largest type that lets every point and both panels sit on the one page */
+  const SIZES = [11.5, 11, 10.5, 10];
+  const lay = (sz: number) => { const cards = o.points.map(p => { const lines = wrap(d, p, cw - 84, sz); return { lines, need: Math.max(46, 20 + lines.length * (sz + 4.5)) }; }); return { cards, base: hb + 22 + cards.reduce((s, c) => s + c.need + GAP, 0) + (pan ? panH + 12 : 0) }; };
+  const sz = SIZES.find(s => lay(s).base <= bottom);
+  if (!sz) return false;
+  const { cards, base } = lay(sz), LH = sz + 4.5;
+  if (!draw) return true;
+  d.setFillColor(C.ink); d.rect(0, 0, g.w, hb, 'F');
+  d.setFillColor(C.action); d.triangle(g.w * 0.5, hb, g.w, hb - 56, g.w, hb, 'F');
+  d.setFillColor(C.sky); d.circle(g.w - m - 58, 48, 5, 'F'); nameFont(d, 11, '#ffffff'); d.text(o.mark.split('').join(' '), g.w - m - 48, 52);
+  font(d, 8.5, 'bold', C.highlight); d.text(o.kicker.toUpperCase(), m, 56);
+  nameFont(d, 30, '#ffffff'); d.text(o.title, m, 92);
+  font(d, 10, 'normal', '#dbe8f3'); d.text(o.sub, m, 112);
+  const extra = cards.length ? Math.min(30, Math.max(0, (bottom - base) / (cards.length + 1))) : 0;
+  let y = hb + 22;
+  cards.forEach((c, n) => {
+    const hh = c.need + extra, lead1 = n === 0;
+    d.setDrawColor(LINE); d.setLineWidth(0.6); d.setFillColor(lead1 ? C.ink : '#ffffff'); d.roundedRect(m, y, cw, hh, 8, 8, lead1 ? 'F' : 'FD');
+    d.setFillColor(lead1 ? C.target : C.accent); d.circle(m + 30, y + hh / 2, 16, 'F');
+    nameFont(d, 15, '#ffffff'); d.text(String(n + 1), m + 30, y + hh / 2 + 5.4, { align: 'center' });
+    font(d, sz, 'normal', lead1 ? '#ffffff' : INK);
+    c.lines.forEach((l, k) => d.text(l, m + 58, y + (hh - c.lines.length * LH) / 2 + sz + 0.8 + k * LH));
+    y += hh + GAP;
+  });
+  if (pan) pan.draw(frame, y + 3);
+  return true;
 }

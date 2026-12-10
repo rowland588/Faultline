@@ -19,7 +19,7 @@ import { setHandChecks } from '../lib/handChecks';
 export interface HandOverDeps {
   images(report: ConvReport): Promise<ReadonlyMap<string, PhotoImage>>;
   pdf(report: ConvReport, images: ReadonlyMap<string, PhotoImage>, printed: string): Promise<Blob>;
-  docx(report: ConvReport, images: ReadonlyMap<string, PhotoImage>, printed: string): Blob;
+  docx(report: ConvReport, images: ReadonlyMap<string, PhotoImage>, printed: string): Blob | Promise<Blob>;
   /** Download it and hold it for the bar. 'ready' = the browser would not download; the bar still has it. */
   deliver(blob: Blob, filename: string, keep: boolean): Promise<'downloaded' | 'ready'>;
   /** THE TRUSTED INVESTIGATION REPORT (lib/data/investigation): a walk's report filed into findings, worked, poured into the report kit's
@@ -32,7 +32,16 @@ export interface HandOverDeps {
 const browser: HandOverDeps = {
   images: report => reportPhotoImages(report, FILE_PHOTO_BUDGET),
   pdf: async (report, images, printed) => (await import('../lib/data/reportFiles')).reportPdf({ report, results: new Map(), charts: new Map(), printed, images }),
-  docx: (report, images, printed) => reportDocxBlob(report, images, printed),
+  /* the report's own drawings (the flow, the chain) go into the Word file as pictures, made here where the browser can draw them */
+  docx: async (report, images, printed) => {
+    const drawings = new Map<string, PhotoImage>();
+    const svgs = new Set([report.cover?.drawing?.svg, ...report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x));
+    if (svgs.size) {
+      const { svgToPng } = await import('../lib/data/chartSvg');
+      for (const svg of svgs) { try { const p = await svgToPng(svg, 2); drawings.set(svg, { dataUrl: p.dataUrl, width: p.width, height: p.height, bytes: p.blob.size }); } catch { /* the Word file goes without that drawing */ } }
+    }
+    return reportDocxBlob(report, images, printed, drawings);
+  },
   deliver: async (blob, filename, keep) => (await import('../lib/savePdf')).deliverBlob(blob, filename, { keep }),
   investigation: {
     rules: async () => (await import('../lib/data/investigation/houseRuleStore')).loadHouseRules().catch(() => []),
@@ -73,7 +82,7 @@ export async function handOver(cid: string, format: HandFormat, now: number, dep
   try {
     const images = await deps.images(report).catch(() => new Map<string, PhotoImage>());
     const printed = new Date(now).toLocaleDateString('en-GB');
-    const blob = format === 'docx' ? deps.docx(report, images, printed) : await deps.pdf(report, images, printed);
+    const blob = format === 'docx' ? await deps.docx(report, images, printed) : await deps.pdf(report, images, printed);
     const how = await deps.deliver(blob, `${fileName(report.title)}.${format}`, format === 'pdf');
     const photos = photosOf(report).length;
     const shown = photosOf(report).filter(p => images.has(p.blobKey)).length;
@@ -98,7 +107,7 @@ async function handInvestigation(study: import('../lib/study').ToolStudy, state:
     const printed = new Date(now).toLocaleDateString('en-GB');
     const drawn = drawInvestigation(inv0, images, now, report.version, await engine.rules());
     const checks = drawn.checks;
-    const blob = format === 'docx' ? deps.docx(drawn.report, images, printed) : await deps.pdf(drawn.report, images, printed);
+    const blob = format === 'docx' ? await deps.docx(drawn.report, images, printed) : await deps.pdf(drawn.report, images, printed);
     const filename = `${fileName(report.title)}.${format}`;
     setHandChecks(filename, checks);
     const how = await deps.deliver(blob, filename, format === 'pdf');

@@ -14,7 +14,7 @@ export function calcsHtml(calcs: readonly ReportCalc[], tiles: boolean): string 
 /** What a section carries beyond its words. */
 export function extrasHtml(s: ReportSection, tableNote: boolean): string {
   const assign = (v?: string) => (v && v.trim() ? '<span>' + esc(v) + '</span>' : '<span class="lk-assign">to assign</span>');
-  return (s.meaning ? '<aside class="lk-callout"><b>' + (tableNote ? 'What it says' : 'What it means') + '</b>' + esc(s.meaning) + '</aside>' : '')
+  return (s.band ? '<aside class="lk-callout"><b>' + esc(s.band.label) + '</b>' + esc(s.band.said) + '</aside>' : '') + (s.meaning ? '<aside class="lk-callout"><b>' + (tableNote ? 'What it says' : 'What it means') + '</b>' + esc(s.meaning) + '</aside>' : '')
     + (s.open ? '<aside class="lk-callout lk-open"><b>Still open</b>' + esc(s.open) + '</aside>' : '')
     + (s.panels?.length ? '<div class="lk-panels">' + s.panels.map(p => '<section class="lk-panel' + (p.tone === 'open' ? ' lk-open' : '') + '"><b>' + esc(p.label) + '</b><ul>' + p.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></section>').join('') + '</div>' : '')
     + (s.calcs?.length && !s.tiles ? calcsHtml(s.calcs, false) : '')

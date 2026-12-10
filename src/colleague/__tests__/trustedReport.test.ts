@@ -86,7 +86,8 @@ describe('a walk handed over as a trusted investigation report', () => {
     const doc = strFromU8(unzipSync(new Uint8Array(await delivered[0].blob.arrayBuffer()))['word/document.xml']);
     expect(doc).toMatch(/The problem/);
     expect(doc).toMatch(/Where we attack/);
-    expect(doc).toMatch(/owner: to assign/);
+    expect(doc).toMatch(/>Owner</);
+    expect(doc).toMatch(/to assign/);
     expect(doc).toMatch(/r:embed=/);
     expect(r?.words).toMatch(/Word file/);
   });
