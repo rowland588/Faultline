@@ -44,7 +44,7 @@ import type { ActionSource } from '../lib/actionSources';
  * WHICH RECORD: a study of tool `talk`, facts.colleague (no new table). WHERE IT SHOWS: here; the door is the top bar's
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice } from '../colleague/lunaPanel';
+import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation } from '../colleague/lunaPanel';
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
@@ -120,6 +120,8 @@ import { enterConversationMode } from '../colleague/lunaPanel';
 import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
+import { pickResume, resumeIntent } from '../colleague/resume';
+import { describePage } from '../colleague/pageLens';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
   EARCON_KEY, FLOOR_LIMIT, HeadsetButton, SAY_TO_ANSWER, ScreenKeeper, buttonSaid, cardPrompt, earcon, floorCheck, jobBatchCardPrompt, keepSaid, phaseOf, pressAction,
@@ -379,7 +381,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
   const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
-  const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
+  const pageWords = page ? describePage(page) : undefined;
+  const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
   if (hall) {
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
@@ -1415,7 +1418,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
 
           if (r.ok && !visualDismissed.current) {
             const target = r.show ?? ((call.name === 'make_record' || (hall && confirmed && call.name === 'write_document')) ? r.refs.find(x => x.kind === 'study') : undefined);
-            if (target && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true, ...(r.says ? { says: r.says } : {}) });
+            /* a page she opens is shown — but never takes the room away from Conversation mode (the hall stays; its chip opens it) */
+            if (target && !(hall && target.kind === 'page') && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true, ...(r.says ? { says: r.says } : {}) });
             else if (hall && r.says && (call.name === 'start_draft' || call.name === 'create_sheet' || call.name === 'fill_draft' || call.name === 'adapt_draft')) setWorkSays(r.says);
           }
           /* the record a confirmed write made or wrote into is now said yes to — later fills of it go straight in (colleague/turnRules) */
@@ -1866,7 +1870,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       }
       return true;
     }
-    const route = navigationIntent(text, window.location.hash.startsWith('#/projects'));
+    const route = navigationIntent(text, window.location.hash.startsWith('#/projects'), { lineId: pageLineId, projectId: pageProjectId });
     if (route) {
       let href: string | undefined;
       let search: { scope: 'lines' | 'site' | 'projects'; query: string } | undefined;
@@ -2152,6 +2156,22 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           await closeVoice();
         }
         return;
+      }
+      /* CARRY ON (10 December, colleague/resume): "continue", "where were we" said into a NEW conversation opens the last one about the
+         line or project on the screen (else the last one), and her voice goes on in it — never inside a conversation, never a walk */
+      if (text && !study && !takingDown && resumeIntent(text)) {
+        const here = { lineId: pageLineId ?? start?.scope.lineId, projectId: pageProjectId ?? start?.scope.projectId };
+        const target = pickResume((await listAllStudies()).filter(isConversation), here);
+        if (target) {
+          if (!heard) setBox('');
+          setSaid(null);
+          const listening = voiceOn.current;
+          const go = () => resumeConversation(target.id, listening);
+          const words = target.onScreen ? 'Carrying on where we left off here.' : 'Carrying on from our last conversation.';
+          if (listening && wasSpoken && canSpeak()) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, () => go()); }
+          else go();
+          return;
+        }
       }
       const cid = await ensure();
       /* An empty send on a note must not ask her. The lines stay until a line addresses her. */

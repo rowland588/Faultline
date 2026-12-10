@@ -168,6 +168,8 @@ export const openPage: Capability = {
   },
   allowed: anyone,
   async run(_ctx, input: { href: string }): Promise<CapResult> {
-    return { ok: true, says: `Opening ${input.href}.`, refs: [{ kind: 'page', id: input.href, label: input.href, href: input.href }] };
+    /* shown, not only offered (10 December — the data lens: "show me …" puts the page in front of the person, Luna beside it) */
+    const page: CapRef = { kind: 'page', id: input.href, label: input.href, href: input.href };
+    return { ok: true, says: `Opening ${input.href}.`, refs: [page], show: page };
   },
 };

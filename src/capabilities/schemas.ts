@@ -304,7 +304,7 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'open_page',
     kind: 'local',
-    description: 'Offer a page of the app to open (an href from a ref, starting "/").',
+    description: 'Open a page of the app beside the conversation, so the person SEES what they asked for (an href from a ref, starting "/"). Use it whenever they ask to see, open or go to a page; say in one line what is on it. The main pages: "/" Luna home · "/today" Today · "/projects" Projects · "/actions" Actions · "/snags" Problems · "/tools" Tools · "/machines" every machine · "/library" Library (papers and photos) · "/factory" the Factory, its lines and Set up ("/factory?customer=manage" Customers) · "/factory/data" Data connections · "/logs" check Logs · "/templates" My templates · "/ai/contacts" email Contacts · "/ai/conversation" Conversation mode. A line is "/lines/<lineId>" (tabs ?view=machines|actions|tools|reports|projects|logs|performance|setup; its report "/lines/<lineId>/report"); a project is "/project/<projectId>" (and /actions, /journey, /plan, /report). Never invent an id: take it from a ref or the page beside you.',
     input_schema: obj({ href: str('The page, e.g. "/lines/abc"', 300) }, ['href']),
   },
   {

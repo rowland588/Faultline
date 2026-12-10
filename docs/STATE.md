@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## The three lenses joined up · 10 December 2026
+
+Rowland: the app has three main lenses — manual (the tools by hand), voice (talking with Luna, carrying a conversation on) and data (the screen showing what was asked for) — and the joins between them were breaking. This change joins them without moving any page.
+
+- **Talk on every page** (colleague/LunaTalk, mounted once in ui/Frame). With AI Mode on and Luna put away, a Talk button sits at the foot of every framed page (above the phone's bar). One tap opens Luna beside the page and starts her voice conversation there — the same start as Today's Talk. Not on her own pages.
+- **Every main page by voice, loosely** (colleague/voiceNavigation). "Luna, can you take me to the library please", "bring up my actions", "open my customers", "go to today", "open conversation mode", and on a line or project "show this line's machines", "open the actions for this line", "this project's journey". Questions ("show me top losses") and walks are never taken. Named lines and projects are still found by the find capability.
+- **"Continue" carries the last conversation on** (colleague/resume). Said into a new conversation — "continue", "carry on", "where were we", "pick up where we left off" — it opens the last conversation about the line or project on the screen, else the last one, and her voice goes on in it. Inside a conversation it is an ordinary turn. Walks and notes are left to the Notes page.
+- **The page beside her, in words** (colleague/pageLens). Luna's screen context now says what the page is ("the line's Machines tab", "a SMED changeover study", "the Actions list"), not only its address. Words only; no figure.
+- **A page she opens is shown** (capabilities/locals open_page). It returns the page as the work, so "show me …" puts the page in front of the person with Luna beside it, as the typed navigation already did; never in Conversation mode's hall. The open_page description lists the main addresses (the gateway copy synced).
+
+No database change, no provider change, nothing about SMED's standard. The room tour was not given a new scene.
+
 ## A stale sign-in updates itself · 9 December 2026
 
 Phones and laptops that had opened the app were still showing the old Faultline sign-in — the F, “The Operational Improvement System”, “Install Faultline” — while the live page was already Luna. The worker precached every script, font and picture (377 URLs on the live build; 373 files, 17.5 MiB, measured with that same rule on this build) and served `/` from that cache. The registration script only called `register()`. An open tab did not reload when a new worker took over, so a phone that never finished installing the large cache kept the old document.

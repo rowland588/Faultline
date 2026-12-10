@@ -72,6 +72,14 @@ export function talkToLuna(): void {
   window.dispatchEvent(new Event(VOICE_EVENT));
 }
 
+/** Carry on a conversation in the Luna that is open now (10 December, colleague/resume): the conversation brought in where she is — the
+ *  panel or her page, the panel left as it is — and, when she was listening, her voice conversation started again in it. */
+export function resumeConversation(conversationId: string, voice = false): void {
+  pending = conversationId;
+  if (voice) pendingVoice = true;
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: conversationId }));
+}
+
 /** Open Conversation mode full screen — Luna Hall (23 November, docs/LUNA-ROOM.md §5 C1). */
 export function conversationHref(opts?: { lineId?: string; projectId?: string; conversationId?: string }): string {
   const q = new URLSearchParams();
