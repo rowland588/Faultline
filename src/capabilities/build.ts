@@ -12,7 +12,7 @@
  * Locals change only the conversation's draft (facts.drafts on the AI Mode conversation): nothing is a record until the person
  * says yes to make_record's card. Pure work is in ./drafts. */
 import { getProject, getStudy, getWorkspace, listAllStandards, patchStudy, putStudy } from '../db';
-import { conversation, draftIn, draftsOf, projectDocumentDrafts, putDraft, writeDrafts } from './draftStore';
+import { conversation, documentProject, draftIn, draftsOf, projectDocumentDrafts, putDraft, writeDrafts } from './draftStore';
 import { charterHome, charterRoute } from './documentHome';
 import { docDefOf } from '../tools/doc/custom';
 import { valuesOf } from '../tools/doc/doc';
@@ -92,7 +92,8 @@ export const startDraft: Capability = {
     if (!fields) return { ok: false, why: `There is no ${input.kind === 'calc' ? 'calculator' : input.kind === 'doc' ? 'document' : input.kind === 'check' ? 'check log' : input.kind === 'scored' ? 'register to fill' : 'tool'} with the key “${input.key}” — look in the tool catalogue first.` };
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const sc = await scopeFor(c.s, input);
+    const projectId = input.projectId ?? (input.kind === 'doc' ? await documentProject(ctx, c.s, input.lineId) : undefined);
+    const sc = await scopeFor(c.s, {...input, projectId});
     if (!sc.ok) return sc;
     const tool = toolTitle(input.kind, input.key);
     /* never a second draft of the same tool for the same place in one conversation — the one in hand is carried on */

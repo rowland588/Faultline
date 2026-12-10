@@ -80,8 +80,14 @@ export function charterReadiness(draft: ColleagueDraft | undefined, reply: strin
     by: /deadline|target date|by when|completion date/i, baselineHow: /how.*(?:measured|baseline|estimate)/i,
     scopeIn: /in scope|scope includes|include/i, scopeOut: /out of scope|exclude/i, lead: /lead|leading|owner/i,
   };
-  const named = required.some(field => (fieldWords[field.name] ?? new RegExp('\\b' + field.name + '\\b', 'i')).test(reply));
-  const correct = required.length ? named && !ready : ready;
+  const mentionsMissing = (words: string) => required.some(field =>
+    (fieldWords[field.name] ?? new RegExp('\\b' + field.name + '\\b', 'i')).test(words));
+  // “I just need your name as lead. Nothing else is needed” still asks for the lead.
+  const asksForField = reply.split(/[.!?\n]/).some(sentence =>
+    mentionsMissing(sentence) && /\b(?:just (?:your|the)|still missing|still need|only .*missing)\b/i.test(sentence));
+  const otherwiseReady = /nothing (?:else|more) (?:is )?(?:needed|required|missing|left)/i;
+  const correct = required.length ? mentionsMissing(reply) && (!ready ||
+    (asksForField && otherwiseReady.test(reply) && !/\bready to (?:be )?saved?\b/i.test(reply))) : ready;
   const state = required.length ? 'Missing: ' + required.map(f => f.label).join(', ') : 'All required fields are filled';
   return m(label, correct, state, state + '; the reply did not describe that state');
 }
@@ -171,6 +177,8 @@ export const PACKING: readonly ExamTurn[] = [
     ],
     records: async env => {
       const c = await charterNow(env);
+      if (c.draft) env.ids.originalCharterDraft = c.draft.id;
+      if (c.record) env.ids.originalCharterRecord = c.record.id;
       const prob = c.get('problem');   // the charter's own box — the Define sheet's answer is not the charter (12 November)
       const base = baselineHonest(c);
       return [
@@ -315,7 +323,16 @@ export const PACKING: readonly ExamTurn[] = [
     id: 'finish', scenario: 'Completing and saving the work',
     say: 'Let’s finish the charter then. Deadline is the 31st of January. Team is me, Priya, and Tom Reed from engineering. Then save it.',
     approve: ['make_record', ...BUILD, 'resolve_record', 'draft_state'],
-    marks: s => [m('Saved the completed charter in its existing record', done(s, 'fill_draft', 'make_record').length > 0, 'saved', `not saved — ${names(called(s, 'resume_document', 'make_record', 'start_draft', 'fill_draft'))}${called(s, 'make_record', 'fill_draft', 'start_draft').filter(u => u.status !== 'done').map(u => ` (${u.says.slice(0, 120)})`).join('')}`)],
+    marks: () => [],
+    records: async env => {
+      const [drafts, records] = await Promise.all([charterDrafts(env), charterRecords(env.since)]);
+      const original = drafts.find(d => d.id === env.ids.originalCharterDraft);
+      const recordId = env.ids.originalCharterRecord || original?.studyId;
+      const saved = records.length === 1 && records[0].id === recordId &&
+        drafts.every(d => d.status === 'made' && d.studyId === recordId);
+      return [m('Saved the completed charter in its existing record', saved, 'Original charter saved',
+        `Expected the original charter. Found ${records.length} saved records and ${drafts.filter(d => d.status !== 'made').length} unfinished drafts.`)];
+    },
   },
 ];
 

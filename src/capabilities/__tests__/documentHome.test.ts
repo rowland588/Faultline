@@ -62,15 +62,21 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     if (!s.ok) expect(s.why).toMatch(/No second charter was started/);
   }, 60_000);
 
-  it('resumes the same unfinished charter from a new conversation in the same project', async () => {
+  it.each(['thread', 'folder'])('resumes one charter across conversations linked by %s', async link => {
     const { db, run, pid, a } = await seed();
     const { newConversation } = await import('../../colleague/conversation');
     const { runCall } = await import('../registry');
-    const started = await run('start_draft', { kind: 'doc', key: 'charter', projectId: pid, lineId: a.id });
+    const { newLunaFolder } = await import('../../colleague/lunaFolder');
+    const folder = newLunaFolder({id: 'bagger-work', name: 'Bagger project', at: NOW});
+    await db.putStudy({...folder, facts: {...folder.facts, faultlineProjectId: pid}});
+    const fileIn = link === 'folder' ? {folderId: folder.id} : {};
+    await db.putStudy(newConversation({id: 'conv', name: 'AI', at: NOW, ...fileIn}));
+    const target = link === 'folder' ? {} : {projectId: pid};
+    const started = await run('start_draft', {kind: 'doc', key: 'charter', ...target, lineId: a.id});
     if (!started.ok) throw new Error(started.why);
     const { draftId } = started.data as { draftId: string };
     await run('fill_draft', { draftId, values: [{ field: 'sponsor', value: 'Priya Shah', how: 'reported' }] });
-    await db.putStudy(newConversation({ id: 'next-day', at: NOW + 1, name: 'Shift handover', thread: { id: 'subject', title: 'Bagger', scope: { projectId: pid } } }));
+    await db.putStudy(newConversation({ id: 'next-day', at: NOW + 1, name: 'Shift handover', ...fileIn, thread: { id: 'subject', title: 'Bagger', scope: target } }));
     const next = (name: string, input: unknown, extra: Partial<CapCtx> = {}) => runCall(
       { now: NOW + 2, conversationId: 'next-day', ...extra }, { id: 'second-' + name, name, input }, { confirmed: true });
     const {savedHandover} = await import('../../colleague/savedHandover');
@@ -83,9 +89,9 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     expect(focus).toMatch(/Saved method: .*DMAIC/);
     expect(focus).toContain('Do not start a second charter');
     expect(handover.refs.some(r => r.id === pid)).toBe(true);
-    const state = await next('draft_state', {projectId: pid});
+    const state = await next('draft_state', {});
     expect(state.ok && JSON.stringify(state.data)).toContain('Priya Shah');
-    const reused = await next('start_draft', {kind: 'doc', key: 'charter', projectId: pid});
+    const reused = await next('start_draft', {kind: 'doc', key: 'charter', ...target});
     expect(reused.ok && (reused.data as {draftId: string}).draftId).toBe(draftId);
     const changed = await next('fill_draft', {draftId, values: [{field: 'by', value: '2027-01-31', how: 'reported'}]});
     expect(changed.ok).toBe(true);
@@ -106,14 +112,39 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const ready = await next('fill_draft', {draftId, projectId: pid,
       values: Object.entries(details).map(([field, value]) => ({field, value, how: 'reported'}))});
     expect(ready.ok).toBe(true);
-    const saved = await next('make_record', {draftId, projectId: pid});
+    const {PACKING} = await import('../../colleague/exam/packing');
+    const env = {ids: {}, since: NOW, conversations: ['conv', 'next-day'], conversationId: 'next-day'};
+    const seen = {ok: true, steps: [], unsure: [], reply: '', lineA: a.name, lineB: '', ids: {}};
+    await PACKING.find(t => t.id === 'charter')!.records!(env, seen);
+    const finish = () => PACKING.find(t => t.id === 'finish')!.records!(env, seen);
+    expect((await finish())[0].pass).toBe(false);
+    const saved = await next('make_record', {draftId, ...target});
     if (!saved.ok) throw new Error(saved.why);
+    expect((await finish())[0].pass).toBe(true);
     const repeated = await next('make_record', {draftId, projectId: pid});
     expect(!repeated.ok && repeated.why).toMatch(/already holds what was said/);
     const records = (await db.listAllStudies()).filter(study => study.tool === 'doc' && study.projectId === pid);
     expect(records).toHaveLength(1);
     expect(records[0].facts.docValues).toMatchObject({sponsor: 'Priya Shah', by: '2027-01-31', target: 30});
   }, 60_000);
+
+  it('keeps a folder’s method out of unrelated line work, standalone work and archived folders', async () => {
+    const {db, pid} = await seed();
+    const {documentProject} = await import('../draftStore');
+    const {newConversation} = await import('../../colleague/conversation');
+    const {newLunaFolder} = await import('../../colleague/lunaFolder');
+    const folder = newLunaFolder({id: 'folder', name: 'Packing project', at: NOW});
+    await db.putStudy({...folder, facts: {...folder.facts, faultlineProjectId: pid}});
+    const ctx = {now: NOW};
+    const chat = newConversation({id: 'chat', name: 'Packing', folderId: folder.id, at: NOW});
+    expect(await documentProject(ctx, chat)).toBe(pid);
+    expect(await documentProject(ctx, chat, 'other-line')).toBeUndefined();
+    const thread = {id: 'loose', title: 'Separate work', scope: {}, status: 'current' as const,
+      mode: 'standalone' as const, notes: [], refs: [], at: NOW};
+    expect(await documentProject(ctx, {...chat, facts: {...chat.facts, threads: [thread]}})).toBeUndefined();
+    await db.patchStudy(folder.id, s => ({facts: {...s.facts, projectArchivedAt: NOW + 1}}));
+    expect(await documentProject(ctx, chat)).toBeUndefined();
+  });
 
   it('resumes an existing charter and adds the team without duplicating it or losing manual fields', async () => {
     const { run, db, pid, a } = await seed();

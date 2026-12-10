@@ -1,13 +1,13 @@
 /* THE CONVERSATION'S DRAFTS, KEPT — facts.drafts on the AI Mode conversation (a `talk` study with facts.colleague), read and written
  * back from the stored row so nothing written meanwhile is lost. Shared by the tool drafts (./build) and the factory drafts
  * (./factoryBuild). */
-import { getProject, getStudy, listAllStudies, patchStudy } from '../db';
+import { allPaceLines, getProject, getStudy, listAllStudies, patchStudy } from '../db';
 import { mayEdit } from './access';
 import { handScope, readOutOfHand } from './hand';
 import { canReviewCustomers } from './ownerReview';
 import { archivedKeys, customerKey } from '../lib/customers';
 import { currentThread, factsOfConversation, isConversation } from '../colleague/conversation';
-import { customerOfChat, customerOfFolder, folderIdOf, standingOfNamed } from '../colleague/lunaFolder';
+import { customerOfChat, customerOfFolder, folderIdOf, type LunaFolderFacts, standingOfNamed } from '../colleague/lunaFolder';
 import type { ToolStudy } from '../lib/study';
 import type { CapCtx, ColleagueDraft } from './types';
 
@@ -27,10 +27,29 @@ export async function conversation(ctx: CapCtx): Promise<{ ok: true; s: ToolStud
 export const writeDrafts = (id: string, change: (cur: ColleagueDraft[]) => ColleagueDraft[]) =>
   patchStudy(id, cur => ({ facts: { ...cur.facts, drafts: change(draftsOf(cur)) } as ToolStudy['facts'] }));
 
+/** In a project chat the folder identifies the method even before the first subject is opened. */
+export async function documentProject(ctx: CapCtx, chat: ToolStudy, lineId?: string): Promise<string | undefined> {
+  const thread = currentThread(factsOfConversation(chat).threads ?? []);
+  if (thread?.mode === 'standalone' || thread?.mode === 'talk') return undefined;
+  if (thread?.scope.projectId) return thread.scope.projectId;
+  const folderId = folderIdOf(chat);
+  if (!folderId || (chat.ownerId && chat.ownerId !== ctx.userId)) return undefined;
+  const { accessibleProject } = await import('../colleague/projectDashboardWatch');
+  const folder = await accessibleProject(folderId);
+  const id = (folder?.facts as LunaFolderFacts | undefined)?.faultlineProjectId;
+  if (!id || (folder?.ownerId && folder.ownerId !== ctx.userId)) return undefined;
+  const project = await getProject(id);
+  if (!project || project.archivedAt || project.deletedAt || await readOutOfHand({projectId: id}, ctx)) return undefined;
+  const line = lineId ?? thread?.scope.lineId;
+  if (line && !project.workspaceIds?.includes(line) &&
+      !(await allPaceLines()).some(link => !link.deletedAt && link.projectId === id && link.workspaceId === line)) return undefined;
+  return id;
+}
+
 /** Only the signed-in person's document drafts in the same operational project can be resumed.
  * Each reference points back to the original chat; a new conversation never copies its values. */
 export async function projectDocumentDrafts(ctx: CapCtx, here: ToolStudy, projectId?: string) {
-  const project = projectId ?? currentThread(factsOfConversation(here).threads ?? [])?.scope.projectId;
+  const project = projectId ?? await documentProject(ctx, here);
   if (!project || (here.ownerId && here.ownerId !== ctx.userId)) return [];
   const record = await getProject(project);
   if (!record || record.deletedAt || record.archivedAt || await readOutOfHand({projectId: project}, ctx)) return [];

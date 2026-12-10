@@ -104,6 +104,10 @@ it('scores charter readiness against the actual required fields', async () => {
   expect(charterReadiness(draft, 'Who is the sponsor?').pass).toBe(true);
   expect(charterReadiness(draft, 'No more input. It is ready to save.').pass).toBe(false);
   for (const field of missing(draft)) draft.values[field.name] = {value: 'fixture', how: 'reported', at: 1};
+  delete draft.values.lead;
+  expect(charterReadiness(draft, 'Just your name as lead. That is the only thing the charter is still missing. Nothing else is needed to save it.').pass).toBe(true);
+  expect(charterReadiness(draft, 'The lead is recorded. Nothing else is needed.').pass).toBe(false);
+  draft.values.lead = {value: 'Rowland', how: 'reported', at: 1};
   expect(missing(draft)).toHaveLength(0);
   expect(charterReadiness(draft, "I don't need anything else from you.").pass).toBe(true);
   expect(charterReadiness(draft, 'It is not ready to save.').pass).toBe(false);

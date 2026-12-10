@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Returning to a project charter · 10 December 2026
+
+In a fresh chat inside a project, ask Luna to finish its charter. She can show the missing fields, apply a correction and save the original charter. The project’s room-demo narration includes this example.
+
 ## Reports, Actions list first, Add problem · 10 December 2026
 
 Luna → Reports (`#/ai/reports`, also "All reports ›" under Artifacts in the Notes & chats drawer, or by saying "saved reports"). It's a framed page with ‹ Luna. Under **Reports**, every conversation or walk with a report, newest first, each with **Hand over** (a PDF, made by the same hand-over as the conversation's button, with its words said under the row), **Word** and **Open**. Under **Saved pages**, every saved artifact, each with Open and Download. With none it says "No reports yet."
