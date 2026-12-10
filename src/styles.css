@@ -10298,6 +10298,12 @@ label.ax-done-on, .pc-closed-on { flex: 0 0 auto; max-width: 260px; }
 .pdfr-acts { display: flex; align-items: center; gap: 6px; flex: none; }
 .pdfr-btn { min-height: 44px; padding: 0 14px; font-size: var(--t-detail); text-decoration: none; }
 /* the × as tall as Open and Send beside it (it was 31px square) */
+.pdfr-checks { flex-basis: 100%; order: -1; font-size: var(--t-label); border-left: 3px solid var(--warn); padding: 2px 0 2px 10px; margin-bottom: 4px; max-height: 40vh; overflow: auto; }
+.pdfr-checks.ok { border-left-color: var(--ok); }
+.pdfr:has(.pdfr-checks) { flex-wrap: wrap; }
+.pdfr-checks ul { margin: 4px 0; padding-left: 18px; }
+.pdfr-checks li.block { color: var(--danger); }
+.pdfr-checks .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; margin-right: 8px; }
 .pdfr-x { background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 @media print { .pdfr { display: none !important; } }
 /* While a sheet is open it steps aside — it sat over the sheet's own buttons

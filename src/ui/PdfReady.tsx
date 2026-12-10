@@ -12,6 +12,8 @@
 import { useEffect, useState } from 'react';
 import { canSend, dropReady, onReady, readyNow, sendReady, type Ready } from '../lib/savePdf';
 import { Icon } from './Icon';
+import { handChecksFor, onHandChecks } from '../lib/handChecks';
+import { CheckBeforeSending } from './CheckBeforeSending';
 
 /** How long the bar for a file just made outlives a change of page. */
 const STALE_MS = 5 * 60_000;
@@ -19,7 +21,9 @@ const STALE_MS = 5 * 60_000;
 export function PdfReadyHost() {
   const [r, setR] = useState<Ready | null>(readyNow());
   const [note, setNote] = useState<string | null>(null);
+  const [, setTick] = useState(0);
   useEffect(() => onReady(() => { setR(readyNow()); setNote(null); }), []);
+  useEffect(() => onHandChecks(() => setTick(t => t + 1)), []);
   /* NOT FOR EVER. It stays up while it is new — the screen that made it may
      not be the screen you are on — but a bar from a paper made long ago was
      still riding over every page (walkthrough, 25 October: a factory report's
@@ -32,8 +36,10 @@ export function PdfReadyHost() {
   }, []);
   if (!r) return null;
   const isPdf = r.file.type === 'application/pdf';
+  const checks = handChecksFor(r.filename);
   return (
     <div className="pdfr" role="status" aria-live="polite">
+      {checks && <CheckBeforeSending issues={checks} />}
       <span className="pdfr-m">
         <b>{r.filename}</b>
         <span className="sub">{note ?? (r.saved ? 'Download started.' : 'Your file is ready.')}</span>
