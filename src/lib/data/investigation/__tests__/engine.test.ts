@@ -91,13 +91,22 @@ describe('the report, poured into the kit', () => {
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(r.sections[0].ownPage).toBe(true);
   });
-  it('carries every figure as a calculation with its working, formula and sources, estimates marked', () => {
+  it('carries every figure in a compact table and the headline figures worked in full, estimates marked', () => {
+    const inv = example();
     const impact = r.sections.find(s => s.heading === 'The impact')!;
     expect(impact.tiles).toBe(true);
-    const all = r.sections.find(s => s.heading === 'Impact — every number worked')!.calcs!;
-    expect(all.map(x => x.worked).join('\n')).toMatch(/50 stops × 1 min × 2 shifts × 41 ppm = 4,100 packs a day/);
+    const table = r.sections.find(s => s.heading === 'Impact — every number worked')!;
+    expect(table.text).toMatch(/\| Figure \| Result \| Source \| Working \|/);
+    expect(table.text).toMatch(/50 stops × 1 min × 2 shifts × 41 ppm/);
+    expect(table.text).toMatch(/ESTIMATE/);
+    const work = r.sections.find(s => /^Appendix — workings/.test(s.heading ?? ''))!;
+    expect(work.ownPage).toBe(true);
+    const all = work.calcs!;
+    expect(all.length).toBeLessThan(inv.calcs.length);
     expect(all.some(x => x.source === 'estimated')).toBe(true);
-    expect(all.flatMap(x => x.inputs).some(i => i.source === 'convention')).toBe(true);
+    expect(all.flatMap(x => x.inputs).length).toBeGreaterThan(0);
+    expect(r.cover?.figures?.length).toBe(3);
+    expect(r.sections.some(s => (s.panels ?? []).length === 2)).toBe(true);
   });
   it('gives a finding its severity, stage, meaning and photos by their keys', () => {
     const f = r.sections.find(s => s.kind === 'finding' && s.severity === 'high')!;

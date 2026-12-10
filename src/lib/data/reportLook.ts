@@ -351,7 +351,7 @@ export function posterPage(d: Doc, o: { kicker: string; title: string; why: stri
     ([['OWNER', c.a.owner], ['BY', c.a.due]] as [string, string | undefined][]).forEach(([k, v], j) => {
       const blank = !(v && v.trim());
       font(d, 6.5, 'bold', MUTED); d.text(k, m + cw - 130, y + hh / 2 - 6 + j * 17);
-      font(d, 8.5, blank ? 'normal' : 'bold', blank ? WARN : INK); d.text(blank ? 'to assign' : v!.trim(), m + cw - 100, y + hh / 2 - 6 + j * 17);
+      font(d, 8.5, blank ? 'normal' : 'bold', blank ? WARN : INK); d.text(blank ? 'to assign' : (v ?? '').trim(), m + cw - 100, y + hh / 2 - 6 + j * 17);
     });
     y += hh + GAP;
   });
