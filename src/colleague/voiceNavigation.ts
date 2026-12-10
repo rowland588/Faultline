@@ -27,6 +27,7 @@ const PAGES: { words: RegExp; page: Section }[] = [
   { words: /^(?:all |every )?(?:actions?|action list|to ?do list|to ?dos?)$/, page: SECTIONS.actions },
   { words: /^(?:all |every )?(?:problems?|snags?|quick snags?|issues)$/, page: SECTIONS.problems },
   { words: /^(?:all |every )?(?:machines|equipment|assets|factory machines)$/, page: { label: 'Machines', href: '/machines' } },
+  { words: /^(?:walk notes|walks|my walks|line walks|walk list)$/, page: { label: 'Walk notes', href: '/ai/walks' } },
   { words: /^(?:library|documents|papers|files|reports library|reports)$/, page: { label: 'Library', href: '/library' } },
   { words: /^(?:customers?|clients?|set ?up|customer list|client list)$/, page: { label: 'Set up — Customers', href: '/factory?customer=manage' } },
   { words: /^(?:story|client update)$/, page: { label: 'Story', href: '/story' } },
@@ -80,7 +81,7 @@ const title = (v: string) => (v === 'setup' ? 'Set up' : v[0].toUpperCase() + v.
 
 export function navigationIntent(words: string, onProjectsPage = false, here: NavigationHere = {}): NavigationIntent | null {
   const said = plainRequest(words);
-  if (/\bwalk\b/i.test(said)) return null;
+  if (/\bwalk\b(?! notes)/i.test(said)) return null;
   if (/^go home$/i.test(said)) return { kind: 'section', label: 'Home', href: '/' };
   const lead = LEAD;
   const directory = new RegExp(String.raw`^${lead}\s+(?:the\s+)?(?:factory(?: floor)?|(?:production )?lines|sites)(?:\s+(?:page|list))?$`, 'i');

@@ -13,7 +13,7 @@ export type RouteName = 'home' | 'resume' | 'capture' | 'analyse' | 'present' | 
   | 'projects' | 'projectDashboard' | 'projectSetup' | 'projectLine' | 'recovery' | 'projectMethod' | 'paceReport' | 'leverTree' | 'board' | 'pareto' | 'fishbone'
   | 'lineMachine' | 'testing' | 'test' | 'trialCard' | 'fixes' | 'actions' | 'journey' | 'now' | 'allActions' | 'install' | 'gateSetup' | 'handover' | 'day' | 'plan' | 'materials' | 'programs' | 'machine' | 'standard' | 'notes' | 'clientReport'
   | 'share' | 'quickSnags' | 'lineStandards' | 'lineTools' | 'sixmList' | 'sixmTool' | 'studies' | 'study' | 'lineHome' | 'factory' | 'linePrograms' | 'factoryMachines' | 'projectMachines'
-  | 'videos' | 'videoStudy' | 'videoCheck' | 'start' | 'talks' | 'talk' | 'story' | 'overview' | 'room' | 'tools' | 'toolPage' | 'toolWorld' | 'methodPage' | 'parts' | 'projectTools' | 'methodReport' | 'lineReport' | 'area' | 'areaReport' | 'lineProgramsReport' | 'lineProgramReport' | 'ai' | 'aiPresent' | 'aiConversation' | 'aiUsage' | 'aiExam' | 'aiContacts' | 'today' | 'visit' | 'library' | 'templates' | 'business' | 'dataConnections' | 'clients';
+  | 'videos' | 'videoStudy' | 'videoCheck' | 'start' | 'talks' | 'talk' | 'story' | 'overview' | 'room' | 'tools' | 'toolPage' | 'toolWorld' | 'methodPage' | 'parts' | 'projectTools' | 'methodReport' | 'lineReport' | 'area' | 'areaReport' | 'lineProgramsReport' | 'lineProgramReport' | 'ai' | 'aiPresent' | 'aiConversation' | 'aiUsage' | 'aiExam' | 'aiContacts' | 'aiWalks' | 'aiReports' | 'today' | 'visit' | 'library' | 'templates' | 'business' | 'dataConnections' | 'clients';
 
 export interface Route {
   name: RouteName;
@@ -131,6 +131,9 @@ export function parseRoute(hash: string): Route {
   /* HOW AI MODE IS USED (phase 5b): what it cost, what the colleague did, what could be code instead */
   if (segs[0] === 'ai' && segs[1] === 'usage') return { name: 'aiUsage', query };
   if (segs[0] === 'ai' && segs[1] === 'contacts') return { name: 'aiContacts', query };
+  /* WALK NOTES and REPORTS (10 December 2026, the UI review): every walk, and every saved report and artifact, a page each */
+  if (segs[0] === 'ai' && segs[1] === 'walks') return { name: 'aiWalks', query };
+  if (segs[0] === 'ai' && segs[1] === 'reports') return { name: 'aiReports', query };
   if (segs[0] === 'ai' && segs[1] === 'exam') return { name: 'aiExam', query };
   if (segs[0] === 'ai' && segs[1] === 'present') return { name: 'aiPresent', query };
   if (segs[0] === 'ai' && segs[1] === 'conversation') return { name: 'aiConversation', query };

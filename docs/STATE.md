@@ -1,5 +1,14 @@
 # Luna — current state, 2 December 2026
 
+## The UI review, built · 10 December 2026
+
+Rowland approved all ten items and the quick wins from the UI review.
+- PR 1 (#204): LUNA on screen instead of Faultline, customer wording, tool search with synonyms and fuzzy matching, 44px targets and 13px text at phone size, the "Notes & chats" drawer, the Settings label, "No reports yet.", the customer's name in the header.
+- PR 2: Walk notes page, the walk first on Luna's home, Meeting points, one voice pattern (Mute · Talk · Text · End apart and confirmed), what Luna last heard kept on screen.
+- PR 3: Actions list first, Add problem, Reports page.
+
+No database change, no provider change, no AI call, nothing about SMED's standard.
+
 ## A report to hand over · 10 December 2026
 
 Rowland: the flow ends with a report he can physically hand to someone — photos in it as pictures, the PDF in his hand at the end of the walk, the phone's bar and a new chat one tap from voice.

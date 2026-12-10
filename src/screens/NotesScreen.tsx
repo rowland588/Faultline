@@ -275,7 +275,7 @@ export function NotesScreen({ projectId }: { projectId: string }) {
   return (
     <div className="wrap pace nt">
       {/* THE PAGE HEADER (docs/STRUCTURE.md §5.4, B3): copying the list is the page's other action, in More ▾ */}
-      <PageHeader title="Notes"
+      <PageHeader title="Meeting points"
         says={can.edit ? 'What to raise at the next meeting — tick each one once it has been talked about.' : 'What is to be raised at the next meeting.'}
         more={open.length > 0 ? [{ label: copied ? 'Copied' : 'Copy as a list', run: copy }] : []} />
       <AccessNote can={can} owner={project.lead} />

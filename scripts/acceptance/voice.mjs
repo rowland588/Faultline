@@ -415,7 +415,7 @@ await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', {
 await page.waitForTimeout(400);
 ok((await state()) === 'idle' && /out of sight/.test(await t.words('[data-voice-note]')), 'B6 out of sight: paused and said');
 await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
-await page.locator('[data-voice-end]').click(); await page.waitForTimeout(400);
+await page.locator('[data-voice-end]').dblclick(); await page.waitForTimeout(400);
 ok((await page.locator('[data-voice-mode]').count()) === 0 && !(await page.evaluate(() => window.__ear?.running)), 'B6 End: the screen closed, nothing listening');
 
 /* ---- B7 · the phone ---- */
@@ -427,6 +427,6 @@ const small = await page.evaluate(() => [...document.querySelectorAll('[data-voi
 const box = await page.locator('[data-voice-mode]').boundingBox();
 ok(small.length === 0 && (await t.wide()) <= 0 && box?.width === 390 && box?.height === 844, `B7 the phone: the screen filled, every press 44 px (${small.join(', ') || 'all'}), nothing off the side`);
 await page.screenshot({ path: process.env.VOICE_SHOTS ? `${process.env.VOICE_SHOTS}/voice-390.png` : '/dev/null' }).catch(() => undefined);
-await page.locator('[data-voice-end]').click();
+await page.locator('[data-voice-end]').dblclick();
 
 await t.finish('Voice proved: dictation into the box with Cancel and Done; the voice conversation listening, waiting out a pause, sending into the same conversation, saying the reply sentence by sentence, interrupted at once, muted, refused and said, across voice and text in one conversation, its settings kept, paused out of sight, on the phone.');

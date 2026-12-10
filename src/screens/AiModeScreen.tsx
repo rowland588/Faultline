@@ -2870,12 +2870,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             {!headCalm && <button type="button" className="btn ai-ctx-b" aria-pressed={panelOpen} onClick={toggleWide} title={panelOpen ? 'Put the side panel away' : 'Side panel — context and work'} data-ai-ctx-b>
               <Icon name="board" size="1.05em" />{panelOpen ? 'Hide panel' : 'Side panel'}
             </button>}
-            {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings, search and recent work" items={slimMenuItems} />}
+            {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings" items={slimMenuItems} />}
           </div>
         </header>
         {barSlot && createPortal(
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
-            <MoreMenu label="Settings" named="Settings, search and recent work" cls="nv-luna-b" items={slimMenuItems} />
+            <MoreMenu label="Settings" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
         {!envCalmEmpty && !takingDown && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
         {!envCalmEmpty && !takingDown && (
@@ -2921,7 +2921,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
-              {lastChat && !study && lastChat.id !== sid.current && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
+              {lastChat && !study && lastChat.id !== sid.current && !(lunaProductEmpty && lastChat.id === walks[0]?.id) && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
+              {lunaProductEmpty && (
+                /* the walk first on Luna's home (UI review, 10 December): Start walk, Continue walk, and the walks themselves */
+                <div className="ai-home-walk" data-home-walk>
+                  <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} />
+                  <button type="button" className="btn ai-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}><Icon name="list" size="1.1em" /><span>Walk notes{walks.length ? ` · ${walks.length}` : ''}</span></button>
+                </div>
+              )}
             </li>
           )}
           {turns.length === 0 && takingDown && (

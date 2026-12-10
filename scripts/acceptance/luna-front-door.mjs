@@ -69,7 +69,7 @@ await page.evaluate(() => localStorage.setItem('faultline.lunaPanel', 'closed'))
 await t.go('#/today', 2500);
 await page.locator('[data-today-voice]').click(); await page.waitForTimeout(2000);
 ok((await page.evaluate(() => location.hash)) === '#/today' && (await page.locator('[data-voice-bar]').count()) === 1, '4 voice opens Luna’s voice conversation as the bar at the foot of Today, the page kept');
-await page.locator('[data-voice-end]').click().catch(() => undefined); await page.waitForTimeout(800);
+await page.locator('[data-voice-end]').dblclick().catch(() => undefined); await page.waitForTimeout(800);
 ok((await page.locator('[data-voice-mode]').count()) === 0, '4 End closes it');
 
 /* ---- 5 · AI Mode off ---- */

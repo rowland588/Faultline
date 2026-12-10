@@ -158,7 +158,7 @@ describe('a project\'s rail: the way up, its overview and its type\'s own pages,
   const machines = [{ id: 'm1', name: 'Wrapper', state: 'r' as const, open: 3, late: 1 }, { id: 'm2', name: 'Coder', state: 'w' as const }];
   it('a stage gate (26 October, four tabs and More; 27 October, the gates the project\'s): Now and what is under it — the gates and Programs among them · Machines, its machines · Problems · Reports · More and what is in it', () => {
     const g = projectGroups({ projectId: P, name: 'Line 2', model: 'commissioning', here: 'setup', counts, late: 3, machines });
-    expect(said(g)).toEqual(['Projects', 'Now', 'Now', 'Journey', 'Actions', 'Programs', 'Timeline', 'Gates', 'Machines', 'Wrapper', 'Coder', 'Problems', 'Reports', 'More', 'Materials', 'Tools', 'Notes', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Now', 'Now', 'Journey', 'Actions', 'Programs', 'Timeline', 'Gates', 'Machines', 'Wrapper', 'Coder', 'Problems', 'Reports', 'More', 'Materials', 'Tools', 'Meeting points', 'Details']);
     const gates = all(g).find(l => l.key === 'gates')!;
     expect([gates.on, !!gates.sub, gates.to]).toEqual([true, true, `/project/${P}/install`]);
     const tab = all(g).find(l => l.key === 'machines')!;
@@ -175,13 +175,13 @@ describe('a project\'s rail: the way up, its overview and its type\'s own pages,
   });
   it('a 6M project: Fishbone first, then Board, Lines and each line, Numbers, Wins, Evidence, Materials', () => {
     const g = projectGroups({ projectId: P, name: 'Pace', model: 'board', here: 'fishbone', counts: { board: { n: 4, late: 1 } }, late: 1, lines: [{ id: 'l1', name: 'Line 7', workspaceId: 'w7', factoryName: 'Line 7' }] });
-    expect(said(g)).toEqual(['Projects', 'Overview', 'Fishbone', 'Board', 'Lines', 'Line 7', 'Results', 'Materials', 'Journey', 'Actions', 'Problems', 'Tools', 'Notes', 'Reports', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Overview', 'Fishbone', 'Board', 'Lines', 'Line 7', 'Results', 'Materials', 'Journey', 'Actions', 'Problems', 'Tools', 'Meeting points', 'Reports', 'Details']);
     expect(all(g).find(l => l.label === 'Line 7')?.to).toBe('/lines/w7');
     expect(all(g).find(l => l.key === 'problems')?.to).toBe(`/snags?project=${P}`);
   });
   it('a method project: six clear pages, with Journey, Notes and Details in More', () => {
     const g = projectGroups({ projectId: P, name: 'Line 7 seal failures', model: 'board', here: 'job', counts: {}, late: 0, method: 'dmaic' });
-    expect(said(g)).toEqual(['Projects', 'Overview', 'Actions', 'Journey', 'Problems', 'Tools', 'Reports', 'More', 'Notes', 'Details']);
+    expect(said(g)).toEqual(['Projects', 'Overview', 'Actions', 'Journey', 'Problems', 'Tools', 'Reports', 'More', 'Meeting points', 'Details']);
     expect(scopeTabs(g).map(l => l.label)).toEqual(['Overview', 'Actions', 'Problems', 'Tools', 'Reports', 'More']);
     expect(said(g)).not.toEqual(expect.arrayContaining(['Fishbone']));
     expect(all(g).find(l => l.key === 'problems')?.to).toBe(`/snags?project=${P}`);

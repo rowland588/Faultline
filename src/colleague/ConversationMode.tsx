@@ -11,6 +11,7 @@ import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
 import { VoiceSettings } from './VoiceMode';
 import type { AudioRoute, VoicePrefs } from './voicePrefs';
 import { ConversationArtifactStrip, type ConversationArtifactProps } from './ConversationArtifact';
+import { useConfirmEnd, useLastHeard } from './endConfirm';
 
 export interface ConversationModeProps {
   state: VoiceState;
@@ -89,6 +90,8 @@ export function ConversationMode(p: ConversationModeProps) {
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
 
+  const end = useConfirmEnd(p.onEnd);
+  const lastHeard = useLastHeard(p.heard);
   const openChat = () => {
     if (p.thread) setThreadOpen(true);
     else p.onChat();
@@ -121,6 +124,7 @@ export function ConversationMode(p: ConversationModeProps) {
         {live && (
           <p className="lc-heard" data-voice-words>{words || voiceHeardHint(!!p.takingDown)}</p>
         )}
+        {!live && lastHeard && <p className="lc-heard is-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
 
         {showGlass && (
           <div className={'lc-glass' + (glassText ? ' is-in' : '')} data-conversation-glass aria-live="polite">
@@ -136,14 +140,17 @@ export function ConversationMode(p: ConversationModeProps) {
       {p.artifact && <ConversationArtifactStrip {...p.artifact} />}
 
       <footer className="lc-acts">
-        <button type="button" className={'lc-act' + (muted ? ' is-on' : '')} onClick={p.onMute} aria-pressed={muted} data-voice-mute>
-          <Icon name={muteIcon} size="1.25em" /><span>{muted ? 'Unmute' : 'Mute'}</span>
-        </button>
-        <button type="button" className="lc-act is-main" onClick={speaking ? p.onInterrupt : p.onTap} disabled={p.state === 'processing'} data-voice-main>
+        {/* muted, Talk is the one way back on — no Unmute beside it (UI review) */}
+        {!muted && (
+          <button type="button" className="lc-act" onClick={p.onMute} aria-pressed={false} data-voice-mute>
+            <Icon name={muteIcon} size="1.25em" /><span>Mute</span>
+          </button>
+        )}
+        <button type="button" className="lc-act is-main" onClick={speaking ? p.onInterrupt : muted ? p.onMute : p.onTap} disabled={p.state === 'processing'} data-voice-main {...(muted ? { 'data-voice-mute': '' } : {})}>
           <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done' : live ? 'Listening' : 'Talk'}</span>
         </button>
-        <button type="button" className="lc-act" onClick={openChat} data-conversation-chat data-voice-chat><Icon name="list" size="1.25em" /><span>Chat</span></button>
-        <button type="button" className="lc-act is-end" onClick={p.onEnd} data-voice-end><Icon name="close" size="1.25em" /><span>End</span></button>
+        <button type="button" className="lc-act" onClick={openChat} data-conversation-chat data-voice-chat aria-label="Text — read and type the conversation"><Icon name="list" size="1.25em" /><span>Text</span></button>
+        <button type="button" className={'lc-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the conversation' : 'End the conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
       </footer>
 
       <p className="lc-cast sub" data-conversation-cast>On a TV: cast or open this address in the room browser — HDMI or Chrome Cast.</p>

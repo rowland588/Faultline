@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Walk notes, one voice pattern · 10 December 2026
+
+Luna → Walk notes (`#/ai/walks`, also from the Luna home and by saying "walk notes"). It's a framed page with the bottom bar and ‹ Luna. Start walk sits at the top, then every walk kept with Luna, newest first. Each row shows its name, its place and when, with **Continue** (opens it in voice, full screen) and **Open** (read it). With no walks it says "No walks yet." Luna's empty home leads with Start walk, Continue walk and Walk notes. A project's notes page and its More entry are now called **Meeting points**, so "Notes" no longer means two things.
+
+Voice, in the conversation, the voice screen and the bar: **Mute · Talk · Text**, then **End** set apart. When muted there is only Talk (no Unmute beside it). End asks once ("Tap again to end", for four seconds); Escape still ends at once. After listening stops, the words Luna last heard stay on screen ("Luna heard: “…”").
+
 ## A live walk · 9 December 2026
 
 On a note, three controls stay above Record the room: Stop, Continue and Photo. Each is at least 56px. Stop says “Stopping”, cuts whatever she is saying, and leaves the screen on “Paused, listening”. The microphone stays open and later words stay in the note. Someone else talking, including a question that names her, does not get a reply until Continue. Continue says “Continuing”. “Don’t reply, just listen”, “wait”, “I’ll talk, you listen”, or a long stretch that does not address her, shows “Listening, not replying” and keeps every line with its time. “Luna, what did you get?” reads back the lines and photographs in code. “Luna, write that up” may be narrated; a time, a place and a caption stay the ones recorded. Photo opens the phone camera in one tap (`capture=environment`) without leaving the note. The photograph is kept with the time and the place already set, scaled down when it is large, and a later “that photo is …” is its caption. The screen stays awake while the note is open, where the phone allows it. An ordinary chat has none of these controls.

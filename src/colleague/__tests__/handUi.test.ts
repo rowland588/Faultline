@@ -75,7 +75,7 @@ describe('Continue: <last conversation> on a new chat', () => {
   it('is on the empty chat only, in both places Luna is shown', () => {
     const screen = src('src/screens/AiModeScreen.tsx');
     expect(screen.match(/lastChat=\{lastChat\}/g)).toHaveLength(2);
-    expect(screen).toMatch(/lastChat && !study && lastChat\.id !== sid\.current && <ContinueChip chat=\{lastChat\} onContinue=\{\(\) => resumeConversation\(lastChat\.id, voiceOn\.current\)\}/);
+    expect(screen).toMatch(/lastChat && !study && lastChat\.id !== sid\.current && (?:[^\n]*? && )?<ContinueChip chat=\{lastChat\} onContinue=\{\(\) => resumeConversation\(lastChat\.id, voiceOn\.current\)\}/);
   });
 });
 
