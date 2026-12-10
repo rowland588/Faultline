@@ -48,6 +48,7 @@ import { todayISO } from '../lib/weeks';
 import { Icon } from './Icon';
 import { LunaSlot } from '../colleague/LunaHost';
 import { LunaChanged } from '../colleague/LunaChanged';
+import { LunaTalk } from '../colleague/LunaTalk';
 import { CaseBar } from '../colleague/CaseFile';
 import { deskWide, lunaPanel, setLunaPanel, useLunaPanel } from '../colleague/lunaPanel';
 import { useAiMode } from '../colleague/aiMode';
@@ -204,6 +205,8 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
           )}
         </aside>
       )}
+      {/* THE VOICE LENS'S DOOR on every page (10 December, colleague/LunaTalk) — Talk, while Luna is put away */}
+      <LunaTalk hidden={env} />
       <ActionRecordHost />
       <FactoryLineChoice />
       <QuickSnagHost wsId={route.wsId ?? registerLine ?? (scope.kind === 'line' ? scope.wsId : undefined)} projectId={scope.kind === 'project' ? projectId : ''} />
