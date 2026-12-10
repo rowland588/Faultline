@@ -1,15 +1,13 @@
 /* A WALK AS A TRUSTED INVESTIGATION REPORT (10 December — Rowland: "how is Luna going to be better than Grok? … I need to trust her").
- * The walk's note — every line said, each photo with what she read from it — filed into the investigation model by code
- * (lib/investigation/fromWalk), then drawn as fixed A4 pages (lib/investigation/html) and checked before it is handed over
- * (lib/investigation/checks). The same engine draws the HTML in Artifacts, the PDF and the Word file. No AI writes a word of the layout
- * and no figure is made. */
+ * The walk's note — every line said, each photo with what she read from it — filed into the findings model by code
+ * (lib/data/investigation/fromWalk), poured into the report kit's own sections (lib/data/investigation/toReport) and checked before it is
+ * handed over (lib/data/investigation/checks). The kit's builders make the PDF and the Word file. No AI writes a word of the layout and
+ * no figure is made. */
 import type { ToolStudy } from '../lib/study';
 import type { PhotoImage } from '../lib/data/reportPhotos';
-import { investigationFromWalk, investigationHtml, investigationReport, preHandoverChecks, type CheckIssue, type HouseRule, type Investigation, type Picture, type Plan, type WalkLine } from '../lib/investigation';
+import type { ConvReport } from '../lib/data/outputs';
+import { investigationFromWalk, investigationReport, photoKey, preHandoverChecks, type CheckIssue, type HouseRule, type Investigation, type WalkLine } from '../lib/data/investigation';
 import { factsOfConversation, turnsOfConversation } from './conversation';
-/* LUNA's two faces, for the report's pages (laid out in their own frame, which does not share the app's fonts). */
-import displayFont from '@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url';
-import bodyFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { walkOf, placeSpoken } from './walks';
 import { isControl, type WalkReportState } from './walkReport';
 
@@ -40,24 +38,12 @@ export function walkInvestigation(study: Pick<ToolStudy, 'id' | 'name' | 'facts'
   return investigationFromWalk(walkLinesOf(study), { id: state.reportId, audience: state.audience, ...(place ? { place } : walk?.title ? { place: walk.title } : {}), ...(title ? { title } : {}) });
 }
 
-/** The pictures by photo id, and each photo's shape so the page sizes its frame. */
-export function picturesOf(inv: Investigation, images: ReadonlyMap<string, PhotoImage>): { inv: Investigation; pictures: Map<string, Picture> } {
-  const pictures = new Map<string, Picture>();
-  const photos = inv.photos.map(p => {
-    const img = p.blobKey ? images.get(p.blobKey) : undefined;
-    if (!img) return p;
-    pictures.set(p.id, { dataUrl: img.dataUrl, width: img.width, height: img.height });
-    return { ...p, aspect: img.height / img.width };
-  });
-  return { inv: { ...inv, photos }, pictures };
-}
-
-export interface DrawnInvestigation { inv: Investigation; html: string; plan: Plan; checks: CheckIssue[] }
-/** Drawn and checked: the pages, and what to look at before sending. */
-export function drawInvestigation(inv0: Investigation, images: ReadonlyMap<string, PhotoImage>, printed: string, rules: readonly HouseRule[]): DrawnInvestigation {
-  const { inv, pictures } = picturesOf(inv0, images);
-  const { html, plan } = investigationHtml({ inv, images: pictures, printed, rules, fonts: { display: displayFont, body: bodyFont } });
-  return { inv, html, plan, checks: preHandoverChecks(inv, { overflow: plan.overflow, images: new Set(pictures.keys()) }) };
+export interface DrawnInvestigation { inv: Investigation; report: ConvReport; checks: CheckIssue[] }
+/** Poured into the kit's report and checked: what to hand over, and what to look at before sending. */
+export function drawInvestigation(inv: Investigation, images: ReadonlyMap<string, PhotoImage>, now: number, version: number, rules: readonly HouseRule[]): DrawnInvestigation {
+  const report = investigationReport(inv, now, version, rules);
+  const have = new Set(inv.photos.filter(p => images.has(photoKey(p))).map(p => p.id));
+  return { inv, report, checks: preHandoverChecks(inv, { images: have }) };
 }
 
 /** The report the photos are read for (lib/data/reportPhotos reads a ConvReport's photos by their keys). */

@@ -76,7 +76,20 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const PW = 595.28, PH = 841.89, M = 42, CW = PW - 2 * M;
   const out: import('../report/flow').Block[] = [];
-  out.push(lean.leanBand(bandPage('REPORT · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
+  /* A REPORT WITH A LOOK (lib/data/reportLook — the trusted investigation report): its cover, card heads, worked figures, actions and
+     drawings, poured by the same flow as every other report. Its drawings are the app's own SVG, made pictures once here. */
+  const look = i.report.look === 'investigation' ? await import('./reportLook') : undefined;
+  const drawn = new Map<string, { dataUrl: string; width: number; height: number }>();
+  if (look) {
+    const { coverArt } = await import('./investigation/drawings');
+    const svgs = [coverArt(595, 340), i.report.cover?.drawing?.svg, ...i.report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x);
+    const art = coverArt(595, 340);
+    for (const svg of new Set(svgs)) drawn.set(svg, await svgToPng(svg, 2, svg === art ? null : undefined));   /* the cover art lies on the navy band: no white behind it */
+    if (i.report.cover) {
+      const { PRODUCT } = await import('../product');
+      out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, art: drawn.get((await import('./investigation/drawings')).coverArt(595, 340)), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, top: M } }));
+    }
+  } else out.push(lean.leanBand(bandPage('REPORT · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
   if (i.report.sourceNote) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
   const addGuideFigure = async (guide: GuideFigure) => {
     out.push(heading(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined, { size: 14 }));
@@ -134,9 +147,36 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
     if (guide.takeaway) out.push(text({ text:guide.takeaway, size:SIZE.small, after:9 }));
   };
   const guide = guideFigure(i.report);
-  if (guide) await addGuideFigure(guide);
-  else if (i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Luna’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
+  if (guide && !look) await addGuideFigure(guide);
+  else if (!look && i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Luna’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
   for (const s of i.report.sections) {
+    if (look) {
+      if (s.ownPage) out.push(blocks.pagesOf(() => undefined));
+      out.push(look.cardHead(s));
+      const table = s.kind === 'text' ? comparisonTable(s.text) : undefined;
+      if (s.calcs?.length && s.tiles) out.push(...look.calcTiles(s.calcs));
+      if (table) {
+        const width = CW / table.headings.length;
+        const row = (cells: string[], header: boolean) => ({
+          h: (f: import('../report/flow').Frame) => 9 + Math.max(...cells.map(c => wrap(f.doc, c, width - 10, 8.5, header ? 'bold' : 'normal').length)) * 11,
+          draw: (f: import('../report/flow').Frame, y: number) => {
+            const hh = 9 + Math.max(...cells.map(c => wrap(f.doc, c, width - 10, 8.5, header ? 'bold' : 'normal').length)) * 11;
+            if (header) { f.doc.setFillColor(INK); f.doc.rect(f.x, y, f.w, hh, 'F'); }
+            cells.forEach((c, k) => { const style = header || k === 0 ? 'bold' : 'normal', lines = wrap(f.doc, c, width - 10, 8.5, style); font(f.doc, 8.5, style, header ? '#ffffff' : INK); f.doc.text(lines, f.x + k * width + 5, y + 11); });   /* wrap sets the colour back to ink: words first, then white */
+            f.doc.setDrawColor(LINE); f.doc.line(f.x, y + hh, f.x + f.w, y + hh);
+          },
+        });
+        out.push(rows({ header: row(table.headings, true), rows: table.rows.map(r => row(r, false)), after: 'm' }));
+      } else if (s.text) out.push(...look.lineBlocks(s.text));
+      if (s.meaning) out.push(look.callout(table ? 'What it says' : 'What it means', s.meaning));
+      if (s.open) out.push(look.callout('Still open', s.open, 'open'));
+      if (s.calcs?.length && !s.tiles) out.push(...s.calcs.map(look.calcRow));
+      if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : 640)); }
+      if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));
+      if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photoColumns ?? 2));
+      if (s.unbacked?.length) out.push(text({ text: `CHECK THIS — ${s.unbacked.join(', ')}: not in the results this rests on.`, size: SIZE.small, colour: WARN, style: 'bold', after: 7 }));
+      continue;
+    }
     out.push(heading(s.heading || SECTION_WORD[s.kind], kindSaid(s), { size: 12.5 }));
     const inset = guideSectionFigure(i.report,s);
     if (inset) await addGuideFigure(inset);

@@ -1,4 +1,4 @@
-/* THE SUMS — deterministic, tested, never the model's (lib/investigation/model). Each helper returns a Calc: the inputs with their
+/* THE SUMS — deterministic, tested, never the model's (lib/data/investigation/model). Each helper returns a Calc: the inputs with their
  * sources, the formula in words, the working in figures, the result and its unit, so the report prints how every number was got.
  *
  * The two errors these exist to stop (the U3 walk, 10 December):

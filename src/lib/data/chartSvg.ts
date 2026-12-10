@@ -265,7 +265,7 @@ function pie(s: Series, top: number, focusIndex?: number): string {
 }
 
 /** The SVG made a PNG, for a slide, a paper or a download — drawn at twice its size so it prints sharp. Browser only. */
-export async function svgToPng(svg: string, scale = 2): Promise<{ dataUrl: string; blob: Blob; width: number; height: number }> {
+export async function svgToPng(svg: string, scale = 2, background: string | null = '#ffffff'): Promise<{ dataUrl: string; blob: Blob; width: number; height: number }> {
   const img = new Image();
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
@@ -278,7 +278,7 @@ export async function svgToPng(svg: string, scale = 2): Promise<{ dataUrl: strin
     c.height = height * scale;
     const g = c.getContext('2d');
     if (!g) throw new Error('This browser cannot draw the chart as a picture.');
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    if (background) { g.fillStyle = background; g.fillRect(0, 0, c.width, c.height); }   /* null: kept transparent, for a picture laid on a coloured band */
     g.drawImage(img, 0, 0, c.width, c.height);
     const dataUrl = c.toDataURL('image/png');
     const blob = await new Promise<Blob>((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('The chart could not be saved.'))), 'image/png'));

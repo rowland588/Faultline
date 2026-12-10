@@ -1,7 +1,7 @@
 /* A TRUSTED INVESTIGATION REPORT — THE MODEL (10 December — Rowland: "how is Luna going to create accurate results all the time? … I need
  * to trust her"). Luna fills this from what is said and photographed on a walk; the app does everything else. The AI's job ends at the
- * model: the shape of the report, the layout, every sum and every drawing are code (lib/investigation/maths, layout, html, svg), and the
- * checks (lib/investigation/checks) run before anything is handed over.
+ * model: the shape of the report, the layout, every sum and every drawing are code (lib/data/investigation/maths, layout, html, svg), and the
+ * checks (lib/data/investigation/checks) run before anything is handed over.
  *
  * Every figure is one of three things, said beside it wherever it is printed: MEASURED (a screen, a scale, a count), STATED on the walk
  * (said by the person), or an ESTIMATE (flagged in amber, in plain sight). Pure types. */

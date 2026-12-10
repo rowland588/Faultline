@@ -31,7 +31,7 @@ export function knownValues(inv: Pick<Investigation, 'measurements' | 'calcs'>):
 /** A figure traces when it is a known value, that value rounded (0.5%), or its thousands ("52k" for 52,000). */
 export const traces = (v: number, known: readonly number[]): boolean => known.some(k => k === v || (k !== 0 && Math.abs(k - v) / Math.abs(k) <= 0.005) || (Math.abs(k) >= 10_000 && Math.round(k / 1000) === v));
 
-/** The capability every Cp and Cpk is read against (lib/investigation/maths readCapability). */
+/** The capability every Cp and Cpk is read against (lib/data/investigation/maths readCapability). */
 export const CAPABLE = 1.33;
 const GIVEAWAY_FORMULA = /^\(mean − target\)|^total kg of the overweights/;
 

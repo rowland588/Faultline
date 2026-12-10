@@ -1,5 +1,5 @@
 /* The house rules, kept on this device (IndexedDB, the app's own meta store — as the rest of a walk is). Read once, then held. */
-import { getDB } from '../../db/core';
+import { getDB } from '../../../db/core';
 import { withRule, type HouseRule } from './houseRules';
 
 const KEY = 'report.houseRules';

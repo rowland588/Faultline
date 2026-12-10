@@ -176,8 +176,8 @@ import { ConnectionAbilities } from '../colleague/ConnectionAbilities';
 import type { ConnectionKind } from '../lib/data/connectionAbilities';
 import { fetchLink, fileLinkIn, linkKind } from '../lib/fileLink/link';
 import { LINK_FILE_EVENT, takeLink } from '../lib/fileLink/pending';
-import { houseRulesText } from '../lib/investigation/houseRules';
-import { houseRulesNow, loadHouseRules } from '../lib/investigation/houseRuleStore';
+import { houseRulesText } from '../lib/data/investigation/houseRules';
+import { houseRulesNow, loadHouseRules } from '../lib/data/investigation/houseRuleStore';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 /** A day rule in a note, before the first line of that day. An ordinary chat is unchanged. */
@@ -274,7 +274,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const walkAskRef = useRef(walkAsk); walkAskRef.current = walkAsk;
   /* a conversation asked for from a page (the case file's Continue with Luna, W4) — opened in the panel */
   useEffect(() => { takePendingOpen(); }, []);
-  /* the house rules for reports (lib/investigation/houseRules), read from this device once, so every question carries them */
+  /* the house rules for reports (lib/data/investigation/houseRules), read from this device once, so every question carries them */
   useEffect(() => { void loadHouseRules().catch(() => undefined); }, []);
   useEffect(() => {
     const on = (e: Event) => { const id = (e as CustomEvent<string>).detail; takePendingOpen(); if (id) setOpen(o => (o.id === id ? o : { key: uid(), id })); };
