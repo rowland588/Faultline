@@ -7652,6 +7652,13 @@ button.tl-m.is-go:hover .tl-lab-t { text-decoration: underline; }
 .door-go:disabled { cursor: default; opacity: 0.45; }
 .door-link { justify-self: center; background: none; border: none; cursor: pointer; font: inherit; font-size: var(--t-detail); color: var(--brand); padding: 6px; min-height: 36px; }
 .install-app { min-height: 44px; }
+/* A REAL BUTTON, NOT A QUIET LINK (10 December): on the sign-in card "Install LUNA" was a small text link under
+   "Create your account" and easy to miss on a laptop. It is the in-app way to install on desktop Chrome and Edge. */
+.door-install { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px;
+  border: 1px solid var(--brand); border-radius: var(--radius-sm); background: var(--surface); color: var(--brand);
+  font: inherit; font-size: var(--t-detail); font-weight: 600; cursor: pointer; }
+.door-install:hover { background: color-mix(in srgb, var(--brand) 8%, var(--surface)); }
+.door-install:disabled { cursor: default; opacity: 0.6; }
 .install-instructions { margin: 0; padding: 8px 12px; font-size: var(--t-detail); line-height: 1.5; color: var(--ink-2); }
 .door-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .door-msg { margin: 0; font-size: var(--t-detail); line-height: 1.45; }
