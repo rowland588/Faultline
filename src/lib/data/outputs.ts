@@ -94,7 +94,11 @@ export interface ReportSection {
   unbacked?: string[];
   /** Who it is from: a recommendation is a view. */
   by?: 'luna' | 'person';
+  /** Photos drawn in this section (a walk report): the key of the picture on this device, never its bytes (lib/data/reportPhotos). */
+  photos?: ReportPhoto[];
 }
+/** A photo in a report: where it is kept on this device, when it was taken, what was said of it, and what Luna read from it. */
+export interface ReportPhoto { blobKey: string; at: number; caption: string; read?: string }
 /** One confirmed send of this report. Written by the app after the provider accepts it — never by the model. */
 export interface ReportSent { to: string; name?: string; at: number; subject: string }
 export interface ConvReport { savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }

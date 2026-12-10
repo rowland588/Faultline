@@ -6,6 +6,7 @@ import { comparisonHtml, comparisonTable, guideAside, guideFigure, guideSectionF
 import mediaStyles from './presentationMedia.css?inline';
 import { chartMedia, processMedia } from './presentationMedia';
 import { chartSvg } from './chartSvg';
+import type { PhotoImage } from './reportPhotos';
 import { textDocument, chartNow, evidenceSaid, seriesOf, seriesSaid, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection } from './outputs';
 
 export interface StudySlide { svg: string; caption?: string; why?: string; source?: string }
@@ -15,6 +16,8 @@ export interface HtmlReportInputs {
   results: ReadonlyMap<string, DataResult>;
   charts: ReadonlyMap<string, Chart>;
   pictures?: ReadonlyMap<string, StudySlide>;
+  /** The pictures of the photos a section carries, by the photo's key (lib/data/reportPhotos) — in the file as data:, nothing remote. */
+  images?: ReadonlyMap<string, PhotoImage>;
   by?: string;
   printed: string;
   /** Said on a dashboard so a saved file names the slice it was built from. No script is added. */
@@ -46,6 +49,16 @@ function sceneNavigation(previous: string, next: string, nextLabel: string): str
   return `<nav class="lm-nav" aria-label="Presentation navigation"><a href="#contents">Contents</a><div>${previous === 'contents' ? '' : `<a href="#${previous}">Previous</a>`}<a class="lm-next" href="#${next}">${nextLabel} →</a></div></nav>`;
 }
 
+/** A section's photos as figures: the picture (or, where it is not on this device, the words saying so), when it was taken, the caption and what was read from it. */
+export function photosHtml(photos: readonly import('./outputs').ReportPhoto[], images?: ReadonlyMap<string, PhotoImage>): string {
+  const time = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return '<div class="walk-photos">' + photos.map((p, n) => {
+    const img = images?.get(p.blobKey);
+    const picture = img ? `<img src="${img.dataUrl}" width="${img.width}" height="${img.height}" alt="${esc(p.caption || 'Photo ' + (n + 1))}">` : '<p class="check">The picture is not on this device, so it is not shown here.</p>';
+    return `<figure class="walk-photo">${picture}<figcaption><b>Photo ${n + 1} · ${esc(time(p.at))}</b>${p.caption ? ' — ' + esc(p.caption) : ''}${p.read ? `<span class="read">Read from it: ${esc(p.read)}</span>` : ''}</figcaption></figure>`;
+  }).join('') + '</div>';
+}
+
 function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSources: boolean): string {
   const illustration = i.dashboard ? undefined : guideSectionFigure(i.report, s);
   const written = !i.dashboard && textDocument(i.report);
@@ -56,7 +69,8 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
   const reading=!i.dashboard && textDocument(i.report) ? lessonReading(i.report,s) : undefined;
   const graphic=illustration ? guideFigureHtml(illustration) : '';
   const body = comparison && illustration?.map ? '' : comparison ? comparisonHtml(comparison) : s.kind === 'text' && s.text && !i.dashboard && textDocument(i.report) ? documentProse(s.text) : s.kind === 'process' ? processMedia(s.text ?? '') : s.text ? prose(s.text) : '';
-  const lesson=reading ? documentProse(reading.lead)+graphic+'<details class="lg-reading"><summary>Detail and examples</summary>'+documentProse(reading.detail)+'</details>' : graphic+body;
+  const shots=s.photos?.length ? photosHtml(s.photos, i.images) : '';
+  const lesson=shots ? shots : reading ? documentProse(reading.lead)+graphic+'<details class="lg-reading"><summary>Detail and examples</summary>'+documentProse(reading.detail)+'</details>' : graphic+body;
   const check = s.unbacked?.length ? `<p class="check">Check this: ${esc(s.unbacked.join(', '))} — not in the results this section rests on.</p>` : '';
   const view = s.kind === 'recommendation' ? `<p class="view">A recommendation — ${s.by === 'person' ? 'your' : 'Luna’s'} view, not a finding.</p>` : '';
   let extra = '';
@@ -124,6 +138,7 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   :root{color-scheme:light;font-family:Arial,Helvetica,sans-serif;--ink:#15263a;--muted:#526174;--line:#d9e2e9;--blue:#2359bb;--coral:#db624b;--paper:#fff}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:linear-gradient(145deg,#eaf3ff,#f7fbfa 42%,#fff5ee);font-size:16px;line-height:1.55}a{color:var(--blue)}.wrap{max-width:1100px;margin:auto;padding:22px clamp(16px,4vw,44px) 56px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--blue)}.hero{padding:clamp(44px,9vw,110px) 0 32px}.hero h1{font-size:clamp(38px,7vw,78px);line-height:1.04;letter-spacing:-.04em;max-width:850px;margin:16px 0}.meta,.intro,.eyebrow,.note{color:var(--muted)}.intro{max-width:760px}.contents{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:12px 0 30px}.contents a{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);font-weight:650}.contents a:hover,.contents a:focus-visible{border-color:var(--blue);box-shadow:0 4px 16px #2359bb22}.contents span{color:var(--coral);margin-right:10px}.slide{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,42px);margin:22px 0;min-height:320px;box-shadow:0 12px 38px #18324b0c}.slide-head{border-bottom:1px solid var(--line);padding-bottom:16px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--blue)}h2{font-size:clamp(27px,4vw,46px);line-height:1.12;letter-spacing:-.03em;margin:9px 0}h3{font-size:19px}.slide-body{padding-top:22px}.slide-body>p{max-width:80ch;white-space:normal}.check{border-left:4px solid var(--coral);background:#fff4ee;padding:12px 15px;border-radius:8px}.view,.totals,.note{font-size:14px}.chart{margin:18px 0;overflow-x:auto}.chart svg{max-width:none;height:auto;display:block;margin:auto}.chart figcaption{font-size:13px;color:var(--muted)}.table-scroll{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:9px 11px;vertical-align:top}th{background:#f2f7fb;white-space:nowrap}.values{margin-top:18px}.values summary{cursor:pointer;color:var(--blue);font-weight:700;min-height:44px;display:flex;align-items:center}.slide-foot{display:flex;justify-content:space-between;gap:12px;margin-top:28px;padding-top:15px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.sources article{border-bottom:1px solid var(--line);padding:8px 0}.presentation .slide{min-height:80vh;scroll-margin-top:12px}.presentation .slide:target{outline:3px solid #2359bb44}@media(prefers-reduced-motion:no-preference){.presentation .slide:target .slide-body{animation:enter .55s ease-out both}@keyframes enter{from{opacity:.35;transform:translateY(12px)}to{opacity:1;transform:none}}}@media print{html{scroll-behavior:auto}body{background:#fff}.wrap{max-width:none;padding:0}.slide{box-shadow:none;break-after:page;border-radius:0;margin:0;min-height:0}.contents a{border-radius:0}.slide-foot a{display:none}}
   ${guideStyles}
   ${mediaStyles}
+  .walk-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:.4em 0}.walk-photo{margin:0;break-inside:avoid;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--paper)}.walk-photo img{display:block;width:100%;height:auto;max-height:9cm;object-fit:contain;background:#fff}.walk-photo figcaption{margin-top:6px;font-size:.92em;overflow-wrap:anywhere}.walk-photo .read{display:block;margin-top:3px;color:var(--muted)}@media print{.walk-photos{display:block}.walk-photo{margin:.6em 0}.walk-photo img{max-height:8cm;width:auto;max-width:100%}}
   .document .wrap{max-width:920px}.document .hero{padding:clamp(28px,6vw,68px) 0 18px}.document .hero h1{font-size:clamp(34px,6vw,60px);overflow-wrap:anywhere}.document .slide{min-height:0}.document .slide-body{padding-top:6px;overflow-wrap:anywhere}.document .slide h2{font-size:clamp(24px,3.5vw,35px)}.document .slide-body>p{max-width:74ch}.document li+li{margin-top:.4em}
   @media print{.document .slide{break-after:auto;margin:1em 0;padding:12px;border:0}.document .slide-head{break-after:avoid}.document .slide-foot,.document nav{display:none}}
   .dashboard .wrap{max-width:1400px}.dashboard .hero{padding:clamp(20px,4vw,52px) 0 12px}.dashboard .hero h1{font-size:clamp(30px,5vw,62px);margin:.25em 0;overflow-wrap:anywhere}

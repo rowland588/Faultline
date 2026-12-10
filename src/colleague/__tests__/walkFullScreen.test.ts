@@ -19,7 +19,7 @@ describe('a walk in Conversation mode', () => {
   });
   it('the hall is given the walk, the walk commands, and is not muted under a walk', () => {
     const src = readFileSync('src/screens/AiModeScreen.tsx', 'utf8');
-    expect(src).toMatch(/shown hall onHallExit=\{exitHall\} walk=\{open\.walk\} walks=\{walkList\} onResumeWalk=\{resumeWalk\} onWalkWords=\{onWalkWords\}/);
+    expect(src).toMatch(/shown hall onHallExit=\{exitHall\} walk=\{open\.walk\} walks=\{walkList\} lastChat=\{lastChat\} onResumeWalk=\{resumeWalk\} onWalkWords=\{onWalkWords\}/);
     expect(src).toMatch(/const pw = hall \? takePendingWalk\(\) : undefined/);
     expect(src).toMatch(/if \(walk\) return;/);
     /* "… in full screen" is read off before the walk command */

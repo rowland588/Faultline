@@ -5,6 +5,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { chartNow, processSteps, seriesOf, type Chart, type ConvReport, type DataResult } from '../data/outputs';
 import { chartSvg as drawChart } from '../data/chartSvg';
 import { reportHtmlDocument } from '../data/reportHtml';
+import type { PhotoImage } from '../data/reportPhotos';
 
 export interface MailFile {
   name: string;
@@ -151,7 +152,7 @@ function companions(title: string, text: string): MailFile[] {
   return out;
 }
 
-function reportBody(r: ConvReport, o: MailOutputs): MailThis | { why: string } {
+function reportBody(r: ConvReport, o: MailOutputs, images?: ReadonlyMap<string, PhotoImage>): MailThis | { why: string } {
   if (!reportSendable(r, o)) return { why: EMPTY_DOCUMENT };
   const parts = r.sections.map(s => {
     const head = s.heading;
@@ -166,6 +167,7 @@ function reportBody(r: ConvReport, o: MailOutputs): MailThis | { why: string } {
     results: resultMap(o),
     charts: new Map(o.charts.map(c => [c.id, c])),
     printed,
+    ...(images ? { images } : {}),
   });
   const primary: MailFile = { name: fileName(r.title, 'html'), contentType: 'text/html', bytes: b64(html) };
   const packed = pack(primary, companions(r.title, plain));
@@ -174,7 +176,7 @@ function reportBody(r: ConvReport, o: MailOutputs): MailThis | { why: string } {
 }
 
 /** The thing “this” means: a named chart or report, else a document just saved, else the latest chart, else the latest report. */
-export function thisOf(o: MailOutputs, want: { chartId?: string; reportId?: string; now?: number } = {}): MailThis | { why: string } {
+export function thisOf(o: MailOutputs, want: { chartId?: string; reportId?: string; now?: number; /** The pictures of a report's photos, to go in its file (lib/data/reportPhotos). */ images?: ReadonlyMap<string, PhotoImage> } = {}): MailThis | { why: string } {
   const results = resultMap(o);
   if (want.chartId) {
     const c = o.charts.find(x => x.id === want.chartId);
@@ -184,13 +186,13 @@ export function thisOf(o: MailOutputs, want: { chartId?: string; reportId?: stri
   if (want.reportId) {
     const r = o.reports.find(x => x.id === want.reportId);
     if (!r) return { why: `There is no report ${want.reportId} in this conversation.` };
-    return reportBody(r, o);
+    return reportBody(r, o, want.images);
   }
   const chart = o.charts[o.charts.length - 1];
   const report = o.reports[o.reports.length - 1];
-  if (report && justSaved(report, chart, want.now)) return reportBody(report, o);
+  if (report && justSaved(report, chart, want.now)) return reportBody(report, o, want.images);
   if (chart) return chartBody(chart, results);
-  if (report) return reportBody(report, o);
+  if (report) return reportBody(report, o, want.images);
   return { why: 'There is nothing in this conversation to send — make a chart or a report first.' };
 }
 

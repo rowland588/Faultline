@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## A report to hand over · 10 December 2026
+
+Rowland: the flow ends with a report he can physically hand to someone — photos in it as pictures, the PDF in his hand at the end of the walk, the phone's bar and a new chat one tap from voice.
+
+- **Photos are pictures in the walk report.** Each photo carries its caption, the time and "Read from it:" (what she read, read first). The report keeps only the key of the picture on this device (ReportSection.photos); the pictures are read from the device's store when a file is made and scaled to fit (lib/data/reportPhotos): the long edge 1000 px at the start, the whole set stepped down together (800, 640, 480, 360) until it is under the budget — about 0.85 MB for the HTML file (which is also the email attachment, and the mail path refuses over about 1.5 MB), 3 MB for the PDF and Word files. A photo not on this device says so; it is never replaced. They are in the saved HTML (data: images, the file's own rules allow nothing remote), the PDF (reportFiles), a new Word file (lib/data/reportDocx, real pictures) and the HTML that goes by email ("send the report to …").
+- **Hand over** (colleague/handOver). A button in a walk with a report building or finished, and the words "hand it over", "give me the PDF", "export as PDF / Word", "give me the Word file" (colleague/handIntent: whole line only, so "send the report to Jane" stays email) — in a walk, or in any conversation that holds a report. A report still building is finished first. The file is made (PDF kept under Saved copies), downloaded, and held in the bar at the foot (ui/PdfReady) with Open, to read it first, and Send, the phone's share sheet. Said back with how many photos are in it and any that were not on the device. Done for now with a report building now finishes it and stays in the note, so the button is there; pressing it again leaves.
+- **The phone's minimised "tap to talk" bar starts voice** (it opened the panel only): the same start as the Talk button.
+- **A new, empty chat offers "Continue: <last conversation>"** (colleague/ContinueChip): the same pick as saying "continue" — the newest about the line or project on the screen, else the newest — never a walk or a note.
+- **A conversation carried on by voice keeps the microphone**: heard saying "continue" (even by the one-shot mic), the conversation it opens listens again.
+
+No database change, no provider change, nothing about SMED's standard. Tests: handOver.test.ts, handUi.test.ts.
+
 ## From yesterday's walk to a report to send · 10 December 2026
 
 Rowland's journey: "Morning Luna, go to notes, find what we were working on yesterday — right, let's continue … build this note into a report, it will be a report we're sending out … when the walk ends, a finished report to hand to someone."
