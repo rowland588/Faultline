@@ -27,7 +27,11 @@ async function seed() {
 
 describe('a charter goes to the charter, never the Define sheet', () => {
   it('the sponsor, target and date on the sheet are refused, nothing written, and the charter document named as the place', async () => {
-    const { run, db, pid } = await seed();
+    const { run, db, pid, a } = await seed();
+    const {previewCall} = await import('../registry');
+    const invalid = await previewCall({now: NOW, conversationId: 'conv'}, {id: 'bad-tool', name: 'start_project',
+      input: {name: 'Unconfirmed project', method: 'dmaic', lineIds: [a.id], toolIds: ['stops']}});
+    expect(!invalid.ok && invalid.why).toContain('describe_faultline');
     const r = await run('answer_method', { projectId: pid, answers: [{ field: 'problem', text: 'The bagger keeps stopping.' }, { field: 'sponsor', text: 'Mark Davies' }, { field: 'target', text: '30' }] });
     expect(r.ok).toBe(false);
     if (!r.ok) { expect(r.why).toMatch(/Nothing was written/); expect(r.why).toMatch(/start_draft \(kind doc, key charter/); }

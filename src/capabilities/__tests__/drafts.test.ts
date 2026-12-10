@@ -250,6 +250,13 @@ describe('the capabilities: start, fill, ask, make', () => {
     ] });
     expect(f.ok && f.says).toMatch(/Kept: .*Nothing required is missing|Everything it needs/);
     expect((await run('fill_draft', { draftId, values: [{ field: 'current', value: 45, how: 'verified' }] })).ok).toBe(false);
+    for (const how of ['estimated', 'imported', 'system']) {
+      const updated = await run('fill_draft', {draftId, values: [{field: 'current', value: 42, how}]});
+      expect(updated.ok).toBe(true);
+      const stored = await db.getStudy('conv');
+      const {draftsOf} = await import('../draftStore');
+      expect(stored && draftsOf(stored)[0].values.current.how).toBe(how);
+    }
     const cor = await run('fill_draft', { draftId, values: [{ field: 'current', value: 45, how: 'reported', said: '45, not 42' }] });
     expect(cor.ok && cor.says).toContain('42 min → 45 min');
     const state = await run('draft_state', { draftId });

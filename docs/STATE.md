@@ -4,6 +4,8 @@
 
 A fresh conversation inside a Luna project can resume its linked method’s original charter. The project link supplies the method when the thread has none. Correction history stays on the draft in its first chat. The packing exam checks that the original charter reached a saved document and that no unfinished duplicate remains. The project chapter of the room demo includes the return-to-charter example. The GitHub exam also accepts an OpenAI override and verifies the returned model on each ask. This uses the existing capped check gateway.
 
+OpenAI packing run [48642550204](https://github.com/rowland588/Faultline/actions/runs/48642550204) passed the first four turns. The rolling allowance stopped it during the correction, before the next-day return. It has no complete score. Two retries exposed a mismatch in the accepted sources of a draft value, and an invalid catalogue tool appearing on a confirmation card. Drafts now retain the declared estimate, import or system source. Project creation validates the tool selection before confirmation.
+
 ## The UI review, built · 10 December 2026
 
 Rowland approved all ten items and the quick wins from the UI review.

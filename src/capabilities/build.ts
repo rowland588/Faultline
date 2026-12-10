@@ -28,6 +28,7 @@ import {
   adaptDraft, applyDraft, baseFields, captured, changedSinceMade, draftNoun, draftSaid, FIELD_NAME, fieldsForColleague, fieldsOf, fillableTools, fillDraft,
   madeSnapshot, metricsOf, missing, nameOf, toolTitle, toRecord, type FillItem,
 } from './drafts';
+import { HOW_SAID } from './types';
 import type { CapCtx, CapRef, CapResult, Capability, ColleagueDraft, ColleagueThread, DraftField, DraftKind } from './types';
 import { lineRef, plural, projectRef } from './util';
 import { alikeRecords, destinationOf, modeOf, recordSaid } from './understand';
@@ -154,7 +155,7 @@ export const resumeDocument: Capability = {
 
 /* ------------------------------------------------------------------ fill_draft */
 
-const HOW_ALL = ['observed', 'reported', 'measured', 'calculated', 'hypothesised', 'unknown', 'verified'];
+const HOW_ALL: readonly string[] = [...HOW_SAID, 'verified'];
 
 export const fillDraftCap: Capability = {
   name: 'fill_draft', title: 'Fill it in', kind: 'local',
@@ -172,7 +173,7 @@ export const fillDraftCap: Capability = {
       const odd = Object.keys(x).filter(k => !['field', 'value', 'how', 'said'].includes(k));
       if (odd.length) return { ok: false, why: `A value has fields it does not take: ${odd.join(', ')}.` };
       if (typeof x.field !== 'string' || !x.field.trim()) return { ok: false, why: 'Each value names its field.' };
-      if (typeof x.how !== 'string' || !HOW_ALL.includes(x.how)) return { ok: false, why: `Say how “${x.field}” is known: ${HOW_ALL.filter(h => h !== 'verified').join(', ')}.` };
+      if (typeof x.how !== 'string' || !HOW_ALL.includes(x.how)) return { ok: false, why: `Say how “${x.field}” is known: ${HOW_SAID.join(', ')}.` };
       if (x.said !== undefined && typeof x.said !== 'string') return { ok: false, why: 'What was said is words.' };
       items.push({ field: x.field.trim(), value: x.value, how: x.how, ...(typeof x.said === 'string' ? { said: x.said } : {}) });
     }

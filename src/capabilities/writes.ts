@@ -134,6 +134,18 @@ export const updateProblem: Capability = {
 
 /* ── start_project ── */
 interface StartIn { name: string; method: MethodKey; lineIds: string[]; program?: 'line-recovery'; linkToLuna?: boolean; toolIds?: string[] }
+function resolveProjectTools(raw: readonly string[]) {
+  const ids: string[] = [], unknown: string[] = [];
+  for (const name of raw) {
+    const id = openToolId(name);
+    if (id) ids.push(id);
+    else unknown.push(name);
+  }
+  if (!unknown.length) return {ok: true as const, ids: [...new Set(ids)]};
+  const timer = unknown.some(name => name.trim().toLowerCase() === 'stops')
+    ? ' To time a stop, use start_measurement when the person asks to begin timing.' : '';
+  return {ok: false as const, why: `These are not openable catalogue tools: ${unknown.join(', ')}. Use describe_faultline with about "tools" to find a catalogue ID.${timer}`};
+}
 export const startProject: Capability = {
   name: 'start_project', title: 'Start a project', kind: 'write',
   validate: raw => checkObject(raw, {
@@ -144,7 +156,12 @@ export const startProject: Capability = {
     lineIds: { kind: 'strings', label: 'the lines', required: true, min: 1, max: 8 },
     toolIds: { kind: 'strings', label: 'the tools to add', max: 20 },
   }),
-  allowed: (ctx: CapCtx) => mayStartProjects(ctx),
+  async allowed(ctx: CapCtx, input: StartIn) {
+    const access = await mayStartProjects(ctx);
+    if (!access.ok) return access;
+    const tools = resolveProjectTools(input.toolIds ?? []);
+    return tools.ok ? access : tools;
+  },
   async preview(ctx, input: StartIn) {
     const [lines, twins] = await Promise.all([Promise.all(input.lineIds.map(id => getWorkspace(id))), alikeProjects(input.name, input.lineIds)]);
     const chat = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
@@ -157,9 +174,8 @@ export const startProject: Capability = {
   async run(ctx, input: StartIn): Promise<CapResult> {
     const lines = await Promise.all(input.lineIds.map(id => getWorkspace(id)));
     if (input.program === 'line-recovery' && input.method !== 'dmaic') return { ok: false, why: 'Line Recovery uses DMAIC. Choose DMAIC to start the programme.' };
-    const pickedTools = (input.toolIds ?? []).map(openToolId);
-    const unknownTools = (input.toolIds ?? []).filter((_, i) => !pickedTools[i]);
-    if (unknownTools.length) return { ok: false, why: `These are not openable catalogue tools: ${unknownTools.join(', ')}.` };
+    const tools = resolveProjectTools(input.toolIds ?? []);
+    if (!tools.ok) return tools;
     const missing = input.lineIds.filter((_, i) => !lines[i]);
     if (missing.length) return { ok: false, why: `There is no line with the id ${missing.join(', ')} on this device — find each line by name first.` };
     const chat = input.linkToLuna !== false && ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
@@ -178,7 +194,7 @@ export const startProject: Capability = {
     const all = await ensureProjects();
     const p = await createProject(input.name, COLORS[all.length % COLORS.length], undefined, undefined, modelOfMethod(input.method), input.method, input.program, { lineIds: input.lineIds, engagementId: folder?.id });
     const picked = lines.filter((w): w is NonNullable<typeof w> => !!w);
-    const toolIds = [...new Set(pickedTools.filter((id): id is string => !!id))];
+    const toolIds = tools.ids;
     let toolsSaid = '';
     if (toolIds.length && folder) {
       try {
