@@ -29,6 +29,8 @@ import {
   standingOfNamed,
 } from './lunaFolder';
 import { applyMoveIntoWorkspace } from './moveIntoWorkspace';
+import { WalkButtons, useWalks } from './WalkButtons';
+import type { WalkRef } from './walks';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const fileWhere = (s: InHand): string => {
@@ -40,7 +42,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -49,11 +51,16 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onOverview: (folder: ToolStudy) => void;
   onPick: (id?: string) => void;
   onNewNote: () => void;
+  /** Start a walk: a note, with Luna's voice, asking where you are. */
+  onStartWalk: () => void;
+  /** Open a saved walk in voice, where it was left. */
+  onResumeWalk: (w: WalkRef) => void;
   onArtifact: (conversationId: string, id: string) => void;
   onOpenFolder: (id?: string) => void;
   onGone: (id: string) => void;
 }) {
   const cs = useClientScope();
+  const walks = useWalks(all);
   const { profile } = useProfile();
   const { session } = useSession();
   const userId = session?.user.id;
@@ -333,8 +340,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   return (
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
-        <button type="button" className="ai-new luna-drawer-new" data-ai-new onClick={() => onPick()}><Icon name="pencil" size={18} />New chat</button>
-        <button type="button" className="ai-new luna-drawer-new" data-luna-new-note onClick={() => onNewNote()}><Icon name="plus" size={18} />New note</button>
+        <WalkButtons last={walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
+        <details className="luna-drawer-more-acts" data-luna-more-acts>
+          <summary>More</summary>
+          <button type="button" className="ai-new luna-drawer-new" data-ai-new onClick={() => onPick()}><Icon name="pencil" size={18} />New chat</button>
+          <button type="button" className="ai-new luna-drawer-new" data-luna-new-note onClick={() => onNewNote()}><Icon name="plus" size={18} />New note (typed)</button>
+        </details>
       </div>
       <div className="ai-drawer-body">
         {open ? <div className="luna-drawer-project">

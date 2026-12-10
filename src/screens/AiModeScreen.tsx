@@ -104,6 +104,8 @@ import {
 } from '../colleague/conversation';
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
+import { WalkButtons, useWalks } from '../colleague/WalkButtons';
+import { continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
@@ -218,7 +220,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
-  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
+  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean; walk?: WalkStart }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
   const folderQ = route.query.get('folder') ?? '';
   const projectView = route.query.get('projectView');
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
@@ -246,6 +248,11 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   useEffect(() => onChats(() => showList(false)), [showList]);
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
+  /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
+  const walkList = useWalks(all);
+  const walkListRef = useRef(walkList); walkListRef.current = walkList;
+  const [walkAsk, setWalkAsk] = useState<{ kind: 'choose'; place: string; walks: WalkRef[] } | { kind: 'offer'; place: string } | null>(null);
+  const walkAskRef = useRef(walkAsk); walkAskRef.current = walkAsk;
   /* a conversation asked for from a page (the case file's Continue with Luna, W4) — opened in the panel */
   useEffect(() => { takePendingOpen(); }, []);
   useEffect(() => {
@@ -305,6 +312,47 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       try { history.replaceState(historyState(), '', href); } catch { /* the page still follows */ }
     }
   };
+  /** Open a walk — a saved one, or a new note — and say it in voice. From any page: Luna comes to the front. */
+  const goWalk = (to: { id?: string; walk: WalkStart }) => {
+    setOverviewId(undefined);
+    setWalkAsk(null);
+    if (to.id) { const chat = all?.find(s => s.id === to.id); setViewFolder(chat ? folderIdOf(chat) : undefined); }
+    setOpen({ key: uid(), ...(to.id ? { id: to.id } : { note: true }), walk: to.walk });
+    setListSheet(false);
+    const href = to.id ? `/ai?c=${encodeURIComponent(to.id)}` : '/ai';
+    if (shownRef.current && slotRef.current === 'page') {
+      try { history.replaceState(historyState(), '', '#' + href); } catch { /* the page still follows */ }
+    } else { setLunaPanel('closed'); nav(href); }
+  };
+  const startWalk = (place?: string) => goWalk({ walk: place ? { place } : {} });
+  const resumeWalk = (w: WalkRef) => goWalk({ id: w.id, walk: { resume: true, ...(w.place ? { place: w.place } : {}) } });
+  /** The words, read in code: "Luna, go to notes, let's continue our walk in U3 divider". Null when they are not a walk command. */
+  const onWalkWords = (text: string): WalkReply | null => {
+    const asked = walkAskRef.current;
+    if (asked) {
+      if (saysNo(text)) { setWalkAsk(null); return { says: 'Okay.', leaves: false }; }
+      if (asked.kind === 'offer' && saysYes(text)) { startWalk(asked.place || undefined); return { says: 'Starting a walk.', leaves: true }; }
+      if (asked.kind === 'choose') {
+        const c = readWalkChoice(text, asked.walks.length);
+        if (c === 'cancel') { setWalkAsk(null); return { says: 'Okay.', leaves: false }; }
+        if (typeof c === 'number') { resumeWalk(asked.walks[c]); return { says: 'Opening it.', leaves: true }; }
+      }
+    }
+    const intent = readWalkIntent(text);
+    if (!intent) { if (asked) setWalkAsk(null); return null; }
+    const plan = planWalk(intent, walkListRef.current);
+    switch (plan.kind) {
+      case 'resume': resumeWalk(plan.walk); return { says: plan.says, leaves: true };
+      case 'start': startWalk(plan.place || undefined); return { says: plan.says, leaves: true };
+      case 'choose': setWalkAsk({ kind: 'choose', place: plan.place, walks: plan.walks }); return { says: plan.says, leaves: false };
+      case 'offer': setWalkAsk({ kind: 'offer', place: plan.place }); return { says: plan.says, leaves: false };
+      default:
+        setWalkAsk(null);
+        if (shownRef.current && slotRef.current === 'page') { if (deskWide()) setListOn(true); else setListSheet(true); }
+        else { setLunaPanel('closed'); nav('/ai'); setListSheet(true); }
+        return { says: plan.says, leaves: false };
+    }
+  };
   /** Leave the note on screen. The lines stay in Notes. The microphone is stopped by the note before this runs. */
   const leaveNote = () => {
     setOverviewId(undefined);
@@ -329,7 +377,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
   const full = () => { setLunaPanel('closed'); nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : panelLine ? `/ai?line=${encodeURIComponent(panelLine)}` : panelProject ? `/ai?project=${encodeURIComponent(panelProject)}` : '/ai'); };
@@ -361,7 +409,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -371,6 +419,17 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} onEndNote={leaveNote} />
       </div>
       <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
+      <Sheet open={!!walkAsk} onClose={() => setWalkAsk(null)} title={walkAsk?.kind === 'choose' ? 'Which walk?' : 'No walk there yet'}>
+        {walkAsk?.kind === 'choose' ? (
+          <div className="walk-home" data-walk-choose>{walkAsk.walks.map(w => <button key={w.id} type="button" className="btn" data-walk-choice={w.id} onClick={() => resumeWalk(w)}>{continueLabel(w)}</button>)}</div>
+        ) : walkAsk ? (
+          <div className="walk-home" data-walk-offer>
+            <p className="sub">{walkAsk.place ? `I cannot find a walk at ${walkAsk.place}.` : 'There is no walk to continue yet.'}</p>
+            <button type="button" className="btn btn-primary" data-walk-offer-start onClick={() => startWalk(walkAsk.place || undefined)}>{walkAsk.place ? `Start a walk at ${walkAsk.place}` : 'Start a walk'}</button>
+            <button type="button" className="btn" onClick={() => setWalkAsk(null)}>Not now</button>
+          </div>
+        ) : null}
+      </Sheet>
     </div>
     </LunaPlace.Provider>
   );
@@ -411,12 +470,19 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote }: {
+function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], onResumeWalk, onWalkWords }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   /** Stop the note and show Notes. The lines already kept stay there. */
   onEndNote?: () => void;
   /** The next new chat is a note: lines stay until Luna is addressed. */
   asNote?: boolean;
+  /** Opened as a walk: Luna speaks first and the microphone opens (resume a saved one, or begin and ask where). */
+  walk?: WalkStart;
+  /** The walks in the customer in hand, newest first. */
+  walks?: WalkRef[];
+  onResumeWalk?: (w: WalkRef) => void;
+  /** The words, if they are a walk command, handled — and what to say. Null when they are not. */
+  onWalkWords?: (text: string) => WalkReply | null;
   /** A Luna work folder this new chat is started in — never a Faultline 6M/PDCA project. */
   folderId?: string;
   /** The conversations shown beside it at a desk (F2) — the button says so. */
@@ -452,6 +518,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const facts = study ? factsOfConversation(study) : undefined;
   const takingDown = isNote(facts) || (!study && !!asNote);
   const takingDownRef = useRef(false);
+  /** After Start walk with no place: the next short line is where they are. */
+  const askPlace = useRef(false);
+  const walkStarted = useRef(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
   takingDownRef.current = takingDown;
   const storedWalk = (facts as { liveWalk?: WalkVoiceMode } | undefined)?.liveWalk;
   const [walkMode, setWalkMode] = useState<WalkVoiceMode>('replying');
@@ -2033,6 +2103,26 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
       const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
       const wasSpoken = heard || (spoken.current && !words && !keepEar);
+      /* A WALK COMMAND (10 December): "continue our walk in U3 divider", "start a walk on the filler", or the place after Start walk —
+         read in code, no AI asked, nothing kept in this chat. */
+      if (text) {
+        const place = askPlace.current && takingDownRef.current && readWalkCue(text).kind === 'none' ? placeAnswer(text) : undefined;
+        if (askPlace.current && takingDownRef.current) askPlace.current = false;
+        const said = place ? undefined : onWalkWords?.(text);
+        if (place || said) {
+          setBox(''); setSaid(null);
+          if (place) keepPlace(place, false);
+          if (!said?.leaves) {
+            const words = place ? `At ${place}. Go ahead.` : (said?.says ?? '');
+            if (!place) setSaid({ text: words });
+            if (canSpeak() && (voiceOn.current || voiceRef.current.speakOn)) {
+              if (voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(words); }
+              speak(words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+            } else if (voiceOn.current) { vMove({ type: 'answered-silently' }); reopen(true); }
+          }
+          return;
+        }
+      }
       if (roomDemo || demoStart(text)) {
         if (!text) return;
         clearDemoAdvance();
@@ -2299,6 +2389,35 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     window.addEventListener(VOICE_EVENT, take);
     return () => { window.clearTimeout(t); window.removeEventListener(VOICE_EVENT, take); };
   }, []);
+  /* THE WALK'S OWN OPENING (10 December): Start walk, Continue walk, or "continue our walk in U3 divider" — the note opens, Luna says
+     where she is, and the microphone opens. A new walk with no place asks for it by voice, or the box takes it typed. */
+  const beginWalkVoice = (welcome: string) => {
+    voiceOn.current = true;
+    setVoice(true); setVNote(''); setSaying(welcome);
+    vMove({ type: 'open' });
+    if (canSpeak()) speak(welcome, finished => { if (finished && voiceOn.current) startRef.current(); });
+    else startListening();
+  };
+  const startWalkHere = () => {
+    const here = (facts as WalkFacts | undefined)?.position;
+    const place = here ? placeSaid(here) : '';
+    if (!place) askPlace.current = true;
+    beginWalkVoice(walkWelcome(place ? { place } : {}));
+  };
+  useEffect(() => {
+    if (!walk || walkStarted.current) return;
+    if (id && study === undefined) return;
+    walkStarted.current = true;
+    if (walk.resume) {
+      if (sid.current && walkModeRef.current !== 'replying') {
+        walkModeRef.current = 'replying'; setWalkMode('replying');
+        void patchStudy(sid.current, cur => ({ facts: { ...cur.facts, liveWalk: 'replying' } as ToolStudy['facts'] }));
+      }
+    } else if (walk.place) keepPlace(walk.place, false);
+    else askPlace.current = true;
+    beginWalkVoice(walkWelcome(walk));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walk, study]);
   const hallOpened = useRef(false);
   useEffect(() => {
     if (!hall || hallOpened.current) return;
@@ -2419,6 +2538,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     { label: listening ? 'Stop listening' : 'Talk into the box', hint: 'your words come up in the box', run: () => { if (listening) void stopListening(); else startListening(); } },
     { label: 'Voice conversation', hint: 'she listens, answers out loud and listens again', run: openVoice },
     ...(!hall ? [{ label: 'Conversation mode', hint: 'full screen — speak only', run: () => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }) }] : []),
+  ];
+  const noteMore: MoreItem[] = [
+    { label: roomOn ? 'Stop recording the room' : 'Record the room', hint: 'the words stay in the note; the sound is not kept', run: startRoom },
+    { label: 'Take a photo', run: takePhoto },
+    { label: 'Where I am', hint: (facts as WalkFacts | undefined)?.position ? placeSaid((facts as WalkFacts).position) : 'say or type the line or place', run: () => setPlaceOpen(o => !o) },
   ];
   const hintText = listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
     : waitingCard ? `Luna is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
@@ -2609,8 +2733,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
             <MoreMenu label="⋯" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
-        {!envCalmEmpty && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
-        {!envCalmEmpty && (
+        {!envCalmEmpty && !takingDown && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
+        {!envCalmEmpty && !takingDown && (
           <LocationControl unfiledText={study ? 'Saved in Unfiled work' : 'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session && !asking && (!projectHere || access.edit) && (!requestedThread || resumedThread.current === `${study?.id}:${requestedThread}`)} onPick={async workspaceId => { const cid = await ensure(); await placeLunaSubject(cid, cur?.id === 'start' ? undefined : cur?.id, workspaceId); }} />
         )}
         {!envCalmEmpty && talkOn && (
@@ -2639,7 +2763,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           <p key={t.id} className="ai-rung" role="alert" data-timer-ended>The timer for “{t.label}” has ended. <button type="button" className="linkish" onClick={() => timers.dismiss(t.id)}>Dismiss</button></p>
         ))}
         {/* THE PHONE'S STRIP: what it is on now, and what is parked — the context panel in a sheet */}
-        {!envCalmEmpty && (
+        {!envCalmEmpty && !takingDown && (
           <button type="button" className="ai-strip" onClick={() => setCtxSheet(true)} aria-label="What this conversation is on, and what is parked">
             <span className="ai-strip-l">Now on</span>
             <b className="ai-strip-t">{cur?.title ?? 'Nothing yet'}</b>
@@ -2656,9 +2780,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             </li>
           )}
           {turns.length === 0 && takingDown && (
-            <li className="ai-empty" data-note-open>
-              <p className="ai-empty-g">What do you want to keep?</p>
-              <p className="sub">Write a line, press Record the room, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
+            <li className="ai-empty note-start" data-note-open>
+              <p className="ai-empty-g">Walk the line with Luna</p>
+              <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} />
+              <p className="sub">Or write a line, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
             </li>
           )}
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
@@ -2691,16 +2816,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <LiveWalkBar mode={walkMode} onStop={() => void pressWalkRef.current('Luna stop', true)} onContinue={() => void pressWalkRef.current('Luna continue', false)} onPhoto={() => camIn.current?.click()} />
           )}
           {takingDown && (
-            <div className="note-acts" role="group" aria-label="Note">
-              <button type="button" className={'btn' + (roomOn ? ' btn-primary' : '')} data-note-room aria-pressed={roomOn} onClick={startRoom}>
-                <Icon name={roomOn ? 'stop' : 'mic'} size="1.1em" />{roomOn ? 'Stop' : 'Record the room'}
-              </button>
-              <button type="button" className="btn" data-note-photo onClick={takePhoto}>
-                <Icon name="camera" size="1.1em" />Take a photo
-              </button>
+            <div className="note-acts note-acts-main" role="group" aria-label="Note">
+              {!voice && <button type="button" className="btn btn-primary note-walk-talk" data-note-talk data-voice-open onClick={turns.length ? openVoice : startWalkHere}>
+                <Icon name="wave" size="1.3em" />{turns.length ? 'Talk with Luna' : 'Start walk'}
+              </button>}
               <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
                 <Icon name="close" size="1.1em" />Done for now
               </button>
+              <span className="ai-compose-more-wrap"><MoreMenu label="More" named="More for this note" items={noteMore} /></span>
             </div>
           )}
           {takingDown && placeAsk && (
@@ -2712,7 +2835,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
               </div>
             </div>
           )}
-          {takingDown && (
+          {takingDown && !placeOpen && !!walkF?.position && <p className="sub" data-note-place>At: {placeSaid(walkF.position) || 'A place not named'}</p>}
+          {takingDown && (placeOpen || !walkF?.position) && (
             <form className="note-where" data-note-where onSubmit={e => { e.preventDefault(); markPlace(); }}>
               {walkF?.position && <p className="sub" data-note-place>Last place: {placeSaid(walkF.position) || 'A place not named'}</p>}
               <label>
