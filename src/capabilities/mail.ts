@@ -93,7 +93,11 @@ async function draftOf(ctx: CapCtx, input: DraftIn) {
   if ((!input.message && !input.repeat) || input.chartId || input.reportId) {
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const out = thisOf(outputsOf(c.s.facts), { chartId: input.chartId, reportId: input.reportId, now: ctx.now });
+    const outputs = outputsOf(c.s.facts);
+    /* a report with photos goes with them as pictures, small enough to attach (lib/data/reportPhotos) */
+    const chosen = input.reportId ? outputs.reports.find(r => r.id === input.reportId) : outputs.reports[outputs.reports.length - 1];
+    const images = chosen?.sections.some(s => s.photos?.length) ? await (await import('../lib/data/reportPhotos')).reportPhotoImages(chosen, (await import('../lib/data/reportPhotos')).HTML_PHOTO_BUDGET).catch(() => undefined) : undefined;
+    const out = thisOf(outputs, { chartId: input.chartId, reportId: input.reportId, now: ctx.now, ...(images ? { images } : {}) });
     if ('why' in out) return { ok: false as const, why: out.why };
     artifact = out;
   }

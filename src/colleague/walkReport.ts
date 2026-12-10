@@ -11,7 +11,8 @@
 import { getStudy, patchStudy } from '../db';
 import { uid } from '../lib/ids';
 import type { ToolStudy } from '../lib/study';
-import type { ConvReport, ReportSection } from '../lib/data/outputs';
+import type { ConvReport, ReportPhoto, ReportSection } from '../lib/data/outputs';
+import { HTML_PHOTO_BUDGET, reportPhotoImages } from '../lib/data/reportPhotos';
 import { reportHtml } from '../lib/data/reportHtml';
 import { saveHtmlArtifact } from './htmlArtifacts';
 import { factsOfConversation, turnsOfConversation } from './conversation';
@@ -19,6 +20,7 @@ import { readWalkCue } from './liveWalk';
 import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
 import { resumeIntent } from './resume';
 import { recallIntent } from './recall';
+import { handOverIntent } from './handIntent';
 
 export type Audience = 'out' | 'us';
 export interface WalkReportState { status: 'asked' | 'building' | 'done'; audience: Audience; reportId: string; askedAt: number; startedAt?: number; finishedAt?: number; artifactId?: string; title?: string }
@@ -46,7 +48,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return !!walkReportAsk(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return !!walkReportAsk(t) || !!handOverIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -63,13 +65,15 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
   const turns = turnsOfConversation(f).filter(t => !t.struck);
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
-  const said: string[] = []; const actions: string[] = []; const open: string[] = []; const photos: string[] = [];
+  const said: string[] = []; const actions: string[] = []; const open: string[] = []; const photos: string[] = []; const pictures: ReportPhoto[] = [];
   turns.forEach((t, i) => {
     if (t.kind === 'photo') {
       const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
       const read = next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
       const caption = (t.text ?? '').trim();
-      photos.push(`${clock(t.at)} — ${caption || 'Photo'}${read ? `. Read from it: ${read.replace(/\s+/g, ' ').slice(0, 600)}` : ''}`);
+      const reading = read ? read.replace(/\s+/g, ' ').slice(0, 600) : '';
+      photos.push(`${clock(t.at)} — ${caption || 'Photo'}${reading ? `. Read from it: ${reading}` : ''}`);
+      pictures.push({ blobKey: (t as { media?: { blobKey?: string } }).media?.blobKey ?? '', at: t.at, caption, ...(reading ? { read: reading } : {}) });
       return;
     }
     if (t.kind === 'reply') return;
@@ -92,7 +96,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
       `${said.length} observation${said.length === 1 ? '' : 's'}, ${photos.length} photo${photos.length === 1 ? '' : 's'}, ${actions.length} action${actions.length === 1 ? '' : 's'}.`,
     ].join(' ') },
     { id: `${state.reportId}-seen`, kind: 'text', heading: 'What we saw and said', text: list(said, 'Nothing was said on the walk yet.') },
-    ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, '') }] : []),
+    ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, ''), photos: pictures }] : []),
     ...(reading ? [{ id: `${state.reportId}-board`, kind: 'text' as const, heading: `From the board: ${reading.title}`, text: list(reading.lines.map(l => l.text), '') }] : []),
     { id: `${state.reportId}-actions`, kind: 'text', heading: 'Actions and next steps', text: list(actions, 'No action was said on the walk.') },
     ...(open.length ? [{ id: `${state.reportId}-open`, kind: 'text' as const, heading: 'Questions still open', text: list(open, '') }] : []),
@@ -111,7 +115,9 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   const state = study && (factsOfConversation(study) as Facts).walkReport;
   if (!study || !state) return undefined;
   const built = buildWalkReport(study, state, now);
-  const blob = reportHtml({ report: built.report, results: new Map(), charts: new Map(), printed: new Date(now).toLocaleDateString('en-GB') });
+  /* the photos go in as pictures, small enough to travel as an email attachment (lib/data/reportPhotos) */
+  const images = built.photos ? await reportPhotoImages(built.report, HTML_PHOTO_BUDGET).catch(() => undefined) : undefined;
+  const blob = reportHtml({ report: built.report, results: new Map(), charts: new Map(), printed: new Date(now).toLocaleDateString('en-GB'), ...(images ? { images } : {}) });
   const html = await blob.text();
   const artifact = await saveHtmlArtifact(cid, built.report, html);
   await patchStudy(cid, cur => {
@@ -164,7 +170,7 @@ export async function finishWalkReport(cid: string, now: number): Promise<WalkRe
   const b = await saveWalkReport(cid, now, 'done');
   if (!b) return undefined;
   return {
-    words: `Your walk report “${b.report.title}” is finished — ${counted(b)}. It is in Artifacts: download it as a PDF or Word file, or print it. To send it, say “send the report to” and a name from your contacts.`,
+    words: `Your walk report “${b.report.title}” is finished — ${counted(b)}. It is in Artifacts. Tap Hand over, or say “hand it over”, for the PDF to give to someone (“give me the Word file” for Word). To email it, say “send the report to” and a name from your contacts.`,
     artifact: { id: b.artifactId, title: b.report.title },
   };
 }

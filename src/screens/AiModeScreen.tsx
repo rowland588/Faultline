@@ -123,6 +123,9 @@ import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { pickResume, resumeIntent } from '../colleague/resume';
 import { pickRecall, recallIntent, recallNone, recallSays, recallSpan } from '../colleague/recall';
 import { finishWalkReport, walkReportTurn } from '../colleague/walkReport';
+import { handOverTurn } from '../colleague/handOver';
+import { handOverIntent } from '../colleague/handIntent';
+import { ContinueChip, lastChatOf, type LastChat } from '../colleague/ContinueChip';
 import { describePage } from '../colleague/pageLens';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
@@ -260,6 +263,10 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
   const walkList = useWalks(all);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;
+  /* "CONTINUE: <last conversation>" on a new, empty chat (10 December, colleague/ContinueChip) — the same pick as the words "continue" */
+  const hereLine = pageScope?.kind === 'line' ? pageScope.wsId : undefined;
+  const hereProject = pageScope?.kind === 'project' ? pageScope.projectId : undefined;
+  const lastChat = useMemo(() => lastChatOf(all, { lineId: hereLine, projectId: hereProject }), [all, hereLine, hereProject]);
   const allRef = useRef(all); allRef.current = all;
   const [walkAsk, setWalkAsk] = useState<{ kind: 'choose'; place: string; walks: WalkRef[] } | { kind: 'offer'; place: string } | null>(null);
   const walkAskRef = useRef(walkAsk); walkAskRef.current = walkAsk;
@@ -451,7 +458,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -475,7 +482,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -536,7 +543,7 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], onResumeWalk, onWalkWords }: {
+function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   /** Stop the note and show Notes. The lines already kept stay there. */
   onEndNote?: () => void;
@@ -546,6 +553,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   walk?: WalkStart;
   /** The walks in the customer in hand, newest first. */
   walks?: WalkRef[];
+  /** The conversation a new, empty chat offers to carry on. */
+  lastChat?: LastChat;
   onResumeWalk?: (w: WalkRef) => void;
   /** The words, if they are a walk command, handled — and what to say. Null when they are not. */
   onWalkWords?: (text: string) => WalkReply | null;
@@ -1661,7 +1670,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   /* ANSWERED IN CODE (12 November, docs/AI-COST.md step 0): while stops are timed, words that are exactly a tap said out loud — the
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
+  /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
+  const saidByCode = async (cid: string, wr: { words: string; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+    if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
+    if (hall) setHallGlass(wr.words);
+    if (canSpeak() && (voiceOn.current || spokenNow)) {
+      cutSpeech();
+      if (voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(wr.words); }
+      speak(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+    }
+  };
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
+    /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
+       conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
+    if (handOverIntent(text)) {
+      const handed = await handOverTurn(cid, text, Date.now());
+      if (handed) { await saidByCode(cid, handed, spokenNow); return true; }
+    }
     /* A note keeps the line. She works only when addressed, or when the line asks for a document. */
     const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     if (isNote(noted) || startsNote(text)) {
@@ -1669,17 +1695,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       /* THE WALK BUILT INTO A REPORT (10 December, colleague/walkReport): asked, confirmed, built as the walk goes, finished at its end */
       if (isNote(noted) || takingDownRef.current) {
         const wr = await walkReportTurn(cid, text, Date.now());
-        if (wr) {
-          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
-          if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
-          if (hall) setHallGlass(wr.words);
-          if (canSpeak() && (voiceOn.current || spokenNow)) {
-            cutSpeech();
-            if (voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(wr.words); }
-            speak(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-          }
-          return true;
-        }
+        if (wr) { await saidByCode(cid, wr, spokenNow); return true; }
       }
       if ((isNote(noted) || takingDownRef.current) && await finishWalkRef.current(cid, text)) {
         if (recordsRoom(text)) beginRoomRef.current();
@@ -2243,10 +2259,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         if (target) {
           if (!heard) setBox('');
           setSaid(null);
-          const listening = voiceOn.current;
+          /* the voice lens carried on (10 December): she was heard, so the microphone is open again in the conversation opened */
+          const inVoice = voiceOn.current;
+          const listening = inVoice || wasSpoken;
           const go = () => resumeConversation(target.id, listening);
           const words = target.onScreen ? 'Carrying on where we left off here.' : 'Carrying on from our last conversation.';
-          if (listening && wasSpoken && canSpeak()) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, () => go()); }
+          if (inVoice && wasSpoken && canSpeak()) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, () => go()); }
           else go();
           return;
         }
@@ -2375,6 +2393,18 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     await finishWalkRef.current(cid, text);
     if (listenAfter && !roomDown.current) beginRoom();
   };
+  /* THE HAND OVER BUTTON (10 December): a walk with a report building, or finished — the PDF made now, with its photos, and handed over */
+  const walkReportStatus = (facts as { walkReport?: { status?: string } } | undefined)?.walkReport?.status;
+  const handable = takingDown && (walkReportStatus === 'building' || walkReportStatus === 'done');
+  const [handing, setHanding] = useState(false);
+  const handOverPress = () => {
+    const cid = sid.current;
+    if (!cid || handing) return;
+    setHanding(true);
+    void (async () => {
+      try { const handed = await handOverTurn(cid, 'hand it over', Date.now()); if (handed) await saidByCode(cid, handed, false); } finally { setHanding(false); }
+    })();
+  };
   const endNote = () => {
     void (async () => {
       if (roomDown.current) await stopRoom();
@@ -2384,8 +2414,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       /* the walk is over: a report building from it is finished, and said, before the note is left (colleague/walkReport) */
       if (sid.current) {
         const done = await finishWalkReport(sid.current, Date.now()).catch(() => undefined);
-        if (done) await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
-        if (done && canSpeak()) speak(done.words);
+        if (done) {
+          await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
+          if (canSpeak()) speak(done.words);
+          /* the report is finished and the note stays open, so the Hand over button is there; Done for now again leaves */
+          return;
+        }
       }
       (onEndNote ?? onNew)();
     })();
@@ -2883,6 +2917,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
+              {lastChat && !study && lastChat.id !== sid.current && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
             </li>
           )}
           {turns.length === 0 && takingDown && (
@@ -2925,6 +2960,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <div className="note-acts note-acts-main" role="group" aria-label="Note">
               {!voice && <button type="button" className="btn btn-primary note-walk-talk" data-note-talk data-voice-open onClick={turns.length ? openVoice : startWalkHere}>
                 <Icon name="wave" size="1.3em" />{turns.length ? 'Talk with Luna' : 'Start walk'}
+              </button>}
+              {handable && <button type="button" className="btn btn-primary" data-hand-over disabled={handing} onClick={handOverPress} title="The report as a PDF to download, read, and hand to someone. Say “give me the Word file” for Word.">
+                <Icon name="download" size="1.1em" />{handing ? 'Making it…' : 'Hand over'}
               </button>}
               <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
                 <Icon name="close" size="1.1em" />Done for now

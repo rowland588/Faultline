@@ -11,7 +11,7 @@ import { chartSvg, svgToPng } from './chartSvg';
 import { chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
 import { INK, INK2, LINE, MUTED, WARN, BRAND } from '../reportKit';
 
-export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string }
+export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string; /** The pictures of a report's photos; read from this device when not given (lib/data/reportPhotos). */ images?: ReadonlyMap<string, import('./reportPhotos').PhotoImage> }
 
 const fmt = (v: number | string | null) => (v === null ? 'not recorded' : typeof v === 'number' ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-GB') : String(Math.round(v * 100) / 100)) : v);
 
@@ -71,6 +71,8 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   ]);
   const { SIZE, box, heading, rows, text, wrap, font } = blocks;
   const [pics, stations] = await Promise.all([pictures(i), stationPictures(i.report)]);
+  /* THE PHOTOS, AS PICTURES (10 December): read from this device, all at one size that keeps the paper a sensible weight */
+  const images = i.images ?? (i.report.sections.some(s => s.photos?.length) ? await (await import('./reportPhotos')).reportPhotoImages(i.report, (await import('./reportPhotos')).FILE_PHOTO_BUDGET) : new Map());
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const PW = 595.28, PH = 841.89, M = 42, CW = PW - 2 * M;
   const out: import('../report/flow').Block[] = [];
@@ -159,6 +161,24 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
           f.doc.text(String(index + 1), f.x + 31, y + 16);
           font(f.doc, 11, 'normal', INK);
           f.doc.text(wrap(f.doc, step, f.w - 52, 11), f.x + 49, y + 16);
+        }));
+      }
+    } else if (s.photos?.length) {
+      for (const [n, p] of s.photos.entries()) {
+        const img = images.get(p.blobKey);
+        const said = `Photo ${n + 1} · ${new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${p.caption ? ' — ' + p.caption : ''}`;
+        const read = p.read ? `Read from it: ${p.read}` : '';
+        const fit = (w: number) => { if (!img) return { w: 0, h: 0 }; const k = Math.min(Math.min(w * 0.8, 380) / img.width, 250 / img.height); return { w: img.width * k, h: img.height * k }; };
+        out.push(box(f => fit(f.w).h + 8 + wrap(f.doc, said, f.w, 9.5, 'bold').length * 12 + (read ? wrap(f.doc, read, f.w, 9).length * 11.5 : 0) + (img ? 8 : 14), (f, y) => {
+          let top = y;
+          if (img) {
+            const size = fit(f.w);
+            try { f.doc.addImage(img.dataUrl, 'JPEG', f.x, y, size.w, size.h, undefined, 'FAST'); } catch { /* the words below still print */ }
+            f.doc.setDrawColor(LINE); f.doc.rect(f.x, y, size.w, size.h);
+            top = y + size.h + 4;
+          } else { font(f.doc, 9, 'normal', WARN); f.doc.text('The picture is not on this device.', f.x, y + 10); top = y + 14; }
+          font(f.doc, 9.5, 'bold', INK); const l1 = wrap(f.doc, said, f.w, 9.5, 'bold'); f.doc.text(l1, f.x, top + 9);
+          if (read) { font(f.doc, 9, 'normal', INK2); f.doc.text(wrap(f.doc, read, f.w, 9), f.x, top + 9 + l1.length * 12); }
         }));
       }
     } else if (s.text) for (const para of s.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) out.push(text({ text: para, size: SIZE.body, after: 7, colour: s.kind === 'recommendation' ? INK2 : INK }));

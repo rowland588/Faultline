@@ -1,0 +1,4 @@
+.continue-chip { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: min(100%, 420px); margin: 14px auto 0; min-height: 56px; padding: 8px 16px; border-radius: 14px; text-align: left; font-weight: 600; }
+.continue-chip span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.continue-chip small { font-size: .78rem; font-weight: 450; opacity: .8; }
+.continue-chip b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

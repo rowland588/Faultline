@@ -145,6 +145,8 @@ The look is minimal v2 (`docs/design/minimal-v2`; `docs/BRAND.md`). **The frame:
 
 **Walk full screen (10 December, colleague/WalkButtons):** in an empty note, beside Start walk and Continue walk, **Walk full screen** (`data-walk-full`) opens a new walk in Conversation mode (#/ai/conversation), listening. Not shown in Conversation mode itself.
 
+**Hand over (10 December, colleague/handOver):** in a walk note with a report building or finished, **Hand over** (`data-hand-over`) sits beside Done for now. It makes the report as a PDF with its photos, downloads it and holds it in the bar at the foot (Open, Send). Also by voice: "hand it over", "give me the PDF", "export as Word". A new empty chat shows **Continue: <last conversation>** (`data-continue-chat`).
+
 ## Problems' filters in one fold; the top bar keeps the place — 19 November
 
 **Problems:** the state chips (Open · Critical · High · Low · Late · Done — the counts and the filters at once) stay; the line, project and owner pickers, the word search and By line · By who · By waste are one fold, *Filter and group*, its line saying what is applied ("Everything, by line"; "Line 7 · Dave · by who"). Open at a desk, shut on a phone, as every fold is — on a phone the five rows before the first problem are one. **The top bar:** *How it works* is a **?** button beside the search (its words its tooltip and its name for a reader), never a second search-sized box; the search shrinks before the place does and its words stay on one line; in the place, the page words (*Tools*, *Capability*) stay whole and the long place name is the one shortened; from 720 to 1279 px the search is its icon. At 1440 a tool record reads *Projects › Seal open on arrival… › Tools › Capability*.

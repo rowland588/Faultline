@@ -50,7 +50,7 @@ import { LunaSlot } from '../colleague/LunaHost';
 import { LunaChanged } from '../colleague/LunaChanged';
 import { LunaTalk } from '../colleague/LunaTalk';
 import { CaseBar } from '../colleague/CaseFile';
-import { deskWide, lunaPanel, setLunaPanel, useLunaPanel } from '../colleague/lunaPanel';
+import { deskWide, lunaPanel, setLunaPanel, talkToLuna, useLunaPanel } from '../colleague/lunaPanel';
 import { useAiMode } from '../colleague/aiMode';
 import { isEnvRoute } from '../colleague/environment';
 /* Luna's home says when the cloud refused work or a file is too big, as the Story and the Lines page do — it is the first page now, and
@@ -199,7 +199,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
         <aside className={'luna-panel is-' + panel} aria-label="Luna" data-luna-panel={panel}>
           <LunaSlot kind="panel" className="luna-slot-panel" />
           {panel === 'min' && (
-            <button type="button" className="luna-min" data-luna-min onClick={() => setLunaPanel('open')}>
+            <button type="button" className="luna-min" data-luna-min onClick={talkToLuna} aria-label="Talk to Luna">
               <LunaGlobe className="luna-min-orb" /><span className="luna-min-s">tap to talk</span>
             </button>
           )}
