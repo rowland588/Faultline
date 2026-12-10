@@ -157,6 +157,13 @@ export function box(height: (f: Frame) => number, draw: (f: Frame, y: number) =>
   return { height, draw, after };
 }
 
+/** A FIXED PAGE (a poster, a one-page handout): a portrait A4 page of its own, between the flow's pages, that the caller draws edge to
+ *  edge itself. The flow ends the page it is on, adds this one, and carries on after it on a fresh page. The page's size is given so
+ *  the drawing can fill it; the report's footer line is drawn over it as over every page, so leave the last 40 pt free. */
+export function fixedPage(draw: (doc: jsPDF, page: { w: number; h: number }) => void): Block {
+  return pagesOf(f => { f.doc.addPage('a4', 'portrait'); draw(f.doc, { w: f.doc.internal.pageSize.getWidth(), h: f.doc.internal.pageSize.getHeight() }); });
+}
+
 /** Pages of its own, between the flow's pages. */
 export function pagesOf(insert: (f: Frame) => Promise<void> | void, o: { float?: boolean } = {}): Block {
   return { height: () => 0, draw: () => undefined, insert, float: o.float };

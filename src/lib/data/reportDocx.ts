@@ -49,6 +49,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
     const extras = () => {
       if (s.meaning) blocks.push(`<w:p>${run('What it means: ', true)}${run(s.meaning)}</w:p>`);
       if (s.open) blocks.push(`<w:p>${run('Still open: ', true)}${run(s.open)}</w:p>`);
+      for (const p of s.panels ?? []) { blocks.push(`<w:p>${run(p.label + ':', true)}</w:p>`); for (const it of p.items) blocks.push(para('• ' + it)); }
       for (const c of s.calcs ?? []) {
         blocks.push(`<w:p>${run(c.result + ' ' + c.unit + ' — ' + c.label + ' ', true)}${run('[' + src(c.source) + ']', false, true)}</w:p>`);
         blocks.push(`<w:p>${run(c.worked + '  (' + c.formula + ')', false, true)}</w:p>`);
