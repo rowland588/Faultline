@@ -141,6 +141,10 @@ describe('a charter goes to the charter, never the Define sheet', () => {
     const chat = newConversation({id: 'chat', name: 'Packing', folderId: folder.id, at: NOW});
     expect(await documentProject(ctx, chat)).toBe(pid);
     expect(await documentProject(ctx, chat, 'other-line')).toBeUndefined();
+    const threaded = newConversation({id: 'threaded', name: 'Bagger', at: NOW, thread: {
+      id: 'one', title: 'Packing line', scope: {projectId: pid},
+    }});
+    expect(await documentProject(ctx, threaded, 'other-line')).toBeUndefined();
     const thread = {id: 'loose', title: 'Separate work', scope: {}, status: 'current' as const,
       mode: 'standalone' as const, notes: [], refs: [], at: NOW};
     const standalone = {...chat, facts: {...chat.facts, threads: [thread]}};

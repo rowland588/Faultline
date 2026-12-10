@@ -68,12 +68,13 @@ export const toolCatalogue: Capability = {
 
 /* ------------------------------------------------------------------ start_draft */
 
-async function scopeFor(s: ToolStudy, input: { lineId?: string; projectId?: string }): Promise<{ ok: true; scope: ColleagueDraft['scope']; lineName?: string; threadId?: string } | { ok: false; why: string }> {
+async function scopeFor(s: ToolStudy, input: { lineId?: string; projectId?: string }, documentCtx?: CapCtx): Promise<{ ok: true; scope: ColleagueDraft['scope']; lineName?: string; threadId?: string } | { ok: false; why: string }> {
   const threads = (Array.isArray((s.facts as { threads?: unknown }).threads) ? (s.facts as { threads: ColleagueThread[] }).threads : []);
   const cur = threads.find(t => t.status === 'current');
   /* standalone work or just talk takes no project from the subject (9 November — "a conversation must not be forced into a project") */
   const free = cur?.mode === 'standalone' || cur?.mode === 'talk';
-  const lineId = input.lineId ?? cur?.scope.lineId, projectId = input.projectId ?? (free ? undefined : cur?.scope.projectId);
+  const lineId = input.lineId ?? cur?.scope.lineId;
+  const projectId = input.projectId ?? (documentCtx ? await documentProject(documentCtx, s, input.lineId) : free ? undefined : cur?.scope.projectId);
   const [line, p] = await Promise.all([lineId ? getWorkspace(lineId) : undefined, projectId ? getProject(projectId) : undefined]);
   if (input.lineId && !line) return { ok: false, why: 'There is no line with that id on this device — find it by name first.' };
   if (input.projectId && (!p || p.deletedAt)) return { ok: false, why: 'There is no project with that id on this device — find it by name first.' };
@@ -92,8 +93,7 @@ export const startDraft: Capability = {
     if (!fields) return { ok: false, why: `There is no ${input.kind === 'calc' ? 'calculator' : input.kind === 'doc' ? 'document' : input.kind === 'check' ? 'check log' : input.kind === 'scored' ? 'register to fill' : 'tool'} with the key “${input.key}” — look in the tool catalogue first.` };
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const projectId = input.projectId ?? (input.kind === 'doc' ? await documentProject(ctx, c.s, input.lineId) : undefined);
-    const sc = await scopeFor(c.s, {...input, projectId});
+    const sc = await scopeFor(c.s, input, input.kind === 'doc' ? ctx : undefined);
     if (!sc.ok) return sc;
     const tool = toolTitle(input.kind, input.key);
     /* never a second draft of the same tool for the same place in one conversation — the one in hand is carried on */
