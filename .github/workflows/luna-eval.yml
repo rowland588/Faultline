@@ -15,7 +15,7 @@ on:
         description: 'Model to examine with the existing shared check allowance'
         type: choice
         default: configured
-        options: [configured, grok]
+        options: [configured, grok, openai]
       runs:
         description: 'How many runs of the exam'
         required: true

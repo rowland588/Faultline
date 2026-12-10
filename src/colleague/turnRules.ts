@@ -26,7 +26,7 @@ import type { Prepared, Step } from './colleagueAsk';
 import type { FigureSource } from './figureCheck';
 import { addRefs, appendAction, changeThreads, changeTurn, currentThread, earlierSteps, factsOfConversation, focusText, isConversation, turnsOfConversation, type Thread, type Used } from './conversation';
 import { carriedDraftLines } from '../capabilities/drafts';
-import { projectDocumentDrafts } from '../capabilities/draftStore';
+import { documentProject, projectDocumentDrafts } from '../capabilities/draftStore';
 import { projectMethodLabel } from '../lib/planModel';
 import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
@@ -151,10 +151,10 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     ? await pictureNow(Date.now(), projectVisible && client ? client : undefined).catch(e => { console.warn('what stands now could not be read', e); return undefined; })
     : undefined;
   const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
-  const opId = currentThread(f.threads ?? [])?.scope.projectId;
+  const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
+  const opId = await documentProject(who, study);
   let carriedDrafts: string[] | undefined;
   if (opId && study && isConversation(study)) {
-    const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
     const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
     const here = new Set((f.drafts ?? []).map(d => d.id));
     const open = rows.map(row => row.d).filter(d => d.status === 'draft' && !here.has(d.id));

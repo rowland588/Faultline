@@ -12,7 +12,7 @@
  * Locals change only the conversation's draft (facts.drafts on the AI Mode conversation): nothing is a record until the person
  * says yes to make_record's card. Pure work is in ./drafts. */
 import { getProject, getStudy, getWorkspace, listAllStandards, patchStudy, putStudy } from '../db';
-import { conversation, draftIn, draftsOf, projectDocumentDrafts, putDraft, writeDrafts } from './draftStore';
+import { conversation, documentProject, draftIn, draftsOf, projectDocumentDrafts, putDraft, writeDrafts } from './draftStore';
 import { charterHome, charterRoute } from './documentHome';
 import { docDefOf } from '../tools/doc/custom';
 import { valuesOf } from '../tools/doc/doc';
@@ -28,6 +28,7 @@ import {
   adaptDraft, applyDraft, baseFields, captured, changedSinceMade, draftNoun, draftSaid, FIELD_NAME, fieldsForColleague, fieldsOf, fillableTools, fillDraft,
   madeSnapshot, metricsOf, missing, nameOf, toolTitle, toRecord, type FillItem,
 } from './drafts';
+import { HOW_SAID } from './types';
 import type { CapCtx, CapRef, CapResult, Capability, ColleagueDraft, ColleagueThread, DraftField, DraftKind } from './types';
 import { lineRef, plural, projectRef } from './util';
 import { alikeRecords, destinationOf, modeOf, recordSaid } from './understand';
@@ -68,12 +69,13 @@ export const toolCatalogue: Capability = {
 
 /* ------------------------------------------------------------------ start_draft */
 
-async function scopeFor(s: ToolStudy, input: { lineId?: string; projectId?: string }): Promise<{ ok: true; scope: ColleagueDraft['scope']; lineName?: string; threadId?: string } | { ok: false; why: string }> {
+async function scopeFor(s: ToolStudy, input: { lineId?: string; projectId?: string }, documentCtx?: CapCtx): Promise<{ ok: true; scope: ColleagueDraft['scope']; lineName?: string; threadId?: string } | { ok: false; why: string }> {
   const threads = (Array.isArray((s.facts as { threads?: unknown }).threads) ? (s.facts as { threads: ColleagueThread[] }).threads : []);
   const cur = threads.find(t => t.status === 'current');
   /* standalone work or just talk takes no project from the subject (9 November — "a conversation must not be forced into a project") */
   const free = cur?.mode === 'standalone' || cur?.mode === 'talk';
-  const lineId = input.lineId ?? cur?.scope.lineId, projectId = input.projectId ?? (free ? undefined : cur?.scope.projectId);
+  const lineId = input.lineId ?? cur?.scope.lineId;
+  const projectId = input.projectId ?? (documentCtx ? await documentProject(documentCtx, s, input.lineId) : free ? undefined : cur?.scope.projectId);
   const [line, p] = await Promise.all([lineId ? getWorkspace(lineId) : undefined, projectId ? getProject(projectId) : undefined]);
   if (input.lineId && !line) return { ok: false, why: 'There is no line with that id on this device — find it by name first.' };
   if (input.projectId && (!p || p.deletedAt)) return { ok: false, why: 'There is no project with that id on this device — find it by name first.' };
@@ -92,7 +94,7 @@ export const startDraft: Capability = {
     if (!fields) return { ok: false, why: `There is no ${input.kind === 'calc' ? 'calculator' : input.kind === 'doc' ? 'document' : input.kind === 'check' ? 'check log' : input.kind === 'scored' ? 'register to fill' : 'tool'} with the key “${input.key}” — look in the tool catalogue first.` };
     const c = await conversation(ctx);
     if (!c.ok) return c;
-    const sc = await scopeFor(c.s, input);
+    const sc = await scopeFor(c.s, input, input.kind === 'doc' ? ctx : undefined);
     if (!sc.ok) return sc;
     const tool = toolTitle(input.kind, input.key);
     /* never a second draft of the same tool for the same place in one conversation — the one in hand is carried on */
@@ -153,7 +155,7 @@ export const resumeDocument: Capability = {
 
 /* ------------------------------------------------------------------ fill_draft */
 
-const HOW_ALL = ['observed', 'reported', 'measured', 'calculated', 'hypothesised', 'unknown', 'verified'];
+const HOW_ALL: readonly string[] = [...HOW_SAID, 'verified'];
 
 export const fillDraftCap: Capability = {
   name: 'fill_draft', title: 'Fill it in', kind: 'local',
@@ -171,7 +173,7 @@ export const fillDraftCap: Capability = {
       const odd = Object.keys(x).filter(k => !['field', 'value', 'how', 'said'].includes(k));
       if (odd.length) return { ok: false, why: `A value has fields it does not take: ${odd.join(', ')}.` };
       if (typeof x.field !== 'string' || !x.field.trim()) return { ok: false, why: 'Each value names its field.' };
-      if (typeof x.how !== 'string' || !HOW_ALL.includes(x.how)) return { ok: false, why: `Say how “${x.field}” is known: ${HOW_ALL.filter(h => h !== 'verified').join(', ')}.` };
+      if (typeof x.how !== 'string' || !HOW_ALL.includes(x.how)) return { ok: false, why: `Say how “${x.field}” is known: ${HOW_SAID.join(', ')}.` };
       if (x.said !== undefined && typeof x.said !== 'string') return { ok: false, why: 'What was said is words.' };
       items.push({ field: x.field.trim(), value: x.value, how: x.how, ...(typeof x.said === 'string' ? { said: x.said } : {}) });
     }

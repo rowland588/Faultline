@@ -44,7 +44,11 @@ const SUITE = process.argv.includes('--suite') ? process.argv[process.argv.index
 const SEC = `[data-exam-suite="${SUITE}"]`;
 const RUNS = Number(process.argv[process.argv.indexOf('--runs') + 1]) > 0 && process.argv.includes('--runs') ? Number(process.argv[process.argv.indexOf('--runs') + 1]) : 1;
 fs.mkdirSync(OUT, { recursive: true });
-const grokExam = process.env.LUNA_EXAM_PROVIDER === 'grok';
+const provider = process.env.LUNA_EXAM_PROVIDER || 'configured';
+if (!['configured', 'grok', 'openai'].includes(provider)) throw new Error('Unsupported exam provider: ' + provider);
+const selectedProvider = provider === 'configured' ? undefined : provider;
+if (SUITE.startsWith('grok-') && selectedProvider === 'openai') throw new Error('Choose a Grok provider for a Grok probe.');
+const matchesProvider = (name, model) => (name === 'grok' ? /^grok[-.]/i : /^(?:gpt-|o[0-9])/i).test(model ?? '');
 const CORS = { 'access-control-allow-origin': '*' };
 
 /** every ask to the live service, timed */
@@ -67,7 +71,7 @@ async function freshDevice() {
     let status = 0, text = '', type = 'application/json', firstMs = null;
     // A lost paid response may already have been generated. Record the failure without replaying the turn.
     try {
-      const res = await fetch(GATEWAY, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ANON}`, apikey: ANON, 'x-check-key': KEY }, body: JSON.stringify(grokExam ? {...body, checkProvider: 'grok'} : body) });
+      const res = await fetch(GATEWAY, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ANON}`, apikey: ANON, 'x-check-key': KEY }, body: JSON.stringify(selectedProvider ? {...body, checkProvider: selectedProvider} : body) });
       status = res.status; type = res.headers.get('content-type') ?? type;
       /* AS IT IS WRITTEN (11 November): the app asks the colleague as a stream — read as it comes, the time to the first words kept;
          the browser is handed the whole stream at once (a route answers whole), which the app reads the same */
@@ -87,8 +91,8 @@ async function freshDevice() {
     try {
       const answer = answerOf();
       model = answer.model;
-      if (grokExam && (!answer.ok || !/^grok[-.]/i.test(model ?? ''))) {
-        allowanceRefusal = {ok:false, why:answer.why || 'The exam could not verify a Grok response.'};
+      if (selectedProvider && (!answer.ok || !matchesProvider(selectedProvider, model))) {
+        allowanceRefusal = {ok:false, why:answer.why || 'The exam could not verify a response from ' + selectedProvider + '.'};
         text = JSON.stringify(allowanceRefusal);
         type = 'application/json';
       }
@@ -131,17 +135,18 @@ if (SUITE === 'grok-access') {
 }
 
 // Confirm the live route and its reported model before paying for a multi-turn fixture.
-if (grokExam || SUITE === 'grok-hello') {
+if (selectedProvider || SUITE === 'grok-hello') {
+  const expected = selectedProvider ?? 'grok';
   const probe = await fetch(GATEWAY, {
     method: 'POST', headers: {'content-type':'application/json', authorization:`Bearer ${ANON}`, apikey:ANON, 'x-check-key':KEY},
     signal: AbortSignal.timeout(120000),
-    body: JSON.stringify({task:'colleague', checkProvider:'grok', turns:[{role:'person',text:'Hello Luna.'}], images:[], focus:'', today:new Date().toISOString().slice(0,10)}),
+    body: JSON.stringify({task:'colleague', checkProvider:expected, turns:[{role:'person',text:'Hello Luna.'}], images:[], focus:'', today:new Date().toISOString().slice(0,10)}),
   });
   const answer = await probe.json();
-  const passed = probe.ok && answer.ok && /^grok[-.]/i.test(answer.model ?? '') && !!answer.reply?.trim();
-  const record = {passed:!!passed, status:probe.status, model:answer.model ?? null, reason:passed ? undefined : answer.why || 'Expected a Grok reply.'};
-  fs.writeFileSync(path.join(OUT, 'grok-preflight.json'), JSON.stringify(record,null,2));
-  console.log('Grok preflight', JSON.stringify(record));
+  const passed = probe.ok && answer.ok && matchesProvider(expected, answer.model) && !!answer.reply?.trim();
+  const record = {passed:!!passed, status:probe.status, model:answer.model ?? null, reason:passed ? undefined : answer.why || 'Expected a reply from ' + expected + '.'};
+  fs.writeFileSync(path.join(OUT, expected + '-preflight.json'), JSON.stringify(record,null,2));
+  console.log(expected + ' preflight', JSON.stringify(record));
   if (!passed) process.exit(2);
   if (SUITE === 'grok-hello') process.exit(0);
 }
@@ -159,10 +164,10 @@ for (let run = 1; run <= RUNS; run++) {
   const ms = asks.map(a => a.ms).sort((a, b) => a - b);
   const first = asks.filter(a => a.firstMs !== null).map(a => a.firstMs).sort((a, b) => a - b);
   const res = {
-    provider: process.env.LUNA_EXAM_PROVIDER || 'configured', models: [...new Set(asks.map(a => a.model).filter(Boolean))],
+    provider, models: [...new Set(asks.map(a => a.model).filter(Boolean))],
     suite: SUITE, run, at: new Date().toISOString(), minutes: +((Date.now() - t0) / 60_000).toFixed(1),
-    score: allowanceRefusal || (grokExam && !asks.some(a => a.model)) ? null : kept?.score ?? null,
-    incompleteReason: allowanceRefusal?.why ?? (grokExam && !asks.some(a => a.model) ? 'No Grok model reply recorded.' : null) ?? (kept ? null : 'The fixture did not save an exam result.'),
+    score: allowanceRefusal || (selectedProvider && !asks.some(a => a.model)) ? null : kept?.score ?? null,
+    incompleteReason: allowanceRefusal?.why ?? (selectedProvider && !asks.some(a => a.model) ? 'No model reply recorded for ' + selectedProvider + '.' : null) ?? (kept ? null : 'The fixture did not save an exam result.'),
     turns: kept?.turns ?? [], audit: kept?.audit ?? [], auditScore: kept?.auditScore ?? null,
     asks: { count: asks.length, medianMs: ms[Math.floor(ms.length / 2)] ?? null, p90Ms: ms[Math.floor(ms.length * 0.9)] ?? null, maxMs: ms.at(-1) ?? null, failed: asks.filter(a => a.status >= 400).length, streamed: asks.filter(a => a.streamed).length, firstWordsMedianMs: first[Math.floor(first.length / 2)] ?? null },
   };

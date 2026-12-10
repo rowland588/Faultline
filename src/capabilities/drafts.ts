@@ -36,6 +36,7 @@ import type { ScoredDef } from '../tools/scored/types';
 import { newChangeoverStudy } from '../tools/changeover/changeover';
 import { uid } from '../lib/ids';
 import { FACTORY_KEY, FACTORY_TOOL, factoryDraftSaid } from './factoryDraft';
+import { HOW_SAID } from './types';
 import type { ColleagueDraft, DraftEntry, DraftField, DraftKind, DraftRow, DraftValue, HowKnown } from './types';
 
 /* ================================================================== THE FIELD MAPS — read from the definitions */
@@ -195,7 +196,7 @@ export function metricsOf(d: ColleagueDraft): MetricValue[] {
 
 /* ================================================================== FILLING — every value checked against its field */
 
-const HOW_OK: readonly Exclude<HowKnown, 'verified'>[] = ['observed', 'reported', 'measured', 'calculated', 'hypothesised', 'unknown'];
+
 
 type Got = { ok: true; value: string | number } | { ok: false; why: string };
 
@@ -264,8 +265,8 @@ export function fillDraft(d: ColleagueDraft, items: readonly FillItem[], now: nu
     const f = fields.find(x => x.name === it.field) ?? fields.find(x => x.label.toLowerCase() === String(it.field).toLowerCase());
     if (!f) { refused.push(`${d.title} has no field “${it.field}” — its fields are ${fields.map(x => x.name).join(', ')}.`); continue; }
     if (it.how === 'verified') { refused.push(`“${f.label}” cannot be said to be verified — only a person marks that, in the app itself.`); continue; }
-    const how = (HOW_OK as readonly string[]).includes(it.how) ? it.how as Exclude<HowKnown, 'verified'> : undefined;
-    if (!how) { refused.push(`Say how “${f.label}” is known: ${HOW_OK.join(', ')}.`); continue; }
+    const how = (HOW_SAID as readonly string[]).includes(it.how) ? it.how as Exclude<HowKnown, 'verified'> : undefined;
+    if (!how) { refused.push(`Say how “${f.label}” is known: ${HOW_SAID.join(', ')}.`); continue; }
     const was = values[f.name];
     const got = f.type === 'list' ? checkRows(f, it.value, Array.isArray(was?.value) ? was?.value as DraftRow[] : undefined) : checkScalar(f, it.value);
     if (!got.ok) { refused.push(got.why); continue; }
