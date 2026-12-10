@@ -101,7 +101,7 @@ export function calcTiles(calcs: readonly ReportCalc[], big = false): Block[] {
 
 /** Every figure worked in full: the result and what it is on the left; the working, the formula and each input with its source on the right. */
 export function calcRow(c: ReportCalc): Block {
-  const L = 132;
+  const L = 124;
   const parts = (f: Frame) => {
     const w = f.w - L - 22;
     f.doc.setFont('courier', 'normal'); f.doc.setFontSize(7.6);
@@ -112,9 +112,9 @@ export function calcRow(c: ReportCalc): Block {
     const label = wrap(f.doc, c.label, L - 10, 7.6);
     return { worked, formula, inputs, note, label };
   };
-  const h = (f: Frame) => { const p = parts(f); return Math.max(30 + p.label.length * 9.5 + 10, 10 + p.worked.length * 9.5 + (p.formula.length + p.inputs.length + p.note.length) * 9 + 6); };
+  const h = (f: Frame) => { const p = parts(f); return Math.max(28 + p.label.length * 9 + 8, 8 + p.worked.length * 9 + (p.formula.length + p.inputs.length + p.note.length) * 8.4 + 5); };
   return {
-    height: f => h(f) + 5, after: () => 5,
+    height: f => h(f) + 4, after: () => 4,
     draw: (f, y) => {
       const p = parts(f), hh = h(f), est = c.source === 'estimated';
       f.doc.setFillColor(est ? C.amberSoft : '#ffffff'); f.doc.setDrawColor(est ? C.amber : LINE); f.doc.setLineWidth(0.6);
@@ -123,14 +123,14 @@ export function calcRow(c: ReportCalc): Block {
       nameFont(f.doc, 13, INK); f.doc.text(c.result, f.x + 10, y + 17);
       const rw = f.doc.getTextWidth(c.result);
       font(f.doc, 7.6, 'normal', INK2); f.doc.text(wrap(f.doc, c.unit, L - 16 - rw, 7.6)[0] ?? '', f.x + 13 + rw, y + 17);
-      font(f.doc, 7.6, 'normal', INK2); p.label.forEach((l, i) => f.doc.text(l, f.x + 10, y + 29 + i * 9.5));
-      pill(f.doc, f.x + 10, y + 30 + p.label.length * 9.5, sourceSaid(c.source), est ? C.amber : C.accentSoft, est ? '#ffffff' : sourceColour(c.source), 5.6);
-      let top = y + 13; const x = f.x + L;
+      font(f.doc, 7.6, 'normal', INK2); p.label.forEach((l, i) => f.doc.text(l, f.x + 10, y + 28 + i * 9));
+      pill(f.doc, f.x + 10, y + 29 + p.label.length * 9, sourceSaid(c.source), est ? C.amber : C.accentSoft, est ? '#ffffff' : sourceColour(c.source), 5.6);
+      let top = y + 12; const x = f.x + L;
       f.doc.setFont('courier', 'bold'); f.doc.setFontSize(7.6); f.doc.setTextColor(INK);
-      p.worked.forEach(l => { f.doc.text(l, x, top); top += 9.5; });
-      font(f.doc, 7.4, 'normal', MUTED); p.formula.forEach(l => { f.doc.text(l, x, top); top += 9; });
-      font(f.doc, 7.4, 'normal', INK2); p.inputs.forEach(l => { f.doc.text(l, x, top); top += 9; });
-      font(f.doc, 7.4, 'normal', MUTED); p.note.forEach(l => { f.doc.text(l, x, top); top += 9; });
+      p.worked.forEach(l => { f.doc.text(l, x, top); top += 9; });
+      font(f.doc, 7.4, 'normal', MUTED); p.formula.forEach(l => { f.doc.text(l, x, top); top += 8.4; });
+      font(f.doc, 7.4, 'normal', INK2); p.inputs.forEach(l => { f.doc.text(l, x, top); top += 8.4; });
+      font(f.doc, 7.4, 'normal', MUTED); p.note.forEach(l => { f.doc.text(l, x, top); top += 8.4; });
     },
   };
 }
@@ -173,7 +173,7 @@ export function photoGrid(photos: readonly { img?: { dataUrl: string; width: num
   for (let i = 0; i < photos.length; i += columns) {
     const row = photos.slice(i, i + columns);
     const colW = (f: Frame) => (f.w - (columns - 1) * 10) / columns;
-    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 300 : 190) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
+    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 190 : 190) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
     const capLines = (f: Frame, p: (typeof row)[number]) => wrap(f.doc, p.said + (p.read ? ' — Read from it: ' + p.read : ''), colW(f), 7.4).slice(0, 4);
     const h = (f: Frame) => Math.max(...row.map(p => fit(f, p).h + 6 + capLines(f, p).length * 9));
     out.push({
@@ -273,7 +273,7 @@ export function coverBlock(o: { title: string; cover: ReportCover; mark: string;
  *  — when it has one — the note under it as the table's last row, so it can never be left alone on a page of its own. */
 export function themedTable(table: { headings: string[]; rows: string[][] }, note?: string): Block {
   const cols = table.headings.length;
-  const weight = table.headings.map((h, c) => Math.min(40, Math.max(12, h.length, ...table.rows.map(r => (SOURCE_PILLS[r[c]] ? 12 : r[c].length)))));
+  const weight = table.headings.map((h, c) => Math.min(40, Math.max(12, h.length, ...table.rows.map(r => (SOURCE_PILLS[r[c]] ? 21 : r[c].length)))));
   const widths = (f: Frame) => { const sum = weight.reduce((a, b) => a + b, 0); return weight.map(w => (w / sum) * f.w); };
   const cell = (f: Frame, c: string, w: number, bold: boolean) => wrap(f.doc, c, w - 12, 8.5, bold ? 'bold' : 'normal');
   const rowOf = (cells: string[], header: boolean, zebra: boolean) => {
@@ -286,7 +286,7 @@ export function themedTable(table: { headings: string[]; rows: string[][] }, not
         else if (zebra) { f.doc.setFillColor(C.soft); f.doc.rect(f.x, y, f.w, hh, 'F'); }
         cells.forEach((c, k) => {
           const bold = header || k === 0, pillIs = !header && SOURCE_PILLS[c];
-          if (pillIs) pill(f.doc, x + 6, y + (hh - 11.5) / 2, c, pillIs[0], pillIs[1], 6.3);
+          if (pillIs) pill(f.doc, x + 6, y + 2.5, c, pillIs[0], pillIs[1], 6.3);
           else { const lines = cell(f, c, ws[k], bold); font(f.doc, 8.5, bold ? 'bold' : 'normal', header ? '#ffffff' : INK); f.doc.text(lines, x + 6, y + 10.5); }
           x += ws[k];
         });

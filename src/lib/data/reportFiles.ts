@@ -168,7 +168,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       if (s.meaning && !table) out.push(look.callout('What it means', s.meaning));
       if (s.open) out.push(look.callout('Still open', s.open, 'open'));
       if (s.calcs?.length && !s.tiles) out.push(...s.calcs.map(look.calcRow));
-      if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : 640)); }
+      if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : s.ownPage ? 640 : 430)); }
       if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));
       const photosFrom = out.length;
       if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photoColumns ?? 2));
