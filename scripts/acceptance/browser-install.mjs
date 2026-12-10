@@ -39,10 +39,10 @@ try {
   await install(t.page).click();
   assert.equal(await t.page.evaluate(() => window.installTestCalls), 1);
   await install(t.page).click();
-  assert.match(await t.page.locator('.install-instructions').innerText(), /Install page as app/);
+  assert.match(await t.page.locator('.install-instructions').innerText(), /Save and share/);
   await offer('expired');
   await install(t.page).click();
-  assert.match(await t.page.locator('.install-instructions').innerText(), /Install page as app/);
+  assert.match(await t.page.locator('.install-instructions').innerText(), /Save and share/);
   await offer('accepted');
   await install(t.page).click();
   await install(t.page).waitFor({ state: 'hidden' });

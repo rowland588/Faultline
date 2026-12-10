@@ -14,8 +14,13 @@ export function subscribeToInstall(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** Opened from its own icon (desktop app window, home-screen app), not a browser tab. */
+function runningAsInstalledApp(): boolean {
+  return ['standalone', 'minimal-ui', 'window-controls-overlay'].some(mode => window.matchMedia?.('(display-mode: ' + mode + ')')?.matches);
+}
+
 export function installState() {
-  if (installed || window.matchMedia?.('(display-mode: standalone)')?.matches ||
+  if (installed || runningAsInstalledApp() ||
       (navigator as Navigator & { standalone?: boolean }).standalone) return 'installed';
   if (prompting) return 'prompting';
   return offer ? 'ready' : 'browser';
