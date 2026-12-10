@@ -1,3 +1,4 @@
+import { comparisonProfile, comparisonScale } from './comparisonProfile';
 import { fiveSMap, learningMapHtml, mapFromTable, type LearningMap } from './learningMap';
 import formatKit from './guideArt/format-kit.jpg.base64?raw';
 import before from './guideArt/bench-before.jpg.base64?raw';
@@ -142,7 +143,18 @@ function measureHtml(title: string, measure: NonNullable<GuideFigure['measure']>
     (note ? '<p>' + mediaEscape(note) + '</p>' : '') + '</figure>';
 }
 
-export function comparisonHtml(table: NonNullable<ReturnType<typeof comparisonTable>>) {
+export function comparisonHtml(table: NonNullable<ReturnType<typeof comparisonTable>>, profiles = false) {
+  if (profiles && table.headings[0] === 'Measure') {
+    const scale = comparisonScale(table);
+    return (scale ? '<p class="meta">' + mediaEscape(scale) + '</p>' : '') + '<div class="lk-comparisons">' + table.rows.map(row => {
+      const profile = comparisonProfile(table.headings, row, table.rows);
+      return '<section class="lk-measure"><h3>' + mediaEscape(row[0]) + '</h3><dl>' + row.slice(1).map((cell, i) => {
+        const ratio = profile?.[i + 1];
+        const bar = typeof ratio === 'number' ? '<svg aria-hidden="true" width="76" height="4" viewBox="0 0 76 4"><rect width="76" height="4" fill="#C9DADC"/><rect width="' + 76 * ratio + '" height="4" fill="#167578"/></svg>' : '';
+        return '<div><dt>' + mediaEscape(table.headings[i + 1]) + '</dt><dd>' + mediaEscape(cell) + bar + '</dd></div>';
+      }).join('') + '</dl></section>';
+    }).join('') + '</div>';
+  }
   // Compare like units on a zero-based scale with the original values alongside each bar.
   const unit = table.headings.length===2 && /^(.*?)\s*\((seconds|minutes|hours|metres|units|kg|s|min)\)$/i.exec(table.headings[1]);
   if (unit && table.rows.length>=2 && table.rows.length<=8 && table.rows.every(r=>/^\d+(?:\.\d+)?$/.test(r[1]) && Number.isFinite(Number(r[1])))) {

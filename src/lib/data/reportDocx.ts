@@ -1,3 +1,5 @@
+import { comparisonProfile, comparisonScale } from './comparisonProfile';
+import { coverArt } from './investigation/drawings';
 /* A REPORT AS A WORD FILE (10 December — "export as Word"): the report's own sections, in order — a heading and the words of each, a list as
  * bullets — and a section's photos as real pictures with their caption and what was read from them. Built with fflate, which the app
  * already carries (the same package a photo document uses); no script, no remote file. Pure: the pictures are handed in. */
@@ -60,6 +62,31 @@ function pipeTable(said: string): { headings: string[]; rows: string[][] } | und
   if (!cut(lines[1]).every(c => /^:?-{2,}:?$/.test(c))) return undefined;
   return { headings: cut(lines[0]), rows: lines.slice(2).map(cut) };
 }
+/** Editable zero-based data bars. All lanes in a row use the same physical width. */
+function wordBar(width: number, ratio: number): string {
+  const filled = Math.round(width * ratio);
+  const spans = [[filled, K.accent], [width - filled, K.soft]].filter(([w]) => Number(w) > 0);
+  return '<w:tbl><w:tblPr><w:tblW w:w="' + width + '" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
+    spans.map(([w]) => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid><w:tr><w:trPr><w:trHeight w:val="55" w:hRule="exact"/></w:trPr>' +
+    spans.map(([w, colour]) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/><w:shd w:fill="' + colour + '"/></w:tcPr><w:p/></w:tc>').join('') +
+    '</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0" w:line="15" w:lineRule="exact"/></w:pPr></w:p>';
+}
+function comparisonCardsWord(table: { headings: string[]; rows: string[][] }): string {
+  const w = Math.floor(W / (table.headings.length - 1));
+  const scale = comparisonScale(table);
+  const legend = scale ? paraF(runF(scale, {size: 17, colour: K.grey}), {after: 60, keepNext: true}) : '';
+  return legend + table.rows.map(row => {
+    const profile = comparisonProfile(table.headings, row, table.rows);
+    const cells = row.slice(1).map((value, i) => {
+      const ratio = profile?.[i + 1];
+      return {w, fill: K.canvas, xml: paraF(runF(table.headings[i + 1], {bold: true, colour: K.grey, size: 16}), {after: 40}) +
+        paraF(runF(value, {colour: K.ink, size: ratio != null ? 28 : 19}), {after: 40}) +
+        (ratio != null ? wordBar(w - 260, ratio) : '')};
+    });
+    return paraF(runF(row[0], {bold: true, colour: K.ink, size: 21}), {left: K.accent, before: 80, after: 50, keepNext: true}) +
+      tableF(cells.map(c => c.w), [{cells}]);
+  }).join('');
+}
 function themedTable(table: { headings: string[]; rows: string[][] }): string {
   const weight = table.headings.map((h, c) => Math.min(40, Math.max(12, h.length, ...table.rows.map(r => (SOURCE_COLOUR[r[c]] ? 14 : (r[c] ?? '').length)))));
   const sum = weight.reduce((a, b) => a + b, 0), widths = weight.map(w => Math.round((w / sum) * W));
@@ -77,7 +104,7 @@ function tiles(calcs: readonly ReportCalc[], src: (s: ReportCalc['source'] | 'co
       const c = row[k]; if (!c) return { w, xml: '' };
       const hero = i + k === 0, est = c.source === 'estimated', ink = hero ? K.white : K.ink, tag = SOURCE_COLOUR[src(c.source)] ?? K.grey;
       return { w, fill: hero ? K.ink : est ? K.amberSoft : K.white, box: hero ? K.ink : est ? K.amber : K.line, top: est ? K.amber : hero ? K.sky : K.action,
-        xml: paraF(runF(src(c.source), { bold: true, size: 14, caps: true, colour: hero ? K.highlight : tag }), { after: 20 }) + paraF(runF(c.result, { bold: true, size: 44, colour: ink, font: 'Calibri' }) + runF(' ' + c.unit, { size: 18, colour: hero ? K.highlight : K.grey }), { after: 20 }) + paraF(runF(c.label, { size: 18, colour: ink }), { after: 20 }) + paraF(runF(c.worked, { size: 14, colour: hero ? 'C7D6E6' : K.grey }), { after: 0 }) };
+        xml: paraF(runF(src(c.source), { bold: true, size: 14, caps: true, colour: hero ? K.highlight : tag }), { after: 20 }) + paraF(runF(c.result, { bold: true, size: 44, colour: ink, font: 'Arial' }) + runF(' ' + c.unit, { size: 18, colour: hero ? K.highlight : K.grey }), { after: 20 }) + paraF(runF(c.label, { size: 18, colour: ink }), { after: 20 }) + paraF(runF(c.worked, { size: 14, colour: hero ? 'C7D6E6' : K.grey }), { after: 0 }) };
     }) }]));
   }
   return out.join('');
@@ -93,25 +120,33 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
   let n = 0;
   const src = (c: ReportCalc['source'] | 'convention') => (c === 'convention' ? 'Convention' : FIGURE_SOURCE_WORD[c]);
   /** A picture as a paragraph, no bigger than maxW × maxH EMU. */
-  const pic = (img: PhotoImage, name: string, maxW: number, maxH: number, after = 100): string => {
+  const pic = (img: PhotoImage, name: string, maxW: number, maxH: number, after = 100, fillFrame = false): string => {
     n += 1; const rid = 'rId' + (n + 2), ext = img.dataUrl.startsWith('data:image/png') ? 'png' : 'jpg', file = 'photo' + n + '.' + ext;
     media['word/media/' + file] = bytesOf(img.dataUrl);
     rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${file}"/>`);
-    const k = Math.min(1, maxW / (img.width * EMU), maxH / (img.height * EMU)), cx = Math.round(img.width * EMU * k), cy = Math.round(img.height * EMU * k);
+    const k = Math.min(fillFrame ? Infinity : 1, maxW / (img.width * EMU), maxH / (img.height * EMU)), cx = Math.round(img.width * EMU * k), cy = Math.round(img.height * EMU * k);
     return picture(n, rid, cx, cy, name).replace('<w:p>', '<w:p><w:pPr><w:spacing w:before="0" w:after="' + after + '"/></w:pPr>');
   };
   if (look) {
+    const artwork = drawings.get(coverArt());
+    if (artwork) {
+      // Anchor to page one, behind the editable cover paragraphs, at the A4 page dimensions.
+      const plate = pic(artwork, 'Luna cover artwork', 7560000, 10692000, 0, true);
+      blocks.push(plate.replace(/<wp:inline[^>]*>/, '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>').replace('<wp:docPr', '<wp:wrapNone/><wp:docPr').replace('</wp:inline>', '</wp:anchor>'));
+    }
     const c = report.cover;
-    const navy = (runs: string, o: Pf = {}) => paraF(runs, { fill: K.ink, indent: 200, after: 0, ...o });
-    blocks.push(navy(runF('LUNA', { bold: true, colour: K.highlight, size: 20 }), { before: 0, after: 900 }));
+    const navy = (runs: string, o: Pf = {}) => paraF(runs, { fill: artwork ? undefined : K.ink, indent: 200, after: 0, ...o });
+    blocks.push(navy(runF('LUNA', { bold: true, colour: K.highlight, size: 20 }), { before: 0, after: artwork ? 1680 : 900 }));
     if (c) blocks.push(navy(runF(c.kicker, { bold: true, colour: K.highlight, size: 18, caps: true }), { after: 120 }));
-    blocks.push(navy(runF(report.title, { bold: true, colour: K.white, size: 60 }), { after: 200 }));
+    blocks.push(navy(runF(report.title, { bold: true, colour: K.white, size: 62, font: 'Arial' }), { after: 200 }));
     if (c?.meta.length) blocks.push(navy(runF(c.meta.join('   ·   '), { colour: 'DBE8F3', size: 20 }), { after: 700 }));
     blocks.push(gap());
-    if (c?.drawing) { const d = drawings.get(c.drawing.svg); if (d) { blocks.push(paraF(runF('The flow walked', { bold: true, colour: K.accent, size: 16, caps: true }), { before: 200, after: 60 })); blocks.push(pic(d, 'The flow', MAX_W, 3 * 360000)); } }
-    if (c?.figures?.length) { blocks.push(paraF(runF('The key numbers', { bold: true, colour: K.accent, size: 16, caps: true }), { before: 160, after: 80, keepNext: true })); blocks.push(tiles(c.figures, src)); }
+    if (c?.drawing) { const d = drawings.get(c.drawing.svg); if (d) { blocks.push(paraF(runF('The flow walked', { bold: true, colour: artwork ? K.highlight : K.accent, size: 16, caps: true }), { before: 200, after: 60 })); blocks.push(pic(d, 'The flow', MAX_W, 3 * 360000)); } }
+    if (c?.figures?.length) { blocks.push(paraF(runF('The key numbers', { bold: true, colour: artwork ? K.highlight : K.accent, size: 16, caps: true }), { before: 160, after: 80, keepNext: true })); blocks.push(tiles(c.figures, src)); }
+    const target = report.sections.find(section => section.stage === 'Primary target');
+    if (target) blocks.push(paraF(runF('Primary target', {bold: true, colour: K.highlight, caps: true, size: 16}) + runF('   ' + target.heading, {bold: true, colour: K.white, size: 23}), {fill: K.ink, indent: 160, before: 100, after: 120}));
     if (report.sourceNote) blocks.push(paraF(runF('How to read this report  ', { bold: true, colour: K.accent, size: 16, caps: true }) + runF(report.sourceNote, { size: 18, colour: K.ink }), { fill: K.canvas, box: K.line, indent: 120, before: 120, after: 120 }));
-    blocks.push(paraF(runF('Printed ' + printed, { colour: K.grey, size: 16 }), { jc: 'right' }));
+    blocks.push(paraF(runF('Printed ' + printed, { colour: artwork ? 'D7E8EB' : K.grey, size: 16 }), { jc: 'right' }));
   } else {
     blocks.push(para(report.title, 'Title'));
     blocks.push(`<w:p>${run(`Made ${printed}`, false, true)}</w:p>`);
@@ -186,7 +221,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
         return;
       }
       const table = look ? pipeTable(said) : undefined;
-      if (table) { blocks.push(themedTable(table)); return; }
+      if (table) { blocks.push(table.headings[0] === 'Measure' && table.rows.every(r => r.every(c => c.length < 240)) ? comparisonCardsWord(table) : themedTable(table)); return; }
       for (const line of said.split('\n')) {
         const item = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line);
         if (!look) { if (item) blocks.push(para('• ' + item[1])); else if (line.trim()) blocks.push(para(line.trim())); continue; }
@@ -211,7 +246,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
     if (s.photos?.length) photosOf(s);
   });
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${blocks.join('')}<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${blocks.join('')}<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>${look && report.cover ? '<w:titlePg/>' : ''}</w:sectPr></w:body></w:document>`;
   const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${runF(`${report.title} — made with Luna · printed ${printed} · page `, { colour: K.grey, size: 15 })}<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:color w:val="${K.grey}"/><w:sz w:val="15"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`;
   return zipSync({
@@ -221,7 +256,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
     'word/footer1.xml': strToU8(footer),
     'word/_rels/document.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`),
-    'word/styles.xml': strToU8(STYLES),
+    'word/styles.xml': strToU8(look ? STYLES.replace(/Calibri/g, 'Arial') : STYLES),
     ...media,
   });
 }

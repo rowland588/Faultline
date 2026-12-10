@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Investigation report exports · 10 December 2026
+
+Luna’s investigation PDF, Word and HTML use shared cover artwork. The paper opens with the process, headline figures and their sources when available. The primary target appears on the cover when space permits. The comparison section groups each measure with its alternatives. Compatible numeric values have bars and exact labels. Cp and Cpk share a scale across stages. Formula and evidence tables retain their details.
+
 ## Returning to a project charter · 10 December 2026
 
 In a fresh chat inside a project, ask Luna to finish its charter. She can show the missing fields, apply a correction and save the original charter. The project’s room-demo narration includes this example.
