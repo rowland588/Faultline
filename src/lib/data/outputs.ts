@@ -113,7 +113,11 @@ export const SEVERITY_SAID: Record<ReportSeverity, string> = { high: 'High', med
 export interface ReportAction { text: string; owner?: string; due?: string; stage?: string }
 /** A picture drawn by the app's code (a flow, a cause-and-effect chain): plain SVG, no fonts fetched, no script. */
 export interface ReportDrawing { svg: string; caption?: string }
+/** A list set in a panel beside others (still open / assumed): a label and its items; 'open' tints it purple. */
+export interface ReportPanel { label: string; items: string[]; tone?: 'open' }
 export interface ReportSectionExtras {
+  /** Lists side by side in panels. */
+  panels?: ReportPanel[];
   /** Worked figures: as big tiles (a summary's headline numbers) or as rows with the full working. */
   calcs?: ReportCalc[];
   tiles?: boolean;

@@ -66,7 +66,7 @@ export function investigationReport(inv: Investigation, now: number, version = 1
      source) is under Workings, for the headline figures */
   if (inv.calcs.length) add({ kind: 'text', heading: 'Impact — every number worked', text: table(['Figure', 'Result', 'Source', 'Working'], inv.calcs.map(reportCalc).map(c => [c.label, c.result + ' ' + c.unit, FIGURE_SOURCE_WORD[c.source], c.worked.replace(/\s=\s[^=]*$/, '')])), meaning: 'Worked by the app’s code, never by the AI. An ESTIMATE rests on an input that was not measured — check it. The headline figures are worked input by input under Workings.' });
   inv.comparisons.forEach(t => add({ kind: 'text', heading: t.title, text: table(['Measure', ...t.columns], t.rows.map(r => [r.label, ...r.cells])), ...(t.note ? { meaning: t.note } : {}) }));
-  if (inv.chain.length) add({ kind: 'text', heading: 'Cause and effect', text: 'What goes wrong early is carried down the line, even where the later settings look right.', drawing: { svg: chainSvg(inv.chain, DRAWING_W, inv.chainResult, iconNamed(inv)) } });
+  if (inv.chain.length) add({ kind: 'text', heading: 'Cause and effect', text: 'What goes wrong early is carried down the line, even where the later settings look right.', drawing: { svg: chainSvg(inv.chain, DRAWING_W, inv.chainResult, iconNamed(inv)) }, ownPage: true });
   const expected = inv.target.expected.map(id => calcOf(inv, id)).filter((c): c is Calc => !!c);
   add({
     kind: 'text', heading: 'Where we attack', ownPage: true, poster: true, stage: 'One-page handout · ' + inv.area + ' · ' + inv.date,
@@ -76,12 +76,12 @@ export function investigationReport(inv: Investigation, now: number, version = 1
     actions: inv.actions.map(a => ({ text: a.text, owner: a.owner, due: a.due, ...(a.stage ? { stage: stageOf(inv, a.stage)?.name ?? a.stage } : {}) })),
   });
   if (inv.keyPoints.length) add({ kind: 'text', heading: 'Key points', text: (o.concise ? inv.keyPoints.slice(0, 5) : inv.keyPoints).map((k, j) => (j + 1) + '. ' + k).join('\n') });
-  if (inv.openItems.length || inv.assumptions.length) add({ kind: 'text', heading: inv.openItems.length ? 'Still open, and what we assumed' : 'Assumptions', severity: inv.openItems.length ? 'open' : undefined, text: [...(inv.openItems.length ? ['To find out:', ...inv.openItems.map(k => '- ' + k)] : []), ...(inv.assumptions.length ? ['Assumed:', ...inv.assumptions.map(k => '- ' + k)] : [])].join('\n') });
+  if (inv.openItems.length || inv.assumptions.length) add({ kind: 'text', heading: inv.openItems.length ? 'Still open, and what we assumed' : 'Assumptions', severity: inv.openItems.length ? 'open' : undefined, panels: [...(inv.openItems.length ? [{ label: 'To find out', items: inv.openItems, tone: 'open' as const }] : []), ...(inv.assumptions.length ? [{ label: 'Assumed', items: inv.assumptions }] : [])] });
   if (s[0]) s[0].ownPage = true;
   const full = inv.calcs.filter(c => inv.headline.includes(c.id));
-  if (full.length) add({ kind: 'text', heading: 'Workings — the headline figures in full', text: 'The result, the working, the formula and every input with its source. Every other figure has its working line and source tag in the Impact table.', calcs: full.map(reportCalc) });
+  if (full.length) add({ kind: 'text', heading: 'Appendix — workings of the headline figures', text: 'The result, the working, the formula and every input with its source. Every other figure has its working line and source tag in the Impact table.', calcs: full.map(reportCalc), ownPage: true });
   const originals = inv.photos.filter(p => !p.of);
-  if (originals.length) add({ kind: 'text', heading: 'Appendix — the photos', photos: originals.map(kitPhoto), photoColumns: 3, ownPage: true });
+  if (originals.length) add({ kind: 'text', heading: 'Appendix — the photos', photos: originals.map(kitPhoto), photoColumns: 3 });
   return {
     id: inv.id, title: inv.title, form: 'report', sections: s, at: now, updated: now, version, look: 'investigation',
     cover: { kicker: 'INVESTIGATION REPORT', meta: [inv.area, inv.date, ...(inv.preparedFor ? ['For ' + inv.preparedFor] : []), ...(inv.preparedBy ? ['By ' + inv.preparedBy] : [])], drawing: { svg: stripSvg(inv.stages, DRAWING_W, target), caption: inv.flowLine }, figures: heads.slice(0, 3).map(reportCalc) },

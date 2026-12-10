@@ -150,8 +150,14 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const guide = guideFigure(i.report);
   if (guide && !look) await addGuideFigure(guide);
   else if (!look && i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Luna’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
-  for (const s of i.report.sections) {
+  const skipped = new Set<string>();
+  const isCard = (x: import('./outputs').ReportSection) => x.kind === 'finding' && !x.photos?.length && !x.ownPage && !x.drawing;
+  for (const [at, s] of i.report.sections.entries()) {
+    if (skipped.has(s.id)) continue;
     if (look) {
+      /* two findings with no photo, side by side as cards */
+      const next = i.report.sections[at + 1];
+      if (isCard(s) && next && isCard(next)) { skipped.add(next.id); out.push(look.findingPair([s, next])); continue; }
       /* A POSTER: a fixed page of its own, edge to edge — when all of it fits one page; else the section is poured as below */
       if (s.poster && s.actions?.length) {
         const [title, ...why] = (s.text ?? '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
@@ -167,6 +173,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       else if (s.text) out.push(...look.lineBlocks(s.text));
       if (s.meaning && !table) out.push(look.callout('What it means', s.meaning));
       if (s.open) out.push(look.callout('Still open', s.open, 'open'));
+      if (s.panels?.length) out.push(look.panelsBlock(s.panels));
       if (s.calcs?.length && !s.tiles) out.push(...s.calcs.map(look.calcRow));
       if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : s.ownPage ? 640 : 430)); }
       if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));

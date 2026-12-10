@@ -7,7 +7,7 @@ import type { Block, Frame } from '../report/flow';
 import { SIZE, font, lead, rows, text, wrap } from '../report/blocks';
 import { INK, INK2, LINE, MUTED, WARN, BRAND, ACCENT, nameFont, san } from '../reportKit';
 import { C, SEVERITY_COLOUR, SEVERITY_SOFT } from './investigation/drawings';
-import { FIGURE_SOURCE_WORD, SEVERITY_SAID, type ReportAction, type ReportCalc, type ReportCover, type ReportSection } from './outputs';
+import { FIGURE_SOURCE_WORD, SEVERITY_SAID, type ReportAction, type ReportCalc, type ReportCover, type ReportPanel, type ReportSection } from './outputs';
 
 type Doc = jsPDF;
 const sourceColour = (s: ReportCalc['source'] | 'convention'): string => (s === 'estimated' ? '#b45309' : s === 'measured' ? ACCENT : MUTED);
@@ -173,7 +173,7 @@ export function photoGrid(photos: readonly { img?: { dataUrl: string; width: num
   for (let i = 0; i < photos.length; i += columns) {
     const row = photos.slice(i, i + columns);
     const colW = (f: Frame) => (f.w - (columns - 1) * 10) / columns;
-    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 190 : 190) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
+    const fit = (f: Frame, p: (typeof row)[number]) => { if (!p.img) return { w: 0, h: 36 }; const k = Math.min(colW(f) / p.img.width, (columns === 1 ? 420 : columns === 2 ? 190 : 150) / p.img.height); return { w: p.img.width * k, h: p.img.height * k }; };
     const capLines = (f: Frame, p: (typeof row)[number]) => wrap(f.doc, p.said + (p.read ? ' — Read from it: ' + p.read : ''), colW(f), 7.4).slice(0, 4);
     const h = (f: Frame) => Math.max(...row.map(p => fit(f, p).h + 6 + capLines(f, p).length * 9));
     out.push({
@@ -203,6 +203,7 @@ export function lineBlocks(said: string): Block[] {
     /* a run of four or more short "- " lines (a finding's measurements) is set in two columns, read down the left and then the right */
     let j = i; const run: string[] = [];
     while (j < lines.length) { const m = /^[-*•]\s+(.+)$/.exec(lines[j]); if (!m) break; run.push(m[1]); j++; }
+    if (item[1] && lines.length >= 3 && lines.every(l => /^\d+[.)]\s+/.test(l))) { out.push(...numberedCards(lines.map(l => l.replace(/^\d+[.)]\s+/, '')))); break; }
     if (!item[1] && run.length >= 4 && run.every(r => r.length <= 56)) { out.push(twoColumns(run)); i = j - 1; continue; }
     out.push(text({ text: item[2], size: SIZE.body, indent: 14, bullet: item[1] ? item[1] + '.' : '•', after: 4 }));
   }
@@ -355,4 +356,92 @@ export function posterPage(d: Doc, o: { kicker: string; title: string; why: stri
     y += hh + GAP;
   });
   return true;
+}
+
+/** Numbered points as cards: the number large in the name face, the point beside it on a white card with an accent band. One block each, so a
+ *  long list can run on to the next page between cards. */
+export function numberedCards(items: readonly string[]): Block[] {
+  return items.map((it, n) => {
+    const lines = (f: Frame) => wrap(f.doc, it, f.w - 66, 10);
+    const h = (f: Frame) => Math.max(34, 16 + lines(f).length * 13);
+    return {
+      height: f => h(f) + 6, after: () => 6,
+      draw: (f, y) => {
+        const hh = h(f), ls = lines(f);
+        f.doc.setFillColor(n % 2 ? '#ffffff' : C.soft); f.doc.setDrawColor(LINE); f.doc.setLineWidth(0.6); f.doc.roundedRect(f.x, y, f.w, hh, 7, 7, 'FD');
+        f.doc.setFillColor(BRAND); f.doc.roundedRect(f.x, y, 4.5, hh, 2.2, 2.2, 'F');
+        nameFont(f.doc, 17, ACCENT); f.doc.text(String(n + 1).padStart(2, '0'), f.x + 16, y + hh / 2 + 6);
+        font(f.doc, 10, 'normal', INK); ls.forEach((l, k) => f.doc.text(l, f.x + 50, y + (hh - ls.length * 13) / 2 + 10 + k * 13));
+      },
+    };
+  });
+}
+
+/** Lists side by side in tinted panels — still open (purple) and what was assumed. One block: a short list that stays together. */
+export function panelsBlock(panels: readonly ReportPanel[]): Block {
+  const gap = 10, size = 8.8;
+  const colW = (f: Frame) => (f.w - gap * (panels.length - 1)) / panels.length;
+  const items = (f: Frame, p: ReportPanel) => p.items.map(it => wrap(f.doc, it, colW(f) - 34, size));
+  const h = (f: Frame) => Math.max(...panels.map(p => 34 + items(f, p).reduce((a, l) => a + l.length * 11.4 + 4, 0)));
+  return {
+    height: f => h(f) + 8, after: () => 8,
+    draw: (f, y) => {
+      const hh = h(f);
+      panels.forEach((p, k) => {
+        const x = f.x + k * (colW(f) + gap), open = p.tone === 'open', ink = open ? '#7c5cd6' : C.accent;
+        const lines = items(f, p);
+        f.doc.setFillColor(open ? '#f0ebfb' : C.accentSoft); f.doc.roundedRect(x, y, colW(f), hh, 8, 8, 'F');
+        f.doc.setFillColor(ink); f.doc.roundedRect(x, y, colW(f), 4, 2, 2, 'F');
+        font(f.doc, SIZE.label, 'bold', ink); f.doc.text(p.label.toUpperCase(), x + 14, y + 21);
+        let ty = y + 36;
+        lines.forEach(ls => { font(f.doc, size, 'normal', INK); f.doc.setFillColor(ink); f.doc.circle(x + 17, ty - 2.6, 1.6, 'F'); ls.forEach((l, j) => f.doc.text(l, x + 25, ty + j * 11.4)); ty += ls.length * 11.4 + 4; });
+      });
+    },
+  };
+}
+
+/** Two findings with no photo, side by side as cards: the severity's colour across the top, the stage, the heading in the name face, what
+ *  was seen, and its "what it means" panel inside the card — so a run of short findings takes half the page, not all of it. */
+export function findingPair(secs: readonly ReportSection[]): Block {
+  const gap = 10;
+  const colW = (f: Frame) => (f.w - gap * (secs.length - 1)) / secs.length;
+  const lay = (f: Frame, s: ReportSection) => {
+    const w = colW(f) - 24;
+    const stage = s.stage ? wrap(f.doc, s.stage.toUpperCase(), w, 6.4, 'bold').slice(0, 3) : [];
+    const head = nameWrap(f.doc, s.heading, w, 11);
+    const body = (s.text ?? '').split('\n').map(l => l.trim()).filter(Boolean).flatMap(l => { const b = /^[-*•]\s+(.+)$/.exec(l); return wrap(f.doc, b ? '• ' + b[1] : l, w, 8.8).concat(['']); });
+    if (body.length && body[body.length - 1] === '') body.pop();
+    const meaning = s.meaning ? wrap(f.doc, s.meaning, w - 14, 8.5) : [];
+    const open = s.open ? wrap(f.doc, s.open, w - 14, 8.5) : [];
+    const h = 14 + stage.length * 8 + 16 + head.length * 13 + 6 + body.length * 11.4 + (meaning.length ? 14 + 20 + meaning.length * 10.8 : 0) + (open.length ? 8 + 20 + open.length * 10.8 : 0) + 12;
+    return { stage, head, body, meaning, open, h };
+  };
+  const h = (f: Frame) => Math.max(...secs.map(s => lay(f, s).h));
+  return {
+    height: f => h(f) + 10, after: () => 10,
+    draw: (f, y) => {
+      const hh = h(f);
+      secs.forEach((s, k) => {
+        const l = lay(f, s), x = f.x + k * (colW(f) + gap), w = colW(f), sev = s.severity, col = sev ? SEVERITY_COLOUR[sev] : BRAND;
+        f.doc.setFillColor('#ffffff'); f.doc.setDrawColor(LINE); f.doc.setLineWidth(0.6); f.doc.roundedRect(x, y, w, hh, 8, 8, 'FD');
+        f.doc.setFillColor(col); f.doc.roundedRect(x, y, w, 5, 2.5, 2.5, 'F');
+        let ty = y + 20;
+        font(f.doc, 6.4, 'bold', MUTED); l.stage.forEach(ln => { f.doc.text(ln, x + 12, ty); ty += 8; });
+        if (sev) pill(f.doc, x + 12, ty - 2, SEVERITY_SAID[sev], col, '#ffffff', 6);
+        ty += 20;
+        nameFont(f.doc, 11, INK); l.head.forEach(ln => { f.doc.text(ln, x + 12, ty); ty += 13; });
+        ty += 6;
+        font(f.doc, 8.8, 'normal', INK); l.body.forEach(ln => { f.doc.text(ln, x + 12, ty); ty += 11.4; });
+        const box = (label: string, lines: string[], fill: string, ink: string) => {
+          ty += 8; const bh = 20 + lines.length * 10.8;
+          f.doc.setFillColor(fill); f.doc.roundedRect(x + 8, ty - 8, w - 16, bh, 5, 5, 'F');
+          font(f.doc, 6.3, 'bold', ink); f.doc.text(label, x + 14, ty + 2);
+          font(f.doc, 8.5, 'normal', INK); lines.forEach((ln, j) => f.doc.text(ln, x + 14, ty + 13 + j * 10.8));
+          ty += bh - 8;
+        };
+        if (l.meaning.length) box('WHAT IT MEANS', l.meaning, C.accentSoft, C.accent);
+        if (l.open.length) box('STILL OPEN', l.open, '#f0ebfb', '#7c5cd6');
+      });
+    },
+  };
 }
