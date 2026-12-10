@@ -16,7 +16,7 @@ import { scopePage } from '../lib/pageHeader.mjs';
  *   6  what you owe — late first, none critical (they are the blockers), All actions › opening Actions
  *   7  a blocking row opens its record
  *   8  the phone: nothing off the side, the five parts there
- *   9  More holds Materials, Tools, Notes and Details, each lighting More; Reports opens the reports; Machines
+ *   9  More holds Materials, Tools, Meeting points and Details, each lighting More; Reports opens the reports; Machines
  *      the machines; gate, timeline and Programs pages each light Machines; the
  *      day, the journey and the actions doors from Now, lighting it
  *   and no console error anywhere.
@@ -139,7 +139,7 @@ await page.setViewportSize({ width: 1360, height: 900 });
 await go(NOW);
 await scopePage(page, 'More'); await page.waitForTimeout(600);
 const inMore = (await page.locator('.nv-scope-more .nv-ri-l').allInnerTexts()).map(flat);
-ok(JSON.stringify(inMore) === JSON.stringify(['Materials', 'Tools', 'Notes', 'Details']), '9 More holds Materials, Tools, Notes and Details', inMore);
+ok(JSON.stringify(inMore) === JSON.stringify(['Materials', 'Tools', 'Meeting points', 'Details']), '9 More holds Materials, Tools, Meeting points and Details', inMore);
 await page.locator('.nv-scope-more .nv-ri', { has: page.locator('.nv-ri-l', { hasText: /^Materials$/ }) }).click(); await page.waitForTimeout(1200);
 ok(page.url().includes('/materials') && JSON.stringify(await lit()) === JSON.stringify(['More']), '9 Materials opens, lighting More', `${page.url()} ${await lit()}`);
 await scopePage(page, 'Reports'); await page.waitForTimeout(800);

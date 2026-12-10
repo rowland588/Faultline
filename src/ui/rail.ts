@@ -478,7 +478,7 @@ function commissioningGroups(o: Parameters<typeof projectGroups>[0], p: string, 
       { key: 'pmore', label: 'More', on: inMore.includes(o.here), state: 'n', bare: true, icon: 'grip' },
       more(counted('materials', 'Materials', `${p}/materials`, o.here, o.counts, ['materials'], 'list')),
       more(plain('tools', 'Tools', `${p}/tools`, o.here, 'chart')),
-      more({ key: 'notes', label: 'Notes', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
+      more({ key: 'notes', label: 'Meeting points', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
       more(plain('details', 'Details', `${p}/setup`, o.here)),
     ] },
   ];
@@ -505,7 +505,7 @@ function methodGroups(o: Parameters<typeof projectGroups>[0], p: string, job: Ra
       tools,
       { key: 'preports', label: 'Reports', on: o.here === 'reports', state: 'n', bare: true, icon: 'list' },
       { key: 'pmore', label: 'More', on: secondary.includes(o.here), state: 'n', bare: true, icon: 'grip' },
-      more({ key: 'notes', label: 'Notes', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
+      more({ key: 'notes', label: 'Meeting points', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
       more(plain('details', 'Details', `${p}/setup`, o.here)),
     ] },
   ];
@@ -540,7 +540,7 @@ export function projectGroups(o: {
         more(plain('tools', 'Tools', `${p}/tools`, o.here, 'chart')),
         ...(o.method ? [more(plain('method', 'Phase reviews', `${p}/method`, o.here, 'route'))] : []),
         more(plain('journey', 'Journey', `${p}/journey`, o.here, 'time')),
-        more({ key: 'notes', label: 'Notes', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
+        more({ key: 'notes', label: 'Meeting points', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined }),
         more(plain('details', 'Lines & setup', `${p}/setup`, o.here)),
       ] },
     ];
@@ -581,7 +581,7 @@ export function projectGroups(o: {
       plain('tools', 'Tools', `${p}/tools`, o.here, 'chart'),
     ] },
     { foot: true, lines: [
-      { key: 'notes', label: 'Notes', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined },
+      { key: 'notes', label: 'Meeting points', to: `${p}/notes`, on: o.here === 'notes', state: 'n', bare: true, n: o.notes || undefined },
       { key: 'reports', label: 'Reports', on: o.here === 'reports', state: 'n', bare: true },
       plain('details', 'Details', `${p}/setup`, o.here),
     ] },

@@ -39,3 +39,22 @@
 .et-methods { display: grid; gap: 8px; margin: 10px 0; }
 .et-method-b { justify-content: flex-start; text-align: left; min-height: 48px; }
 .et-hit-notes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
+
+/* ---- ONE VOICE PATTERN (UI review #4/#5): Mute · Talk · Text, then End set apart; muted, Talk alone turns her back on */
+.lc-acts, .vm-acts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.lc-acts .is-end, .vm-acts .is-end { margin-inline-start: 14px; position: relative; }
+.lc-acts .is-end::before, .vm-acts .is-end::before { content: ''; position: absolute; inset-block: 8px; inset-inline-start: -13px; border-inline-start: 1px solid var(--line); }
+.lc-act.is-end.is-armed, .vm-act.is-end.is-armed, .vm-bar-b.is-end.is-armed { background: var(--st-r); color: var(--on-brand); }
+.vm-bar-b.is-end.is-armed { width: auto; padding-inline: 10px; gap: 6px; }
+.lc-heard.is-last, .vm-last { margin-top: 6px; font-size: var(--t-label); opacity: .85; }
+
+/* ---- the walk first on Luna's home (#1) and Walk notes (#2) */
+.ai-home-walk { width: 100%; max-width: 420px; margin: 18px auto 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.ai-home-walknotes { min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; border-radius: var(--radius-lg); }
+.wn-start { margin: 6px 0 18px; min-height: 48px; display: inline-flex; align-items: center; gap: 10px; }
+.wn-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.wn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.wn-w { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wn-w b { overflow-wrap: anywhere; }
+.wn-acts { display: flex; gap: 8px; flex: none; }
+.wn-acts .btn { min-height: 44px; }

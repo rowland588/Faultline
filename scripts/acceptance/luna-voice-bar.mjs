@@ -108,7 +108,7 @@ await page.locator('[data-voice-full]').click(); await page.waitForTimeout(500);
 ok((await page.locator('.vm[data-voice-mode]').count()) === 1 && (await page.locator('[data-voice-bar]').count()) === 0, '4 Full screen: the immersive voice');
 await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 ok((await page.locator('[data-voice-bar]').count()) === 1, '4 Escape: back to the bar');
-await page.locator('[data-voice-end]').click(); await page.waitForTimeout(800);
+await page.locator('[data-voice-end]').dblclick(); await page.waitForTimeout(800);
 ok((await page.locator('[data-voice-mode]').count()) === 0, '4 End closes it');
 
 /* ---- 5 · a phone ---- */
@@ -127,6 +127,6 @@ await waitState('listening', 8000);
 ok(await say(`Go to ${projectName} open it`), '5 phone: the microphone takes a second navigation instruction');
 await page.waitForFunction(id => location.hash.startsWith(`#/project/${id}`), sd.projectId, { timeout: 15000 });
 ok((await page.locator('[data-voice-bar]').count()) === 1 && asks.length === asksBeforePhoneRoute && (await t.wide()) <= 0, '5 phone: a follow-up spoken name opens that project with voice still available');
-await page.locator('[data-voice-end]').click(); await page.waitForTimeout(500);
+await page.locator('[data-voice-end]').dblclick(); await page.waitForTimeout(500);
 
 await t.finish('The voice bar — talk with Luna over any page, the work in view, carried from page to page; full screen when wanted.');

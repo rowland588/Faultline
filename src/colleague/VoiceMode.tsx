@@ -18,6 +18,7 @@ import { Sheet } from '../ui/Sheet';
 import { onPulse, speak, prefersLunaVoice } from './voice';
 import { armLunaVoice, useLunaReady, warmLunaAudio } from './lunaSpeak';
 import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
+import { useConfirmEnd, useLastHeard } from './endConfirm';
 
 /** A sample in her settings — units, a range, a figure and a question, said the way she says them (colleague/delivery). */
 const SAMPLE = 'Line 2A ran at 58 ppm for 42 min, about 3 short of target. The film jams cost us £1,273 last week. Shall I time the next stops with you?';
@@ -100,6 +101,8 @@ export function VoiceMode(p: VoiceModeProps) {
   const words = live ? p.heard : p.saying;
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
+  const end = useConfirmEnd(p.onEnd);
+  const lastHeard = useLastHeard(p.heard);
   if (p.bar && !full) {
     return createPortal(
       <div className="vm-bar" data-voice-mode data-voice-bar data-voice-state={p.state} role="region" aria-label="Voice conversation with Luna">
@@ -112,12 +115,12 @@ export function VoiceMode(p: VoiceModeProps) {
           {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
         </div>
         <div className="vm-bar-acts">
-          <button type="button" className="vm-bar-b" onClick={p.onMute} aria-pressed={muted} data-voice-mute aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}><Icon name={muteIcon} size="1.15em" /></button>
-          <button type="button" className="vm-bar-b is-main" onClick={speaking ? p.onInterrupt : p.onTap} disabled={p.state === 'processing'} data-voice-main>
+          {!muted && <button type="button" className="vm-bar-b" onClick={p.onMute} aria-pressed={false} data-voice-mute aria-label="Mute" title="Mute"><Icon name={muteIcon} size="1.15em" /></button>}
+          <button type="button" className="vm-bar-b is-main" onClick={speaking ? p.onInterrupt : muted ? p.onMute : p.onTap} disabled={p.state === 'processing'} data-voice-main {...(muted ? { 'data-voice-mute': '' } : {})}>
             <Icon name={speaking ? 'stop' : 'mic'} size="1.15em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done' : live ? 'Listening' : 'Talk'}</span>
           </button>
           <button type="button" className="vm-bar-b" onClick={() => setFull(true)} data-voice-full aria-label="Voice full screen" title="Full screen"><Icon name="arrowUp" size="1.15em" /></button>
-          <button type="button" className="vm-bar-b is-end" onClick={p.onEnd} data-voice-end aria-label="End the voice conversation" title="End"><Icon name="close" size="1.15em" /></button>
+          <button type="button" className={'vm-bar-b is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'} title={end.label}><Icon name="close" size="1.15em" />{end.armed && <span>{end.label}</span>}</button>
         </div>
       </div>,
       document.body,
@@ -142,18 +145,21 @@ export function VoiceMode(p: VoiceModeProps) {
           {Array.from({ length: BARS }, (_, i) => <span key={i} />)}
         </div>
         <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
+        {!live && lastHeard && <p className="vm-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
         {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 
       <footer className="vm-acts">
-        <button type="button" className={'vm-act' + (p.state === 'idle' ? ' is-on' : '')} onClick={p.onMute} aria-pressed={p.state === 'idle'} data-voice-mute>
-          <Icon name={muteIcon} size="1.25em" /><span>{p.state === 'idle' ? 'Unmute' : 'Mute'}</span>
-        </button>
-        <button type="button" className="vm-act is-main" onClick={speaking ? p.onInterrupt : p.onTap} disabled={p.state === 'processing'} data-voice-main>
+        {!muted && (
+          <button type="button" className="vm-act" onClick={p.onMute} aria-pressed={false} data-voice-mute>
+            <Icon name={muteIcon} size="1.25em" /><span>Mute</span>
+          </button>
+        )}
+        <button type="button" className="vm-act is-main" onClick={speaking ? p.onInterrupt : muted ? p.onMute : p.onTap} disabled={p.state === 'processing'} data-voice-main {...(muted ? { 'data-voice-mute': '' } : {})}>
           <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? liveWord : live ? 'Listening' : 'Talk'}</span>
         </button>
-        <button type="button" className="vm-act" onClick={() => { if (p.bar && full) { setFull(false); return; } p.onChat(); }} data-voice-chat><Icon name="list" size="1.25em" /><span>Chat</span></button>
-        <button type="button" className="vm-act is-end" onClick={p.onEnd} data-voice-end><Icon name="close" size="1.25em" /><span>End</span></button>
+        <button type="button" className="vm-act" onClick={() => { if (p.bar && full) { setFull(false); return; } p.onChat(); }} data-voice-chat aria-label="Text — read and type the conversation"><Icon name="list" size="1.25em" /><span>Text</span></button>
+        <button type="button" className={'vm-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
       </footer>
 
       <Sheet open={settings} onClose={() => setSettings(false)} title="Voice settings">
