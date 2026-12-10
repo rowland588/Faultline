@@ -69,3 +69,7 @@
 .lr-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .lr-acts .btn { min-height: 44px; }
 .ai-drawer-all { display: block; margin: 6px 0 2px; padding: 12px 10px; min-height: 44px; background: none; border: 0; color: var(--brand, inherit); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+
+/* the phone bar's Add problem said whole, never "Add probl…" */
+.nv-bi.is-plus { overflow: visible; }
+.nv-bi.is-plus .nv-bi-l { overflow: visible; text-overflow: clip; white-space: nowrap; letter-spacing: -.02em; }
