@@ -159,7 +159,12 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       const next = i.report.sections[at + 1];
       if (isCard(s) && next && isCard(next)) { skipped.add(next.id); out.push(look.findingPair([s, next])); continue; }
       /* A POSTER: a fixed page of its own, edge to edge — when all of it fits one page; else the section is poured as below */
-      if (s.poster && s.actions?.length) {
+      if (s.poster === 'points') {
+        const points = (s.text ?? '').split('\n').map(l => l.replace(/^\s*\d+[.)]\s+/, '').trim()).filter(Boolean);
+        const kp = { kicker: 'What to take away', title: s.heading, sub: points.length + ' points' + (s.panels?.length ? ', and what is still open' : ''), points, panels: s.panels ?? [], mark: (await import('../product')).PRODUCT.mark };
+        if (points.length && look.keyPointsPage(doc, kp, { w: PW, h: PH }, false)) { out.push(blocks.fixedPage((d, g) => { look.keyPointsPage(d, kp, g, true); })); continue; }
+      }
+      if (s.poster === true && s.actions?.length) {
         const [title, ...why] = (s.text ?? '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
         const poster = { kicker: s.stage ?? 'One-page handout', title: title ?? s.heading, why, calcs: s.calcs ?? [], strip: s.drawing ? drawn.get(s.drawing.svg) : undefined, actions: s.actions, mark: (await import('../product')).PRODUCT.mark };
         if (look.posterPage(doc, poster, { w: PW, h: PH }, false)) { out.push(blocks.fixedPage((d, g) => { look.posterPage(d, poster, g, true); })); continue; }
@@ -168,14 +173,16 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       const head = look.cardHead(s), first = out.length + 1;
       out.push(head);
       const table = s.kind === 'text' ? comparisonTable(s.text) : undefined;
-      if (s.calcs?.length && s.tiles) out.push(...look.calcTiles(s.calcs));
+      if (s.calcs?.length && s.tiles && !s.drawing) out.push(...look.calcTiles(s.calcs));
       if (table) out.push(look.themedTable(table, s.meaning));   /* its note is the table's last row, never alone on a page */
       else if (s.text) out.push(...look.lineBlocks(s.text));
       if (s.meaning && !table) out.push(look.callout('What it means', s.meaning));
       if (s.open) out.push(look.callout('Still open', s.open, 'open'));
       if (s.panels?.length) out.push(look.panelsBlock(s.panels));
       if (s.calcs?.length && !s.tiles) out.push(...s.calcs.map(look.calcRow));
-      if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : s.ownPage ? 640 : 430)); }
+      if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : s.band ? 580 : s.ownPage ? 640 : 430)); }
+      if (s.calcs?.length && s.tiles && s.drawing) out.push(...look.calcTiles(s.calcs));
+      if (s.band) out.push(look.callout(s.band.label, s.band.said));
       if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));
       const photosFrom = out.length;
       if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photoColumns ?? 2));
