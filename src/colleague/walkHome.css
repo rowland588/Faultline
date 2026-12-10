@@ -1,0 +1,15 @@
+.walk-home { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.walk-home .btn { display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; text-align: left; border-radius: 14px; }
+.walk-home-start { min-height: 72px; padding: 12px 18px; font-size: 1.15rem; }
+.walk-home-start span { display: flex; flex-direction: column; gap: 2px; }
+.walk-home-start small { font-size: .8rem; font-weight: 450; opacity: .85; }
+.walk-home-continue { min-height: 56px; padding: 10px 16px; font-weight: 600; }
+.luna-drawer .walk-home-start { min-height: 64px; }
+.luna-drawer-more-acts { margin-top: 2px; }
+.luna-drawer-more-acts > summary { cursor: pointer; padding: 6px 12px; color: var(--ink-2); font-size: .9rem; }
+.luna-drawer-more-acts > .luna-drawer-new { margin-top: 6px; }
+.note-acts-main { align-items: stretch; }
+.note-acts-main .note-walk-talk { flex: 1 1 100%; min-height: 64px; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.note-acts-main .btn { flex: 1 1 8em; }
+.note-acts-main .ai-compose-more-wrap { flex: 1 1 6em; }
+.note-start { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
