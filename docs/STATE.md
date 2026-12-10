@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## From yesterday's walk to a report to send · 10 December 2026
+
+Rowland's journey: "Morning Luna, go to notes, find what we were working on yesterday — right, let's continue … build this note into a report, it will be a report we're sending out … when the walk ends, a finished report to hand to someone."
+
+- **What we were working on** (colleague/recall). "Find what we were working on yesterday", "what were we doing last time", "open yesterday's walk", "where did we get to on Monday" are read in code, with or without "go to notes" in front. The newest walk or conversation of that day opens — a walk back in voice — and she says when, where, how much and the last thing said. The customer in hand first, then every customer's; several walks that day elsewhere are asked about. A data question ("yesterday's downtime") is never taken.
+- **Her context holds past work.** Each round she is told the newest six conversations and walks for the customer in hand (id, when, where, size, last words), so a looser "where were we" is answered and can be reopened.
+- **The walk built into a report** (colleague/walkReport). In a note, "build this note into a report, it will be a report we're sending out" (or "make a walk report") — she confirms the type and audience first. On yes the report is built from the note and re-saved as the walk goes: every line said, each photo with its caption and what she read from it, actions, questions still open. Commands are left out. "How's the report looking" shows it so far. "Finish the report", "done for now" or the Done for now button finishes it: one HTML report in Artifacts (PDF and Word from there, printable), and the conversation's latest report, so "send the report to <contact>" sends it. No AI writes a word of it; no figure is worked out.
+- **Walks full screen.** Conversation mode (#/ai/conversation) can start and resume a walk note: the hall gets the walk and the walk commands and is not muted under a walk; "start a walk on U3 in full screen" and the new **Walk full screen** button open it there; a walk command said in the hall stays in the hall.
+- **Lookup across customers.** "Continue our walk in <place>" looks through every customer's walks when the customer in hand has none there; one opens, several are asked.
+
+No database schema, provider or server function change. The test src/colleague/__tests__/walkJourney.test.ts runs the whole journey in code.
+
 ## The three lenses joined up · 10 December 2026
 
 Rowland: the app has three main lenses — manual (the tools by hand), voice (talking with Luna, carrying a conversation on) and data (the screen showing what was asked for) — and the joins between them were breaking. This change joins them without moving any page.

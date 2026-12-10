@@ -44,7 +44,7 @@ import type { ActionSource } from '../lib/actionSources';
  * WHICH RECORD: a study of tool `talk`, facts.colleague (no new table). WHERE IT SHOWS: here; the door is the top bar's
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation } from '../colleague/lunaPanel';
+import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation, setPendingWalk, takePendingWalk } from '../colleague/lunaPanel';
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
@@ -105,7 +105,7 @@ import {
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
 import { WalkButtons, useWalks } from '../colleague/WalkButtons';
-import { continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
+import { walkOf, whenSaid, walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
@@ -121,6 +121,8 @@ import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWa
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { pickResume, resumeIntent } from '../colleague/resume';
+import { pickRecall, recallIntent, recallNone, recallSays, recallSpan } from '../colleague/recall';
+import { finishWalkReport, walkReportTurn } from '../colleague/walkReport';
 import { describePage } from '../colleague/pageLens';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
@@ -222,7 +224,12 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   /* WHICH CONVERSATION — the one the address names, else a new one; a session key keeps a conversation's working state
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
-  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean; walk?: WalkStart }>(() => { const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) }; });
+  const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean; walk?: WalkStart }>(() => {
+    /* a walk asked for full screen (goWalk with full, "start a walk in full screen") opens here, in the hall, as a walk */
+    const pw = hall ? takePendingWalk() : undefined;
+    if (pw) return { key: uid(), ...(pw.id ? { id: pw.id } : { note: true }), walk: pw.walk };
+    const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) };
+  });
   const folderQ = route.query.get('folder') ?? '';
   const projectView = route.query.get('projectView');
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
@@ -253,6 +260,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
   const walkList = useWalks(all);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;
+  const allRef = useRef(all); allRef.current = all;
   const [walkAsk, setWalkAsk] = useState<{ kind: 'choose'; place: string; walks: WalkRef[] } | { kind: 'offer'; place: string } | null>(null);
   const walkAskRef = useRef(walkAsk); walkAskRef.current = walkAsk;
   /* a conversation asked for from a page (the case file's Continue with Luna, W4) — opened in the panel */
@@ -315,21 +323,45 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   /** Open a walk — a saved one, or a new note — and say it in voice. From any page: Luna comes to the front. */
-  const goWalk = (to: { id?: string; walk: WalkStart }) => {
+  const goWalk = (to: { id?: string; walk: WalkStart; full?: boolean }) => {
+    /* full screen (Conversation mode, the hall) stays full screen — asked for there, or with "in full screen": the hall opens the walk */
+    const full = hall || !!to.full;
+    if (full && !hall) {
+      setWalkAsk(null);
+      setPendingWalk({ ...(to.id ? { id: to.id } : {}), walk: to.walk });
+      setLunaPanel('closed');
+      nav(to.id ? `/ai/conversation?c=${encodeURIComponent(to.id)}` : '/ai/conversation');
+      return;
+    }
     setOverviewId(undefined);
     setWalkAsk(null);
     if (to.id) { const chat = all?.find(s => s.id === to.id); setViewFolder(chat ? folderIdOf(chat) : undefined); }
     setOpen({ key: uid(), ...(to.id ? { id: to.id } : { note: true }), walk: to.walk });
     setListSheet(false);
-    const href = to.id ? `/ai?c=${encodeURIComponent(to.id)}` : '/ai';
-    if (shownRef.current && slotRef.current === 'page') {
+    const href = hall ? (to.id ? `/ai/conversation?c=${encodeURIComponent(to.id)}` : '/ai/conversation') : to.id ? `/ai?c=${encodeURIComponent(to.id)}` : '/ai';
+    if (shownRef.current && (slotRef.current === 'page' || hall)) {
       try { history.replaceState(historyState(), '', '#' + href); } catch { /* the page still follows */ }
     } else { setLunaPanel('closed'); nav(href); }
   };
   const startWalk = (place?: string) => goWalk({ walk: place ? { place } : {} });
+  /** Open a conversation from any page, Luna to the front (colleague/recall). */
+  const goChat = (id: string) => {
+    setOverviewId(undefined);
+    const chat = all?.find(s => s.id === id);
+    setViewFolder(chat ? folderIdOf(chat) : undefined);
+    setOpen({ key: uid(), id });
+    setListSheet(false);
+    const href = `/ai?c=${encodeURIComponent(id)}`;
+    if (shownRef.current && slotRef.current === 'page') {
+      try { history.replaceState(historyState(), '', '#' + href); } catch { /* the page still follows */ }
+    } else if (slotRef.current !== 'panel') { setLunaPanel('closed'); nav(href); }
+  };
   const resumeWalk = (w: WalkRef) => goWalk({ id: w.id, walk: { resume: true, ...(w.place ? { place: w.place } : {}) } });
   /** The words, read in code: "Luna, go to notes, let's continue our walk in U3 divider". Null when they are not a walk command. */
-  const onWalkWords = (text: string): WalkReply | null => {
+  const onWalkWords = (said: string): WalkReply | null => {
+    /* "… in full screen", "… in conversation mode": the same walk command, opened in the hall */
+    const fullAsk = /[,\s]+(?:in |on |as )?(?:(?:the )?full ?screen|conversation mode)(?: mode)?[.!]?$/i.exec(said);
+    const text = fullAsk ? said.slice(0, fullAsk.index) : said;
     const asked = walkAskRef.current;
     if (asked) {
       if (saysNo(text)) { setWalkAsk(null); return { says: 'Okay.', leaves: false }; }
@@ -340,12 +372,43 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
         if (typeof c === 'number') { resumeWalk(asked.walks[c]); return { says: 'Opening it.', leaves: true }; }
       }
     }
+    /* WHAT WE WERE WORKING ON (10 December, colleague/recall): "go to notes, find what we were working on yesterday" — the newest walk or
+       conversation of that day opened, a walk back in voice, with when, where and the last thing said */
+    const recall = recallIntent(text);
+    if (recall) {
+      const now = Date.now();
+      /* the customer in hand first; then every customer's — several walks that day elsewhere are asked about, never guessed */
+      const everything = allRef.current ?? [];
+      const mine = new Set(walkListRef.current.map(w => w.id));
+      let hit = pickRecall(everything.filter(x => mine.has(x.id) || !walkOf(x)), recall, now);
+      if (!hit) {
+        const span = recallSpan(recall.day, now);
+        const elsewhere = walksIn(everything).filter(w => w.at >= span.from && w.at < span.to);
+        if (elsewhere.length > 1) {
+          const shown = elsewhere.slice(0, 4);
+          setWalkAsk({ kind: 'choose', place: '', walks: shown });
+          return { says: `I found ${elsewhere.length} walks then: ${shown.map((w, i) => `${['first', 'second', 'third', 'fourth'][i]}, ${w.place || w.title}, ${whenSaid(w.at, now)}`).join('; ')}. Which one?`, leaves: false };
+        }
+        hit = pickRecall(everything, recall, now);
+      }
+      if (!hit) return { says: recallNone(recall, pickRecall(allRef.current ?? [], { day: { kind: 'last' }, walk: recall.walk }, now + 86_400_000), now), leaves: false };
+      const says = recallSays(hit, now);
+      if (hit.walk) goWalk({ id: hit.id, walk: { resume: true, ...(hit.place ? { place: hit.place } : {}), recap: says } });
+      else { setWalkAsk(null); goChat(hit.id); if (canSpeak()) speak(says); }
+      return { says, leaves: true };
+    }
     const intent = readWalkIntent(text);
     if (!intent) { if (asked) setWalkAsk(null); return null; }
-    const plan = planWalk(intent, walkListRef.current);
+    let plan = planWalk(intent, walkListRef.current);
+    /* NOT IN THIS CUSTOMER: every customer's walks are looked through before saying there is none — one found opens, several are asked */
+    if (plan.kind === 'offer' && intent.kind === 'continue' && intent.place) {
+      const wide = planWalk(intent, walksIn(allRef.current ?? []));
+      if (wide.kind === 'resume' || wide.kind === 'choose') plan = wide;
+    }
+    const full = !!fullAsk;
     switch (plan.kind) {
-      case 'resume': resumeWalk(plan.walk); return { says: plan.says, leaves: true };
-      case 'start': startWalk(plan.place || undefined); return { says: plan.says, leaves: true };
+      case 'resume': goWalk({ id: plan.walk.id, walk: { resume: true, ...(plan.walk.place ? { place: plan.walk.place } : {}) }, full }); return { says: plan.says, leaves: true };
+      case 'start': goWalk({ walk: plan.place ? { place: plan.place } : {}, full }); return { says: plan.says, leaves: true };
       case 'choose': setWalkAsk({ kind: 'choose', place: plan.place, walks: plan.walks }); return { says: plan.says, leaves: false };
       case 'offer': setWalkAsk({ kind: 'offer', place: plan.place }); return { says: plan.says, leaves: false };
       default:
@@ -388,7 +451,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -1603,6 +1666,21 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     if (isNote(noted) || startsNote(text)) {
       if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
+      /* THE WALK BUILT INTO A REPORT (10 December, colleague/walkReport): asked, confirmed, built as the walk goes, finished at its end */
+      if (isNote(noted) || takingDownRef.current) {
+        const wr = await walkReportTurn(cid, text, Date.now());
+        if (wr) {
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+          if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
+          if (hall) setHallGlass(wr.words);
+          if (canSpeak() && (voiceOn.current || spokenNow)) {
+            cutSpeech();
+            if (voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(wr.words); }
+            speak(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+          }
+          return true;
+        }
+      }
       if ((isNote(noted) || takingDownRef.current) && await finishWalkRef.current(cid, text)) {
         if (recordsRoom(text)) beginRoomRef.current();
         else if (stopsRoom(text)) void stopRoomRef.current();
@@ -2303,6 +2381,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       else if (ear.current) await stopListening();
       const pending = typingRef.current.trim();
       if (pending) await sendRef.current(pending);
+      /* the walk is over: a report building from it is finished, and said, before the note is left (colleague/walkReport) */
+      if (sid.current) {
+        const done = await finishWalkReport(sid.current, Date.now()).catch(() => undefined);
+        if (done) await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
+        if (done && canSpeak()) speak(done.words);
+      }
       (onEndNote ?? onNew)();
     })();
   };
@@ -2444,6 +2528,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     hallOpened.current = true;
     if (!talkOn) setTalkOn(true);
     if (!speakOn && canSpeak()) setSpeakOn(true);
+    /* a walk opened full screen is already listening (beginWalkVoice) — never muted under it */
+    if (walk) return;
     /* Conversation mode opens full screen without starting the microphone — the person taps Talk (TV-safe, no gesture race). */
     voiceOn.current = true;
     setVoice(true);
@@ -2451,7 +2537,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     setSaying('');
     vMove({ type: 'open' });
     vMove({ type: 'mute' });
-  }, [hall, talkOn, speakOn, setTalkOn, setSpeakOn]);
+  }, [hall, walk, talkOn, speakOn, setTalkOn, setSpeakOn]);
   const closeVoice = async () => {
     cancelReopen();
     clearTurn();
@@ -2802,7 +2888,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && takingDown && (
             <li className="ai-empty note-start" data-note-open>
               <p className="ai-empty-g">Walk the line with Luna</p>
-              <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} />
+              <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} {...(hall ? {} : { onFullScreen: () => { setPendingWalk({ walk: {} }); setLunaPanel('closed'); nav('/ai/conversation'); } })} />
               <p className="sub">Or write a line, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
             </li>
           )}

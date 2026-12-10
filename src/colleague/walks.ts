@@ -193,10 +193,11 @@ export function placeAnswer(text: string): string | undefined {
 }
 
 /** What a conversation opened as a walk is told: resume the saved walk, or begin one (at a place, if said). */
-export interface WalkStart { resume?: boolean; place?: string }
+export interface WalkStart { resume?: boolean; place?: string; /** What she says instead, when the walk was found by its day (colleague/recall). */ recap?: string }
 
 /** The line she says as the walk opens in voice. */
 export function walkWelcome(w: WalkStart): string {
+  if (w.recap) return w.recap;
   if (w.resume) return 'Back in your walk' + (w.place ? ' at ' + placeSpoken(w.place) : '') + '. Go ahead.';
   if (w.place) return 'Walk started at ' + placeSpoken(w.place) + '. Go ahead.';
   return 'Walk started. Where are you? Say the line or place, or type it.';
