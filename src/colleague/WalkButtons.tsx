@@ -23,11 +23,13 @@ export function useWalks(all: ToolStudy[] | null): WalkRef[] {
   }, [all, cs.filtering, cs.client, cs.archived, cs.clients, cs.lineClient]);
 }
 
-export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start walk' }: {
+export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start walk', onFullScreen }: {
   last?: WalkRef;
   onStart: () => void;
   onContinue: (w: WalkRef) => void;
   startLabel?: string;
+  /** The same walk in Conversation mode, full screen (10 December). Absent where she is full screen already. */
+  onFullScreen?: () => void;
 }) {
   return (
     <div className="walk-home" role="group" aria-label="Walk">
@@ -37,6 +39,11 @@ export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start wal
       {last && (
         <button type="button" className="btn walk-home-continue" data-walk-continue-last onClick={() => onContinue(last)}>
           <Icon name="spark" size="1.2em" /><span>{continueLabel(last)}</span>
+        </button>
+      )}
+      {onFullScreen && (
+        <button type="button" className="btn walk-home-full" data-walk-full onClick={onFullScreen}>
+          <Icon name="wave" size="1.1em" /><span>Walk full screen</span>
         </button>
       )}
     </div>

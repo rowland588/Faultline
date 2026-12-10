@@ -1,0 +1,170 @@
+/* A WALK BUILT INTO A REPORT AS IT HAPPENS (10 December — Rowland: "build this note into a report, it will be a report we're sending
+ * out … when the walk ends, a finished report to hand to someone").
+ *
+ * In a note he says so; she confirms what it will be (a walk report, for sending out or for us) and, on yes, builds it in the background
+ * from the note itself: every line he said, each photo with its caption and what she read from it (read first, #197), the actions and
+ * the questions still open. Each later line re-saves the same draft (htmlArtifacts saves by the report's id), so it is there to look at
+ * at any time ("show me the report so far"). "Finish the report", "done for now" or the end of the walk finishes it: a printable report
+ * in Artifacts (PDF and Word from there), and the conversation's latest report, so "send the report to Jane" (email contacts) sends it.
+ *
+ * The layout is code. Nothing is added that was not said, photographed or read: no AI writes a word of it and no figure is made. */
+import { getStudy, patchStudy } from '../db';
+import { uid } from '../lib/ids';
+import type { ToolStudy } from '../lib/study';
+import type { ConvReport, ReportSection } from '../lib/data/outputs';
+import { reportHtml } from '../lib/data/reportHtml';
+import { saveHtmlArtifact } from './htmlArtifacts';
+import { factsOfConversation, turnsOfConversation } from './conversation';
+import { readWalkCue } from './liveWalk';
+import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
+import { resumeIntent } from './resume';
+import { recallIntent } from './recall';
+
+export type Audience = 'out' | 'us';
+export interface WalkReportState { status: 'asked' | 'building' | 'done'; audience: Audience; reportId: string; askedAt: number; startedAt?: number; finishedAt?: number; artifactId?: string; title?: string }
+type Facts = ReturnType<typeof factsOfConversation> & { walkReport?: WalkReportState; reports?: ConvReport[]; photoDocs?: { confirmed?: { title: string; lines: { text: string }[] } } };
+
+const clean = (s: string) => s.trim().replace(/[“”"]/g, '').replace(/[’‘]/g, "'").replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
+const bare = (s: string) => clean(s).replace(/^(?:(?:hey|ok(?:ay)?|right|so)[,\s]+)?(?:luna[,\s]+)?/i, '').replace(/^(?:can you |could you |please |let'?s |i want (?:you )?to |we(?:'ll| will) )+/i, '');
+
+/** "build this note into a report, it will be a report we're sending out", "make a walk report from this", "turn the walk into a report". */
+export function walkReportAsk(text: string): { audience?: Audience } | null {
+  const s = bare(text).toLowerCase();
+  const into = /^(?:build|turn|make|write|put|convert|change)(?: up)? (?:this|the|our|my|today'?s) (?:note|notes|walk|line walk)(?: up)? (?:in ?to|as) (?:a |an |the )?(?:walk |line walk |gemba |visit )?report\b/.test(s);
+  const from = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk |line walk |gemba |visit )?report (?:from|of|on|out of) (?:this|the|our|my) (?:note|notes|walk|line walk)\b/.test(s);
+  const walkReport = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk|line walk|gemba walk|gemba|visit) report\b/.test(s);
+  if (!into && !from && !walkReport) return null;
+  const out = /\b(?:send(?:ing)?(?: it)? out|send(?:ing)? (?:it )?to|for (?:the )?(?:customer|client|site|them)|external|share|hand (?:it )?to|going out)\b/.test(s);
+  const us = /\b(?:internal|just for (?:us|me)|for us|for me|our own)\b/.test(s);
+  return out ? { audience: 'out' } : us ? { audience: 'us' } : {};
+}
+/** "finish the report", "end the walk", "that's the walk done", "done for now". */
+export const walkReportFinish = (text: string): boolean => /^(?:finish|complete|wrap up|close|end|finali[sz]e|finish off)(?: off)?(?: the| my| our| this)? (?:report|walk(?: report)?|walk and (?:the )?report)(?: now| off)?$|^(?:that'?s|that is) (?:the end of )?(?:the |our |my )?walk(?: done| finished| over)?$|^(?:we'?re|i'?m|we are|i am) (?:all )?done(?: for now| here| with the walk)?$|^done for now$|^walk (?:done|over|finished)$/i.test(bare(text));
+/** "how's the report looking", "show me the report so far". */
+export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (?:the |my |our )?report(?: looking| going| coming on)?$|^(?:show|open)(?: me)? (?:the |my |our )?(?:walk )?report(?: so far)?$|^(?:the )?report so far$/i.test(bare(text));
+
+/** A line that is a command to her, not a word of the walk — never put in the report. */
+export function isControl(text: string): boolean {
+  const t = text.trim();
+  return !!walkReportAsk(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+    || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
+}
+
+const ACTION = /\b(?:action|actions|need(?:s)? to|we (?:will|must|should)|must|to do|follow[- ]up|chase|fix|replace|order|agreed|owner|by (?:monday|tuesday|wednesday|thursday|friday|tomorrow|next week))\b/i;
+const OPEN = /\?|\b(?:not sure|don'?t know|check (?:with|whether|if)|find out|unclear|query)\b/i;
+const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dayLong = (at: number) => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+export interface WalkReportBuilt { report: ConvReport; said: number; photos: number; actions: number; open: number }
+
+/** The report, from the note as it stands. Pure. */
+export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>, state: WalkReportState, now: number): WalkReportBuilt {
+  const f = factsOfConversation(study as ToolStudy) as Facts;
+  const turns = turnsOfConversation(f).filter(t => !t.struck);
+  const walk = walkOf(study as ToolStudy);
+  const place = walk?.place ? placeSpoken(walk.place) : '';
+  const said: string[] = []; const actions: string[] = []; const open: string[] = []; const photos: string[] = [];
+  turns.forEach((t, i) => {
+    if (t.kind === 'photo') {
+      const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
+      const read = next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
+      const caption = (t.text ?? '').trim();
+      photos.push(`${clock(t.at)} — ${caption || 'Photo'}${read ? `. Read from it: ${read.replace(/\s+/g, ' ').slice(0, 600)}` : ''}`);
+      return;
+    }
+    if (t.kind === 'reply') return;
+    const words = (t.text || t.heard || t.transcript || '').trim();
+    if (!words || isControl(words)) return;
+    said.push(`${clock(t.at)} — ${words}`);
+    if (ACTION.test(words)) actions.push(words);
+    if (OPEN.test(words)) open.push(words);
+  });
+  const reading = f.photoDocs?.confirmed;
+  const times = turns.map(t => t.at);
+  const first = times.length ? Math.min(...times) : now;
+  const last = times.length ? Math.max(...times) : now;
+  const title = `Walk report — ${place || walk?.title || 'line walk'}, ${new Date(first).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const list = (xs: string[], none: string) => (xs.length ? xs.map(x => `- ${x}`).join('\n') : none);
+  const sections: ReportSection[] = [
+    { id: `${state.reportId}-about`, kind: 'text', heading: 'About this walk', text: [
+      `${place ? `Line walk at ${place}` : 'Line walk'} on ${dayLong(first)}, ${clock(first)}–${clock(last)}.`,
+      state.audience === 'out' ? 'Prepared to be sent out.' : 'Prepared for our own use.',
+      `${said.length} observation${said.length === 1 ? '' : 's'}, ${photos.length} photo${photos.length === 1 ? '' : 's'}, ${actions.length} action${actions.length === 1 ? '' : 's'}.`,
+    ].join(' ') },
+    { id: `${state.reportId}-seen`, kind: 'text', heading: 'What we saw and said', text: list(said, 'Nothing was said on the walk yet.') },
+    ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, '') }] : []),
+    ...(reading ? [{ id: `${state.reportId}-board`, kind: 'text' as const, heading: `From the board: ${reading.title}`, text: list(reading.lines.map(l => l.text), '') }] : []),
+    { id: `${state.reportId}-actions`, kind: 'text', heading: 'Actions and next steps', text: list(actions, 'No action was said on the walk.') },
+    ...(open.length ? [{ id: `${state.reportId}-open`, kind: 'text' as const, heading: 'Questions still open', text: list(open, '') }] : []),
+  ];
+  const old = (f.reports ?? []).find(r => r.id === state.reportId);
+  const report: ConvReport = {
+    id: state.reportId, title, form: 'report', sections, at: old?.at ?? state.startedAt ?? now, updated: now, version: (old?.version ?? 0) + 1,
+    sourceNote: 'Built from this walk: the words said, the photos taken and what Luna read from them. Nothing has been added and no figure was worked out.',
+  };
+  return { report, said: said.length, photos: photos.length, actions: actions.length, open: open.length };
+}
+
+/** Save the report as it stands: the same artifact each time, and the conversation's latest report (what "send the report" sends). */
+export async function saveWalkReport(cid: string, now: number, status?: WalkReportState['status']): Promise<(WalkReportBuilt & { artifactId: string }) | undefined> {
+  const study = await getStudy(cid);
+  const state = study && (factsOfConversation(study) as Facts).walkReport;
+  if (!study || !state) return undefined;
+  const built = buildWalkReport(study, state, now);
+  const blob = reportHtml({ report: built.report, results: new Map(), charts: new Map(), printed: new Date(now).toLocaleDateString('en-GB') });
+  const html = await blob.text();
+  const artifact = await saveHtmlArtifact(cid, built.report, html);
+  await patchStudy(cid, cur => {
+    const facts = cur.facts as Facts;
+    const next: WalkReportState = { ...(facts.walkReport ?? state), artifactId: artifact.id, title: built.report.title, ...(status ? { status } : {}), ...(status === 'done' ? { finishedAt: now } : {}) };
+    return { facts: { ...facts, walkReport: next, reports: [...(facts.reports ?? []).filter(r => r.id !== built.report.id), built.report] } as ToolStudy['facts'] };
+  });
+  return { ...built, artifactId: artifact.id };
+}
+
+export interface WalkReportTurn { words: string; artifact?: { id: string; title: string } }
+const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '' : 's'}, ${b.photos} photo${b.photos === 1 ? '' : 's'} and ${b.actions} action${b.actions === 1 ? '' : 's'}`;
+
+/** A line in a note, read for the report: ask, yes/no, how is it, finish. Undefined when the line is not about the report — then, while
+ *  it is building, the draft is re-saved in the background with that line in it. */
+export async function walkReportTurn(cid: string, text: string, now: number): Promise<WalkReportTurn | undefined> {
+  const study = await getStudy(cid);
+  if (!study) return undefined;
+  const state = (factsOfConversation(study) as Facts).walkReport;
+  const setState = (s: WalkReportState) => patchStudy(cid, cur => ({ facts: { ...cur.facts, walkReport: s } as ToolStudy['facts'] }));
+  const ask = walkReportAsk(text);
+  if (ask && state?.status !== 'building') {
+    const audience: Audience = ask.audience ?? 'out';
+    await setState({ status: 'asked', audience, reportId: state?.reportId ?? uid(), askedAt: now });
+    return { words: `A walk report${audience === 'out' ? ' to send out' : ' for us'} — built from this note as we go: what you say, your photos and what I read from them, nothing added. Shall I start it? Say yes, or name another document (meeting minutes, A3, action log).` };
+  }
+  if (ask && state?.status === 'building') return { words: 'It is already building. Carry on — say “finish the report” when the walk is done.' };
+  if (state?.status === 'asked' && saysYes(text)) {
+    await setState({ ...state, status: 'building', startedAt: now });
+    const b = await saveWalkReport(cid, now);
+    return { words: `Building it now${b ? `, with ${counted(b)} so far` : ''}. Carry on — every line and photo goes in. Say “finish the report” or “done for now” when the walk is over.`, ...(b ? { artifact: { id: b.artifactId, title: b.report.title } } : {}) };
+  }
+  if (state?.status === 'asked' && saysNo(text)) {
+    await patchStudy(cid, cur => { const { walkReport: _drop, ...rest } = cur.facts as Facts; void _drop; return { facts: rest as ToolStudy['facts'] }; });
+    return { words: 'Okay, no report. The note is kept as it is.' };
+  }
+  if (state?.status === 'building' && walkReportStatus(text)) {
+    const b = await saveWalkReport(cid, now);
+    return b ? { words: `So far: ${counted(b)}. It is open in Artifacts.`, artifact: { id: b.artifactId, title: b.report.title } } : undefined;
+  }
+  if (state?.status === 'building' && walkReportFinish(text)) return finishWalkReport(cid, now);
+  if (state?.status === 'building') void saveWalkReport(cid, now).catch(e => console.warn('the walk report draft could not be saved', e));
+  return undefined;
+}
+
+/** The walk is over: the report finished, ready to download, print or email. Undefined when no report was building. */
+export async function finishWalkReport(cid: string, now: number): Promise<WalkReportTurn | undefined> {
+  const study = await getStudy(cid);
+  if ((study && (factsOfConversation(study) as Facts).walkReport)?.status !== 'building') return undefined;
+  const b = await saveWalkReport(cid, now, 'done');
+  if (!b) return undefined;
+  return {
+    words: `Your walk report “${b.report.title}” is finished — ${counted(b)}. It is in Artifacts: download it as a PDF or Word file, or print it. To send it, say “send the report to” and a name from your contacts.`,
+    artifact: { id: b.artifactId, title: b.report.title },
+  };
+}
