@@ -82,13 +82,16 @@ export function calcTiles(calcs: readonly ReportCalc[], big = false): Block[] {
           pill(f.doc, x + w - 8 - pillW(f.doc, tag, 5.8), y + 7, tag, est ? C.amber : hero ? '#2b4670' : C.accentSoft, est ? '#ffffff' : hero ? '#ffffff' : sourceColour(c.source), 5.8);
           nameFont(f.doc, NUM, hero ? '#ffffff' : INK); f.doc.text(c.result, x + 10, y + (big ? 44 : 38));
           const rw = f.doc.getTextWidth(c.result);
-          font(f.doc, 8, 'normal', hero ? C.highlight : INK2);
+          /* wrap() sets the font (and ink) it measures in: measure first, then set the colour and draw */
           const unit = wrap(f.doc, c.unit, w - 24 - rw, 8)[0] ?? '';
+          font(f.doc, 8, 'normal', hero ? C.highlight : INK2);
           f.doc.text(unit, x + 14 + rw, y + (big ? 44 : 38));
+          const label = wrap(f.doc, c.label, w - 20, big ? 9 : 8).slice(0, 2);
           font(f.doc, big ? 9 : 8, 'normal', hero ? '#dbe8f3' : INK2);
-          wrap(f.doc, c.label, w - 20, big ? 9 : 8).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 59 : 52) + k * (big ? 11 : 10)));
+          label.forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 59 : 52) + k * (big ? 11 : 10)));
+          const worked = wrap(f.doc, c.worked, w - 20, 6.3).slice(0, 2);
           font(f.doc, 6.3, 'normal', hero ? C.highlight : MUTED);
-          wrap(f.doc, c.worked, w - 20, 6.3).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 90 : 77) + k * 7.5));
+          worked.forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 90 : 77) + k * 7.5));
         });
         f.doc.setLineWidth(0.5);
       },
@@ -214,8 +217,9 @@ function twoColumns(items: readonly string[]): Block {
       const lh = lead(size, f.density), cw = f.w / 2;
       items.forEach((it, k) => {
         const col = k < half ? 0 : 1, row = k < half ? k : k - half;
+        const one = wrap(f.doc, it, cw - 22, size)[0] ?? '';
         font(f.doc, size, 'normal', INK2); f.doc.text('•', f.x + col * cw, y + size * 0.92 + row * lh);
-        f.doc.text(wrap(f.doc, it, cw - 22, size)[0] ?? '', f.x + col * cw + 9, y + size * 0.92 + row * lh);
+        f.doc.text(one, f.x + col * cw + 9, y + size * 0.92 + row * lh);
       });
     },
   };
@@ -313,7 +317,7 @@ export function posterPage(d: Doc, o: { kicker: string; title: string; why: stri
   const title = nameWrap(d, o.title, cw - 8, 24);
   const why = o.why.flatMap(p => wrap(d, p, cw - 8, 10));
   if (title.length > 3 || why.length > 7) return false;
-  const hb = 80 + title.length * 27 + why.length * 13 + 16;
+  const hb = 108 + title.length * 27 + 4 + why.length * 13 + 12;
   let y = hb + 18;
   const tiles = (n: number) => calcTiles(o.calcs.slice(0, n), true);
   let shown = tiles(o.calcs.length);
