@@ -559,7 +559,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
      position out of four of them was doing the report's job for it. */
   /* ---- WHERE THE JOB IS, UNDER THE TESTS WHEN IT FITS ----
    *
-   * Rowland: "do the client report pages 2 and 3." Page 2's panel already took
+   * Rowland: "do the customer report pages 2 and 3." Page 2's panel already took
    * only the height it needed — the waste was the empty SHEET around it. On a
    * commissioning job with a handful of tests the front page stopped two thirds
    * of the way down and the position went on a sheet of its own that was itself
@@ -633,7 +633,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
   const frontTail = data.tracker ? 'the numbers' : lastSheet === 0 ? rideTail(1) : 'what we are proving';
 
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page 1 of ${pages} — ${frontTail}`, CW * 0.8), M, H - M + 6);
+  d.text(fit(d, `${data.title} · customer report · page 1 of ${pages} — ${frontTail}`, CW * 0.8), M, H - M + 6);
   d.text(data.tracker
     // The actions are kept in the app now, not read off a workbook.
     ? (data.detail === false ? 'No actions on the board yet.' : 'Every action is kept on the project’s board.')
@@ -691,7 +691,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
       const alsoInstall = installRides && owesLast === 0;
       if (alsoInstall) installSheet(d, data, wherePage, pages, 0, { top: owesBottom + 12 });
       setFont(d, 7, 'normal', MUTED);
-      d.text(fit(d, `${data.title} · client report · page ${wherePage} of ${pages} — where the project is, who owes what${alsoInstall ? ', and installation' : ''}`, CW * 0.8), M, H - M + 6);
+      d.text(fit(d, `${data.title} · customer report · page ${wherePage} of ${pages} — where the project is, who owes what${alsoInstall ? ', and installation' : ''}`, CW * 0.8), M, H - M + 6);
       d.text('The same debts as page 1, sorted by who owes them. Every line names what it hangs off.',
         W - M, H - M + 6, { align: 'right' });
     }
@@ -706,7 +706,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
         owesSheet(d, data, owesPlan, sheet, page, pages, { top: M, n: String(page) });
         installSheet(d, data, page, pages, 0, { top: owesBottom + 12 });
         setFont(d, 7, 'normal', MUTED);
-        d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — who owes what, by when, and installation`, CW * 0.6), M, H - M + 6);
+        d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — who owes what, by when, and installation`, CW * 0.6), M, H - M + 6);
         d.text('The same debts as page 1, sorted by who owes them. Every line names what it hangs off.',
           W - M, H - M + 6, { align: 'right' });
       } else {
@@ -803,7 +803,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
     }
 
     setFont(d, 7, 'normal', MUTED);
-    d.text(fit(d, `${data.title} \u00b7 client report \u00b7 page ${paretoPage} of ${pages} \u2014 where the time is going`, CW * 0.8), M, H - M + 6);
+    d.text(fit(d, `${data.title} \u00b7 customer report \u00b7 page ${paretoPage} of ${pages} \u2014 where the time is going`, CW * 0.8), M, H - M + 6);
     d.text(pv.comparable && pv.beforePeriod
       ? `Measured against the Pareto covering ${pv.beforePeriod}.`
       /* There is no upload: the Pareto is four weeks timed in the app against
@@ -931,7 +931,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
         d.setDrawColor(LINE); d.setLineWidth(0.6); d.line(x0, y - 8, x0 + wAll, y - 8);
       }
       setFont(d, 7, 'normal', MUTED);
-      d.text(fit(d, `${data.title} \u00b7 client report \u00b7 page ${page} of ${pages} \u2014 where the line is limited`, CW * 0.8), M, H - M + 6);
+      d.text(fit(d, `${data.title} \u00b7 customer report \u00b7 page ${page} of ${pages} \u2014 where the line is limited`, CW * 0.8), M, H - M + 6);
       d.text('A steady-state screen: buffers hide short stops, so it shows where to look \u2014 not a promise.', W - M, H - M + 6, { align: 'right' });
     });
   }
@@ -950,7 +950,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
     if (shareSheet) {
       programsSheet(d, data, programsPage, pages, bottom + 14, false);
       setFont(d, 7, 'normal', MUTED);
-      d.text(fit(d, `${data.title} \u00b7 client report \u00b7 page ${materialsPage} of ${pages} \u2014 what we are waiting on, and what the machine can run`, CW * 0.8), M, H - M + 6);
+      d.text(fit(d, `${data.title} \u00b7 customer report \u00b7 page ${materialsPage} of ${pages} \u2014 what we are waiting on, and what the machine can run`, CW * 0.8), M, H - M + 6);
       d.text('Indigo from the week it is due, green once it is in. Proved carries the day it was proved.',
         W - M, H - M + 6, { align: 'right' });
     }
@@ -1005,7 +1005,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
     });
 
     setFont(d, 7, 'normal', MUTED);
-    d.text(fit(d, `${data.title} · client report · page ${planPage} of ${pages} — the plan`, CW * 0.8), M, H - M + 6);
+    d.text(fit(d, `${data.title} · customer report · page ${planPage} of ${pages} — the plan`, CW * 0.8), M, H - M + 6);
     d.text(fit(d, 'Kept by hand on the project\u2019s lever tree; the work under it comes off the board, and a box bound to a number takes its colour from the line\u2019s latest reading.', CW * 0.6),
       W - M, H - M + 6, { align: 'right' });
   }
@@ -1111,7 +1111,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
 
   /* ---------- THE TWO ROWS TAKE THE HEIGHT THEIR CONTENT NEEDS ----------
    *
-   * Rowland, having seen the trials fixed: "do the client report pages 2 and 3."
+   * Rowland, having seen the trials fixed: "do the customer report pages 2 and 3."
    *
    * The six panels sat on a rigid grid — the top row 56% of the sheet and the
    * bottom row the other 44%, whatever was in them. On a job with two lines,
@@ -1369,7 +1369,7 @@ export function drawPaceReport(d: Doc, raw: PaceReportData, out?: { board?: Boar
   }
 
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page ${pages} of ${pages} — actions, attention & movement`, CW * 0.8), M, H - M + 6);
+  d.text(fit(d, `${data.title} · customer report · page ${pages} of ${pages} — actions, attention & movement`, CW * 0.8), M, H - M + 6);
   d.text(`Generated ${new Date(data.now).toLocaleString('en-GB',
     { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     W - M, H - M + 6, { align: 'right' });

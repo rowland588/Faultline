@@ -47,7 +47,7 @@ export function TestsScreen({ projectId }: { projectId: string }) {
   const { projects } = useProjects();
   const { job: programs, lines } = useJobPrograms(projectId);
   /* The numbers on the peers row come from lib/standing.ts, the same call the
-     dashboard and the client report make — a row that said something different
+     dashboard and the customer report make — a row that said something different
      from the page under it would be the whole problem back again. */
   /* Who is looking (lib/access). The handover dates are what was agreed, so
      only the owner opens them; a client plans nothing and answers nothing. */
@@ -86,7 +86,7 @@ export function TestsScreen({ projectId }: { projectId: string }) {
   /* A test opens in the drawer, over this list (ui/RecordDrawer). */
   const open = (id: string) => openRecord(projectId, id);
 
-  // Counted as the client report counts them, so the screen and the paper agree.
+  // Counted as the customer report counts them, so the screen and the paper agree.
   const proofs = latestAttempts(tt.tests);
   const passed = proofs.filter(t => t.outcome === 'passed').length;
   const failed = proofs.filter(t => t.outcome === 'failed').length;
@@ -266,7 +266,7 @@ export function MachineCard({ a, ran, save, remove }: {
       {dates && (
         <div className="tw-dates">
           {/* WHO SUPPLIED IT, changeable. It could only be typed once, when the
-              machine was added — and it is what page 3 of the client report
+              machine was added — and it is what page 3 of the customer report
               files every one of this machine's debts under. */}
           <label className="cw-f tw-oem"><span>Who supplied it</span>
             <DraftField value={a.oem ?? ''} placeholder="Ilapak UK"

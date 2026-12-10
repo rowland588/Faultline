@@ -18,7 +18,7 @@
  *      the report read back with Ask 1's section (Asked · Found · Being done · Proved · Still to show); the slides with an ask's slide
  *  10  the phone: nothing off the side, the asks there
  *  11  no story yet: Start the story points to Set up; the brief uploaded there — read in code into the box, used, the story started
- *  (14 November — one front page: the brief is written, uploaded and changed in Set up, with the customer; the client update reads it)
+ *  (14 November — one front page: the brief is written, uploaded and changed in Set up, with the customer; the customer update reads it)
  *
  *   node scripts/acceptance/story-brief.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
@@ -51,7 +51,7 @@ await page.route('**/functions/v1/assist', async r => {
 });
 
 /* since 14 November the brief is written, uploaded and changed in Set up, with the customer (ui/CustomerBrief) — the same panel on
-   the same record; the client update reads it and keeps the asks */
+   the same record; the customer update reads it and keeps the asks */
 const brief = () => page.locator('[data-customer-brief] [data-story-brief]');
 const fileIn = () => page.locator('[data-story-brief-file-input]');
 const storyRec = () => page.evaluate(async () => { const db = await import('/src/db.ts'); return (await db.listAllStudies()).find(s => s.tool === 'story' && !s.deletedAt); });
@@ -61,7 +61,7 @@ const upload = async (name, mimeType, buffer) => { await fileIn().setInputFiles(
 /* ---- 1 · no brief ---- */
 await t.go('#/story', 3000);
 ok(/Why is Line 7 losing output\?/.test(await t.words('[data-story-brief-at] [data-story-brief-text]')) && (await page.locator('[data-story-brief]').count()) === 0,
-  '1 the client update reads the brief in one line — it is not edited there');
+  '1 the customer update reads the brief in one line — it is not edited there');
 await page.locator('[data-story-brief-at] [data-story-brief-setup]').click(); await page.waitForTimeout(2500);
 ok(/#\/factory/.test(page.url()) && (await brief().count()) === 1 && /Why is Line 7 losing output\?/.test(await brief().locator('[data-story-brief-text]').innerText()),
   '1 Change it in Set up › lands on Set up, the brief there under Customers');
@@ -70,7 +70,7 @@ await brief().locator('textarea').fill('');
 await brief().getByRole('button', { name: 'Keep the brief' }).click(); await page.waitForTimeout(900);
 ok(/^No brief yet — the story works on the records alone\.$/.test(await brief().locator('[data-story-no-brief]').innerText()), '1 no brief: said in one line, in Set up');
 await t.go('#/story', 3000);
-ok(/^No brief yet — the story works on the records alone\.$/.test(await t.words('[data-story-brief-at] [data-story-no-brief]')), '1 and on the client update');
+ok(/^No brief yet — the story works on the records alone\.$/.test(await t.words('[data-story-brief-at] [data-story-no-brief]')), '1 and on the customer update');
 ok((await page.locator('.st-tiles .ln-tile').count()) === 4 && (await page.getByRole('button', { name: 'Run an update' }).isEnabled()), '1 the four figures and Run an update as before — nothing waits on a brief');
 ok(/No brief yet/.test(await t.words('.pace-lede')), `1 the header says no brief: "${await t.words('.pace-lede')}"`);
 
@@ -128,7 +128,7 @@ ok(/packing hall\?/.test(await t.words('[data-story-brief-text]')) && /From brie
 
 /* ---- 5 · Split the brief into asks ---- */
 await t.go('#/story', 3000);
-ok(new RegExp(PHOTO_WORDS.slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await t.words('[data-story-brief-at] [data-story-brief-text]')), '5 the client update reads the brief as Set up left it');
+ok(new RegExp(PHOTO_WORDS.slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await t.words('[data-story-brief-at] [data-story-brief-text]')), '5 the customer update reads the brief as Set up left it');
 const askPanel = () => page.locator('[data-story-asks]');
 await askPanel().getByRole('button', { name: /Split the brief into asks/ }).click();
 await page.locator('[data-story-proposed]').waitFor({ timeout: 8000 }).catch(() => undefined);

@@ -21,7 +21,7 @@
  *   7  Prove it — the same elements timed again, a second balance on the
  *      same standard; the map reads the newest, the earlier opens as itself
  *   8  before → after on the fix — "the number moved"
- *   9  the client report's PDF, read back: the fix's before → after and the
+ *   9  the customer report's PDF, read back: the fix's before → after and the
  *      Evidence appendix naming the line balance
  *   10 the link to Line capacity (Rowland, 17 October: "it can be linked
  *      directly to the capacity"): a person put at a station — their time in
@@ -314,7 +314,7 @@ await go(`${J}/fixes?open=${encodeURIComponent(fixId)}`);
 await page.locator('.sl-ba').first().waitFor({ timeout: 10000 }).catch(() => {});
 ok(!!want && /within takt now/.test(want) && (await words('.sl-ba')) === `Before → after: ${want}`, `8 before → after: "${await words('.sl-ba')}"`);
 
-/* ---- 9 · the client report's PDF ---- */
+/* ---- 9 · the customer report's PDF ---- */
 await go(`${J}/report`);
 await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800);
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download', exact: true }).first().click()]);
@@ -322,8 +322,8 @@ const pdf = join(OUT, 'client.pdf'); await dl.saveAs(pdf);
 const txt = pdfText(pdf);
 const san = s => s.replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/\s+/g, ' ');
 const has = s => san(txt).includes(san(s).slice(0, 60));
-ok(has('Evidence') && has('Line balance - Maris Piper 2kg'), '9 the client report: the Evidence appendix names the line balance');
-ok(has('Before') && has(want.slice(0, 50)), '9 the client report: the fix carries its before → after');
+ok(has('Evidence') && has('Line balance - Maris Piper 2kg'), '9 the customer report: the Evidence appendix names the line balance');
+ok(has('Before') && has(want.slice(0, 50)), '9 the customer report: the fix carries its before → after');
 
 /* ---- 10 · the link to Line capacity, what it costs, All together ---- */
 {

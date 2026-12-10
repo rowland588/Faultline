@@ -18,6 +18,7 @@ import { toolByKey } from '../catalogue/registry';
 import { ToolCard } from '../ui/ToolCard';
 import { useToolUse, usedSaid } from '../lib/useToolUse';
 import { useMemo, useState } from 'react';
+import { searchTools } from '../catalogue/toolSearch';
 import { ENTRIES, PROBLEMS, disciplineName, entryById, searchEntries, searchProblems, subName } from '../catalogue';
 import { FORM_WORDS, KINDS, STATUS_WORDS, type Entry, type Kind, type ProblemRoute, type Status } from '../catalogue/types';
 import { nav, useRoute } from '../state/useRoute';
@@ -62,7 +63,10 @@ export function ToolsScreen() {
   const found = useMemo(() => (words ? searchEntries(words, ENTRIES) : []), [words]);
   const picked = route ? PROBLEMS.find(p => p.id === route) : undefined;
   const saved = here.query.get('view') === 'saved';
-  const available = GALLERY_TOOLS.filter(t => (!kind || t.kind === kind) && (!words || `${t.label} ${entryById(t.id)?.name ?? ''}`.toLowerCase().includes(words.toLowerCase())));
+  /* the floor's words too (catalogue/toolSearch): "5 whys" and "fishbone" find 6M, "PDCA" its method, a slip is forgiven */
+  const hits = useMemo(() => searchTools(words, GALLERY_TOOLS.map(t => ({ key: t.key, label: t.label, name: entryById(t.id)?.name }))), [words]);
+  const available = GALLERY_TOOLS.filter(t => (!kind || t.kind === kind) && (!words || hits.tools.includes(t.key)))
+    .sort((a, b) => (words ? hits.tools.indexOf(a.key) - hits.tools.indexOf(b.key) : 0));
   const shown = words || kind || allTools ? available : QUICK_KEYS.map(key => toolByKey(key)).filter((t): t is NonNullable<typeof t> => !!t && available.some(a => a.key === t.key));
 
   return (
@@ -107,7 +111,19 @@ export function ToolsScreen() {
         </div>
       </section>
 
-      {words && !GALLERY_TOOLS.some(t => `${t.label} ${entryById(t.id)?.name ?? ''}`.toLowerCase().includes(words.toLowerCase())) && <p role="status">No tool name matches “{words}”. <button type="button" className="linkish" onClick={() => showFold('tools-find')}>Help choosing a tool</button></p>}
+      {words && Object.keys(hits.notes).length > 0 && (
+        <ul className="et-hit-notes" data-tool-search-notes>{Object.entries(hits.notes).filter(([k]) => available.some(t => t.key === k)).map(([k, why]) => <li key={k} className="sub">{why}</li>)}</ul>
+      )}
+      {words && hits.methods.length > 0 && (
+        <section className="et-methods" aria-label="Methods that match" data-tool-search-methods>
+          {hits.methods.map(m => (
+            <button key={m.key} type="button" className="btn et-method-b" onClick={() => nav(`/methods/${m.key}`)}>
+              <b>{m.label}</b><span className="sub"> — a method: start a {m.label} project ›</span>
+            </button>
+          ))}
+        </section>
+      )}
+      {words && !available.length && !hits.methods.length && <p role="status" data-tool-search-none>{hits.missing ? `${hits.missing} is not a LUNA tool yet.` : `No LUNA tool for “${words}” yet.`} Try other words (fishbone, Pareto, changeover, OEE), or ask Luna. <button type="button" className="linkish" onClick={() => showFold('tools-find')}>Help choosing a tool</button></p>}
 
       {/* EVERYTHING ELSE — kept, each in the one fold, shut until wanted (docs/DESIGN.md, progressive disclosure) */}
       {/* FIND ONE BY THE PROBLEM — the floor's words, the routes and what matches */}
@@ -170,9 +186,9 @@ export function ToolsScreen() {
 
       {/* THE AI TOOLBOX (catalogue/aiTools; docs/AI-TOOLBOX.md — Rowland, 8 November: "should be in an AI tool box itself ... so we know
           that they use AI") — every place a model is used, what it does, what it sends and to whom, what it never does */}
-      <Fold id="tools-ai" title="The AI toolbox" says={`${AI_TOOLS.length} places Faultline uses AI — what each sends and what it never does`} start={false}>
+      <Fold id="tools-ai" title="The AI toolbox" says={`${AI_TOOLS.length} places Luna uses AI — what each sends and what it never does`} start={false}>
         <section className="ai-box" aria-label="The AI toolbox" data-ai-box>
-          <p className="sub ai-box-sub">Everything in Faultline that uses AI, in one place. The AI listens, watches and writes — it never works out a figure: every number is a formula’s.</p>
+          <p className="sub ai-box-sub">Everything in Luna that uses AI, in one place. The AI listens, watches and writes — it never works out a figure: every number is a formula’s.</p>
           <div className="ai-cards" role="list">
             {AI_TOOLS.map(a => (
               <div key={a.id} role="listitem" className="ai-card" data-ai-tool={a.id}>

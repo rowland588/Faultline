@@ -56,7 +56,9 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const recordReturn = useContext(RecordReturnContext);
   const chatEnabled = useAiMode();
   const siteContext = !workspace && !recordReturn && (scope.kind === 'home' || scope.kind === 'factory');
-  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? 'Site'
+  /* the one business in the app is named, never "Site"; with several the switch beside the mark names it (UI review, 10 December) */
+  const named = useClientScope();
+  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? (!named.several && named.clients.length === 1 ? named.clients[0] : 'Site')
     : scope.kind === 'line' ? lines.find(l => l.id === scope.wsId)?.name ?? 'A line'
       : projects.find(p => p.id === scope.projectId)?.name ?? 'A project');
   /* where the place's name goes — its own first page */
@@ -86,7 +88,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   if (env) return (
     <header className="nv-top is-env">
       {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
-      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Menu" title="Chats" data-ai-list-b data-ai-chats>
+      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
         <Icon name="menu" size={20} />
       </button>}
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />

@@ -1,4 +1,4 @@
-/* WHO OWES WHAT, BY WHEN — page 3 of the client report.
+/* WHO OWES WHAT, BY WHEN — page 3 of the customer report.
  *
  * Page 1 tells the story of each thing being proved. Page 2 says where the job
  * is. Neither answers the question the meeting actually ends on: what does each

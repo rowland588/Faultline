@@ -255,7 +255,7 @@ export function partsOnStages(tests: Test[], items: TestItem[]): { part: TestIte
 
 /** WHAT IS OWED BY A DAY: every part on a stage with a day and not done. A
  *  part with no day rides on its stage's own date and is not counted again.
- *  ONE RULE, read by lib/standing (the band, the rail, the client report's
+ *  ONE RULE, read by lib/standing (the band, the rail, the customer report's
  *  "What we're waiting on") and lib/portfolio jobItems (Needs you, the
  *  control room's week), so the counts and the rows cannot disagree. */
 export const owedParts = (tests: Test[], items: TestItem[]): { part: TestItem; stage: Test }[] =>

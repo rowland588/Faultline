@@ -3,7 +3,7 @@
  * docs/SIXM.md is the design. This file is only the shapes everything agrees
  * on, so the fishbone engine (lib/fishbone.ts), the data hook
  * (lib/useProblems.ts), the interactive fishbone (ui/Fishbone.tsx,
- * ui/CauseSheet.tsx), the screens and the client report can be built side by
+ * ui/CauseSheet.tsx), the screens and the customer report can be built side by
  * side and meet in the middle. Nothing here computes anything. */
 import type { ProblemMoney } from './sixmMoney';
 import type { Case } from '../types';

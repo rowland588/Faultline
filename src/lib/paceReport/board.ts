@@ -1,4 +1,4 @@
-/* THE BOARD, ON PAPER — the client report's action board laid out by measuring
+/* THE BOARD, ON PAPER — the customer report's action board laid out by measuring
  * (layBoard), the same lines the screen prints on its cards (docs/STEADY.md,
  * S4). */
 import {
@@ -13,7 +13,7 @@ import type { PaceReportData } from './data';
 export function footBoard(d: Doc, data: PaceReportData, page: number, pages: number, sheet: number): void {
   const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — the board${sheet > 1 ? ` (${sheet})` : ''}`, (W - 56) * 0.8), 28, H - 28 + 6);
+  d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — the board${sheet > 1 ? ` (${sheet})` : ''}`, (W - 56) * 0.8), 28, H - 28 + 6);
   d.text(data.boardUnplaced > 0
     ? `${data.boardUnplaced} action${data.boardUnplaced === 1 ? '' : 's'} not given a column yet`
     : 'Every action is on the board.', W - 28, H - 28 + 6, { align: 'right' });

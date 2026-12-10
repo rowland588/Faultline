@@ -1,6 +1,6 @@
 /* WHAT ONE TRIAL LOOKS LIKE WHEN SOMEBODY READS IT BACK.
  *
- * Rowland, on the client report: "you'll see, run the BU at 75 packs per minute for
+ * Rowland, on the customer report: "you'll see, run the BU at 75 packs per minute for
  * one hour — just says didn't pass with my commentary. Not any sort of loop,
  * you know, to show the structure of it."
  *

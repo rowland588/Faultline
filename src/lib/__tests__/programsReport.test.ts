@@ -63,7 +63,7 @@ describe('the programs, machine by machine', () => {
   it('is nothing when there are no programs at all', () => {
     expect(programsReading({ tests: [], items: [], assets, programs: [], today: T })).toBeUndefined();
   });
-  it('reaches the client report once — under Programs, not again under how the stage went — and the status page', () => {
+  it('reaches the customer report once — under Programs, not again under how the stage went — and the status page', () => {
     const project = { id: 'p', name: 'Line 2', model: 'commissioning', createdAt: 1, updatedAt: 1 } as unknown as Project;
     const x = clientReport({ project, projects: [project], assets, tests, items, materials: [], programs, standards: [], today: T });
     const setup = x.sections.find(s => s.gate === 'setup');

@@ -1,10 +1,10 @@
 /* THE TRIAL CARD — one day on the line, whole, on a page you can send.
  *
- * Rowland: "A client report usually consists of an overview — what's happened
+ * Rowland: "A customer report usually consists of an overview — what's happened
  * today. Is this possibly like a trial card? Another PDF report that I can send
  * out to show all the finite detail, because there's a lot of detail that you
  * pick up. And then what happens is, we take out the fundamentals, the things
- * that are important, and present that on the client report."
+ * that are important, and present that on the customer report."
  *
  * That is the split, and it is the right one. TWO DOCUMENTS, TWO ROOMS:
  *
@@ -15,7 +15,7 @@
  *                    client acts on — the expectation, what happened against it,
  *                    what it turned up, and what happens next.
  *
- * A4 LANDSCAPE, not A3. The client report is A3 because it is read on a table with
+ * A4 LANDSCAPE, not A3. The customer report is A3 because it is read on a table with
  * people standing round it. This is read on a phone in a car park and forwarded
  * from there, and A3 on a phone is a document nobody opens twice.
  *
@@ -98,7 +98,7 @@ function head(d: Doc, c: TrialCard, meta: TrialCardMeta, page: number): number {
   d.text(fit(d, san(`${meta.project}  ·  ${built}`), W / 2), after, 20);
 
   nameFont(d, 8, INK);
-  const brand = 'Faultline', bw = d.getTextWidth(brand);
+  const brand = 'Luna', bw = d.getTextWidth(brand);
   d.text(brand, W - M, 20, { align: 'right' });
   drawMark(d, W - M - bw - 15, 11.5, 11);
 
@@ -376,7 +376,7 @@ function loopStrip(d: Doc, c: TrialCard, x: number, y: number, w: number): numbe
  * a sentence that looked finished and was not.
  *
  * The cap is gone rather than the ellipsis added, because of what this document
- * is: the client report prints the fundamentals and may fairly shorten them,
+ * is: the customer report prints the fundamentals and may fairly shorten them,
  * this one prints everything and paginates. "…" on the sheet whose entire job
  * is the detail would be absurd. */
 /** A finding's row: its wrapped words, and a second line when it was filmed.

@@ -229,7 +229,7 @@ export function parseRoute(hash: string): Route {
   if (segs[0] === 'losses') {
     return segs[1] ? { name: 'study', view: 'losses', id: decodeURIComponent(segs[1]), query } : { name: 'studies', view: 'losses', query };
   }
-  if (segs[0] === 'pace-report') return { name: 'paceReport', query }; // the client report
+  if (segs[0] === 'pace-report') return { name: 'paceReport', query }; // the customer report
   if (segs[0] === 'project' && segs[1]) {
     // /project/:id            the project itself
     // /project/:id/setup      where its lines and people are managed
@@ -263,7 +263,7 @@ export function parseRoute(hash: string): Route {
     if (segs[2] === 'machine' && segs[3]) return { name: 'machine', id, lineId: decodeURIComponent(segs[3]), query };
     /* a method project's report — viewed here, printed from Print (docs/METHODS.md §17) */
     if (segs[2] === 'method-report') return { name: 'methodReport', id, query };
-    // The stage-gate client report.
+    // The stage-gate customer report.
     if (segs[2] === 'report') return { name: 'clientReport', id, query };
     // What to raise at the next meeting.
     if (segs[2] === 'notes') return { name: 'notes', id, query };

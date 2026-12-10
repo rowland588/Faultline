@@ -3,7 +3,7 @@
  *
  * Two reports, as every place has: the SUMMARY — the Factory overview, the customer's factory on one paper (docs/OVERVIEW.md) — and
  * EVERYTHING — every area's report and every line's full package, one press each, so the whole factory is a list of its places. The
- * other papers the board's Report ▾ held (the control room's page, the client update, the library) are one fold below, nothing deleted.
+ * other papers the board's Report ▾ held (the control room's page, the customer update, the library) are one fold below, nothing deleted.
  * Then the papers already made here and on the two the Summary opens, kept in the app. */
 import { useMemo, useState } from 'react';
 import { nav } from '../state/useRoute';
@@ -89,7 +89,7 @@ export function FactoryReports() {
             )}
           </div>
         ) : null} />
-      <Fold id="factory-other-papers" title="Other papers" start={false} says="The control room report, each project’s and line’s papers, the client update and the library">
+      <Fold id="factory-other-papers" title="Other papers" start={false} says="The control room report, each project’s and line’s papers, the customer update and the library">
         <ul className="lrs-pl" data-other-papers>
           <li className="lrs-p"><span className="lrs-p-t"><b>Control room report — 1 page</b><span className="sub">For the business — every project and every line on one page: where each is, why, and who owes what.</span></span><button type="button" className="btn btn-sm" disabled={!pf || busy} onClick={() => void controlRoom()}>{busy ? 'Making…' : !pf ? 'Loading…' : 'Download'}</button></li>
           <li className="lrs-p"><span className="lrs-p-t"><b>Each project’s and each line’s papers</b><span className="sub">Every paper the factory’s projects and lines have, in one list.</span></span><button type="button" className="btn btn-sm" onClick={() => setSheet(true)}>Open</button></li>

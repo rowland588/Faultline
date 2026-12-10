@@ -261,7 +261,7 @@ export function PaceSnags({ projectId, projectName, line, alsoFrom = [], can = c
 
   /* WHAT THE WALK'S OWN LIST HOLDS AND NO FRAME DOES, and the lines' walks.
      Both used to vanish behind "No walk filmed yet" whenever this page's own
-     walk had no footage — while the line's KPI and the client report counted
+     walk had no footage — while the line's KPI and the customer report counted
      them as open evidence. Drawn under either state now. */
   const loose = shownSnags.filter(s => !s.assetId);
   const beyond = (

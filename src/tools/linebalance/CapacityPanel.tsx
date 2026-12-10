@@ -18,7 +18,7 @@
  * machine station on the Machine bone, a crew on People). It
  * reads the line's own timed stops (the log the Pareto is drawn from) and writes
  * one document on the line (`capacity`). What it says is the same sentence the
- * client report prints — see lib/capacity.
+ * customer report prints — see lib/capacity.
  *
  * Editing follows the rest of the app: every field keeps its own draft and
  * writes when you leave it, and removing a station can be undone. Access

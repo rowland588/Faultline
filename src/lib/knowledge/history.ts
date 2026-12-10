@@ -36,12 +36,12 @@ export function historyOf(
 
   /* what Faultline found, every version */
   const findings = r.ledger.filter(e => e.kind === 'finding' && under(ask, machineOf(e), reasonOf(e)));
-  for (const e of findings) events.push({ at: e.at, kind: 'found', says: `Faultline found: ${e.says}`, known: knownWord(e.known), ref: { kind: 'entry', id: e.id } });
+  for (const e of findings) events.push({ at: e.at, kind: 'found', says: `Luna found: ${e.says}`, known: knownWord(e.known), ref: { kind: 'entry', id: e.id } });
 
   /* the problems and countermeasures on it */
   const mine = r.snags.filter(s => s.deletedAt == null && under(ask, s.targetAsset, s.targetCategory));
   for (const s of mine) {
-    events.push({ at: s.raisedAt, kind: 'raised', says: `Raised: ${s.problem}${s.owner ? ` (with ${s.owner})` : ''}${s.fromFinding ? ' — from what Faultline found' : ''}`, known: 'reported', ref: { kind: 'problem', id: s.id } });
+    events.push({ at: s.raisedAt, kind: 'raised', says: `Raised: ${s.problem}${s.owner ? ` (with ${s.owner})` : ''}${s.fromFinding ? ' — from what Luna found' : ''}`, known: 'reported', ref: { kind: 'problem', id: s.id } });
     for (const j of s.journey ?? []) events.push({ at: j.at, kind: 'step', says: `Tried: ${j.did}${j.result ? ` — ${j.result}` : ''}`, known: 'reported', ref: { kind: 'problem', id: s.id } });
     if (s.status === 'closed' && s.closedAt) events.push({ at: s.closedAt, kind: 'closed', says: `Closed: ${s.problem}${s.closeNote ? ` — “${s.closeNote}”` : ''}`, known: 'reported', ref: { kind: 'problem', id: s.id } });
   }
@@ -79,7 +79,7 @@ function summaryOf(ask: HistoryAsk, lineName: string, findings: readonly Entry[]
   } else parts.push('nothing tried and closed yet');
   if (open.length) parts.push(`${open.length} open now`);
   const live = findings.filter(e => !standingOf(e, findings).state.match(/superseded|lapsed/));
-  if (live.length) parts.push(`Faultline's finding now: ${live[live.length - 1].says.replace(/\.$/, '')}`);
+  if (live.length) parts.push(`Luna's finding now: ${live[live.length - 1].says.replace(/\.$/, '')}`);
   const said = people.slice(-1)[0];
   if (said) parts.push(`${said.by ?? 'a person'}${said.kind === 'review' ? (said.stance === 'contradicts' ? ' disagrees' : ' agrees') : ' says'}: “${said.says}” (${knownWord(said.known)}) — not proven`);
   return `${what}: ${parts.join('; ')}.`;

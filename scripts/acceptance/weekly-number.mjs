@@ -6,7 +6,7 @@
  *
  *   2  the number proved at a change: Log a win › Prove it from the readings — the verdict for the weeks cut where the change landed, as the independent
  *      case says (41.3 → 47.8 ppm · +15.8% · 4 before · 4 after, proven at p 0.04), another day chosen, Call it freezing the numbers onto the win
- *   3  the paper: the client report's full report (A3) downloaded and read back — the trend sentence under the line's chart, and the win's proof sentence
+ *   3  the paper: the customer report's full report (A3) downloaded and read back — the trend sentence under the line's chart, and the win's proof sentence
  *   4  a method project's row for FC-117 and FC-201 (the A3's Target, the Kata's challenge): with no measure it says where to set it; with eight readings it
  *      says the latest and the trend as the module does; a tap opens the project's Results
  *
@@ -93,12 +93,12 @@ await sheet.getByRole('button', { name: 'Call it' }).click(); await page.waitFor
 const called = flat(await page.locator('.win-proof-line').first().innerText());
 ok(called === v5.sentence, `2 Call it freezes the numbers onto the win: "${called}"`);
 
-/* 3 — the paper: the 6M client report (the full report), and the A3 of a project that keeps its numbers on the A3 */
+/* 3 — the paper: the 6M customer report (the full report), and the A3 of a project that keeps its numbers on the A3 */
 await page.goto(`${BASE}/#/pace-report?project=${sd.pacedProjectId}&line=${sd.pacedLineId}`); await page.waitForTimeout(3000);
 await page.getByRole('button', { name: 'Full report', exact: true }).click(); await page.waitForTimeout(1200);
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download', exact: true }).first().click({ timeout: 60000 })]);
 const txt = await readPdf(dl, 'full.pdf');
-ok(txt.includes(flat(said.up.text)), `3 the 6M client report’s paper carries the trend under the line’s chart, as the page says it: "${flat(said.up.text).slice(0, 110)}…"`, txt.slice(0, 600));
+ok(txt.includes(flat(said.up.text)), `3 the 6M customer report’s paper carries the trend under the line’s chart, as the page says it: "${flat(said.up.text).slice(0, 110)}…"`, txt.slice(0, 600));
 ok(/DOTTED = AVERAGE OF THE LAST 3/.test(txt), '3 …and names the dotted moving average on the chart');
 /* the lever tree project's A3 (drawPaceReport): eight readings on its line, then the paper */
 const tree = await page.evaluate(async (pid) => {

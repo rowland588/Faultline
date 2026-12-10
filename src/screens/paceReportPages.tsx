@@ -1,5 +1,5 @@
 /* THE A3'S PAGES ON SCREEN (docs/STEADY.md S4: a page's panels apart from the page) — each sheet of
- * the 6M / lever tree client report as the screen lists it beside the paper: the tree, the Pareto,
+ * the 6M / lever tree customer report as the screen lists it beside the paper: the tree, the Pareto,
  * the capacity, the plan, the materials, the installation, who owes what, the trials, the programs,
  * the board. Read by screens/PaceExecReport; drawn on paper by lib/paceReportPdf. */
 
@@ -136,7 +136,7 @@ export function TreePage({ rows, numbers, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — the plan</span>
+          <span>{title} · customer report · page {n} of {of} — the plan</span>
           <span>Kept by hand on the project’s lever tree; the work under it comes off the board, and a box bound to a number takes its colour from the line’s latest reading.</span>
         </footer>
       </section>
@@ -208,7 +208,7 @@ export function ParetoPage({ view, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — where the time is going</span>
+          <span>{title} · customer report · page {n} of {of} — where the time is going</span>
           <span>{view.comparable
             ? `Measured against the Pareto covering ${view.beforePeriod}.`
             : 'Nothing timed in the four weeks before — no movement can be claimed yet.'}</span>
@@ -293,7 +293,7 @@ export function CapacityPage({ report, sheet, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — where the line is limited</span>
+          <span>{title} · customer report · page {n} of {of} — where the line is limited</span>
           <span>A steady-state screen: buffers hide short stops, so it shows where to look — not a promise.</span>
         </footer>
       </section>
@@ -342,7 +342,7 @@ export function PlanPage({ pl, marks, today, expectedAt, plannedAt, title, scale
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — where the project is</span>
+          <span>{title} · customer report · page {n} of {of} — where the project is</span>
           <span>Read off the same records the site and the OEM are working to.</span>
         </footer>
       </section>
@@ -420,7 +420,7 @@ export function MaterialsPage({ m, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — what we are waiting on</span>
+          <span>{title} · customer report · page {n} of {of} — what we are waiting on</span>
           <span>Indigo from the week it is due · green once it is in.</span>
         </footer>
       </section>
@@ -479,7 +479,7 @@ export function InstallationPage({ ins, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — the machines</span>
+          <span>{title} · customer report · page {n} of {of} — the machines</span>
           <span>Steps: green done · red ring late · red hit a problem · teal ring next.  Gates: green done · teal under way · red late.</span>
         </footer>
       </section>
@@ -535,7 +535,7 @@ export function OwesPage({ o, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — who owes what, by when</span>
+          <span>{title} · customer report · page {n} of {of} — who owes what, by when</span>
           <span>The same debts as page 1, sorted by who owes them. Every line names what it hangs off.</span>
         </footer>
       </section>
@@ -713,7 +713,7 @@ export function ProgramsPage({ p, title, scale, sheetH, n, of }: {
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — what the machine can run</span>
+          <span>{title} · customer report · page {n} of {of} — what the machine can run</span>
           <span>Proved carries the day it was proved. The word on its own is an opinion.</span>
         </footer>
       </section>
@@ -819,7 +819,7 @@ export function BoardPage({ sheet: sh, unplaced, title, scale, sheetH, n, of, sh
           </section>
         </div>
         <footer className="exec-foot">
-          <span>{title} · client report · page {n} of {of} — the board{sheetNo > 1 ? ` (${sheetNo})` : ''}</span>
+          <span>{title} · customer report · page {n} of {of} — the board{sheetNo > 1 ? ` (${sheetNo})` : ''}</span>
           <span>{unplaced > 0
             ? `${unplaced} action${unplaced === 1 ? '' : 's'} not given a column yet`
             : 'Every action is on the board.'}</span>

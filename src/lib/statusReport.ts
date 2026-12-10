@@ -18,7 +18,7 @@
  * and that the full report has them: the one page is never a cut-down that
  * pretends to be whole.
  *
- * Read off the client report's own reading (lib/clientReport), so the one
+ * Read off the customer report's own reading (lib/clientReport), so the one
  * page and the full report cannot disagree. Pure: nothing stored, nothing
  * drawn. */
 import type { ClientReport, RunRow } from './clientReport';

@@ -269,7 +269,7 @@ function Snapshot({ c, folded }: { c: StoryChapter; folded?: boolean }) {
     <>
     {s.asks?.length ? (
       <div className="stb-snap-asks" data-story-snapshot-asks>
-        <h3>What the client asked</h3>
+        <h3>What the customer asked</h3>
         <ol>
           {s.asks.map((a, k) => (
             <li key={a.id}><b>Ask {k + 1} — {a.text}</b> <span className="sub">· {a.says}</span>

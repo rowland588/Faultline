@@ -1,4 +1,4 @@
-/* THE PLAN, ON PAPER — the stage-gate client report's plan sheet: where the
+/* THE PLAN, ON PAPER — the stage-gate customer report's plan sheet: where the
  * job is, machine by machine, as the screen's plan draws it (docs/STEADY.md,
  * S4). */
 import {
@@ -54,7 +54,7 @@ const PLAN_ROW_H = 15, PLAN_LANE_GAP = 7;
 
 /* ---- A LANE WITH TOO MUCH IN IT IS DRAWN AS DENSITY, NOT AS WORDS ----
  *
- * Rowland: "the client reports still don't adapt to the amount of content in
+ * Rowland: "the customer reports still don't adapt to the amount of content in
  * the app — it overspills, becomes merged and messy." Page 2 was the worst of
  * it. Eighty materials each got a labelled dot, the labels needed twenty-two
  * lines to stop touching, and the lane ran through the footer and off the
@@ -355,7 +355,7 @@ export function planSheet(d: Doc, data: PaceReportData, page: number, pages: num
      claiming to be two different pages at once. */
   if (place || opts.foot === false) return panelBottom;
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — where the project is`, CW * 0.8), M, H - M + 6);
+  d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — where the project is`, CW * 0.8), M, H - M + 6);
   d.text('Read off the same records the site and the OEM are working to.',
     W - M, H - M + 6, { align: 'right' });
   return panelBottom;

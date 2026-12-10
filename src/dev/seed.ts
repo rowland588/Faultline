@@ -163,7 +163,7 @@ export interface Seeded {
    *  yet told apart — the evidence for a countermeasure raised from its
    *  biggest bar; the next day's Shift 1 counted, its running speed timed,
    *  as that countermeasure's proof; and one on the stage-gate job's Line 7,
-   *  a window typed by hand, for the client report's Evidence appendix. */
+   *  a window typed by hand, for the customer report's Evidence appendix. */
   lossId: string;
   lossActionId: string;
   lossProofId: string;
@@ -478,7 +478,7 @@ export async function seedForSmokeTest(): Promise<Seeded> {
   /* A CRITICAL PROBLEM (lib/critical) — Rowland's own example, on the
      stage it was found on, with what it means for the business and two ways
      round it, one agreed. It leads the front page, the plan's stage, the day
-     and the client report under "Are we on target?". */
+     and the customer report under "Are we on target?". */
   await putTestItem(item(programsLoaded.id, 'found', 'Programs cannot be copied over from the old line — each one has to be rewritten', {
     owner: 'Ilapak UK', hoursLost: 6, critical: true, sort: 3,
     impact: 'The line cannot go back to production on the agreed day: rewriting the programs takes about two weeks, and the Tesco Express launch is booked for 2 November.',
@@ -1280,7 +1280,7 @@ export async function seedForSmokeTest(): Promise<Seeded> {
      shifts), less an hour of breaks typed with it: 660 planned. The rate is
      typed at 60 a minute (a new count here would offer the Packer's timed
      pace, 48 bags a minute — a person, slower than every machine). The
-     client report's Evidence appendix carries the waterfall as a table. */
+     customer report's Evidence appendix carries the waterfall as a table. */
   const lossStageId = uid();
   await putStudy({ id: lossStageId, tool: 'losses', name: `${new Date(t - 12 * 3_600_000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}–${new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, ${new Date(t - 12 * 3_600_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
     product: 'Maris Piper 2kg', standardId: lineOnly, workspaceId: ws.id, projectId: proj.id,

@@ -12,7 +12,7 @@
  *   run_analysis        read   the Analysis tool's own statistics on figures given or a record's readings, in its own words
  *   show_work           local  the real page of a record, a line, a project or a report opened in the work pane beside the talk
  *   make_report         local  a paper made by the app's own report code (a tool's record, a project, a line, its full package,
- *                              an area, the client report, the Story) — opened in the pane, made on arrival, kept under Saved copies
+ *                              an area, the customer report, the Story) — opened in the pane, made on arrival, kept under Saved copies
  *   write_document      write  a document written in the conversation, kept as a Line Talk record with its own page and PDF
  *   draw_diagram        write  a process flow, spaghetti or value stream said aloud, made (or updated) as the tool's own record
  *   add_readings        write  readings added to a capability study, a control chart or an analysis
@@ -300,7 +300,7 @@ export const makeReport: Capability = {
       const p = await getProject(input.projectId as string);
       if (!p || p.deletedAt) return notFound('project');
       if (input.what === 'project') return made(`/project/${p.id}/method-report`, `the project report for ${p.name}`, ' It brings every tool used in the project together, each in its own words, with what needs attention and who owes what.');
-      if (input.what === 'client') return made(`/project/${p.id}/report`, `the client report for ${p.name}`);
+      if (input.what === 'client') return made(`/project/${p.id}/report`, `the customer report for ${p.name}`);
       return made(`/project/${p.id}/report?which=sixm`, `the 6M report for ${p.name}`);
     }
     if (input.what === 'line' || input.what === 'line-package') {

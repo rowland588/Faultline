@@ -204,7 +204,7 @@ function reportBlocks(r: CommissioningReport, d: Density): Block[] {
   }
   out.push({ height: f => gap(f.density, 'm'), draw: () => undefined });
 
-  /* THE RUNS — a row a product, as the client report has them */
+  /* THE RUNS — a row a product, as the customer report has them */
   if (r.runs.length) {
     out.push(label('Performance runs — a row a product'));
     for (const run of r.runs) {

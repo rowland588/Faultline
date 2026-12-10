@@ -51,7 +51,7 @@ const MEANT = {
   'ordinary-client.pdf': 'pass or fail said with its confidence (FC-100, 23 October); This week and next (docs/JOURNEY.md J3)',
   'ordinary-commissioning.pdf': 'pass or fail said with its confidence (FC-100, 23 October)',
   /* THIS WEEK AND NEXT (docs/JOURNEY.md, J3): one line — done · still to do (late) · planned — on the stage-gate status and
-     client reports and the 6M status and client reports, the line the project's front page says (lib/journey weekLine) */
+     customer reports and the 6M status and customer reports, the line the project's front page says (lib/journey weekLine) */
   'tiny-status.pdf': 'This week and next (docs/JOURNEY.md J3)', 'tiny-client.pdf': 'This week and next (docs/JOURNEY.md J3)',
   'ordinary-status.pdf': 'This week and next (docs/JOURNEY.md J3)',
   'huge-status.pdf': 'This week and next (docs/JOURNEY.md J3)', 'huge-client.pdf': 'This week and next (docs/JOURNEY.md J3)',
@@ -67,7 +67,7 @@ const MEANT = {
   'huge-day.pdf': 'the seed’s SMED timing no longer moves with the clock (23 October)',
   /* WHAT A RUN'S SHORTFALL IS WORTH (knowledge/specs/FC-076-run-money.md, 24 October): a product short on its rate gains a
      line under its Short line — the packs short and their contribution, or the margin asked — and each climb what it has cost
-     so far; on the client report, the run's card, the test cards and the commissioning cards */
+     so far; on the customer report, the run's card, the test cards and the commissioning cards */
   ...Object.fromEntries(['tiny-client.pdf', 'ordinary-client.pdf', 'huge-client.pdf', 'ordinary-run-card.pdf', 'huge-run-card.pdf', 'tiny-test-card.pdf', 'ordinary-test-card.pdf', 'huge-test-card.pdf',
     'tiny-commissioning-cards.pdf', 'ordinary-commissioning-cards.pdf', 'huge-commissioning-cards.pdf'].map(f => [f, 'what a run’s shortfall is worth (FC-076/077, 24 October)'])),
   /* EVERY PRODUCT EVERY INTERVAL IN SMED (knowledge/specs/FC-069-epei.md, 20 November): the SMED paper gains its products table and the

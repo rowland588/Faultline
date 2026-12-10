@@ -1,5 +1,5 @@
 /* THE PROGRAMS ON PAPER — the programs report of its own, and the same rows
- * as the client report's Programs section (lib/programsReport).
+ * as the customer report's Programs section (lib/programsReport).
  *
  * Rowland, 8 October: "On programs they are missing from the reports — need
  * its own report, and added to the main report."

@@ -1,4 +1,4 @@
-/* A PDF SHOWN ON THE PAGE BEFORE IT IS SENT — the client report's preview,
+/* A PDF SHOWN ON THE PAGE BEFORE IT IS SENT — the customer report's preview,
  * on both methods (screens/ClientReportScreen, screens/PaceExecReport).
  *
  * Rowland, 5 October: "the pdf report did view but then went off." The

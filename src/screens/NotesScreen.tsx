@@ -9,7 +9,7 @@
  * A note is a test item of kind 'note' (lib/testing): on a step, test or fix,
  * or on the whole job (testId ''). The same notes show on each step's own page
  * under "For the meeting". Ticked once raised. Private preparation — the
- * client report and every other document leave them out. */
+ * customer report and every other document leave them out. */
 import { isMethodAnswer } from '../lib/methodSheet';
 import { dayHref } from '../project/journey/journey';
 import { PageHeader } from '../ui/parts';

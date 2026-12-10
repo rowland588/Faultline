@@ -16,7 +16,7 @@
  * else reads it here, not a box that the database would refuse.
  *
  * What it prints: nothing new — every box is a field the plan, the record's
- * card and the client report already read. */
+ * card and the customer report already read. */
 import { useState } from 'react';
 import { forget, hasKept, useKept } from '../lib/kept';
 import { mayWriteAgreement, type Can } from '../lib/access';

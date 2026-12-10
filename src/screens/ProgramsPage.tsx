@@ -11,7 +11,7 @@ import { planModel } from '../lib/planModel';
  * problems written on it and what was said before — and the work done right
  * here (say its status, hit a problem, add, edit, move, delete). One reading
  * with the reports (lib/programsReport): the tiles, the machines and the PDF
- * say what the programs report and the client report say.
+ * say what the programs report and the customer report say.
  *
  * No new record. A machine's programs are the parts of its programs stage on
  * Set up (lib/noted) and the programs on the Programs list (lib/programs —

@@ -452,7 +452,7 @@ export function say(value: number, unit?: string): string {
 
 /** A line against its target, in one sentence — "Line 2A is at 52 ppm (1 Oct)
  *  against the Q4 target of 60 ppm — 8 ppm short of target." The gap, said once:
- *  the 6M client report (lib/sixmReportPdf) leads with it and the control room's
+ *  the 6M customer report (lib/sixmReportPdf) leads with it and the control room's
  *  drawer for a 6M job (ui/JobsBoard) leads with it, so the two cannot drift.
  *  `short` is the one abnormal number, for the screen and paper to colour. */
 export function gapOf(name: string, s: LineSeries | undefined): { says: string; short?: string } {

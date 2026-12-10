@@ -131,10 +131,10 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
     if (!report || busy || (lineId && !line)) return;
     setBusy(true); setSaid(null); setErr(null);
     try {
-      const how = await deliverPdf(await sixmPdf(report, which, paperKind), pdfFileName(line ? `${name} ${line.name}` : name, which === 'status' ? 'status report' : 'client report', todayISO()));
+      const how = await deliverPdf(await sixmPdf(report, which, paperKind), pdfFileName(line ? `${name} ${line.name}` : name, which === 'status' ? 'status report' : 'customer report', todayISO()));
       setSaid(how === 'downloaded' ? 'Saved — open or send it from the bar below.' : 'Ready — open it from the bar below.');
     } catch (e) {
-      console.error('6M client report failed', e);
+      console.error('6M customer report failed', e);
       setErr(isStaleBuildError(e)
         ? { stale: true, msg: 'This tab is still running an older version of the app, so the part that draws the PDF could not load.' }
         : { stale: false, msg: `The report could not be made${e instanceof Error && e.message ? ` — ${e.message}` : ''}. Try again; if it fails again, reload the app.` });
@@ -151,7 +151,7 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
     return (
       <div className="wrap pace cr">
         <p className="sub">That line isn’t on {name} any more, so it has no report of its own.</p>
-        <button className="btn btn-primary" onClick={() => nav(`/pace-report?project=${projectId}`)}>The project’s client report</button>
+        <button className="btn btn-primary" onClick={() => nav(`/pace-report?project=${projectId}`)}>The project’s customer report</button>
       </div>
     );
   }
@@ -160,7 +160,7 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
     <div className="wrap pace cr">
       {/* THE PAGE HEADER (docs/STRUCTURE.md §5.4, B3): the paper's name and its one action. */}
       <PageHeader
-        title={`${recovery ? 'Customer report' : 'Client report'}${line ? ` — ${line.name}` : ''}`}
+        title={`Customer report${line ? ` — ${line.name}` : ''}`}
         says={recovery ? `${name} · ${paperKind}` : which === 'status'
             ? 'Line performance, open problems and next actions.'
             : 'Line performance, causes, actions and evidence.'}
@@ -242,7 +242,7 @@ function ReportForScope({ projectId, lineId, name, lead, project }: ReportProps)
         )}
         {wide && (
           <div className="cr-page">
-            {preview ? <iframe title="The client report" src={preview} /> : <p className="sub">Drawing the report…</p>}
+            {preview ? <iframe title="The customer report" src={preview} /> : <p className="sub">Drawing the report…</p>}
           </div>
         )}
       </div>

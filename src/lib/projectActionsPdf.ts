@@ -24,7 +24,7 @@ export interface ActionsPaper {
   /** One person's own list — their name as the page shows it. */
   person?: string;
   completed?: boolean;
-  /** Under All clients (lib/activeClient, C1): whose each action is, said first on its line. */
+  /** Under All customers (lib/activeClient, C1): whose each action is, said first on its line. */
   client?: (a: ProjectAction) => string;
 }
 

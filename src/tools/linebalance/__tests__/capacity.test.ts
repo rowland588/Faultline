@@ -321,7 +321,7 @@ describe('the finding in a few words', () => {
   });
 });
 
-/* ------------------------------ the client report ------------------------------ */
+/* ------------------------------ the customer report ------------------------------ */
 
 describe('the report block', () => {
   const worked = line({ targetPerMin: 66 }, bagger(), basketer(), carrier(), palletiser());

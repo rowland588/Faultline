@@ -97,7 +97,7 @@ export const RECORD_KINDS: readonly RecordKind[] = [
     shows: 'The line’s Programs', madeBy: [], readBy: ['line_state'],
   },
   {
-    kind: 'story', word: 'The story (client report)', what: 'The client’s continuous story — the brief and its asks, the chapters approved, the four figures.', kept: 'studies (tool story)',
+    kind: 'story', word: 'The story (customer report)', what: 'The client’s continuous story — the brief and its asks, the chapters approved, the four figures.', kept: 'studies (tool story)',
     links: [{ to: 'client', by: 'the lines it covers' }], shows: 'The Story (home)', madeBy: [], readBy: ['story_state'],
   },
   {

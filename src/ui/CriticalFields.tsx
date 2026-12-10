@@ -6,7 +6,7 @@
  *
  * The same three things, written when the problem is (ui/WhyMoved
  * ProblemForm) or later (ui/StageStory ProblemEdit), and read back the same
- * way on the stage, the front page and the client report (lib/critical):
+ * way on the stage, the front page and the customer report (lib/critical):
  * it is critical; what it means for the business; the ways round it, one of
  * them agreed. Everything stays changeable — a way can be reworded, agreed,
  * un-agreed or taken off. */

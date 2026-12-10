@@ -475,7 +475,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   return (
     <LunaPlace.Provider value={slot}>
     <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' ? ' is-list' : '')} data-ai data-ai-slot={slot}>
-      <aside className="ai-list" aria-label="Chats">{listSheet ? null : list}</aside>
+      <aside className="ai-list" aria-label="Notes and chats">{listSheet ? null : list}</aside>
       {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
         <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
         <LunaProjectOverview key={overview.id} folder={overview} openTool={href => {
@@ -495,7 +495,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
         }
       }} onList={showList} listOn={listOn && slot === 'page'} onNew={() => pick()} onEndNote={leaveNote} />
       </div>
-      <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
+      <Sheet open={listSheet} onClose={() => setListSheet(false)} title="Notes & chats" side={slot === 'page' ? 'left' : undefined}>{list}</Sheet>
       <Sheet open={!!walkAsk} onClose={() => setWalkAsk(null)} title={walkAsk?.kind === 'choose' ? 'Which walk?' : 'No walk there yet'}>
         {walkAsk?.kind === 'choose' ? (
           <div className="walk-home" data-walk-choose>{walkAsk.walks.map(w => <button key={w.id} type="button" className="btn" data-walk-choice={w.id} onClick={() => resumeWalk(w)}>{continueLabel(w)}</button>)}</div>
@@ -946,14 +946,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     void stopListening();
     floorKit.current.k?.suspend();
     floorKit.current.b?.suspend();
-    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Paused — Faultline is out of sight or you left Luna. Tap Talk to carry on.'); }
+    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Paused — LUNA went out of sight or you left Luna. Tap Talk to carry on.'); }
   };
   useEffect(() => {
     const seen = () => {
       if (document.visibilityState === 'hidden') {
         const wasListening = !!ear.current;
         pauseVoiceHardware.current();
-        if (wasListening) setSaid({ text: 'Listening stopped when Faultline went out of sight — what you said is in the box. Tap the microphone to carry on.' });
+        if (wasListening) setSaid({ text: 'Listening stopped when LUNA went out of sight — what you said is in the box. Tap the microphone to carry on.' });
         return;
       }
       if (document.visibilityState !== 'visible') return;
@@ -1900,7 +1900,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       if (file) words = await exportDocument(cid, { ...file, turnId: sourceTurn });
       else if (draft) {
         try {
-          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:writing && writing.kind.toLowerCase() === 'worksheet' ? 'Blank worksheet from Luna’s operations library.' : 'General guidance from Faultline’s manufacturing method library.' }, draft);
+          const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:writing ? documentPurpose(writing.kind) : undefined, documentBasis:writing && writing.kind.toLowerCase() === 'worksheet' ? 'Blank worksheet from Luna’s operations library.' : 'General guidance from Luna’s manufacturing method library.' }, draft);
           words = `I’ve written “${written.ref.label}”.`;
           await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, used: [usedOf(written.step)], suggestions: [...FORMAT_CHIPS_DRAFT] });
           if (writing && writing.html) words = await exportDocument(cid, { reportId: written.ref.id });
@@ -2607,7 +2607,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   useEffect(() => {
     if (route.headset === hadHeadset.current) return;
     hadHeadset.current = route.headset;
-    if (voiceOn.current) setVNote(route.headset ? `${route.name ?? 'A headset'} connected — the phone sends Faultline’s voice to it.` : 'The headset went — Faultline is on the phone’s speaker now.');
+    if (voiceOn.current) setVNote(route.headset ? `${route.name ?? 'A headset'} connected — the phone sends Luna’s voice to it.` : 'The headset went — Luna is on the phone’s speaker now.');
   }, [route.headset, route.name]);
 
   /* BACK TO THIS — a parked thread made current through the set_focus capability, as the colleague does it */
@@ -2870,12 +2870,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             {!headCalm && <button type="button" className="btn ai-ctx-b" aria-pressed={panelOpen} onClick={toggleWide} title={panelOpen ? 'Put the side panel away' : 'Side panel — context and work'} data-ai-ctx-b>
               <Icon name="board" size="1.05em" />{panelOpen ? 'Hide panel' : 'Side panel'}
             </button>}
-            {!headCalm && !barSlot && <MoreMenu label="⋯" named="Settings" items={slimMenuItems} />}
+            {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings, search and recent work" items={slimMenuItems} />}
           </div>
         </header>
         {barSlot && createPortal(
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
-            <MoreMenu label="⋯" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
+            <MoreMenu label="Settings" named="Settings, search and recent work" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
         {!envCalmEmpty && !takingDown && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
         {!envCalmEmpty && !takingDown && (
@@ -3144,7 +3144,7 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
     else parts.push({ para: '' });
   }
   /* a figure to check marked where it stands — the words kept, the mark saying why */
-  const marked = (t: string, k: string | number) => (check?.length ? markFigures(t, check).map((x, j) => (x.check ? <mark key={`${k}-${j}`} className="ai-fig-check" data-ai-fig-check title="Not in Faultline’s working or what you said — check this">{x.text}</mark> : x.text)) : t);
+  const marked = (t: string, k: string | number) => (check?.length ? markFigures(t, check).map((x, j) => (x.check ? <mark key={`${k}-${j}`} className="ai-fig-check" data-ai-fig-check title="Not in Luna’s working or what you said — check this">{x.text}</mark> : x.text)) : t);
   const bold = (t: string) => /^https?:\/\/[^\s<>]+$/i.test(t)
     ? <a href={t} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere' }}>{t}</a>
     : t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{marked(x.slice(2, -2), i)}</b> : <span key={i}>{marked(x, i)}</span>));
@@ -3347,7 +3347,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           const latestHere = (Number(v) || rep?.version) === rep?.version && lastRef?.id === r.id;
           return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
         })}
-        {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in Faultline</summary><CreateAction sources={[
+        {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in LUNA</summary><CreateAction sources={[
           {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
           ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
         ]} context={{...actionContext, workspaceId:(outs && findingLine(made, outs)) || actionContext?.workspaceId}} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
@@ -3357,7 +3357,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           <p key={u.callId} className="ai-receipt" data-receipt={u.name}><Icon name="check" size={13} /><span><b>{u.title}</b> — {u.says}</span><RefChips refs={u.refs} label="Where it landed" /></p>
         ))}
         {cards.filter(u => !(u.auto && u.status === 'done')).map(u => <WriteCard key={u.callId} u={u} live={live.has(u.callId)} hands={hands} onCard={onCard} />)}
-        {/* EVERY FIGURE CHECKED (docs/LUNA-NEXT.md L1): the count looked for in Faultline's working, and those found nowhere marked in the
+        {/* EVERY FIGURE CHECKED (docs/LUNA-NEXT.md L1): the count looked for in Luna's working, and those found nowhere marked in the
             words above and named here */}
         {!t.answering && (t as { byCode?: boolean }).byCode && <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>}
         {!t.answering && t.checked !== undefined && !t.unsure?.length && figuresSaid({ checked: t.checked, unsure: [] }) && (
@@ -3367,7 +3367,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           <p className="ai-unsure" data-ai-unsure>
             {t.checked !== undefined && <span className="ai-figs-k" data-ai-figures="check">{figuresSaid({ checked: Math.max(t.checked, t.unsure.length), unsure: t.unsure })}</span>}
             {t.unsure.map(x => <span key={x} className="ai-check">Check this: {x}</span>)}
-            {t.checked === undefined && <span className="sub"> — not in what Faultline holds or what you said.</span>}
+            {t.checked === undefined && <span className="sub"> — not in what Luna holds or what you said.</span>}
           </p>
         )}
         {!t.answering && !!t.suggestions?.length && (
@@ -3571,7 +3571,7 @@ function ContextPanel({ cur, parked, sources, nameOf, places = [], onBack, draft
       <LunaFiles onRead={onReadFile} />
       <div className="ai-ctx-s" data-ctx-sources>
         <Fold id="luna-sources" start={false} title="Sources" says={sources.length ? `${sources.length} record${sources.length === 1 ? '' : 's'} read or changed` : 'None read yet'}>
-          {sources.length ? <RefChips refs={sources} label="Every record read or changed" /> : <p className="sub ai-ctx-none">Every record Faultline reads or changes in this conversation is listed here.</p>}
+          {sources.length ? <RefChips refs={sources} label="Every record read or changed" /> : <p className="sub ai-ctx-none">Every record Luna reads or changes in this conversation is listed here.</p>}
         </Fold>
       </div>
     </div>
@@ -3648,8 +3648,8 @@ function DraftBox({ d, make, onSay }: { d: ColleagueDraft; make: MakeFlow; onSay
         </ul>
       ) : <p className="sub ai-ctx-none">Nothing filled in yet — say it and it goes in here, with how it is known.</p>}
       {ms.length > 0 && (
-        <ul className="ai-draft-m" aria-label="Worked out by Faultline" data-draft-metrics>
-          {ms.map(m => <li key={m.metric.id} data-metric={m.metric.name}><span className="ai-draft-k">{m.metric.name} — worked out by Faultline</span><span className="ai-draft-v">{m.value !== undefined ? m.said : `waits on ${m.missing.join(', ')}`}</span></li>)}
+        <ul className="ai-draft-m" aria-label="Worked out by Luna" data-draft-metrics>
+          {ms.map(m => <li key={m.metric.id} data-metric={m.metric.name}><span className="ai-draft-k">{m.metric.name} — worked out by Luna</span><span className="ai-draft-v">{m.value !== undefined ? m.said : `waits on ${m.missing.join(', ')}`}</span></li>)}
         </ul>
       )}
       {need.length > 0 ? (

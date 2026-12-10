@@ -66,7 +66,7 @@ export const HEADS = {
   Training: ['Project', 'Who', 'Trained on', 'Trainer', 'Planned for', 'Done on', 'Signed off by', 'Notes'],
   /* The line standard — one row per person on each product's map. The map
      itself is a picture and stays in the app (and on its own PDF and the
-     client report); the rows say who stands where and does what. */
+     customer report); the rows say who stands where and does what. */
   'Line standard': ['Project', 'Product', 'Person', 'Name', 'Task', 'Picture', 'Notes'],
 } as const;
 
@@ -216,7 +216,7 @@ export function exportSheets(projects: ProjectData[], walks: WalkData[], exporte
     rows: [
       /* NO WORD THAT IS NOT TRUE. It said "everything in the app"; the 3P
          board, the lines' numbers and the lever tree are not in it (HUNT 8). */
-      ['Faultline — the start-up record', ''],
+      ['Luna — the start-up record', ''],
       ['Exported', { date: exportedAt }],
       ['', ''],
       ['Projects', `${n('Projects')}`],

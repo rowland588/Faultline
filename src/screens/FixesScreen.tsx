@@ -378,7 +378,7 @@ export function FixesScreen({ projectId }: { projectId: string }) {
         {st.upcoming.length === 0 && !(adding && can.edit) && (can.edit ? (
           <p className="sub tw-note">
             Every fix is planned here. Pick the test or stage it is for, and it shows under it and
-            in its card on the client report.
+            in its card on the customer report.
           </p>
         ) : <p className="sub tw-note">Nothing still to do.</p>)}
       </section>
@@ -438,7 +438,7 @@ import { fixTone } from '../lib/fixTone';
 import { Icon } from '../ui/Icon';
 
 /** One fix, as a row: a stripe and a date in the fix's colour (lib/fixTone —
- *  the same rule the drawer, the walk and the client report use), the fix,
+ *  the same rule the drawer, the walk and the customer report use), the fix,
  *  and under it the machine, what it is for and who. */
 function FixRow({ t, machine, from, flag, snag, onOpen }: {
   t: Test; machine: string; from?: Test; onOpen: () => void;

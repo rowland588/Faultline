@@ -1,4 +1,4 @@
-/* WHAT THE MACHINE CAN RUN — the client report's programs sheets, a list in
+/* WHAT THE MACHINE CAN RUN — the customer report's programs sheets, a list in
  * columns with the state as a word (docs/STEADY.md, S4). */
 import {
   INK, INK2, MUTED, LINE, OK, WARN, DANGER,
@@ -8,7 +8,7 @@ import type { PaceReportData } from './data';
 
 /* ---------- WHAT THE MACHINE CAN RUN ----------
  *
- * Rowland: "on the client report we, for some reason, have what the machine can run
+ * Rowland: "on the customer report we, for some reason, have what the machine can run
  * for the programs, and then we have a calendar — September, October, week
  * three, week four, week one, week two, week three, week four. Makes no sense.
  * We don't need that."
@@ -150,7 +150,7 @@ export function programsSheet(d: Doc, data: PaceReportData, page: number, pages:
 
   if (withFoot) {
     setFont(d, 7, 'normal', MUTED);
-    d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — what the machine can run`, CW * 0.8), M, H - M + 6);
+    d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — what the machine can run`, CW * 0.8), M, H - M + 6);
     d.text('Proved carries the day it was proved. The word on its own is an opinion.',
       W - M, H - M + 6, { align: 'right' });
   }

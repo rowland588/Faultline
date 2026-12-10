@@ -1,6 +1,6 @@
 /* A STAGE-GATE JOB AS A LEAN PAGE (docs/LEAN-PAGE.md, slice 3) — the tiles
  * and the closing line the job's front page (ui/Verdict), its one-page status
- * and its full client report (lib/clientReportPdf) all say, from the figures
+ * and its full customer report (lib/clientReportPdf) all say, from the figures
  * the job already works out (lib/standing, lib/critical, lib/fixTone,
  * lib/onTarget). Nothing is worked out here.
  *

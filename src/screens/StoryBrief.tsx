@@ -1,5 +1,5 @@
 /* THE BRIEF AND ITS ASKS (8 November, docs/STORY.md §7, S6–S8). Since 14 November the brief is written and changed in Set up, with
- * the customer (ui/CustomerBrief draws BriefPanel there); the asks, with the evidence against each, stay on the client update.
+ * the customer (ui/CustomerBrief draws BriefPanel there); the asks, with the evidence against each, stay on the customer update.
  *
  * Rowland, 8 November: "if a brief is available to upload, allow a brief to be uploaded … then use AI for possible steps … any
  * information within the tools … assign it directly to the brief … Here's the proof. Here's the evidence … If we can build it with
@@ -171,7 +171,7 @@ export function AsksPanel({ ag, save, records, canEdit }: { ag: AgreedStory; sav
 
   return (
     <section className="ep-panel stb-asks" aria-label="The asks" data-story-asks>
-      <h2 className="ln-h">What the client asked <span className="act-col-n">{asks.length}</span></h2>
+      <h2 className="ln-h">What the customer asked <span className="act-col-n">{asks.length}</span></h2>
       {!asks.length && !proposed && <p className="sub">No asks yet — split the brief into the questions the client asked, or add them one by one. The story works without them.</p>}
       {busy && <p className="sub" role="status">{busy}</p>}
       {said && !busy && <p className="sub stb-said" role="status" data-story-asks-said>{said}</p>}

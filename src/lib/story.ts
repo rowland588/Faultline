@@ -71,7 +71,7 @@ export function moveLines(stages: { id?: string; label: string; key?: string }[]
     const st = storyOf(key, tests, items);
     /* Hours lost (lib/hoursLost): a push made from hours says which hours made
        the day. Hours not yet a day have moved nothing, so they are not here —
-       the client report gives them under each gate. */
+       the customer report gives them under each gate. */
     const hrs = hoursTally(key, items, day);
     for (const m of st.moves) {
       const f = m.fixId ? st.fixes.find(x => x.id === m.fixId) : undefined;

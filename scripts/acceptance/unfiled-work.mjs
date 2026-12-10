@@ -34,7 +34,7 @@ await p.reload();await p.locator('.tk-docv').waitFor();
 await t.go('#/room');await p.locator('[data-unfiled-work]').waitFor();await p.locator('[data-unfiled-work]').click();
 await p.getByRole('heading',{name:'Unfiled work',exact:true}).waitFor();
 ok(await p.evaluate(async id=>{const s=await(await import('/src/db.ts')).getStudy(id);return !s.workspaceId&&s.facts.turns.some(t=>t.text?.includes('UNFILED_OBSERVATION'));},id),'the exact saved capture still has no location after reload');
-ok(await p.evaluate(()=>localStorage.getItem('faultline.client')===''),'Factory opens Unfiled work for All clients');
+ok(await p.evaluate(()=>localStorage.getItem('faultline.client')===''),'Factory opens Unfiled work for All customers');
 const row=p.locator(`[data-use="study:${id}"]`);
 try{await row.waitFor();}catch(error){console.log('Unfiled reopen diagnostic',await p.evaluate(async id=>{const db=await import('/src/db.ts'),s=await db.getStudy(id);return {hash:location.hash,client:localStorage.getItem('faultline.client'),record:s&&{id:s.id,tool:s.tool,workspaceId:s.workspaceId,projectId:s.projectId,deletedAt:s.deletedAt},rows:[...document.querySelectorAll('[data-use]')].map(e=>e.getAttribute('data-use')),text:document.querySelector('.nv-main')?.textContent?.slice(0,1400)};},id));throw error;}
 await row.locator('a').click();

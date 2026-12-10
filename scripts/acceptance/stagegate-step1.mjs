@@ -130,7 +130,7 @@ ok(pdfText(status).includes('Scan for it now') && pdfPages(status) === 1, `4 the
 
 /* ---- 5 · what the shortfall is worth (knowledge/specs/FC-076-run-money.md; CLAUDE.md, 24 October: the cost one of the
    outputs, nothing blocked): a product short on its rate says the packs short and their contribution — the margin asked
-   while the line has none — and the climb what it has cost so far; the row, the card, the client report ---- */
+   while the line has none — and the climb what it has cost so far; the row, the card, the customer report ---- */
 {
   const money = () => page.evaluate(async pid => {
     const t = await import('/src/db/testing.ts'), db = await import('/src/db.ts');
@@ -169,7 +169,7 @@ ok(pdfText(status).includes('Scan for it now') && pdfPages(status) === 1, `4 the
   await go(`${J}/report`);
   const full = await grab(async () => { await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800); await page.getByRole('button', { name: 'Download', exact: true }).first().click(); }, 'full.pdf');
   const ft = flat(pdfText(full));
-  ok(m.worths.every(w => ft.includes(flat(w).slice(0, 50))) && ft.includes(flat(m.climbs[0]).slice(0, 40)), '5 the client report carries the worth and the climb’s cost');
+  ok(m.worths.every(w => ft.includes(flat(w).slice(0, 50))) && ft.includes(flat(m.climbs[0]).slice(0, 40)), '5 the customer report carries the worth and the climb’s cost');
   await setLine(ws0);
 }
 

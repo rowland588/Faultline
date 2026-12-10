@@ -1,7 +1,7 @@
 /* ACCEPTANCE — A STUDY ON A RUNNING LINE (docs/BUILD.md, 2h).
  *
  * Release 2 proved the ecosystem on a stage-gate job: a study, a test, a fix,
- * before → after, the client report. On a running line (6M) the records are
+ * before → after, the customer report. On a running line (6M) the records are
  * a cause on the fishbone and a countermeasure on the board, and the same
  * story has to hold there, driven in a real browser on the 6M stress job:
  *
@@ -50,7 +50,7 @@ const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail
 /* A SHEET CLOSED JUST BEFORE (Escape) takes its own history entry off with a
    back() of its own, a moment later (ui/backCloses). The app's navigation
    waits for it (afterPanelBack); a goto does not, and a back landing after
-   the goto undid it — the page under the sheet back where the client report
+   the goto undid it — the page under the sheet back where the customer report
    was asked for, and no PDF to press (the 6M paper's download, once in three
    runs at once and in the gate). So the entry goes first. */
 const go = async h => {
@@ -269,15 +269,15 @@ const S6 = `#/project/${sd.pacedProjectId}`;
   const shut = await titles();
   const sheetW = (await dlg.locator('.meet-report').filter({ hasText: 'Spreadsheet' }).innerText()).replace(/\s+/g, ' ');
   /* the journey report joined them (docs/JOURNEY.md, J3) */
-  ok(JSON.stringify(shut) === JSON.stringify(['Client report', 'Journey report', 'Spreadsheet']) && (await dlg.locator('.meet-lines-h').getAttribute('aria-expanded')) === 'false',
+  ok(JSON.stringify(shut) === JSON.stringify(['Customer report', 'Journey report', 'Spreadsheet']) && (await dlg.locator('.meet-lines-h').getAttribute('aria-expanded')) === 'false',
     `17 three papers and the lines folded: ${shut.join(' · ')} · "${(await words('.meet-lines-h'))}"`);
   ok(/This project in one Excel file/.test(sheetW) && !/every project/.test(sheetW), `17 the spreadsheet worded for this job: "${sheetW}"`);
   await dlg.locator('.meet-lines-h').click(); await page.waitForTimeout(400);
   const open = await titles();
-  ok(['Line 2A', 'Line 7'].every(l => ['Client report', 'One-page report', 'Evidence cards'].every(t => open.includes(`${t} — ${l}`))) && open[0] === 'Client report',
+  ok(['Line 2A', 'Line 7'].every(l => ['Customer report', 'One-page report', 'Evidence cards'].every(t => open.includes(`${t} — ${l}`))) && open[0] === 'Customer report',
     `17 opened, each line's three papers: ${open.length} — ${open.slice(1, 4).join(' · ')}…`);
   await page.keyboard.press('Escape');
-  /* the client report: the one-page status first, the full report beside it */
+  /* the customer report: the one-page status first, the full report beside it */
   await go(`#/pace-report?project=${j.projectId}`);
   const pressed = await page.locator('.cr-which .chip.on').innerText().catch(() => '');
   const st = await page.evaluate(async pid => {
@@ -294,7 +294,7 @@ const S6 = `#/project/${sd.pacedProjectId}`;
   const txt = san(pdfText(file));
   ok(pressed === 'Status — 1 page' && pages === 1 && txt.includes(san(st.sentence).slice(0, 50)) && txt.includes(san('Why we are not where we should be').toUpperCase())
     && st.tags.includes('CHECK MISSED') && txt.includes('CHECKMISSED'),
-    `17 the 6M client report offers the one-page status first: ${pages} page, "${st.sentence.slice(0, 60)}…", why: ${st.tags.join(', ')}`);
+    `17 the 6M customer report offers the one-page status first: ${pages} page, "${st.sentence.slice(0, 60)}…", why: ${st.tags.join(', ')}`);
 }
 
 /* ---- 19 · MONEY ON THE 6M (knowledge/specs/FC-146-sixm-money.md; CLAUDE.md, 24 October: "the cost is merely one of the

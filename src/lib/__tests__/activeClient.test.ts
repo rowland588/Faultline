@@ -60,7 +60,7 @@ describe('one active client (lib/activeClient, C1)', () => {
       expect(clientBand(s)).toBe('Business B');
     });
 
-    it('a project on no line, or only on a line naming no client, is no client\'s — shown under All clients only', () => {
+    it('a project on no line, or only on a line naming no client, is no client\'s — shown under All customers only', () => {
       const s = clientScope(lines, jobs, 'Branston');
       expect(s.project('P-none')).toBe(false);
       expect(s.project('PN')).toBe(false);
@@ -69,7 +69,7 @@ describe('one active client (lib/activeClient, C1)', () => {
       expect(all.project('P-none') && all.project('PN')).toBe(true);
     });
 
-    it('none chosen, or one no longer named: All clients — everything, each saying whose', () => {
+    it('none chosen, or one no longer named: All customers — everything, each saying whose', () => {
       for (const stored of ['', 'Gone Ltd']) {
         const s = clientScope(lines, jobs, stored);
         expect(s.client).toBe('');
@@ -78,7 +78,7 @@ describe('one active client (lib/activeClient, C1)', () => {
         expect(s.whose({ workspaceId: 'X1' })).toBe('Business B');
         expect(s.whose({ projectId: 'PB' })).toBe('Branston');
         expect(s.whose({ projectId: 'P-none' })).toBe('');
-        expect(clientBand(s)).toBe('All clients');
+        expect(clientBand(s)).toBe('All customers');
       }
     });
 
@@ -115,7 +115,7 @@ describe('one active client (lib/activeClient, C1)', () => {
     expect(clientShown(two)).toBe('Business B');
     setActiveClient('');
     expect(storedClient()).toBe('');
-    expect(clientShown(two)).toBe('Branston'); // All clients: a story is one client's — the first
+    expect(clientShown(two)).toBe('Branston'); // All customers: a story is one client's — the first
     expect(clientScope(two, [], storedClient()).all).toBe(true);
   });
 });

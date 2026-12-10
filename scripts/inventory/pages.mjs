@@ -179,7 +179,7 @@ export const PAGES = (sd, cap) => [
     { what: 'Reports lit among the Factory\'s tabs', sel: '.nv-tabs .nv-tab.is-on', text: /^Reports$/ },
     { what: 'exactly two reports — Summary and Everything', sel: '[data-place-report]', n: 2 },
     { what: 'the Summary — the Factory overview, Download and Open it', sel: '[data-place-report="summary"] .btn', n: 2 },
-    { what: 'Other papers, one fold — the control room report, the client update, the library', sel: '[data-fold="factory-other-papers"] .fold-toggle' },
+    { what: 'Other papers, one fold — the control room report, the customer update, the library', sel: '[data-fold="factory-other-papers"] .fold-toggle' },
   ] },
   { name: 'An area — its page', path: '#/area?site=Hull&area=Packing%20hall', must: [
     { what: 'the area\'s name as the title', sel: '.ar-page .part-head h1', text: /^Hull › Packing hall/ },
@@ -374,8 +374,8 @@ export const PAGES = (sd, cap) => [
      tabs"): Needs you, where each machine is and the week line were here; Now says them — What you owe and Blocking handover
      the owed rows, The machines each machine and its page, Today and the next two weeks the week */
   { name: 'A stage-gate project — its front page, Now', path: `#/project/${sd.projectId}`, must: [
-    /* B3: the status report and the client report in the header's Report ▾ (the verdict's link moved here) */
-    { what: 'the page header — Report ▾ with the status report and the client report', sel: '.part-head .part-menu-b', text: /^Report/ },
+    /* B3: the status report and the customer report in the header's Report ▾ (the verdict's link moved here) */
+    { what: 'the page header — Report ▾ with the status report and the customer report', sel: '.part-head .part-menu-b', text: /^Report/ },
     { what: 'its tabs — Now · Machines · Problems · Reports · More', sel: '.nv-tabs .nv-tab', n: 5 },
     { what: 'doors to Programs, Timeline, Commission and Machines', sel: '.now-doors .now-door', n: 4 },
     { what: 'its own pages as tabs — Now on', sel: '.nv-tabs .nv-tab.is-on', text: /^Now/ },
@@ -477,13 +477,13 @@ export const PAGES = (sd, cap) => [
     /* the lean page (17 October; lib/stageGatePages planTiles): the header's count line moved into the tiles, the job's money last; the closing line */
     { what: 'the tiles — done of the dates, late, still ahead, the project’s money', sel: '.cm-screen > .sg-tiles .ln-tile', n: 4 },
     { what: 'the closing line', sel: '.cm-screen > .ln-close' }] },
-  { name: 'The client report — a stage-gate project', path: `#/project/${sd.projectId}/report`, must: [
+  { name: 'The customer report — a stage-gate project', path: `#/project/${sd.projectId}/report`, must: [
     /* B3: the paper's page header — Download the one primary, where it said PDF */
     { what: 'the page header — Download', sel: '.part-head .btn-primary', text: /^Download/ },
     /* five since M4 (1 November, docs/METHODS.md §15): the commissioning report and the handover report are the stage-gate method's own
        papers again (src/lib/productStory.ts commissioningNarrativePapersInMenus — they were three from 29 October to 1 November) */
     { what: 'its five papers to choose — status, full, programs, commissioning, handover', sel: '.cr-which .chip', n: 5 }] },
-  { name: 'The client report — a 6M project', path: `#/pace-report?project=${sd.pacedProjectId}`, must: [
+  { name: 'The customer report — a 6M project', path: `#/pace-report?project=${sd.pacedProjectId}`, must: [
     { what: 'the page header — Download', sel: '.part-head .btn-primary', text: /^Download/ },
     { what: 'its two papers to choose', sel: '.cr-which .chip', n: 2 }] },
   /* a problem read through (24 October, FC-146): its hours a week in money by the line's cost model on its card — or which input the line is missing */
@@ -493,7 +493,7 @@ export const PAGES = (sd, cap) => [
   { name: 'A 6M project — its front page', path: `#/project/${sd.pacedProjectId}`, must: [
     /* this week and next (23 October, docs/JOURNEY.md): done · still to do · planned, opening the journey */
     { what: 'This week and next — opening the journey', sel: '.jn-week button', text: /^Open the journey/ },
-    { what: 'the page header — Report ▾ with the status report and the client report', sel: '.part-head .part-menu-b', text: /^Report/ },
+    { what: 'the page header — Report ▾ with the status report and the customer report', sel: '.part-head .part-menu-b', text: /^Report/ },
     { what: 'the verdict', sel: '.vd' }, { what: 'the fishbone, drawn', sel: 'svg.fb-svg' },
     /* the lean page (17 October, docs/LEAN-PAGE.md slice 4; lib/sixmLean): the 6M report's five tiles on the band — the desk's, as the stage gate's */
     { what: 'the band’s tiles — the gap, problems, roots found, countermeasures, holding', sel: '.vd .vd-tile', n: 5, desk: true },

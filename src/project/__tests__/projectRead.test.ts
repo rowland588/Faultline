@@ -32,9 +32,9 @@ describe('one answer per kind', () => {
   });
   it('each kind says its word, its own work, its report page and its papers — the journey on every one', () => {
     expect(Object.keys(KINDS)).toEqual(['recovery', 'method', 'stagegate', 'sixm', 'tree']);
-    expect(KINDS.stagegate.papers.map(p => p.label)).toEqual(['Status report — 1 page', 'Client report — every detail', 'Journey report — this week and next']);
-    expect(KINDS.sixm.papers.map(p => p.label)).toEqual(['Status report — 1 page', 'Client report — every detail', 'Journey report — this week and next']);
-    expect(KINDS.tree.papers.map(p => p.label)).toEqual(['Client report — A3', 'Journey report — this week and next']);
+    expect(KINDS.stagegate.papers.map(p => p.label)).toEqual(['Status report — 1 page', 'Customer report — every detail', 'Journey report — this week and next']);
+    expect(KINDS.sixm.papers.map(p => p.label)).toEqual(['Status report — 1 page', 'Customer report — every detail', 'Journey report — this week and next']);
+    expect(KINDS.tree.papers.map(p => p.label)).toEqual(['Customer report — A3', 'Journey report — this week and next']);
     expect(KINDS.stagegate.reportTo('p1')).toBe('/project/p1/report');
     expect(KINDS.sixm.papers[1].to('p1')).toBe('/pace-report?project=p1&doc=full');
     expect(kindFacts({ commissioning: true } as never).label).toBe('Installation project');

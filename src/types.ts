@@ -176,7 +176,7 @@ export interface MediaRef {
   /** THE MARKS ON A PHOTO — Rowland, 6 October: "press the picture and then
    *  say what's wrong within the picture at certain locations." Numbered in
    *  this order. Kept ON the picture, so they go wherever it goes (a snag sent
-   *  to a job as a problem, a fix's card, the client report) and sync inside
+   *  to a job as a problem, a fix's card, the customer report) and sync inside
    *  the `media` jsonb every record already has — no column of their own. */
   pins?: MediaPin[];
 }
@@ -304,7 +304,7 @@ export interface Project {
   walkWorkspaceId?: ID;
 
   /** The one person accountable for the whole project — the lead. Shown on the
-   *  client report and at the top of the project, so a reader always knows whose
+   *  customer report and at the top of the project, so a reader always knows whose
    *  initiative this is. Each LINE then has its own owner and sponsor. */
   lead?: string;          // "Rowland Glew"
   leadEmail?: string;     // so the lead is also a person who can be invited
@@ -395,7 +395,7 @@ export interface Project {
    *  deleting from the archive is the separate, deliberate act. */
   archivedAt?: Millis;
   /** THE LEAD'S COMMENTARY on the reports — a few sentences on what the
-   *  numbers mean now, printed on the status report and the client report
+   *  numbers mean now, printed on the status report and the customer report
    *  (supabase/REPORT_COMMENTARY.sql). Rowland, 9 October: "we have numbers
    *  but not the story ... I need a way to add commentary." */
   reportNote?: string;

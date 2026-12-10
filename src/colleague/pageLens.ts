@@ -13,7 +13,7 @@ const LINE_VIEWS: Record<string, string> = {
   machines: 'Machines', actions: 'Actions', tools: 'Tools', reports: 'Reports', projects: 'Projects', setup: 'Set up', logs: 'Logs', performance: 'Performance',
 };
 const PROJECT_PAGES: Partial<Record<Route['name'], string>> = {
-  actions: 'Actions', journey: 'Journey', plan: 'Plan', materials: 'Materials', notes: 'Notes', clientReport: 'Client report', methodReport: 'Method report',
+  actions: 'Actions', journey: 'Journey', plan: 'Plan', materials: 'Materials', notes: 'Notes', clientReport: 'Customer report', methodReport: 'Method report',
   projectMachines: 'Machines', projectTools: 'Tools', fishbone: 'Fishbone', board: 'Board', pareto: 'Pareto', leverTree: 'Lever tree', fixes: 'Fixes',
   install: 'Installation', handover: 'Handover', gateSetup: 'Set up', now: 'Now', programs: 'Programs', machine: 'a machine', projectLine: 'a line in the project',
   standard: 'the line standard', recovery: 'the recovery program', projectMethod: 'the method', testing: 'Testing', test: 'a test',
@@ -24,7 +24,7 @@ const PAGES: Partial<Record<Route['name'], string>> = {
   library: 'the Library of papers and photos', business: 'Business and people', templates: 'My templates', aiContacts: 'email Contacts', aiUsage: 'AI usage',
   story: 'the Story (client update)', overview: 'the Factory overview', clients: 'the customers home', area: 'an area of the factory', areaReport: 'an area report',
   linePrograms: 'line Programs', lineTools: 'line tools', sixmList: '6M problems', sixmTool: 'a 6M problem', methodPage: 'a method page', toolPage: 'a tool page',
-  toolWorld: 'a tool family', videos: 'video studies', talks: 'Line Talks', paceReport: 'the client report',
+  toolWorld: 'a tool family', videos: 'video studies', talks: 'Line Talks', paceReport: 'the customer report',
 };
 
 /** The page in a few words, for Luna's "screen" context — or undefined for a page with no name of its own. */

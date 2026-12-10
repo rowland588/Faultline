@@ -80,7 +80,7 @@ await page.evaluate(async () => (await import('/src/lib/activeClient.ts')).setAc
 await t.go('#/projects?new=1&program=line-recovery', 700);
 await page.getByRole('button', { name: 'Include several lines in one project' }).click();
 await page.getByRole('button', { name: /^Line 7 · Acme/ }).click();
-ok(await page.getByRole('button', { name: /Beta/ }).count() === 0, 'All clients cannot mix two businesses in one customer report');
+ok(await page.getByRole('button', { name: /Beta/ }).count() === 0, 'All customers cannot mix two businesses in one customer report');
 ok(await page.getByRole('button', { name: /Line 2A — capacity/ }).count() === 1, 'another line from the same customer is available');
 await t.go(`#/project/${firstProject}/setup?part=pset-lines`, 650);
 const setupPicker = page.getByRole('combobox', { name: 'Which line of your factory' });

@@ -22,7 +22,7 @@
  *                    it ran at, and the minutes it stood
  *
  * Everything else is worked out here and never typed, so the screen, the card
- * and the client report cannot disagree: the good packs, the NET rate (good
+ * and the customer report cannot disagree: the good packs, the NET rate (good
  * packs over the minutes run — "what did we net"), the reject %, whether each
  * agreed number was met — and, once every product is measured, the TEST'S OWN
  * VERDICT (patchRuns): every product met, passed; any short, didn't pass. The
@@ -197,7 +197,7 @@ export function agreedWords(a: RunAgreed): string {
 }
 
 /** HOW IT RAN, in one line — the line the square, the drawer, the lists and
- *  the client report all print: "Netted 58.4 ppm against 60 agreed — 1.6
+ *  the customer report all print: "Netted 58.4 ppm against 60 agreed — 1.6
  *  short · ran at 62 · 12 rejects (0.3%) · 60 min · Tesco Express 1.25 kg".
  *  Empty when nothing was measured. */
 export function runLine(t: Pick<Test, 'run' | 'runAgreed' | 'product' | 'planned'>, opts: { product?: boolean } = {}): string {
@@ -477,7 +477,7 @@ export function productFigures(p: ProductReading): ProductFigures {
 }
 
 /** Every product in one line, for a list that prints a test in one line (an
- *  earlier attempt in the client report): "Finest Red 2kg: Netted 61.8 ppm
+ *  earlier attempt in the customer report): "Finest Red 2kg: Netted 61.8 ppm
  *  against 60 agreed · …; Jacks Piper 1.25kg: …". One product reads as it
  *  always did. */
 export function runsLine(t: RunHolder): string {

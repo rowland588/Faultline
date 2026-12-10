@@ -107,7 +107,7 @@ export function useLineRecords(): LineRecords {
       if (live) setState({ loading: false, lines, all, machines, programs, standards: standards.filter(s => !s.deletedAt), jobLines, jobs: jobs.filter(j => !j.deletedAt), provingTests, studies, actions });
     })().catch(e => {
       /* a read that failed ends the wait with what was read before — never
-         "Loading…" for ever (the client report waits on this) — and says so */
+         "Loading…" for ever (the customer report waits on this) — and says so */
       console.error('line records could not be read', e);
       if (live) setState(s => ({ ...s, loading: false }));
     });

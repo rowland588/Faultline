@@ -1,4 +1,4 @@
-/* THE TRIALS, AS CARDS — the client report's test cards, a card each, packed
+/* THE TRIALS, AS CARDS — the customer report's test cards, a card each, packed
  * into columns across the sheets (docs/STEADY.md, S4). */
 import {
   INK, INK2, MUTED, LINE, BRAND, OK, WARN, DANGER, BLUE,
@@ -356,5 +356,5 @@ export function trialsSheet(d: Doc, data: PaceReportData, sheet: number, sheets:
   drawSheetCards(d, split, sheet, M, M + 66);
 
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — ${tail}`, CW * 0.8), M, H - M + 6);
+  d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — ${tail}`, CW * 0.8), M, H - M + 6);
 }

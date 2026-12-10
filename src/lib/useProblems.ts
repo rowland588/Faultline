@@ -5,7 +5,7 @@
  * the lines' logs, the walk, the standards, the materials, the programs, the
  * measures and the board. Nothing new is stored but the Case itself.
  *
- * `loadProblems` is the same read without React, for the client report. */
+ * `loadProblems` is the same read without React, for the customer report. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Case, Observation, Workspace } from '../types';
 import type { Cause, SixM } from './sixm';

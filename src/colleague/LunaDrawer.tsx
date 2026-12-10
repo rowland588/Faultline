@@ -333,7 +333,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             <button type="button" role="menuitem" onClick={async () => { setMenu(null); void deliverBlob(await downloadableArtifact(a, a.conversationId), `${a.title.replace(/[^a-z0-9 -]+/gi, '').trim() || 'Luna artifact'}.html`, { keep: false }); }}>Download</button>
             <button type="button" role="menuitem" className="is-danger" onClick={() => void removeArtifact(a)}>Delete</button>
           </div>}</>}
-      </li>)}</ul> : <p className="sub ai-list-none">No saved HTML yet.</p>}
+      </li>)}</ul> : <p className="sub ai-list-none">No reports yet.</p>}
     </details>
   </section>;
 

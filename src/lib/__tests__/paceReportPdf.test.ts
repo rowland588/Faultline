@@ -768,7 +768,7 @@ describe('where a strand has got to', () => {
   it('a done fix does not make it proved — only a passing test does', () => {
     /* A fix is work towards the answer, not the answer. A strand whose fix is
        done and whose re-test has not run is not proved, and saying otherwise
-       on a client report is the worst thing this page could do. */
+       on a customer report is the worst thing this page could do. */
     expect(state([row({ id: 'a', outcome: 'failed' }),
       row({ id: 'b', fromId: 'a', kind: 'fix', outcome: 'passed' })])).toBe('failed');
   });
@@ -1048,7 +1048,7 @@ describe('the board sheet', () => {
     expect(words).toContain('Engineering and the night shift team leader');
   });
 
-  it('calls the job a client report with no "3P" in it', () => {
+  it('calls the job a customer report with no "3P" in it', () => {
     const r = render(data({ method: 'Lever tree', board: six() }));
     expect(r.said).toContain('LEVER TREE \u00b7 CLIENT REPORT');
     expect(r.said.join(' ')).not.toMatch(/\b3P\b/);
@@ -1097,7 +1097,7 @@ describe('the board sheet', () => {
 
 /* THE WEEKLY NUMBER'S TREND ON THE A3 (FC-117, FC-201; knowledge/specs/FC-117-weekly-number.md): from eight readings the line's chart carries the trend
    sentence the screen carries (lib/measureProof numberTrend); under eight it says nothing — and the page count and the footers do not move. */
-describe('the number’s trend on the client report’s A3', () => {
+describe('the number’s trend on the customer report’s A3', () => {
   const eight = [42, 41, 35, 47, 44, 46, 49, 52];
   const lineOf = (values: number[]): PaceReportData['lines'][number] => {
     const l = line('2');

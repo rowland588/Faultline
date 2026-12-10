@@ -50,7 +50,7 @@ export interface DocRef {
 }
 
 /** ITS FILES IN WORDS — "2 files: GA drawings rev C.pdf, Schematics.pdf" —
- *  for the day, the client report and the handover report, so "yes, here
+ *  for the day, the customer report and the handover report, so "yes, here
  *  they are" reaches paper by name (docs/PANELS.md item 3). '' when none. */
 export const filesSaid = (t: { docs?: DocRef[] }): string => {
   const d = t.docs ?? [];
@@ -173,7 +173,7 @@ export type Outcome = 'planned' | 'passed' | 'failed' | 'notRun';
  * somebody, and end in an outcome — and both carry observations and actions
  * underneath. So this is a SECOND FACE, not a second table: no new mapper, no
  * second migration, and every derived thing in the app — the verdict, the
- * plan, what we are waiting on, the client report, the card — reads a fix the
+ * plan, what we are waiting on, the customer report, the card — reads a fix the
  * day it is added, with nothing new written to draw it. */
 export const TEST_KINDS = ['test', 'fix', 'install'] as const;
 export type TestKind = typeof TEST_KINDS[number];
@@ -373,7 +373,7 @@ export interface Test {
   /** WHERE IT IS ON THE LINE — a spot on a frame of the filmed walk (the
    *  Evidence tab). Rowland: "we had a really good system … press on the
    *  picture." A fix pinned here shows as a dot on that frame, and the frame
-   *  shows the fix; the client report prints the frame with the dot. x and y
+   *  shows the fix; the customer report prints the frame with the dot. x and y
    *  are percentages of the picture, the same as a pinned snag. */
   pin?: { frameId: ID; x: number; y: number };
 
@@ -620,7 +620,7 @@ export const actionOf = (obs: TestItem, items: TestItem[]): TestItem | undefined
  *  you decide is a fix becomes its own record, and this only followed the old
  *  line-under-a-test link — so a finding you had already dealt with went on
  *  being counted under "observations to decide on", on the screen and in the
- *  client report. `actionOf` stays for any device that has not yet converted
+ *  customer report. `actionOf` stays for any device that has not yet converted
  *  its lines; see db/testing's actionsBecomeFixes. */
 export const standingOfItem = (obs: TestItem, items: TestItem[]): Standing2 =>
   obs.becameTestId || actionOf(obs, items) ? 'actioned' : obs.doneAt != null ? 'noted' : 'new';
@@ -648,7 +648,7 @@ export function foundTally(found: TestItem[], items: TestItem[]): FoundTally {
 /** WHAT THE TALLY SAYS, IN WORDS, IN ONE PLACE.
  *
  *  This sentence was written out five times — the test screen, the card
- *  screen, the client report screen, and both PDFs — and all five said
+ *  screen, the customer report screen, and both PDFs — and all five said
  *  "N actioned", which is the noun Rowland had already taken out of the app.
  *  One copy, so the screen and the document cannot say it differently, which is
  *  the point of the rule about designing the two halves together. */

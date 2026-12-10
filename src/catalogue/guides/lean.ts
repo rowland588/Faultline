@@ -227,7 +227,7 @@ export const LEAN_GUIDES: Record<string, Guide> = {
         step: 'The questions as agreed',
         means: 'The questions are the standard you score against. Scoring only means something if two people would give the same answer, so the evidence that earns each score belongs in the wording of the question.',
         doThis: 'Open The checks and press Edit on the 5S audit (the project’s owner agrees the checks). Reword the questions in your area’s terms, one a line with its heading and a bar (“Sort | Nothing here that is not used”). Type a Score to reach in per cent if you have one; without it the score is shown, not judged.',
-        youGet: 'The list the audit is run from. The starter questions and the 0 to 4 scale are Faultline’s own start, not a published standard.',
+        youGet: 'The list the audit is run from. The starter questions and the 0 to 4 scale are Luna’s own start, not a published standard.',
       },
       {
         step: 'Start the audit',
@@ -293,7 +293,7 @@ export const LEAN_GUIDES: Record<string, Guide> = {
     watch: 'Calls are counted by reason and by shift, never by person, and the page shows no name. A call that is punished soon stops being made, so a falling count is not good news by itself.',
   },
   'FC-016': {
-    intro: 'For fixing one process in a focused week with a team and checking it a month later. Faultline runs it as a Kaizen event project: the charter’s questions, the week day by day, the new way, and the 30-day check booked, judged in a word and read against the readings taken since.',
+    intro: 'For fixing one process in a focused week with a team and checking it a month later. Luna runs it as a Kaizen event project: the charter’s questions, the week day by day, the new way, and the 30-day check booked, judged in a word and read against the readings taken since.',
     steps: [
       {
         step: 'Start it as a Kaizen event',
@@ -333,7 +333,7 @@ export const LEAN_GUIDES: Record<string, Guide> = {
       },
       {
         step: 'Is the gain holding — the readings',
-        means: 'The readings taken between the week and the check show whether the gain is drifting back before the verdict is given. Faultline reads their trend (Spearman’s ρ on their order) and says it beside the team’s word, never in its place.',
+        means: 'The readings taken between the week and the check show whether the gain is drifting back before the verdict is given. Luna reads their trend (Spearman’s ρ on their order) and says it beside the team’s word, never in its place.',
         doThis: 'Type The readings since the week, in order — numbers only, separated by commas — and press Lower is better or Higher is better. Four readings or more are needed for a trend.',
         youGet: 'A sentence such as “6 readings since the week: mean 28.5, rising … the gain is creeping back”, in amber when it is the wrong way, and on the dashboard when a Holding verdict says otherwise.',
       },

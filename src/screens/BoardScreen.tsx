@@ -13,7 +13,7 @@
  *
  * Each action is a next step of the project (lib/actions) — one list, read the
  * same by the board, the list view, a line's pack, the meeting, the fishbone
- * and the client report. A small obvious fix needs no fishbone: it is just
+ * and the customer report. A small obvious fix needs no fishbone: it is just
  * written in its lane.
  *
  * One block per line, then one for work that spans every line. Overdue and

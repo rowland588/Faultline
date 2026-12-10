@@ -15,7 +15,7 @@
  * WHICH RECORD: nothing new — the problem is a Case, a chain a Cause on it, a
  * fix an action on the board (pace_todos, causeRef). Every write goes through
  * the callbacks the page already had; the panels only decide where the words
- * sit. WHERE IT SHOWS: the fishbone page; the client report prints the same
+ * sit. WHERE IT SHOWS: the fishbone page; the customer report prints the same
  * four parts beside each fish (lib/report), unchanged. Access: a client reads
  * every panel and is offered no button (the parts check can.edit / can.agree
  * / can.remove themselves). */

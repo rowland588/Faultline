@@ -1,7 +1,7 @@
 import { recoveryRecordCount } from '../project/recovery/reportStory';
 /* THE 6M CLIENT REPORT — a running line's root cause story, on A4.
  *
- * docs/SIXM.md, "The client report": the gap → where the loss is → each
+ * docs/SIXM.md, "The customer report": the gap → where the loss is → each
  * problem, its fishbone drawn and then the four parts the working method is
  * worked in (docs/SIXM.md, "Problem · Why · Fix · Did it work") — Problem (the
  * head, its number, where it came from, where it is and is not), Why (every
@@ -116,7 +116,7 @@ export async function drawSixMReport(doc: jsPDF, report: SixMReport, kind = '6M'
     font(doc, 7.5, 'normal', MUTED);
     const num = `${i} of ${pages}`;
     const room = pw - 2 * M - doc.getTextWidth(num) - 16;
-    doc.text(fitLine(doc, r.name, r.scope ?? '', `  ·  client report  ·  ${r.printed}`, room), M, ph - 18);
+    doc.text(fitLine(doc, r.name, r.scope ?? '', `  ·  customer report  ·  ${r.printed}`, room), M, ph - 18);
     doc.text(num, pw - M, ph - 18, { align: 'right' });
   }
 }
@@ -244,8 +244,8 @@ export async function drawSixMStatus(doc: jsPDF, report: SixMReport, kind = '6M'
 
 /** One line that fits — for the running footer only; the full name is on
  *  page 1. It is the job's name that gives way, never the line, the words
- *  "client report" or the day it was printed (a long name used to push the
- *  date off a line deck's footer: "… · client report · 4…"). Only a line
+ *  "customer report" or the day it was printed (a long name used to push the
+ *  date off a line deck's footer: "… · customer report · 4…"). Only a line
  *  whose own name will not fit beside the words — one long code, from the
  *  random seeds — is cut too, at its end, so nothing runs into the page
  *  number. */

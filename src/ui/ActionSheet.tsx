@@ -8,7 +8,7 @@ import { ActionSources } from './ActionFollowUp';
  * photos, what happened, how it stands, how it ended, and — once closed —
  * whether the line's numbers moved. Every field an action has is here, so
  * there is one place to write it whichever screen it was tapped on, and the
- * board, the list, the fishbone and the client report all read what was
+ * board, the list, the fishbone and the customer report all read what was
  * written here.
  *
  * Access (lib/access): a client reads it; the team changes it; only the owner

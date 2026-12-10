@@ -9,7 +9,7 @@
  * bar's ends sit on the days they mean.
  *
  * NOTHING NEW IS STORED. The rows are lib/standing's `plan` — the same marks the
- * timeline, the Home board and the client report draw — so the Gantt cannot say
+ * timeline, the Home board and the customer report draw — so the Gantt cannot say
  * a different thing about the job. This module only lays them out, in DAYS from
  * the first column; the screen multiplies by however wide a day is.
  */

@@ -15,7 +15,7 @@ import { withActionSources, type ActionSource } from '../lib/actionSources';
  * status, whose, by when, the latest word — everything, always, closed or
  * sent. WHICH RECORD: a Snag (snag/quick). WHERE IT SHOWS: the Snags page,
  * the line's own Evidence list, and — once sent — the job's Fixes page and
- * client report as a problem.
+ * customer report as a problem.
  *
  * A PROBLEM FOR A PROJECT IS ASSIGNED, NEVER MOVED. On 8 October Save moved
  * it into the job (a fix, or an action on the board) and closed it here as

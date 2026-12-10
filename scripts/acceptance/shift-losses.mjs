@@ -35,7 +35,7 @@ import { openFold } from '../lib/folds.mjs';
  *   7  paper: the 6M report's Evidence — the count's table (how the planned
  *      minutes and the rate are known, idle labour and lost contribution in
  *      two columns) and the countermeasure's before → after; the stage-gate
- *      client report's Evidence — the seeded count's table
+ *      customer report's Evidence — the seeded count's table
  *   8  a line a person paces: a new count takes Op 3's standard time (the
  *      time study) as its rate when Op 3 is slower than every machine; on a
  *      guess, typed and said why
@@ -365,7 +365,7 @@ await page.setViewportSize({ width: 1360, height: 900 });
   await page.getByRole('button', { name: 'Close' }).last().click().catch(() => {});
 }
 {
-  /* the stage-gate client report — the seeded count's table in Evidence */
+  /* the stage-gate customer report — the seeded count's table in Evidence */
   const ts = await truth(sd.lossStageId);
   await go(`#/project/${sd.projectId}/report`);
   await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800);
@@ -375,7 +375,7 @@ await page.setViewportSize({ width: 1360, height: 900 });
   const txt = san(pdfText(pdf));
   const has = s => txt.includes(san(s).slice(0, 60));
   ok(!!ts?.rows && has('Evidence') && has(`Loss count - ${ts.s.name}`) && has(ts.line.slice(0, 50)) && has(ts.rows.head) && ts.rows.rows.every(r => has(r.cause)) && has(ts.rows.total.minutes),
-    `7 the stage-gate client report: the count's sentence and table — "${ts?.rows?.head}"`);
+    `7 the stage-gate customer report: the count's sentence and table — "${ts?.rows?.head}"`);
 }
 
 /* ---- 8 · a line a person paces — "plate speed ... unless human" ----

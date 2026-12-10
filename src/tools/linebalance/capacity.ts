@@ -1601,7 +1601,7 @@ export function makeItSoWords(lineName: string, w: WhatIf, changed: string[], co
   };
 }
 
-/* ============================ the client report ============================= */
+/* ============================ the customer report ============================= */
 
 /** One line's ladder, flattened to numbers and sentences — what the PDF draws
  *  and the screen's preview draws, so the page and the file cannot disagree. */

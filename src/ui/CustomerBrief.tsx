@@ -3,7 +3,7 @@
  * Rowland, 14 November: "story. I'm unsure of the relevance of story. It has the brief there. I think the business brief can go to
  * setup when you're doing a business setup." So the brief — what the customer asked you to find out — is written, uploaded and
  * changed here, under Customers, for the customer you are in. It is the SAME panel (screens/StoryBrief BriefPanel) on the SAME record
- * (the customer's story): nothing is kept twice. The client update (#/story) reads it, says its first line, and keeps its asks with
+ * (the customer's story): nothing is kept twice. The customer update (#/story) reads it, says its first line, and keeps its asks with
  * the evidence against each; it no longer edits it. Writing the first brief here starts the customer's story record, as Start the
  * story does; a customer with no brief has none, and nothing waits on one. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -19,7 +19,7 @@ import { BriefPanel } from '../screens/StoryBrief';
 import { Fold, openFold } from './Fold';
 
 const BRIEF_FOLD = 'fac-brief';
-/** To Set up with the brief open — the way in from the client update. */
+/** To Set up with the brief open — the way in from the customer update. */
 export function goToBrief(): void { openFold('setup-business'); openFold(BRIEF_FOLD); nav('/factory'); }
 
 export function CustomerBrief({ may }: { may: boolean }) {
@@ -29,7 +29,7 @@ export function CustomerBrief({ may }: { may: boolean }) {
   useEffect(() => { void load(); return onDataChange(() => void load()); }, [load]);
   const cs = useClientScope();
   const prodLines = useMemo(() => productionLines(all ?? []), [all]);
-  /* whose: the customer the top bar says, as the client update reads it (lib/storyPick) */
+  /* whose: the customer the top bar says, as the customer update reads it (lib/storyPick) */
   const client = clientShown(prodLines, cs.ready ? cs.clients : undefined);
   const story = useMemo(() => storyOfClient(studies ?? [], client), [studies, client]);
   if (all === null || studies === null || !cs.ready) return null;
@@ -42,15 +42,15 @@ export function CustomerBrief({ may }: { may: boolean }) {
     await putStudy({ id: uid(), tool: 'story', name: `${client || 'The factory'} — the story`, agreed: { story: { ...next, client, startedAt: t } }, facts: { chapters: [] }, uses: [], startedAt: t, createdAt: t, updatedAt: t });
   };
   /* ONE LINE UNDER CUSTOMERS, opening to the brief (docs/DESIGN.md — set once, so it folds; ui/Fold): shut, it says the brief's
-     first words or that there is none; the client update's Change it in Set up › opens it on arrival (openFold) */
+     first words or that there is none; the customer update's Change it in Set up › opens it on arrival (openFold) */
   const first = ag.brief.trim().split('\n')[0] ?? '';
   return (
     <div className="fac-brief" data-customer-brief={client}>
       <Fold id={BRIEF_FOLD} title={client ? `The brief — ${client}` : 'The brief'} start={false}
         says={first ? (first.length > 110 ? `${first.slice(0, 110)}…` : first) : 'No brief yet — write it or upload it here'}>
         <BriefPanel ag={ag} save={save} canEdit={may && !ag.closedAt} title={null}
-          says="What you were asked to find out, in the customer’s words — written here or uploaded. The client update is written against it."
-          foot={<button type="button" className="cw-link" onClick={() => nav('/story')} data-customer-brief-update>The client update — the story so far ›</button>} />
+          says="What you were asked to find out, in the customer’s words — written here or uploaded. The customer update is written against it."
+          foot={<button type="button" className="cw-link" onClick={() => nav('/story')} data-customer-brief-update>The customer update — the story so far ›</button>} />
       </Fold>
     </div>
   );

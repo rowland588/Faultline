@@ -14,7 +14,7 @@
  *   5  a fix raised from it ("Make it better") — the study is its evidence
  *   6  Prove it — the same study again, on the same scope, after
  *   7  before → after on the fix — "the number moved"
- *   8  the client report's PDF, read back: the fix's before → after and the
+ *   8  the customer report's PDF, read back: the fix's before → after and the
  *      Evidence appendix
  *   and a client reads it and changes nothing.
  *
@@ -131,7 +131,7 @@ await go(`${J}/fixes?open=${encodeURIComponent(fixId)}`);
 await page.locator('.sl-ba').first().waitFor({ timeout: 10000 }).catch(() => {});
 ok(!!want && (await words('.sl-ba')) === `Before → after: ${want}`, `7 before → after: "${await words('.sl-ba')}"`);
 
-/* ---- 8 · the client report's PDF ---- */
+/* ---- 8 · the customer report's PDF ---- */
 await go(`${J}/report`);
 await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800);
 ok(await page.getByRole('button', { name: 'Full report', exact: true }).first().getAttribute('aria-pressed') === 'true', '8 full report is selected before download');
@@ -145,8 +145,8 @@ const pdf = join(OUT, 'client.pdf'); await dl.saveAs(pdf);
 const txt = pdfText(pdf);
 const san = s => s.replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/\s+/g, ' ');
 const has = s => san(txt).includes(san(s).slice(0, 60));
-ok(has('Evidence') && has('Capability study') && has(t.line.slice(0, 50)), '8 the client report: the Evidence appendix lists the study and what it says');
-ok(has(`Before`) && has(want.slice(0, 40)), '8 the client report: the fix carries its before → after');
+ok(has('Evidence') && has('Capability study') && has(t.line.slice(0, 50)), '8 the customer report: the Evidence appendix lists the study and what it says');
+ok(has(`Before`) && has(want.slice(0, 40)), '8 the customer report: the fix carries its before → after');
 
 /* ---- a client reads it and changes nothing ---- */
 await page.evaluate(() => localStorage.setItem('faultline.access.force', 'client'));

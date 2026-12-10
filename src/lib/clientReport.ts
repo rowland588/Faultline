@@ -733,7 +733,7 @@ export function clientReport(x: ClientReportInput): ClientReport {
 
 /** ONE STUDY AS PAPER SAYS IT — what it is, what it is used for, its
  *  sentence and its table (a value stream's grid, a changeover's steps, a
- *  shift's losses, a sampling's shares). The client report's Evidence and a
+ *  shift's losses, a sampling's shares). The customer report's Evidence and a
  *  study's own paper (lib/studiesPdf) both read it, so the two never part. */
 export function studyEvidence(s: ToolStudy, tests: Pick<Test, 'id' | 'title'>[], standards: Standard[], ctx?: StudyContext): ClientReport['evidence'][number] {
   const used = s.uses.map(u => {

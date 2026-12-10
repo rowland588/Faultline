@@ -6,13 +6,13 @@
  * (`faultline.client`, so a choice made there carries over), every page that lists records filters by it, and the top bar names it.
  *
  *   · With 0 or 1 client named on the lines nothing is filtered: the active client is that one (or none) and every page is as it was.
- *   · With 2 or more, the active client is the one chosen, or '' — All clients, the consultant's own view, where each row says whose it is.
+ *   · With 2 or more, the active client is the one chosen, or '' — All customers, the consultant's own view, where each row says whose it is.
  *
- * Which client a record is of:
+ * Which customer a record is of:
  *   · a LINE's is the client its words name; a line naming none is nobody's — under a named client it is not shown (separation first),
- *     under All clients it is;
+ *     under All customers it is;
  *   · a PROJECT's are the clients of the factory lines it is on (usually one). A project on no line — or only on lines that name no
- *     client — names no client: when the lines name more than one client it shows under All clients only, since nothing says it is the
+ *     client — names no client: when the lines name more than one client it shows under All customers only, since nothing says it is the
  *     active client's (with one client or none, nothing is filtered, so it shows as before);
  *   · a STUDY's or a PROBLEM's is its line's when its line names one, else its project's, else none (as a project on no line).
  *
@@ -27,12 +27,12 @@ export const CLIENT_KEY = 'faultline.client';
 
 const listeners = new Set<() => void>();
 
-/** The client chosen on this device — '' when none (All clients). */
+/** The client chosen on this device — '' when none (All customers). */
 export function storedClient(): string {
   try { return localStorage.getItem(CLIENT_KEY) ?? ''; } catch { return ''; }
 }
 
-/** Choose the client every page shows — '' for All clients. Kept on this device; every open page follows at once. */
+/** Choose the client every page shows — '' for All customers. Kept on this device; every open page follows at once. */
 export function setActiveClient(client: string): void {
   try { localStorage.setItem(CLIENT_KEY, client); } catch { /* private mode: this visit only */ }
   memo = client;
@@ -69,9 +69,9 @@ export interface Placed { workspaceId?: string | null; projectId?: string | null
 export interface ClientScope {
   /** The clients the lines name, in order. */
   clients: string[];
-  /** The active client: the one shown ('' = All clients, or no client named). */
+  /** The active client: the one shown ('' = All customers, or no client named). */
   client: string;
-  /** More than one client is named — the top bar offers the choice and All clients names whose each row is. */
+  /** More than one client is named — the top bar offers the choice and All customers names whose each row is. */
   several: boolean;
   /** One client is shown out of several — the lists are filtered. */
   filtering: boolean;
@@ -149,8 +149,8 @@ export function placeInClient(s: ClientScope, to: string): boolean {
   return m[1] === 'lines' ? s.line(id) : s.project(id);
 }
 
-/** The active client's name for a paper's band: the client, "All clients" when several and none chosen, '' when only one is named. */
-export const clientBand = (s: ClientScope): string => (s.filtering ? s.client : s.all ? 'All clients' : '');
+/** The active client's name for a paper's band: the client, "All customers" when several and none chosen, '' when only one is named. */
+export const clientBand = (s: ClientScope): string => (s.filtering ? s.client : s.all ? 'All customers' : '');
 
 /** The active client read once, no hook — what Luna is told (colleague/turnRules): '' and several false when one or none is named. */
 export async function activeClientNow(): Promise<{ client: string; several: boolean; site?: string; archived: Set<string>; /** Every customer in use (not archived), by name. */ clients: string[] }> {

@@ -9,7 +9,7 @@ import { CLIENT_KEY, storedClient } from './activeClient';
 /* the one key the active client is kept under (lib/activeClient, C1) — kept exported here for its readers */
 export { CLIENT_KEY };
 
-/** The client the Story is of: the active client (lib/activeClient) when the lines name more than one — the first when All clients is
+/** The client the Story is of: the active client (lib/activeClient) when the lines name more than one — the first when All customers is
  *  chosen, a story being one client's — else the one they name. */
 export function clientShown(lines: readonly Workspace[], named?: readonly string[]): string {
   /* named: the clients in use (lib/activeClient — a customer added with no line among them, an archived one not) */

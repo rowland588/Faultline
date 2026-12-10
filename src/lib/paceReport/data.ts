@@ -92,7 +92,7 @@ export interface PaceReportData {
    *
    * The screen leads on a verdict card, a timeline and a table of what is
    * outstanding; until this existed the client got none of the three, and the
-   * footer under the screen's table promised "the client report prints this
+   * footer under the screen's table promised "the customer report prints this
    * same table" while it did not. Same call, same numbers: `standing()` for
    * the sentence and the rows, `layoutPlan()` for the marks — laid out with
    * the SHEET's own minGap, because an A3 fits far more across than a phone
@@ -129,7 +129,7 @@ export interface PaceReportData {
       /** The day happened — dated or written up — whatever the verdict says. */
       ran: boolean;
       /** Past the day it was wanted and still not settled — by lib/testing's
-       *  own rule, not a second comparison made here. A client report that
+       *  own rule, not a second comparison made here. A customer report that
        *  prints an overdue date without saying it has gone is the report
        *  failing at the one thing it is for. */
       late: boolean;

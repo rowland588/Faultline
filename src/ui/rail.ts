@@ -349,7 +349,7 @@ export function scopeTabs(groups: RailGroup[]): RailLine[] {
      logs its Tools, the line's projects its Overview */
   const under = lines.find(l => l.on && !kept(l) && l.key !== 'up');
   /* Reports is under no tab — it lit the one before it, Notes, on the project's
-     Client report (walkthrough, 25 October); the crumb says where you are. */
+     Customer report (walkthrough, 25 October); the crumb says where you are. */
   const lit = !under || under.key === 'reports' ? undefined : under.inMore ? 'pmore' : under.key === 'logs' ? 'tools' : under.key === 'projects' ? 'overview'
     : ['programs', 'timeline', 'gates'].includes(under.key) && lines.some(l => l.key === 'machines' && kept(l)) ? 'machines'
     : under.key.startsWith('machine:') ? 'machines'
@@ -372,7 +372,7 @@ const OFF_THE_MENU = new Set(['allmachines', 'lineprograms', 'quicksnags', 'alla
 export const OFF_THE_MENU_NAME: Record<string, string> = { today: 'Daily briefing', allmachines: 'Machines', lineprograms: 'Programs', quicksnags: 'Problems', allactions: 'Actions', library: 'Library', business: 'People' };
 /* ONE FRONT PAGE FOR THE FACTORY (14 November — Rowland, shown that the Overview, the Story and the Lines board were three attempts at
    one page: "Yes, do it that way. Keep it clean."). The Factory has two tabs: its board of areas and lines, and Set up. The Overview
-   (the customer's picture, docs/OVERVIEW.md) and the Story (the client update, docs/STORY.md) are papers of the factory now — reached
+   (the customer's picture, docs/OVERVIEW.md) and the Story (the customer update, docs/STORY.md) are papers of the factory now — reached
    from the board's Report ▾, their addresses kept — and each lights the board's tab, as an area's page does. */
 export const factoryTabs = (here: string): RailLine[] => [
   { ...plain('home', 'Lines', '/room', here, 'home'), on: here === 'home' },

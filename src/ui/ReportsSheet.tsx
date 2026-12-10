@@ -1,5 +1,5 @@
 /* ONE DOOR TO PAPER. Every project page lists everything printable here, with
- * one line each saying what it is — the client report, today's story, the line
+ * one line each saying what it is — the customer report, today's story, the line
  * standard, the evidence cards of each line's walk, and the spreadsheet of
  * everything. Each screen keeps its own PDF button for the thing it shows; this
  * is the index, so nobody has to know which page a document lives on. */
@@ -68,13 +68,13 @@ export function JobPapers({ project, onClose }: { project: Project; onClose: () 
   };
   const withWalk = lines.filter(l => l.workspaceId);
   /* A RUNNING LINE'S JOB, ITS PAPER IN ORDER (flow audit #17: "Eight papers
-     on one sheet … the client report three times, evidence cards twice, the
+     on one sheet … the customer report three times, evidence cards twice, the
      one-page report twice"; docs/SIMPLE.md: the report first, the detail
-     one tap away). The job's own client report leads; each line's three
-     papers — its client report, its week on one page, its evidence cards —
+     one tap away). The job's own customer report leads; each line's three
+     papers — its customer report, its week on one page, its evidence cards —
      are folded under it, a line at a time. Nothing is taken away. */
   const perLine = !stageGate && reportKind.kind !== 'method' ? lines.map(l => ({ l, papers: [
-    ...(project.programKey === 'line-recovery' && lines.length === 1 ? [] : [{ key: 'r', title: 'Client report', says: 'The same report, for this line alone.', to: `/pace-report?project=${project.id}&line=${l.id}` }]),
+    ...(project.programKey === 'line-recovery' && lines.length === 1 ? [] : [{ key: 'r', title: 'Customer report', says: 'The same report, for this line alone.', to: `/pace-report?project=${project.id}&line=${l.id}` }]),
     ...(l.workspaceId ? [
       { key: 'w', title: 'One-page report', says: 'The week on this line in one page — lost time, where it went, the problems needing a push.', to: `/w/${l.workspaceId}/report` },
       { key: 'e', title: 'Evidence cards', says: 'One page per problem on this line’s walk, with its picture.', to: `/w/${l.workspaceId}/snaglist` },
@@ -83,7 +83,7 @@ export function JobPapers({ project, onClose }: { project: Project; onClose: () 
   const nPapers = perLine.reduce((n, x) => n + x.papers.length, 0);
   return (
       <>
-        <Door title={reportKind.kind === 'method' ? 'Project report' : project.programKey === 'line-recovery' ? 'Customer report' : 'Client report'}
+        <Door title={reportKind.kind === 'method' ? 'Project report' : 'Customer report'}
           says={reportKind.kind === 'method' ? `${reportKind.label} phases, tool findings, decisions and actions. View or download the customer PDF.`
             : reportKind.papers[0].for} onClick={() => go(reportKind.reportTo(project.id))} />
         {reportKind.kind === 'recovery' && <Door title="DMAIC project evidence" says="The five phases, charter, tool findings and review decisions." onClick={() => go(`/project/${project.id}/method-report`)} />}
@@ -128,7 +128,7 @@ export function JobPapers({ project, onClose }: { project: Project; onClose: () 
         ))}
         <Door title="Spreadsheet" says={busy ? 'Building…' : stageGate
           ? 'This project’s machines, tests, fixes, materials, programs, line standard and walks in Excel.'
-          : 'This project in one Excel file — what it waits on (materials and programs), its line standards and the problems on its walks. Its numbers, problems and board are on the client report.'}
+          : 'This project in one Excel file — what it waits on (materials and programs), its line standards and the problems on its walks. Its numbers, problems and board are on the customer report.'}
           onClick={() => { if (!busy) void spreadsheet(); }} />
         {said && <p className="sub" role="status">{said}</p>}
       </>

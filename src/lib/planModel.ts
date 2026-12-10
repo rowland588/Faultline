@@ -96,7 +96,7 @@ export const MODELS: (Method & { id: PickedModel })[] = [
     organised: 'Lines with owners · faults on program, machine or area · fishbone and countermeasures',
     rhythm: 'Weekly, on the line and in the meeting',
     done: 'At target, and holding',
-    document: 'The fishbone · the 6M board · client report' },
+    document: 'The fishbone · the 6M board · customer report' },
   { id: 'commissioning', label: 'Installation project',
     situation: 'New equipment — optional gates when you need them',
     blurb: 'Prove with programs and tests on the line; gates and handover only when the install needs them.',
@@ -112,7 +112,7 @@ export const MODELS: (Method & { id: PickedModel })[] = [
     organised: 'Outcome → levers → conditions → the work under each',
     rhythm: 'Monthly, with the sponsor',
     done: 'The outcome proved',
-    document: 'The tree on one page · client report' },
+    document: 'The tree on one page · customer report' },
 ];
 
 /** New project — the one card on the main screen (docs/FAULTLINE-FAULT-MODEL.md). */

@@ -82,7 +82,7 @@ export async function linePaper(page, which) {
 }
 
 /** A PLACE'S PAPER, FROM ITS REPORTS TAB (16 November, docs/NAV.md N2) — the Factory's (Summary is the Factory overview; the control
- *  room's page, the client update and the library in its Other papers fold) and an area's (Everything is the area report). Returns the
+ *  room's page, the customer update and the library in its Other papers fold) and an area's (Everything is the area report). Returns the
  *  control that does what the old Report ▾ item did. */
 export async function placePaper(page, label, tab) {
   const t = tab ?? page.locator('.nv-tabs .nv-tab', { has: page.locator('.nv-tab-l', { hasText: /^Reports$/ }) });

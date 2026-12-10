@@ -328,7 +328,7 @@ function NeedsYouPanel({ items, today, door, split, max, projectId }: {
 
 /** LINES AT TARGET — one row a line: the latest reading against the target
  *  in play, and whose line it is. The gap's words are lib/measures gapOf's,
- *  the same the 6M client report leads with; the row opens the line. */
+ *  the same the 6M customer report leads with; the row opens the line. */
 function LinesPanel({ projectId, lines, standing, can, project, caps }: {
   projectId: string; lines: PaceLineRow[]; standing: Map<string, LineSeries | undefined>; can: Can; project: Project;
   /** Each line's capacity as the job reads it (lib/useLineCapacity) — said
@@ -562,7 +562,7 @@ function LineCard({ line, pack, projectId, series, balance, balanceHref, named, 
       )}
       <footer className="lc-foot">
         <span className="sub">{line.workspaceId ? 'Its own walk and problems' : 'Its walk is made the first time it is filmed'}</span>
-        <button className="btn btn-ghost" onClick={() => nav(`/pace-report?project=${projectId}&line=${line.id}`)}>Client report</button>
+        <button className="btn btn-ghost" onClick={() => nav(`/pace-report?project=${projectId}&line=${line.id}`)}>Customer report</button>
       </footer>
     </article>
   );
@@ -606,7 +606,7 @@ function TestingOverview({ projectId, edit, remove = false }: { projectId: strin
   /* THE WHOLE JOB, not just the testing. See lib/standing.ts — this page used
      to form its own opinion from the trials alone, which meant it could say
      "nothing outstanding" while four materials were late and two programs were
-     past their test date. Same call the client report makes. */
+     past their test date. Same call the customer report makes. */
   const all = useStanding(projectId);
   const progs = usePrograms(projectId);
   /* READ ONCE, DRAWN TOGETHER. The day's line and "Needs you" each need the
@@ -977,7 +977,7 @@ export function ProjectDashboardScreen({ projectId }: { projectId: string }) {
             {/* Said while there are no lines; once there are, the cards show it. */}
             {ppm.lines.length === 0 && <p className="pace-sec-sub">
               Each line has an owner and a pack of its own — its pace, its actions, its next steps, its wins and its
-              filmed walk. Open one to work in it; everything in it rolls up into the client report.
+              filmed walk. Open one to work in it; everything in it rolls up into the customer report.
             </p>}
           </div>
           {ppm.lines.length === 0 ? (

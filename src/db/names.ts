@@ -1,6 +1,6 @@
 /* MAKE THE RECORDS AGREE ABOUT WHO A COMPANY IS.
  *
- * The board and the client report already treat Brillopak and Brilopak as one
+ * The board and the customer report already treat Brillopak and Brilopak as one
  * company (lib/names). This is the other half: rewriting the records so they
  * all say it the same way, in one move, undoable — instead of asking somebody
  * to open eleven machines, tests and materials and retype a name.

@@ -33,7 +33,7 @@ type TT = ReturnType<typeof useTesting>;
 /** A CHANGE TO A SAVED PROBLEM, from the one form. Its words, pictures, hours
  *  and flag are replaced whole by what the form says. THE FIX IT BOOKED keeps
  *  a copy of the words (its name when nobody gave it one, and "The problem"
- *  its card and the client report print): a copy still matching the old words
+ *  its card and the customer report print): a copy still matching the old words
  *  moves with them; "The problem" on a fix is agreed, so only the owner moves
  *  that one (lib/access). */
 /** What the form can change, in one order — no pictures and an empty list

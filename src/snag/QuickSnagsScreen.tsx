@@ -149,7 +149,7 @@ export function QuickSnagsScreen() {
   const [busy, setBusy] = useState<'' | 'report' | 'cards'>('');
   const [starting, setStarting] = useState('');
   const [viewing, setViewing] = useState<{ snagId?: string; media: MediaRef } | null>(null);
-  /* THE ACTIVE CLIENT (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1): only its problems and projects; under All clients each row says whose */
+  /* THE ACTIVE CLIENT (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1): only its problems and projects; under All customers each row says whose */
   const cs = useClientScope();
   const liveJobs = useMemo(() => projects.filter(p => !p.archivedAt && cs.project(p.id)), [projects, cs]);
   /* who may change a project's own problems — a client of it reads them (lib/access) */

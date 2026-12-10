@@ -6,7 +6,7 @@
  *
  * It sat in its own tab, beside the gates. Now a fix can be pinned on a frame
  * of that walk: pick the frame, tap where. The fix shows the frame with its
- * dot; the frame shows the fix (snag/AssetScreen); the client report prints
+ * dot; the frame shows the fix (snag/AssetScreen); the customer report prints
  * the frame with the dot beside the fix. Nothing new to learn — it is the same
  * picture and the same tap the Evidence tab already uses. */
 import { useEffect, useState } from 'react';

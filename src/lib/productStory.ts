@@ -10,7 +10,7 @@
 /** Commissioning report, commissioning cards, handover report in menus.
  *  M4 (1 November, docs/METHODS.md §13 decision 4, §15): back, as the stage-gate method's own papers — and for projects of
  *  that method ONLY. Every place that reads this is already inside a stage-gate project's page (Reports ▾ of its machines,
- *  Install's Hand over, a line machine going through a stage-gate project); the client report asks the project's kind too. */
+ *  Install's Hand over, a line machine going through a stage-gate project); the customer report asks the project's kind too. */
 export const commissioningNarrativePapersInMenus = true;
 
 /** Lever tree on New project and on Details unless the project is already one. */

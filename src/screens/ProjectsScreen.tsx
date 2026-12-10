@@ -112,7 +112,7 @@ function LineSituation({ ws, sit }: { ws: Workspace; sit: Situation | null }) {
 
 export function ProjectsScreen() {
   const { loading, projects: everyLive, archived: everyArchived, create, restore, purge, contents } = useProjects();
-  /* THE ACTIVE CLIENT'S PROJECTS (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1); under All clients each row says whose */
+  /* THE ACTIVE CLIENT'S PROJECTS (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1); under All customers each row says whose */
   const cs = useClientScope();
   const projects = useMemo(() => everyLive.filter(p => cs.project(p.id)), [everyLive, cs]);
   const archived = useMemo(() => everyArchived.filter(p => cs.project(p.id)), [everyArchived, cs]);
@@ -318,7 +318,7 @@ export function ProjectsScreen() {
                     </span>
                   )}
                 {!validLines && <button type="button" className="linkish" onClick={() => setOnLines([])}>Clear unavailable lines</button>}
-                {!recovery && cs.filtering && !pickedLines.length && <span className="chip-hint">Choose a line to file this project with {cs.client}. Projects without a line appear under All clients.</span>}
+                {!recovery && cs.filtering && !pickedLines.length && <span className="chip-hint">Choose a line to file this project with {cs.client}. Projects without a line appear under All customers.</span>}
                 {recovery && fromSite && atSite.length < factory.length && <button type="button" className="linkish" onClick={() => setShowOtherSites(v => !v)}>{showOtherSites ? `Show only ${fromSite}` : 'Show other sites'}</button>}
                 {recovery && factory.length > 1 && <button type="button" className="linkish" onClick={() => { setCombineLines(v => !v); setOnLines(xs => xs.slice(0, 1)); }}>{combineLines ? 'One line per project' : 'Include several lines in one project'}</button>}
                 {recovery && combineLines && <span className="chip-hint">This makes one shared project report. For separate reports, start one project per line.</span>}

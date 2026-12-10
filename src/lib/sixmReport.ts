@@ -241,7 +241,7 @@ export interface SixMReport {
   seen?: { says: string; rows: { what: string; line?: string; where: string; owner: string; found: string; tone: Tone; state: string }[]; closed: string[] };
   /** EVIDENCE — every study on the job (on the line, when the report is for
    *  one): what it is of, what it is used for, what it says, and a value
-   *  stream's steps as a table — the same appendix the client report has. */
+   *  stream's steps as a table — the same appendix the customer report has. */
   evidence: { title: string; used: string; line: string; tone: string; stream?: ReturnType<typeof streamRows>; changeover?: ReturnType<typeof changeoverSheet>;
     actions?: { id: string; what: string; owner: string; state: string; due?: string; outcome?: string; excerpts?: { label: string; text: string }[] }[];
     /** A shift's loss count as a table (lib/ie/losses lossRows). */

@@ -19,9 +19,9 @@
  * NOTHING IS WORKED OUT TWICE. A machine's place, its tests and what is open
  * on it are the handover reading's (lib/handoverReport); the gate's count,
  * the fixes, the critical issues, the register's problems and the runs the
- * client report's (lib/clientReport); a machine's programs the board's
+ * customer report's (lib/clientReport); a machine's programs the board's
  * (lib/commission programsCell over lib/commissionPrograms) — so this paper,
- * the client report, the hand-over and Commission's own screen cannot
+ * the customer report, the hand-over and Commission's own screen cannot
  * disagree. Pure. */
 import type { ClientReport, CriticalRow, FixRow, RunRow } from './clientReport';
 import type { HandoverReport, HoTest } from './handoverReport';
@@ -104,10 +104,10 @@ export interface CommissioningReport {
   linePrograms: { line: string; says: string; open: string[] }[];
   /** THE LEAN PAGE'S TILES AND CLOSING LINE (lib/stageGatePages) — the
    *  counts Commission's tiles say, and the job's money (lib/stageGateLean
-   *  moneyTile, from the client report's figures). */
+   *  moneyTile, from the customer report's figures). */
   tiles: LeanTile[];
   closing: { text: string; tone: LeanTone };
-  /** The performance runs, a row a product (the client report's). */
+  /** The performance runs, a row a product (the customer report's). */
   runs: RunRow[];
   /** The journeys of programs on the line itself — on no machine of the job. */
   lineJourneys: CmJourney[];
