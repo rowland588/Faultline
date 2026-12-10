@@ -21,6 +21,7 @@ import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
 import { resumeIntent } from './resume';
 import { recallIntent } from './recall';
 import { handOverIntent } from './handIntent';
+import { houseRuleIntent } from '../lib/investigation/houseRules';
 
 export type Audience = 'out' | 'us';
 export interface WalkReportState { status: 'asked' | 'building' | 'done'; audience: Audience; reportId: string; askedAt: number; startedAt?: number; finishedAt?: number; artifactId?: string; title?: string }
@@ -32,9 +33,9 @@ const bare = (s: string) => clean(s).replace(/^(?:(?:hey|ok(?:ay)?|right|so)[,\s
 /** "build this note into a report, it will be a report we're sending out", "make a walk report from this", "turn the walk into a report". */
 export function walkReportAsk(text: string): { audience?: Audience } | null {
   const s = bare(text).toLowerCase();
-  const into = /^(?:build|turn|make|write|put|convert|change)(?: up)? (?:this|the|our|my|today'?s) (?:note|notes|walk|line walk)(?: up)? (?:in ?to|as) (?:a |an |the )?(?:walk |line walk |gemba |visit )?report\b/.test(s);
+  const into = /^(?:build|turn|make|write|put|convert|change)(?: up)? (?:this|the|our|my|today'?s)(?: (?:note|notes|walk|line walk))?(?: up)? (?:in ?to|as) (?:a |an |the )?(?:walk |line walk |gemba |visit |investigation )?report\b/.test(s);
   const from = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk |line walk |gemba |visit )?report (?:from|of|on|out of) (?:this|the|our|my) (?:note|notes|walk|line walk)\b/.test(s);
-  const walkReport = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk|line walk|gemba walk|gemba|visit) report\b/.test(s);
+  const walkReport = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk|line walk|gemba walk|gemba|visit|investigation) report\b/.test(s);
   if (!into && !from && !walkReport) return null;
   const out = /\b(?:send(?:ing)?(?: it)? out|send(?:ing)? (?:it )?to|for (?:the )?(?:customer|client|site|them)|external|share|hand (?:it )?to|going out)\b/.test(s);
   const us = /\b(?:internal|just for (?:us|me)|for us|for me|our own)\b/.test(s);
@@ -48,7 +49,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return !!walkReportAsk(t) || !!handOverIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -117,6 +118,8 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   const built = buildWalkReport(study, state, now);
   /* the photos go in as pictures, small enough to travel as an email attachment (lib/data/reportPhotos) */
   const images = built.photos ? await reportPhotoImages(built.report, HTML_PHOTO_BUDGET).catch(() => undefined) : undefined;
+  /* The draft kept in Artifacts (and emailed) is the plain walk report: one picture each, small enough to travel. The handed-over PDF and
+     Word file are the trusted investigation report (colleague/handOver → lib/investigation), drawn from the same walk. */
   const blob = reportHtml({ report: built.report, results: new Map(), charts: new Map(), printed: new Date(now).toLocaleDateString('en-GB'), ...(images ? { images } : {}) });
   const html = await blob.text();
   const artifact = await saveHtmlArtifact(cid, built.report, html);
@@ -138,6 +141,15 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   if (!study) return undefined;
   const state = (factsOfConversation(study) as Facts).walkReport;
   const setState = (s: WalkReportState) => patchStudy(cid, cur => ({ facts: { ...cur.facts, walkReport: s } as ToolStudy['facts'] }));
+  /* A HOUSE RULE (lib/investigation/houseRules): "lead with money", "too wordy", "pictures side by side" — kept on this device and used in
+     every report from now on, by the layout and in what she is told. */
+  const rule = state ? houseRuleIntent(text) : null;
+  if (rule) {
+    const { addHouseRule } = await import('../lib/investigation/houseRuleStore');
+    await addHouseRule(rule, now);
+    if (state?.status === 'building') void saveWalkReport(cid, now).catch(e => console.warn('the walk report draft could not be saved', e));
+    return { words: `Noted as a house rule for your reports: ${rule.text} It is used in this report and every one after.` };
+  }
   const ask = walkReportAsk(text);
   if (ask && state?.status !== 'building') {
     const audience: Audience = ask.audience ?? 'out';
