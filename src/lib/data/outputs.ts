@@ -127,7 +127,7 @@ export interface ReportSectionExtras {
   drawing?: ReportDrawing;
   actions?: ReportAction[];
   /** Photos one to a row (1) or two (2, the default for a report with a look). */
-  photoColumns?: 1 | 2;
+  photoColumns?: 1 | 2 | 3;
   /** A fixed page: the section is drawn edge to edge on a page of its own (a poster handout) by the paper; the web page and Word draw it as any section. */
   poster?: boolean;
   /** Starts on a page of its own — a handout that is printed on its own. */

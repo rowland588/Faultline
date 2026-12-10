@@ -3,7 +3,7 @@
  * findings by stage, each with its severity, what it means and its photos; every number worked; side-by-side tables; cause and effect;
  * "Where we attack" on a page of its own; key points; every photo — and the kit's PDF, HTML and Word builders draw it (lib/data/reportFiles,
  * reportHtml, reportDocx). There is one report pipeline: this file decides WHAT is said and in what order, never how a page looks. Pure. */
-import type { ConvReport, ReportCalc, ReportPhoto, ReportSection } from '../outputs';
+import { FIGURE_SOURCE_WORD, type ConvReport, type ReportCalc, type ReportPhoto, type ReportSection } from '../outputs';
 import type { Calc, Investigation, Measurement, Photo } from './model';
 import { SOURCE_WORD, WASTE_WORD, calcOf, photoNumber, stageOf } from './model';
 import { calcLine, fmt, withUnit } from './maths';
@@ -49,7 +49,7 @@ export function investigationReport(inv: Investigation, now: number, version = 1
   if (inv.actions.length) add({ kind: 'text', heading: 'Top three actions', actions: inv.actions.slice(0, 3).map(a => ({ text: a.text, owner: a.owner, due: a.due })) });
   add({ kind: 'text', heading: 'The flow, and where the problems are', text: 'Each card is a problem, at the stage where it was seen; its colour is the severity.', drawing: { svg: flowSvg(inv, DRAWING_W, 860, target), caption: inv.flowLine }, ownPage: true });
 
-  inv.findings.forEach((f, j) => {
+  inv.findings.forEach(f => {
     const st = stageOf(inv, f.stage);
     const k = st ? inv.stages.indexOf(st) + 1 : 0;
     const ms = f.measurements.map(id => inv.measurements.find(m => m.id === id)).filter((m): m is Measurement => !!m).map(m => '- ' + m.label + ': ' + withUnit(m.value, m.unit, m.value % 1 ? 2 : 0) + ' (' + SOURCE_WORD[m.source] + ')');
@@ -59,29 +59,33 @@ export function investigationReport(inv: Investigation, now: number, version = 1
       kind: 'finding', heading: f.title, severity: f.severity, stage: (st ? 'Stage ' + k + ' · ' + st.name + (st.floor ? ' · ' + st.floor : '') : f.stage) + (said ? ' — ' + said : ''),
       text: [o.concise ? shorten(f.observation, CONCISE_CHARS) : f.observation, ...f.quotes.map(q => '“' + q + '”'), ms.join('\n')].filter(Boolean).join('\n\n'),
       ...(f.meaning ? { meaning: o.concise ? shorten(f.meaning, 220) : f.meaning } : {}), ...(f.open ? { open: f.open } : {}),
-      ...(photos.length ? { photos } : {}), ...(o.photosLarge ? { photoColumns: 1 as const } : {}), ...(j === 0 ? { ownPage: true } : {}),
+      ...(photos.length ? { photos } : {}), ...(o.photosLarge ? { photoColumns: 1 as const } : {}),
     });
   });
-  if (inv.calcs.length) add({ kind: 'text', heading: 'Impact — every number worked', text: 'Every figure is worked by the app’s code, never by the AI: the working, the formula and each input with its source. One estimated input makes the result an ESTIMATE. Assumptions are listed with the key points.', calcs: inv.calcs.map(reportCalc), ownPage: true });
-  inv.comparisons.forEach((t, j) => add({ kind: 'text', heading: t.title, text: table(['Measure', ...t.columns], t.rows.map(r => [r.label, ...r.cells])), ...(t.note ? { meaning: t.note } : {}), ...(j === 0 ? { ownPage: true } : {}) }));
+  /* every figure on one light table — the figure, its result, its source tag and its working line; the full working (each input with its
+     source) is under Workings, for the headline figures and every estimate */
+  if (inv.calcs.length) add({ kind: 'text', heading: 'Impact — every number worked', text: table(['Figure', 'Result', 'Source', 'Working'], inv.calcs.map(reportCalc).map(c => [c.label, c.result + ' ' + c.unit, FIGURE_SOURCE_WORD[c.source], c.worked])), meaning: 'Every figure is worked by the app’s code, never by the AI. An ESTIMATE rests on an input that was not measured — check it. The headline and estimated figures are worked in full, input by input, under Workings.' });
+  inv.comparisons.forEach(t => add({ kind: 'text', heading: t.title, text: table(['Measure', ...t.columns], t.rows.map(r => [r.label, ...r.cells])), ...(t.note ? { meaning: t.note } : {}) }));
   if (inv.chain.length) add({ kind: 'text', heading: 'Cause and effect', text: 'What goes wrong early is carried down the line, even where the later settings look right.', drawing: { svg: chainSvg(inv.chain, DRAWING_W, inv.chainResult, iconNamed(inv)) }, ownPage: true });
   const expected = inv.target.expected.map(id => calcOf(inv, id)).filter((c): c is Calc => !!c);
   add({
-    kind: 'text', heading: 'Where we attack', ownPage: true, stage: 'One-page handout · ' + inv.area + ' · ' + inv.date,
+    kind: 'text', heading: 'Where we attack', ownPage: true, poster: true, stage: 'One-page handout · ' + inv.area + ' · ' + inv.date,
     text: [inv.target.title, inv.target.why, ...(inv.target.expectedText ?? [])].join('\n\n'),
     ...(expected.length ? { calcs: expected.map(reportCalc), tiles: true } : {}),
     drawing: { svg: stripSvg(inv.stages, DRAWING_W, target) },
     actions: inv.actions.map(a => ({ text: a.text, owner: a.owner, due: a.due, ...(a.stage ? { stage: stageOf(inv, a.stage)?.name ?? a.stage } : {}) })),
   });
-  if (inv.keyPoints.length) add({ kind: 'text', heading: 'Key points', text: (o.concise ? inv.keyPoints.slice(0, 5) : inv.keyPoints).map((k, j) => (j + 1) + '. ' + k).join('\n'), ownPage: true });
+  if (inv.keyPoints.length) add({ kind: 'text', heading: 'Key points', text: (o.concise ? inv.keyPoints.slice(0, 5) : inv.keyPoints).map((k, j) => (j + 1) + '. ' + k).join('\n') });
   if (inv.openItems.length) add({ kind: 'text', heading: 'Still open — to find out', text: inv.openItems.map(k => '- ' + k).join('\n'), severity: 'open' });
   if (inv.assumptions.length) add({ kind: 'text', heading: 'Assumptions', text: inv.assumptions.map(k => '- ' + k).join('\n') });
   if (s[0]) s[0].ownPage = true;
+  const full = inv.calcs.filter(c => inv.headline.includes(c.id) || c.source === 'estimated');
+  if (full.length) add({ kind: 'text', heading: 'Workings — the headline and estimated figures in full', text: 'The result, the working, the formula and every input with its source. The other figures are on the Impact table.', calcs: full.map(reportCalc) });
   const originals = inv.photos.filter(p => !p.of);
-  if (originals.length) add({ kind: 'text', heading: 'Appendix — the photos', photos: originals.map(kitPhoto), ownPage: true });
+  if (originals.length) add({ kind: 'text', heading: 'Appendix — the photos', photos: originals.map(kitPhoto), photoColumns: 3, ownPage: true });
   return {
     id: inv.id, title: inv.title, form: 'report', sections: s, at: now, updated: now, version, look: 'investigation',
-    cover: { kicker: 'INVESTIGATION REPORT', meta: [inv.area, inv.date, ...(inv.preparedFor ? ['For ' + inv.preparedFor] : []), ...(inv.preparedBy ? ['By ' + inv.preparedBy] : [])], drawing: { svg: stripSvg(inv.stages, DRAWING_W, target), caption: inv.flowLine } },
+    cover: { kicker: 'INVESTIGATION REPORT', meta: [inv.area, inv.date, ...(inv.preparedFor ? ['For ' + inv.preparedFor] : []), ...(inv.preparedBy ? ['By ' + inv.preparedBy] : [])], drawing: { svg: stripSvg(inv.stages, DRAWING_W, target), caption: inv.flowLine }, figures: heads.slice(0, 3).map(reportCalc) },
     sourceNote: 'Laid out and worked by the app from what was said and photographed on the walk. Every figure shows its source: Measured (read from a screen, scale or count), Stated on the walk, or ESTIMATE (not measured — check it).',
   };
 }

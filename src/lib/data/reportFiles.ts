@@ -66,8 +66,9 @@ async function stationPictures(report: ConvReport) {
 
 /* ------------------------------------------------------------------ the paper */
 export async function reportPdf(i: ReportInputs): Promise<Blob> {
+  /* a report with a look prints in the app's own faces (lib/savePdf embeds them); every other report is poured as it always was */
   const [{ jsPDF }, flow, blocks, lean, { bandPage }, kit] = await Promise.all([
-    import('jspdf'), import('../report/flow'), import('../report/blocks'), import('../report/lean'), import('../lean'), import('../reportKit'),
+    i.report.look ? import('../savePdf').then(m => m.loadPdfLib()) : import('jspdf'), import('../report/flow'), import('../report/blocks'), import('../report/lean'), import('../lean'), import('../reportKit'),
   ]);
   const { SIZE, box, heading, rows, text, wrap, font } = blocks;
   const [pics, stations] = await Promise.all([pictures(i), stationPictures(i.report)]);
@@ -87,10 +88,10 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
     for (const svg of new Set(svgs)) drawn.set(svg, await svgToPng(svg, 2, svg === art ? null : undefined));   /* the cover art lies on the navy band: no white behind it */
     if (i.report.cover) {
       const { PRODUCT } = await import('../product');
-      out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, art: drawn.get((await import('./investigation/drawings')).coverArt(595, 340)), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, top: M } }));
+      out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, note: i.report.sourceNote, art: drawn.get((await import('./investigation/drawings')).coverArt(595, 340)), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, top: M } }));
     }
   } else out.push(lean.leanBand(bandPage('REPORT · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
-  if (i.report.sourceNote) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
+  if (i.report.sourceNote && !look) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
   const addGuideFigure = async (guide: GuideFigure) => {
     out.push(heading(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined, { size: 14 }));
     if (guide.map) {
@@ -151,30 +152,30 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   else if (!look && i.report.sections.some(s => s.kind === 'finding' || s.evidence?.length || s.chartId || s.resultId)) out.push(text({ text: 'Every figure here was worked out by Luna’s code from the source named at the end. A FINDING rests on those figures; a RECOMMENDATION is a view, to be weighed; CHECK THIS marks a figure written that none of its results holds.', size: SIZE.small, colour: MUTED, after: 10 }));
   for (const s of i.report.sections) {
     if (look) {
+      /* A POSTER: a fixed page of its own, edge to edge — when all of it fits one page; else the section is poured as below */
+      if (s.poster && s.actions?.length) {
+        const [title, ...why] = (s.text ?? '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+        const poster = { kicker: s.stage ?? 'One-page handout', title: title ?? s.heading, why, calcs: s.calcs ?? [], strip: s.drawing ? drawn.get(s.drawing.svg) : undefined, actions: s.actions, mark: (await import('../product')).PRODUCT.mark };
+        if (look.posterPage(doc, poster, { w: PW, h: PH }, false)) { out.push(blocks.fixedPage((d, g) => { look.posterPage(d, poster, g, true); })); continue; }
+      }
       if (s.ownPage) out.push(blocks.pagesOf(() => undefined));
-      out.push(look.cardHead(s));
+      const head = look.cardHead(s), first = out.length + 1;
+      out.push(head);
       const table = s.kind === 'text' ? comparisonTable(s.text) : undefined;
       if (s.calcs?.length && s.tiles) out.push(...look.calcTiles(s.calcs));
-      if (table) {
-        const width = CW / table.headings.length;
-        const row = (cells: string[], header: boolean) => ({
-          h: (f: import('../report/flow').Frame) => 9 + Math.max(...cells.map(c => wrap(f.doc, c, width - 10, 8.5, header ? 'bold' : 'normal').length)) * 11,
-          draw: (f: import('../report/flow').Frame, y: number) => {
-            const hh = 9 + Math.max(...cells.map(c => wrap(f.doc, c, width - 10, 8.5, header ? 'bold' : 'normal').length)) * 11;
-            if (header) { f.doc.setFillColor(INK); f.doc.rect(f.x, y, f.w, hh, 'F'); }
-            cells.forEach((c, k) => { const style = header || k === 0 ? 'bold' : 'normal', lines = wrap(f.doc, c, width - 10, 8.5, style); font(f.doc, 8.5, style, header ? '#ffffff' : INK); f.doc.text(lines, f.x + k * width + 5, y + 11); });   /* wrap sets the colour back to ink: words first, then white */
-            f.doc.setDrawColor(LINE); f.doc.line(f.x, y + hh, f.x + f.w, y + hh);
-          },
-        });
-        out.push(rows({ header: row(table.headings, true), rows: table.rows.map(r => row(r, false)), after: 'm' }));
-      } else if (s.text) out.push(...look.lineBlocks(s.text));
-      if (s.meaning) out.push(look.callout(table ? 'What it says' : 'What it means', s.meaning));
+      if (table) out.push(look.themedTable(table, s.meaning));   /* its note is the table's last row, never alone on a page */
+      else if (s.text) out.push(...look.lineBlocks(s.text));
+      if (s.meaning && !table) out.push(look.callout('What it means', s.meaning));
       if (s.open) out.push(look.callout('Still open', s.open, 'open'));
       if (s.calcs?.length && !s.tiles) out.push(...s.calcs.map(look.calcRow));
       if (s.drawing) { const png = drawn.get(s.drawing.svg); if (png) out.push(look.drawingBlock(png, s.actions?.length ? 90 : 640)); }
       if (s.actions?.length) out.push(...look.actionRows(s.actions, BRAND));
+      const photosFrom = out.length;
       if (s.photos?.length) out.push(...look.photoGrid(s.photos.map((p, n) => ({ img: images.get(p.blobKey), said: 'Photo ' + (p.n ?? n + 1) + (p.enlarged ? ', enlarged' : '') + ' · ' + new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (p.caption ? ' — ' + p.caption : ''), read: p.read })), s.photoColumns ?? 2));
       if (s.unbacked?.length) out.push(text({ text: `CHECK THIS — ${s.unbacked.join(', ')}: not in the results this rests on.`, size: SIZE.small, colour: WARN, style: 'bold', after: 7 }));
+      /* a section a page could hold is kept whole: it starts overleaf rather than leave its last callout or photo alone on the next page */
+      const body = out.slice(first, photosFrom);   /* its words and callouts; the photos may go on to the next page, a callout may not be left behind */
+      head.keep = f => Math.min(300, body.reduce((n, x) => n + x.height(f), head.height(f)));   /* a long one may split, but starts only where its head and the first of it fit */
       continue;
     }
     out.push(heading(s.heading || SECTION_WORD[s.kind], kindSaid(s), { size: 12.5 }));
