@@ -122,7 +122,7 @@ try {
   const barWidths=()=>page.locator('[data-artifact-preview]').evaluate(iframe=>[...iframe.contentDocument.querySelectorAll('.lg-track i')].map(el=>Math.round(parseFloat(el.style.width))));
   assert.deepEqual(await barWidths(),[100,39]);
   assert.equal(await frame.locator('[data-guide-figure="bench"],[data-guide-figure="inspection"]').count(),0);
-  assert.match(await frame.locator('body').innerText(), /General guidance from Faultline/);
+  assert.match(await frame.locator('body').innerText(), /General guidance from Luna/);
   const first=frame.locator('#s1');
   assert.match(await first.locator('.slide-body > p').first().innerText(),/organising the workplace/);
   assert.equal(await first.locator('.lg-map-wide:visible,.lg-map-small:visible').count(),1);
@@ -257,7 +257,7 @@ try {
     await ask('Use a general example');
     await frame.getByRole('heading',{name:'5S training guide',exact:true}).waitFor();
     assert.equal(calls.length,nCalls);
-    assert.match(await frame.locator('body').innerText(), /General guidance from Faultline/);
+    assert.match(await frame.locator('body').innerText(), /General guidance from Luna/);
     await ask('Write an HTML briefing about our packing station');
     await page.getByText(/What should I use for the station/).last().waitFor();
     const custom = 'Handover at the described station';
