@@ -141,12 +141,23 @@ export function stripSvg(stages: Investigation['stages'], width: number, target?
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + h + '" viewBox="0 0 ' + width + ' ' + h + '">' + parts.join('') + '</svg>';
 }
 
-/** The cover's art: LUNA's globe, as orbits — drawn, not fetched. */
-export function coverArt(width: number, height: number): string {
-  const cx = width * 0.82, cy = height * 0.3;
-  const rings = [70, 120, 175, 235, 300].map((r, i) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + C.highlight + '" stroke-opacity="' + (0.34 - i * 0.05) + '" stroke-width="' + (i ? 1.2 : 2) + '"/>').join('');
-  const orbit = '<ellipse cx="' + cx + '" cy="' + cy + '" rx="210" ry="70" fill="none" stroke="' + C.sky + '" stroke-opacity="0.45" stroke-width="1.5" transform="rotate(-24 ' + cx + ' ' + cy + ')"/>';
-  return '<svg class="art" xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '"><defs><radialGradient id="glow" cx="' + (cx / width) + '" cy="' + (cy / height) + '" r="0.55"><stop offset="0" stop-color="' + C.sky + '" stop-opacity="0.45"/><stop offset="1" stop-color="' + C.sky + '" stop-opacity="0"/></radialGradient></defs><rect width="' + width + '" height="' + height + '" fill="url(#glow)"/>' + rings + orbit + '<circle cx="' + cx + '" cy="' + cy + '" r="38" fill="' + C.highlight + '" fill-opacity="0.9"/><circle cx="' + (cx - 12) + '" cy="' + (cy - 10) + '" r="38" fill="' + C.ink + '" fill-opacity="0.55"/></svg>';
+/** Full-page cover plate shared by the investigation PDF and editable Word cover. */
+export function coverArt(width = 595, height = 842): string {
+  const globe = Array.from({length: 11}, (_, i) => {
+    const x = (i - 5) * 21;
+    return `<path d="M0 -116 Q${2 * x} 0 0 116" fill="none"/>`;
+  }).join('');
+  const parallels = [-78, -40, 0, 40, 78].map(y =>
+    `<ellipse cx="0" cy="${y}" rx="${Math.sqrt(116 ** 2 - y ** 2)}" ry="15" fill="none"/>`).join('');
+  const contours = Array.from({length: 17}, (_, i) =>
+    `<path d="M-30 ${800 + i * 8} C140 ${700 + i * 7},350 ${855 + i * 4},630 ${580 + i * 11}" fill="none" stroke="#69BDBB" stroke-opacity=".24"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 595 842" preserveAspectRatio="none">
+    <defs><linearGradient id="night" x2=".9" y2="1"><stop stop-color="#102342"/><stop offset=".56" stop-color="#152F4B"/><stop offset="1" stop-color="#123E48"/></linearGradient>
+    <radialGradient id="sphere" cx=".32" cy=".23" r=".85"><stop stop-color="#B2F6DC"/><stop offset=".38" stop-color="#479FA5"/><stop offset=".8" stop-color="#193D62"/><stop offset="1" stop-color="#132944"/></radialGradient></defs>
+    <rect width="595" height="842" fill="url(#night)"/>${contours}
+    <g transform="translate(477 94) rotate(-22)"><ellipse rx="178" ry="46" fill="none" stroke="#72C9CE" stroke-opacity=".48"/>
+    <circle r="116" fill="url(#sphere)"/><g stroke="#C2EEE9" stroke-width=".85" opacity=".32">${globe}${parallels}</g>
+    <path d="M-178 0 A178 46 0 0 0 178 0" fill="none" stroke="#97E7DC" stroke-opacity=".78"/></g></svg>`;
 }
 
 export const severityOf = (fs: readonly Finding[]): Severity => (fs.some(f => f.severity === 'high') ? 'high' : fs.some(f => f.severity === 'medium') ? 'medium' : fs.some(f => f.severity === 'open') ? 'open' : 'low');

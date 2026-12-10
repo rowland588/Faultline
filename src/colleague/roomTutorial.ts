@@ -61,7 +61,7 @@ export const roomLessons = [
     match: /hand.?over|report|presentation|artifact/i,
     example: 'Make a shift handover',
     voice:
-      'I brief the room. The same minutes, the chart, and one check for the next shift. For slides from the same figures, say present this to the shift leaders. I will save the briefing in Artifacts.',
+      'I brief the room. The same minutes, the chart, and one check for the next shift. For slides from the same figures, say present this to the shift leaders. I will save the briefing in Artifacts. For a customer investigation, ask for the PDF or the editable Word report. I keep the figures, their sources and the comparisons together.',
   },
   {
     id: 'evidence',

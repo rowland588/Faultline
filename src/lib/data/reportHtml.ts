@@ -1,3 +1,4 @@
+import { coverArt } from './investigation/drawings';
 import { lessonReading } from './learningMap';
 /* A Luna report or presentation as a self-contained HTML file. The report's kept sections,
  * results and chart SVGs are the only content: no model-written markup, remote assets or scripts. */
@@ -111,7 +112,7 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
   }
   /* a report with a look (lib/data/reportLookHtml): its words, worked figures, callouts, drawing, actions and photos, in that order */
   const lookTable = i.report.look && s.kind === 'text' ? comparisonTable(s.text) : undefined;
-  const lookBody = i.report.look ? (s.calcs?.length && s.tiles ? calcsHtml(s.calcs, true) : '') + (lookTable ? comparisonHtml(lookTable) : s.text ? documentProse(s.text) : '') + extrasHtml(s, !!lookTable) + shots + check : undefined;
+  const lookBody = i.report.look ? (s.calcs?.length && s.tiles ? calcsHtml(s.calcs, true) : '') + (lookTable ? comparisonHtml(lookTable, true) : s.text ? documentProse(s.text) : '') + extrasHtml(s, !!lookTable) + shots + check : undefined;
   const last = n + 1 === i.report.sections.length;
   const footer = i.report.form === 'presentation'
     ? sceneNavigation(n ? 's' + n : 'contents', last ? (hasSources ? 'sources' : 's1') : 's' + (n + 2), last ? (hasSources ? 'View sources' : 'Replay') : 'Next scene')
@@ -143,6 +144,12 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   ${guideStyles}
   ${mediaStyles}
   ${i.report.look ? lookStyles : ''}
+  ${i.report.look === 'investigation' ? `
+  .look .hero{background:#142e46 url("data:image/svg+xml,${encodeURIComponent(coverArt())}") center 30%/cover no-repeat;color:#fff;padding:clamp(26px,5vw,64px);border:0}
+  .look .hero h1{max-width:19ch;color:white;line-height:1.04}.look .hero .meta,.look .hero .eyebrow{color:#d4edf1}.look .hero .lk-drawing{background:#f4f8f8;border-radius:8px;padding:8px}
+  .lk-comparisons{display:grid;gap:10px}.lk-measure{background:#f0f5f6;color:#152d43;padding:16px 20px;border-radius:8px}.lk-measure h3{margin:0 0 10px;font-size:17px}
+  .lk-measure dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:14px;margin:0}.lk-measure dt{font-size:13px;color:#47616e;font-weight:600}.lk-measure dd{margin:3px 0;font-size:17px;overflow-wrap:anywhere}.lk-measure svg{display:block;margin-top:6px}
+  ` : ''}
   .walk-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:.4em 0}.walk-photo{margin:0;break-inside:avoid;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--paper)}.walk-photo img{display:block;width:100%;height:auto;max-height:9cm;object-fit:contain;background:#fff}.walk-photo figcaption{margin-top:6px;font-size:.92em;overflow-wrap:anywhere}.walk-photo .read{display:block;margin-top:3px;color:var(--muted)}@media print{.walk-photos{display:block}.walk-photo{margin:.6em 0}.walk-photo img{max-height:8cm;width:auto;max-width:100%}}
   .document .wrap{max-width:920px}.document .hero{padding:clamp(28px,6vw,68px) 0 18px}.document .hero h1{font-size:clamp(34px,6vw,60px);overflow-wrap:anywhere}.document .slide{min-height:0}.document .slide-body{padding-top:6px;overflow-wrap:anywhere}.document .slide h2{font-size:clamp(24px,3.5vw,35px)}.document .slide-body>p{max-width:74ch}.document li+li{margin-top:.4em}
   @media print{.document .slide{break-after:auto;margin:1em 0;padding:12px;border:0}.document .slide-head{break-after:avoid}.document .slide-foot,.document nav{display:none}}

@@ -1,3 +1,4 @@
+import { comparisonScale } from './comparisonProfile';
 import { learningMapSvg, lessonReading } from './learningMap';
 /* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Luna paper is poured
  * (lib/report/flow: blocks that measure themselves), or laid out as 16:9 slides (pptxgenjs, as the Story's deck). Each chart is the
@@ -83,12 +84,12 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const drawn = new Map<string, { dataUrl: string; width: number; height: number }>();
   if (look) {
     const { coverArt } = await import('./investigation/drawings');
-    const svgs = [coverArt(595, 340), i.report.cover?.drawing?.svg, ...i.report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x);
-    const art = coverArt(595, 340);
+    const art = coverArt();
+    const svgs = [art, i.report.cover?.drawing?.svg, ...i.report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x);
     for (const svg of new Set(svgs)) drawn.set(svg, await svgToPng(svg, 2, svg === art ? null : undefined));   /* the cover art lies on the navy band: no white behind it */
     if (i.report.cover) {
       const { PRODUCT } = await import('../product');
-      out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, note: i.report.sourceNote, art: drawn.get((await import('./investigation/drawings')).coverArt(595, 340)), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, top: M } }));
+      out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, note: i.report.sourceNote, target: i.report.sections.find(s => s.stage === 'Primary target')?.heading, art: drawn.get(art), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, h: PH, top: M } }));
     }
   } else out.push(lean.leanBand(bandPage('REPORT · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
   if (i.report.sourceNote && !look) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
@@ -174,7 +175,12 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       out.push(head);
       const table = s.kind === 'text' ? comparisonTable(s.text) : undefined;
       if (s.calcs?.length && s.tiles && !s.drawing) out.push(...look.calcTiles(s.calcs));
-      if (table) out.push(look.themedTable(table, s.meaning));   /* its note is the table's last row, never alone on a page */
+      if (table && table.headings[0] === 'Measure' && table.rows.every(r => r.every(c => c.length < 240))) {
+        const scale = comparisonScale(table);
+        if (scale) out.push(text({text: scale, size: SIZE.small, colour: MUTED, after: 6}));
+        out.push(look.comparisonCards(table));
+        if (s.meaning) out.push(look.callout('What it says', s.meaning));
+      } else if (table) out.push(look.themedTable(table, s.meaning));   /* its note is the table's last row, never alone on a page */
       else if (s.text) out.push(...look.lineBlocks(s.text));
       if (s.meaning && !table) out.push(look.callout('What it means', s.meaning));
       if (s.open) out.push(look.callout('Still open', s.open, 'open'));
@@ -293,7 +299,8 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const density = await flow.chooseDensity(base, () => out);
   await flow.pour({ ...base, density, dry: false }, out, () => doc.addPage('a4', 'portrait'));
   const pages = doc.getNumberOfPages();
-  for (let p = 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title} — made with Luna · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
+  if (look && i.report.cover) kit.brandedAlready(doc, 1);
+  for (let p = look && i.report.cover ? 2 : 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title} — made with Luna · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
   kit.stampBrand(doc);
   return doc.output('blob') as Blob;
 }

@@ -35,7 +35,8 @@ const browser: HandOverDeps = {
   /* the report's own drawings (the flow, the chain) go into the Word file as pictures, made here where the browser can draw them */
   docx: async (report, images, printed) => {
     const drawings = new Map<string, PhotoImage>();
-    const svgs = new Set([report.cover?.drawing?.svg, ...report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x));
+    const plate = report.look === 'investigation' ? (await import('../lib/data/investigation/drawings')).coverArt() : undefined;
+    const svgs = new Set([plate, report.cover?.drawing?.svg, ...report.sections.map(s => s.drawing?.svg)].filter((x): x is string => !!x));
     if (svgs.size) {
       const { svgToPng } = await import('../lib/data/chartSvg');
       for (const svg of svgs) { try { const p = await svgToPng(svg, 2); drawings.set(svg, { dataUrl: p.dataUrl, width: p.width, height: p.height, bytes: p.blob.size }); } catch { /* the Word file goes without that drawing */ } }

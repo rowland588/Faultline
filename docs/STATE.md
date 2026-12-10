@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Investigation design · 10 December 2026
+
+The customer handover uses a full-page Luna cover for PDF and Word. Comparative measures render as labelled cards with editable content in Word and responsive cards in HTML. The export preserves original labels and sources. The design was exercised using the fictional bakery investigation, including rendering its Word file to pages with LibreOffice.
+
 ## Picking up a project charter · 10 December 2026
 
 A fresh conversation inside a Luna project can resume its linked method’s original charter. The project link supplies the method when the thread has none. Correction history stays on the draft in its first chat. The packing exam checks that the original charter reached a saved document and that no unfinished duplicate remains. The project chapter of the room demo includes the return-to-charter example. The GitHub exam also accepts an OpenAI override and verifies the returned model on each ask. This uses the existing capped check gateway.
