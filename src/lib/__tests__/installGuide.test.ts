@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { installBrowser } from '../installGuide';
+import manifestSource from '../../../vite.config.ts?raw';
 
 const UA = {
   chromeWindows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36',
@@ -40,5 +41,21 @@ describe('desktop install steps (10 December: "the 3 dots description doesnt wor
   });
   it('says Firefox on desktop cannot install web apps', () => {
     expect(panel).toMatch(/Firefox on desktop can’t install web apps/);
+  });
+});
+
+describe('manifest identity (10 December)', () => {
+  it('pins the app id to / — the same identity Chrome derives from start_url, so old installs stay the same app', () => {
+    expect(manifestSource).toMatch(/\n\s*id: '\/',/);
+    expect(manifestSource).toMatch(/start_url: '\/',/);
+  });
+  it('lists itself as a related web app so the page can tell when it is already installed', () => {
+    expect(manifestSource).toContain("related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }]");
+  });
+  it('tells desktop users where to look for an old install', () => {
+    const panel = readFileSync('src/ui/InstallPanel.tsx', 'utf8');
+    expect(panel).toContain('chrome://apps');
+    expect(panel).toContain('edge://apps');
+    expect(panel).toContain('already installed');
   });
 });

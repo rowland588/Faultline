@@ -64,6 +64,12 @@ export default defineConfig({
         description: 'Talk to Luna about your manufacturing data. Find production losses, assign actions and turn saved evidence into reports and dashboards.',
         start_url: '/',
         scope: '/',
+        /* The app's identity. Left out, Chrome uses start_url, which is '/' — so '/' keeps every existing install the same app.
+           Written down so a later change to start_url cannot quietly make a second, separate install. */
+        id: '/',
+        /* Lets the page ask Chrome/Edge whether this app is already installed (navigator.getInstalledRelatedApps),
+           e.g. an older install made when the app was called Faultline. */
+        related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
         display: 'standalone',
         /* No `orientation`: it locked the installed Android app to portrait,
            and floor tablets are held landscape for the lever tree. */
