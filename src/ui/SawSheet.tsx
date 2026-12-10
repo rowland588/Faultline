@@ -7,7 +7,7 @@
  * problem, which is opened for it when the line has none yet.
  *
  * WHICH RECORD: a Cause on a Case (cases.causes, merged by id). WHERE IT SHOWS:
- * as a mark on its bone, with its photo, on screen and in the client report's
+ * as a mark on its bone, with its photo, on screen and in the customer report's
  * fishbone — the same cause, one record. No new noun: an observation that
  * turns out to matter is confirmed and drilled like any other cause. */
 import { ignoreLineCancellation } from '../lib/factoryLineChoice';

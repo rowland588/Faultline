@@ -17,7 +17,7 @@
  * WHICH RECORD: nothing new. The problem is a Case, a chain a Cause on it, a
  * fix an action (pace_todos) with causeRef + expect, "did it work" is
  * lib/fishbone measureOf. WHERE IT SHOWS: the fishbone page and the line's
- * fishbone lens; the client report prints each problem as the same four parts
+ * fishbone lens; the customer report prints each problem as the same four parts
  * beside its fish. Access: a client reads every part and is offered no
  * button; can.edit works it, can.agree closes or reopens, can.remove removes.
  * Pure: the page loads and saves.

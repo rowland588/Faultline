@@ -7,7 +7,7 @@
  * lib/testing): each is planned for a day, done by somebody, and turns things
  * up. This reads them the way somebody on the floor would say it — how far it
  * has got, what is next and whose it is, what stopped it — so the Install
- * screen and, later, the client report say the same sentence from one call.
+ * screen and, later, the customer report say the same sentence from one call.
  */
 import { owns } from './format';
 import { COMMISSION_TESTS, HANDOVER_STAGES, INSTALL_STAGES, SETUP_STAGES, assetStateOf, daysBetween, gateOf, isOverdue, isSettled, latestAttempts, live, needsVerdict, plannedEnd, testOfFix, type Asset, type StepGate, type Test, type TestItem } from './testing';
@@ -180,7 +180,7 @@ export function movedLater(stepId: string, items: TestItem[]): number {
 }
 
 /** WHICH, IN WORDS — "late, 2 h lost", "late", "a problem, no time lost": what
- *  Today's update, the client report and the gate strips say of an install
+ *  Today's update, the customer report and the gate strips say of an install
  *  step, off lateOrProblem and nothing else (the plan says the same with a
  *  dash). Undefined when the step is neither. */
 export function lateOrProblemSays(t: Test, items: TestItem[], today: string): { which: 'late' | 'problem'; lost: number; words: string } | undefined {
@@ -605,7 +605,7 @@ export function untouched(t: Test, tests: Test[], items: TestItem[]): boolean {
  * Rowland: "these are the gates — install, set up, commissioning, handover."
  * Where each machine is on that journey, read off what is already kept: the
  * three gates' steps, and the tests on it for Commission. Nothing is stored;
- * the Overview and the client report draw the same reading. */
+ * the Overview and the customer report draw the same reading. */
 /** done · under way · late (red: a stage late by lateOrProblem — its day gone,
  *  or hours lost — or a test past its day) · a problem (amber: a stage hit a
  *  problem and lost no time, and nothing at the gate is late) · didn't pass
@@ -730,7 +730,7 @@ export function jobJourney(assets: Asset[], tests: Test[], items: TestItem[], to
  *  (Domino coder, still due on site, said "at Install · 1 late"). A machine
  *  that has not arrived (testing.assetStateOf: awaited) is DUE ON SITE,
  *  whatever its gates say; otherwise it is at the gate journeyNow finds.
- *  `short` is the column word (the client report's right-hand column):
+ *  `short` is the column word (the customer report's right-hand column):
  *  "Due on site", "Set up", "Handed over". One rule for every place a machine
  *  is worded — the front page's strip, the Gantt's machine header, the client
  *  report's machine list and its count line. */

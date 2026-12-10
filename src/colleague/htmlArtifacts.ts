@@ -285,7 +285,7 @@ export function dashboardDownload(artifact: HtmlArtifact, _cid?: string): Blob {
   const link = new URL(window.location.pathname, window.location.origin);
   link.hash = '/ai?' + new URLSearchParams({ work: 'artifact:' + artifact.id });
   const url = link.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  return new Blob([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${url}"><title>Live dashboard · Luna</title></head><body><p><a href="${url}">Open your live dashboard in Faultline</a></p><p>Sign in to view the latest available source data.</p></body></html>`], { type: 'text/html;charset=utf-8' });
+  return new Blob([`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${url}"><title>Live dashboard · Luna</title></head><body><p><a href="${url}">Open your live dashboard in Luna</a></p><p>Sign in to view the latest available source data.</p></body></html>`], { type: 'text/html;charset=utf-8' });
 }
 
 /** Audience demos own their artifacts independently of the operator's active customer and chat. */

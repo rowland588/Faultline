@@ -1,6 +1,6 @@
 /* READING ONE TRIAL BACK, WHOLE.
  *
- * The card and the client report both draw from this, so a mistake here is a
+ * The card and the customer report both draw from this, so a mistake here is a
  * mistake in two documents that go to two different rooms. Every rule below is
  * one the drawing cannot check for itself.
  */

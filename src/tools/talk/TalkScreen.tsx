@@ -347,7 +347,7 @@ function Talk({ s, can }: { s: ToolStudy; can: ReturnType<typeof canAt> }) {
     const seen = () => {
       if (document.visibilityState !== 'hidden' || !ear.current) return;
       void stopRef.current();
-      setSaid({ text: 'Listening stopped when Faultline went out of sight — what you said is in the box. Tap the microphone to carry on.' });
+      setSaid({ text: 'Listening stopped when LUNA went out of sight — what you said is in the box. Tap the microphone to carry on.' });
     };
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
@@ -519,7 +519,7 @@ function Talk({ s, can }: { s: ToolStudy; can: ReturnType<typeof canAt> }) {
           {context && (
             <details className="tk-knows">
               <summary>What Line Talk knows — {context.said}</summary>
-              <p className="sub">Faultline’s records, as their own pages say them, go with every question. Line Talk is told to keep what you said, what these records show and its own reading apart, to use no figure it was not given, and to work nothing out.</p>
+              <p className="sub">Luna’s records, as their own pages say them, go with every question. Line Talk is told to keep what you said, what these records show and its own reading apart, to use no figure it was not given, and to work nothing out.</p>
               {context.text ? <pre className="tk-knows-t">{context.text}</pre> : null}
             </details>
           )}
@@ -663,7 +663,7 @@ function ReplyRow({ t,current, live, answeringHere, writing, onAskAgain, onOpen,
         </div>
       )}
       {!t.answering && !!t.unsure?.length && (
-        <p className="sub is-a tk-unsure">Check before you use it: {t.unsure.join(', ')} {t.unsure.length === 1 ? 'is' : 'are'} not in what was said or in Faultline’s records.</p>
+        <p className="sub is-a tk-unsure">Check before you use it: {t.unsure.join(', ')} {t.unsure.length === 1 ? 'is' : 'are'} not in what was said or in Luna’s records.</p>
       )}
       {followUp}
       {live && !t.answering && <span className="tk-turn-a"><button type="button" className="linkish" onClick={() => onStrike(!t.struck)}>{t.struck ? 'Bring back' : 'Strike'}</button></span>}

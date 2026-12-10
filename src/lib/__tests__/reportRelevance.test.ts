@@ -5,7 +5,7 @@
  * report, 1 page status, programs, handover."
  *
  * One job, and every change of status the screens show, each read on all
- * four papers — the full client report (lib/clientReport), the one-page
+ * four papers — the full customer report (lib/clientReport), the one-page
  * status (lib/statusReport), the programs report (the Set up reading
  * lib/programsReportPdf prints, and the line's own) and the handover
  * (lib/handoverReport). A row of this matrix that goes missing is a paper

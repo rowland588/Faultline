@@ -9,7 +9,7 @@
  * picture (`media`), name the project it is for (`projectId`), and be SENT to
  * a stage-gate job as a PROBLEM — a TestItem of kind 'found' on one of its
  * stages. From there it is the job's own: it shows on the Fixes page under
- * "Problems with no fix" (lib/noted) and prints on the client report. The
+ * "Problems with no fix" (lib/noted) and prints on the customer report. The
  * snag keeps `sent` so the Snags page can say where it went. */
 import type { Snag } from './types';
 import type { MediaPin } from '../types';

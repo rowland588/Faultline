@@ -6,7 +6,7 @@ import { openSeedPage } from './lib/seedPage.mjs';
  * into it". This makes that a test rather than a hope. It builds the two jobs
  * in src/dev/reportSeeds.ts — TINY (just started) and HUGE (a long way in) —
  * plus the ordinary seed, downloads every stage-gate PDF from its real button
- * (and the 6M client report and its one-page status from a 6M job at both edges, seedSixMJob),
+ * (and the 6M customer report and its one-page status from a 6M job at both edges, seedSixMJob),
  * and reads every page back with pdftotext's word boxes:
  *
  *   off the page   a word outside the page's safe margin
@@ -112,7 +112,7 @@ function pagesOf(pdf) {
 /* In the order it was DRAWN (-raw), not the order the eye reads a page: two
    columns side by side read across, so a test's title came back with the
    machine beside it spliced into the middle — a "lost" that was the reader's. */
-/* Each page's running foot (" · client report · 4 Oct 2026  2 of 19") and the
+/* Each page's running foot (" · customer report · 4 Oct 2026  2 of 19") and the
    brand mark are drawn last on the page, so in drawn order they land in the
    middle of a paragraph that carries on overleaf — a step's long account came
    back "lost" when it was on the paper whole. The foot is taken off the end
@@ -135,7 +135,7 @@ const textOf = pdf => execFileSync('pdftotext', ['-raw', pdf, '-'], { encoding: 
 
 /* The pages that carry a picture of their own — a line standard's card is
    a full-page image with no text on it, and read as "near-empty" mid-way
-   through a client report with two of them (LINE_TOOLS.sql put a second
+   through a customer report with two of them (LINE_TOOLS.sql put a second
    one on the seeded job). A page that is a picture is not empty. */
 const picturePages = pdf => {
   try {
@@ -356,7 +356,7 @@ for (const size of SIZES) {
     from = 'status: runs'; for (const rr of st.runs) add('status', rr.product, rr.net, rr.outcome, rr.say);
     from = 'status: programs'; add('status', st.programs);
     from = 'status: commentary'; if (st.commentary) add('status', st.commentary.text);
-    /* THIS WEEK AND NEXT (lib/journey weekLine) — the one line on the status and the client report, and
+    /* THIS WEEK AND NEXT (lib/journey weekLine) — the one line on the status and the customer report, and
        THE JOURNEY REPORT (lib/journeyPdf, docs/JOURNEY.md J3): this week and next, every day's lines as the
        module says them, the tiles, the closing line */
     {

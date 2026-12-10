@@ -1,5 +1,5 @@
 /* A PAPER MADE ON ARRIVAL — ?save=1 (docs/STRUCTURE.md §15, B3). A page's Report ▾ names a paper
- * that is drawn on its own report page (the status report, the client report): picked there, the
+ * that is drawn on its own report page (the status report, the customer report): picked there, the
  * report page opens and makes the file as soon as it has read what goes on it — one way of taking
  * paper, where there were three (a file at once, a report page with its button, a print page). The
  * page stays, its preview and its Download beside it; the address loses ?save=1 so a reload does

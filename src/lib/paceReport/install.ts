@@ -1,4 +1,4 @@
-/* INSTALLATION, ON PAPER — the client report's installation sheets, a row a
+/* INSTALLATION, ON PAPER — the customer report's installation sheets, a row a
  * machine with its steps and one sentence (docs/STEADY.md, S4). */
 import {
   INK, INK2, MUTED, LINE, BRAND, OK, WARN, DANGER, BLUE, setFont, fit, panel, type Doc
@@ -115,6 +115,6 @@ export function installSheet(d: Doc, data: PaceReportData, page: number, pages: 
 
   if (place) return;
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} \u00b7 client report \u00b7 page ${page} of ${pages} \u2014 the machines`, CW * 0.7), M, H - M + 6);
+  d.text(fit(d, `${data.title} \u00b7 customer report \u00b7 page ${page} of ${pages} \u2014 the machines`, CW * 0.7), M, H - M + 6);
   d.text('Steps: green done \u00b7 red ring late \u00b7 red hit a problem \u00b7 teal ring next.  Gates: green done \u00b7 teal under way \u00b7 red late.', W - M, H - M + 6, { align: 'right' });
 }

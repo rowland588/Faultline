@@ -206,8 +206,8 @@ function AddConnection({ lines, onCancel, onMade }: { lines: Workspace[]; onCanc
         <button type="button" role="radio" aria-checked={kind === 'pull'} className={`chip${kind === 'pull' ? ' is-on' : ''}`} onClick={() => setKind('pull')}>{PRODUCT.name} fetches</button>
       </div>
       <p className="sub">{kind === 'push'
-        ? 'You need permission to configure an export in your MES, ERP or integration tool. Faultline gives you an address and token for sending JSON or CSV.'
-        : 'Ask your system administrator for an HTTPS data endpoint that Faultline can reach and a read-only API key if it requires one.'}</p>
+        ? 'You need permission to configure an export in your MES, ERP or integration tool. Luna gives you an address and token for sending JSON or CSV.'
+        : 'Ask your system administrator for an HTTPS data endpoint that Luna can reach and a read-only API key if it requires one.'}</p>
       <label className="dc-field">Name<input className="text-input" value={name} maxLength={120} placeholder="e.g. MES shift totals" aria-label="The connection’s name" onChange={e => setName(e.target.value)} /></label>
       <label className="dc-field">The system<input className="text-input" value={system} maxLength={80} placeholder="e.g. SAP, the MES" aria-label="The system" onChange={e => setSystem(e.target.value)} /></label>
       <label className="dc-field">Its line, for rows that name none
@@ -278,7 +278,7 @@ function ConnectionDetail({ c, lines, rows, may, lineName, onToken }: { c: DataC
       {may && <Fold id={`dc-bring-${c.id}`} title="Bring in a file or sample" says="A CSV or JSON your system made — taken in exactly as a push would be" start={false}>
         <BringIn c={c} lines={lines} />
       </Fold>}
-      <Fold id={`dc-map-${c.id}`} title="How its fields are read" says={Object.keys(c.mapping.fields ?? {}).length ? `${Object.keys(c.mapping.fields ?? {}).length} fields named differently` : 'Faultline’s own names — id, day, shift, line, output, target …'} start={false}>
+      <Fold id={`dc-map-${c.id}`} title="How its fields are read" says={Object.keys(c.mapping.fields ?? {}).length ? `${Object.keys(c.mapping.fields ?? {}).length} fields named differently` : 'Luna’s own names — id, day, shift, line, output, target …'} start={false}>
         <Mapping c={c} may={may} />
       </Fold>
       {may && (
@@ -341,7 +341,7 @@ function Mapping({ c, may }: { c: DataConnectionRow; may: boolean }) {
   };
   return (
     <form className="dc-map" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <p className="sub">Where each field is in your system’s row — a column’s header for a CSV, a path such as <code>qty.made</code> for JSON. Left empty, Faultline’s own name is used.</p>
+      <p className="sub">Where each field is in your system’s row — a column’s header for a CSV, a path such as <code>qty.made</code> for JSON. Left empty, Luna’s own name is used.</p>
       {PRODUCTION_FIELDS.map((k: ProductionField) => (
         <label key={k} className="dc-field dc-map-row">{FIELD_WORDS[k]}
           <input className="text-input" value={f[k] ?? ''} placeholder={DEFAULT_PATHS[k]} disabled={!may} aria-label={`Where ${FIELD_WORDS[k]} is`} onChange={e => { setF({ ...f, [k]: e.target.value }); setSaved(false); }} />

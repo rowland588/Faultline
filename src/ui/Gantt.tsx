@@ -160,7 +160,7 @@ export function Gantt({ marks, today, expectedAt, plannedAt, paceAt, projectId, 
 
   /* ON PAPER. Rowland: "print the Gantt charts as well, and PDF." The whole job
      fitted across a landscape A4 — no scrolling on paper — drawn by the same
-     code the client report uses for its plan page. */
+     code the customer report uses for its plan page. */
   const [busy, setBusy] = useState(false);
   /* Whether what is on the screen is current — the one thing to know before
      the laptop is turned round for somebody (lib/asOf). */

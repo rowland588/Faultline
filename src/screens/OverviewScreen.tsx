@@ -220,7 +220,7 @@ export function OverviewScreen({ present = false }: { present?: boolean } = {}) 
         <div className="ov ov-big">
           {body}
           <section className="ov-sec" aria-label="Where we have looked"><h2 className="ln-h">Where we have looked</h2>{coverage}</section>
-          {ov.findings.length > 0 && <section className="ov-sec" aria-label="What Faultline found"><h2 className="ln-h">What Faultline found</h2>{found}</section>}
+          {ov.findings.length > 0 && <section className="ov-sec" aria-label="What Luna found"><h2 className="ln-h">What Luna found</h2>{found}</section>}
         </div>
       </div>
     );
@@ -235,7 +235,7 @@ export function OverviewScreen({ present = false }: { present?: boolean } = {}) 
       <LeanTiles tiles={ov.tiles} />
       {body}
       <Fold id="ov-coverage" title="Where we have looked" says={ov.coverage.says} start={false}>{coverage}</Fold>
-      {ov.findings.length > 0 && <Fold id="ov-findings" title="What Faultline found" says={`${ov.findings.length} finding${ov.findings.length === 1 ? '' : 's'} from the stops timed — the surest first`} start={false}>{found}</Fold>}
+      {ov.findings.length > 0 && <Fold id="ov-findings" title="What Luna found" says={`${ov.findings.length} finding${ov.findings.length === 1 ? '' : 's'} from the stops timed — the surest first`} start={false}>{found}</Fold>}
       <p className="sub ov-foot">Nothing on this page is typed here — every line is read from the records kept on {client || 'the factory'}’s lines, and moves as they do.</p>
     </div>
   );

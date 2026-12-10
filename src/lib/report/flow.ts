@@ -169,7 +169,7 @@ export async function pour(f: Frame, blocks: Block[], newPage: () => void): Prom
          is the last thing before pages of their own (the line standard's
          cards), it is all the next page will hold — and two rows of "What
          we're waiting on" sat alone on a page before them (found by the
-         stress run on the huge client report). So carry enough over to fill
+         stress run on the huge customer report). So carry enough over to fill
          a quarter of that page, when this page keeps a quarter too. */
       if (parts && hardBreakAfter(i)) {
         const want = page * 0.25;

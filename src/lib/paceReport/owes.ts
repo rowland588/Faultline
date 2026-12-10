@@ -1,4 +1,4 @@
-/* WHO OWES WHAT, BY WHEN — the client report's owes sheet, the same debts as
+/* WHO OWES WHAT, BY WHEN — the customer report's owes sheet, the same debts as
  * page 1 sorted by who owes them (docs/STEADY.md, S4). */
 import {
   INK, INK2, MUTED, LINE, BRAND, WARN, DANGER, setFont, fit, panel, wash, type Doc
@@ -188,7 +188,7 @@ export function owesSheet(d: Doc, data: PaceReportData, plan: OwesPlan, sheet: n
   }
   if (place) return;
   setFont(d, 7, 'normal', MUTED);
-  d.text(fit(d, `${data.title} · client report · page ${page} of ${pages} — who owes what, by when`, CW * 0.6), M, H - M + 6);
+  d.text(fit(d, `${data.title} · customer report · page ${page} of ${pages} — who owes what, by when`, CW * 0.6), M, H - M + 6);
   d.text('The same debts as page 1, sorted by who owes them. Every line names what it hangs off.',
     W - M, H - M + 6, { align: 'right' });
 }

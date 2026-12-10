@@ -93,7 +93,7 @@ const ROUTES = [
   ['install', `#/project/${seeded.projectId}/install`],
   ['set up', `#/project/${seeded.projectId}/set-up`],
   ['hand over', `#/project/${seeded.projectId}/handover`],
-  ['client report', `#/project/${seeded.projectId}/report`],
+  ['customer report', `#/project/${seeded.projectId}/report`],
   ['notes', `#/project/${seeded.projectId}/notes`],
   ['notes — 6M', `#/project/${seeded.pacedProjectId}/notes`],
   ['line standard', `#/project/${seeded.projectId}/standard`],
@@ -239,7 +239,7 @@ const ROUTES = [
   ['case', `#/w/${seeded.wsId}/case/${seeded.caseId}`],
   /* THE ROUTES THE MAP LISTS THAT THIS NEVER OPENED (docs/MAP.md, 3 Oct): the
      lenses on the project and line pages, the tree job's setup, notes,
-     programs and client report, the workspace line and evidence screens, and
+     programs and customer report, the workspace line and evidence screens, and
      an asset's history with its id — the one that took the app down once. */
   ['project — next steps', `#/project/${seeded.projectId}?view=next`],
   ['project — wins', `#/project/${seeded.projectId}?view=wins`],
@@ -253,7 +253,7 @@ const ROUTES = [
   ['lever tree — setup', `#/project/${seeded.treeProjectId}/setup`],
   ['lever tree — notes', `#/project/${seeded.treeProjectId}/notes`],
   ['lever tree — programs', `#/project/${seeded.treeProjectId}/programs`],
-  ['lever tree — client report', `#/pace-report?project=${seeded.treeProjectId}`],
+  ['lever tree — customer report', `#/pace-report?project=${seeded.treeProjectId}`],
   ['workspace line', `#/w/${seeded.wsId}/line`],
   ['workspace evidence tab', `#/w/${seeded.wsId}/snags`],
   ['asset history', `#/w/${seeded.wsId}/history/${seeded.assetId}`],

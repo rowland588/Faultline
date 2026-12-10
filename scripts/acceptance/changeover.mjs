@@ -34,7 +34,7 @@
  *   5  Prove it — the same elements carried; Lap times the one up next; the
  *      converted element out of the stop; before → after on the fix, against
  *      the plan
- *   6  the client report's PDF, read back: the fix's before → after, and the
+ *   6  the customer report's PDF, read back: the fix's before → after, and the
  *      Evidence appendix with the grid as a table (who, where, I/E, the plan,
  *      elapsed), the ladder and what the changeovers cost in words
  *   7  the 6M job: the line's card says SMED; the fishbone offers it on
@@ -431,7 +431,7 @@ await page.locator('.sl-ba').first().waitFor({ timeout: 10000 }).catch(() => {})
 ok(!!ba && /^Set the jaw temperature: taken out of the changeover\. 42 min → \d+ min \(−\d+ min\); .* a week back at 6 changeovers\. .*The plan was \d+ min streamlined — .*\.$/.test(ba.text)
   && (await words('.sl-ba')) === `Before → after: ${ba.text}`, `5 before → after, against the plan: "${await words('.sl-ba')}"`);
 
-/* ==== 6 · the client report's PDF ==== */
+/* ==== 6 · the customer report's PDF ==== */
 await page.setViewportSize({ width: 1360, height: 900 });
 await go(`${J}/report`);
 await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800);
@@ -448,10 +448,10 @@ await page.getByRole('button', { name: 'Close' }).last().click().catch(() => {})
     return C.changeoverSheet(s.facts, C.agreedFor(std?.capacity?.changeovers, s.facts.fromProduct), new Map(s.uses.filter(u => u.step).map(u => [u.step, fx?.title ?? ''])),
       C.moneyOf(s.workspaceId ? await getWorkspace(s.workspaceId) : undefined));
   }, [CO, fixId, sd.projectId, sd.lineOnJobId]);
-  ok(has(`Before to after: ${ba.text}`), '6 the client report: the fix carries its before → after');
+  ok(has(`Before to after: ${ba.text}`), '6 the customer report: the fix carries its before → after');
   ok(has('Evidence') && has(t.title) && has('WHAT IS DONE') && has('THE PLAN') && has('ELAPSED') && sheet.rows.every(r => has(r.name) && has(r.plan)) && has('Being made better: Set the jaw temperature')
     && sheet.lines.every(l => has(l)) && sheet.lines.some(l => /plate speed/.test(l)),
-    `6 the client report: "${t.title}" in Evidence — ${sheet.rows.length} elements as a table with who, where, I/E, the plan and the elapsed; the ladder and the cost at the plate speed in words`);
+    `6 the customer report: "${t.title}" in Evidence — ${sheet.rows.length} elements as a table with who, where, I/E, the plan and the elapsed; the ladder and the cost at the plate speed in words`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
 

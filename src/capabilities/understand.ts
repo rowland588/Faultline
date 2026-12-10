@@ -205,7 +205,7 @@ export const planWork: Capability = {
       /* more than one client in sight: each line says whose, so two businesses are never offered as one list */
       const clients = new Set(visible.map(clientKey));
       const named = (w: Workspace) => `${w.name}${clients.size > 1 ? ` (${w.clientName?.trim() || 'no client named'})` : ''}`;
-      ask = visible.length > 1 && visible.length <= 8 ? `Which line — ${visible.map(named).join(', ')}?` : clients.size > 1 ? 'Which client’s factory, and which line?' : 'Which line is this on?';
+      ask = visible.length > 1 && visible.length <= 8 ? `Which line — ${visible.map(named).join(', ')}?` : clients.size > 1 ? 'Which customer’s factory, and which line?' : 'Which line is this on?';
     } else if (needsMachine && !machine) {
       missingNow.push('machine');
       ask = machines.length ? `Which machine — ${machines.slice(0, 8).join(', ')}${machines.length > 8 ? ' …' : ''}?` : 'Which machine is it on?';

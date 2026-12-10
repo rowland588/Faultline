@@ -9,7 +9,7 @@
  * what happened, what was found with its pictures, what we do next. The
  * board's records, machine by machine in the order the machines stand, the
  * line itself last, then by day — Commission's tests its latest attempts
- * (lib/testing latestAttempts, as the board and the client report count
+ * (lib/testing latestAttempts, as the board and the customer report count
  * them); each card numbers its own pages. */
 import { allPaceLines, listAssets, listStudies, listTestItems, listTests, listWorkspaces } from '../db';
 import { gateOf, itemsOf, latestAttempts, type Asset, type StepGate, type Test } from './testing';

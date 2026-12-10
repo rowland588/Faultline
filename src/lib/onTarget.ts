@@ -5,7 +5,7 @@
  *
  * Every number it needs was already on the job; what was missing was the
  * answer itself, said in a word, with the reason beside it in words. It is
- * read at the top of Today's update (screen and paper), the client report
+ * read at the top of Today's update (screen and paper), the customer report
  * (screen and paper), the job's front page band and the control room's row
  * for the job — this one function, so none of them can answer differently.
  *

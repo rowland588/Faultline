@@ -36,7 +36,7 @@ export function JumpTo({ showButton = true }: { showButton?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const { projects } = useProjects();
-  /* the active client's places only (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1); under All clients each says whose */
+  /* the active client's places only (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1); under All customers each says whose */
   const cs = useClientScope();
   const input = useRef<HTMLInputElement>(null);
 

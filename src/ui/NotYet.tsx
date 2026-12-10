@@ -5,13 +5,13 @@
  * problem statement rather than just saying, well, no — commentary, it's
  * late, whatever it may be." Air and power waiting on the air main was filed
  * as a problem: "Problem" on its square, "1 problem" in the verdict, a
- * problem line on the client report.
+ * problem line on the customer report.
  *
  * Not yet asks three things — what we are waiting for, whose it is, by when —
  * and keeps the answer as one of the stage's parts: a dated line owed by
  * someone, the record "what's next, agreed" already is (no new noun). So it
  * shows wherever a stage's parts show — its square and phone card, the plan,
- * Needs you, who owes what, the day, the client report — and the stage is
+ * Needs you, who owes what, the day, the customer report — and the stage is
  * not marked anything. The reason is kept too, on the day it was said, as
  * something written on the stage that is followed as the line (becameItemId,
  * as a problem is followed as its fix): the stage's story and the day say

@@ -332,7 +332,7 @@ export function journeyClosing(j: Journey, project: string, today: string = toda
 /* ------------------------------ this week and next ------------------------- */
 
 /** THIS WEEK AND NEXT in one line — the project's front page, the status
- *  and client reports and the 6M report all say it from here, so they say
+ *  and customer reports and the 6M report all say it from here, so they say
  *  one thing: "This week and next: 9 done · 8 still to do (5 late) · 10
  *  planned." */
 export interface WeekLine { text: string; tone: LeanTone; range: Range }

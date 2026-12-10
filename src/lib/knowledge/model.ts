@@ -111,7 +111,7 @@ export function standingOf(target: Entry, entries: readonly Entry[]): Standing {
 /** One response in words: who, how known, which side, what they said. */
 export function responseSaid(r: Entry): string {
   const side = r.stance === 'supports' ? 'agrees' : r.stance === 'contradicts' ? 'disagrees' : 'adds';
-  const who = r.by ? `${r.by}${r.role ? ` (${r.role})` : ''}` : r.source === 'person' ? 'a person' : 'Faultline';
+  const who = r.by ? `${r.by}${r.role ? ` (${r.role})` : ''}` : r.source === 'person' ? 'a person' : 'Luna';
   return `${who} ${side} — ${knownWord(r.known)}${r.says ? `: “${r.says}”` : ''}`;
 }
 

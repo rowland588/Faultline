@@ -120,7 +120,7 @@ export interface HandoverReport {
   /** The lines to sign. */
   sign: string[];
   /** THE JOB'S MONEY (lib/stageGateLean moneyTile) — set by the screen that
-   *  prints it, from the client report's figures: the last tile, and the
+   *  prints it, from the customer report's figures: the last tile, and the
    *  slip in the closing line (lib/stageGatePages handoverTiles). */
   money?: LeanTile;
 }

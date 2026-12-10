@@ -374,7 +374,7 @@ function ProjectPeople({ lead, people, can }: { lead?: string; people: ReturnTyp
       setNote(!r.invited
         ? `${t} is on the project. If they have no account yet, inviting them from here needs OWNER_INVITES.sql run in Supabase; until then the administrator invites them.`
         : r.registered ? ''
-        : `${t} can sign up now — tell them to open Faultline and create an account with that address. This project will be waiting for them.`);
+        : `${t} can sign up now — tell them to open Luna and create an account with that address. This project will be waiting for them.`);
     }
     catch (e) { setNote(e instanceof Error ? e.message : 'Couldn’t add them — are you online?'); }
     finally { setSending(false); }
@@ -457,7 +457,7 @@ export function ProjectSetupScreen({ projectId }: { projectId: string }) {
   useEffect(() => { if (askDelete && project) void contents(project.id).then(setDeleting); }, [askDelete, project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lines = usePaceLines(projectId);
   /* The numbers on the peers row come from lib/standing.ts, the same call the
-     dashboard and the client report make — a row that said something different
+     dashboard and the customer report make — a row that said something different
      from the page under it would be the whole problem back again. */
   /* Measures and targets belong to an improvement initiative, not to a handover.
      A commissioning job's rate is agreed once, per pack, and either proved or
@@ -745,14 +745,14 @@ function ProjectIdentity({ projectId }: { projectId: string }) {
                 className={'proj-model-opt' + (planModel(project) === m.id ? ' on' : '')}
                 onClick={() => {
                   /* ASKED, NOT ASSUMED. One tap reshaped every screen and the
-                     client report, and a lever tree vanished behind the new
+                     customer report, and a lever tree vanished behind the new
                      method with nothing said. It says what the job becomes, and
                      that nothing is deleted — switch back and it is all there. */
                   const now = methodOf(project);
                   if (now.id === m.id) return;
                   if (!window.confirm(
                     `Run ${project.name} as ${m.label} instead of ${now.label}?\n\n`
-                    + `${m.label}: ${m.organised}. Every screen and the client report change to it.\n\n`
+                    + `${m.label}: ${m.organised}. Every screen and the customer report change to it.\n\n`
                     + `Nothing is deleted. What belongs to ${now.label} is kept out of sight, and comes back if you switch back.`,
                   )) return;
                   /* AND IT CAN BE TAKEN BACK (HUNT 31). Asking first stops the

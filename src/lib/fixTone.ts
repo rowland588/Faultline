@@ -1,5 +1,5 @@
 /* The colour a fix wears, and its words — one rule for the Fixes screen, a
- * frame on the walk and the client report, so the three never disagree. */
+ * frame on the walk and the customer report, so the three never disagree. */
 import { daysBetween, niceDay, todayISO } from './weeks';
 import { isOverdue, outcomeWord, plannedEnd, type Test } from './testing';
 
@@ -30,7 +30,7 @@ export function fixTone(t: Test, today = todayISO()): { tone: FixTone; when: str
   const left = daysBetween(today, end);
   if (left <= DUE_SOON_DAYS) {
     /* The DATE goes with "tomorrow" because this same line is printed on the
-       client report: a sheet read three days later still says "tomorrow", and
+       customer report: a sheet read three days later still says "tomorrow", and
        the day beside it is the only part that stays true. "Today" needs none
        — it is the day the sheet is printed. */
     return { tone: 'soon', when: left <= 0 ? 'Due today' : left === 1 ? `Due tomorrow · ${nice(end)}` : `Due in ${left} days · ${nice(end)}` };

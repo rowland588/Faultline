@@ -4,7 +4,7 @@
  * now fully using the app." The app already kept a list with a what, a who, a
  * when and a state on it — the project's next steps — so that list IS the
  * actions: one record, read the same by the board, the list, a line's pack,
- * the meeting, the fishbone (as countermeasures) and the client report. No
+ * the meeting, the fishbone (as countermeasures) and the customer report. No
  * new kind of record.
  *
  * On top of what a next step always had, an action carries what a board and a

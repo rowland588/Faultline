@@ -1,5 +1,5 @@
 /* "Did it work?" for every closed action of a project, live.
- * One hook so the board, the front page and the client report read the same
+ * One hook so the board, the front page and the customer report read the same
  * verdicts — see lib/impact for what a verdict is and is not. */
 import { useMemo } from 'react';
 import { useActions } from './actions';

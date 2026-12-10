@@ -4,10 +4,10 @@
  *
  *   1  one client: every line named Branston — no client in the top bar, the Lines tab titled Branston, the greeting as today
  *   2  a second business added the way a consultant adds one (Business B, Leeds, Packing, Line 1) with a problem, a project, a machine
- *      and a study of its own — the top bar names the active client and offers each and All clients
+ *      and a study of its own — the top bar names the active client and offers each and All customers
  *   3  Branston active: Today, Problems, Actions (and its paper read back), Projects, the bell, search, Go to ▾, Machines, the Tools
  *      count and a tool's list show none of Business B's records; then Business B active: none of Branston's — each changed live
- *   4  All clients: both shown, each row saying whose; the Actions paper saying it covers all clients
+ *   4  All customers: both shown, each row saying whose; the Actions paper saying it covers all clients
  *   5  a deep link to Business B's line with Branston active: the page opens and the bar follows it to Business B; kept after a reload
  *   6  the phone: the bar's client control 44 px, nothing off the side
  *
@@ -74,7 +74,7 @@ await t.go('#/room', 3000);
 await choose('Branston');
 const menuItems = async () => { await page.locator('.nv-client-b').click(); await page.waitForTimeout(200); const x = await page.locator('.nv-client-list [role=menuitemradio] b').allInnerTexts(); await page.keyboard.press('Escape'); return x; };
 const items = await menuItems();
-ok(await t.words('.nv-client-l') === 'Branston' && JSON.stringify(items) === JSON.stringify(['Branston', 'Business B', 'All clients']),
+ok(await t.words('.nv-client-l') === 'Branston' && JSON.stringify(items) === JSON.stringify(['Branston', 'Business B', 'All customers']),
   `2 two clients: the top bar says "${await t.words('.nv-client-l')}", its menu ${items.join(' · ')}`);
 ok((await t.words('.part-head h1, .fq-hero h1')) === 'Branston', '2 the Lines tab still titled Branston with Branston active');
 
@@ -146,8 +146,8 @@ ok(looks['Business B'].used === 1, `3 the Tools count follows the client: Capabi
 
 /* 4 — ALL CLIENTS: both, each saying whose */
 await t.go('#/room', 2500);
-await choose('All clients');
-ok((await t.words('.nv-client-l')) === 'All clients' && (await t.words('.part-head h1, .fq-hero h1')) === 'Factory', '4 All clients: the bar says so, the Lines tab titled Factory');
+await choose('All customers');
+ok((await t.words('.nv-client-l')) === 'All customers' && (await t.words('.part-head h1, .fq-hero h1')) === 'Factory', '4 All customers: the bar says so, the Lines tab titled Factory');
 await t.go('#/snags', 3000);
 const metaOf = async what => t.norm(await page.locator('.qsl-row', { hasText: what }).first().locator('.qsl-meta').first().innerText());
 const bMeta = await metaOf('B-ONLY'), brMeta = await metaOf('BR-ONLY');
@@ -156,11 +156,11 @@ await t.go('#/actions', 3500);
 const txtAll = await body();
 ok(txtAll.includes('B-ONLY') && txtAll.includes('BR-ONLY') && /Business B · /.test(txtAll) && /Branston · /.test(txtAll), '4 Actions: both, each row naming its client');
 const pdfAll = await actionsPaper();
-ok(pdfAll.includes('Actions - All clients') && pdfAll.includes('B-ONLY') && pdfAll.includes('BR-ONLY') && pdfAll.includes('Business B ·'), '4 the action list on paper says it covers all clients, each row naming its client');
+ok(pdfAll.includes('Actions - All customers') && pdfAll.includes('B-ONLY') && pdfAll.includes('BR-ONLY') && pdfAll.includes('Business B ·'), '4 the action list on paper says it covers all clients, each row naming its client');
 ok((await bell()) === 2, `4 the bell counts both of Sam's (${await bell()})`);
 await t.go('#/tools', 3000);
 const usedAll = await capabilityUsed();
-ok(usedAll >= looks.Branston.used + 1, `4 the Tools count under All clients: Capability used ${usedAll} — Branston's ${looks.Branston.used}, Business B's 1 and ${usedAll - looks.Branston.used - 1} on projects on no line (no client's, shown under All clients only)`);
+ok(usedAll >= looks.Branston.used + 1, `4 the Tools count under All customers: Capability used ${usedAll} — Branston's ${looks.Branston.used}, Business B's 1 and ${usedAll - looks.Branston.used - 1} on projects on no line (no client's, shown under All customers only)`);
 await t.go('#/projects', 3000);
 ok((await page.locator('.part-row', { hasText: 'B-ONLY packing performance' }).first().innerText()).includes('Business B'), '4 Projects: Business B’s project says whose');
 
@@ -191,4 +191,4 @@ const offered = await chooser.locator('.jt-row .jt-l').allTextContents();
 ok(branstonLines.every(line => offered.includes(line.name)) && !offered.includes('B-ONLY packing performance'),
    '6 the work picker offers Branston’s named lines and projects');
 
-await t.finish('One active client accepted: named and switched in the top bar, every list and the action list on paper carrying that client’s records only, All clients naming whose each row is, a deep link moving the bar to its client, kept after a reload and on the phone.');
+await t.finish('One active client accepted: named and switched in the top bar, every list and the action list on paper carrying that client’s records only, All customers naming whose each row is, a deep link moving the bar to its client, kept after a reload and on the phone.');

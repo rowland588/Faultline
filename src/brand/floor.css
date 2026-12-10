@@ -1,0 +1,41 @@
+/* THE FLOOR, READ AND PRESSED (10 December 2026 — Rowland's UI review, items 4 and 8). Loaded after styles.css and the brand.
+ *
+ * - Nothing he must read on a phone is under 13 px: the label size (eyebrows, counts, the date under a note) rises to 13 px there.
+ * - Every control on a phone is at least 44 px to press. Inline text buttons keep their line: the press area grows with padding and
+ *   a matching negative margin, so a sentence does not move.
+ * - A destructive button never sits against its neighbour: Delete on a list row stands apart, with space and a line before it.
+ * - The Talk button never covers the page: the page leaves room under its last row for it (phone above the bar, desk at the foot). */
+
+@media (max-width: 719px) {
+  :root { --t-label: 13px; }
+
+  /* the bar along the top: Go to, the bell, you, the mark, Back */
+  .nv-top .nv-goto, .nv-top .nv-back, .nv-top .nv-mark, .nv-top .nv-bell, .nv-top .acct-btn,
+  .nv-top .nv-luna-chats, .nv-top .part-menu-b, .nv-top .nv-crumb, .nv-top .nv-here {
+    min-height: 44px; min-width: 44px;
+  }
+  .nv-top .acct-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* text buttons and links in a list or a sentence: 44 px to press, the line kept */
+  .cw-link, .linkish, .et-show-all, .lt-open-hint {
+    padding-top: 13px; padding-bottom: 13px; margin-top: -13px; margin-bottom: -13px;
+  }
+  .lt-acts { align-items: center; gap: 4px; }
+  .lt-acts .cw-link { min-height: 44px; padding: 0 10px; margin: 0; display: inline-flex; align-items: center; }
+
+  /* the date under a note and a chat in Luna's drawer */
+  .ai-conv span { font-size: var(--t-label); }
+}
+
+/* Delete stands apart from Rename on every row (desk and phone) */
+.lt-acts .sp-rm { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--st-r); }
+
+/* the room the Talk button needs under the page's last row */
+.nv:not(.is-env) .nv-main { padding-bottom: calc(var(--nv-bar) + 76px + env(safe-area-inset-bottom)); }
+@media (min-width: 1100px) { .nv:not(.is-env) .nv-main { padding-bottom: 88px; } }
+@media print { .nv:not(.is-env) .nv-main { padding-bottom: 0; } }
+
+/* the methods a search found, and why a tool was offered for words that are not its name (catalogue/toolSearch) */
+.et-methods { display: grid; gap: 8px; margin: 10px 0; }
+.et-method-b { justify-content: flex-start; text-align: left; min-height: 48px; }
+.et-hit-notes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }

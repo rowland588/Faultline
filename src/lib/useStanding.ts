@@ -2,7 +2,7 @@
  *
  * lib/standing.ts does the thinking and knows nothing about React. This is the
  * wiring: a screen asks one question instead of five, and cannot answer it
- * differently from the client report, which calls the same `standing()` on the
+ * differently from the customer report, which calls the same `standing()` on the
  * same records.
  */
 import { useEffect, useMemo, useState } from 'react';

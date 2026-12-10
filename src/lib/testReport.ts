@@ -5,8 +5,8 @@
  *
  * THIS FILE USED TO DRAW THE A3 TESTING SHEET (buildTestReport,
  * drawTestReport, saveTestReport). Nothing has called it since the trial card
- * and the stage-gate client report took its place — the card prints every test
- * whole, and the client report carries the tests the client reads. The drawer
+ * and the stage-gate customer report took its place — the card prints every test
+ * whole, and the customer report carries the tests the client reads. The drawer
  * was removed on 3 Oct 2026 (docs/HUNT.md); the pictures it shared stay here,
  * under the same name, so nothing that prints a picture had to change.
  */

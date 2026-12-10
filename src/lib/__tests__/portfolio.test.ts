@@ -296,7 +296,7 @@ describe('every job on every method', () => {
 /* A 6M JOB, IN WORDS (docs/SIXM.md, "Home / control room"): its problems by
  * phase and its open countermeasures by bone, the abnormal piece alone in a
  * colour; and its drawer leads with each line against its target in the
- * sentence the 6M client report opens with. */
+ * sentence the 6M customer report opens with. */
 describe('a 6M job in the control room', () => {
   const step = (o: Record<string, unknown>) =>
     ({ id: `s${++n}`, projectId: 'p', what: 'An action', where: '', why: '', who: '', when: '', state: 'todo', createdAt: 1, updatedAt: 1, ...o }) as PacedInput['steps'][number];
@@ -388,7 +388,7 @@ describe('a 6M job in the control room', () => {
     expect(sixmProblemOf(v('open')).hold).toBeUndefined();
   });
 
-  it('says the gap in the one sentence the client report uses', () => {
+  it('says the gap in the one sentence the customer report uses', () => {
     const s = {
       measure: { id: 'm', name: 'Packs per minute', unit: 'ppm', direction: 'up', sort: 0 },
       points: [{ at: '2026-10-01', value: 52 }], period: { id: 'q', name: 'Q4', from: '2026-10-01', to: '2026-12-31', sort: 0 },

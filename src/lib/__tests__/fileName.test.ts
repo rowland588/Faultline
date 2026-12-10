@@ -3,8 +3,8 @@ import { pdfFileName } from '../fileName';
 
 describe('the one PDF file name', () => {
   it('is job, what it is, date — hyphenated, date last', () => {
-    expect(pdfFileName('Line 7 pace', 'client report', '2026-10-01'))
-      .toBe('Line-7-pace-client-report-2026-10-01.pdf');
+    expect(pdfFileName('Line 7 pace', 'customer report', '2026-10-01'))
+      .toBe('Line-7-pace-customer-report-2026-10-01.pdf');
   });
 
   it('drops what a file system or an email client dislikes', () => {
@@ -13,7 +13,7 @@ describe('the one PDF file name', () => {
   });
 
   it('never leaves the job blank', () => {
-    expect(pdfFileName('  ', 'day', '2026-10-01')).toBe('Faultline-day-2026-10-01.pdf');
+    expect(pdfFileName('  ', 'day', '2026-10-01')).toBe('Luna-day-2026-10-01.pdf');
   });
 
   it('keeps one long product from running the name away', () => {

@@ -13,7 +13,7 @@
  * NOTHING NEW IS STORED. lib/standing.ts already returns `plan: PlanMark[]`
  * off those four lists. This is the arithmetic of putting them on an axis, and
  * it lives here — away from React and away from jsPDF — because the screen and
- * the client report have to agree about where a mark sits, and the surest way
+ * the customer report have to agree about where a mark sits, and the surest way
  * to make them agree is to give them both the same numbers.
  *
  * THE CONTRACT WITH THE DRAWERS is the one the rest of the report already
@@ -369,7 +369,7 @@ const MANY: Record<PlanMark['kind'], string> = {
  *  programs on 29 September and the plan drew sixteen rows of them, pushing
  *  the fixes and the tests that actually needed reading a screen further
  *  down. Three or more alike become "16 programs", and the lane still counts
- *  all sixteen. For the screen: the client report's sheet already folds a
+ *  all sixteen. For the screen: the customer report's sheet already folds a
  *  busy lane its own way (paceReportPdf fitPlan). */
 export function bunchPlan(marks: PlanMark[], least = 3): PlanMark[] {
   const groups = new Map<string, PlanMark[]>();
@@ -424,7 +424,7 @@ export function planSays(marks: PlanMark[], today: string): string {
   const ran = marks.filter(m => m.tone === 'ran').length;
   const ahead = marks.filter(m => m.at > today).length;
   /* Counted as DATES, and said so. "3 of 10 done" printed under "10 things
-     outstanding" on the client report read as a contradiction: the ten here
+     outstanding" on the customer report read as a contradiction: the ten here
      are the dated marks on the chart, the ten there every open thing. */
   const bits = [`${marks.length} date${marks.length === 1 ? '' : 's'}`, `${done} done`];
   if (ahead) bits.push(`${ahead} still ahead`);

@@ -40,7 +40,7 @@ export function MailContactsScreen() {
       <PageHeader
         eyebrow="SETTINGS"
         title="Contacts"
-        says="People Luna can email a report to. Adding one does not invite them to Faultline and does not create an account."
+        says="People Luna can email a report to. Adding one does not invite them to Luna and does not create an account."
         back={{ label: 'Luna', to: '/ai' }}
       />
       <form className="card" data-contact-form onSubmit={e => { e.preventDefault(); void save(); }}>

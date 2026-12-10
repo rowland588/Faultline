@@ -2,7 +2,7 @@
  * already knows (docs/SIXM.md, "How it flows", step 3).
  *
  * Pure: plain records in, plain views out. Nothing here touches the database
- * or React, so the screens (through lib/useProblems.ts) and the client report
+ * or React, so the screens (through lib/useProblems.ts) and the customer report
  * (which builds its views without a hook) read exactly the same answer.
  *
  * WHAT IS DERIVED AND WHAT IS STORED. A suggestion is worked out every time

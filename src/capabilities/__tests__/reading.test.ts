@@ -175,7 +175,7 @@ describe('told once, used again', () => {
     expect(b.first?.roles.headline?.column).toBe('Packs');
     expect(b.first?.snap.total).toBe(truth['shift-report-april'].unaided.packs);
     expect(said(b.first, 'told')).toBe('');
-    /* and with no customer chosen (All clients) it is not Hallam Foods' either */
+    /* and with no customer chosen (All customers) it is not Hallam Foods' either */
     const c = await attach('c3', 'shift-report-may', NOW + 2 * DAY, '');
     expect(c.first?.roles.headline?.column).toBe('Packs');
     /* back at Hallam Foods it is still theirs */

@@ -20,7 +20,7 @@
  *      again times the one up next; the fixed step typed shorter
  *   6  before → after on the fix — the step first, then the lead time, what
  *      is still carried said
- *   7  the client report's PDF, read back: the fix's before → after, and the
+ *   7  the customer report's PDF, read back: the fix's before → after, and the
  *      Evidence appendix with the stream as a table
  *   8  on a 6M job, the fishbone offers the line map's wait and waste, each
  *      on its bone; accepted, the cause says where it came from
@@ -190,7 +190,7 @@ await page.locator('.sl-ba').first().waitFor({ timeout: 10000 }).catch(() => {})
 ok(!!ba && /^Walk to fetch flat cases: work 1 min → 20\.0 s\. Lead time /.test(ba) && /carried from before, not walked again yet\.$/.test(ba) && (await words('.sl-ba')) === `Before → after: ${ba}`,
   `6 before → after: "${await words('.sl-ba')}"`);
 
-/* ---- 7 · the client report's PDF ---- */
+/* ---- 7 · the customer report's PDF ---- */
 await go(`${J}/report`);
 await page.getByRole('button', { name: 'Full report', exact: true }).first().click(); await page.waitForTimeout(800);
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download', exact: true }).first().click()]);
@@ -200,15 +200,15 @@ await page.getByRole('button', { name: 'Close' }).last().click().catch(() => {})
 const txt = pdfText(pdf);
 const san = s => s.replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/\s+/g, ' ');
 const has = s => san(txt).includes(san(s).slice(0, 60));
-ok(has(`Before to after: ${ba}`.slice(0, 60)), '7 the client report: the fix carries its before → after');
+ok(has(`Before to after: ${ba}`.slice(0, 60)), '7 the customer report: the fix carries its before → after');
 ok(has('Evidence') && has('Value stream map - Run released to pallet away') && has('WHAT IS DONE') && has('Walk to fetch flat cases') && has('Wrap the pallet')
   && has(`Being made better: ${await page.evaluate(async ([pid, fid]) => (await (await import('/src/db.ts')).listTests(pid)).find(x => x.id === fid)?.title, [sd.projectId, fixId])}`.slice(0, 40)),
-  '7 the client report: the map in Evidence, the stream as a table, the step a fix came from naming it');
+  '7 the customer report: the map in Evidence, the stream as a table, the step a fix came from naming it');
 
 {
-  /* the map's steps nobody has classified: said on the client report's table, as on the page (the two walked steps) */
+  /* the map's steps nobody has classified: said on the customer report's table, as on the page (the two walked steps) */
   const n = t.unmarked;
-  ok(n >= 2 && has(`${n} steps not classified yet`) && /not classified/.test(txt), `7 the client report: the table says "not classified" and counts them — ${n} steps`);
+  ok(n >= 2 && has(`${n} steps not classified yet`) && /not classified/.test(txt), `7 the customer report: the table says "not classified" and counts them — ${n} steps`);
 }
 
 /* ---- 8 · on a 6M job, the fishbone offers the line map ---- */

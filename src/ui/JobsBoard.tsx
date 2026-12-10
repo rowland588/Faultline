@@ -440,7 +440,7 @@ export function JobsBoard({ projects, after, reportRef }: {
           </div>
         )}
         {/* THE RECORDS DISAGREE. The same company typed two ways is counted as
-            one here and on the client report already; this makes the records
+            one here and on the customer report already; this makes the records
             say it one way too, in a tap, and it can be undone. */}
         {editable.length > 0 && pf.variants.map(c => (
           <p key={c.name} className="jb-tidy">
@@ -815,7 +815,7 @@ function JobRow({ v, i, open, onToggle, onEnter, into, span, today, tip, setTip,
             <div className="jb-drawer-grid">
               {v.sixm && (
                 /* A 6M JOB'S DRAWER LEADS WITH THE GAP — each line against its
-                   target, in the sentence its client report opens with — then
+                   target, in the sentence its customer report opens with — then
                    its problems, each one tap from its fishbone. Across the top
                    of the drawer, over the column and the plan, so the gap is the
                    first thing read on a phone and a laptop alike. It said "2 of

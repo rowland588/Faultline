@@ -18,7 +18,7 @@ import { ActionRecordHost } from './ActionRecord';
  *
  * What the rail holds, and which line is on, is worked out in ui/rail.ts
  * (pure, tested). The counts on its lines are lib/useStanding's and
- * lib/useMethodCounts' — the same numbers the client report prints.
+ * lib/useMethodCounts' — the same numbers the customer report prints.
  *
  * Every URL is unchanged. The frame reads the route; it never owns one.
  */
@@ -83,7 +83,7 @@ import {
 
 /** Which job a route is under. Every `/project/:id/…` route carries the job
  *  as its `id`; a study's screens (`/w/:ws/…`) reach it through the chain the
- *  workspace hangs off; the 6M client report names it in its query. Read off
+ *  workspace hangs off; the 6M customer report names it in its query. Read off
  *  the route's shape rather than a list of names, so a screen added under
  *  /project/:id later sits in the frame without being registered here. */
 function projectOf(route: Route, chainProject?: string): string | undefined {

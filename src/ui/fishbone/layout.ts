@@ -80,7 +80,7 @@ export interface FixTag {
   words: string;
 }
 
-/** Worst first — the order the client report ranks an action's tone in
+/** Worst first — the order the customer report ranks an action's tone in
  *  (late, waiting, going, ahead, done): what is past its day outranks what
  *  waits on somebody, which outranks what is under way. */
 const FIX_RANK: Record<NodeStatus, number> = { r: 0, a: 1, w: 2, n: 3, g: 4 };

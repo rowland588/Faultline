@@ -1,5 +1,5 @@
 /* STRANDS — the tests and fixes of a job, grouped into the things they set out
- * to prove. Page 1 of the client report draws them; page 3 turns their owed
+ * to prove. Page 1 of the customer report draws them; page 3 turns their owed
  * lines the other way up (see lib/owes). Lives on its own so the report SCREEN
  * can read the same strands without loading the PDF drawer, which is a
  * separate chunk that only arrives when somebody presses Download. The long

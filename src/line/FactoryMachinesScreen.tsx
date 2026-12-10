@@ -43,7 +43,7 @@ export function FactoryMachinesScreen() {
     for (const g of inputs.gate) for (const row of projectMachineRows(g, gateOwed(g, today), today)) m.set(row.id, { projectId: g.project.id, project: g.project.name, row });
     return m;
   }, [inputs]);
-  /* THE ACTIVE CLIENT'S LINES (lib/activeClient, C1); under All clients each line says whose, on the page and on its paper */
+  /* THE ACTIVE CLIENT'S LINES (lib/activeClient, C1); under All customers each line says whose, on the page and on its paper */
   const cs = useClientScope();
   const lines = useMemo(() => rec.lines.filter(w => cs.line(w.id)).map(w => (cs.all && w.clientName?.trim() ? { ...w, name: `${w.name} — ${w.clientName.trim()}` } : w)), [rec.lines, cs]);
   const r = useMemo(() => (snags && inputs && cs.ready ? factoryMachines({ lines, assets: rec.machines, jobLines: rec.jobLines, jobs: rec.jobs, programs: rec.programs, snags, inProjects }) : null),
@@ -56,7 +56,7 @@ export function FactoryMachinesScreen() {
     setBusy(true); setSaid(null);
     try {
       const { saveMachinesPaper } = await import('../lib/machinePaperPdf');
-      const how = await saveMachinesPaper(factoryMachinesPaper(r), [cs.filtering ? cs.client : cs.all ? 'All clients' : 'Factory', 'machines']);
+      const how = await saveMachinesPaper(factoryMachinesPaper(r), [cs.filtering ? cs.client : cs.all ? 'All customers' : 'Factory', 'machines']);
       setSaid(how === 'downloaded' ? 'Saved — open or send it from the bar below.' : 'Ready — open it from the bar below.');
     } catch (e) {
       console.error('factory machines pdf failed', e);

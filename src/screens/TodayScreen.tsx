@@ -62,7 +62,7 @@ export function TodayScreen() {
   const biz = useBusiness();
   const lens = biz.org ? lensOf(biz.role) : undefined;
   const scope = useMemo(() => myScope(biz.members, biz.me.email), [biz.members, biz.me.email]);
-  /* THE ACTIVE CLIENT (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1): its lines, problems and projects only; under All clients each
+  /* THE ACTIVE CLIENT (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1): its lines, problems and projects only; under All customers each
      line and project says whose */
   const cs = useClientScope();
   useEffect(() => {

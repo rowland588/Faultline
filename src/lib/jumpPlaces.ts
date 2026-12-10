@@ -24,7 +24,7 @@ export interface PlacesIn {
   assets: readonly Asset[];
   jobLines: readonly JobLine[];
   projects: readonly Pick<Project, 'id' | 'name'>[];
-  /** Under All clients (lib/activeClient, C1): whose a line, or a project, is — said first under its name. */
+  /** Under All customers (lib/activeClient, C1): whose a line, or a project, is — said first under its name. */
   whose?: { line: (id: string) => string; project: (id: string) => string };
 }
 

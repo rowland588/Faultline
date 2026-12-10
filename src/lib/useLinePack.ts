@@ -2,7 +2,7 @@
  *
  * The project's roll-up and a line's own header ask the same question — how
  * much is open here, what has landed, what did the walk find — so it is
- * answered once. Reading it in one place is also what keeps the client report and
+ * answered once. Reading it in one place is also what keeps the customer report and
  * the line's own deck from ever disagreeing about the same line.
  *
  * Snags live in the line's workspace rather than in a pace_* table, so they are

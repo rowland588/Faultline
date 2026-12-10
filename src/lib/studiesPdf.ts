@@ -9,7 +9,7 @@ import { preloadTalkPictures, talkStudyBlocks } from './report/talkPaper';
  *
  * Each study says what it is, where it sits, what it is used for and its
  * sentence (lib/studyLinks studyLine), then its table — the same blocks the
- * client report's Evidence draws (lib/clientReport studyEvidence), so the two
+ * customer report's Evidence draws (lib/clientReport studyEvidence), so the two
  * never part: a value stream's grid, a changeover's steps, a shift's losses,
  * a sampling's shares. A capability study adds its figures and its readings.
  * Laid out by the report engine (src/lib/report/, docs/REPORTS.md). */

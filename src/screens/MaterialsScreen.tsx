@@ -254,7 +254,7 @@ export function MaterialsScreen({ projectId }: { projectId: string }) {
   const lines = usePaceLines(projectId);
   const state = useMaterials(projectId);
   /* The numbers on the peers row come from lib/standing.ts, the same call the
-     dashboard and the client report make — a row that said something different
+     dashboard and the customer report make — a row that said something different
      from the page under it would be the whole problem back again. */
   const can = useAccess(projectId);
   /* THE JOB'S MONEY (lib/useJobMoney) — every stage-gate page's last tile */

@@ -25,7 +25,7 @@
  * still cannot fit on either side of its mark is trimmed with an ellipsis and
  * carries the whole of itself as a tooltip — it never leaves its lane.
  *
- * ON THE PDF: the same marks go on the client report's own sheet — see
+ * ON THE PDF: the same marks go on the customer report's own sheet — see
  * planSheet in lib/paceReportPdf.ts — off the same layoutPlan call, and the
  * sheet measures and trims its words the same way with jsPDF's own ruler. A
  * person types a date into a box and then watches what it becomes; the screen

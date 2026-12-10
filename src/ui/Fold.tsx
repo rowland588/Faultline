@@ -10,7 +10,7 @@
  * Which cards are open is remembered on this device, per card rather than per
  * job: somebody who closes the plan wants it closed on every job. A
  * convenience, never something that has to survive — see CLAUDE.md on
- * browser storage. The client report is not affected: it prints everything. */
+ * browser storage. The customer report is not affected: it prints everything. */
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 
 const KEY = 'faultline.fold.';

@@ -316,7 +316,7 @@ export function WorkspaceHome() {
         <h2 className="home-sec-title">Lines{picked ? ` — ${picked}` : ''}</h2>
         {clients.length > 1 && (
           <div className="chip-row fac-clients" role="radiogroup" aria-label="Whose lines">
-            <button type="button" role="radio" aria-checked={!picked} className={'chip' + (!picked ? ' on' : '')} onClick={() => pickClient('')}>All clients</button>
+            <button type="button" role="radio" aria-checked={!picked} className={'chip' + (!picked ? ' on' : '')} onClick={() => pickClient('')}>All customers</button>
             {clients.map(c => <button key={c} type="button" role="radio" aria-checked={picked === c} className={'chip' + (picked === c ? ' on' : '')} onClick={() => pickClient(c)}>{c}</button>)}
           </div>
         )}

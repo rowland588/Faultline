@@ -191,7 +191,7 @@ export interface JobView {
   /** Lines at target, said in words, when there is a target to judge. */
   reach?: string;
   /** Some judged line is short of its target — the one case the reach chip
-   *  carries a colour (red, as the gap's "short" is on the client report);
+   *  carries a colour (red, as the gap's "short" is on the customer report);
    *  every line at target is normal, and normal recedes. */
   reachShort?: boolean;
   /** The board's bones that have anything open on them — only those, in the
@@ -529,7 +529,7 @@ function pacedPillars(j: PacedInput, today: string): JobView['pillars'] {
 
 /** The order a 6M job's problems are read in: what has slipped back first (it
  *  is the one thing wrong), then what is being worked, then what is done. The
- *  6M client report reads them in the same order. */
+ *  6M customer report reads them in the same order. */
 export const PHASE_ORDER: Phase[] = ['slipped', 'finding', 'acting', 'proving', 'holding', 'closed'];
 const OPEN_PHASES: Phase[] = ['finding', 'acting', 'proving'];
 

@@ -62,7 +62,7 @@ export function Verdict({ st, eyebrow = 'Where the project is', onTarget, brief,
       {!brief && <div className="vd-said">
         <span className="vd-eyebrow">{eyebrow}</span>
         <h2 className="vd-sentence">{st.sentence}</h2>
-        {/* The words come from lib/standing so the client report's own sheet
+        {/* The words come from lib/standing so the customer report's own sheet
             says them identically — see slipWords. */}
         {slip && <p className="vd-slip">{slip}</p>}
       </div>}

@@ -1,5 +1,5 @@
 /* THE PROGRAMS, AS THE REPORTS SAY THEM — one reading for the programs report
- * of its own, the client report's Programs section and the status report's
+ * of its own, the customer report's Programs section and the status report's
  * line (lib/clientReport, lib/statusReport, lib/programsReportPdf).
  *
  * Rowland, 8 October: "On programs they are missing from the reports — need

@@ -306,7 +306,7 @@ describe('what a split leaves before pages of their own', () => {
   it('carries over from where the split ends, when the split already held a row back so none stands alone', async () => {
     const p = new Paper();
     const f = { doc: p.doc, x: 0, w: 500, top: 60, bottom: 790, density: 'comfortable' as const, dry: false };
-    /* "What we're waiting on" on the huge client report: the table opens
+    /* "What we're waiting on" on the huge customer report: the table opens
        page 2 and runs over; its last row would have stood alone overleaf, so
        the split held one back — and two rows (135 with the header, 18% of
        the page) sat on page 3 before the line standard's cards. */

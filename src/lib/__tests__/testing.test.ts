@@ -326,7 +326,7 @@ describe('observations, and the ones somebody decides to action', () => {
  *
  * It was written out five times and all five said "N actioned" — the noun
  * Rowland had already taken out of the app, still being read back to him on
- * the test screen, on the card, on the client report and in both PDFs. Whole
+ * the test screen, on the card, on the customer report and in both PDFs. Whole
  * strings, not toContain: a count printed with the wrong word, or without its
  * number, is exactly the class of fault that slipped through twice before. */
 describe('what the tally says in words', () => {

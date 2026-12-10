@@ -1,4 +1,4 @@
-/* The stage-gate client report: what is on it, off a job shaped like Line 2B. */
+/* The stage-gate customer report: what is on it, off a job shaped like Line 2B. */
 import { describe, it, expect } from 'vitest';
 import { clientReport, machinesSay } from '../clientReport';
 import type { Project } from '../../types';
@@ -27,7 +27,7 @@ const programs: Program[] = [
 const items: TestItem[] = [{ id: 'n1', projectId: 'p', testId: '', kind: 'note', what: 'private', due: '2026-10-05', onPlan: true, sort: 1, createdAt: 1, updatedAt: 1 }];
 const r = clientReport({ project, projects: [project], assets, tests, items, materials: [], programs, standards: [], today: T });
 
-describe('the stage-gate client report', () => {
+describe('the stage-gate customer report', () => {
   it('leads with where the job is, and each machine', () => {
     expect(r.name).toBe('Line 2 B commissioning');
     expect(r.sentence).toMatch(/outstanding/);

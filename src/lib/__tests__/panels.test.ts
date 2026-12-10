@@ -2,7 +2,7 @@
  *
  * Not yet is kept as a line owed on the stage, its reason followed as that
  * line — never a problem with no fix; the day says "not yet" in amber; and a
- * stage's files reach the day, the client report and the handover report by
+ * stage's files reach the day, the customer report and the handover report by
  * name. */
 import { describe, it, expect } from 'vitest';
 import { notedProblems } from '../noted';
@@ -57,7 +57,7 @@ describe('files, by name, wherever the stage reaches', () => {
     expect(line?.detail).toBe('2 files: GA drawing rev C.pdf, Schematics.pdf');
   });
 
-  it('on the client report — a done stage with files and no words still gets its account', () => {
+  it('on the customer report — a done stage with files and no words still gets its account', () => {
     const project = { id: 'p', name: 'Line 9', color: '#1f63e0', commissioning: true, createdAt: 1, updatedAt: 1, workspaceIds: [] } as unknown as Project;
     const r = clientReport({ project, projects: [project], assets: [coder], tests, items, materials: [], programs: [], standards: [], today: TODAY });
     const acc = r.sections.find(s => s.gate === 'handover')?.accounts?.find(a => a.stage === drawings.title);

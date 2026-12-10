@@ -1,10 +1,10 @@
 /* THE REPORT KIT — the primitives every printed sheet in this app is drawn with.
  *
- * Pulled out of the client report the moment a SECOND report needed them. They are
+ * Pulled out of the customer report the moment a SECOND report needed them. They are
  * not Pace-specific and never were: a palette, a panel, a table, a text fitter
  * and the two jsPDF workarounds that cost real time to find (WinAnsi has no
  * arrows; setFillColor has no alpha). Copying them would have meant the
- * commissioning sheet drifting a shade of green away from the client report within
+ * commissioning sheet drifting a shade of green away from the customer report within
  * a month, and both of them re-learning the same two traps separately.
  *
  * Everything here draws; nothing here decides what to draw.
@@ -50,7 +50,7 @@ export const ACTUAL = '#0b6474', TARGET = '#a97822';
 
 /* THE LETTERS BEYOND LATIN-1 THE PDF FONTS DRAW — the names on a European
    site: Łukasz, Ştefan, Dvořák, Gülşen, Ørjan. Before 4 October san() dropped
-   them, so "Łukasz Wójcik" printed as "ukasz Wójcik" on the client report
+   them, so "Łukasz Wójcik" printed as "ukasz Wójcik" on the customer report
    (found by the random-job stress run). scripts/make-pdf-fonts.py copies the
    same list into the fonts; pdfFonts.test.ts fails if the two ever disagree.
    jsPDF's own Helvetica (a device that could not fetch the fonts) is WinAnsi
@@ -128,7 +128,7 @@ export function san(t: string): string {
 /* THE TYPEFACE EVERY PDF PRINTS IN. The app's own — Instrument Sans, cut to a
    static Regular and Bold (src/assets/pdf-fonts) — once loadPdfLib has
    embedded it; Helvetica until then, which is what a test or a device that
-   could not fetch the files gets. A client report in the app's own type reads
+   could not fetch the files gets. A customer report in the app's own type reads
    as the app's document, not as a printout from somewhere. */
 let family = 'helvetica';
 export const pdfFamily = (): string => family;
@@ -277,7 +277,7 @@ export function drawMark(d: Doc, x: number, y: number, size: number): void {
 }
 
 /** The mark and the name, top right of every page, in the margin above the
- *  content — so a client report, a test card or the day's sheet arrives as
+ *  content — so a customer report, a test card or the day's sheet arrives as
  *  Faultline's document wherever it is forwarded. */
 /* PAGES THAT CARRY THEIR OWN BRAND — the line standard card prints
    "Faultline" in its own foot, and the corner stamp landed on its dark band. */

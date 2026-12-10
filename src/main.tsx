@@ -17,6 +17,7 @@ import '@fontsource-variable/outfit/wght.css';
 import './styles.css';
 import './brand/tokens.css';
 import './brand/workspace.css';
+import './brand/floor.css';
 
 captureInstallOffer();
 

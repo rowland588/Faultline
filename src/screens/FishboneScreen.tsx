@@ -13,7 +13,7 @@
  * its countermeasures are the board's actions (pace_todos — cause_ref,
  * expect), its evidence the stops timed on the line (observations — cause_m).
  * WHERE IT SHOWS: here; first on the project's front page and first on the
- * line's page; and the client report draws each problem's fishbone from the
+ * line's page; and the customer report draws each problem's fishbone from the
  * same view (lib/fishbone.ts) so screen and paper cannot disagree.
  *
  * Nothing on this page is a new record. A problem is opened FROM something

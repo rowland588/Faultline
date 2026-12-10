@@ -39,11 +39,11 @@ export function loadAppSettings(again = false): Promise<AppSettings> {
 
 /** Saved for everyone — the administrator's only; the database is the guarantee. `''` clears it. */
 export async function saveMicrosoftClientId(value: string): Promise<{ ok: true } | { ok: false; why: string }> {
-  if (!supabase) return { ok: false, why: 'This device is not connected to Faultline’s cloud, so it can only be used on this device.' };
+  if (!supabase) return { ok: false, why: 'This device is not connected to Luna’s cloud, so it can only be used on this device.' };
   const { error } = await supabase.from('app_settings').upsert({ key: 'microsoft_client_id', value: value.trim(), updated_at: Date.now() });
   if (error) {
     const m = error.message ?? '';
-    return { ok: false, why: /row-level security|permission|42501/i.test(`${m} ${error.code ?? ''}`) ? 'Only Faultline’s administrator can save it for everyone.'
+    return { ok: false, why: /row-level security|permission|42501/i.test(`${m} ${error.code ?? ''}`) ? 'Only Luna’s administrator can save it for everyone.'
       : /check constraint|23514/i.test(`${m} ${error.code ?? ''}`) ? 'That is not an Application ID.'
       : /Failed to fetch|NetworkError|network/i.test(m) ? 'No signal — it was not saved. Try again when you are back online.' : m };
   }

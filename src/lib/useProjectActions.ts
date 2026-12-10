@@ -77,8 +77,8 @@ export function useEveryAction(projects: Project[], keep?: (r: RegisterProblem) 
 }
 
 /** EVERY ACTION OF THE ACTIVE CLIENT (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — its projects' actions and its lines' own
- *  problems; everything when one client or none is named, or All clients is chosen. Null until the lines are read, so another client's
- *  rows never flash. With the scope, so a page can say whose each row is under All clients. */
+ *  problems; everything when one client or none is named, or All customers is chosen. Null until the lines are read, so another client's
+ *  rows never flash. With the scope, so a page can say whose each row is under All customers. */
 export function useClientEveryAction(projects: Project[]): { read: ProjectActionsRead | null; cs: ClientScope } {
   const cs = useClientScope();
   const mine = useMemo(() => projects.filter(p => cs.project(p.id)), [projects, cs]);

@@ -4,7 +4,7 @@
  * something to own. So a line gets the same surface the project has, scoped to
  * itself: its problem, its numbers against target, its actions out of the
  * board, its wins, where it is limited, its own filmed walk — and its own
- * client report to send.
+ * customer report to send.
  *
  * Nothing here is a new implementation. Every part is the component the
  * project already uses, handed a line instead of a project, which is what makes
@@ -24,7 +24,7 @@
  * The line study (Capture · Analyse · Evidence · Meeting) is one line at the
  * foot, not a home of its own.
  *
- * What rolls upward: the project's client report reads every line's next steps,
+ * What rolls upward: the project's customer report reads every line's next steps,
  * wins and snags, so the owners filling these in ARE what the client ends up
  * reading. One source at the top, fed from underneath. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -126,7 +126,7 @@ function LineActionSheet({ projectId, editing, lines, onClose }: {
 
 /** WHERE EACH MACHINE IS — the first section of a line on a stage-gate job:
  *  the job's machines and their four gates, read off lib/install (the same
- *  reading the job's front page and the client report draw), tap a gate to
+ *  reading the job's front page and the customer report draw), tap a gate to
  *  open it. Its own component so the machines, their steps and their programs
  *  are read only on a stage-gate line. */
 function LineMachines({ projectId }: { projectId: string }) {
@@ -351,7 +351,7 @@ export function ProjectLineScreen({ projectId, lineId }: { projectId: string; li
           )}
         </div>
         <div className="pace-head-actions">
-          {/* The line's client report is drawn from the plan — the measures,
+          {/* The line's customer report is drawn from the plan — the measures,
               their targets and the board's actions. A handover has none of
               them, and its own A3 is printed from testing. It is the same
               document the project's Reports door lists, so it carries the
@@ -361,9 +361,9 @@ export function ProjectLineScreen({ projectId, lineId }: { projectId: string; li
             const at = `/pace-report?project=${projectId}&line=${lineId}`;
             return <ReportMenu papers={sixM ? [
               { label: `Status report — ${name}, 1 page`, for: 'For the client — where this line is, why, what is being done, who by when', make: () => nav(savingAt(at)) },
-              { label: `Client report — ${name}, every detail`, for: 'The gap on this line, where the loss is, each problem beside its fishbone', make: () => nav(savingAt(`${at}&doc=full`)) },
+              { label: `Customer report — ${name}, every detail`, for: 'The gap on this line, where the loss is, each problem beside its fishbone', make: () => nav(savingAt(`${at}&doc=full`)) },
             ] : [
-              { label: `Client report — ${name}, A3`, for: 'This line’s outcome, its numbers, the board and the walk', make: () => nav(savingAt(at)) },
+              { label: `Customer report — ${name}, A3`, for: 'This line’s outcome, its numbers, the board and the walk', make: () => nav(savingAt(at)) },
             ]} />;
           })()}
           {/* One thing, one place: the fishbone lens carries its own "I saw…"

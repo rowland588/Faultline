@@ -91,7 +91,7 @@ for (const width of [360, 1440]) {
 await p.evaluate(async () => (await import('/src/lib/activeClient.ts')).setActiveClient(''));
 await p.keyboard.press('Control+.'); await p.locator('[data-everything]').waitFor();
 await p.locator('[data-everything-record="workspace-B-study"]').waitFor();
-ok((await p.locator('[data-everything-record="workspace-B-study"]').innerText()).includes('Workspace B'), 'All clients restores other-client work and names its client');
+ok((await p.locator('[data-everything-record="workspace-B-study"]').innerText()).includes('Workspace B'), 'All customers restores other-client work and names its client');
 await p.keyboard.press('Escape');
 
 for (const width of [360, 820, 1440]) {

@@ -33,7 +33,7 @@ import { FishboneScreen } from './screens/FishboneScreen';
 import { SixMListScreen, SixMToolScreen } from './tools/sixm/SixMToolScreen';
 import { ServiceUnavailable } from './screens/ServiceUnavailable';
 /* OFF THE START-UP PATH, so not in the first download. One chunk held every
-   screen — the 1,500-line client report, the lever tree, the whole line-walk
+   screen — the 1,500-line customer report, the lever tree, the whole line-walk
    tree, the guide and the landing — a megabyte before the dashboard could
    paint, re-fetched on every deploy. The commissioning screens stay eager;
    these load the first time they are opened, behind the same splash. */
@@ -371,7 +371,7 @@ function app(route: Route, aiOn: boolean) {
   /* THE STAGE-GATE SURFACES, behind their model like the paced ones above.
      Unguarded, a lever tree or 3P job's link with /install, /fixes, /testing,
      /handover, /day or /report on the end drew that job as a stage-gate one —
-     gates, a commissioning list and a handover client report over a job that
+     gates, a commissioning list and a handover customer report over a job that
      has none of them. Materials, programs (which sends a paced job to its
      materials), notes and the line standard belong to every method. */
   const gate = (id: string, screen: React.ReactNode) =>
@@ -420,7 +420,7 @@ function app(route: Route, aiOn: boolean) {
     : <GoHome />;
   if (route.name === 'projectDashboard') return <ProjectDoor key={route.id} projectId={route.id ?? ''} />;
 
-  // The client report — its own route so the print output carries no app
+  // The customer report — its own route so the print output carries no app
   // chrome, only the two A3 pages.
   if (route.name === 'paceReport') return route.query.get('project') ? <PaceExecReport /> : <GoHome />;
 

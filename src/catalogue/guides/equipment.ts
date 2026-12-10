@@ -503,7 +503,7 @@ export const EQUIPMENT_GUIDES: Record<string, Guide> = {
       {
         step: 'Hand over and tell people',
         means: 'A machine is handed over when its hand-over list is done and signed; the project is done when every machine is. Production can accept a line with things still open — the record says what.',
-        doThis: 'Work through Hand over for each machine, then make the paper the reader needs from Report ▾ — the one-page status for the client every week, the full client report, the programs report, step and test cards.',
+        doThis: 'Work through Hand over for each machine, then make the paper the reader needs from Report ▾ — the one-page status for the client every week, the full customer report, the programs report, step and test cards.',
         youGet: 'A project that reads Handed over, with what it went with said beside it, and papers made from the records and never typed.',
       },
     ],
@@ -634,7 +634,7 @@ export const EQUIPMENT_GUIDES: Record<string, Guide> = {
     steps: [
       {
         step: 'Where it shows',
-        means: 'The pace is said beside “Are we on target?” on the front page, the day and the client report, and as a marker on the timeline. It never moves a date and never changes the verdict; it is said beside them.',
+        means: 'The pace is said beside “Are we on target?” on the front page, the day and the customer report, and as a marker on the timeline. It never moves a date and never changes the verdict; it is said beside them.',
         doThis: 'Open Now. The line under Are we on target? reads “At the pace so far, Hand over lands about Fri 14 Nov — 3 days after the date agreed”, with its working: “8 stages and tests done in the last 2 weeks · 7 to go”.',
         youGet: 'A forecast date, how many days it is from the date now expected (or the date agreed), and the count it came from.',
       },

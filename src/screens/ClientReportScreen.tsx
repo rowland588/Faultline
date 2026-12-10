@@ -125,7 +125,7 @@ async function buildPdf(r: ClientReport, withStandards: boolean): Promise<jsPDF>
   const { pinShot, photoShot } = await import('../lib/testReport');
   const { jsPDF } = await loadPdfLib();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  titlePdf(doc, `${r.name} — client report`);
+  titlePdf(doc, `${r.name} — customer report`);
   /* One picture a fix: where it is on the line if it was pinned, otherwise its
      first photo, with what is marked on it. Fetched before drawing — the
      drawer never touches the store. */
@@ -146,7 +146,7 @@ async function buildPdf(r: ClientReport, withStandards: boolean): Promise<jsPDF>
   return doc;
 }
 
-const fileName = (r: ClientReport, which: Which) => pdfFileName(r.name, which === 'status' ? 'status report' : which === 'programs' ? 'programs' : which === 'handover' ? 'handover report' : which === 'commissioning' ? 'commissioning report' : 'client report', todayISO());
+const fileName = (r: ClientReport, which: Which) => pdfFileName(r.name, which === 'status' ? 'status report' : which === 'programs' ? 'programs' : which === 'handover' ? 'handover report' : which === 'commissioning' ? 'commissioning report' : 'customer report', todayISO());
 
 export function ClientReportScreen({ projectId }: { projectId: string }) {
   const { projects, loading, rename } = useProjects();
@@ -175,7 +175,7 @@ export function ClientReportScreen({ projectId }: { projectId: string }) {
      no job and shown on the job's Programs page; every study, so a program
      proved by one on its line says so; the tests on any job that prove one. */
   const rec = useLineRecords();
-  /* THIS WEEK AND NEXT (lib/journey weekLine) — the line the front page says, on the status and client reports */
+  /* THIS WEEK AND NEXT (lib/journey weekLine) — the line the front page says, on the status and customer reports */
   const jr = useJourney(project);
   const week = useMemo(() => (jr ? weekLine(jr.input, jr.today, jr.started) : undefined), [jr]);
   /* THE REGISTER'S PROBLEMS taken for this job — "Problems for this job —
@@ -246,7 +246,7 @@ export function ClientReportScreen({ projectId }: { projectId: string }) {
     proofStudies: rec.studies, proofStandards: rec.standards, provingTests: rec.provingTests, ...lineFacts,
   }) : null), [ready, project, tt.assets, tt.tests, tt.items, mats.materials, progs.programs, studies, rec.studies, rec.standards, rec.provingTests, lineFacts]);
 
-  /* THE COMMISSIONING REPORT — the client report's reading of Commission,
+  /* THE COMMISSIONING REPORT — the customer report's reading of Commission,
      the handover reading's machines, and the programs the board counts:
      the job's and each line's this job has a test for (lib/commissionPrograms). */
   const commissioning = useMemo(() => (report && handover ? commissioningReport({
@@ -276,7 +276,7 @@ export function ClientReportScreen({ projectId }: { projectId: string }) {
       const how = await deliverPdf(await build(), fileName(report, which));
       setSaid(how === 'downloaded' ? 'Saved — open or send it from the bar below.' : 'Ready — open it from the bar below.');
     } catch (e) {
-      console.error('client report failed', e);
+      console.error('customer report failed', e);
       setErr(`The report could not be made${e instanceof Error && e.message ? ` — ${e.message}` : ''}. Try again; if it fails again, reload the app.`);
     } finally { setBusy(false); }
   };
@@ -307,7 +307,7 @@ export function ClientReportScreen({ projectId }: { projectId: string }) {
           thing to do here — Download it. The commissioning cards, the other paper this page makes, are
           under Report ▾. */}
       <PageHeader
-        title={which === 'programs' ? 'Programs report' : which === 'handover' ? 'Handover report' : which === 'commissioning' ? 'Commissioning report' : 'Client report'}
+        title={which === 'programs' ? 'Programs report' : which === 'handover' ? 'Handover report' : which === 'commissioning' ? 'Commissioning report' : 'Customer report'}
         says={which === 'status'
             ? 'One page: where we are, why we are not where we should be, and what we are doing about it. The one to send.'
             : which === 'programs'
@@ -547,7 +547,7 @@ export function ClientReportScreen({ projectId }: { projectId: string }) {
         </ol>
         {wide && (
           <div className="cr-page">
-            {preview ? <iframe title="The client report" src={preview} /> : <p className="sub">Drawing the report…</p>}
+            {preview ? <iframe title="The customer report" src={preview} /> : <p className="sub">Drawing the report…</p>}
           </div>
         )}
       </div>

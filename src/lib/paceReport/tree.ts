@@ -1,4 +1,4 @@
-/* THE LEVER TREE, ON PAPER — the client report's tree, scaled to its page by
+/* THE LEVER TREE, ON PAPER — the customer report's tree, scaled to its page by
  * changing the geometry (docs/STEADY.md, S4). */
 import {
   INK, MUTED, LINE,

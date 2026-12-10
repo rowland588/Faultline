@@ -484,8 +484,8 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
               </button>
             </li>
             <li>
-              <button type="button" className="pl-see-door" title="Luna, Faultline’s AI colleague, answers through the app; what you said is kept either way." onClick={() => nav(`/talk?line=${encodeURIComponent(wsId)}`)}>
-                <Icon name="mic" size={16} /><b>Talk it</b><span className="sr-only">Luna, Faultline’s AI colleague, answers through the app; what you said is kept either way.</span>
+              <button type="button" className="pl-see-door" title="Luna, your AI colleague, answers through the app; what you said is kept either way." onClick={() => nav(`/talk?line=${encodeURIComponent(wsId)}`)}>
+                <Icon name="mic" size={16} /><b>Talk it</b><span className="sr-only">Luna, your AI colleague, answers through the app; what you said is kept either way.</span>
               </button>
             </li>
           </ul>
@@ -848,7 +848,7 @@ export function ProductionLineScreen({ wsId, view = 'overview' }: { wsId: string
 
       </>);
       return view === 'overview'
-        ? <Fold id="line-more" title="More about this line" says="What Faultline has found, spread what works, eyes on the line, photos from walks, all tools, logs, projects, set-up" start={false}>{body}</Fold>
+        ? <Fold id="line-more" title="More about this line" says="What Luna has found, spread what works, eyes on the line, photos from walks, all tools, logs, projects, set-up" start={false}>{body}</Fold>
         : body; })()}
       {startingTool && <StartLineTool line={wsId} open onClose={() => setStartingTool(false)} />}
     </div>

@@ -1,6 +1,6 @@
 /* WHO PREPARED IT, ON A COVER (8 November, docs/STORY.md S1 — lib/brand). The blocks a client-facing paper's cover carries under its
  * band: the client it is for, the consultant's logo, "Prepared by Rowland Glew, Streamline Synergy", the strapline and the contact
- * line — nothing when no brand is saved. The line's full package, the story report (S2), the project report and the client report
+ * line — nothing when no brand is saved. The line's full package, the story report (S2), the project report and the customer report
  * draw them; every other paper keeps only the foot (reportKit stampBrand). */
 import { readBrand, preparedBy, type Brand } from '../brand';
 import { box, text } from './blocks';

@@ -152,7 +152,7 @@ export const visitState: Capability = {
 
 /* ── switch_client ── */
 export const switchClient: Capability = {
-  name: 'switch_client', title: 'The client you are in', kind: 'local',
+  name: 'switch_client', title: 'The customer you are in', kind: 'local',
   validate: raw => checkObject(raw, { client: { kind: 'string', label: 'the customer’s name', required: true, max: 80 } }),
   allowed: anyone,
   async run(_ctx, input: { client: string }): Promise<CapResult> {

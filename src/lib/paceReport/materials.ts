@@ -1,4 +1,4 @@
-/* MATERIALS, ON PAPER — the client report's materials sheets, the grid of
+/* MATERIALS, ON PAPER — the customer report's materials sheets, the grid of
  * weeks as lib/materials shades them, as many sheets as the list takes
  * (docs/STEADY.md, S4). */
 import {
@@ -153,7 +153,7 @@ export function materialsSheet(d: Doc, data: PaceReportData, page: number, pages
 
   if (withFoot) {
     setFont(d, 7, 'normal', MUTED);
-    d.text(fit(d, `${data.title} \u00b7 client report \u00b7 page ${page} of ${pages} \u2014 what we are waiting on`, CW * 0.8), M, H - M + 6);
+    d.text(fit(d, `${data.title} \u00b7 customer report \u00b7 page ${page} of ${pages} \u2014 what we are waiting on`, CW * 0.8), M, H - M + 6);
     d.text('Indigo from the week it is due \u00b7 green once it is in.',
       W - M, H - M + 6, { align: 'right' });
   }

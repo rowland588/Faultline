@@ -75,7 +75,7 @@ export function EveryActionScreen() {
   const { projects, loading } = useProjects();
   const asked=useRoute().query.get('open');
   useEffect(()=>{if(asked)openActionRecord(asked);},[asked]);
-  /* THE ACTIVE CLIENT'S (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — its projects and its lines; under All clients each row says whose */
+  /* THE ACTIVE CLIENT'S (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — its projects and its lines; under All customers each row says whose */
   const { read, cs } = useClientEveryAction(projects);
   if (loading || !read) return <p className="sub wrap">Reading every project’s actions…</p>;
   return <ActionsPage read={read} cs={cs} />;
@@ -94,9 +94,9 @@ function ActionsPage({ read, name, projectId, cs, line, source }: { read: Projec
     only === 'late' ? a.late : only === 'priority' ? a.priority === 'critical' || a.priority === 'high' : only === 'nobody' ? !a.who : true), [read, only,completed]);
   const groups: ActionGroup[] = useMemo(() => (completed || view === 'person' ? byPerson(shown) : view === 'date' || view === 'board' ? byDate(shown, read.today) : view === 'project' ? byProject(shown) : byWhere(shown)), [view, shown, read,completed]);
   const closing = actionsClosing(read.rows);
-  /* whose: the client named under All clients, on the rows and the paper's band */
+  /* whose: the client named under All customers, on the rows and the paper's band */
   const whose = (a: ProjectAction) => (cs?.all ? actionClient(cs, a) : '');
-  const band = cs?.filtering ? cs.client : cs?.all ? 'All clients' : '';
+  const band = cs?.filtering ? cs.client : cs?.all ? 'All customers' : '';
   const title = line ? `${name} · ${line.name}` : name ?? (band ? `Actions — ${band}` : 'Actions');
 
   const paper = async (person?: string) => {

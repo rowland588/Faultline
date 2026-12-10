@@ -263,7 +263,7 @@ function PaceExecReportA3() {
       // which project it is — "report.pdf" from three projects is three files
       // nobody can tell apart.
       const name = line ? `${project?.name ?? 'Project'} ${line.name}` : (project?.name ?? 'Project');
-      const how = await deliverPdf(pdf, pdfFileName(name, 'client report', todayISO()));
+      const how = await deliverPdf(pdf, pdfFileName(name, 'customer report', todayISO()));
       // Downloading is invisible on a phone, and "opened in a tab" needs saying
       // or it looks like nothing happened at all.
       if (how === 'ready') setSaveErr({ stale: false, msg: 'Your browser would not save it — open it from the bar below, and save or send it from there.' });
@@ -319,7 +319,7 @@ function PaceExecReportA3() {
           <button className="btn btn-ghost" onClick={() => nav(`/project/${projectId}`)}>← Back</button>
         </div>
         <p className="sub" style={{ padding: '40px 40px 12px' }}>That line isn’t on {project.name} any more, so it has no deck of its own.</p>
-        <button className="btn btn-primary" style={{ margin: '0 40px' }} onClick={() => nav(`/pace-report?project=${projectId}`)}>The project’s client report</button>
+        <button className="btn btn-primary" style={{ margin: '0 40px' }} onClick={() => nav(`/pace-report?project=${projectId}`)}>The project’s customer report</button>
       </div>
     );
   }
@@ -996,7 +996,7 @@ function PaceExecReportA3() {
       {/* THE PAGE HEADER (docs/STRUCTURE.md §5.4, B3): its name and its one action; the sheet under
           it is the paper itself. */}
       <div className="no-print">
-        <PageHeader title={`Client report${line ? ` — ${line.name}` : ''}`} says="A ready-to-send double-sided A3 — the sheet below is the paper."
+        <PageHeader title={`Customer report${line ? ` — ${line.name}` : ''}`} says="A ready-to-send double-sided A3 — the sheet below is the paper."
           primary={{ label: saving ? 'Building…' : 'Download', icon: 'download', run: () => void download(), disabled: saving }} />
       </div>
 
@@ -1023,7 +1023,7 @@ function PaceExecReportA3() {
             <p className="exec-eyebrow">
               {line
                 ? `${project?.name ?? 'Project'} · line report`
-                : project ? `${projectMethodLabel(project)} · client report` : hasTracker ? 'Client report' : 'Installation project · client report'}
+                : project ? `${projectMethodLabel(project)} · customer report` : hasTracker ? 'Customer report' : 'Installation project · customer report'}
             </p>
             <h1 className="exec-title">{title}</h1>
             <p className="exec-lede">{hasTracker ? subtitle : 'What we are proving · where the project is · who owes what, by when'}</p>
@@ -1111,7 +1111,7 @@ function PaceExecReportA3() {
         </div>
 
         <footer className="exec-foot">
-          <span>{title} · client report · page 1 of {pageCount} — {hasTracker ? 'the numbers' : 'what we are proving'}</span>
+          <span>{title} · customer report · page 1 of {pageCount} — {hasTracker ? 'the numbers' : 'what we are proving'}</span>
           <span>{hasTracker
             ? (hasDetail ? 'Every action is kept on the project’s board.' : 'No actions on the board yet.')
             : 'One card per test, with the fixes for it. Who owes what, in full, is further on.'}</span>
@@ -1357,7 +1357,7 @@ function PaceExecReportA3() {
         </div>
 
         <footer className="exec-foot">
-          <span>{title} · client report · page {pageCount} of {pageCount} — actions, attention &amp; movement</span>
+          <span>{title} · customer report · page {pageCount} of {pageCount} — actions, attention &amp; movement</span>
           <span>Generated {new Date(now).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
         </footer>
       </section>

@@ -45,7 +45,7 @@ const LINE_TABS: Record<string, string> = {
   projects: 'projects', setup: 'setup', 'set up': 'setup', logs: 'logs', performance: 'performance', figures: 'performance', kpis: 'performance',
 };
 const PROJECT_TABS: Record<string, string> = {
-  actions: 'actions', machines: 'machines', tools: 'tools', report: 'report', 'client report': 'report', journey: 'journey',
+  actions: 'actions', machines: 'machines', tools: 'tools', report: 'report', 'customer report': 'report', journey: 'journey',
   plan: 'plan', overview: '', 'front page': '', materials: 'materials',
 };
 const clean = (s: string) => s.trim().replace(/^[“"']|[”"']$/g, '').replace(/[.!?]+$/, '').trim();

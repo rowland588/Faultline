@@ -104,7 +104,7 @@ export function PlanScreen({ projectId }: { projectId: string }) {
         /* A GANTT, NOT A TIMELINE. Rowland: "build a proper Gantt chart view
            with dates across the top, showing easily on a calendar." The days
            are the columns and a bar sits on the days it means. Same marks —
-           the control room's drawer and the client report draw the timeline. */
+           the control room's drawer and the customer report draw the timeline. */
         <Gantt marks={st.plan} today={today} expectedAt={all.expectedAt} plannedAt={all.plannedAt} projectId={projectId}
           paceAt={paceOf({ tests: tt.tests, assets: tt.assets, today, expectedAt: all.expectedAt, plannedAt: all.plannedAt })?.at}
           name={project.name} tests={tt.tests} items={tt.items} walk={walk ?? undefined} assets={tt.assets} programs={progs.programs}

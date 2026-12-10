@@ -8,7 +8,7 @@
  * page with the calendar drawn again at the top, so every sheet reads alone.
  *
  * Used twice: on its own from the plan ("Download the plan"), and inside the
- * client report, straight after the front page. Grouped the way the screen
+ * customer report, straight after the front page. Grouped the way the screen
  * is: by machine (a header band each — lib/gantt withMachines) or by gate.
  */
 import type { jsPDF } from 'jspdf';

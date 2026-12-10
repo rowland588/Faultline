@@ -395,7 +395,7 @@ await run('J8b the Monday pack, from All reports', 1360, async (D, J) => {
   await download(D, J, 'Control room report — 1 page', door('Control room report'));
   await D.page.keyboard.press('Escape'); await D.page.waitForTimeout(600);
   const inSheet = (proj, t) => D.page.locator('.sheet').locator('section, div').filter({ hasText: new RegExp('^' + proj) }).locator('button.meet-report').filter({ hasText: t }).first();
-  for (const [proj, label] of [['Line 2 commissioning', 'Client report'], ['Line 7 pace', 'Client report']]) {
+  for (const [proj, label] of [['Line 2 commissioning', 'Customer report'], ['Line 7 pace', 'Customer report']]) {
     await everyPaper(D, J);
     const b = inSheet(proj, label);
     await press(D, J, `${proj}: ${label}`, (await b.count()) ? b : door(label));

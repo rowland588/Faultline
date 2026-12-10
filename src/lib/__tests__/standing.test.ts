@@ -1,5 +1,5 @@
 /* THE ONE SOURCE. Three surfaces read it — the project page, the phone and the
- * client report — so a mistake here is the same mistake in three places, one of
+ * customer report — so a mistake here is the same mistake in three places, one of
  * which gets emailed to a client.
  *
  * Every rule below is a decision that could quietly go the other way in a
@@ -183,7 +183,7 @@ describe('the plan', () => {
     expect(s.plan[0].tone).toBe('late');
   });
 
-  /* Page 1 of the client report said NOT PROVED for the run that had happened
+  /* Page 1 of the customer report said NOT PROVED for the run that had happened
      and not been called; the chart on page 2 drew it hollow blue — "still
      ahead". It happened, so it is filled; nobody has said whether it was good,
      so it is neither green nor red. */

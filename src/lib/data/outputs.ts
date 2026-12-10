@@ -643,5 +643,5 @@ export function evidenceSaid(r: DataResult): string {
     return `“${l.as}” — ${take} from ${side}, matched by ${match} with ${on} on the other side (its rows brought together by that key first, then joined)`;
   }).join('; ');
   const calc = (f.calcs ?? []).map(c => `“${c.as}” as ${c.a} ${c.op} ${typeof c.b === 'number' ? c.b : `“${c.b}”`} on each row`).join('; ');
-  return `${r.source.name}${r.source.sheet && r.source.kind === 'workbook' ? ` › ${r.source.sheet}` : ''}: ${what}${by ? ` by ${by}` : ''}${where ? `, where ${where}` : ''}${join ? `; join — ${join}` : ''}${calc ? `; ${calc}` : ''} — ${r.result.rowsMatched.toLocaleString('en-GB')} of ${r.result.rowsScanned.toLocaleString('en-GB')} rows, worked by Faultline’s code.`;
+  return `${r.source.name}${r.source.sheet && r.source.kind === 'workbook' ? ` › ${r.source.sheet}` : ''}: ${what}${by ? ` by ${by}` : ''}${where ? `, where ${where}` : ''}${join ? `; join — ${join}` : ''}${calc ? `; ${calc}` : ''} — ${r.result.rowsMatched.toLocaleString('en-GB')} of ${r.result.rowsScanned.toLocaleString('en-GB')} rows, worked by Luna’s code.`;
 }

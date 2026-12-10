@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom
  *
- * The 6M client report: the story from the records (sixmReport) and the paper
+ * The 6M customer report: the story from the records (sixmReport) and the paper
  * it pours (drawSixMReport). A job just started says so in a line; a problem's
  * every cause prints somewhere — on the drawn fish, or in the list that follows
  * when the fish cannot carry them all; the roots are read back; the board says
@@ -59,7 +59,7 @@ async function paper(r: SixMReport, draw: (doc: jsPDF, r: SixMReport) => Promise
 }
 const has = (flat: string, s: string) => flat.includes(s.replace(/\s+/g, ''));
 
-describe('the 6M client report', () => {
+describe('the 6M customer report', () => {
   it('says a job just started has no problem yet, in a line, on one page', async () => {
     const r = build([], [todo('a', 'Time the bagger stops for a week', { pillar: 'machine', due: '2026-10-10' })]);
     expect(r.problems).toHaveLength(0);
@@ -204,8 +204,8 @@ describe('the 6M client report', () => {
     const long = 'Site improvement — Lines 2A, 2B and the infeed: rate to 60 ppm and waste under 2% before the Christmas peak';
     const r = sixmReport({ project: { name: long }, data, problems: [], todos: [], lineId: 'L1', now: NOW });
     const { said } = await paper(r);
-    const foot = said.find(x => x.includes('client report'));
-    expect(foot).toMatch(/… — Line 2A {2}· {2}client report {2}· {2}4 Oct 2026$/);
+    const foot = said.find(x => x.includes('customer report'));
+    expect(foot).toMatch(/… — Line 2A {2}· {2}customer report {2}· {2}4 Oct 2026$/);
   });
 
   it('names every line when nothing is measured, and says "the lines" in the band', async () => {
@@ -376,7 +376,7 @@ describe('the 6M client report', () => {
     expect(said.filter(x => x === 'Problem 1 — Weigher breakdowns').length).toBe(1);
     expect(said.filter(x => x === 'Problem 1 — Weigher breakdowns (continued)').length).toBeGreaterThanOrEqual(doc.getNumberOfPages() - 2);
     for (let k = 1; k <= 6; k++) expect(has(flat, `end${k} (seen)`)).toBe(true);
-    expect(said.some(x => x.includes('…') && !x.includes('client report'))).toBe(false);
+    expect(said.some(x => x.includes('…') && !x.includes('customer report'))).toBe(false);
   });
 });
 

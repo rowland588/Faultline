@@ -25,23 +25,23 @@ export function ClientSwitch({ cs, here = [], onGoTo }: {
   const id = useId();
   if (!cs.several) return null;
   const pick = (c: string) => { m.setOpen(false); setActiveClient(c); if (c && here.length && !here.includes(c)) nav('/ai?find=work'); };
-  const now = cs.client || 'All clients';
+  const now = cs.client || 'All customers';
   return (
     <div className="part-menu nv-client" ref={m.box} data-client-switch={cs.client}>
       <button ref={m.button} type="button" className="nv-client-b" aria-haspopup="menu" aria-expanded={m.open} aria-controls={id}
-        onClick={() => m.setOpen(o => !o)} aria-label={`The client you are in: ${now} — change it`} title={`The client you are in: ${now}`}>
+        onClick={() => m.setOpen(o => !o)} aria-label={`The customer you are in: ${now} — change it`} title={`The customer you are in: ${now}`}>
         <span className="nv-client-l">{now}</span>
         <Icon name="chevronDown" size={14} />
       </button>
       {m.open && (
-        <div className="part-menu-list nv-client-list" role="menu" id={id} aria-label="Which client">
+        <div className="part-menu-list nv-client-list" role="menu" id={id} aria-label="Which customer">
           {cs.clients.map(c => (
             <button key={c} type="button" role="menuitemradio" aria-checked={cs.client === c} className={'part-menu-i' + (cs.client === c ? ' is-on' : '')} onClick={() => pick(c)}>
               <b>{c}</b><span>Only {c}’s lines, problems, projects and papers</span>
             </button>
           ))}
           <button type="button" role="menuitemradio" aria-checked={!cs.client} className={'part-menu-i' + (!cs.client ? ' is-on' : '')} onClick={() => pick('')}>
-            <b>All clients</b><span>Every business at once — each row says whose it is</span>
+            <b>All customers</b><span>Every business at once — each row says whose it is</span>
           </button>
           {/* C3: START A VISIT — the consultant's one primary, at the client chosen or a new one */}
           <button type="button" role="menuitem" className="part-menu-i nv-client-visit" data-client-start-visit onClick={() => { m.setOpen(false); openStartVisit(cs.client || undefined); }}>

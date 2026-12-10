@@ -77,7 +77,7 @@ export const KINDS: Record<ProjectKind, KindFacts> = {
     reportTo: id => `/project/${id}/report`,
     papers: [
       { key: 'status', label: 'Status report — 1 page', for: 'For the client — where it is, why it is not where it should be, what is being done', to: id => `/project/${id}/report` },
-      { key: 'client', label: 'Client report — every detail', for: 'The full report: the gates, the plan, the fixes, who owes what', to: id => `/project/${id}/report?doc=full` },
+      { key: 'client', label: 'Customer report — every detail', for: 'The full report: the gates, the plan, the fixes, who owes what', to: id => `/project/${id}/report?doc=full` },
       journey,
     ],
   },
@@ -87,7 +87,7 @@ export const KINDS: Record<ProjectKind, KindFacts> = {
     reportTo: id => `/pace-report?project=${id}`,
     papers: [
       { key: 'status', label: 'Status report — 1 page', for: 'For the client — where the lines are, why, what is being done, who by when', to: id => `/pace-report?project=${id}` },
-      { key: 'client', label: 'Client report — every detail', for: 'The gap, where the loss is, each problem beside its fishbone', to: id => `/pace-report?project=${id}&doc=full` },
+      { key: 'client', label: 'Customer report — every detail', for: 'The gap, where the loss is, each problem beside its fishbone', to: id => `/pace-report?project=${id}&doc=full` },
       journey,
     ],
   },
@@ -96,7 +96,7 @@ export const KINDS: Record<ProjectKind, KindFacts> = {
     ownWork: 'the actions on the board',
     reportTo: id => `/pace-report?project=${id}`,
     papers: [
-      { key: 'client', label: 'Client report — A3', for: 'The outcome and what has to be true for it, the numbers, the board, the walk', to: id => `/pace-report?project=${id}` },
+      { key: 'client', label: 'Customer report — A3', for: 'The outcome and what has to be true for it, the numbers, the board, the walk', to: id => `/pace-report?project=${id}` },
       journey,
     ],
   },

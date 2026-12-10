@@ -117,7 +117,7 @@ export async function drawClientReport(doc: jsPDF, report: ClientReport, extras:
     font(doc, 7.5, 'normal', MUTED);
     const num = `${i} of ${pages}`;
     const room = pw - 2 * M - doc.getTextWidth(num) - 16;
-    doc.text(fitLine(doc, `${r.name}  ·  client report  ·  ${r.printed}`, room), M, ph - 18);
+    doc.text(fitLine(doc, `${r.name}  ·  customer report  ·  ${r.printed}`, room), M, ph - 18);
     doc.text(num, pw - M, ph - 18, { align: 'right' });
   }
 }

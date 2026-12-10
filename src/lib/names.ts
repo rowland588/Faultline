@@ -9,7 +9,7 @@
  * NOT A SUPPLIER LIST. A list of suppliers to keep would be a new noun to
  * maintain, and the names are already on the records. This reads the names
  * that are there, decides which spellings are plainly the same company, and
- * says so — the board and the client report both group by it, and the board
+ * says so — the board and the customer report both group by it, and the board
  * offers to make the records agree.
  *
  * WHAT COUNTS AS THE SAME. Case and punctuation do not matter. Doubled

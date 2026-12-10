@@ -93,7 +93,7 @@ const RESULTS = [
   'Passed',
 ];
 /* What the team said about how a stage went ("Say how it went") — the step's
-   account, which the client report prints under each gate. Short and long,
+   account, which the customer report prints under each gate. Short and long,
    and one that runs past a page, to prove it wraps and breaks whole. */
 const ACCOUNTS = [
   'Done to plan.',
@@ -118,7 +118,7 @@ const WHO = ['Ilapak UK', 'Ishida Europe', 'Domino UK', 'Mettler-Toledo', 'Brill
 
 /** A PHOTO WITH MARKS ON IT (MediaRef.pins, ui/Evidence) — a real picture in
  *  the store, so every document that prints it draws the numbered marks on
- *  it and lists their words beside it: the fix card, the client report's fix
+ *  it and lists their words beside it: the fix card, the customer report's fix
  *  card and the day's pictures. One mark is long, to prove it wraps whole. */
 async function markedPhoto(notes: string[]): Promise<MediaRef> {
   const cv = document.createElement('canvas');
@@ -301,7 +301,7 @@ export async function seedReportJob(size: 'tiny' | 'huge'): Promise<ReportJob> {
   });
 
   /* Fixes: thirty, long problems, due across the month. The first (the fix
-     card's) and one still open (the client report's) each carry a photo with
+     card's) and one still open (the customer report's) each carry a photo with
      marks on it. */
   const marked = [
     await markedPhoto(['Seal jaw face scored across the middle', 'Heater lead chafed where it passes the guard']),
@@ -375,7 +375,7 @@ export async function seedReportJob(size: 'tiny' | 'huge'): Promise<ReportJob> {
   /* A VALUE STREAM MAP (lib/ie/steps), and a fix raised from one of its
      steps — the pallet waiting for QA release — walked again as its proof:
      that step's wait before → after, then the lead time, and the steps still
-     carried from before said, on the fix's card, the client report and the
+     carried from before said, on the fix's card, the customer report and the
      Evidence appendix. */
   if (size === 'huge' && mapFixId) {
     const at = (k: number) => t - k * 60_000, H = 3600;
@@ -645,7 +645,7 @@ export async function seedRandomJob(seed: number): Promise<ReportJob> {
 
 
 /* ---------------------------------------------------------------------------
- * A 6M JOB AT THE TWO EDGES — for proving the running line's client report.
+ * A 6M JOB AT THE TWO EDGES — for proving the running line's customer report.
  *
  * TINY is a job just started: one line, its measure and target, two readings,
  * two actions nobody has tied to a cause yet, and one problem just opened

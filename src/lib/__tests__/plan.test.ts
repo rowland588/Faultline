@@ -1,7 +1,7 @@
 /* The arithmetic of putting the job on an axis.
  *
  * Tested here rather than through a screenshot because the screen and the
- * client report both take these numbers, and a mark in the wrong place is the
+ * customer report both take these numbers, and a mark in the wrong place is the
  * kind of fault that looks plausible in a picture and is obvious in a number.
  */
 import { describe, it, expect } from 'vitest';

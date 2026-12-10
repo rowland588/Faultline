@@ -1,5 +1,5 @@
 /* FC-178 — hygienic design review (knowledge/specs/FC-178-hygienic-design.md). There is no formula from a standard to check against: the figures are
- * counts of what the reviewers typed, hand-counted on the example below — and the grades and gates are Faultline's, which the tests hold the words of. */
+ * counts of what the reviewers typed, hand-counted on the example below — and the grades and gates are Luna's, which the tests hold the words of. */
 import { describe, expect, it } from 'vitest';
 import type { ScoredRow } from '../../../lib/study';
 import def from '../../scored/defs/hygienic-design';
@@ -21,12 +21,12 @@ describe('a new slicer at FAT, hand-counted', () => {
     expect(r.open.map(p => p.grade)).toEqual(['critical', 'critical', 'major', 'minor']);
     expect(r.open[0].name).toMatch(/hollow rollers/); // the late one is first of the criticals
   });
-  it('says the gates are Faultline’s and what must close before SAT', () => {
+  it('says the gates are Luna’s and what must close before SAT', () => {
     const s = summarizeHygiene(r);
     expect(s.verdict).toBe('3 to close before SAT');
     expect(s.tone).toBe('r');
     expect(s.sentence).toBe('12 of 18 points checked, 1 do not apply. 4 findings open — 2 critical, 1 major, 1 minor; 1 past their day. 1 finding closed and re-checked. 2 critical findings must close before shipment (FAT) — or the design changes. 1 major finding must close before site acceptance (SAT).');
-    expect(s.caveats[1]).toMatch(/grades.*and the gates.*are Faultline’s own/);
+    expect(s.caveats[1]).toMatch(/grades.*and the gates.*are Luna’s own/);
     expect(s.caveats[0]).toMatch(/not an EHEDG, EN 1672-2 or EN ISO 14159 assessment/);
     expect(Object.fromEntries(s.tiles.map(t => [t.k, t.v]))).toMatchObject({ Checked: '12 of 18', 'Open findings': '4', 'To close before SAT': '3', Closed: '1', 'Past their day': '1' });
     expect(s.money).toBeUndefined();

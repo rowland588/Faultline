@@ -25,7 +25,7 @@ const STATUS: Record<string, string> = { partial: 'only part read', failed: 'cou
 type Check = { state: 'checking' } | { state: 'same' } | { state: 'newer'; item: MsItem } | { state: 'newer-link'; file: File; origin: LinkOrigin } | { state: 'reading' } | { state: 'error'; why: string };
 
 export function LunaFiles({ onRead }: { onRead?: (f: File, o: FileOrigin, /** whose the listed file is — a newer version is the same customer's */ customer?: string) => void }) {
-  /* the customer in hand (the top bar): their files and the files said to be no one's; All clients — every file, each its own */
+  /* the customer in hand (the top bar): their files and the files said to be no one's; All customers — every file, each its own */
   const cs = useClientScope();
   const client = cs.filtering ? cs.client : '';
   const [rows, setRows] = useState<(Source & { whose: string; earlier: number })[]>([]);
