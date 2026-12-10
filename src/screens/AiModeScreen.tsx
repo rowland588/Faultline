@@ -2870,12 +2870,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             {!headCalm && <button type="button" className="btn ai-ctx-b" aria-pressed={panelOpen} onClick={toggleWide} title={panelOpen ? 'Put the side panel away' : 'Side panel — context and work'} data-ai-ctx-b>
               <Icon name="board" size="1.05em" />{panelOpen ? 'Hide panel' : 'Side panel'}
             </button>}
-            {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings, search and recent work" items={slimMenuItems} />}
+            {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings" items={slimMenuItems} />}
           </div>
         </header>
         {barSlot && createPortal(
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
-            <MoreMenu label="Settings" named="Settings, search and recent work" cls="nv-luna-b" items={slimMenuItems} />
+            <MoreMenu label="Settings" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
         {!envCalmEmpty && !takingDown && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
         {!envCalmEmpty && !takingDown && (
