@@ -4,8 +4,8 @@
  * (lib/data/investigation/toReport) is the first. Browser only through jsPDF; the drawing itself is pure. */
 import type { jsPDF } from 'jspdf';
 import type { Block, Frame } from '../report/flow';
-import { SIZE, font, lead, text, wrap } from '../report/blocks';
-import { INK, INK2, LINE, MUTED, WARN, BRAND, ACCENT } from '../reportKit';
+import { SIZE, font, lead, rows, text, wrap } from '../report/blocks';
+import { INK, INK2, LINE, MUTED, WARN, BRAND, ACCENT, nameFont, san } from '../reportKit';
 import { C, SEVERITY_COLOUR, SEVERITY_SOFT } from './investigation/drawings';
 import { FIGURE_SOURCE_WORD, SEVERITY_SAID, type ReportAction, type ReportCalc, type ReportCover, type ReportSection } from './outputs';
 
@@ -20,11 +20,14 @@ function pill(d: Doc, x: number, y: number, said: string, fill: string, ink: str
   return w;
 }
 const pillW = (d: Doc, said: string, size = 6.5) => { font(d, size, 'bold'); return d.getTextWidth(said.toUpperCase()) + 9; };
+/* Headings, big numbers and titles are set in the app's name face (Outfit, embedded by lib/savePdf), the body in its own sans — the
+   kit's two faces. Both fall back to Helvetica where the files could not be read (a test, an offline device). */
+const nameWrap = (d: Doc, said: string, w: number, size: number): string[] => { nameFont(d, size, INK); const t = san(said); return t ? (d.splitTextToSize(t, Math.max(10, w)) as string[]) : []; };
 
 /** A section's head as a card: the severity's colour down its side, the stage above the heading, the severity in a pill. */
 export function cardHead(s: Pick<ReportSection, 'heading' | 'severity' | 'stage'>): Block {
   const sev = s.severity;
-  const lines = (f: Frame) => wrap(f.doc, s.heading, f.w - 30 - (sev ? pillW(f.doc, SEVERITY_SAID[sev]) + 10 : 0), 12.5, 'bold');
+  const lines = (f: Frame) => nameWrap(f.doc, s.heading, f.w - 30 - (sev ? pillW(f.doc, SEVERITY_SAID[sev]) + 10 : 0), 13);
   const stage = (f: Frame) => (s.stage ? wrap(f.doc, s.stage, f.w - 30, SIZE.label, 'bold').slice(0, 2) : []);
   const h = (f: Frame) => 14 + stage(f).length * 10 + lines(f).length * 15.5 + 8;
   return {
@@ -37,7 +40,7 @@ export function cardHead(s: Pick<ReportSection, 'heading' | 'severity' | 'stage'
       f.doc.setFillColor(colour); f.doc.roundedRect(f.x, y, 5, hh, 2.5, 2.5, 'F');
       let top = y + 12;
       for (const l of stage(f)) { font(f.doc, SIZE.label, 'bold', MUTED); f.doc.text(l.toUpperCase(), f.x + 16, top + 5); top += 10; }
-      font(f.doc, 12.5, 'bold', INK);
+      nameFont(f.doc, 13, INK);
       lines(f).forEach((l, i) => f.doc.text(l, f.x + 16, top + 10 + i * 15.5));
       if (sev) pill(f.doc, f.x + f.w - 10 - pillW(f.doc, SEVERITY_SAID[sev]), y + 10, SEVERITY_SAID[sev], colour, '#ffffff');
     },
@@ -61,11 +64,11 @@ export function callout(label: string, said: string, tone: 'meaning' | 'open' = 
 }
 
 /** Headline figures as tiles, three to a row: the number large, what it is, the working in small print under it. An estimate is amber. */
-export function calcTiles(calcs: readonly ReportCalc[]): Block[] {
+export function calcTiles(calcs: readonly ReportCalc[], big = false): Block[] {
   const rowsOf: ReportCalc[][] = [];
   for (let i = 0; i < calcs.length; i += 3) rowsOf.push(calcs.slice(i, i + 3));
   return rowsOf.map((row, r) => {
-    const H = 92;
+    const H = big ? 112 : 92, NUM = big ? 26 : 19;
     return {
       height: () => H + 8, after: () => 8,
       draw: (f, y) => {
@@ -77,15 +80,15 @@ export function calcTiles(calcs: readonly ReportCalc[]): Block[] {
           f.doc.roundedRect(x, y, w, H, 7, 7, hero ? 'F' : 'FD');
           const tag = sourceSaid(c.source);
           pill(f.doc, x + w - 8 - pillW(f.doc, tag, 5.8), y + 7, tag, est ? C.amber : hero ? '#2b4670' : C.accentSoft, est ? '#ffffff' : hero ? '#ffffff' : sourceColour(c.source), 5.8);
-          font(f.doc, 19, 'bold', hero ? '#ffffff' : INK); f.doc.text(c.result, x + 10, y + 38);
+          nameFont(f.doc, NUM, hero ? '#ffffff' : INK); f.doc.text(c.result, x + 10, y + (big ? 46 : 38));
           const rw = f.doc.getTextWidth(c.result);
           font(f.doc, 8, 'normal', hero ? C.highlight : INK2);
           const unit = wrap(f.doc, c.unit, w - 24 - rw, 8)[0] ?? '';
-          f.doc.text(unit, x + 14 + rw, y + 38);
-          font(f.doc, 8, 'normal', hero ? '#dbe8f3' : INK2);
-          wrap(f.doc, c.label, w - 20, 8).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + 52 + k * 10));
+          f.doc.text(unit, x + 14 + rw, y + (big ? 46 : 38));
+          font(f.doc, big ? 9 : 8, 'normal', hero ? '#dbe8f3' : INK2);
+          wrap(f.doc, c.label, w - 20, big ? 9 : 8).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 62 : 52) + k * (big ? 11 : 10)));
           font(f.doc, 6.3, 'normal', hero ? C.highlight : MUTED);
-          wrap(f.doc, c.worked, w - 20, 6.3).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + 77 + k * 7.5));
+          wrap(f.doc, c.worked, w - 20, 6.3).slice(0, 2).forEach((l, k) => f.doc.text(l, x + 10, y + (big ? 94 : 77) + k * 7.5));
         });
         f.doc.setLineWidth(0.5);
       },
@@ -114,7 +117,7 @@ export function calcRow(c: ReportCalc): Block {
       f.doc.setFillColor(est ? C.amberSoft : '#ffffff'); f.doc.setDrawColor(est ? C.amber : LINE); f.doc.setLineWidth(0.6);
       f.doc.roundedRect(f.x, y, f.w, hh, 5, 5, 'FD');
       if (est) { f.doc.setFillColor(C.amber); f.doc.roundedRect(f.x, y, 3.5, hh, 1.7, 1.7, 'F'); }
-      font(f.doc, 12.5, 'bold', INK); f.doc.text(c.result, f.x + 10, y + 17);
+      nameFont(f.doc, 13, INK); f.doc.text(c.result, f.x + 10, y + 17);
       const rw = f.doc.getTextWidth(c.result);
       font(f.doc, 7.6, 'normal', INK2); f.doc.text(wrap(f.doc, c.unit, L - 16 - rw, 7.6)[0] ?? '', f.x + 13 + rw, y + 17);
       font(f.doc, 7.6, 'normal', INK2); p.label.forEach((l, i) => f.doc.text(l, f.x + 10, y + 29 + i * 9.5));
@@ -196,28 +199,134 @@ export function lineBlocks(said: string): Block[] {
   });
 }
 
-/** The cover of a report with a look: LUNA's dawn-navy band over the top of the page, its globe drawn in, the title large, then the
- *  flow walked. Drawn from the page's own edge (the band is full width), so it is the first thing on the first page. */
-export function coverBlock(o: { title: string; cover: ReportCover; mark: string; printed: string; art?: { dataUrl: string; width: number; height: number }; strip?: { dataUrl: string; width: number; height: number }; page: { w: number; top: number } }): Block {
+type Png = { dataUrl: string; width: number; height: number };
+const SOURCE_PILLS: Record<string, [string, string]> = { Measured: [C.accentSoft, C.accent], 'Stated on the walk': ['#e8eef5', '#354d68'], Convention: ['#e8eef5', '#354d68'], ESTIMATE: [C.amber, '#ffffff'] };
+
+/** The cover of a report with a look: LUNA's dawn-navy band over the top of the page, its globe drawn in, the title large (in the name
+ *  face), the flow walked, the key numbers as big tiles, and how to read the report — the whole page, so the report's first section
+ *  starts on the next. Drawn from the page's own edge (the band is full width). */
+export function coverBlock(o: { title: string; cover: ReportCover; mark: string; printed: string; note?: string; art?: Png; strip?: Png; page: { w: number; top: number } }): Block {
   const BAND = 340;
   return {
-    height: () => BAND + 150, after: () => 0,
+    height: f => f.bottom - f.top - 1, after: () => 0,
     draw: (f, y) => {
       const d = f.doc, top = y - o.page.top;
       d.setFillColor(C.ink); d.rect(0, top, o.page.w, BAND, 'F');
       d.setFillColor(C.action); d.triangle(0, top + BAND, o.page.w, top + BAND * 0.35, o.page.w, top + BAND, 'F');
       if (o.art) { try { d.addImage(o.art.dataUrl, 'PNG', 0, top, o.page.w, BAND, undefined, 'FAST'); } catch { /* the band still prints */ } }
       d.setFillColor(C.sky); d.circle(f.x + 6, top + 44, 6, 'F');
-      font(d, 11, 'bold', '#ffffff'); d.text(o.mark.split('').join(' '), f.x + 18, top + 48);
-      font(d, 8.5, 'bold', C.highlight); d.text(o.cover.kicker.split('').join(' ').replace(/ {3}/g, '  '), f.x, top + 200);
-      font(d, 28, 'bold', '#ffffff');
-      const t = wrap(d, o.title, f.w - 40, 28, 'bold').slice(0, 3); font(d, 28, 'bold', '#ffffff');
-      t.forEach((l, i) => d.text(l, f.x, top + 232 + i * 32));
-      let x = f.x; const py = top + 232 + t.length * 32 - 6;
+      nameFont(d, 12, '#ffffff'); d.text(o.mark.split('').join(' '), f.x + 18, top + 48);
+      font(d, 8.5, 'bold', C.highlight); d.text(o.cover.kicker.split('').join(' ').replace(/ {3}/g, '  '), f.x, top + 196);
+      const t = nameWrap(d, o.title, f.w - 40, 30).slice(0, 3);
+      nameFont(d, 30, '#ffffff'); t.forEach((l, k) => d.text(l, f.x, top + 230 + k * 34));
+      let x = f.x; const py = top + 230 + t.length * 34 - 8;
       for (const m of o.cover.meta) { font(d, 8.5, 'normal', '#ffffff'); const w = d.getTextWidth(m) + 16; d.setDrawColor('#5d7ba3'); d.setLineWidth(0.6); d.roundedRect(x, py, w, 16, 8, 8, 'S'); d.text(m, x + 8, py + 11); x += w + 6; }
-      font(d, SIZE.label, 'bold', ACCENT); d.text('THE FLOW WALKED', f.x, top + BAND + 30);
-      if (o.strip) { const k = f.w / o.strip.width; try { d.addImage(o.strip.dataUrl, 'PNG', f.x, top + BAND + 38, f.w, o.strip.height * k, undefined, 'FAST'); } catch { /* the words still print */ } }
-      font(d, 8, 'normal', MUTED); d.text('Printed ' + o.printed + '.', f.x, top + BAND + 140);
+      let yy = top + BAND + 26;
+      font(d, SIZE.label, 'bold', ACCENT); d.text('THE FLOW WALKED', f.x, yy);
+      yy += 8;
+      if (o.strip) { const k = f.w / o.strip.width, h = o.strip.height * k; try { d.addImage(o.strip.dataUrl, 'PNG', f.x, yy, f.w, h, undefined, 'FAST'); } catch { /* the words still print */ } yy += h + 24; }
+      const figs = o.cover.figures ?? [];
+      if (figs.length) {
+        font(d, SIZE.label, 'bold', ACCENT); d.text('THE KEY NUMBERS', f.x, yy);
+        calcTiles(figs.slice(0, 3), true)[0].draw(f, yy + 8);
+      }
+      /* how to read it, and what the tags mean — at the foot of the page */
+      const note = o.note ? wrap(d, o.note, f.w - 28, 8.5) : [];
+      const ph = 34 + note.length * 11 + 28, py2 = f.bottom - ph - 4;
+      d.setFillColor(C.soft); d.roundedRect(f.x, py2, f.w, ph, 8, 8, 'F');
+      font(d, SIZE.label, 'bold', ACCENT); d.text('HOW TO READ THIS REPORT', f.x + 14, py2 + 16);
+      font(d, 8.5, 'normal', INK2); note.forEach((l, k) => d.text(l, f.x + 14, py2 + 30 + k * 11));
+      let px = f.x + 14; const pyy = py2 + 34 + note.length * 11;
+      for (const [said, [bg, ink]] of Object.entries(SOURCE_PILLS)) { if (said === 'Convention') continue; px += pill(d, px, pyy, said, bg, ink, 6.5) + 6; }
+      font(d, 8, 'normal', MUTED); d.text('Printed ' + o.printed + '.', f.x + f.w - 14 - d.getTextWidth('Printed ' + o.printed + '.'), pyy + 8);
     },
   };
+}
+
+/** A themed table for a report with a look: the ink header, soft zebra rows, the first column in bold, a source tag drawn as a pill, and
+ *  — when it has one — the note under it as the table's last row, so it can never be left alone on a page of its own. */
+export function themedTable(table: { headings: string[]; rows: string[][] }, note?: string): Block {
+  const cols = table.headings.length;
+  const weight = table.headings.map((h, c) => Math.min(44, Math.max(9, h.length, ...table.rows.map(r => (SOURCE_PILLS[r[c]] ? 10 : r[c].length)))));
+  const widths = (f: Frame) => { const sum = weight.reduce((a, b) => a + b, 0); return weight.map(w => (w / sum) * f.w); };
+  const cell = (f: Frame, c: string, w: number, bold: boolean) => wrap(f.doc, c, w - 12, 8.5, bold ? 'bold' : 'normal');
+  const rowOf = (cells: string[], header: boolean, zebra: boolean) => {
+    const h = (f: Frame) => 9 + Math.max(1, ...cells.map((c, k) => (SOURCE_PILLS[c] ? 1 : cell(f, c, widths(f)[k], header || k === 0).length))) * 11;
+    return {
+      h,
+      draw: (f: Frame, y: number) => {
+        const hh = h(f), ws = widths(f); let x = f.x;
+        if (header) { f.doc.setFillColor(C.ink); f.doc.rect(f.x, y, f.w, hh, 'F'); }
+        else if (zebra) { f.doc.setFillColor(C.soft); f.doc.rect(f.x, y, f.w, hh, 'F'); }
+        cells.forEach((c, k) => {
+          const bold = header || k === 0, pillIs = !header && SOURCE_PILLS[c];
+          if (pillIs) pill(f.doc, x + 6, y + (hh - 11.5) / 2, c, pillIs[0], pillIs[1], 6.3);
+          else { const lines = cell(f, c, ws[k], bold); font(f.doc, 8.5, bold ? 'bold' : 'normal', header ? '#ffffff' : INK); f.doc.text(lines, x + 6, y + 11); }
+          x += ws[k];
+        });
+        if (!header) { f.doc.setDrawColor(C.line); f.doc.setLineWidth(0.4); f.doc.line(f.x, y + hh, f.x + f.w, y + hh); }
+      },
+    };
+  };
+  const noteRow = note ? [{
+    h: (f: Frame) => 10 + 22 + wrap(f.doc, note, f.w - 28, SIZE.body).length * lead(SIZE.body, f.density) + 6,
+    draw: (f: Frame, y: number) => {
+      const lines = wrap(f.doc, note, f.w - 28, SIZE.body), hh = 22 + lines.length * lead(SIZE.body, f.density) + 6;
+      f.doc.setFillColor(C.accentSoft); f.doc.roundedRect(f.x, y + 10, f.w, hh, 6, 6, 'F');
+      font(f.doc, SIZE.label, 'bold', C.accent); f.doc.text('WHAT IT SAYS', f.x + 14, y + 23);
+      font(f.doc, SIZE.body, 'normal', INK); lines.forEach((l, k) => f.doc.text(l, f.x + 14, y + 36 + k * lead(SIZE.body, f.density)));
+    },
+  }] : [];
+  void cols;
+  return rows({ header: rowOf(table.headings, true, false), rows: [...table.rows.map((r, k) => rowOf(r, false, k % 2 === 1)), ...noteRow], after: 'm' });
+}
+
+/** WHERE WE ATTACK AS A POSTER (a fixed page, lib/report/blocks fixedPage): the target large on a navy band, the headline numbers as big
+ *  tiles, the flow strip with the target marked, and every action as a numbered card with its owner and date, spread to fill the page.
+ *  Returns false — drawing nothing — when it will not all fit on the one page (draw = false measures only); the caller then pours the
+ *  section as ordinary blocks, so nothing is ever cut or run over. A blank owner or date prints "to assign". */
+export function posterPage(d: Doc, o: { kicker: string; title: string; why: string[]; calcs: readonly ReportCalc[]; strip?: Png; actions: readonly ReportAction[]; mark: string }, g: { w: number; h: number }, draw: boolean): boolean {
+  const m = 42, cw = g.w - 2 * m, bottom = g.h - 42;
+  const frame: Frame = { doc: d, x: m, w: cw, top: m, bottom, density: 'comfortable', dry: false };
+  const title = nameWrap(d, o.title, cw - 8, 25);
+  const why = o.why.flatMap(p => wrap(d, p, cw - 8, 10.5));
+  if (title.length > 3 || why.length > 6) return false;
+  const hb = 92 + title.length * 29 + why.length * 13.5 + 20;
+  let y = hb + 18;
+  const tiles = (n: number) => calcTiles(o.calcs.slice(0, n), true);
+  let shown = tiles(o.calcs.length);
+  const stripH = o.strip ? (cw / o.strip.width) * o.strip.height : 0;
+  const act = o.actions.map(a => { const lines = wrap(d, a.text, cw - 190, 10.5); return { a, lines, need: 22 + (a.stage ? 10 : 0) + lines.length * 14 }; });
+  const GAP = 8;
+  const fixed = (t: Block[]) => y + t.reduce((s, b) => s + b.height(frame), 0) + (o.strip ? stripH + 26 : 0) + 22 + act.reduce((s, c) => s + c.need + GAP, 0);
+  if (fixed(shown) > bottom) { shown = tiles(3); if (fixed(shown) > bottom) return false; }
+  if (!draw) return true;
+  d.setFillColor(C.ink); d.rect(0, 0, g.w, hb, 'F');
+  d.setFillColor(C.action); d.triangle(g.w * 0.45, hb, g.w, hb - 70, g.w, hb, 'F');
+  d.setFillColor(C.target); d.roundedRect(m, 40, 104, 17, 8.5, 8.5, 'F');
+  font(d, 7, 'bold', '#ffffff'); d.text('PRIMARY TARGET', m + 12, 51.5);
+  d.setFillColor(C.sky); d.circle(g.w - m - 58, 48, 5, 'F'); nameFont(d, 11, '#ffffff'); d.text(o.mark.split('').join(' '), g.w - m - 48, 52);
+  font(d, 8.5, 'bold', C.highlight); d.text(o.kicker.toUpperCase(), m, 82);
+  nameFont(d, 25, '#ffffff'); title.forEach((l, k) => d.text(l, m, 114 + k * 29));
+  font(d, 10.5, 'normal', '#dbe8f3'); why.forEach((l, k) => d.text(l, m, 114 + title.length * 29 + 6 + k * 13.5));
+  for (const b of shown) { b.draw(frame, y); y += b.height(frame); }
+  if (o.strip) { font(d, SIZE.label, 'bold', ACCENT); d.text('WHERE IT SITS ON THE FLOW', m, y + 8); try { d.addImage(o.strip.dataUrl, 'PNG', m, y + 14, cw, stripH, undefined, 'FAST'); } catch { /* the actions still print */ } y += stripH + 26; }
+  font(d, SIZE.label, 'bold', ACCENT); d.text('WHAT WE DO, AND WHO', m, y + 8); y += 18;
+  const room = bottom - y - GAP * act.length, extra = act.length ? Math.min(30, Math.max(0, (room - act.reduce((s, c) => s + c.need, 0)) / act.length)) : 0;
+  act.forEach((c, n) => {
+    const hh = c.need + extra;
+    d.setDrawColor(LINE); d.setLineWidth(0.6); d.setFillColor('#ffffff'); d.roundedRect(m, y, cw, hh, 7, 7, 'FD');
+    d.setFillColor(C.target); d.circle(m + 20, y + hh / 2, 11, 'F');
+    nameFont(d, 12, '#ffffff'); d.text(String(n + 1), m + 20, y + hh / 2 + 4.2, { align: 'center' });
+    let ty = y + (hh - (c.need - 14)) / 2 + 5;
+    if (c.a.stage) { font(d, 6.8, 'bold', MUTED); d.text(c.a.stage.toUpperCase(), m + 40, ty + 3); ty += 10; }
+    font(d, 10.5, 'normal', INK); c.lines.forEach((l, k) => d.text(l, m + 40, ty + 9 + k * 14));
+    [['OWNER', c.a.owner], ['BY', c.a.due]].forEach(([k, v], j) => {
+      const blank = !(v && v.trim());
+      font(d, 6.5, 'bold', MUTED); d.text(k, m + cw - 130, y + hh / 2 - 6 + j * 17);
+      font(d, 8.5, blank ? 'normal' : 'bold', blank ? WARN : INK); d.text(blank ? 'to assign' : v!.trim(), m + cw - 100, y + hh / 2 - 6 + j * 17);
+    });
+    y += hh + GAP;
+  });
+  return true;
 }

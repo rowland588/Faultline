@@ -128,13 +128,16 @@ export interface ReportSectionExtras {
   actions?: ReportAction[];
   /** Photos one to a row (1) or two (2, the default for a report with a look). */
   photoColumns?: 1 | 2;
+  /** A fixed page: the section is drawn edge to edge on a page of its own (a poster handout) by the paper; the web page and Word draw it as any section. */
+  poster?: boolean;
   /** Starts on a page of its own — a handout that is printed on its own. */
   ownPage?: boolean;
 }
 /** One confirmed send of this report. Written by the app after the provider accepts it — never by the model. */
 export interface ReportSent { to: string; name?: string; at: number; subject: string }
 /** A report's look: 'investigation' is the trusted investigation report's LUNA cover and cards (lib/data/investigation). */
-export interface ReportCover { kicker: string; meta: string[]; drawing?: ReportDrawing }
+/** A report's cover: the kicker over the title, meta pills, a drawing, and up to three key numbers to fill the page's lower half. */
+export interface ReportCover { kicker: string; meta: string[]; drawing?: ReportDrawing; figures?: ReportCalc[] }
 export interface ConvReport { look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
