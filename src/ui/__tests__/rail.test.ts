@@ -267,8 +267,8 @@ describe('the menu is the same on every page', () => {
 
 describe('the phone\'s bar is the menu: Luna · Tools · Problem · Actions · More', () => {
   it('the same five everywhere; no ＋ for somebody who may not take a problem; the page you are on lit, never More', () => {
-    expect(menuBar(menuGroups('home', 'factory')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Problem', 'Actions', 'More']);
-    expect(menuBar(menuGroups('overview', 'line')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Problem', 'Actions', 'More']);
+    expect(menuBar(menuGroups('home', 'factory')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Add problem', 'Actions', 'More']);
+    expect(menuBar(menuGroups('overview', 'line')).map(l => l.label)).toEqual(['Luna', 'Tools', 'Add problem', 'Actions', 'More']);
     expect(menuBar(menuGroups('home', 'factory'), false).map(l => l.label)).toEqual(['Luna', 'Tools', 'Actions', 'More']);
     expect(menuBar(menuGroups('allactions', 'factory')).filter(l => l.on).map(l => l.label)).toEqual(['Actions']);
     expect(menuBar(menuGroups('tools', 'factory')).filter(l => l.on).map(l => l.label)).toEqual(['Tools']);

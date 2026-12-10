@@ -496,7 +496,7 @@ export function QuickSnagsScreen() {
            is the one word, Problems */
         title="Problems"
         says={<span className="qsl-says">{snags ? reading.says : 'Opening…'}</span>}
-        primary={canEditHere ? { label: 'Problem', icon: 'camera', run: () => openQuickSnag() } : undefined}
+        primary={canEditHere ? { label: 'Add problem', icon: 'camera', run: () => openQuickSnag() } : undefined}
         papers={[
           { label: 'Problems report', for: shownCount ? 'every problem shown, with its plan and journey' : 'no problem shown', disabled: !!busy || !shownCount, make: report },
           { label: 'Problem cards', for: shownCount ? 'a card for every problem shown, for the board' : 'no problem shown', disabled: !!busy || !shownCount, make: allCards },
@@ -568,8 +568,8 @@ export function QuickSnagsScreen() {
 
       {snags && here.length === 0 && (
         <EmptyState className="qsl-empty blank-list" title={away.length ? 'A fresh start.' : 'No problems yet.'}
-          action={canEditHere ? <button type="button" className="btn btn-primary" onClick={() => openQuickSnag()}><Icon name="camera" size="1.05em" />Problem</button> : undefined}>
-          Write the first — press <b>Problem</b>, say what is wrong, take a picture if it helps.
+          action={canEditHere ? <button type="button" className="btn btn-primary" onClick={() => openQuickSnag()}><Icon name="camera" size="1.05em" />Add problem</button> : undefined}>
+          Write the first — press <b>Add problem</b>, say what is wrong, take a picture if it helps.
         </EmptyState>
       )}
       {snags && (here.length > 0 || anyJobRows) && !groups.length && !shownJobs.length && <p className="sub">None here — try Open, or every line and project.</p>}

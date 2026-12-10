@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Reports, Actions list first, Add problem · 10 December 2026
+
+Luna → Reports (`#/ai/reports`, also "All reports ›" under Artifacts in the Notes & chats drawer, or by saying "saved reports"). It's a framed page with ‹ Luna. Under **Reports**, every conversation or walk with a report, newest first, each with **Hand over** (a PDF, made by the same hand-over as the conversation's button, with its words said under the row), **Word** and **Open**. Under **Saved pages**, every saved artifact, each with Open and Download. With none it says "No reports yet."
+
+Actions (`#/actions`, and a project's or line's): the list comes first. The six tiles sit under it in a fold, **The numbers**, which is shut on a phone and open at a desk. The ＋ in the phone's bar is now **Add problem** ("Add a problem here"), and the Problems page's primary button is **Add problem**.
+
 ## Walk notes, one voice pattern · 10 December 2026
 
 Luna → Walk notes (`#/ai/walks`, also from the Luna home and by saying "walk notes"). It's a framed page with the bottom bar and ‹ Luna. Start walk sits at the top, then every walk kept with Luna, newest first. Each row shows its name, its place and when, with **Continue** (opens it in voice, full screen) and **Open** (read it). With no walks it says "No walks yet." Luna's empty home leads with Start walk, Continue walk and Walk notes. A project's notes page and its More entry are now called **Meeting points**, so "Notes" no longer means two things.

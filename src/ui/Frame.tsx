@@ -517,7 +517,7 @@ function NavChrome({ groups, project, bar, home, kind = 'factory', line, onPage,
         {five.map(l => (
           <button key={l.key} type="button" className={'nv-bi' + (l.on ? ' is-on' : '') + (l.key === 'plus' ? ' is-plus' : '')} onClick={() => go(l)}
             aria-current={l.on ? 'page' : undefined}
-            aria-label={l.key === 'plus' ? 'Problem — a new problem, here' : l.late || l.failed || l.problem ? [l.label, l.late ? `${l.late} late` : '', l.failed ? `${l.failed} failed` : '', l.problem ? `${l.problem} a problem` : ''].filter(Boolean).join(', ') : undefined}>
+            aria-label={l.key === 'plus' ? 'Add a problem here' : l.late || l.failed || l.problem ? [l.label, l.late ? `${l.late} late` : '', l.failed ? `${l.failed} failed` : '', l.problem ? `${l.problem} a problem` : ''].filter(Boolean).join(', ') : undefined}>
             <span className={'nv-bi-ic' + (l.late || l.failed ? ' is-late' : l.problem ? ' is-problem' : '')}><Icon name={l.icon ?? 'board'} size={22} /></span>
             <span className="nv-bi-l">{l.label}</span>
           </button>
