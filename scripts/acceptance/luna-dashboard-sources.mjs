@@ -17,6 +17,12 @@ let waste=workbook('Waste.xlsx','Waste kg',7);
 let modelCalls=0;
 try {
   await t.seed();
+  await page.evaluate(async()=>{
+    const {activeClientNow}=await import('/src/lib/activeClient.ts');
+    const {startVisit}=await import('/src/lib/visits.ts');
+    const {client}=await activeClientNow();
+    await startVisit({client:client||'Sample factory',site:'Test site'});
+  });
   await page.route('**/functions/v1/assist',r=>{modelCalls++;return r.abort();});
   await page.route('**/functions/v1/link',r=>r.fulfill({headers:{'content-type':'application/octet-stream','x-link-name':'Waste.xlsx','x-link-resource':'b'.repeat(64),'x-link-etag':encodeURIComponent('"week1"'),'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag'},body:waste.buffer}));
   await t.go('#/ai');
@@ -32,6 +38,20 @@ try {
   const input=form.getByLabel('Dashboard workbooks');
   await input.setInputFiles([output,stops]);
   await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
+  const header=page.locator('header.nv-top:visible');
+  const account=header.getByRole('button',{name:/^Account/i});
+  await account.tap();
+  const profile=page.getByRole('dialog',{name:'Account',exact:true});
+  await profile.getByRole('button',{name:'Close',exact:true}).tap();
+  await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
+  await account.tap();await profile.waitFor();await page.keyboard.press('Escape');
+  await profile.waitFor({state:'detached'});
+  await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
+  const visit=header.locator('[data-visit-badge] button').first();
+  await visit.tap();
+  const openVisit=page.getByRole('menuitem',{name:/Open the visit/i});
+  await openVisit.tap({trial:true});
+  await visit.tap();
   await form.getByRole('button',{name:'SharePoint or OneDrive'}).tap();
   const ms=page.getByRole('dialog',{name:'Connect to Microsoft'});
   await ms.waitFor();
@@ -166,6 +186,9 @@ try {
   assert.deepEqual(addition,{same:true,count:1,retained:true});
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
+  await visit.tap();await openVisit.tap();
+  await page.waitForURL(/#\/visit\//);
+  await page.getByRole('button',{name:'End the visit',exact:true}).first().waitFor();
   assert.equal(modelCalls,0);
   console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with exact figures, a multimedia handover page, atomic layout edits, permission checks and undo on the same dashboard.');
 } catch(e) {
