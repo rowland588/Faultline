@@ -19590,7 +19590,12 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .door .door-globe { position: relative; z-index: 1; width: 100%; height: auto; aspect-ratio: 1; margin: 8px 0; }
 .door-intro { margin: 0; max-width: 24ch; font-size: clamp(22px, 2.4vw, 34px); line-height: 1.15; text-wrap: balance; color: var(--ink); }
 @media (min-width: 1100px) { .door-presence { width: clamp(200px, 22vw, 320px); } }
-@media (max-width: 719px) { .door-presence { width: 132px; } }
+@media (max-width: 719px) {
+  .door .door-main { padding-block: 12px; row-gap: 16px; }
+  .door .door-hero { gap: 8px; }
+  .door-presence { width: 112px; }
+  .door .door-globe { margin: 0; }
+}
 .door .door-name, .wordmark .wordmark-name { font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; letter-spacing: -.05em; }
 .door .door-lede { margin: 0; max-width: 44ch; text-wrap: pretty; }
 .door-maker { font-size: var(--t-detail); font-weight: 550; }
