@@ -88,7 +88,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   if (env) return (
     <header className="nv-top is-env">
       {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
-      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => openChats()} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
+      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => route.name === 'aiDashboards' ? nav('/ai?' + new URLSearchParams({...Object.fromEntries(route.query), drawer:'chats'})) : openChats()} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
         <Icon name="menu" size={20} />
       </button>}
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />

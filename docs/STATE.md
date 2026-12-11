@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Dashboard-led home · 11 December 2026
+
+Home opens Dashboards alongside Start walk. The Dashboards collection lists saved workbook dashboards within the active scope and opens the selected artifact and its conversation. Make a dashboard starts the existing source flow. The mobile source acceptance journey now starts on Home and reopens the saved dashboard from the collection.
+
 ## Workbook dashboard setup · 11 December 2026
 
 A dashboard can start from the Luna sidebar or the plus menu without an earlier conversation or result. Source selection uses the workbook reader, link connector and Microsoft picker. Files show their progress and suggested figure. Add data extends the same artifact, and Data sources → Update files handles subsequent deliveries. The synthetic browser gate exercises two uploads, a renamed duplicate, a file link and reopening the original dashboard.

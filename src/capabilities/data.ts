@@ -43,7 +43,7 @@ import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, so
 import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
 import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
 import { factsOfConversation, setSectionUpdating, setSessionFocus } from '../colleague/conversation';
-import { fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
+import { isLunaFolder, customerOfFolder, folderTitle, type LunaFolderFacts, fileInScope, filesInScope, folderIdOf, scopeOfChat, type ChatScope } from '../colleague/lunaFolder';
 import { activeClientNow } from '../lib/activeClient';
 import { archivedKeys, customerKey } from '../lib/customers';
 import { getStandingArtifact, standingArtifacts, type StandingArtifact } from '../colleague/htmlArtifacts';
@@ -1248,6 +1248,25 @@ export async function artifactsInHand(ctx: CapCtx, openFolder?: string): Promise
     if (s.filtering && customerKey(whose) !== customerKey(s.client)) return false;
     return true;
   });
+}
+
+/** Customer dashboard library. Project-scoped conversations still use artifactsInHand. */
+export async function dashboardsInHand(folder?:string) {
+  const [scope,studies] = await Promise.all([handScope(),listAllStudies()]);
+  const gone = archivedKeys(scope.archived);
+  const visible = (name:string) => name ? !gone.has(customerKey(name)) && (!scope.filtering || customerKey(name)===customerKey(scope.client)) : !scope.filtering || scope.clients.length<=1;
+  const live = new Map(studies.filter(s=>!s.deletedAt).map(s=>[s.id,s]));
+  const projects = new Map(studies.filter(s=>!s.deletedAt && isLunaFolder(s) && !(s.facts as LunaFolderFacts).projectArchivedAt && visible(customerOfFolder(s))).map(s=>[s.id,s]));
+  const available = !folder || projects.has(folder);
+  const items = (available ? await standingArtifacts(studies) : []).flatMap(artifact=>{
+    if (!artifact.recipe || (folder && artifact.folderId!==folder)) return [];
+    const project = artifact.folderId ? projects.get(artifact.folderId) : undefined;
+    if (artifact.folderId && !project) return [];
+    if (!visible(artifact.client || artifact.recipe.client || (project && customerOfFolder(project)) || '') || (artifact.recipe.client && !visible(artifact.recipe.client))) return [];
+    const chat = live.has(artifact.conversationId) ? artifact.conversationId : undefined;
+    return [{artifact,project:project && folderTitle(project),chat}];
+  }).sort((a,b)=>b.artifact.updatedAt-a.artifact.updatedAt);
+  return {items,available};
 }
 
 /* ── list_artifacts ── */
