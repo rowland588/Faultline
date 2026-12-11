@@ -35,14 +35,16 @@ try {
     await picker.setInputFiles(file);
     const receipt = page.locator('[data-workbook-receipt]').nth(n);
     await receipt.waitFor({ timeout: 60000 });
-    ok((await receipt.locator('[data-ai-code]').innerText()).trim() === 'August checks.xlsx is ready on this device. What would you like to do with it?', n ? 'repeat upload gives one plain receipt' : 'upload is acknowledged in the chat');
+    const opening = await receipt.locator('[data-ai-code]').innerText();
+    ok(['ready on this device', 'Station checks', 'Workstation', '7th Aug', 'Green', 'Amber'].every(word => opening.includes(word))
+      && !/what would you like|formulas|which column/i.test(opening), n ? 'repeat upload explains the workbook immediately' : 'first reply explains what the entries mean');
     ok(await page.locator('[data-whose-sheet], [data-mapping-ask]').count() === 0, 'no question about customers or people');
   }
   const source = await page.evaluate(async () => (await (await import('/src/capabilities/data.ts')).allSources()).some(s => s.facts.fileName === 'August checks.xlsx'));
   ok(!source, 'unfiled upload was not assigned to a customer');
   await page.locator('.ai-box').fill('What is this workbook actually for?');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  const answer = page.locator('.ai-turn.is-colleague').filter({ hasText: 'Read across a row' }).last();
+  const answer = page.locator('.ai-turn.is-colleague:not([data-workbook-receipt])').filter({ hasText: 'Read across a row' }).last();
   await answer.waitFor({ timeout: 30000 });
   const words = await answer.innerText();
   ok(['Station checks', 'Workstation', '7th Aug', '8th Aug'].every(s => words.includes(s)), 'explains the real sheet, its rows and its date headings');

@@ -2,7 +2,9 @@
 
 ## Local workbook uploads · 11 December 2026
 
-A local workbook gives one short receipt. The chat can inspect its sheets and answer questions. If several customers are available and none owns the chat, the workbook stays in the chat on this device. Date headings such as “7th Aug” identify calendar columns. The customer picker remains available when a connection needs an owner. A specific workbook instruction such as “Never add Crew” changes how that column is read in subsequent calculations and report packs.
+A local workbook immediately explains what its rows record and how to read them. A recognisable layout gets a purpose, and an unfamiliar layout gets a description grounded in its own labels. The chat can inspect its sheets and answer questions. If several customers are available and none owns the chat, the workbook stays in the chat on this device. Date headings such as “7th Aug” identify calendar columns. The customer picker remains available when a connection needs an owner. A specific workbook instruction such as “Never add Crew” changes how that column is read in subsequent calculations and report packs.
+
+A switch back to All customers in another tab now clears the previous customer when filing an upload. When revisiting a manufacturing discussion, the conversation history sent to the model includes a spoken replacement measurement such as “Scratch that, the stopwatch says twelve minutes.”
 
 ## Landing page · 11 December 2026
 

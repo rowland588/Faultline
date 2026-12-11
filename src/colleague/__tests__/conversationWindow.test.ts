@@ -41,6 +41,17 @@ describe('the history shared with the model', () => {
     expect(history[0].text).toContain('Hall A');
   });
 
+  it('keeps a spoken replacement measurement when a later shift asks about the original stop', () => {
+    const measured = person('Scratch that, the stopwatch says twelve minutes.', 'measured');
+    const history = [person('The capper jam took twenty minutes.', 'initial'), luna('Was that timed?', 'ask'),
+      person('That was my estimate.', 'estimate'), luna('Understood.', 'ack'), measured, luna('Understood.', 'ack2'),
+      ...Array.from({length: 80}, (_, i) => person('Routine handover filed.', String(i))),
+      person('How long did the capper jam take?', 'now')];
+    const sent = conversationWindow(history).turns;
+    expect(sent).toContainEqual(history[0]);
+    expect(sent).toContainEqual(measured);
+  });
+
   it('retrieves the original sentence from the middle of a long pasted shift handover', () => {
     const detail = 'Monarch uses the Kestrel clutch. Its supplier reference is XA-918.';
     const pasted = person('Briefing opens. ' + 'General shift notes. '.repeat(900) + detail + ' Routine shift notes.'.repeat(900) + ' End of briefing.', 'handover');

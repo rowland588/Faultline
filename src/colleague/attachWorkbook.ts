@@ -30,7 +30,7 @@ import { keepImport } from '../capabilities/intel/caps';
 export interface Attached { id: string; name: string; status: ColleagueWorkbook['status']; said: string; sourceId?: string }
 type Opts = { origin?: FileOrigin; lineId?: string; projectId?: string; /** The customer it is for, when the person was asked. */ client?: string; conversationOnly?: boolean; onProgress?: (p: Progress) => void };
 /** A workbook read into the conversation, its first look not said yet. */
-interface Read extends Attached { conversationOnly?: boolean; p: WorkbookProfile; lineId?: string; client?: string; localOnly: boolean }
+interface Read extends Attached { description?: string; conversationOnly?: boolean; p: WorkbookProfile; lineId?: string; client?: string; localOnly: boolean }
 
 /** Read `file` into conversation `c.conversationId` and acknowledge the file when ready. Throws if the workbook cannot be read. */
 export async function attachWorkbook(c: CapCtx & { conversationId: string }, file: File, o: Opts = {}): Promise<Attached> {
@@ -296,7 +296,7 @@ async function readLocked(c: CapCtx & { conversationId: string }, file: File, o:
     const said = `${readSaid} ${whereSaid(kept)}`;
     const named = src ? ` It is in the register as “${src.facts.name}” — name it as you like.` : unregistered;
     await appendAction(patchStudy, cid, { callId: uid(), name: 'workbook_read', title: 'Read a workbook', status: 'done', says: said + named, refs: [], at: Date.now() });
-    return { conversationOnly: o.conversationOnly, id, name: file.name, status: p.status, said: said + named, p, localOnly: kept !== 'kept', client: o.client, ...(src ? { sourceId: src.id } : {}), ...(o.lineId ? { lineId: o.lineId } : {}) };
+    return { description: src?.facts.description, conversationOnly: o.conversationOnly, id, name: file.name, status: p.status, said: said + named, p, localOnly: kept !== 'kept', client: o.client, ...(src ? { sourceId: src.id } : {}), ...(o.lineId ? { lineId: o.lineId } : {}) };
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     await noteWorkbook(c, { ...base, status: 'failed', why });

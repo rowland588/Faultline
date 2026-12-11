@@ -83,7 +83,7 @@ if (process.env.WB_SIZES_ONLY) {
     await t.go('#/ai', 500); await page.reload(); await page.waitForTimeout(2500);
     const w = make(`size-${rows}.xlsx`, rows, 11 + i);
     const r = await readOne(w, `size ${i + 1}`);
-    ok(r.said.includes(w.f.split('/').pop()) && /What would you like to do with it/.test(r.said), `size ${i + 1}: the upload receipt for the completed workbook`);
+    ok(r.said.includes(w.f.split('/').pop()) && /records time by reason/.test(r.said), `size ${i + 1}: the upload receipt for the completed workbook`);
     turns = 0;
     await round('Where are we losing the most production time?', [calls(['q', 'query_workbook', { sheet: 'Downtime', groupBy: ['Reason'], measures: [{ op: 'sum', column: 'Minutes' }] }]), then('…')]);
     const q = result('q'); const top = Object.entries(w.exp.minutesByReason).sort((a, b) => b[1] - a[1])[0];
@@ -101,7 +101,7 @@ const before = biggestPost;
 const progress = page.locator('[data-workbook-pct]').first().waitFor({ timeout: 60000 }).then(() => true, () => false);
 const r1 = await readOne(big, 'the acceptance workbook');
 ok(await progress && (await page.locator('[data-workbook-stop]').count()) === 0, '1 progress is visible while reading and Stop disappears after completion');
-ok(r1.said.includes('Plant 2 downtime.xlsx is ready on this device.') && r1.said.includes('What would you like to do with it'), '1 large file stays on this device and opens with the upload receipt');
+ok(r1.said.includes('Plant 2 downtime.xlsx is ready on this device.') && r1.said.includes('records time by reason'), '1 large file stays on this device and opens with the upload receipt');
 ok(biggestPost - before < 2_000_000 && biggestPost < 2_000_000, `1 nothing of the file sent anywhere — the largest request body was ${Math.round(biggestPost / 1024)} KB`);
 
 /* ---- 2 · ASK ---- */
@@ -191,7 +191,7 @@ await p2.close();
 const xls = join(dir, 'old.xls'); writeFileSync(xls, 'Date,Stop reason,Downtime (mins)\n2026-11-02,Film break,40\n');
 await attach(xls);
 await receipt(page, 'old.xls').waitFor({ timeout: 60000 });
-ok(/What would you like to do with it/.test(await receipt(page, 'old.xls').innerText()) && (await receipt(page, 'old.xls').innerText()).includes('old.xls is ready'), '8 a .xls that is really a table is read');
+ok(/records time by reason/.test(await receipt(page, 'old.xls').innerText()) && (await receipt(page, 'old.xls').innerText()).includes('old.xls is ready'), '8 a .xls that is really a table is read');
 await page.setViewportSize({ width: 390, height: 844 });
 await t.go('#/ai', 2500);
 await attach(make('small.xlsx', 20000, 51).f);

@@ -61,7 +61,7 @@ const say = async words => {
 
 /* ---- 1 · the colours painted by hand ---- */
 let turn = await attach(F.sep);
-ok(/What would you like to do with it/.test(await turn.innerText()), '1 the attachment opens with the upload receipt');
+ok(/Shift report/.test(await turn.innerText()), '1 the attachment opens with the upload receipt');
 let said = t.norm(await savedWorkbookReading(page, basename(F.sep)));
 const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 120)}"`);
 

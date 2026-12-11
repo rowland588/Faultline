@@ -43,7 +43,7 @@ async function choose(files) {
 }
 
 const receipt = await choose([F('may'), F('march'), F('april')]);
-ok(receipt.includes('3 workbooks are ready') && receipt.includes('What would you like to do with them?'), '1 one receipt for the three workbooks');
+ok(receipt.includes('3 workbooks are ready') && receipt.includes('Shift log'), '1 one receipt for the three workbooks');
 const looks = await page.evaluate(async () => {
   const studies = await (await import('/src/db.ts')).listAllStudies();
   const chat = studies.find(s => s.facts.looks?.some(l => l.name === 'shift-report-may.xlsx'));
@@ -73,7 +73,7 @@ await startLunaChat(page);
 await page.waitForTimeout(900);
 const partial = await choose([bad, F('april'), join(dir, 'strip-shift-report-march.xlsx')]);
 ok(partial.includes('Couldn’t open June shift report.xlsx'), '3 the receipt names the failed file');
-ok(partial.includes('2 workbooks are ready') && partial.includes('What would you like to do with them?'), '3 the receipt counts both readable files');
+ok(partial.includes('2 workbooks are ready') && partial.includes('Shift log'), '3 the receipt counts both readable files');
 ok(asks.length === 0, `3 still nothing sent (${asks.length})`);
 
 /* ---- 4 · the phone ---- */
