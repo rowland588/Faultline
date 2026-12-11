@@ -68,7 +68,7 @@ export function operationsReview(results:readonly DataResult[]) {
   });
   if (candidates.length !== 1) return;
   const {r,pair,reading} = candidates[0];
-  const rows = [...reading.lines].map(([key,[actual,plan]])=>({key,line:reading.labels.get(key)!,actual,plan,gap:plan-actual}))
+  const rows = [...reading.lines].map(([key,[actual,plan]])=>({key,line:reading.labels.get(key) ?? key,actual,plan,gap:plan-actual}))
     .sort((a,b)=>b.gap-a.gap || a.line.localeCompare(b.line));
   const actual=rows.reduce((n,row)=>n+row.actual,0), plan=rows.reduce((n,row)=>n+row.plan,0);
   if (plan <= 0) return;
@@ -94,7 +94,7 @@ export function operationsReview(results:readonly DataResult[]) {
   }
   if (stop) {
     const max=[...stop.lines.values()].reduce((highest,[n])=>Math.max(highest,n),0);
-    const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>stop.labels.get(k)!);
+    const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>stop.labels.get(k) ?? k);
     if (max>0 && stop.lines.size===1) investigation.push(leaders[0]+' recorded '+fmt(max)+' min of stops in this view.');
     else if (max>0) investigation.push(leaders.join(', ')+' recorded the most stop time ('+fmt(max)+' min). Check the event records before attributing the output gap to stops.');
   }
