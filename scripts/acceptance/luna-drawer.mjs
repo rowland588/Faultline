@@ -59,6 +59,8 @@ try {
   const search=drawer.getByRole('searchbox',{name:'Search chats'});
   await search.fill('original baseline');
   ok(await drawer.locator('[data-conv]:visible').count()===1 && await drawer.getByText('Find the original baseline').isVisible(),'Search reaches older chats outside the first eight');
+  await drawer.getByRole('button',{name:'New chat',exact:true}).click();
+  ok(await search.inputValue()==='' && !page.url().includes('?c=') && await page.getByRole('textbox',{name:'Ask Luna',exact:true}).isVisible(),'New chat starts from a filtered desktop list in one click');
   await search.fill('Seal quality review');
   ok(await drawer.getByText('Recheck the seal trial').isVisible(),'A project name also finds its recent conversations');
   await search.fill('');
@@ -126,6 +128,15 @@ try {
   await drawer.locator('[data-luna-project="Carton line recovery"]').click();
   await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).click();
   ok((await page.evaluate(()=>location.hash)).includes('drawer-chat-2') && !await drawer.isVisible(),'Choosing a project chat dismisses the phone drawer and opens the correct conversation');
+  await page.locator('.nv-top [data-ai-chats]:visible').click();
+  const newChat=drawer.getByRole('button',{name:'New chat',exact:true});
+  await touch(newChat);
+  await drawer.waitFor({state:'hidden'});
+  await page.getByRole('textbox',{name:'Ask Luna',exact:true}).waitFor();
+  ok(!page.url().includes('c=drawer-chat-2') && page.url().includes('folder='),'New chat on a phone opens a fresh project conversation');
+  await page.locator('.nv-top [data-ai-chats]:visible').click();
+  ok(await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).isVisible(),'The previous project chat is still available');
+
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.
 await page.goto('about:blank');
