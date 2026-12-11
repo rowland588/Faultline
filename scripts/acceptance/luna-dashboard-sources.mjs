@@ -141,9 +141,29 @@ try {
   assert.deepEqual(receipt,{failed:true,denied:true,unchanged:true,saved:true});
   await page.setViewportSize({width:1440,height:900});
   await askBoard('Undo the last page edit','Restored the previous page layout using the current data.');
-  assert.equal(await views.getByLabel('Site meeting',{exact:true}).count(),0);
+  await views.getByLabel('Site meeting',{exact:true}).waitFor({state:'detached'});
   await views.getByLabel('Shift handover',{exact:true}).check();
   await figure('Waste kg',9);
+  const addition=await page.evaluate(async({id,cid})=>{
+    const {runCall}=await import('/src/capabilities/registry.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const original=await getStandingArtifact(id);
+    const binding=original.recipe.queries.find(q=>q.source.name==='Waste.xlsx');
+    const ctx={conversationId:cid,now:Date.now()};
+    const call=(name,input)=>runCall(ctx,{id:crypto.randomUUID(),name,input},{confirmed:false});
+    const answer=await call('query_data',{source:binding.source.sourceId ?? binding.source.id,title:'Recorded waste by line',sheet:'Daily',groupBy:['Line'],measures:[{op:'sum',column:'Waste kg'}]});
+    if(!answer.ok)throw Error(answer.why);
+    const input={title:original.title,artifactId:id,resultIds:[answer.data.resultId]};
+    const appended=await call('save_dashboard',input);
+    if(!appended.ok)throw Error(appended.why);
+    const repeat=await call('save_dashboard',input);
+    if(!repeat.ok)throw Error(repeat.why);
+    const newest=await getStandingArtifact(id);
+    return {same:original.id===appended.data.artifactId && original.id===repeat.data.artifactId,
+      count:newest.recipe.queries.filter(q=>q.id===answer.data.resultId).length,
+      retained:newest.recipe.pages.some(p=>p.name==='Shift handover')};
+  },{id,cid:record.cid});
+  assert.deepEqual(addition,{same:true,count:1,retained:true});
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
   assert.equal(modelCalls,0);

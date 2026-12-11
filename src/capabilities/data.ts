@@ -1296,14 +1296,18 @@ export const listArtifacts: Capability = {
 export const saveDashboard: Capability = {
   name:'save_dashboard', title:'Save a KPI dashboard', kind:'local', allowed:anyone,
   validate:raw=>checkObject(raw,{title:{kind:'string',label:'the dashboard title',required:true,max:80},
+    artifactId:{kind:'string',label:'the existing dashboard ID',max:120},
     resultIds:{kind:'strings',label:'the KPI results',required:true,min:1,max:12}}),
-  async run(ctx,input:{title:string;resultIds:string[]}):Promise<CapResult> {
+  async run(ctx,input:{title:string;resultIds:string[];artifactId?:string}):Promise<CapResult> {
     const chat=await conversation(ctx);
     if(!chat.ok) return chat;
     const {results}=outputsOf(chat.s), ids=[...new Set(input.resultIds)];
+    const destination=input.artifactId ? (await artifactsInHand(ctx)).find(a=>a.id===input.artifactId && a.conversationId===chat.s.id) : undefined;
+    if (input.artifactId && (!destination?.recipe || ctx.level==='client')) return {ok:false,why:'Open the original dashboard in a conversation you can edit.'};
     const selected:DataResult[]=[], sections:ReportSection[]=[], charts:Chart[]=[];
     const methods:Record<string,'upload'|'link'|'microsoft'>={};
     for(const id of ids){
+      if (destination?.recipe?.queries.some(q=>q.id===id)) continue;
       const r=results.find(item=>item.id===id);
       if(!r || !Array.isArray(r.query.measures)) return {ok:false,why:'Use a source result from this conversation for each KPI. '+id+' does not identify one.'};
       const sourceId=r.source.sourceId ?? r.source.id;
@@ -1327,14 +1331,15 @@ export const saveDashboard: Capability = {
     const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprint));
     const reportId='kpi-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
     const publish=async()=>{
-      const existing=(await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
+      if (destination && !selected.length) return destination;
+      const existing=!destination && (await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
       if(existing) return existing;
       return dashboardWithSources(ctx,client,{id:reportId,title:input.title,sections,charts,
-        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods});
+        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods},destination);
     };
     const saved=globalThis.navigator?.locks ? await navigator.locks.request(reportId,publish) : await publish();
     const ref=artifactRef(saved);
-    return {ok:true,says:'Saved “'+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
+    return {ok:true,says:(destination ? 'Updated “' : 'Saved “')+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
       refs:[ref],show:ref,data:{artifactId:saved.id,metrics:saved.metrics,sourceResults:ids}};
   },
 };
