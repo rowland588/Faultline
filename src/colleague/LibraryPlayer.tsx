@@ -18,6 +18,9 @@ export function LibraryPlayer({ item, onClose }: { item: KeptMedia | LibraryFilm
     const el = dialog.current;
     if (!cinema || !el) return;
     el.showModal();
+    // Starting from the selection also works when the browser postpones autoplay
+    // while the dialog is closed. Native controls remain available if it declines.
+    void el.querySelector('video')?.play().catch(() => {});
     return () => {
       el.querySelector('video')?.pause();
       el.close();
