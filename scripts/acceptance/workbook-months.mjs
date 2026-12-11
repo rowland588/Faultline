@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startLunaChat } from '../lib/lunaContext.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbm-'));
@@ -68,9 +69,7 @@ ok(['march', 'april', 'may'].every(m => reg.filter(n => n === `shift-report-${m}
 /* ---- 3 · one that is not a workbook ---- */
 const bad = join(dir, 'June shift report.xlsx');
 writeFileSync(bad, 'this is not a workbook, only words saved with the wrong name');
-await page.getByRole('button', { name: /New (chat|conversation)/ }).filter({ visible: true }).first().click().catch(async () => {
-  await page.locator('.ai-head-acts').getByRole('button', { name: /^More/ }).click(); await page.getByRole('menuitem', { name: /New conversation/ }).first().click();
-});
+await startLunaChat(page);
 await page.waitForTimeout(900);
 const partial = await choose([bad, F('april'), join(dir, 'strip-shift-report-march.xlsx')]);
 ok(partial.includes('Couldn’t open June shift report.xlsx'), '3 the receipt names the failed file');

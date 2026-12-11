@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { basename } from 'node:path';
+import { startLunaChat } from '../lib/lunaContext.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbf-'));
@@ -117,7 +118,7 @@ has(`Figures already read have CHANGED: August was ${money(E.sep.byMonth['2026-0
 ok(asks.length === 0, `3 no request was sent (${asks.length})`);
 
 /* ---- 4 · the headings, as the person says them ---- */
-await page.getByRole('button', { name: /New (chat|conversation)/ }).first().click();
+await startLunaChat(page);
 await page.waitForTimeout(900);
 turn = await attach(F.strip);
 said = t.norm(await turn.innerText());

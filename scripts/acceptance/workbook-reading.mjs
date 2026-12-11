@@ -22,6 +22,7 @@ import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startLunaChat } from '../lib/lunaContext.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbr-'));
@@ -66,9 +67,7 @@ const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 130)}"`)
 const hasNot = (x, m) => ok(!said.includes(t.norm(x)), `${m}: not "${x.slice(0, 90)}"`);
 /* a new conversation: its own button where the head has room for it, else from More ▾ — as a person finds it */
 const fresh = async () => {
-  const b = page.getByRole('button', { name: /New (chat|conversation)/ }).filter({ visible: true }).first();
-  if (await b.count()) await b.click();
-  else { await page.locator('.ai-head-acts').getByRole('button', { name: /^More/ }).click(); await page.getByRole('menuitem', { name: /New conversation/ }).first().click(); }
+  await startLunaChat(page);
   await page.waitForTimeout(900);
 };
 
