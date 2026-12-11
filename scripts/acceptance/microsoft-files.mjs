@@ -144,16 +144,6 @@ const mine = (await page.locator('[data-ms-item]').evaluateAll(es => es.map(e =>
 ok(mine.join(' | ') === 'Locked | Reports | Notes.xlsx', `3 folders first, then the files Faultline can read — no picture (${mine.join(' | ')})`);
 await page.locator('[data-ms-item="Reports"]').click(); await page.waitForTimeout(800);
 ok(/My files › Reports/.test(await t.words('[data-ms-where]')) && (await page.locator('.msp-back').count()) === 1, '3 a folder opened, its path said and the way back');
-await page.locator('[data-ms-item="Old summary.xls"]').click();
-await page.waitForFunction(async ()=>{
-  const {listAllStudies}=await import('/src/db.ts');
-  return (await listAllStudies()).some(s=>s.tool==='source' && s.facts?.source?.fileName==='Old summary.xls' && s.facts?.source?.status==='ready');
-},undefined,{timeout:60000});
-ok(true,'3 the old Excel workbook was opened and registered as ready');
-await plus();
-await page.getByRole('tab',{name:'My files'}).click();
-await page.locator('[data-ms-item="Reports"]').click();
-
 /* ---- 4 · a workbook chosen and read ---- */
 const before = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
 await page.locator('[data-ms-item="Shift report September.xlsx"]').click();
@@ -244,6 +234,16 @@ const origins10 = await page.evaluate(async () => (await (await import('/src/db.
 ok(origins10.join(' | ') === 'M-april My files › Reports › Monthly › shift-report-april.xlsx | M-march My files › Reports › Monthly › shift-report-march.xlsx', `10 each in the register with its own origin and path (${origins10.join(' | ')})`);
 ok(asks.length === 0, `10 no request to the gateway (${asks.length})`);
 await plus();
+
+await plus();
+await page.getByRole('tab',{name:'My files'}).click();
+await page.locator('[data-ms-item="Reports"]').click();
+await page.locator('[data-ms-item="Old summary.xls"]').click();
+await page.waitForFunction(async ()=>{
+  const {listAllStudies}=await import('/src/db.ts');
+  return (await listAllStudies()).some(s=>s.tool==='source' && s.facts?.source?.fileName==='Old summary.xls' && s.facts?.source?.status==='ready');
+},undefined,{timeout:60000});
+ok(true,'10 the legacy Excel workbook was read and registered as ready');
 
 /* ---- 7 · Sign out ---- */
 await page.locator('[data-ms-who] .linkish').click(); await page.waitForTimeout(400);
