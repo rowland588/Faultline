@@ -19588,11 +19588,11 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .door-presence::before { content: ""; position: absolute; width: 168%; aspect-ratio: 1; border-radius: var(--radius-round); pointer-events: none; z-index: 0;
   background: radial-gradient(circle, color-mix(in srgb, var(--lu-sky) 42%, transparent), transparent 68%); }
 .door .door-globe { position: relative; z-index: 1; width: 100%; height: auto; aspect-ratio: 1; margin: 8px 0; }
-.door-alive { margin: 0; max-width: 36ch; font-size: var(--t-detail); line-height: 1.45; color: var(--ink-2); }
+.door-intro { margin: 0; max-width: 24ch; font-size: clamp(22px, 2.4vw, 34px); line-height: 1.15; text-wrap: balance; color: var(--ink); }
 @media (min-width: 1100px) { .door-presence { width: clamp(200px, 22vw, 320px); } }
-@media (max-width: 719px) { .door-alive { display: none; } .door-presence { width: 132px; } }
+@media (max-width: 719px) { .door-presence { width: 132px; } }
 .door .door-name, .wordmark .wordmark-name { font-family: "Geist Variable", system-ui, sans-serif; font-weight: 550; letter-spacing: -.05em; }
-.door .door-lede { margin: 0; max-width: 30ch; }
+.door .door-lede { margin: 0; max-width: 44ch; text-wrap: pretty; }
 .door-maker { font-size: var(--t-detail); font-weight: 550; }
 
 .ai-pack-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:var(--space-2); margin-block:var(--space-3); }

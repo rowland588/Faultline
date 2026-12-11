@@ -46,8 +46,8 @@ export function Landing() {
           <div className="door-presence">
             <LunaGlobe className="door-globe is-alive" size="stage" />
           </div>
-          <p className="door-lede">Ask a question, explore your data or pick up a project.</p>
-          <p className="door-alive">Figures first. Then the picture, the voice, and the film.</p>
+          <h1 className="door-intro">Luna is an intelligent system for manufacturing.</h1>
+          <p className="door-lede">She uses your data and your team’s observations to investigate losses, plan improvements and create reports and training guides.</p>
         </section>
 
         <form className="door-card" onSubmit={e => { e.preventDefault(); void submit(); }}>

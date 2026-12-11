@@ -61,7 +61,7 @@ export default defineConfig({
       manifest: {
         name: 'LUNA',
         short_name: 'LUNA',
-        description: 'Talk to Luna about your manufacturing data. Find production losses, assign actions and turn saved evidence into reports and dashboards.',
+        description: 'Luna is an intelligent system for manufacturing. She uses your data and your team’s observations to investigate losses, plan improvements and create reports and training guides.',
         start_url: '/',
         scope: '/',
         /* The app's identity. Left out, Chrome uses start_url, which is '/' — so '/' keeps every existing install the same app.
