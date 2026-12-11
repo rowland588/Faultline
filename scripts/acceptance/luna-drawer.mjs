@@ -42,8 +42,9 @@ try {
   await page.goto(BASE+'/#/ai',{waitUntil:'domcontentloaded'});
   let drawer=page.locator('[data-luna-drawer]:visible');
   await drawer.locator('[data-conv="drawer-chat-0"]').waitFor({timeout:90000});
-  const buttonNames=await drawer.locator('button:visible,summary:visible').evaluateAll(items=>items.slice(0,3).map(b=>b.innerText.trim()));
-  ok(JSON.stringify(buttonNames)===JSON.stringify(['New chat','Projects','Artifacts']),'Desktop starts with New chat, Projects and Artifacts');
+  const beforeHistory = await drawer.evaluate(el =>
+    !!(el.querySelector('[data-luna-library]').compareDocumentPosition(el.querySelector('[data-luna-chats]')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  ok(beforeHistory,'Library is reachable before the conversation history');
   ok(await drawer.locator('[data-conv]:visible').count()===8,'Recent chats show eight rows with project chats included once');
   await page.waitForFunction(async () => {
     const {syncStatus}=await import('/src/cloud/sync.ts');
@@ -78,8 +79,35 @@ try {
   drawer=page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-drawer]');
   await drawer.getByRole('searchbox',{name:'Search chats'}).waitFor();
   await shot('luna-sidebar-phone');
-  const tap=await drawer.getByRole('button',{name:'New chat'}).boundingBox();
-  ok(tap?.height>=44 && await t.wide()<=0,'The phone drawer fits the screen and New chat has a 44px target');
+  await drawer.locator('[data-luna-library] > details > summary').click();
+  await drawer.locator('[data-luna-media] > summary').click();
+  await drawer.getByText(/^Factory Science ·/).click();
+  const film = drawer.getByRole('button',{name:/How to Cut Lead Time/});
+  await film.tap();
+  const cinema = page.locator('dialog.luna-film-screen[open]');
+  await cinema.waitFor();
+  await page.waitForFunction(() => {
+    const v=document.querySelector('dialog[open] video');
+    return v?.currentTime>0 && v.videoWidth>0;
+  });
+  const fillsScreen = () => cinema.evaluate(el => {
+    const rect=el.getBoundingClientRect();
+    const film=el.querySelector('video').getBoundingClientRect();
+    return el.matches(':modal') && rect.x===0 && rect.y===0 &&
+      Math.abs(film.width-innerWidth)<=1 && Math.abs(film.height-innerHeight)<=1;
+  });
+  ok(await fillsScreen(),'The film plays over the entire phone with the app underneath');
+  await cinema.getByRole('button',{name:'Close film'}).tap();
+  await cinema.waitFor({state:'detached'});
+  ok(await drawer.isVisible() && await film.isVisible(),'Close returns to the same film in the open Library');
+  await film.tap();
+  await cinema.waitFor();
+  await page.evaluate(()=>history.back());
+  await cinema.waitFor({state:'detached'});
+  ok(await drawer.isVisible(),'Phone Back dismisses playback and preserves the Library');
+
+  const tap=await drawer.locator('[data-luna-library] > details > summary').boundingBox();
+  ok(tap?.height>=44 && await t.wide()<=0,'The phone drawer fits the screen and Library has a 44px target');
   await drawer.locator('[data-luna-projects] > details > summary').click();
   await drawer.locator('[data-luna-project="Carton line recovery"]').click();
   await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).click();

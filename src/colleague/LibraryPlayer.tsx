@@ -1,25 +1,47 @@
-/* Plays a file from the library. A kept picture or video is on this device.
- * A Factory Science film is the file shipped with the app. */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useBlobSource } from '../lib/useBlobUrl';
 import { VideoPlayer } from '../tools/video/VideoPlayer';
+import { useBackCloses } from '../ui/backCloses';
 import type { KeptMedia } from './mediaLibrary';
 import type { LibraryFilm } from './filmLibrary';
+import './libraryPlayer.css';
 
-export function LibraryPlayer({ item }: { item: KeptMedia | LibraryFilm }) {
-  const blobKey = 'blobKey' in item ? item.blobKey : '';
-  const filmId = blobKey ? '' : item.id;
-  const kind = 'kind' in item ? item.kind : undefined;
-  const { url: picture, state } = useBlobSource(blobKey && kind === 'picture' ? blobKey : null);
+export function LibraryPlayer({ item, onClose }: { item: KeptMedia | LibraryFilm; onClose: () => void }) {
+  const [phone] = useState(() => window.matchMedia('(max-width: 760px), (pointer: coarse)').matches);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const picture = 'kind' in item && item.kind === 'picture';
+  const cinema = phone && !picture;
+  const { url, state } = useBlobSource(picture ? item.blobKey : null);
+  useBackCloses(cinema, onClose);
+
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!cinema || !el) return;
+    el.showModal();
+    return () => {
+      el.querySelector('video')?.pause();
+      el.close();
+    };
+  }, [cinema]);
+
+  const video = 'blobKey' in item
+    ? <VideoPlayer blobKey={item.blobKey} autoPlay={cinema} aria-label={item.title} />
+    : <video src={`/factory-science/${item.id}.mp4`} controls playsInline autoPlay={cinema} aria-label={item.title} />;
+
+  if (cinema) return (
+    <dialog ref={dialog} className="luna-film-screen" aria-label={item.title} data-library-play={item.id}
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation(); }}>
+      {video}
+      <button className="luna-film-close" type="button" onClick={onClose} aria-label="Close film">Close</button>
+    </dialog>
+  );
   return (
     <figure className="luna-library-play" data-library-play={item.id}>
-      <figcaption><strong>{item.title}</strong> {item.about}</figcaption>
-      {filmId
-        ? <video src={`/factory-science/${filmId}.mp4`} controls playsInline />
-        : blobKey && kind === 'video'
-          ? <VideoPlayer blobKey={blobKey} controls playsInline />
-          : state === 'loading' ? <p>Opening the picture…</p>
-            : picture ? <img src={picture} alt={item.title} />
-              : <p>That picture is not on this device yet.</p>}
+      <figcaption><strong>{item.title}</strong> {item.about !== item.title && item.about}</figcaption>
+      {picture ? state === 'loading' ? <p>Opening the picture…</p>
+        : url ? <img src={url} alt={item.title} /> : <p>That picture is not on this device yet.</p>
+        : video}
     </figure>
   );
 }
