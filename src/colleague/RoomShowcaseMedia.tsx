@@ -106,7 +106,7 @@ export function DemoTracker({ demo, onEdit }: { demo: RoomDemo; onEdit: TrackerE
   return <><KpiTracker metric={metric} readings={readings} onEdit={onEdit} />
     <details onToggle={event=>setOpen(event.currentTarget.open)}>
       <summary>Explore the shift handover dashboard</summary>
-      {open && html && <iframe title="Sample shift handover dashboard" sandbox="allow-same-origin" style={{width:'100%',height:'62vh',border:0}} srcDoc={html}/>}
+      {open && html && <iframe allowFullScreen title="Sample shift handover dashboard" sandbox="allow-same-origin" style={{width:'100%',height:'62vh',border:0}} srcDoc={html}/>}
     </details></>;
 }
 export function KpiTracker({
