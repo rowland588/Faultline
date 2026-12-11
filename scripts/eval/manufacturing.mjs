@@ -190,7 +190,7 @@ export async function manufacturingExam(t) {
         const {getStudy}=await import('/src/db.ts');
         const turns=(await getStudy(cid))?.facts?.turns??[];const last=turns.at(-1);
         if(last?.kind!=='reply'|| turns.at(-2)?.text!==say || (last.answering!=='failed' && (last.answering || !last.text))) return null;
-        return {reply:last.text || last.why || 'Request failed',failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status,receipt:s.says?.slice(0,420),refs:s.refs?.map(r=>({kind:r.kind,label:r.label,id:r.id}))}))};
+        return {reply:last.text || last.why || 'Request failed',failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status}))};
       },{cid:files.chat,say});
       if(record) break;
       await t.page.waitForTimeout(300);
@@ -205,7 +205,6 @@ export async function manufacturingExam(t) {
           return {id:a.id,cards:[...doc.querySelectorAll('details.metric-drill summary')].map(el=>({value:el.querySelector('strong')?.textContent??'',source:el.querySelector('small')?.textContent??''})),bound:a.recipe.queries.length};
         });
       },{cid:files.chat});
-      console.log('Stored Excel dashboard evidence',JSON.stringify(saved));
       marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[[basis.siteActual,'Production postings'],[basis.sitePlan,'Order releases'],[basis.chargedMinutes,'Event detail']].every(([value,source])=>a.cards.some(c=>c.source.includes(source)&&containsNumber(c.value,value))))});
     }
     turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
