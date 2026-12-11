@@ -8,7 +8,7 @@
 import { getStudy, patchStudy } from '../db';
 import { workbookReceipt } from './workbookReceipt';
 import { immediateFromWorkbook } from './immediateAttach';
-import { columnChoice, type LineMoney } from '../lib/immediate/lossReport';
+import { columnChoice, columnQuestion, type LineMoney } from '../lib/immediate/lossReport';
 import { makerAskFor, lineMoney as lineMoneyOf } from './makerRateFlow';
 import { uid } from '../lib/ids';
 import { noteWorkbook, withWorkbookRead } from '../capabilities/workbook';
@@ -80,23 +80,53 @@ function makerCard(input: Parameters<typeof makerAskFor>[0], lineId: string | un
   return makerAskFor(input, lineId, fileId, undefined, named ? { customer: named } : undefined);
 }
 
-/** A mapping card's answer, worked again in code. False when the words are not that card. */
-export async function speakColumn(c: CapCtx & { conversationId: string }, text: string): Promise<boolean> {
-  if (/^choose the columns again\.?$/i.test(text.trim())) return forgetColumnsAgain(c);
+// Match complete answers only. A question about a column must never select it.
+function spokenColumn(text: string, ask: MappingCard) {
+  if (text.trim().endsWith('?')) return undefined;
+  const normal = (s: string) => s.toLowerCase().replace(/[“”"'’]/g, '').replace(/[.,!?]+$/g, '').trim().replace(/\s+/g, ' ');
+  const reply = normal(text).replace(/^(?:please )?(?:use |its |it is |go with )/, '').replace(/,? please$/, '').trim();
+  const named = ask.options.filter(option => normal(option.column) === reply);
+  if (named.length === 1) return named[0];
+  const ordinal = /^(?:the )?(first|second|third|1st|2nd|3rd)(?: one| column| option)?$/.exec(reply);
+  if (ordinal) {
+    const position: Record<string, number> = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2 };
+    return ask.options[position[ordinal[1]]];
+  }
+  return undefined;
+}
+
+/** Resolve the answer against the question actually in the conversation. */
+export async function speakColumn(c: CapCtx & { conversationId: string }, text: string, onReply?: (words: string) => void, current?: ReturnType<typeof turnsOfConversation>): Promise<boolean> {
+  if (/^choose the columns again\.?$/i.test(text.trim())) return forgetColumnsAgain(c, onReply);
   const choice = columnChoice(text);
-  if (!choice) return false;
-  const study = await getStudy(c.conversationId);
-  if (!study) return false;
-  /* Several files can each be waiting on a column. The chip names its own file, so the latest card is not the only one that can be answered. */
-  const ask = [...turnsOfConversation(factsOfConversation(study))].reverse().map(t => t.mappingAsk).find(a =>
-    a && a.roleLabel === choice.roleLabel && a.options.some(o => o.column === choice.column && o.sheet === choice.sheet));
+  let turns = current;
+  if (!turns) {
+    const study = await getStudy(c.conversationId);
+    if (!study) return false;
+    turns = turnsOfConversation(factsOfConversation(study));
+  }
+  const replies = [...turns].reverse().filter(t => t.kind === 'reply' && !t.struck);
+  const latest = replies[0];
+  const ask = choice ? replies.map(t => t.mappingAsk).find(a =>
+    a && a.roleLabel === choice.roleLabel && a.options.some(o => o.column === choice.column && o.sheet === choice.sheet))
+    : latest?.mappingAsk;
   if (!ask) return false;
+  const yes = /^(?:yes|yes please|that.s right|correct)[.!]?$/i.test(text.trim());
+  const selected = choice ?? (yes && ask.options.length === 1 && !latest.makerRateAsk ? ask.options[0] : spokenColumn(text, ask));
+  if (!selected) {
+    const declined = ask.options.length === 1 && /^(?:no|no thanks|no thank you)[.!]?$/i.test(text.trim());
+    if (latest.makerRateAsk || (!declined && !/^(?:neither(?: of (?:those|them))?|skip (?:it|that|this)|i don.t know)[.!]?$/i.test(text.trim()))) return false;
+    const words = 'Okay. I’ll leave ' + ask.roleLabel + ' out of this calculation.';
+    await appendTurn(patchStudy, c.conversationId, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, workbookReceipt: true });
+    onReply?.(words);
+    return true;
+  }
   const profile = await workbooks().profile(ask.fileId);
   const line = await lineMoney(ask.lineId);
   const report = await immediateFromWorkbook(ask.fileId, profile, {
     ...(line ? { line } : {}),
     ...(ask.customer ? { customer: ask.customer } : {}),
-    force: { role: ask.role, column: choice.column, sheet: choice.sheet },
+    force: { role: ask.role, column: selected.column, sheet: selected.sheet },
   });
   const held = { fileId: ask.fileId, ...(ask.lineId ? { lineId: ask.lineId } : {}), ...(ask.customer ? { customer: ask.customer } : {}) };
   const makerRateAsk = await makerCard(report.input, ask.lineId, ask.fileId, ask.customer);
@@ -107,11 +137,12 @@ export async function speakColumn(c: CapCtx & { conversationId: string }, text: 
     ...(report.usedMemory ? { columnMemory: held } : {}),
     ...(makerRateAsk ? { makerRateAsk } : {}),
   });
+  onReply?.(report.text);
   return true;
 }
 
 /** Clear the saved column map for the file just read, and say the report without it. */
-async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promise<boolean> {
+async function forgetColumnsAgain(c: CapCtx & { conversationId: string }, onReply?: (words: string) => void): Promise<boolean> {
   const study = await getStudy(c.conversationId);
   if (!study) return false;
   const held = [...turnsOfConversation(factsOfConversation(study))].reverse().find(t => t.columnMemory)?.columnMemory;
@@ -130,6 +161,7 @@ async function forgetColumnsAgain(c: CapCtx & { conversationId: string }): Promi
     ...(report.mapping ? { mappingAsk: { ...report.mapping, fileId: held.fileId, ...(held.lineId ? { lineId: held.lineId } : {}), ...(held.customer ? { customer: held.customer } : {}) } } : {}),
     ...(makerRateAsk ? { makerRateAsk } : {}),
   });
+  onReply?.(report.text);
   return true;
 }
 
@@ -160,7 +192,7 @@ function asksCollide(pieces: readonly ReadyPiece[]): boolean {
 /** The first chat line after a workbook is read: the coded loss report, or the receipt when nothing can be added up.
  *  One file, or several with nothing to ask, stays one turn. When a later file has its own column, map or maker-rate
  *  card, each file is its own turn so that file’s “I am not sure which column” words have that file’s chips. */
-export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string; client?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<void> {
+export async function speakReady(c: CapCtx & { conversationId: string }, files: readonly { id: string; name: string; status: Read['status']; localOnly?: boolean; lineId?: string; client?: string }[], failed: readonly { name: string; why: string }[] = []): Promise<string> {
   const parts: string[] = [];
   const pieces: ReadyPiece[] = [];
   let suggestions: string[] | undefined;
@@ -224,7 +256,8 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
         ...(p.makerRateAsk ? { makerRateAsk: p.makerRateAsk } : {}),
       });
     }
-    return;
+    const last = pieces[pieces.length - 1];
+    return last.mappingAsk ? columnQuestion(last.mappingAsk) : last.text;
   }
   const text = any ? parts.join('\n\n') : [workbookReceipt(files, failed), parts.join(' ')].filter(Boolean).join(' ');
   await appendTurn(patchStudy, c.conversationId, {
@@ -234,6 +267,7 @@ export async function speakReady(c: CapCtx & { conversationId: string }, files: 
     ...(columnMemory ? { columnMemory } : {}),
     ...(makerRateAsk ? { makerRateAsk } : {}),
   });
+  return mappingAsk ? columnQuestion(mappingAsk) : text;
 }
 
 const strip = (r: Read): Attached => ({ id: r.id, name: r.name, status: r.status, said: r.said, ...(r.sourceId ? { sourceId: r.sourceId } : {}) });

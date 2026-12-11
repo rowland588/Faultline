@@ -198,6 +198,28 @@ describe('each file keeps its own column card', () => {
     expect(turns()[0].text).toBe('Minutes are Stop mins.');
   });
 
+  it.each(['Lost time', 'use lost time please', 'the second one'])('uses the ordinary reply “%s” for the outstanding question', async answer => {
+    const turn: ColleagueTurn = {id:'q', at:1, kind:'reply', mappingAsk:{...mapping('minutes',['Duration','Lost time']),fileId:'current'}};
+    h.immediateFromWorkbook.mockResolvedValue(plain('The log records 27 minutes.'));
+    const spoken = vi.fn();
+    expect(await speakColumn(ctx, answer, spoken, [turn])).toBe(true);
+    expect(h.immediateFromWorkbook).toHaveBeenCalledWith('current', readyProfile, expect.objectContaining({
+      force:{role:'minutes', column:'Lost time', sheet:'Stops'},
+    }));
+    expect(spoken).toHaveBeenCalledWith('The log records 27 minutes.');
+  });
+
+  it('leaves an uncertain choice open and honours an explicit skip without mapping a column', async () => {
+    const turn: ColleagueTurn = {id:'q', at:1, kind:'reply', mappingAsk:{...mapping('minutes',['Duration','Lost time']),fileId:'current'}};
+    for (const words of ['Lost time?', 'yes', 'why use lost time?', 'the third one']) {
+      expect(await speakColumn(ctx, words, undefined, [turn])).toBe(false);
+    }
+    expect(await speakColumn(ctx, 'the second one', undefined, [turn,{id:'later',at:2,kind:'reply',text:'Another topic.'}])).toBe(false);
+    expect(await speakColumn(ctx, 'neither', undefined, [turn])).toBe(true);
+    expect(turns()[0]?.text).toContain('leave minutes out');
+    expect(h.immediateFromWorkbook).not.toHaveBeenCalled();
+  });
+
   it('a first drop with no line still asks which line, and nothing is written', async () => {
     h.makerAskFor.mockResolvedValue({
       fileId: 'a', maker: 'Acme', model: 'F1', ratedSpeed: 100, unit: 'packs a minute', packsPerMin: 100,

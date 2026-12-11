@@ -68,7 +68,7 @@ describe('documentLook — classification and extraction, never invented', () =>
     expect(l.headline).toMatch(/tender/);
     expect(l.headline).toMatch(/£48,000/);
     expect(l.suggestions).toEqual([...DOCUMENT_FORM_CHIPS]);
-    expect(l.said).toMatch(/no AI used/);
+    expect(l.said).toContain('Would you like a summary or the figures in a table?');
   });
 
   it('a thin tender names every missing commercial field and does not invent an amount', () => {
@@ -105,7 +105,7 @@ describe('documentLook — classification and extraction, never invented', () =>
     expect(l.suggestions).toEqual([]);
     expect(l.said).toMatch(/machine manual/);
     expect(l.said).not.toMatch(/£/);
-    expect(l.said).toMatch(/Ask what it says/);
+    expect(l.said).toMatch(/maintenance tasks/);
   });
 
   it('pages with no words extract nothing and say so', () => {

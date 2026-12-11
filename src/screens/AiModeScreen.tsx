@@ -1,3 +1,4 @@
+import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
@@ -1794,11 +1795,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       const c = { ...ctx(), conversationId: cid };
       const file = await pick(c);
       if (file.ok) {
-        await speakReady(c, [{ ...file.w, lineId: cur?.scope.lineId, client: study ? customerOfChat(study) : undefined }]);
+        const words = await speakReady(c, [{ ...file.w, lineId: cur?.scope.lineId, client: study ? customerOfChat(study) : undefined }]);
+        speakReply(words);
         return true;
       }
     }
-    if (await speakColumn({ ...ctx(), conversationId: cid }, text)) return true;
+    if (await speakColumn({ ...ctx(), conversationId: cid }, text, speakReply, turnsOfConversation(noted))) return true;
     if (await speakMakerRate({ ...ctx(), conversationId: cid }, text)) return true;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
@@ -3266,13 +3268,8 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
       <LunaGlobe className="ai-avatar ai-orb" />
       <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span>
         <div data-ai-code="1">{(t.text ?? '').split('\n').filter(line => line.trim()).map((line, i) => <p key={i}>{line}</p>)}</div>
-        {t.mappingAsk && (
-          <div className="card" data-mapping-ask>
-            <p><b>Which column is the {t.mappingAsk.roleLabel}?</b></p>
-            <div className="ai-sugs" role="group" aria-label="Which column">
-              {t.mappingAsk.options.map(o => <button key={o.column} type="button" className="chip ai-sug" onClick={() => onSuggest(`Use “${o.column}” on ${o.sheet} as the ${t.mappingAsk?.roleLabel}`)}>{o.column}</button>)}
-            </div>
-          </div>
+        {t.mappingAsk && !t.text?.includes(columnQuestion(t.mappingAsk)) && (
+          <p data-mapping-ask>{columnQuestion(t.mappingAsk)}</p>
         )}
         {t.makerRateAsk && (
           <div className="card ai-card" data-maker-rate data-card-status={t.makerRateAsk.answer ?? 'waiting'}>
@@ -3291,11 +3288,6 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
             )}
           </div>
         )}
-        {!!t.suggestions?.length && !t.mappingAsk && (
-          <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
-          </div>
-        )}
       </div>
     </li>
   );
@@ -3304,13 +3296,14 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
       <LunaGlobe className="ai-avatar ai-orb" />
       <div className="ai-turn-b">
         <span className="ai-meta">Luna · {hhmm(t.at)}</span>
-        <p data-ai-code="1">{t.text}</p>
-        <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>
-        {!!t.suggestions?.length && (
-          <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
-          </div>
-        )}
+        <div data-ai-code="1">
+          {(t.text ?? '').split(/\n\s*\n/).filter(Boolean).map((part, i) => {
+            const facts = part.replace(/^Held:\n/, '').split('\n');
+            return facts.every(line => line.startsWith('· '))
+              ? <ul key={i}>{facts.map((line, n) => <li key={n}>{line.slice(2)}</li>)}</ul>
+              : <p key={i}>{part}</p>;
+          })}
+        </div>
       </div>
     </li>
   );

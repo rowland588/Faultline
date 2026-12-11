@@ -82,7 +82,7 @@ const before = asks.length;
 await page.locator('input[type="file"][aria-label="Choose a factory document"]').setInputFiles(FILE);
 await page.waitForSelector('[data-document-look]', { timeout: 20000 }).catch(() => undefined);
 const lookSaid = await t.words('[data-document-look]');
-ok(/machine manual/i.test(lookSaid) && /4 pages/.test(lookSaid) && /no AI used/i.test(lookSaid), `1 a PDF attached in chat is classified in the app: "${lookSaid.slice(0, 160)}"`);
+ok(/machine manual/i.test(lookSaid) && /4 pages/.test(lookSaid) && /maintenance tasks/i.test(lookSaid), `1 a PDF attached in chat is classified in the app: "${lookSaid.slice(0, 160)}"`);
 ok(asks.length === before, '1 NO request sent to the AI to read it');
 ok(await page.locator('[data-fdoc]').count() === 0, '1 no extra factory-document sheet — conversation is the door');
 const kept = await page.evaluate(async ({ lineId, bytes, name }) => {
