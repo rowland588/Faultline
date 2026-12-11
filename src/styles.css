@@ -19714,3 +19714,8 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
   .luna-dashboard-companion > div:last-child {display:grid;gap:.15rem;min-width:0}
   .luna-dashboard-companion small {color:var(--muted);overflow-wrap:anywhere}
 }
+
+.luna-kpi-target-form { display: grid; gap: .6rem; min-width: 0; align-items: start; }
+.luna-kpi-target-form input { min-width: 0; width: 100%; }
+.luna-kpi-target-form small { grid-column: 1 / -1; }
+.luna-kpi-target-form button { justify-self: start; }

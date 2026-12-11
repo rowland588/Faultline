@@ -1,7 +1,7 @@
 import type { DataResult } from './outputs';
 
 /** Pair additive quantities only when both headings explicitly name the same unit. */
-function quantity(name: string) {
+export function productionQuantity(name: string) {
   const words = name.toLowerCase().trim().replace(/[_-]+/g, ' ').split(/\s+/);
   if (words.length !== 2) return;
   const unit = words.find(w => /^(units?|packs?|cases?|pieces?|bottles?)$/.test(w));
@@ -13,11 +13,11 @@ function quantity(name: string) {
 }
 
 export function productionPair(columns: readonly string[]) {
-  const actuals = columns.filter(name => quantity(name)?.kind === 'actual');
-  const plans = columns.filter(name => quantity(name)?.kind === 'plan');
+  const actuals = columns.filter(name => productionQuantity(name)?.kind === 'actual');
+  const plans = columns.filter(name => productionQuantity(name)?.kind === 'plan');
   if (actuals.length !== 1 || plans.length !== 1) return;
-  const unit = quantity(actuals[0])?.unit;
-  if (unit && unit === quantity(plans[0])?.unit) return {actual:actuals[0], plan:plans[0], unit};
+  const unit = productionQuantity(actuals[0])?.unit;
+  if (unit && unit === productionQuantity(plans[0])?.unit) return {actual:actuals[0], plan:plans[0], unit};
 }
 
 export const lineAxis = /^(?:(?:production|packing) )?line(?: name| id| number)?$/i;
