@@ -1600,7 +1600,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
-        const dashboardRef=[...steps.values()].reverse().find(s=>s.name==='save_dashboard' && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
+        const dashboardRef=[...steps.values()].reverse().find(s=>(s.name==='save_dashboard' || s.name==='compose_dashboard') && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
         const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
@@ -2019,7 +2019,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const saved=await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
         savedId=saved.id;
         const filter=designEdit.column;
-        if(!filter) reply='I updated this dashboard and kept your view.';
+        if(designEdit.board) {
+          const edit=designEdit.board;
+          reply=edit.op==='remove' ? 'Removed the '+edit.page+' page. Its figures are available in their subject views.' :
+            edit.op==='rename' ? 'Renamed '+edit.page+' to '+edit.subject+'.' :
+            edit.op==='layout' ? 'Applied the '+edit.subject+' layout to '+edit.page+'.' :
+            edit.op==='diagram' ? 'Added the process diagram to '+edit.page+'.' :
+            edit.op==='create' ? 'The '+edit.page+' page is ready.' : (edit.op==='film' ? 'Added the film to ' : 'Moved the result and its linked figures to ')+edit.page+'.';
+        } else if(!filter) reply='I updated this dashboard and kept your view.';
         else if(filter.remove) reply='Removed the '+filter.field+' filter.';
         else if(filter.range) reply='Showing '+filter.field+' from '+filter.range[0]+' to '+filter.range[1]+' on this dashboard.';
         else if(filter.value) reply='Showing '+filter.field+' = '+filter.value+' on this dashboard.';

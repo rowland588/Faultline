@@ -705,6 +705,13 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({ title: str('Dashboard title',80), resultIds: {type:'array',minItems:1,maxItems:12,items:str('A saved KPI result ID',80)} }, ['title','resultIds']),
   },
   {
+    name: 'compose_dashboard', kind: 'local',
+    description: 'Edit the same saved dashboard on an explicit design request. Create named pages, move a result and its charts to a page, place a Factory Science library film by exact or unique title, add an illustrated process sequence, set an analysis/briefing/wallboard layout, rename or remove a custom page. Removing a page returns its figures to their automatic subjects. Edits publish together after validation.',
+    input_schema: obj({artifactId:str('Authorised dashboard ID from save_dashboard or list_artifacts',120),
+      edits:{type:'array',minItems:1,maxItems:32,items:obj({op:{type:'string',enum:['create','move','film','remove','layout','diagram','rename']},
+        page:str('User-facing page title',80),subject:str('For move use a bound result ID, title or workbook name. For film use its Library title. For diagram separate supplied steps with arrows ->. For layout use analysis, briefing or wallboard. For rename use the new name.',240)},['op','page'])}},['artifactId','edits']),
+  },
+  {
     name: 'open_artifact',
     kind: 'local',
     description: 'Open an Artifacts file in the work pane — by artifactId from list_artifacts, or words in its title. If neither is given, opens the newest. Dashboards regenerate from data Luna already has. Never send the person hunting in a menu. Another customer\'s artifact is refused.',

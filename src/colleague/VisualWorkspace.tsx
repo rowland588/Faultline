@@ -43,6 +43,14 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const [latest, setLatest] = useState<Pick<HtmlArtifact, 'id' | 'checkedAt' | 'recalculatedAt'>>();
   const [pending, setPending] = useState<DashboardView | null | undefined>(undefined);
   const activeTopic = useRef<{artifact:string;key:string}>();
+  useEffect(()=>{
+    const select=(event:Event)=>{
+      const detail=(event as CustomEvent<{artifact:string;key:string}>).detail;
+      if(detail?.artifact===artifact.id) activeTopic.current=detail;
+    };
+    window.addEventListener('luna-board-view',select);
+    return ()=>window.removeEventListener('luna-board-view',select);
+  },[artifact.id]);
   const refresh = useRef<() => void>();
   const exploreAt = useRef({ html: artifact.viewHtml, at: artifact.recalculatedAt });
   exploreAt.current = { html: artifact.viewHtml, at: artifact.recalculatedAt };

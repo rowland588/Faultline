@@ -1,5 +1,7 @@
 # Luna dashboards from the business’s own files
 
+The [dashboard system architecture](LUNA-BOARD-ARCHITECTURE.md) covers the end-to-end journey, custom pages, multimedia, decision quality and release gates.
+
 ## How a dashboard grows
 
 A weekly operations review opens on its decision. The overview shows a reconciled shortfall when the production and planning measures match, representative KPIs and the leading chart. Select a topic for its charts, measures and contributing cells. Full analysis exposes every panel. Sources records where the results came from. The same navigation works in downloaded HTML on a phone, with a keyboard or offline.

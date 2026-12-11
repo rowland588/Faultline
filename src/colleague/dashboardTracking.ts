@@ -18,6 +18,7 @@ import { workbookColumnFilter, type DashboardColumnFilter } from './dashboardCol
 
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
 export interface DashboardRecipe {
+  pages?: import('./dashboardComposition').BoardPage[];
   report: ConvReport;
   charts: Chart[];
   queries: Binding[];
@@ -249,7 +250,7 @@ async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<stri
   const caption = [sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) }),...fields].filter(Boolean).join(' · ');
   const empty = !!(slice?.from && slice?.to) && rangeHasNoData(results.values());
   const sliceNote = caption || empty ? { ...(caption ? { caption } : {}), ...(empty ? { empty: true as const } : {}) } : undefined;
-  const html = await reportHtml({ dashboard: true, targets:recipe.targets ?? {}, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();
+  const html = await reportHtml({ dashboard: true, targets:recipe.targets ?? {}, pages:recipe.pages, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();
   return { html, metrics: metricsFromResults(results.values()), headings: sections.map(s => s.heading) };
 }
 
@@ -491,12 +492,24 @@ export async function setDashboardTarget(ctx:CapCtx,cid:string,aid:string,key:st
 }
 
 export async function editDashboardDesign(ctx:CapCtx, cid:string, aid:string, words:string, edit:DashboardEdit, selectedResult?:string) {
+  return editDashboardBatch(ctx,cid,aid,[{words,edit,selectedResult}]);
+}
+
+export async function editDashboardBatch(ctx:CapCtx, cid:string, aid:string, changes:readonly {words:string;edit:DashboardEdit;selectedResult?:string}[]) {
+  if (ctx.level==='client') throw new Error('This account has read-only dashboard access.');
   const {artifactsInHand} = await import('../capabilities/data');
   const saved = (await artifactsInHand({...ctx,conversationId:cid})).find(a=>a.id===aid);
   if (!saved?.recipe) throw new Error('Open the original dashboard to change its design.');
   await requireDashboardWorkspace(saved.recipe.client);
-  const recipe = reviseDashboard(saved.recipe,words,edit,selectedResult);
-  return publishDashboardEdition(saved,recipe,{...ctx,conversationId:saved.conversationId || cid});
+  const recipe=changes.reduce((draft,change)=>reviseDashboard(draft,change.words,change.edit,change.selectedResult),saved.recipe);
+  const next=await publishDashboardEdition(saved,recipe,{...ctx,conversationId:saved.conversationId || cid});
+  const last=changes[changes.length-1]?.edit.board;
+  if(last && typeof window!=='undefined') {
+    const name=last.op==='rename' ? last.subject : last.page;
+    const page=recipe.pages?.find(p=>p.name.toLowerCase()===name.toLowerCase());
+    window.dispatchEvent(new CustomEvent('luna-board-view',{detail:{artifact:aid,key:page ? 'page:'+page.name : 'overview'}}));
+  }
+  return next;
 }
 
 export async function dashboardWithSources(ctx:CapCtx, client:string, added:{

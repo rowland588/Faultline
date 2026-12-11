@@ -40,3 +40,30 @@ export function dashboardFinding(r: DataResult, index: number): string | undefin
   const high = sorted[0].value, low = sorted[sorted.length-1].value;
   return 'Highest: ' + namesAt(high) + ' (' + dashboardValue(r,index,high) + '). Lowest: ' + namesAt(low) + ' (' + dashboardValue(r,index,low) + ').';
 }
+
+/** A contribution to the recorded amount is useful even without a target. Rates
+ * and averages cannot be added, and a partial ranking cannot explain the whole. */
+export function lossContribution(r:DataResult,index:number): string | undefined {
+  const q=r.result, measure=q.measures[index], total=q.totals[index];
+  if (derivedAt(q,index) || !/^sum of /i.test(measure) || !/\b(?:waste|scrap|giveaway|overfill|downtime|stop minutes|lost time|rejects?)\b/i.test(measure)
+      || typeof total!=='number' || !Number.isFinite(total) || total<=0 || q.top || q.only || q.groups.length!==q.groupsTotal
+      || q.skipped.some(s=>s.measure===measure && s.count) || q.notes.some(n=>/rest were not counted/i.test(n))) return;
+  const dimension=q.groupBy.findIndex(name=>/^(?:reason|stop reason|loss reason|cause|defect|product|sku|line|packing line|production line)$/i.test(name));
+  if (dimension<0) return;
+  const site=q.groupBy.findIndex(name=>/^(?:site|factory|plant)$/i.test(name));
+  const amounts=new Map<string,number>();
+  for (const group of q.groups) {
+    const v=group.values[index], label=group.key[dimension], location=site>=0?group.key[site]:undefined;
+    if (typeof v!=='number' || !Number.isFinite(v) || v<0 || !label || label==='(blank)' || (site>=0 && (!location || location==='(blank)'))) return;
+    const key=JSON.stringify([location,label]);
+    amounts.set(key,(amounts.get(key) ?? 0)+v);
+  }
+  const ranked=[...amounts].sort((a,b)=>b[1]-a[1]);
+  const sum=ranked.reduce((n,p)=>n+p[1],0);
+  if (ranked.length<2 || ranked[0][1]===ranked[1][1] || Math.abs(sum-total)>Math.max(1,total)*1e-9) return;
+  const label=JSON.parse(ranked[0][0]).filter(Boolean).join(' · '), amount=ranked[0][1];
+  const metric=measure.replace(/^sum of /i,'');
+  return label+' accounts for '+dashboardValue(r,index,amount)+' of '+dashboardValue(r,index,total)+' recorded '+metric+
+    ' ('+(100*amount/total).toLocaleString('en-GB',{maximumFractionDigits:1})+'%). Check the '+q.groupBy[dimension].toLowerCase()+
+    ' entries for '+label+' first. Compare production volume before judging relative performance.';
+}

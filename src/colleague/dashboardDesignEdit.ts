@@ -1,11 +1,16 @@
+import { composeBoard, readBoardEdit, type BoardEdit } from './dashboardComposition';
 import { readColumnEdit, type ColumnEdit } from './dashboardColumnFilter';
 import {chartNow, type ChartType} from '../lib/data/outputs';
 import type { DashboardRecipe } from './dashboardTracking';
 
-export interface DashboardEdit { type?:ChartType; position?:'first'|'last'; dates?:boolean; column?:ColumnEdit }
+export interface DashboardEdit { board?:BoardEdit; type?:ChartType; position?:'first'|'last'; dates?:boolean; column?:ColumnEdit }
 /** Narrow, explicit edits can run without a model. Leave ordinary questions alone. */
 export function dashboardEdit(words:string): DashboardEdit | undefined {
   if (/\b(?:do not|don't|never)\s+(?:change|switch|move|replace|use|make)\b/i.test(words)) return;
+  // Send multi-step page requests to the composition tool as one transaction.
+  if (/\bpage\b/i.test(words) && /\b(?:and|then)\s+(?:then\s+)?(?:create|add|move|rename|put|set|change|remove|delete)\b/i.test(words)) return;
+  const board=readBoardEdit(words);
+  if (board) return {board};
   const column=readColumnEdit(words);
   if(column) return {column};
   const dates = /\b(?:show|display|include|add|see)\b.*\bdate (?:range|ranges|window)\b/i.test(words);
@@ -20,6 +25,7 @@ export function dashboardEdit(words:string): DashboardEdit | undefined {
 }
 
 export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
+  if(edit.board) return composeBoard(recipe,edit.board,selectedResult);
   if(edit.column) {
     const {field,value,range,remove}=edit.column;
     const resultId=edit.column.selected ? selectedResult : edit.column.resultId;

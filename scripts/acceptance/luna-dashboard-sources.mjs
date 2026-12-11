@@ -98,6 +98,32 @@ try {
   const conversation=await page.locator('section.ai-main:visible').boundingBox();
   assert.ok(canvas.width>conversation.width*1.8 && canvas.x<conversation.x,'The dashboard has the main canvas alongside Luna ' + JSON.stringify({canvas,conversation}));
   await page.getByPlaceholder('Ask Luna about this dashboard…').waitFor();
+  const askBoard=async (words,label)=>{
+    await page.getByPlaceholder('Ask Luna about this dashboard…').fill(words);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByText(label,{exact:true}).first().waitFor();
+  };
+  await askBoard('Move Waste.xlsx to a separate page called Shift handover','Moved the result and its linked figures to Shift handover.');
+  await askBoard('Add film How Pack Weight Spread Creates Giveaway to page Shift handover','Added the film to Shift handover.');
+  await askBoard('Add a process diagram to page Shift handover: Inspect -> Weigh -> Record','Added the process diagram to Shift handover.');
+  await askBoard('Set page Shift handover to briefing','Applied the briefing layout to Shift handover.');
+  await views.getByLabel('Shift handover',{exact:true}).check();
+  await figure('Waste kg',9);
+  assert.equal(await frame.locator('.metric-drill:visible').count(),1);
+  await frame.getByText('Weigh',{exact:true}).waitFor();
+  assert.match(await frame.locator('video:visible').getAttribute('src'),/factory-science\/e05\.mp4$/);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Refresh now'}).tap();
+  await figure('Waste kg',9);
+  await frame.getByText('Weigh',{exact:true}).waitFor();
+  const edition=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const a=await getStandingArtifact(id);
+    return {id:a.id,pages:a.recipe.pages,html:a.html.includes('factory-science/e05.mp4')};
+  },id);
+  assert.equal(edition.id,id);
+  assert.deepEqual(edition.pages.map(p=>[p.name,p.layout,p.films,p.steps]),[['Shift handover','briefing',['e05'],['Inspect','Weigh','Record']]]);
+  assert.equal(edition.html,true);
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
   assert.equal(modelCalls,0);

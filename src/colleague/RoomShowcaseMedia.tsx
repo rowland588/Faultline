@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import {
+  handoverBoard,
   makeShowcaseSop,
   sourceFile,
   trackerHtml,
@@ -93,7 +94,20 @@ export function DemoTracker({ demo, onEdit }: { demo: RoomDemo; onEdit: TrackerE
     Downtime: trackerSeries('Downtime', demo.extraReading && metric === 'Downtime'),
     'Good output': trackerSeries('Good output', demo.extraReading && metric === 'Good output'),
   };
-  return <KpiTracker metric={metric} readings={readings} onEdit={onEdit} />;
+  const [open,setOpen]=useState(false);
+  const [html,setHtml]=useState('');
+  const sample=JSON.stringify(readings);
+  useEffect(()=>{
+    if (!open) return;
+    let active=true;
+    void handoverBoard(JSON.parse(sample)).then(doc=>{if(active) setHtml(doc);}).catch(()=>{if(active) setHtml('');});
+    return ()=>{active=false;};
+  },[open,sample]);
+  return <><KpiTracker metric={metric} readings={readings} onEdit={onEdit} />
+    <details onToggle={event=>setOpen(event.currentTarget.open)}>
+      <summary>Explore the shift handover dashboard</summary>
+      {open && html && <iframe title="Sample shift handover dashboard" sandbox="allow-same-origin" style={{width:'100%',height:'62vh',border:0}} srcDoc={html}/>}
+    </details></>;
 }
 export function KpiTracker({
   metric,

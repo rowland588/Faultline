@@ -11,3 +11,12 @@
  .dashboard:has(#view-sources:checked) .sources{display:block}
 }
 @media print{.dashboard-views{display:none}}
+
+.board-media figure{margin:1em 0}
+.board-media video{display:block;width:100%;max-height:65vh;background:#101820;border-radius:8px}
+.board-media figcaption{font-weight:650;margin-bottom:.5em}
+@media screen{.dashboard:has(#view-overview:checked) .board-media{display:none}}
+
+.board-focus{margin:1rem 0;padding:1rem clamp(1rem,3vw,2rem);background:#edf5f4;color:#183d42;border-left:4px solid #21636a}
+.board-focus h2{font-size:1.4rem}.board-focus h3{font-size:1rem}.board-focus p{max-width:76ch}
+@media screen{.dashboard:has(.topic-choice:checked) .board-focus,.dashboard:has(#view-sources:checked) .board-focus{display:none}}
