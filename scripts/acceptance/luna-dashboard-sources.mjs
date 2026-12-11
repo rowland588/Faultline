@@ -47,10 +47,13 @@ try {
   await account.tap();await profile.waitFor();await page.keyboard.press('Escape');
   await profile.waitFor({state:'detached'});
   await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
-  await header.getByRole('button',{name:'Notes and chats',exact:true}).tap();
-  const chats=page.getByRole('dialog',{name:'Notes & chats',exact:true});
-  await chats.getByRole('button',{name:'New chat',exact:true}).tap({trial:true});
-  await chats.getByRole('button',{name:'Close',exact:true}).tap();
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:844});
+    await header.getByRole('button',{name:'Notes and chats',exact:true}).tap();
+    const chats=page.getByRole('dialog',{name:'Notes & chats',exact:true});
+    await chats.getByRole('button',{name:'New chat',exact:true}).tap({trial:true});
+    await chats.getByRole('button',{name:'Close',exact:true}).tap();
+  }
   await header.getByRole('button',{name:'Settings',exact:true}).tap();
   await page.getByRole('menuitem',{name:/^Settings/}).tap();
   const settings=page.getByRole('dialog',{name:'Settings',exact:true});

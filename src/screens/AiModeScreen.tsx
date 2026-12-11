@@ -265,7 +265,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   });
   const dashboardVisit = slot === 'page' && here.name === 'ai' && here.query.get('from') === 'dashboards' && !!here.query.get('work')?.startsWith('artifact:');
   const showList = useCallback((busy: boolean) => {
-    if (busy || dashboardVisit || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
+    const choosingData = document.querySelector('.luna-source-flow, [data-ms-picker]');
+    if (busy || dashboardVisit || choosingData || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
     setListOn(v => {
       const next = !v;
       try { localStorage.setItem('fl-ai-list', next ? '1' : '0'); } catch { /* this visit */ }
