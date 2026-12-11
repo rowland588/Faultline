@@ -224,7 +224,11 @@ export async function examineDeliveries(t,files,base,editionsDir) {
     }
     await panel.getByRole('button',{name:'Update dashboard'}).click();
     const message=panel.getByRole('status');
-    await message.filter({hasText:duplicate?'Already up to date':'Dashboard updated'}).waitFor({timeout:180000});
+    await page.waitForFunction(()=>{
+      const text=document.querySelector('.luna-update-files [role=status]')?.textContent?.trim();
+      return text && text !== 'Checking the workbooks…';
+    },undefined,{timeout:180000});
+    assert.match(await message.innerText(),duplicate?/Already up to date/:/Dashboard updated/);
     const [postedGood,currentPlan]=await verifyFigures(addition);
     stages.push({folder,mode,duplicate,postedGood,currentPlan,productionRows:base.rows.production+addition.rows.production,planRows:base.rows.plan+addition.rows.plan});
   }
@@ -241,5 +245,15 @@ export async function examineDeliveries(t,files,base,editionsDir) {
     });
   },files.id);
   assert.deepEqual(saved,[{active:2,retired:1},{active:2,retired:1}]);
-  return {passed:true,stages,saved};
+  const missingTrace=await page.evaluate(async ({id,chat,bindings,inputs})=>{
+    const {workbooks}=await import('/src/lib/workbook/client.ts');
+    const original=await workbooks().profile(inputs['Factory ledger.xlsx']);
+    if (!original.sheets.find(s=>s.name==='Production postings')?.columns.some(c=>c.name==='Scanner event ID')) return 'not in original';
+    const {askDashboardSource}=await import('/src/colleague/dashboardTracking.ts');
+    const answer=await askDashboardSource({conversationId:chat,now:Date.now()},'dashboard:'+id+':'+bindings[0].id,undefined,
+      {measures:[{op:'count',column:'Scanner event ID'}]});
+    if(answer.ok || !answer.why.includes('Scanner event ID')) throw Error('An unavailable traceability field needs an explicit refusal');
+    return answer.why;
+  },files);
+  return {passed:true,stages,saved,missingTrace};
 }

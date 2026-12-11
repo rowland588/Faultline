@@ -11,6 +11,9 @@ name: Luna real-model exam
 on:
   workflow_dispatch:
     inputs:
+      delivery_seed:
+        description: 'Optional numeric manufacturing delivery seed to replay an exact case'
+        required: false
       provider:
         description: 'Model to examine with the existing shared check allowance'
         type: choice
@@ -43,16 +46,20 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install openpyxl==3.1.5 XlsxWriter==3.2.9
       - name: Generate and independently score a new fictional delivery
+        env:
+          DELIVERY_SEED: ${{ inputs.delivery_seed }}
         run: |
+          initial=${DELIVERY_SEED:-$GITHUB_RUN_ID}
+          if [[ ! "$initial" =~ ^[1-9][0-9]{0,14}$ ]]; then exit 1; fi
           mkdir -p "$RUNNER_TEMP/pack"
           extra=()
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.suite == 'manufacturing-engine' }}" == true ]]; then extra+=(--dense); fi
-          python scripts/workbook/make-manufacturing-exam.py "$RUNNER_TEMP/pack" --seed "$GITHUB_RUN_ID" "${extra[@]}"
+          python scripts/workbook/make-manufacturing-exam.py "$RUNNER_TEMP/pack" --seed "$initial" "${extra[@]}"
           python scripts/workbook/mark-manufacturing-exam.py "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json"
           if [[ "${{ inputs.suite }}" == manufacturing-engine ]]; then
             for edition in next corrected; do
-              seed=$((GITHUB_RUN_ID+1))
-              if [[ "$edition" == corrected ]]; then seed=$((GITHUB_RUN_ID+2)); fi
+              seed=$((initial+1))
+              if [[ "$edition" == corrected ]]; then seed=$((initial+2)); fi
               folder="$RUNNER_TEMP/pack/$edition"
               python scripts/workbook/make-manufacturing-exam.py "$folder" --days 7 --start-day 240 --seed "$seed"
               python scripts/workbook/mark-manufacturing-exam.py "$folder" "$folder/key.json"
