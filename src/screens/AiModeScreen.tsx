@@ -14,6 +14,8 @@ import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FOR
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
+import { dashboardEdit } from '../colleague/dashboardDesignEdit';
+import { openDashboardContext } from '../colleague/openDashboardContext';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
@@ -645,6 +647,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const saidAt = useRef<number | undefined>(undefined);
   /* THE WORK PANE (lib/pane): the real page the conversation is working on, beside it */
   const [work, setWork] = useState<WorkRef | null>(null);
+  const drilled = useRef<{ artifact: string; result: string; measure: number }>();
   const [workOpen, setWorkOpen] = useState(false);
   const returnedChart = useRef<{ cid?: string; work: WorkRef }>();
   const [workSays, setWorkSays] = useState('');
@@ -1395,7 +1398,14 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
       const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
-      let focusOnce = site || fastStart ? undefined : conversationFocus(cid, focusExtra, ctx());
+      const focusedConversation = async () => {
+        const base = await conversationFocus(cid, focusExtra, ctx());
+        if (!workOpen || work?.kind !== 'artifact') return base;
+        const allowed = await artifactsInHand({...ctx(), conversationId: cid}, folderId);
+        const current = allowed.find(artifact => artifact.id === work.id);
+        return [base, current && openDashboardContext(current, drilled.current)].filter(Boolean).join('\n');
+      };
+      let focusOnce = site || fastStart ? undefined : focusedConversation();
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
       const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
       const sourcesUsed = new Set<string>();
@@ -1460,11 +1470,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         focus: () => {
           if (site) return [basis(), ...selected.map(f=>f.kind + ' “' + f.name + '” [' + f.id + ']')].filter(Boolean).join('\n');
           if (focusOnce) { const p = focusOnce; focusOnce = undefined; return p; }
-          return conversationFocus(cid, focusExtra, ctx());
+          return focusedConversation();
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, query the file’s measure columns. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1975,6 +1985,21 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         vMove({ type: 'reply-words' }); setSaying(words);
         speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       }
+      return true;
+    }
+    const designEdit = workOpen && work?.kind === 'artifact' && dashboardEdit(text);
+    if (designEdit && work) {
+      const {editDashboardDesign} = await import('../colleague/dashboardTracking');
+      let reply: string;
+      setWorkSays('Updating the dashboard…');
+      try {
+        await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
+        reply = 'I updated this dashboard and kept your view.';
+      } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
+      finally { setWorkSays(''); }
+      await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true});
+      if (hall) setHallGlass(reply);
+      if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(reply); speak(reply,finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });}
       return true;
     }
     const preceding = sourceTurn ? turns.find(t => t.id === sourceTurn) : turns.filter(t => !t.struck).slice(-1)[0];
@@ -2848,9 +2873,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     { label: 'Recent work', hint: 'lines and places you opened lately', run: () => setRecentSheet(true) },
   ];
   const galleryTurn = work?.kind === 'visuals' ? turns.find(t => t.id === work.id) : undefined;
-  const savedArtifact = work?.kind === 'artifact' ? (standingArt ?? outs.artifacts.find(a => a.id === work.id)) : undefined;
+  const savedArtifact = work?.kind === 'artifact' ? ((standingArt?.id === work.id ? standingArt : undefined) ?? outs.artifacts.find(a => a.id === work.id)) : undefined;
   const extraView = work?.kind === 'artifact'
-    ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen} /> : <p>This file is no longer in Artifacts.</p>
+    ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen}
+      onMeasure={(result, measure) => { drilled.current = result && measure !== undefined ? { artifact: savedArtifact.id, result, measure } : undefined; }}
+      onTalk={takingDown ? undefined : () => { if (voiceOn.current) void closeVoice(); else openVoice(); }} talking={voice} /> : <p>This file is no longer in Artifacts.</p>
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;

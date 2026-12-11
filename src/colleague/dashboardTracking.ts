@@ -5,15 +5,18 @@ import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
-import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, withSlice, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
+import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
+import { reviseDashboard, type DashboardEdit } from './dashboardDesignEdit';
+import { applyEdition, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
 export interface DashboardRecipe {
   report: ConvReport;
   charts: Chart[];
   queries: Binding[];
   client: string;
+  manual?: Record<string, ManualSource>;
   /** The period and line tracking follows. A custom range, hidden KPI or temporary line lives on the artifact, not here, until that look is pinned. Absent: the whole saved question. */
   view?: DashboardView;
   /** Periods and lines from an unfiltered reading, so a filtered picture does not empty the list. */
@@ -164,14 +167,24 @@ function paintKeyFor(slice: DashboardSlice, hidden: readonly string[], tracking:
 async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCtx: CapCtx, slice: DashboardSlice | undefined, liveCheck: boolean): Promise<Map<string, DataResult>> {
   const found = new Map<string, DataResult>();
   for (const query of recipe.queries) {
-    const { sheet, ...params } = withSlice(query.query as Partial<Query>, slice, askCtx.now);
-    const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
     const sourceId = query.source.sourceId ?? query.source.id;
-    const source = currentSource(sourceId, sources);
-    if (liveCheck && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
-    const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question);
+    const editions = recipe.manual?.[sourceId]?.active;
+    const source = editions?.[0]?.sourceId ?? currentSource(sourceId, sources);
+    const name = String(query.query.sheet ?? query.source.sheet ?? '');
+    let schema: {columns:{name:string; type:string}[]} | undefined = sources.find(s => s.id === source)?.facts.sheets?.find(s => s.name === name);
+    if (sliceActive(slice) && !schema && query.source.kind === 'workbook' && (!query.query.time || !query.query.groupBy)) {
+      const resolved = await resolveId(source, askCtx);
+      if (resolved && !('why' in resolved) && resolved.kind === 'workbook') {
+        const profile = await (await import('../lib/workbook/carry')).profileHere(resolved.fileId,resolved.name);
+        schema = profile.sheets.find(s => s.name === name);
+      }
+    }
+    const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
+    const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
+    if (liveCheck && !editions?.length && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
+    const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
-    found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: answer.name } });
+    found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
   }
   return found;
 }
@@ -371,6 +384,87 @@ export async function freezeDashboard(_cid: string, id: string) {
     return { ...a, tracking: 'snapshot', updatedAt: Date.now() };
   });
   if (!next) throw new Error('The dashboard is no longer available.');
+}
+
+/** Stage the selected batch before publishing any part of the new view. */
+export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string, updates: {binding:string; file:File; mode:UpdateKind}[]) {
+  const saved = await getStandingArtifact(aid);
+  if (!saved?.recipe || !updates.length) throw new Error('Open a workbook dashboard before updating its files.');
+  const manual = {...saved.recipe.manual};
+  const recipe: DashboardRecipe = {...saved.recipe, manual};
+  const birth = saved.conversationId || cid;
+  const askCtx = {...ctx,conversationId:birth};
+  await requireDashboardWorkspace(recipe.client);
+  const {artifactsInHand} = await import('../capabilities/data');
+  if (!(await artifactsInHand(askCtx)).some(a => a.id === aid)) throw new Error('Open the dashboard in its original conversation.');
+  const {workbooks} = await import('../lib/workbook/client');
+  const {profileHere} = await import('../lib/workbook/carry');
+  const {noteWorkbook, withWorkbookRead} = await import('../capabilities/workbook');
+  const {fingerprint} = await import('../lib/fileLink/link');
+  let changed = false;
+  for (const {binding,file,mode} of updates) {
+    const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
+    if (!bound.length) throw new Error('That workbook is no longer on the dashboard.');
+    const original = await resolveId(binding, askCtx);
+    if ('why' in original || original.kind !== 'workbook') throw new Error('The original workbook is unavailable.');
+    if (original.source?.facts.origin) throw new Error('This file is already connected. Refresh its original connection.');
+    const names = [...new Set(bound.map(q => String(q.query.sheet ?? q.source.sheet ?? '')))];
+    const hash = await fingerprint(file);
+    const fileId = 'wb-week-' + aid + '-' + hash;
+    let previous = recipe.manual?.[binding];
+    if (!previous) {
+      const initial = await profileHere(original.fileId,original.name);
+      previous = {active:[{sourceId:binding,name:initial.name,...editionDates(initial,names)}],retired:[]};
+    }
+    if (previous.active.some(e => e.hash === hash)) continue;
+    const profile = await withWorkbookRead(fileId, async () => {
+      try { return await workbooks().profile(fileId); } catch { return workbooks().read(fileId,file.name,file); }
+    });
+    if (profile.status !== 'ready' || names.some(name => !profile.sheets.some(s => s.read && s.name === name))) throw new Error(file.name + ' does not supply every sheet used by this dashboard source.');
+    const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names)};
+    const family = applyEdition(previous,edition,mode);
+    await noteWorkbook(askCtx,{id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
+    manual[binding] = family;
+    changed = true;
+  }
+  if (!changed) return {artifact:saved,changed:false};
+  return {artifact:await publishDashboardEdition(saved,recipe,askCtx),changed:true};
+}
+
+export async function editDashboardDesign(ctx:CapCtx, cid:string, aid:string, words:string, edit:DashboardEdit, selectedResult?:string) {
+  const {artifactsInHand} = await import('../capabilities/data');
+  const saved = (await artifactsInHand({...ctx,conversationId:cid})).find(a=>a.id===aid);
+  if (!saved?.recipe) throw new Error('Open the original dashboard to change its design.');
+  await requireDashboardWorkspace(saved.recipe.client);
+  const recipe = reviseDashboard(saved.recipe,words,edit,selectedResult);
+  return publishDashboardEdition(saved,recipe,{...ctx,conversationId:saved.conversationId || cid});
+}
+
+async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecipe, askCtx:CapCtx) {
+  const sources = await allSources();
+  const plain = await askAll(recipe,sources,askCtx,undefined,false);
+  recipe.choices = sliceChoices(recipe.queries,plain);
+  for (const chart of recipe.charts) {
+    const spec = chartNow(chart);
+    if (spec.type !== 'pie') continue;
+    const result = plain.get(spec.resultId)?.result;
+    if (!result || result.groupsTotal !== result.groups.length || spec.compareResultId || (spec.measures?.length ?? 0) > 1 || result.groups.some(g=>Number(g.values[spec.measure]) < 0))
+      throw new Error('A pie needs comparable non-negative parts of one whole. Keep this comparison as bars or select one suitable measure.');
+  }
+  const render = async (state: DashboardViewState | undefined) => {
+    const slice = state && explorationOn(state) ? exploreSlice(recipe.view,state) : trackingSlice(recipe.view,state);
+    const answers = sliceActive(slice) ? await askAll(recipe,sources,askCtx,slice,false) : plain;
+    return htmlFor(recipe,saved.title,answers,state?.hiddenKpis,slice);
+  };
+  const main = await render(saved.viewState?.pinned ? saved.viewState : undefined);
+  const view = explorationOn(saved.viewState) ? await render(saved.viewState) : undefined;
+  await requireDashboardWorkspace(recipe.client);
+  const next = await patchHtmlArtifact(saved.id, a => {
+    requireSameEdition(a,saved);
+    return {...a,recipe,html:main.html,metrics:main.metrics,viewHtml:view?.html,workbookRevision:undefined,updatedAt:Date.now(),recalculatedAt:Date.now()};
+  });
+  if (!next) throw new Error('The dashboard is no longer available.');
+  return next;
 }
 
 /** They asked for the dashboard to keep updating, not for a one-off picture. */

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Interactive workbook dashboards · 11 December 2026
+
+This branch adds in-place figure drill-through, per-source filter validation, access-scoped open dashboard context for conversation, and on-device weekly workbook updates in the existing artifact. New weeks run through the same raw-row query engine as individual workbooks. The user identifies each file’s source and whether it adds periods, corrects one, or replaces the complete history. A chart-type or section-order request can revise the open artifact. The release gate uses synthetic production and downtime workbooks. Linked-source refresh retains its existing acceptance journey. The [dashboard architecture](LUNA-DATA-DASHBOARDS.md) records the broader delivery gates, including unattended operation, permission changes, restore and large-file commissioning.
+
 ## Design for dashboards across the customer’s workbooks · 11 December 2026
 
 [Architecture, weekly update workflow, implementation sequence and release criteria](LUNA-DATA-DASHBOARDS.md). The design covers manual weekly deliveries and connected sources feeding the same dashboard. The implementation gates include repeated and corrected files, incompatible grains, local-only sources and audience-specific views. This entry records the design; production verification is tracked separately for each increment.

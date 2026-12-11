@@ -15,7 +15,7 @@ export interface WorkbookBackend {
   read(id: string, name: string, file: File, onProgress?: (p: Progress) => void): Promise<WorkbookProfile>;
   stop(id: string): void;
   profile(id: string): Promise<WorkbookProfile>;
-  query(id: string, q: Query, sides?: LookupSides): Promise<QueryResult>;
+  query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult>;
   rows(id: string, q: RowsQuery): Promise<RowsResult>;
   grid(id: string, q: GridQuery): Promise<GridResult>;
   /** The headings as the person says them (lib/workbook/amend) — the profile changed on this device, and what changed in words. */
@@ -76,7 +76,7 @@ class WorkerBackend implements WorkbookBackend {
   read(id: string, name: string, file: File, onProgress?: (p: Progress) => void): Promise<WorkbookProfile> { return this.ask({ t: 'read', id, name, file }, onProgress); }
   stop(id: string): void { this.w?.postMessage({ t: 'stop', id } satisfies WorkerIn); }
   profile(id: string): Promise<WorkbookProfile> { return this.ask({ t: 'profile', id }); }
-  query(id: string, q: Query): Promise<QueryResult> { return this.ask({ t: 'query', id, q }); }
+  query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult> { return this.ask({ t: 'query', id, q, sides, weeks }); }
   rows(id: string, q: RowsQuery): Promise<RowsResult> { return this.ask({ t: 'rows', id, q }); }
   grid(id: string, q: GridQuery): Promise<GridResult> { return this.ask({ t: 'grid', id, q }); }
   amend(id: string, a: Amend): Promise<{ profile: WorkbookProfile; said: string[] }> { return this.ask({ t: 'amend', id, a }); }
@@ -107,7 +107,16 @@ export async function directBackend(): Promise<WorkbookBackend> {
     async read(id, name, file, onProgress) { const s = new MemoryStore(); stores.set(id, s); const signal = { stopped: false }; signals.set(id, signal); return readWorkbook(fromBlob(file), s, { id, name, signal, ...(onProgress ? { onProgress } : {}) }); },
     stop(id) { const s = signals.get(id); if (s) s.stopped = true; },
     profile: prof,
-    async query(id, q, sides) { const p = await prof(id); return runQuery(stores.get(id) as InstanceType<typeof MemoryStore>, p, q, sides); },
+    async query(id, q, sides, weeks) {
+      if (weeks?.length) {
+        const { querySeries } = await import('./series');
+        return querySeries(await Promise.all([id,...weeks].map(async key => {
+          const profile = await prof(key), store = stores.get(key);
+          if (!store) throw new Error('This weekly workbook is unavailable.');
+          return {profile,store};
+        })), q, sides);
+      }
+      const p = await prof(id); return runQuery(stores.get(id) as InstanceType<typeof MemoryStore>, p, q, sides); },
     async rows(id, q) { const p = await prof(id); return sourceRows(stores.get(id) as InstanceType<typeof MemoryStore>, p, q); },
     async grid(id, q) { const p = await prof(id); return sheetGrid(stores.get(id) as InstanceType<typeof MemoryStore>, p, q); },
     async amend(id, a) { const p = await prof(id); return amendProfile(stores.get(id) as InstanceType<typeof MemoryStore>, p, a); },

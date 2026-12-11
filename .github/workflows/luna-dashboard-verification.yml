@@ -17,6 +17,7 @@ on:
       - 'scripts/acceptance/luna-knowledge-documents.mjs'
       - 'scripts/acceptance/luna-topic-presentation.mjs'
       - 'scripts/acceptance/luna-live-dashboard.mjs'
+      - 'scripts/acceptance/luna-weekly-dashboard.mjs'
       - 'scripts/workbook/make-marked-workbook.mjs'
       - '.github/workflows/luna-dashboard-verification.yml'
 permissions:
@@ -51,5 +52,6 @@ jobs:
           done
           curl -fsS "$SMOKE_BASE" > /dev/null
           node scripts/acceptance/luna-live-dashboard.mjs
+          node scripts/acceptance/luna-weekly-dashboard.mjs
           node scripts/acceptance/luna-knowledge-documents.mjs
           node scripts/acceptance/luna-topic-presentation.mjs

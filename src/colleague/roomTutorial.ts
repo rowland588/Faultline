@@ -39,11 +39,11 @@ export const roomLessons = [
   {
     id: 'tracker',
     title: 'A dashboard that changes with the numbers',
-    shows: 'HTML you keep. Change a reading and the chart moves.',
+    shows: 'Change a reading to see its effect. With your workbooks open, ask Luna about a figure.',
     match: /kpi|html tracker|live html|interactive dashboard/i,
     example: 'Build an HTML tracker for my weekly KPIs',
     voice:
-      'I build HTML you can keep. Here is a working one, already organised. Change a number and the chart moves. Save it to Artifacts and it still works on its own. It is yours.',
+      'I build HTML you can keep. Here is a working one, already organised. Change a number and the chart moves. Save it to Artifacts and it still works on its own. In a workbook dashboard, open a figure to see the contributing records, or talk to me about the view.',
   },
   {
     id: 'sop',

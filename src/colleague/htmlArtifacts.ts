@@ -5,7 +5,7 @@
 import { getStudy, listAllStudies, patchStudy, putStudy } from '../db';
 import { savedFilmPreview } from './lessonFilmPlayer';
 import { uid } from '../lib/ids';
-import { derivedAt, derivedSaid } from '../lib/workbook/derive';
+import { dashboardMeasures } from '../lib/data/dashboardAnalysis';
 import type { DataResult } from '../lib/data/outputs';
 import type { ToolStudy } from '../lib/study';
 import type { ConvReport } from '../lib/data/outputs';
@@ -34,29 +34,14 @@ const clientOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
 const folderOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
   (s.facts as { projectId?: string }).projectId ?? (s.facts as { folderId?: string }).folderId;
 
-function metricValue(v: number | string | null | undefined, i: number, result: DataResult['result']): string {
-  if (v == null) return 'not recorded';
-  const said = derivedSaid(typeof v === 'number' || typeof v === 'string' ? v : null, derivedAt(result, i));
-  if (said) return said;
-  if (typeof v !== 'number') return String(v);
-  if (Math.abs(v) >= 1000) return v.toLocaleString('en-GB', { maximumFractionDigits: 0 });
-  if (Number.isInteger(v)) return String(v);
-  return v.toLocaleString('en-GB', { maximumFractionDigits: 2 });
-}
-
-/** Key figures for an Artifacts card — the code's totals, never the model's. */
 export function metricsFromResults(results: Iterable<DataResult>): { label: string; value: string }[] {
-  for (const r of results) {
-    const out: { label: string; value: string }[] = [];
-    for (let i = 0; i < r.result.measures.length && out.length < 3; i++) {
-      out.push({
-        label: r.result.measures[i].replace(/^sum of /i, ''),
-        value: metricValue(r.result.totals[i], i, r.result),
-      });
-    }
-    if (out.length) return out;
-  }
-  return [];
+  const metrics = dashboardMeasures([...results]);
+  return metrics.map(m => {
+    const matches = metrics.filter(other => other.metric === m.metric);
+    const label = matches.length === 1 ? m.metric : m.metric + ' · ' + m.source;
+    const sameSource = matches.filter(other => other.source === m.source);
+    return {label: sameSource.length > 1 ? label + ' · ' + m.title : label, value:m.value};
+  });
 }
 
 function asStanding(s: ToolStudy, a: HtmlArtifact, conversationId: string): StandingArtifact {

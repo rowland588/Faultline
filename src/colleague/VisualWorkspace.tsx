@@ -1,3 +1,4 @@
+import { DashboardFileUpdate } from './DashboardFileUpdate';
 import { savedFilmPreview } from './lessonFilmPlayer';
 import { KpiTracker } from './RoomShowcaseMedia';
 import { savedTrackerData,trackerHtml,type TrackerReadings,type Kpi } from './roomShowcase';
@@ -15,7 +16,7 @@ import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
-export function ArtifactPreview({ artifact, cid, context, visible }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean }) {
+export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean }) {
   const storedTracker=artifact.id.startsWith('demo-') && artifact.reportId.endsWith('-tracker') ? savedTrackerData(artifact.html) : undefined;
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
@@ -178,9 +179,10 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
     }}>
       <span role="status">{live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>
-      {showFilters && <span className="luna-art-filters">
-        {periods.length > 0 && <label><span>Period</span><select value={view?.period ?? ''} onChange={event => applyPeriod(event.target.value || undefined)}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}
-        {lines.length > 0 && <label><span>Line</span><select value={lineValue} onChange={event => applyLine(event.target.value)}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}
+      {canRegen && onTalk && <button className="btn btn-sm" type="button" aria-pressed={!!talking} onClick={onTalk}>{talking ? 'End voice conversation' : 'Talk about this dashboard'}</button>}
+      {showFilters && <details className="luna-filter-menu"><summary>Filter view</summary><span className="luna-art-filters">
+        {periods.length > 0 && <label><span>Period</span><select aria-label="Period" value={view?.period ?? ''} onChange={event => applyPeriod(event.target.value || undefined)}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}
+        {lines.length > 0 && <label><span>Line</span><select aria-label="Line" value={lineValue} onChange={event => applyLine(event.target.value)}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}
         {periods.length > 0 && <span className="luna-art-range">
           <label><span>From</span><input type="date" value={fromValue} onChange={event => { const from = event.target.value; setDraftFrom(from); applyDates(from, toValue); }} /></label>
           <label><span>To</span><input type="date" value={toValue} onChange={event => { const to = event.target.value; setDraftTo(to); applyDates(fromValue, to); }} /></label>
@@ -193,12 +195,22 @@ export function ArtifactPreview({ artifact, cid, context, visible }: { artifact:
         })}</fieldset>}
         {exploring && <button type="button" className="linkish" onClick={() => { setStatus('Updating figures…'); void pinDashboardView(context(), cid, artifact.id).catch(fail); }}>Pin this view for tracking</button>}
         {(exploring || pinned) && <button type="button" className="linkish" onClick={() => { setDraftFrom(undefined); setDraftTo(undefined); setStatus('Updating figures…'); void resetDashboardView(context(), cid, artifact.id).catch(fail); }}>Reset to latest</button>}
-      </span>}
+      </span></details>}
+      {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}
       <button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button>
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
-    {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} data-artifact-preview={artifact.id} />}
+    {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
+      if (!hasRecipe || preview.playable || !onMeasure) return;
+      onMeasure();
+      const doc = event.currentTarget.contentDocument;
+      doc?.addEventListener('toggle', event => {
+        const card = (event.target as Element | null)?.closest<HTMLDetailsElement>('details.metric-drill');
+        if (card?.open) onMeasure(card.dataset.result, Number(card.dataset.measure));
+        else if (card && !doc.querySelector('details.metric-drill[open]')) onMeasure();
+      }, true);
+    }} data-artifact-preview={artifact.id} />}
   </div>;
 }
 

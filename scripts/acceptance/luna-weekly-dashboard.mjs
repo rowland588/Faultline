@@ -1,0 +1,130 @@
+// A touch session with physical Excel files. Seed the analysis tool calls only;
+// all editions, figures, interactions and conversation revisions use the app.
+import assert from 'node:assert/strict';
+import XLSX from 'xlsx';
+import {openApp} from '../lib/tocBrowser.mjs';
+
+const fixtures = (name, table) => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(table), 'Daily');
+  return { name, mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) };
+};
+const day = n=>new Date(Date.UTC(2026,5,n,12));
+const production = (n,qty,target)=>fixtures('Production '+n+'.xlsx',[['Day','Line','Good units','Planned units'],[day(n),'P1',qty,target]]);
+const stops = (n,minutes)=>fixtures('Downtime '+n+'.xlsx',[['Day','Line','Reason','Minutes'],...minutes.map(([reason,m])=>[day(n),'P1',reason,m])]);
+const first = [production(1,90,100),stops(1,[['Feed',10],['Film',20]])];
+const t = await openApp({width:390,height:844,mobile:true,args:['--disable-gpu','--disable-webgl']});
+const {page} = t;
+page.setDefaultTimeout(18000);
+try {
+  await t.seed();
+  const cid = 'fixture-weekly-operations';
+  await page.evaluate(async ({cid,files})=>{
+    const {putStudy,patchStudy} = await import('/src/db.ts');
+    const {newConversation} = await import('/src/colleague/conversation.ts');
+    const {workbooks} = await import('/src/lib/workbook/client.ts');
+    const {registerFile} = await import('/src/capabilities/data.ts');
+    const {runCall} = await import('/src/capabilities/registry.ts');
+    await putStudy(newConversation({id:cid,at:Date.now(),name:'Monday review'}));
+    const ctx = {conversationId:cid,now:Date.now()}, used=[];
+    for(const [i,item] of files.entries()){
+      const file = new File([Uint8Array.from(atob(item.bytes),c=>c.charCodeAt(0))],item.name);
+      const fileId='wb-meeting-'+i;
+      const profile=await workbooks().read(fileId,file.name,file);
+      const src=await registerFile(ctx,{fileId,fileName:file.name,kind:'workbook',bytes:file.size,status:'ready',sheets:profile.sheets.map(s=>({name:s.name,rows:s.rows,columns:s.columns.map(c=>({name:c.name,type:c.type}))}))});
+      const call=async (name,input)=>{
+        const result=await runCall(ctx,{id:name+i,name,input},{confirmed:true});
+        if(!result.ok || !result.refs?.length) throw new Error(JSON.stringify(result));
+        used.push({callId:name+i,name,status:'done',kind:'read',at:ctx.now,title:input.title,says:result.says,refs:result.refs});
+        return result;
+      };
+      const q=i ? {groupBy:['Reason'],measures:[{op:'sum',column:'Minutes'}]} : {groupBy:['Line'],time:{column:'Day',by:'day'},measures:[{op:'sum',column:'Good units'},{op:'sum',column:'Planned units'}],derive:[{as:'Attainment',op:'ratio',a:0,b:1,format:'percent'}]};
+      const result=await call('query_data',{source:src.id,sheet:'Daily',title:i?'Downtime by reason':'Production attainment',...q});
+      if(i) await call('make_chart',{title:'Downtime by reason',resultId:result.data.resultId,type:'bar',unit:'min'});
+    }
+    await patchStudy(cid,s=>({facts:{...s.facts,turns:[{id:'ask',who:'Fixture',kind:'typed',at:ctx.now,text:'Review production and downtime'},{id:'compiled',who:'Luna',kind:'reply',at:ctx.now+1,text:'Here are the production and downtime figures.',used}]}}));
+  },{cid,files:first.map(f=>({name:f.name,bytes:f.buffer.toString('base64')}))});
+  await page.evaluate(() => {
+    class Recognition {
+      start() { window.fixtureEar = this; }
+      stop() { this.onend?.(); }
+      abort() { this.onend?.(); }
+    }
+    window.SpeechRecognition = window.webkitSpeechRecognition = Recognition;
+  });
+  let modelRequest;
+  await page.route('**/functions/v1/assist',route=>{
+    const body=route.request().postDataJSON();
+    if(body?.task==='colleague') modelRequest=body;
+    return route.fulfill({json:{ok:true,reply:'The filtered figures show the size of the shortfall. The reason needs more evidence.'}});
+  });
+  await t.go('#/ai?c='+cid);
+  const ask=async words=>{await page.locator('.ai-box').fill(words);await page.getByRole('button',{name:'Send',exact:true}).click();};
+  await ask('Turn these visuals into an HTML dashboard');
+  const preview=page.locator('[data-artifact-preview]');
+  if(!await preview.isVisible({timeout:1200})) {
+    const receipt=page.locator('.luna-file-receipt').last();
+    await receipt.waitFor(); await receipt.tap();
+  }
+  const frame=page.frameLocator('[data-artifact-preview]');
+  const card=label=>frame.locator('.metric-drill').filter({has:frame.locator('summary span').getByText(label,{exact:true})});
+  const value=async (label,v)=>{ await card(label).locator('summary strong').filter({hasText:new RegExp('^'+v+'$')}).waitFor({timeout:12000});};
+  await value('Good units','90'); await value('Minutes','30');
+  await card('Minutes').locator('summary').tap();
+  await card('Minutes').getByRole('cell',{name:'Film',exact:true}).waitFor();
+  assert.match(await card('Minutes').innerText(),/Daily!/);
+  await card('Minutes').locator('summary').tap();
+  console.log('PASS touch drill-through to both reasons and source cells, then return in place');
+  const update=page.locator('.luna-update-files');
+  await update.locator('summary').tap();
+  const addFiles=async(files,mode)=>{
+    for(let i=0;i<files.length;i++){
+      const field=update.locator('fieldset').filter({has:page.locator('legend').getByText(i?'Downtime':'Production',{exact:false})});
+      await field.locator('input').setInputFiles(files[i]);
+      await field.locator('select').selectOption(mode);
+    }
+    await update.getByRole('button',{name:'Update dashboard'}).tap();
+    await update.getByRole('status').filter({hasText:/Dashboard updated|Already up to date/}).waitFor({timeout:20000}).catch(async e=>{throw new Error(await update.innerText(),{cause:e});});
+  };
+  const week2=[production(8,10,20),stops(8,[['Feed',5]])];
+  await addFiles(week2,'append');
+  await value('Good units','100');await value('Minutes','35'); await value('Attainment','83.3.*%');
+  console.log('PASS separate weekly workbooks appended and ratio recalculated from raw rows');
+  await addFiles(week2.map(f=>({...f,name:'Copy '+f.name})),'append');
+  assert.match(await update.innerText(),/Already up to date/);
+  await addFiles([production(8,16,20)],'correct');await value('Good units','106');await value('Minutes','35');
+  console.log('PASS renamed duplicate ignored and corrected week appears once');
+  await update.locator('summary').tap();
+  const filters=page.locator('.luna-filter-menu');await filters.locator('summary').tap();
+  await filters.getByLabel('Period',{exact:true}).selectOption('2026-06-08');
+  await value('Good units','16');await value('Minutes','5');
+  await card('Minutes').locator('summary').tap();
+  await page.getByRole('button',{name:'Talk about this dashboard'}).tap();
+  await page.waitForFunction(()=>!!window.fixtureEar?.onresult);
+  await page.evaluate(()=>window.fixtureEar.onresult({resultIndex:0,results:[{0:{transcript:'Investigate the shortfall using the active dashboard and explain what the records establish.'},isFinal:true,length:1}]}));
+  for(let wait=0;!modelRequest && wait<60;wait++) await page.waitForTimeout(250);
+  assert.ok(modelRequest,'A spoken dashboard question reached the colleague gateway');
+  const payload=JSON.stringify(modelRequest);
+  assert.match(payload,/2026-06-08/); assert.match(payload,/Downtime 8/); assert.match(payload,/dashboard open/);
+  assert.equal(await preview.isVisible(),true);
+  console.log('PASS simulated speech reached the gateway with the displayed scope while the dashboard remained open');
+  await page.getByRole('button',{name:'End voice conversation'}).tap();
+  await filters.getByLabel('Period',{exact:true}).selectOption('');await value('Minutes','35');
+  await filters.locator('summary').tap();
+  assert.equal(await page.getByRole('button',{name:'Talk about this dashboard'}).isVisible(),true);
+  console.log('PASS a shared date selection filters production and event totals, full view restores');
+  const id=await preview.getAttribute('data-artifact-preview');
+  await page.setViewportSize({width:1440,height:900});
+  await ask('Change the downtime bar chart to a pie chart and move it to the top');
+  await page.getByText('I updated this dashboard and kept your view.',{exact:true}).first().waitFor();
+  const check=async()=>page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const {openDashboardContext}=await import('/src/colleague/openDashboardContext.ts');
+    const a=await getStandingArtifact(id), section=a.recipe.report.sections[0];
+    return {type:a.recipe.charts.find(c=>c.id===section.chartId)?.versions.at(-1).type,context:openDashboardContext(a),id:a.id};
+  },id);
+  let published=await check();
+  assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
+  await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
+  console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
+} finally { await t.browser.close(); }

@@ -19687,3 +19687,11 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
   }
 }
 
+
+.luna-filter-menu > summary,.luna-update-files > summary {cursor:pointer;min-height:44px;align-content:center;color:var(--text);font-weight:600}
+.luna-filter-menu[open],.luna-update-files[open] {flex:1 0 100%;min-width:0}
+.luna-update-files form,.luna-update-files fieldset,.luna-update-files label {display:grid;gap:.45rem;min-width:0}
+.luna-update-files form {gap:.75rem}
+.luna-update-files fieldset {border:1px solid var(--line);border-radius:.5rem;padding:.75rem}
+.luna-update-files fieldset input,.luna-update-files fieldset select {min-width:0;max-width:100%}
+.luna-art-tools:has(details[open]) {max-height:52%;overflow:auto}

@@ -6,6 +6,7 @@ import guideStyles from './guideFigures.css?inline';
 import { comparisonHtml, comparisonTable, guideAside, guideFigure, guideSectionFigure, guideFigureHtml } from './guideFigures';
 import mediaStyles from './presentationMedia.css?inline';
 import { chartMedia, processMedia } from './presentationMedia';
+import { dashboardMeasures, dashboardFinding, dashboardValue } from './dashboardAnalysis';
 import { chartSvg } from './chartSvg';
 import type { PhotoImage } from './reportPhotos';
 import { calcsHtml, extrasHtml, lookStyles, severityHtml } from './reportLookHtml';
@@ -95,7 +96,7 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
         const heads = ser.panels?.length ? ['Chart', 'Category', ...((ser.panels[0]?.columns.length ?? 1) > 1 ? ser.panels[0].columns.map(col => col.measure) : ['Value'])] : ['Category', 'Value', ...(ser.compare ? ['Comparison'] : [])];
         const count = ser.panels?.reduce((sum, panel) => sum + panel.labels.length * panel.columns.length, 0) ?? ser.labels.length;
         extra = `<figure class="chart">${svg}<figcaption>Scroll the graphic to see every category. Exact values are below.${ser.notes.map(note => `<p>${esc(note)}</p>`).join('')}<p>${esc(seriesSaid(ser))}</p></figcaption></figure><details class="values"${i.dashboard ? '' : ' open'}><summary>All plotted values (${count})</summary>${table(heads, plotted)}</details>`;
-        const scene = (i.dashboard || i.report.form === 'presentation') ? chartMedia(spec, ser, i.results.get(spec.resultId)) : undefined;
+        const scene = (i.dashboard && spec.type !== 'pie' || !i.dashboard && i.report.form === 'presentation') ? chartMedia(spec, ser, i.results.get(spec.resultId)) : undefined;
         if (scene) extra = `${scene}<details class="lm-details"><summary>Explore the full chart (${count})</summary>${extra}</details>`;
       }
     }
@@ -118,6 +119,24 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
     ? sceneNavigation(n ? 's' + n : 'contents', last ? (hasSources ? 'sources' : 's1') : 's' + (n + 2), last ? (hasSources ? 'View sources' : 'Replay') : 'Next scene')
     : '<div class="slide-foot"><span>Made with Luna</span><a href="#contents">Contents ↑</a></div>';
   return `<section class="slide" tabindex="-1" id="s${n + 1}"><div class="slide-head"><span class="eyebrow">${esc(label)} · ${group.indexOf(s) + 1} / ${group.length}</span><h2>${esc(s.heading || label)}${severityHtml(s)}</h2>${s.stage ? '<span class="lk-stage">' + esc(s.stage) + '</span>' : ''}</div><div class="slide-body">${lookBody ?? lesson + check + view + extra}</div>${footer}</section>`;
+}
+
+/** Native disclosures remain usable by touch, keyboard and in a downloaded snapshot. */
+function metricExplorer(sources: readonly DataResult[]): string {
+  const cards = sources.flatMap(result => dashboardMeasures([result]).map((metric, index) => {
+    const q = result.result;
+    const insight = dashboardFinding(result, index);
+    const rows = q.groups.map(group => [
+      ...group.key,
+      dashboardValue(result, index, group.values[index]),
+      group.refs.join(', ') || 'Unavailable',
+    ]);
+    const omitted = q.groupsTotal > rows.length
+      ? `<p>Showing ${rows.length} of ${q.groupsTotal} groups.</p>` : '';
+    const caveats = q.notes.map(note => `<p class="note">${esc(note)}</p>`).join('');
+    return `<details class="metric-drill" data-result="${esc(result.id)}" data-measure="${index}"><summary><span>${esc(metric.metric)}</span><strong>${esc(metric.value)}</strong><small>${esc(metric.source)}</small></summary><div class="metric-detail"><h3>${esc(result.title)}</h3>${insight ? '<p>' + esc(insight) + '</p>' : ''}<p>${q.rowsMatched.toLocaleString('en-GB')} matched rows · ${esc(q.measures[index])}</p>${rows.length ? table([...q.groupBy, 'Value', 'Example source cells'], rows) : ''}${omitted}${caveats}</div></details>`;
+  }));
+  return cards.length ? '<section class="metric-overview" aria-label="Explore measures">' + cards.join('') + '</section>' : '';
 }
 
 /** The same HTML the Download button saves, as text, so an email can attach it without a second layout. */
@@ -155,10 +174,11 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   @media print{.document .slide{break-after:auto;margin:1em 0;padding:12px;border:0}.document .slide-head{break-after:avoid}.document .slide-foot,.document nav{display:none}}
   .dashboard .wrap{max-width:1400px}.dashboard .hero{padding:clamp(20px,4vw,52px) 0 12px}.dashboard .hero h1{font-size:clamp(30px,5vw,62px);margin:.25em 0;overflow-wrap:anywhere}
   .dashboard .contents{display:flex;flex-wrap:wrap;gap:.4em}.dashboard .contents a{padding:.5em .85em;border-radius:2em}
+  .metric-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:.75rem;margin:1rem 0}.metric-drill{min-width:0;overflow-wrap:anywhere;background:white;border:1px solid var(--line);border-radius:12px}.metric-drill summary{position:relative;list-style:none;cursor:pointer;padding:1rem 2.6rem 1rem 1rem;display:grid;gap:.2rem;min-height:48px}.metric-drill summary::after{content:"+";position:absolute;right:1rem;top:1rem;color:var(--blue);font-size:1.5rem}.metric-drill[open] summary::after{content:"−"}.metric-drill summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.metric-drill summary strong{font-size:clamp(1.5rem,4vw,2.5rem);line-height:1.15}.metric-drill summary small{color:var(--muted)}.metric-drill[open]{grid-column:1/-1}.metric-detail{padding:0 1rem 1rem}.metric-detail h3{margin:.3rem 0}.metric-detail .table-scroll{max-height:18rem}
   .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:1rem;align-items:start}
   .dashboard-grid .slide{min-width:0;min-height:0;margin:0;padding:clamp(14px,2vw,25px)}.dashboard-grid h2{font-size:clamp(20px,2.6vw,33px);overflow-wrap:anywhere}
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}
-  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${i.dashboard ? metricExplorer(sources) : ''}${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
   return html;
 }
 

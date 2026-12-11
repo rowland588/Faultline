@@ -376,7 +376,7 @@ export async function fieldsOfSource(ctx: CapCtx, source: string, sheet?: string
 }
 
 /** One question of a source, worked by its own code — the result, or why it cannot be (a field it does not hold: `cannot`). */
-export async function askSource(ctx: CapCtx, source: string, sheet: string | undefined, q: Omit<Query, 'sheet'>): Promise<Asked> {
+export async function askSource(ctx: CapCtx, source: string, sheet: string | undefined, q: Omit<Query, 'sheet'>, weekSources?: string[]): Promise<Asked> {
   /* asked by the app's own code (a result asked again for a report, a join's side asked in full) — so the two things a capability's
      own check does are done HERE: only a plain question can be asked (a kept variance or change holds no measures, and used to
      throw), and one customer's records are never read while another is in hand, or once it is archived (capabilities/hand) */
@@ -394,7 +394,18 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.name, miss, sh.columns.map(cl => cl.name), []) };
     const sides = await resolveLookupSides(ctx, q.lookups);
     if ('why' in sides) return { ok: false, why: sides.why };
-    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+    const weeks: string[] = [];
+    for (const sourceId of weekSources ?? []) {
+      const denied = await readOutOfHand({source:sourceId}, ctx);
+      if (denied) return {ok:false, why:denied};
+      const member = await resolveId(sourceId, ctx);
+      if ('why' in member || member.kind !== 'workbook') return {ok:false, why:'A weekly workbook is no longer available.'};
+      if (member.fileId === r.fileId || weeks.includes(member.fileId)) return {ok:false, why:'The same weekly workbook was included twice.'};
+      try { await (await import('../lib/workbook/carry')).profileHere(member.fileId, member.name); }
+      catch { return {ok:false, why:member.name + ' is unavailable on this device.'}; }
+      weeks.push(member.fileId);
+    }
+    try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides, weeks.length ? weeks : undefined), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
   }
   const sides = await resolveLookupSides(ctx, q.lookups);
   if ('why' in sides) return { ok: false, why: sides.why };

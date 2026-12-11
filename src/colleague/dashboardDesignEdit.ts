@@ -1,0 +1,31 @@
+import {chartNow, type ChartType} from '../lib/data/outputs';
+import type { DashboardRecipe } from './dashboardTracking';
+
+export interface DashboardEdit { type?:ChartType; position?:'first'|'last' }
+/** Narrow, explicit edits can run without a model. Leave ordinary questions alone. */
+export function dashboardEdit(words:string): DashboardEdit | undefined {
+  if (!/\b(?:change|switch|move|put|show|use|make|turn|we(?:'d| would) like)\b/i.test(words) || /^(?:what|why|how|would it|should)/i.test(words.trim())) return;
+  const charts = [...words.matchAll(/\b(bar|column|line|pie|pareto)\s+(?:chart|graph)\b/gi)];
+  const type = charts[charts.length - 1]?.[1]?.toLowerCase() as ChartType | undefined;
+  const position = /\b(?:at |to |on )?the top\b|\bfirst\b/i.test(words) ? 'first' : /\bthe bottom\b|\blast\b/i.test(words) ? 'last' : undefined;
+  if (!type && (!position || !/\b(?:move|put)\b/i.test(words))) return;
+  if (type && !/\b(?:instead|switch|change|turn|make (?:it|that|this|the)|as a|use a|would like|we'd like|put|move)\b/i.test(words)) return;
+  return {type,position};
+}
+
+export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
+  const cards = recipe.report.sections.filter(s=>!edit.type || s.chartId);
+  const meaningful = (s:string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!['chart','graph','the','from','line','show','table','by','of','a','to'].includes(w)) ?? [];
+  const requested = new Set(meaningful(words));
+  const rank = cards.map(card=>({card, score:meaningful(card.heading ?? '').filter(w=>requested.has(w)).length}));
+  const best = Math.max(0,...rank.map(r=>r.score));
+  const named = best ? rank.filter(r=>r.score === best).map(r=>r.card) : [];
+  const current = selectedResult ? cards.filter(s=>s.resultId === selectedResult || s.evidence?.includes(selectedResult)) : [];
+  const candidates = named.length ? named : current.length ? current : cards;
+  if (candidates.length !== 1) throw new Error(cards.length ? 'Which panel should I change? ' + cards.map(s=>s.heading).join(', ') + '.' : 'This dashboard has no chart to change.');
+  const card = candidates[0];
+  const others = recipe.report.sections.filter(s=>s.id !== card.id);
+  const sections = edit.position === 'first' ? [card,...others] : edit.position === 'last' ? [...others,card] : recipe.report.sections;
+  const charts = recipe.charts.map(c=>edit.type && c.id === card.chartId ? {...c,versions:[{...chartNow(c),type:edit.type}]} : c);
+  return {...recipe,report:{...recipe.report,sections},charts};
+}
