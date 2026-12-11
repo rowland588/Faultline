@@ -1600,7 +1600,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
-        const dashboardRef=[...steps.values()].filter(s=>s.name==='save_dashboard' && s.status==='done').at(-1)?.refs.find(ref=>ref.kind==='artifact');
+        const dashboardRef=[...steps.values()].reverse().find(s=>s.name==='save_dashboard' && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
         const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
