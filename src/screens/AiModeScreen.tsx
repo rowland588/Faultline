@@ -245,7 +245,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
   useEffect(() => { if (projectView && folderQ) setOverviewId(folderQ); }, [projectView, folderQ]);
   const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
-  const [listSheet, setListSheet] = useState(() => route.query.get('drawer') === 'chats');
+  const [listSheet, setListSheet] = useState(false);
+  useEffect(() => {
+    if (!shown || here.name !== 'ai' || here.query.get('drawer') !== 'chats') return;
+    const query = new URLSearchParams(here.query);
+    query.delete('drawer');
+    navReplace('/ai' + (query.size ? '?' + query : ''));
+    setListSheet(true);
+  }, [shown, here]);
   /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it
      away); on a phone the env bar’s hamburger opens the same list as a left drawer. Never buried in ⋯. */
   const [listOn, setListOn] = useState(() => {

@@ -25,6 +25,8 @@ try {
   await home.getByRole('button',{name:/Dashboards/}).tap();
   const shelf=page.locator('[data-dashboard-shelf]');
   await shelf.getByText('Bring your Excel files together', {exact:false}).waitFor();
+  await page.getByRole('button',{name:'Notes and chats'}).tap();
+  await page.getByRole('dialog').getByRole('button',{name:'Dashboards',exact:true}).tap();
   await shelf.getByRole('button',{name:'Make a dashboard'}).tap();
   const form=page.locator('.luna-source-flow');
   const input=form.getByLabel('Dashboard workbooks');
