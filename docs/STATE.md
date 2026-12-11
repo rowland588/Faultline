@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Design for dashboards across the customer’s workbooks · 11 December 2026
+
+[Architecture, weekly update workflow, implementation sequence and release criteria](LUNA-DATA-DASHBOARDS.md). The design covers manual weekly deliveries and connected sources feeding the same dashboard. The implementation gates include repeated and corrected files, incompatible grains, local-only sources and audience-specific views. This entry records the design; production verification is tracked separately for each increment.
+
 ## Answering a question about an upload · 11 December 2026
 
 When a loss calculation needs a column choice, Luna asks the question in the reply. The current question accepts the heading or its position (“the second one”) in the chat or as a voice transcript. An uncertain or unrelated answer leaves the mapping open. Document uploads offer the next step in the conversation. Their source facts and page references remain available.
