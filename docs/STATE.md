@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Landing page · 11 December 2026
+
+The signed-out page introduces Luna as an intelligent system for manufacturing and describes her work with production data and team observations. The introduction appears on desktop and phone.
+
 ## Investigation design · 10 December 2026
 
 The customer handover uses a full-page Luna cover for PDF and Word. Comparative measures render as labelled cards with editable content in Word and responsive cards in HTML. The export preserves original labels and sources. The design was exercised using the fictional bakery investigation, including rendering its Word file to pages with LibreOffice.

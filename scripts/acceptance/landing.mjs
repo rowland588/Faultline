@@ -43,7 +43,8 @@ const open = async (w, h) => {
 const { ctx, page } = await open(1360, 900);
 
 /* 1 — the name and the sentence */
-ok(await page.locator('.door-name').count() === 0, 'the sign-in does not write her name');
+const introduction = 'Luna is an intelligent system for manufacturing.';
+ok(await page.getByRole('heading', { level: 1, name: introduction }).isVisible(), 'the landing page identifies Luna');
 ok(await page.locator('.door-hero .luna-globe[data-globe-size="stage"]').isVisible(), 'the conversation globe is the sign-in identity');
 ok(await page.locator('.door-hero .luna-globe-name').count() === 0, 'the globe does not write her name');
 ok(flat(await page.locator('.door-maker').innerText()) === 'Opex Elevate', 'the maker is identified');
@@ -76,6 +77,7 @@ ok((await page.evaluate(() => document.documentElement.scrollWidth - window.inne
 await ctx.close();
 for (const w of [390, 320]) {
   const p = await open(w, 800);
+  ok(await p.page.getByRole('heading', { level: 1, name: introduction }).isVisible() && await p.page.locator('.door-lede').isVisible(), `5 the introduction is visible at ${w}px`);
   const cc = await p.page.locator('.door-card').boundingBox();
   ok(cc.y < 800 && cc.y + cc.height <= 800 && await p.page.locator('.door-steps').count() === 0, `5 on a ${w}-wide phone sign in fits the first screen`, JSON.stringify(cc));
   ok((await p.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1, `5 nothing off the side at ${w}`);
@@ -119,7 +121,7 @@ for (const path of ['/', '/how-it-works.html']) {
     const app = g.find(n => n['@type'] === 'SoftwareApplication');
     const org = g.find(n => n['@type'] === 'Organization');
     ok(app?.name === 'Luna' && org?.name === 'Opex Elevate', '7 the product is Luna and its parent Opex Elevate', JSON.stringify([app?.name, org?.name]));
-    ok(/Luna/.test(app?.description ?? '') && /manufacturing data/.test(app?.description ?? '') && /actions/.test(app?.description ?? ''), '7 the public description explains Luna and the work', app?.description);
+    ok(app?.description?.startsWith(introduction) && app.description.includes('investigate losses'), '7 the public description explains Luna and the work', app?.description);
     const offline = g.find(n => n['@type'] === 'FAQPage')?.mainEntity.find(q => q.name.includes('no signal'));
     ok(/offline/i.test(offline?.acceptedAnswer?.text ?? '') && /AI conversations.*connection/i.test(offline?.acceptedAnswer?.text ?? ''), '7 offline claims distinguish floor capture and connected features');
     const listing = await (await fetch(BASE + '/llms.txt')).text();
