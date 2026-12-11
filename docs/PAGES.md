@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+Luna’s sidebar places Library above Notes and Recent chats. Selecting a library film on a phone opens a full-screen player. Close or Back returns to the list.
+
 **Luna · Make a dashboard.** Open Dashboards from Luna’s home or sidebar. Choose a saved dashboard to continue working with Luna, or choose Make a dashboard, then upload Excel files, paste a file link or browse SharePoint and OneDrive. Review the file names and suggested figures, then create it. On a saved dashboard, Add data attaches a separate source; Data sources lists every workbook and offers Update files for later editions of an upload.
 
 ### Workbook dashboards in Luna

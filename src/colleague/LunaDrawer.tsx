@@ -282,7 +282,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               <b>{item.title}</b>
               <span>{item.kind === 'video' ? 'Video file' : 'Picture file'} · {item.about}</span>
             </button>
-            {playing === item.id && <LibraryPlayer item={item} />}
+            {playing === item.id && <LibraryPlayer item={item} onClose={() => setPlaying(null)} />}
           </li>
         ))}</ul>
       )}
@@ -301,7 +301,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               <b>{film.title}</b>
               <span>Video file</span>
             </button>
-            {playing === film.id && <LibraryPlayer item={film} />}
+            {playing === film.id && <LibraryPlayer item={film} onClose={() => setPlaying(null)} />}
           </li>
         ))}</ul>
       </details>
@@ -396,6 +396,27 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             </section>
         )}
         {artifactSection}
+        <section className="ai-drawer-sec" data-luna-library aria-label="Library">
+          <details><DrawerSummary icon="document" label="Library" />
+          {files === null ? <p className="sub ai-list-none">Reading…</p> : library.length === 0 ? (
+            <p className="sub ai-list-none">No files yet.</p>
+          ) : <ul className="ai-convs">{library.map(fileRow)}</ul>}
+          {!open && owner && cs.archived.length > 0 && <details>
+            <summary>Archived customer files</summary>
+            <label>Customer <select value={customer ?? ''} onChange={e => { setArchiveResult(undefined); setArchive(e.target.value); }}>
+              <option value="">Choose a customer</option>
+              {cs.archived.map(c => <option key={c.name}>{c.name}</option>)}
+            </select></label>
+            {customer && (archiveResult?.customer !== customer || archiveResult.userId !== userId ? <p role="status">Loading files…</p> :
+              archiveResult.files.length ? <ul className="ai-convs">{archiveResult.files.map(s => <li key={s.id}>
+                <button type="button" className="ai-conv" onClick={() => void openArchived(s).catch(() => setNotice('Could not open this file. Try again.'))}>
+                  <b>{s.facts.name}</b><span>{s.facts.fileName}</span>
+                </button>
+              </li>)}</ul> : <p>No saved files for {customer}.</p>)}
+          </details>}
+          {shelfBlock}
+          </details>
+        </section>
             {projectChats.some(c => outputsOfConversation(c).reports.length > 0) && <details className="luna-drawer-sub"><summary>Reports and presentations</summary>
               {projectChats.flatMap(c => outputsOfConversation(c).reports.map(r => <a key={c.id + r.id} className="ai-conv"
                 href={`#/ai?c=${encodeURIComponent(c.id)}&work=convreport:${encodeURIComponent(r.id)}`} onClick={() => onPick(c.id)}>{r.title}</a>))}
@@ -414,27 +435,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
           {!search && talkChats.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allChats} onClick={() => setAllChats(v => !v)}>{allChats ? 'Show recent chats' : 'Show all chats'}</button>}
         </section>
         <div className="luna-drawer-secondary">
-            <section className="ai-drawer-sec" data-luna-library aria-label="Library">
-              <details><DrawerSummary icon="document" label="Library" />
-              {files === null ? <p className="sub ai-list-none">Reading…</p> : library.length === 0 ? (
-                <p className="sub ai-list-none">No files yet.</p>
-              ) : <ul className="ai-convs">{library.map(fileRow)}</ul>}
-              {!open && owner && cs.archived.length > 0 && <details>
-                <summary>Archived customer files</summary>
-                <label>Customer <select value={customer ?? ''} onChange={e => { setArchiveResult(undefined); setArchive(e.target.value); }}>
-                  <option value="">Choose a customer</option>
-                  {cs.archived.map(c => <option key={c.name}>{c.name}</option>)}
-                </select></label>
-                {customer && (archiveResult?.customer !== customer || archiveResult.userId !== userId ? <p role="status">Loading files…</p> :
-                  archiveResult.files.length ? <ul className="ai-convs">{archiveResult.files.map(s => <li key={s.id}>
-                    <button type="button" className="ai-conv" onClick={() => void openArchived(s).catch(() => setNotice('Could not open this file. Try again.'))}>
-                      <b>{s.facts.name}</b><span>{s.facts.fileName}</span>
-                    </button>
-                  </li>)}</ul> : <p>No saved files for {customer}.</p>)}
-              </details>}
-              {shelfBlock}
-              </details>
-            </section>
           {!open && <section className="ai-drawer-sec" data-luna-schedules aria-label="Schedules"><details><DrawerSummary icon="time" label="Schedules" /><StandingJobsPanel home /></details></section>}
         </div>
       </div>

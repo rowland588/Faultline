@@ -1,5 +1,7 @@
 # Luna — current state, 2 December 2026
 
+Mobile library playback uses a full-viewport dialog for saved and bundled films, including a film opened in chat. Library precedes conversation history. The drawer acceptance covers decoded video, full-screen dimensions and returning to the list.
+
 ## Excel dashboard navigation and spoken edits · 11 December 2026
 
 Multi-topic boards offer Overview, per-topic analysis, Full analysis and Sources. The open dashboard supports workbook-column filter creation, exact values, inclusive numeric ranges and removal through chat or voice. Refresh validates each source before replacing the saved dashboard.

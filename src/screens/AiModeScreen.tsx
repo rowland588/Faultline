@@ -3190,7 +3190,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         </div>
       </section>
       <aside className={`ai-ctx${drafts.length > 0 || agreed.length > 0 ? ' is-building' : ''}`} aria-label="What this conversation is on">{workCtx}{panel}</aside>
-      {!hall && libraryClip && <LibraryPlayer item={libraryClip} />}
+      {!hall && libraryClip && <LibraryPlayer key={libraryClip.id} item={libraryClip} onClose={() => setLibraryClip(null)} />}
       {!hall && workPane}
       <Sheet open={reviewing} onClose={() => setReviewing(false)} title={measure ? `${measure.label} — what has been captured` : 'What has been captured'}>
         {measure && <MeasureReview m={measure} onUndo={id => void undoEvent(id)} />}

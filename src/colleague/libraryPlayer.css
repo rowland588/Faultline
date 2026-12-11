@@ -1,0 +1,39 @@
+dialog.luna-film-screen {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #080a0d;
+  color: white;
+}
+.luna-film-screen::backdrop { background: #080a0d; }
+dialog.luna-film-screen video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+.luna-film-screen .video-msg { margin: 25vh auto 0; max-width: 32rem; padding: 1rem; }
+.luna-film-close {
+  position: absolute;
+  top: max(.5rem, env(safe-area-inset-top));
+  right: max(.5rem, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid #ffffff75;
+  border-radius: 2rem;
+  background: #10151aca;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.luna-library-play { margin: .5rem 0; min-width: 0; }
+.luna-library-play :is(video, img) { display: block; max-width: 100%; height: auto; }
