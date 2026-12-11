@@ -32,13 +32,24 @@ try {
   },id);
   assert.match(context,/325 of 370/);
   assert.match(context,/Line B recorded the most stop time/);
+  const updates=page.locator('.luna-update-files');
+  if (await updates.getAttribute('open')===null) await updates.locator('summary').tap();
+  const field=updates.locator('fieldset').filter({has:page.locator('legend').getByText(/Packing plan/)});
+  await field.locator('input').setInputFiles(operationsReviewFiles(95)[0]);
+  await field.locator('select').selectOption('correct');
+  await updates.getByRole('button',{name:'Update dashboard'}).tap();
+  await updates.getByRole('status').filter({hasText:'Dashboard updated'}).waitFor();
+  await review.getByText('340 of 370 units produced (91.89% of plan).',{exact:true}).waitFor();
+  await review.getByText(/Start with Line B.*20 units/).waitFor();
+  assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),id);
+  await updates.locator('summary').tap();
   await page.locator('.luna-filter-menu summary').tap();
   await page.getByRole('combobox',{name:'Line',exact:true}).selectOption('Line A');
-  await review.getByText('90 of 120 units produced (75% of plan).',{exact:true}).waitFor();
+  await review.getByText('105 of 120 units produced (87.5% of plan).',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Back to the conversation'}).tap();
   await page.getByRole('textbox',{name:'Ask Luna',exact:true}).fill('How are we doing against plan?');
   await page.getByRole('button',{name:'Send',exact:true}).tap();
-  await page.getByText(/In the displayed dashboard, 90 of 120 units/).first().waitFor();
+  await page.getByText(/In the displayed dashboard, 105 of 120 units/).first().waitFor();
   assert.equal(modelCalls,0);
   console.log('PASS weighted attainment, separate production and downtime grains, missing event record and the same investigation in Luna’s conversation context');
 } catch (e) {console.error((await page.locator('body').innerText()).slice(-1000));throw e;}

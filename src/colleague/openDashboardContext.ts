@@ -1,8 +1,7 @@
 import { exploreSlice, explorationOn, trackingSlice } from './dashboardView';
 import type { HtmlArtifact } from './htmlArtifacts';
 
-function displayedDashboard(artifact: HtmlArtifact) {
-  const recipe = artifact.recipe!;
+function displayedDashboard(artifact: HtmlArtifact, recipe: NonNullable<HtmlArtifact['recipe']>) {
   const exploring = explorationOn(artifact.viewState) && !!artifact.viewHtml && !!artifact.viewState;
   const slice = exploring && artifact.viewState ? exploreSlice(recipe.view, artifact.viewState) : trackingSlice(recipe.view, artifact.viewState);
   const doc = new DOMParser().parseFromString((exploring && artifact.viewHtml) || artifact.html, 'text/html');
@@ -18,7 +17,7 @@ export const asksForDisplayedPlan = (words:string) => /^(?:luna[, ]+)?(?:how (?:
 
 export function displayedPlanAnswer(artifact:HtmlArtifact) {
   if (!artifact.recipe) return;
-  const {doc}=displayedDashboard(artifact);
+  const {doc}=displayedDashboard(artifact,artifact.recipe);
   const summary=reviewSummary(doc);
   return summary ? 'In the displayed dashboard, ' + summary : undefined;
 }
@@ -28,7 +27,7 @@ export function displayedPlanAnswer(artifact:HtmlArtifact) {
 export function openDashboardContext(artifact: HtmlArtifact, selected?: { artifact: string; result: string; measure: number }): string {
   const recipe = artifact.recipe;
   if (!recipe) return '';
-  const {slice,doc} = displayedDashboard(artifact);
+  const {slice,doc} = displayedDashboard(artifact,recipe);
   const bindings = new Map(recipe.queries.map(q => [q.id, q]));
   const figures = Array.from(doc.querySelectorAll('details.metric-drill')).flatMap(el => {
     const id = el.getAttribute('data-result') ?? '';

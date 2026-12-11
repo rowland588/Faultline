@@ -16,8 +16,8 @@ export function productionPair(columns: readonly string[]) {
   const actuals = columns.filter(name => quantity(name)?.kind === 'actual');
   const plans = columns.filter(name => quantity(name)?.kind === 'plan');
   if (actuals.length !== 1 || plans.length !== 1) return;
-  const unit = quantity(actuals[0])!.unit;
-  if (unit === quantity(plans[0])!.unit) return {actual:actuals[0], plan:plans[0], unit};
+  const unit = quantity(actuals[0])?.unit;
+  if (unit && unit === quantity(plans[0])?.unit) return {actual:actuals[0], plan:plans[0], unit};
 }
 
 const lineAxis = /^(?:(?:production|packing) )?line(?: name| id| number)?$/i;
@@ -80,14 +80,17 @@ export function operationsReview(results:readonly DataResult[]) {
   });
   const stop = stops.length===1 ? stops[0] : undefined;
   const investigation:string[]=[];
-  if (missed.length) {
+  if (rows.length===1 && missed.length) {
+    investigation.push(rows[0].line+' finished '+fmt(rows[0].gap)+' '+pair.unit+'s below plan.');
+  } else if (missed.length) {
     const first=missed.filter(row=>row.gap===missed[0].gap).map(row=>row.line).join(', ');
     investigation.push('Start with '+first+' for the largest output shortfall ('+fmt(missed[0].gap)+' '+pair.unit+'s).');
   }
   if (stop) {
     const max=[...stop.lines.values()].reduce((highest,[n])=>Math.max(highest,n),0);
     const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>k);
-    if (max>0) investigation.push(leaders.join(', ')+' recorded the most stop time ('+fmt(max)+' min). Check the event records before attributing the output gap to stops.');
+    if (max>0 && stop.lines.size===1) investigation.push(leaders[0]+' recorded '+fmt(max)+' min of stops in this view.');
+    else if (max>0) investigation.push(leaders.join(', ')+' recorded the most stop time ('+fmt(max)+' min). Check the event records before attributing the output gap to stops.');
   }
   return {lead,balance,investigation,rows:rows.map(row=>({...row, minutes:stop?.lines.get(row.line)?.[0]})),hasStops:!!stop,
     sources:[r,...(stop?[stop.s]:[])].map(s=>s.source.name+' › '+s.result.sheet)};

@@ -10,12 +10,12 @@ function workbook(name, sheet, rows) {
   return {name, mimeType, buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})};
 }
 
-export function operationsReviewFiles() {
+export function operationsReviewFiles(firstLineAOutput=80) {
   const day = new Date(Date.UTC(2026,11,7,12));
   return [
     workbook('Packing plan.xlsx','Daily',[
       ['Day','Line','Good units','Planned units'],
-      [day,'Line A',80,100], [day,'Line B',180,200], [day,'Line A',10,20], [day,'Line C',55,50],
+      [day,'Line A',firstLineAOutput,100], [day,'Line B',180,200], [day,'Line A',10,20], [day,'Line C',55,50],
     ]),
     workbook('Stop events.xlsx','Events',[
       ['Day','Line','Reason','Minutes'],
