@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Luna · Workbook study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f4ef;
+      color: #232f39;
+      font:
+        16px/1.55 "Aptos",
+        "Segoe UI",
+        sans-serif;
+    }
+    button,
+    input,
+    label.file {
+      font: inherit;
+    }
+    button,
+    label.file {
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid #c38129;
+      outline-offset: 3px;
+    }
+    header {
+      background: #102638;
+      color: #faf6ef;
+      padding: 15px max(5vw, 18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    header strong {
+      letter-spacing: 0.19em;
+    }
+    header small {
+      color: #c8d6df;
+    }
+    .mark {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      vertical-align: -3px;
+      border-radius: 50%;
+      margin-right: 10px;
+      background: radial-gradient(
+        circle at 30% 24%,
+        #efffe4,
+        #55ccae 40%,
+        #215c79 74%,
+        #122e40
+      );
+    }
+    main {
+      max-width: 900px;
+      margin: 36px auto;
+      padding: 0 20px 40px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0.25em 0 0.55em;
+    }
+    h1,
+    h2 {
+      line-height: 1.12;
+      letter-spacing: -0.035em;
+    }
+    h1 {
+      font-size: clamp(30px, 5vw, 51px);
+    }
+    h2 {
+      font-size: clamp(25px, 4vw, 37px);
+    }
+    .source,
+    #reply {
+      margin: 1rem 0;
+    }
+    .source,
+    .muted,
+    summary,
+    figcaption {
+      color: #455c65;
+    }
+    .panel,
+    #work > section {
+      padding: clamp(18px, 4vw, 35px);
+      border-radius: 16px;
+      background: white;
+      border: 1px solid #d1d8d6;
+      margin: 14px 0;
+    }
+    .over {
+      color: #176356;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+    .row,
+    nav,
+    form {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button,
+    label.file {
+      background: #fff;
+      color: #173b43;
+      border: 1px solid #aebdbb;
+      border-radius: 9px;
+      padding: 8px 13px;
+    }
+    button.primary {
+      background: #164e48;
+      color: white;
+      border-color: #164e48;
+    }
+    form input {
+      padding: 12px;
+      border: 1px solid #aebdbb;
+      border-radius: 9px;
+      flex: 1;
+      min-width: 130px;
+    }
+    .hint {
+      margin-top: 10px;
+    }
+    nav button[aria-pressed="true"] {
+      background: #d6eee4;
+      border-color: #5c9a85;
+    }
+    .metric {
+      font-size: clamp(38px, 6vw, 66px);
+      line-height: 1.15;
+      letter-spacing: -0.045em;
+      font-weight: 650;
+    }
+    .metric small {
+      font-size: 0.4em;
+      letter-spacing: 0;
+    }
+    .bar {
+      margin: 14px 0;
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+    }
+    .track {
+      height: 12px;
+      border-radius: 4px;
+      background: #edf0ec;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      background: #327969;
+    }
+    .secondary {
+      background: #667b9f;
+    }
+    .shifts {
+      font-size: 14px;
+      color: #465e64;
+    }
+    .note {
+      background: #eff6f1;
+      padding: 13px 16px;
+      border-left: 3px solid #39806a;
+      margin: 16px 0;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .steps > div {
+      padding: 14px;
+      background: #f2f6f2;
+      border-radius: 9px;
+    }
+    .steps b {
+      font-size: 19px;
+      display: block;
+    }
+    details {
+      margin-top: 16px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #replay {
+      margin-bottom: 20px;
+    }
+    #replay select {
+      padding: 10px;
+      max-width: 100%;
+      font: inherit;
+      border-radius: 8px;
+    }
+    figure {
+      margin: 18px 0;
+    }
+    .file:focus-within {
+      outline: 2px solid teal;
+    }
+    .file input {
+      width: 1px;
+      opacity: 0;
+    }
+    footer {
+      margin: 28px 0;
+      color: #506067;
+      font-size: 13px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 580px) {
+      main {
+        margin: 22px auto;
+      }
+      .steps {
+        grid-template-columns: 1fr;
+      }
+      .hint button {
+        font-size: 14px;
+      }
+      header small {
+        font-size: 12px;
+      }
+      .panel,
+      #work > section {
+        border-radius: 12px;
+      }
+    }
+    @media print {
+      @page {
+        size: A4;
+        margin: 18mm;
+      }
+      body {
+        background: #fff;
+      }
+      main {
+        margin: 0;
+        padding: 0;
+      }
+      header {
+        background: white;
+        color: #102638;
+        padding: 0 0 12px;
+        border-bottom: 2px solid #173b43;
+      }
+      header small {
+        color: #455c65;
+      }
+      #replay,
+      form,
+      nav,
+      #composer,
+      #reply,
+      #said,
+      #connect,
+      #foot,
+      .print {
+        display: none !important;
+      }
+      #work > section {
+        border: 0;
+        padding: 0;
+      }
+      .fill,
+      .track,
+      .note {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .metric {
+        font-size: 52px;
+      }
+      .bar {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <header>
+    <strong><i class="mark"></i>LUNA</strong
+    ><small>Workbook prototype · fictional site</small>
+  </header>
+  <main>
+    <section id="replay" hidden>
+      <label for="scene">Explore the recorded run</label><br /><select
+        id="scene"
+      ></select>
+    </section>
+    <div class="over" id="site"></div>
+    <h1>Shift review</h1>
+    <p class="source" id="src"></p>
+    <div id="connect" class="row" hidden>
+      <button class="primary" id="link">Connect sample workbook</button
+      ><label class="file"
+        >Open sample on this device<input id="local" type="file" accept=".xlsx"
+      /></label>
+    </div>
+    <p id="said" hidden></p>
+    <p id="reply" role="status"></p>
+    <nav id="tabs" aria-label="Saved work"></nav>
+    <div id="work"></div>
+    <section class="panel" id="composer" hidden>
+      <form id="ask">
+        <input
+          id="words"
+          aria-label="Ask Luna"
+          placeholder="Ask Luna about this workbook…"
+          autocomplete="off"
+        /><button class="primary">Send</button>
+      </form>
+      <details id="help">
+        <summary>Example requests</summary>
+        <div class="row hint" id="examples"></div>
+      </details>
+    </section>
+    <footer id="foot"></footer>
+  </main>
+  <script src="/device.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const site =
+      new URLSearchParams(location.search).get("site") === "Alder"
+        ? "Alder"
+        : "Juniper";
+    let project,
+      localBytes,
+      current,
+      recording = window.recordedRun;
+    const esc = (v) =>
+      String(v ?? "").replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
+    const names = {
+      analysis: "Analysis",
+      report: "Customer report",
+      guide: "Supervisor guide",
+      dashboard: "Weekly dashboard",
+    };
+    const asks = [
+      "Which line lost the most time last week?",
+      "Teach my supervisors how to read this workbook.",
+      "Make a customer report.",
+      "Track this every Monday.",
+    ];
+    function button(holder, text, fn) {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.onclick = fn;
+      holder.append(b);
+      return b;
+    }
+    function guide(g) {
+      const e = g.example;
+      return (
+        '<div class="over">Supervisor guide</div><h2>Read one recorded stop</h2><p>Follow one event from its location to its duration.</p><div class="steps"><div>Where and when<b>' +
+        esc(e.Line) +
+        " · " +
+        esc(e.Shift) +
+        "</b>" +
+        esc(e.Date) +
+        "</div><div>What was recorded<b>" +
+        esc(e.Reason) +
+        "</b>Reason entered in the log</div><div>How long<b>" +
+        esc(e.Minutes) +
+        " minutes</b>" +
+        esc(g.ref) +
+        '</div></div><div class="note"><b>Try it at handover</b><br>Which field tells you how much time was lost? Which field tells you the recorded reason?</div><details><summary>Check your answer</summary><p>Minutes measures duration. Reason describes the event. To establish its cause, check the event with the people on shift.</p></details>'
+      );
+    }
+    function chart(r) {
+      const max = Math.max(1, ...r.lines.map((l) => l[1]));
+      return r.lines
+        .map(
+          ([line, min], i) =>
+            '<div class="bar"><div class="line"><b>' +
+            esc(line) +
+            "</b><strong>" +
+            esc(min) +
+            ' min</strong></div><div class="track"><div class="fill ' +
+            (i ? "secondary" : "") +
+            '" style="width:' +
+            (100 * min) / max +
+            '%"></div></div><div class="shifts">' +
+            r.shifts
+              .filter((s) => s[0] === line)
+              .map((s) => esc(s[1]) + " " + esc(s[2]) + " min")
+              .join(" · ") +
+            "</div></div>",
+        )
+        .join("");
+    }
+    function draw() {
+      const p = project,
+        v = current,
+        holder = $("work");
+      holder.innerHTML = "";
+      if (!v) return;
+      const section = document.createElement("section");
+      holder.append(section);
+      if (v === "guide") {
+        section.innerHTML = guide(p.guide);
+        return;
+      }
+      const r =
+        v === "report"
+          ? p.report.result
+          : v === "dashboard"
+            ? p.dashboard.result
+            : p.result;
+      const lead = r.lines[0];
+      section.innerHTML =
+        '<div class="over">' +
+        names[v] +
+        "</div><h2>" +
+        (v === "report"
+          ? "Downtime findings"
+          : v === "dashboard"
+            ? "Weekly downtime"
+            : "Where time was lost") +
+        '</h2><p class="muted">' +
+        esc(r.start) +
+        " — " +
+        esc(r.end) +
+        '</p><div class="metric">' +
+        esc(r.total) +
+        " <small>minutes recorded</small></div><figure>" +
+        chart(r) +
+        "</figure>" +
+        (v === "report" && lead
+          ? '<p class="note">' +
+            esc(lead[0]) +
+            " accounts for " +
+            esc(lead[1]) +
+            " of " +
+            esc(r.total) +
+            " recorded minutes. Review its shift entries before assigning a cause.</p>"
+          : "") +
+        (v === "dashboard"
+          ? '<p class="note">Last successful calculation · ' +
+            esc(
+              p.dashboard.checked.replace("T", " ").replace("+00:00", " UTC"),
+            ) +
+            "</p>"
+          : "") +
+        "<details><summary>Workbook evidence · " +
+        esc(r.matched) +
+        " rows</summary><p>Shift log.xlsx · " +
+        r.refs.map(esc).join(", ") +
+        "</p></details>";
+      if (v === "report") {
+        const print = button(section, "Print or save PDF", () => {
+          section.querySelector("details").open = true;
+          window.print();
+        });
+        print.className = "print";
+      }
+    }
+    function render(p, view) {
+      project = p;
+      current = view === undefined ? p.view : view;
+      $("site").textContent = p.site + " / Projects";
+      $("src").textContent = p.source
+        ? "Shift log.xlsx · " +
+          (p.source === "device" ? "Original on device" : "Connected workbook")
+        : "Choose how Luna can read the fictional shift log.";
+      $("reply").textContent = p.reply;
+      $("connect").hidden = !!p.source || !!recording;
+      if (!recording && p.source === "device" && !localBytes) {
+        $("connect").hidden = false;
+        $("link").hidden = true;
+      } else {
+        $("link").hidden = false;
+      }
+      $("composer").hidden = !!recording || !p.source;
+      $("tabs").replaceChildren();
+      for (const [k, label] of Object.entries(names)) {
+        if (k === "analysis" ? !p.result : !p[k]) continue;
+        const b = button($("tabs"), label, () => render(p, k));
+        b.setAttribute("aria-pressed", String(k === current));
+      }
+      $("help").open = p.pending;
+      $("help").querySelector("summary").textContent = p.pending
+        ? "Confirm weekly refresh"
+        : "Example requests";
+      $("examples").replaceChildren();
+      for (const q of p.pending ? ["Yes", "No"] : asks)
+        button($("examples"), q, () => send(q));
+      draw();
+    }
+    async function api(data) {
+      const res = await fetch(
+        "/project/" + site,
+        data
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : {},
+      );
+      if (!res.ok) throw Error("The workbook could not be read.");
+      return await res.json();
+    }
+    async function send(words) {
+      try {
+        let localResult;
+        const guide = /guide|teach|training/i.test(words),
+          analysis = /downtime|lost|shift split|stop time/i.test(words);
+        if (project.source === "device" && localBytes && (guide || analysis))
+          localResult = await Workbook.calculate(localBytes, {
+            task: guide ? "guide" : "analysis",
+            ...project.period,
+          });
+        render(await api({ words, localResult }));
+        $("words").value = "";
+      } catch (e) {
+        $("reply").textContent = e.message;
+      }
+    }
+    $("ask").onsubmit = (e) => {
+      e.preventDefault();
+      send($("words").value);
+    };
+    async function deviceStore(bytes) {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("luna-workbook-fixture", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("books");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction("books", bytes ? "readwrite" : "readonly");
+          const store = tx.objectStore("books");
+          const req = bytes ? store.put(bytes, site) : store.get(site);
+          tx.oncomplete = () => resolve(req.result);
+          tx.onerror = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
+    }
+    $("link").onclick = async () => render(await api({ cmd: "connect" }));
+    $("local").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const fingerprint = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        const p = await api({ cmd: "local", fingerprint });
+        await deviceStore(bytes);
+        localBytes = bytes;
+        render(p);
+      } catch (e) {
+        $("reply").textContent =
+          "Choose the original sample workbook for this project.";
+      }
+    };
+    if (recording) {
+      $("replay").hidden = false;
+      $("foot").textContent =
+        "Recorded from the working prototype. Choose a moment above or inspect a saved output.";
+      recording.forEach((s, i) => $("scene").add(new Option(s.title, i)));
+      function replay() {
+        const s = recording[Number($("scene").value)];
+        $("said").hidden = !s.words;
+        $("said").textContent = s.words ? "You · " + s.words : "";
+        render(s.project, s.view);
+      }
+      $("scene").onchange = replay;
+      replay();
+    } else {
+      Promise.all([api(), deviceStore()]).then(([p, bytes]) => {
+        localBytes = bytes;
+        render(p);
+      });
+      $("foot").textContent =
+        "Fixture clock · Europe/London. This prototype uses a small set of written requests.";
+    }
+  </script>
+</html>
