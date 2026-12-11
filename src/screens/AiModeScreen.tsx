@@ -1744,7 +1744,40 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       }
       if (wantsDocument(text)) return false;
     }
-    if (waits.current.size || discussionOnly(text)) return false;
+    if (waits.current.size) return false;
+    const speakReply = (words: string) => {
+      if (spokenNow && voiceOn.current) {
+        vMove({ type: 'reply-words' }); setSaying(words);
+        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) speak(words, reopen);
+    };
+    /* ABOUT THE WORKBOOK'S FIRST LOOK (colleague/lookAsk): "make this a pack", "start with “Sheet”", "the headings are on row 5",
+       "column M is the result" — each the whole of what was said, run through the same capability Luna would call, no AI asked */
+    const attached = (noted as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [];
+    if (attached.length) {
+      const turns = turnsOfConversation(noted);
+      const { lookAsked } = await import('../colleague/lookAsk');
+      const ask = unansweredTurns(turns).length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) ? lookAsked(text) : null;
+      const had = attached.filter(w => w.status === 'ready' || w.status === 'partial').length;
+      if (ask && had === 1) {
+        const call = { id: uid(), name: ask.name, input: ask.input } as CapCall;
+        const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
+        if (r.ok) {
+          if (r.show) showWork(r.show);
+          const pack = ask.name === 'workbook_pack';
+          const profile = r.data as {purpose?: string; purposeIdentified?: boolean} | undefined;
+          if (ask.name === 'workbook_profile' && !profile?.purposeIdentified) return false;
+          const purpose = ask.name === 'workbook_profile' ? profile?.purpose : undefined;
+          const words = purpose ?? (pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says);
+          const sug = pack ? [] : ((r.data as { suggestions?: string[]; look?: boolean } | undefined)?.look ? [(await import('../lib/workbook/lookPack')).PACK_OFFER, ...((r.data as { suggestions?: string[] }).suggestions ?? [])] : []);
+          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(sug.length ? { suggestions: sug } : {}),
+            used: [usedOf({ call, title: purpose ? 'Explain the workbook' : pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: purpose ? 'read' : 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
+          if (purpose) speakReply(words);
+          return true;
+        }
+      }
+    }
+    if (discussionOnly(text)) return false;
     const photo = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
     if (photo) {
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: photo.words, byCode: photo.byCode, ...(photo.suggestions.length ? { suggestions: photo.suggestions } : {}), ...(photo.photoReading ? { photoReading: true } : {}), ...(photo.artifact ? { artifactId: photo.artifact.id } : {}) } as ColleagueTurn);
@@ -2037,12 +2070,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       return true;
     }
     /* CONVERSATION ACTS (24 November): "remind me tomorrow", "make a report", "send this to jane@…" — done in code, no AI asked. */
-    const speakReply = (words: string) => {
-      if (spokenNow && voiceOn.current) {
-        vMove({ type: 'reply-words' }); setSaying(words);
-        speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-      } else if (voiceRef.current.speakOn) speak(words, reopen);
-    };
     if (resultIds) {
       const chat = await getStudy(cid);
       const available = new Set(chat ? outputsOfConversation(chat).results.map(r => r.id) : []);
@@ -2165,31 +2192,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             speakReply(words);
             return true;
           }
-        }
-      }
-    }
-    /* ABOUT THE WORKBOOK'S FIRST LOOK (colleague/lookAsk): "make this a pack", "start with “Sheet”", "the headings are on row 5",
-       "column M is the result" — each the whole of what was said, run through the same capability Luna would call, no AI asked */
-    if (conv) {
-      const turns = turnsOfConversation(factsOfConversation(conv));
-      const { lookAsked } = await import('../colleague/lookAsk');
-      const ask = unansweredTurns(turns).length === 1 && !turns.some(t => t.kind === 'reply' && t.answering) ? lookAsked(text) : null;
-      const had = ((conv.facts as { workbooks?: { status: string }[] }).workbooks ?? []).filter(w => w.status === 'ready' || w.status === 'partial').length;
-      if (ask && had === 1) {
-        const call = { id: uid(), name: ask.name, input: ask.input } as CapCall;
-        const r = await runCall(ctx(), call, { confirmed: false });
-        if (r.ok) {
-          if (r.show) showWork(r.show);
-          const pack = ask.name === 'workbook_pack';
-          const profile = r.data as {purpose?: string; purposeIdentified?: boolean} | undefined;
-          if (ask.name === 'workbook_profile' && !profile?.purposeIdentified) return false;
-          const purpose = ask.name === 'workbook_profile' ? profile?.purpose : undefined;
-          const words = purpose ?? (pack ? `Here is the pack — ${r.refs?.[0]?.label ?? 'the first look'}. Download it as a PDF or as slides from its card; say what to add or take out.` : r.says);
-          const sug = pack ? [] : ((r.data as { suggestions?: string[]; look?: boolean } | undefined)?.look ? [(await import('../lib/workbook/lookPack')).PACK_OFFER, ...((r.data as { suggestions?: string[] }).suggestions ?? [])] : []);
-          await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...(sug.length ? { suggestions: sug } : {}),
-            used: [usedOf({ call, title: purpose ? 'Explain the workbook' : pack ? 'Make the pack from the first look' : 'Read the workbook the way they say', kind: purpose ? 'read' : 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: ask.input })] } as ColleagueTurn);
-          if (purpose) speakReply(words);
-          return true;
         }
       }
     }
