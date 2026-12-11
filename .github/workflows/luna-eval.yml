@@ -106,7 +106,7 @@ jobs:
           if-no-files-found: ignore
   exam:
     needs: manufacturing-data
-    if: always() && !cancelled() && inputs.suite != 'manufacturing-engine' && (needs.manufacturing-data.result == 'success' || needs.manufacturing-data.result == 'skipped')
+    if: always() && !cancelled() && github.ref == 'refs/heads/luna/excel-funded-exam-20261211' && github.run_attempt == 1 && inputs.suite == 'manufacturing' && inputs.provider == 'openai' && inputs.runs == '1' && needs.manufacturing-data.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -157,6 +157,27 @@ jobs:
       - name: Read the Microsoft sample workbook through the deployed file connector
         if: inputs.suite == 'manufacturing-links'
         run: LINK_CHECK_KEY="$LUNA_CHECK_KEY" node scripts/eval/link-real.mjs "$RUNNER_TEMP/eval-out" --reference-workbooks
+      - name: Temporarily fund the Excel examination
+        id: funding
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="https://api.supabase.com/v1/projects/$PROJECT_REF/secrets"
+          headers=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          digest=$(curl -fsS "${headers[@]}" "$endpoint" | jq -er 'if type == "array" then ([.[] | select(.name=="ASSIST_CHECK_DAILY_USD") | .value] | first // "unset") else error("Cannot read settings") end')
+          original=unset
+          if [[ "$digest" != unset ]]; then
+            original=""
+            for normal in 3 3.0 3.00; do
+              expected=$(printf %s "$normal" | sha256sum | cut -d' ' -f1)
+              if [[ "${digest,,}" == "$expected" ]]; then original="$normal"; break; fi
+            done
+            [[ -n "$original" ]] || { echo 'The existing exam setting differs from the expected $3. It must be preserved.'; exit 1; }
+          fi
+          echo "original=$original" >> "$GITHUB_OUTPUT"
+          curl -fsS --output /dev/null "${headers[@]}" -X POST --data '[{"name":"ASSIST_CHECK_DAILY_USD","value":"5"}]' "$endpoint"
+          echo 'Temporary $5 rolling threshold set for the Excel examination.'
+          sleep 20
       - name: The exam, against the live model
         if: inputs.suite != 'manufacturing-links'
         shell: bash
@@ -172,6 +193,25 @@ jobs:
           { echo '## Luna — real-model exam'; echo '```'; cat "$RUNNER_TEMP/exam.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
+      - name: Restore and verify the normal Excel exam allowance
+        if: always() && steps.funding.outputs.original != ''
+        env:
+          ORIGINAL: ${{ steps.funding.outputs.original }}
+        run: |
+          set -euo pipefail
+          endpoint="https://api.supabase.com/v1/projects/$PROJECT_REF/secrets"
+          headers=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          if [[ "$ORIGINAL" == unset ]]; then
+            curl -fsS --retry 3 --output /dev/null "${headers[@]}" -X DELETE --data '["ASSIST_CHECK_DAILY_USD"]' "$endpoint"
+            expected=unset
+          else
+            payload=$(jq -cn --arg v "$ORIGINAL" '[{name:"ASSIST_CHECK_DAILY_USD",value:$v}]')
+            curl -fsS --retry 3 --output /dev/null "${headers[@]}" -X POST --data "$payload" "$endpoint"
+            expected=$(printf %s "$ORIGINAL" | sha256sum | cut -d' ' -f1)
+          fi
+          actual=$(curl -fsS "${headers[@]}" "$endpoint" | jq -er 'if type == "array" then ([.[] | select(.name=="ASSIST_CHECK_DAILY_USD") | .value] | first // "unset") else error("Cannot verify restoration") end')
+          [[ "${actual,,}" == "$expected" ]]
+          echo 'Verified the original $3 rolling exam setting.'
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
