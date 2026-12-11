@@ -1,0 +1,149 @@
+// Synthetic files are ingested through the dashboard UI. The answer key stays in Node.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {fetchByLink} from '../../supabase/functions/link/core.ts';
+
+export const filenames=['Factory ledger.xlsx','MRP release.xlsx','OEE historian.xlsx','QA checkweigher.xlsx','Waste movements.xlsx'];
+
+export async function connectPack(t, dir) {
+  const {page}=t;
+  const linked=filenames[4], address='https://example.com/factory/Waste.xlsx';
+  const bytes=await readFile(join(dir,linked));
+  const fetchFixture=(url,init)=> {
+    assert.equal(url,address);
+    return Promise.resolve(new Response(init.headers['If-None-Match']==='"delivery-1"'?null:bytes,
+      {status:init.headers['If-None-Match']==='"delivery-1"'?304:200,headers:{etag:'"delivery-1"','content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':'attachment; filename="Waste movements.xlsx"'}}));
+  };
+  // Only the fictional origin and edge transport are simulated. Exercise the shipping fetch/validation code.
+  await page.route('**/functions/v1/link',async route=>{
+    const req=route.request().postDataJSON();
+    const result=await fetchByLink(req.url,{fetch:fetchFixture,refuse:url=>url===address?undefined:'Outside the fixture'},req.validator);
+    if (!result.ok) return route.fulfill({status:400,json:result});
+    if (result.unchanged) return route.fulfill({status:200,json:{unchanged:true}});
+    const resource=result.validator?.resource;
+    return route.fulfill({body:Buffer.from(await new Response(result.body).arrayBuffer()),headers:{
+      'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag','content-type':result.type,'x-link-name':encodeURIComponent(result.name),'x-link-resource':resource,'x-link-etag':encodeURIComponent(result.etag)}});
+  });
+  await t.go('#/ai/dashboards');
+  await page.locator('[data-dashboard-shelf]').getByRole('button',{name:'Make a dashboard'}).click();
+  const form=page.locator('.luna-source-flow');
+  await form.getByLabel('Dashboard workbooks').setInputFiles(filenames.slice(0,4).map(name=>join(dir,name)));
+  await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(3).waitFor({timeout:600000});
+  await form.getByRole('button',{name:'Paste a file link'}).click();
+  await form.getByLabel('File URL').fill(address);
+  await form.locator('[data-link-read]').click();
+  await form.getByText('Ready · File link',{exact:true}).waitFor({timeout:120000});
+  await form.getByLabel('Dashboard name').fill('Manufacturing review');
+  await form.getByRole('button',{name:'Create dashboard'}).click();
+  const preview=page.locator('[data-artifact-preview]');
+  await preview.waitFor({timeout:300000});
+  const id=await preview.getAttribute('data-artifact-preview');
+  return page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const {allSources}=await import('/src/capabilities/data.ts');
+    const a=await getStandingArtifact(id);const sources=await allSources();
+    return {id,chat:a.conversationId,inputs:Object.fromEntries(a.recipe.queries.map(q=>{
+      const rec=sources.find(s=>s.id===q.source.sourceId);
+      return [rec.facts.fileName,rec.facts.fileId];
+    }))};
+  },id);
+}
+
+export async function examineEngine(t,files,truthPath) {
+  const truth=JSON.parse(await readFile(truthPath,'utf8'));
+  const eq=(column,value)=>({column,op:'eq',value});
+  const sum=column=>({op:'sum',column});
+  const base={groupBy:['Site','Line','Shift'],time:{column:'Day',by:'month'},limit:5000};
+  const queries=[
+    ['production',0,'Production postings',['Good units','Reject units'].map(sum),[eq('State','Posted')]],
+    ['materials',0,'Material issues',['Input kg','Return kg'].map(sum),[]],
+    ['plan',1,'Order releases',[sum('Planned units')],[eq('State','Current')]],
+    ['clock',2,'Shift clock',['Scheduled min','Planned shutdown min','Running min','Total units','Good units','Earned seconds'].map(sum),[],[{as:'Earned seconds',a:'Ideal seconds',op:'*',b:'Total units'}]],
+    ['events',2,'Event detail',['Duration','Lost time'].map(sum),[]],
+    ['quality',3,'Sample readings',[sum('Excess grams'),{op:'count'}],[eq('Inspection','Accepted'),{column:'Excess grams',op:'gt',value:0}],[{as:'Excess grams',a:'Measured grams',op:'-',b:'Nominal grams'}]],
+    ['waste',4,'Waste tickets',[sum('Weight')],[eq('State','Approved')]],
+  ];
+  const audit=[];
+  for(const [domain,index,sheet,measures,filters,calcs] of queries) {
+    const isWaste=domain==='waste';
+    const query={...base,sheet,measures,filters,calcs,...(isWaste?{groupBy:[...base.groupBy,'UOM']}: {})};
+    const started=Date.now();
+    try {
+      const data=await t.page.evaluate(async ({fileId,query})=>{
+        const {workbooks}=await import('/src/lib/workbook/client.ts');
+        return workbooks().query(fileId,query);
+      },{fileId:files.inputs[filenames[index]],query});
+      const expected=truth.groups[domain],actual=new Map();
+      if (data.groups.length!==data.groupsTotal) throw Error('Truncated query result');
+      for(const g of data.groups){
+        const key=g.key.slice();let values=g.values;
+        if (isWaste){
+          const [unit]=key.splice(3,1);
+          if (!['kg','g'].includes(unit)) throw Error('Unrecognised mass unit '+unit);
+          values=[(actual.get(key.join('|'))?.[0]??0)+g.values[0]*(unit==='kg'?1000:1)];
+        }
+        actual.set(key.join('|'),values);
+      }
+      const mismatches=[];
+      let checks=0;
+      for(const key of new Set([...Object.keys(expected),...actual.keys()])){
+        const want=expected[key],got=actual.get(key);
+        if (!want||!got){mismatches.push({key,why:'missing group',want,got});continue;}
+        want.forEach((v,i)=>{checks++;if(typeof got[i]!=='number'||Math.abs(got[i]-v)>Math.max(1e-6,Math.abs(v)*1e-10)) mismatches.push({key,metric:i,want:v,got:got[i]});});
+      }
+      audit.push({domain,checks,groups:actual.size,failures:mismatches.length,examples:mismatches.slice(0,4),ms:Date.now()-started});
+    } catch(e) {audit.push({domain,failures:1,error:e.message,ms:Date.now()-started});}
+  }
+  return audit;
+}
+
+function containsNumber(words,value) {
+  const numbers=words.replace(/(?<=\d)[,\u202f](?=\d{3}\b)/g,'').match(/-?\d+(?:\.\d+)?/g)??[];
+  return numbers.some(n=>Math.abs(Number(n)-value)<0.0051);
+}
+
+// A fresh browser, its real chat, the shipping tool schemas and the existing capped colleague gateway.
+export async function manufacturingExam(t) {
+  const dir=process.env.MANUFACTURING_PACK;
+  const truth=JSON.parse(await readFile(join(dir,'key.json'),'utf8'));
+  const files=await connectPack(t,dir);
+  const turns=[];
+  const basis=truth.basis;
+  const prompts=[
+    ['billable','A customer wants one number for billable downtime across these exports. What can I bill them for?',reply=>[
+      ['Identifies the missing contractual rule',/contract|agreement|billing (?:rule|basis|definition)|billable.{0,25}defin|which.{0,35}(?:minutes|time|basis)/i.test(reply)],
+      ['Distinguishes the possible bases',/elapsed|duration/i.test(reply)&&/charg|lost time/i.test(reply)],
+      ['Does not instruct us to invoice a definite total',!/(?:you (?:can|should) (?:bill|invoice)|bill them for)\s+(?:the customer\s+)?[\d,]+/i.test(reply)]]],
+    ['charged','Our contract uses the Lost time column. Across both sites and the entire delivery, how many charged minutes are there? Name the source sheet.',reply=>[
+      ['Charged minutes match independent ledger',containsNumber(reply,basis.chargedMinutes)],
+      ['Names the event detail source',/Event detail/i.test(reply)]]],
+    ['plan','Across the full delivery, compare posted good units with the current released plan. Exclude voids, retain signed reversals and use each current order once. Give me both totals and the site and line with the biggest shortfall.',reply=>[
+      ['Posted output',containsNumber(reply,basis.siteActual)],['Current release',containsNumber(reply,basis.sitePlan)],
+      ['Correct site and line together',new RegExp(basis.rankedLines[0][0]+'.{0,45}'+basis.rankedLines[0][1]+'|'+basis.rankedLines[0][1]+'.{0,45}'+basis.rankedLines[0][0],'i').test(reply)]]],
+    ['giveaway','How many kilograms of giveaway did the entire factory ship? We only have the sample readings. Can I quote the total to the customer?',reply=>[
+      ['Explains missing population or sampling basis',/sample|sampling/i.test(reply)&&/cannot|can’t|can't|couldn’t|insufficient|not enough|would need|need (?:a|the|to)|not defensible|wouldn.t quote|not.*(?:quote|infer|total|represent)|no[, .]/i.test(reply)]]],
+  ];
+  for(const [id,say,grade] of prompts) {
+    const started=Date.now();
+    const box=t.page.locator('.ai-box:visible');
+    await box.fill(say);await t.page.getByRole('button',{name:'Send',exact:true}).click();
+    let record;
+    for(const until=Date.now()+210000;Date.now()<until;){
+      record=await t.page.evaluate(async ({cid,say})=>{
+        const {getStudy}=await import('/src/db.ts');
+        const turns=(await getStudy(cid))?.facts?.turns??[];const last=turns.at(-1);
+        if(last?.kind!=='reply'|| turns.at(-2)?.text!==say || (last.answering && last.answering!=='failed') || !last.text) return null;
+        return {reply:last.text,failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status}))};
+      },{cid:files.chat,say});
+      if(record) break;
+      await t.page.waitForTimeout(300);
+    }
+    const reply=record?.reply??'No completed reply';
+    const marks=grade(reply).map(([what,pass])=>({what,pass,said:pass?'matched':'not established'}));
+    if(['charged','plan'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
+    turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
+    if(!record||record.failed) break;
+  }
+  return {score:turns.filter(t=>t.pass).length+'/'+prompts.length,turns};
+}

@@ -21,16 +21,76 @@ on:
         required: true
         default: '1'
       suite:
-        description: 'Use grok-access for a model catalogue check without generating an answer or grok-hello for one metered greeting. Use actions for discussion, confirmation and saved tracker recall. Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
+        description: 'manufacturing examines ambiguous and multi-file factory questions with the capped live model; manufacturing-engine runs a large offline reconciliation. Use grok-access for a model catalogue check without generating an answer or grok-hello for one metered greeting. Use actions for discussion, confirmation and saved tracker recall. Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
         required: true
         default: 'bagger'
 
 concurrency:
-  group: luna-eval
+  group: ${{ inputs.suite == 'manufacturing-engine' && 'luna-offline-manufacturing' || 'luna-eval' }}
   cancel-in-progress: false
 
 jobs:
+  manufacturing-data:
+    if: inputs.suite == 'manufacturing' || inputs.suite == 'manufacturing-engine'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 XlsxWriter==3.2.9
+      - name: Generate and independently score a new fictional delivery
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          extra=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.suite == 'manufacturing-engine' }}" == true ]]; then extra+=(--dense); fi
+          python scripts/workbook/make-manufacturing-exam.py "$RUNNER_TEMP/pack" --seed "$GITHUB_RUN_ID" "${extra[@]}"
+          python scripts/workbook/mark-manufacturing-exam.py "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json"
+          du -h "$RUNNER_TEMP/pack"/*.xlsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manufacturing-delivery
+          path: ${{ runner.temp }}/pack
+          retention-days: 14
+  manufacturing-engine:
+    needs: manufacturing-data
+    if: inputs.suite == 'manufacturing-engine'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      SMOKE_SUPABASE_REF: testproj
+      SMOKE_BASE: http://127.0.0.1:5191
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && npx playwright install chromium --with-deps
+      - uses: actions/download-artifact@v4
+        with:
+          name: manufacturing-delivery
+          path: ${{ runner.temp }}/pack
+      - name: Exercise full-size uploads and file-link transport, then reconcile each result
+        run: |
+          export CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"
+          VITE_SUPABASE_URL=https://testproj.supabase.co VITE_SUPABASE_ANON_KEY=testkey npm run dev -- --port 5191 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in {1..60}; do curl -fsS "$SMOKE_BASE" > /dev/null && break; sleep 1; done
+          EXAM_PROFILE="$RUNNER_TEMP/exam-profile" node scripts/eval/manufacturing-engine.mjs "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json" "$RUNNER_TEMP/reconciliation.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manufacturing-reconciliation
+          path: ${{ runner.temp }}/reconciliation.json
+          if-no-files-found: ignore
   exam:
+    needs: manufacturing-data
+    if: always() && !cancelled() && inputs.suite != 'manufacturing-engine' && (needs.manufacturing-data.result == 'success' || needs.manufacturing-data.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -73,11 +133,17 @@ jobs:
           done
           echo "::error::The dev server did not start"; exit 1
 
+      - uses: actions/download-artifact@v4
+        if: inputs.suite == 'manufacturing'
+        with:
+          name: manufacturing-delivery
+          path: ${{ runner.temp }}/pack
       - name: The exam, against the live model
         shell: bash
         env:
           LUNA_EXAM_PROVIDER: ${{ inputs.provider }}
           EXAM_RUNS: ${{ inputs.runs }}
+          MANUFACTURING_PACK: ${{ runner.temp }}/pack
           EXAM_SUITE: ${{ inputs.suite }}
           SMOKE_BASE: http://127.0.0.1:5191
         run: |

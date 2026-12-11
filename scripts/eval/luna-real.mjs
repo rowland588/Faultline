@@ -156,7 +156,7 @@ for (let run = 1; run <= RUNS; run++) {
   await freshDevice();
   asks = [];
   const t0 = Date.now();
-  const fixture = SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
+  const fixture = SUITE === 'manufacturing' ? (await import('./manufacturing.mjs')).manufacturingExam : SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
   const kept = fixture ? await fixture(t, SUITE).catch(error => {
     console.error(SUITE + ' fixture:', error.message);
     return null;
