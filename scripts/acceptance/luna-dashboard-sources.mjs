@@ -13,7 +13,7 @@ const {page}=t;
 page.setDefaultTimeout(25000);
 const output=workbook('Production.xlsx','Good units',90);
 const stops=workbook('Downtime.xlsx','Minutes',20);
-let waste=workbook('Waste.xlsx','Kilograms',7);
+let waste=workbook('Waste.xlsx','Waste kg',7);
 let modelCalls=0;
 try {
   await t.seed();
@@ -46,6 +46,8 @@ try {
   const figure=(label,value)=>frame.locator('.metric-drill').filter({has:frame.getByText(label,{exact:true})}).locator('summary strong').filter({hasText:new RegExp('^'+value+'$')}).first().waitFor();
   await figure('Good units',90);
   await figure('Minutes',20);
+  const views=frame.getByRole('group',{name:'Dashboard view'});
+  assert.equal(await views.getByLabel('Waste',{exact:true}).count(),0);
   await page.getByRole('button',{name:'Add data',exact:true}).tap();
   await input.setInputFiles({...output,name:'Renamed workbook.xlsx'});
   await form.getByRole('button',{name:'Add to dashboard'}).tap();
@@ -56,7 +58,7 @@ try {
   await form.locator('[data-link-read]').tap();
   await form.getByText('Ready · File link',{exact:true}).waitFor();
   await form.getByRole('button',{name:'Add to dashboard'}).tap();
-  await figure('Kilograms',7);
+  await figure('Waste kg',7);
   await figure('Good units',90);
   assert.equal(await preview.getAttribute('data-artifact-preview'),id);
   const files=page.locator('.luna-update-files');
@@ -79,10 +81,16 @@ try {
   assert.equal(new URLSearchParams(page.url().split('?').pop()).get('c'),record.cid);
   await page.getByRole('button',{name:/Talk about this dashboard/i}).waitFor();
   assert.equal(await preview.getAttribute('data-artifact-preview'),id);
-  await figure('Kilograms',7);
-  waste=workbook('Waste.xlsx','Kilograms',9);
+  await figure('Waste kg',7);
+  await views.getByLabel('Waste',{exact:true}).check();
+  assert.equal(await frame.locator('.metric-drill:visible').count(),1);
+  waste=workbook('Waste.xlsx','Waste kg',9);
   await page.getByRole('button',{name:'Refresh now'}).tap();
-  await figure('Kilograms',9);
+  await figure('Waste kg',9);
+  assert.equal(await views.getByLabel('Waste',{exact:true}).count(),1);
+  assert.equal(await views.getByLabel('Waste',{exact:true}).isChecked(),true);
+  assert.equal(await preview.getAttribute('data-artifact-preview'),id);
+  await views.getByLabel('Overview',{exact:true}).check();
   await figure('Minutes',20);
   await page.setViewportSize({width:1440,height:900});
   await page.waitForFunction(()=>matchMedia('(min-width:1100px)').matches && document.querySelector('.ai-work.is-open').getBoundingClientRect().left<document.querySelector('section.ai-main').getBoundingClientRect().left);

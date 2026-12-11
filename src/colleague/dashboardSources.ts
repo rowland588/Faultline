@@ -43,7 +43,11 @@ export async function releaseDashboardDraft(fileId:string) {
 export function defaultFigure(sheet: WorkbookProfile['sheets'][number]): Pick<DashboardInput,'sheet'|'operation'|'column'|'planColumn'> {
   const pair = productionPair(sheet.columns.filter(c=>c.type==='number').map(c=>c.name));
   if (pair) return {sheet:sheet.name,column:pair.actual,planColumn:pair.plan,operation:'sum'};
-  const quantities = sheet.columns.filter(c => c.type === 'number' && /\b(minutes|hours|units|quantity|qty|kilograms|tonnes|packs)\b/i.test(c.name) && !/\b(rate|per|id|average|avg|percent|target|planned)\b|[%/]/i.test(c.name));
+  // A weighed waste total can arrive as “Waste kg”. A pack's nominal kg or a rate is a different measure.
+  const additive = (name:string) => /\b(minutes|hours|units|quantity|qty|kilograms|tonnes|packs)\b/i.test(name)
+    || /^(?:(?:approved|total|net)\s+)?(?:waste|scrap)(?:\s+(?:weight|mass))?\s*[([]?\s*(?:kg|g)\s*[)\]]?$/i.test(name.trim());
+  const quantities = sheet.columns.filter(c => c.type === 'number' && additive(c.name)
+    && !/\b(rate|per|id|average|avg|percent|target|planned)\b|[%/]/i.test(c.name));
   return quantities.length === 1 ? {sheet:sheet.name,operation:'sum',column:quantities[0].name} : {sheet:sheet.name,operation:'count',column:''};
 }
 
