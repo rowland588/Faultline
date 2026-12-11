@@ -381,6 +381,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
      own check does are done HERE: only a plain question can be asked (a kept variance or change holds no measures, and used to
      throw), and one customer's records are never read while another is in hand, or once it is archived (capabilities/hand) */
   if (!Array.isArray((q as Partial<Query>).measures)) return { ok: false, why: 'it is not a plain question of a source, so it cannot be asked again as it stands' };
+  if (source.startsWith('dashboard:')) return (await import('../colleague/dashboardTracking')).askDashboardSource(ctx,source,sheet,q);
   const out = await readOutOfHand({ source }, ctx);
   if (out) return { ok: false, why: out };
   const r = await resolveId(source, ctx);
@@ -652,6 +653,16 @@ export const queryData: Capability = {
   async run(ctx, input: QIn): Promise<CapResult> {
     const c = await conversation(ctx);
     if (!c.ok) return c;
+    if (input.source.startsWith('dashboard:')) {
+      const {source,title,from,sheet,...query} = input;
+      const answer = await askSource(ctx,source,sheet,query);
+      if (!answer.ok) return {ok:false,why:answer.why};
+      const result = await keepResult(ctx,{title,query:{...query,sheet:answer.sheet},source:{kind:answer.kind,id:source,name:answer.name,sheet:answer.sheet,sourceId:source},result:answer.result,...(from ? {from} : {})});
+      if ('why' in result) return {ok:false,why:result.why};
+      const ref:CapRef = {kind:'result',id:result.id,label:title,href:''};
+      return {ok:true,refs:[ref],show:ref,data:{resultId:result.id,result:result.result},
+        says:[title,resultSaid(result.result),...result.result.notes].join(' · ')};
+    }
     const r = await resolveId(input.source, ctx);
     if ('why' in r) return { ok: false, why: r.why };
     const { source: _s, title, from, sheet, ...q } = input;

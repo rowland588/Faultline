@@ -1522,7 +1522,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           if (r.ok && !visualDismissed.current) {
             const target = r.show ?? ((call.name === 'make_record' || (hall && confirmed && call.name === 'write_document')) ? r.refs.find(x => x.kind === 'study') : undefined);
             /* a page she opens is shown — but never takes the room away from Conversation mode (the hall stays; its chip opens it) */
-            if (target && !(hall && target.kind === 'page') && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true, ...(r.says ? { says: r.says } : {}) });
+            if (target && !(workOpen && work?.kind === 'artifact' && target.kind === 'result') && !(hall && target.kind === 'page') && !(gallery && ['chart', 'result', 'convreport', 'study'].includes(target.kind))) showWork(target, { made: true, ...(r.says ? { says: r.says } : {}) });
             else if (hall && r.says && (call.name === 'start_draft' || call.name === 'create_sheet' || call.name === 'fill_draft' || call.name === 'adapt_draft')) setWorkSays(r.says);
           }
           /* the record a confirmed write made or wrote into is now said yes to — later fills of it go straight in (colleague/turnRules) */
@@ -2877,7 +2877,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const extraView = work?.kind === 'artifact'
     ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen}
       onMeasure={(result, measure) => { drilled.current = result && measure !== undefined ? { artifact: savedArtifact.id, result, measure } : undefined; }}
-      onTalk={takingDown ? undefined : () => { if (voiceOn.current) void closeVoice(); else openVoice(); }} talking={voice} /> : <p>This file is no longer in Artifacts.</p>
+      onTalk={takingDown ? undefined : () => { if (voiceOn.current) void closeVoice(); else openVoice(); }} talking={voice} updating={workSays === 'Updating the dashboard…'} /> : <p>This file is no longer in Artifacts.</p>
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;

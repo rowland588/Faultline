@@ -4,6 +4,7 @@
  * columns, merged cells), the links between sheets, and what is in the file but is not read (pivot tables, external links, connections, a
  * data model, macros, charts, comments) — named, never silently ignored, and never a second set of figures. Nothing is recalculated: a
  * formula's value is the one Excel saved. A chart's saved picture is not a figure either. */
+import { workbookDigest } from './contentDigest';
 import { zipIndex, entryText, entryString, entryChunks, ZipError, type ByteSource, type ZipEntry } from './zip';
 import { SheetScanner, SharedStringsScanner, tagsOf, colName, cellRef, type RawRow, type RawCell } from './xml';
 import { CHUNK, Kind, chunkKey, rowsKey, packChunk, unpackChunk, putJson, type WorkbookStore } from './store';
@@ -103,6 +104,7 @@ export interface SheetProfile {
   read: boolean; why?: string;
 }
 export interface WorkbookProfile {
+  contentDigest?: string;
   v: number; id: string; name: string; bytes: number; at: number; seconds: number;
   status: 'ready' | 'partial'; date1904: boolean; strings: number; stringChunks: number;
   sheets: SheetProfile[];
@@ -992,6 +994,7 @@ export async function readWorkbook(src: ByteSource, store: WorkbookStore, opts: 
   const profile: WorkbookProfile = {
     v: PROFILE_VERSION, id: opts.id, name: opts.name, bytes: src.size, at: Date.now(), seconds: Math.round((Date.now() - t0) / 100) / 10,
     status: partial || opts.signal?.stopped ? 'partial' : 'ready', date1904, strings: strings.list.length, stringChunks,
+    ...(!partial && !opts.signal?.stopped && globalThis.crypto?.subtle ? {contentDigest:await workbookDigest(src)} : {}),
     sheets: profiles, names, tables, links, notRead, ...(pivotSums.length ? { pivotSums } : {}),
   };
   /* THE WORKBOOK'S OWN WEEK, and its names for its weeks (lib/workbook/week) — one failure here never loses the workbook */

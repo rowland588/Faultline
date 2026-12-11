@@ -16,7 +16,7 @@ import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
-export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean }) {
+export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking, updating }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean; updating?: boolean }) {
   const storedTracker=artifact.id.startsWith('demo-') && artifact.reportId.endsWith('-tracker') ? savedTrackerData(artifact.html) : undefined;
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
@@ -172,15 +172,20 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   } : artifact, live);
   const lookNote = pinned ? 'Pinned for tracking' : exploring ? 'Not pinned' : '';
   const detail = [status, times, lookNote].filter(Boolean).join(' · ');
+  const periodLabel = artifact.viewState?.from && artifact.viewState.to ? artifact.viewState.from + ' – ' + artifact.viewState.to : periods.find(p => p.value === view?.period)?.label;
+  const selectedScope = [lineValue,periodLabel].filter(Boolean).join(' · ');
+  const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
+  const recorded = dated.length ? dated[0].label + (dated.length > 1 ? ' – ' + dated[dated.length - 1].label : '') : '';
   const showFilters = canRegen && (periods.length > 0 || lines.length > 0 || kpiIds.length > 0);
   return <div className="luna-art-preview">
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
     }}>
-      <span role="status">{live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>
+      <span role="status" aria-busy={!!updating}>{updating ? <><span className="luna-art-spinner" aria-hidden="true"/>Updating dashboard…</> : live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>
       {canRegen && onTalk && <button className="btn btn-sm" type="button" aria-pressed={!!talking} onClick={onTalk}>{talking ? 'End voice conversation' : 'Talk about this dashboard'}</button>}
-      {showFilters && <details className="luna-filter-menu"><summary>Filter view</summary><span className="luna-art-filters">
+      {artifact.recipe?.showDates && <span>{periodLabel || (recorded ? 'Recorded periods · ' + recorded : 'Date coverage unavailable')}</span>}
+      {showFilters && <details className="luna-filter-menu"><summary>{selectedScope || 'Filter view'}</summary><span className="luna-art-filters">
         {periods.length > 0 && <label><span>Period</span><select aria-label="Period" value={view?.period ?? ''} onChange={event => applyPeriod(event.target.value || undefined)}><option value="">All periods</option>{periods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}</select></label>}
         {lines.length > 0 && <label><span>Line</span><select aria-label="Line" value={lineValue} onChange={event => applyLine(event.target.value)}><option value="">All lines</option>{lines.map(line => <option key={line} value={line}>{line}</option>)}</select></label>}
         {periods.length > 0 && <span className="luna-art-range">

@@ -1,19 +1,23 @@
 import {chartNow, type ChartType} from '../lib/data/outputs';
 import type { DashboardRecipe } from './dashboardTracking';
 
-export interface DashboardEdit { type?:ChartType; position?:'first'|'last' }
+export interface DashboardEdit { type?:ChartType; position?:'first'|'last'; dates?:boolean }
 /** Narrow, explicit edits can run without a model. Leave ordinary questions alone. */
 export function dashboardEdit(words:string): DashboardEdit | undefined {
+  if (/\b(?:do not|don't|never)\s+(?:change|switch|move|replace|use|make)\b/i.test(words)) return;
+  const dates = /\b(?:show|display|include|add|see)\b.*\bdate (?:range|ranges|window)\b/i.test(words);
+  if (dates && !/\b(?:chart|move)\b/i.test(words)) return {dates:true};
   if (!/\b(?:change|switch|move|put|show|use|make|turn|we(?:'d| would) like)\b/i.test(words) || /^(?:what|why|how|would it|should)/i.test(words.trim())) return;
   const charts = [...words.matchAll(/\b(bar|column|line|pie|pareto)\s+(?:chart|graph)\b/gi)];
   const type = charts[charts.length - 1]?.[1]?.toLowerCase() as ChartType | undefined;
   const position = /\b(?:at |to |on )?the top\b|\bfirst\b/i.test(words) ? 'first' : /\bthe bottom\b|\blast\b/i.test(words) ? 'last' : undefined;
   if (!type && (!position || !/\b(?:move|put)\b/i.test(words))) return;
   if (type && !/\b(?:instead|switch|change|turn|make (?:it|that|this|the)|as a|use a|would like|we'd like|put|move)\b/i.test(words)) return;
-  return {type,position};
+  return {type,position,...(dates ? {dates:true} : {})};
 }
 
 export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
+  if (edit.dates && !edit.type && !edit.position) return {...recipe,showDates:true};
   const cards = recipe.report.sections.filter(s=>!edit.type || s.chartId);
   const meaningful = (s:string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!['chart','graph','the','from','line','show','table','by','of','a','to'].includes(w)) ?? [];
   const requested = new Set(meaningful(words));
@@ -27,5 +31,5 @@ export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:Dashb
   const others = recipe.report.sections.filter(s=>s.id !== card.id);
   const sections = edit.position === 'first' ? [card,...others] : edit.position === 'last' ? [...others,card] : recipe.report.sections;
   const charts = recipe.charts.map(c=>edit.type && c.id === card.chartId ? {...c,versions:[{...chartNow(c),type:edit.type}]} : c);
-  return {...recipe,report:{...recipe.report,sections},charts};
+  return {...recipe,...(edit.dates ? {showDates:true} : {}),report:{...recipe.report,sections},charts};
 }

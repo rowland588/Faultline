@@ -19692,6 +19692,9 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .luna-filter-menu[open],.luna-update-files[open] {flex:1 0 100%;min-width:0}
 .luna-update-files form,.luna-update-files fieldset,.luna-update-files label {display:grid;gap:.45rem;min-width:0}
 .luna-update-files form {gap:.75rem}
-.luna-update-files fieldset {border:1px solid var(--line);border-radius:.5rem;padding:.75rem}
+.luna-update-files fieldset {border:1px solid var(--line);border-radius:var(--radius-sm);padding:.75rem}
 .luna-update-files fieldset input,.luna-update-files fieldset select {min-width:0;max-width:100%}
 .luna-art-tools:has(details[open]) {max-height:52%;overflow:auto}
+
+.luna-art-spinner {display:inline-block;width:1em;height:1em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:var(--radius-round, 50%);margin-inline-end:.5em}
+@media(prefers-reduced-motion:no-preference){.luna-art-spinner{animation:luna-art-spin .8s linear infinite}@keyframes luna-art-spin{to{transform:rotate(1turn)}}}

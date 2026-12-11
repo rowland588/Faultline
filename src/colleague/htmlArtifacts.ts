@@ -34,13 +34,13 @@ const clientOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
 const folderOf = (s: Pick<ToolStudy, 'facts'>): string | undefined =>
   (s.facts as { projectId?: string }).projectId ?? (s.facts as { folderId?: string }).folderId;
 
-export function metricsFromResults(results: Iterable<DataResult>): { label: string; value: string }[] {
+export function metricsFromResults(results: Iterable<DataResult>): { key: string; label: string; value: string }[] {
   const metrics = dashboardMeasures([...results]);
   return metrics.map(m => {
     const matches = metrics.filter(other => other.metric === m.metric);
     const label = matches.length === 1 ? m.metric : m.metric + ' · ' + m.source;
     const sameSource = matches.filter(other => other.source === m.source);
-    return {label: sameSource.length > 1 ? label + ' · ' + m.title : label, value:m.value};
+    return {key: m.key, label: sameSource.length > 1 ? label + ' · ' + m.title : label, value:m.value};
   });
 }
 

@@ -12,7 +12,7 @@ export function dashboardMeasures(results: readonly DataResult[]) {
   return results.flatMap(r => r.result.measures.map((measure, index) => {
     const metric = measure.replace(/^sum of /i, '');
     const source = [r.source.name, r.source.sheet ?? r.result.sheet].filter(Boolean).join(' › ');
-    return { id: r.id, metric, source, title: r.title, value: dashboardValue(r, index, r.result.totals[index]) };
+    return { id: r.id, key: r.id + '/' + index, metric, source, title: r.title, value: dashboardValue(r, index, r.result.totals[index]) };
   }));
 }
 
@@ -20,7 +20,7 @@ export function dashboardMeasures(results: readonly DataResult[]) {
 // describe the same shift at different grains, so never add or correlate their totals here.
 export function dashboardFinding(r: DataResult, index: number): string | undefined {
   const q = r.result;
-  if (q.groupBy.length !== 1 || q.groups.length < 2 || q.groups.length !== q.groupsTotal || q.only || q.top) return;
+  if (q.notes.some(note => /rest were not counted/i.test(note)) || q.groupBy.length !== 1 || q.groups.length < 2 || q.groups.length !== q.groupsTotal || q.only || q.top) return;
   const points = q.groups.flatMap(group => {
     const value = group.values[index];
     return typeof value === 'number' && Number.isFinite(value) && group.key[0] != null

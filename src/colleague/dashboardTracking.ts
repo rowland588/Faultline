@@ -1,5 +1,5 @@
 import type { CapCtx } from '../capabilities/types';
-import { allSources, askSource, resolveId } from '../capabilities/data';
+import { allSources, askSource, resolveId, type Asked } from '../capabilities/data';
 import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
@@ -17,6 +17,7 @@ export interface DashboardRecipe {
   queries: Binding[];
   client: string;
   manual?: Record<string, ManualSource>;
+  showDates?: boolean;
   /** The period and line tracking follows. A custom range, hidden KPI or temporary line lives on the artifact, not here, until that look is pinned. Absent: the whole saved question. */
   view?: DashboardView;
   /** Periods and lines from an unfiltered reading, so a filtered picture does not empty the list. */
@@ -130,7 +131,7 @@ async function workbookRevision(recipe: DashboardRecipe, title: string, sources:
 
 export class DashboardLinkNeeded extends Error {
   constructor(readonly binding: string, name: string) {
-    super('I have an uploaded copy of “' + name + '”. Paste a link to the original Excel workbook here so I can track its changes.');
+    super('I have an uploaded copy of “' + name + '”. Paste a link to the original Excel workbook for automatic refresh, or use Update files on the dashboard for weekly deliveries.');
   }
 }
 
@@ -172,7 +173,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     const source = editions?.[0]?.sourceId ?? currentSource(sourceId, sources);
     const name = String(query.query.sheet ?? query.source.sheet ?? '');
     let schema: {columns:{name:string; type:string}[]} | undefined = sources.find(s => s.id === source)?.facts.sheets?.find(s => s.name === name);
-    if (sliceActive(slice) && !schema && query.source.kind === 'workbook' && (!query.query.time || !query.query.groupBy)) {
+    if (sliceActive(slice) && !schema && query.source.kind === 'workbook') {
       const resolved = await resolveId(source, askCtx);
       if (resolved && !('why' in resolved) && resolved.kind === 'workbook') {
         const profile = await (await import('../lib/workbook/carry')).profileHere(resolved.fileId,resolved.name);
@@ -187,6 +188,30 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
   }
   return found;
+}
+
+/** Let a follow-up use the active source editions and view with a fresh measure or grouping. */
+export async function askDashboardSource(ctx: CapCtx, handle: string, sheet: string | undefined, question: Omit<Query,'sheet'>): Promise<Asked> {
+  const [,aid,resultId] = handle.split(':');
+  const {artifactsInHand} = await import('../capabilities/data');
+  const saved = (await artifactsInHand(ctx)).find(a=>a.id === aid);
+  const recipe = saved?.recipe;
+  const binding = recipe?.queries.find(q=>q.id === resultId);
+  if (!saved || !recipe || !binding || (binding.source.sourceId ?? binding.source.id).startsWith('dashboard:'))
+    return {ok:false,why:'This dashboard source is unavailable here.'};
+  const name = String(binding.query.sheet ?? binding.source.sheet ?? '');
+  if (sheet && sheet !== name) return {ok:false,why:'This measure is bound to ' + name + '.'};
+  const base = binding.query as Partial<Query>;
+  const query = {...question, sheet:name, filters:[...(base.filters ?? []),...(question.filters ?? [])]};
+  const asking = {...recipe,queries:[{...binding,query}]};
+  const slice = saved.viewState && explorationOn(saved.viewState) ? exploreSlice(recipe.view,saved.viewState) : trackingSlice(recipe.view,saved.viewState);
+  try {
+    await requireDashboardWorkspace(recipe.client);
+    const answers = await askAll(asking,await allSources(),{...ctx,conversationId:saved.conversationId || ctx.conversationId},slice,false);
+    const found = answers.get(resultId);
+    if (!found) return {ok:false,why:'The workbook did not return a result.'};
+    return {ok:true,result:found.result,name:found.source.name,sheet:name,id:handle,sourceId:handle,kind:found.source.kind,limits:[]};
+  } catch (error) { return {ok:false,why:error instanceof Error ? error.message : 'The dashboard source could not be read.'}; }
 }
 
 async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<string, DataResult>, hiddenIds: readonly string[] | undefined, slice: DashboardSlice | undefined): Promise<{ html: string; metrics: HtmlArtifact['metrics']; headings: string[] }> {
@@ -400,7 +425,8 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   const {workbooks} = await import('../lib/workbook/client');
   const {profileHere} = await import('../lib/workbook/carry');
   const {noteWorkbook, withWorkbookRead} = await import('../capabilities/workbook');
-  const {fingerprint} = await import('../lib/fileLink/link');
+  const {workbookDigest} = await import('../lib/workbook/contentDigest');
+  const {fromBlob} = await import('../lib/workbook/zip');
   let changed = false;
   for (const {binding,file,mode} of updates) {
     const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
@@ -409,12 +435,12 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     if ('why' in original || original.kind !== 'workbook') throw new Error('The original workbook is unavailable.');
     if (original.source?.facts.origin) throw new Error('This file is already connected. Refresh its original connection.');
     const names = [...new Set(bound.map(q => String(q.query.sheet ?? q.source.sheet ?? '')))];
-    const hash = await fingerprint(file);
+    const hash = await workbookDigest(fromBlob(file));
     const fileId = 'wb-week-' + aid + '-' + hash;
     let previous = recipe.manual?.[binding];
     if (!previous) {
       const initial = await profileHere(original.fileId,original.name);
-      previous = {active:[{sourceId:binding,name:initial.name,...editionDates(initial,names)}],retired:[]};
+      previous = {active:[{sourceId:binding,name:initial.name,hash:initial.contentDigest,...editionDates(initial,names)}],retired:[]};
     }
     if (previous.active.some(e => e.hash === hash)) continue;
     const profile = await withWorkbookRead(fileId, async () => {

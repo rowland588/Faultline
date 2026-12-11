@@ -52,10 +52,13 @@ try {
     }
     window.SpeechRecognition = window.webkitSpeechRecognition = Recognition;
   });
-  let modelRequest;
+  let modelRequest, followupSource, followupAnswer;
   await page.route('**/functions/v1/assist',route=>{
     const body=route.request().postDataJSON();
-    if(body?.task==='colleague') modelRequest=body;
+    if(body?.task==='colleague' && !modelRequest) {
+      modelRequest=body;
+      if(followupSource) return route.fulfill({json:{ok:true,calls:[{id:'meeting-followup',name:'query_data',input:{source:followupSource,title:'Stops in the selected view',measures:[{op:'sum',column:'Minutes'}]}}]}});
+    } else if(body?.task==='colleague') followupAnswer=body;
     return route.fulfill({json:{ok:true,reply:'The filtered figures show the size of the shortfall. The reason needs more evidence.'}});
   });
   await t.go('#/ai?c='+cid);
@@ -86,6 +89,8 @@ try {
     await update.getByRole('button',{name:'Update dashboard'}).tap();
     await update.getByRole('status').filter({hasText:/Dashboard updated|Already up to date/}).waitFor({timeout:20000}).catch(async e=>{throw new Error(await update.innerText(),{cause:e});});
   };
+  await addFiles(first.map(f=>({...f,name:'Initial copy '+f.name})),'append');
+  assert.match(await update.innerText(),/Already up to date/);
   const week2=[production(8,10,20),stops(8,[['Feed',5]])];
   await addFiles(week2,'append');
   await value('Good units','100');await value('Minutes','35'); await value('Attainment','83.3.*%');
@@ -99,6 +104,7 @@ try {
   await filters.getByLabel('Period',{exact:true}).selectOption('2026-06-08');
   await value('Good units','16');await value('Minutes','5');
   await card('Minutes').locator('summary').tap();
+  followupSource='dashboard:'+await preview.getAttribute('data-artifact-preview')+':'+await card('Minutes').getAttribute('data-result');
   await page.getByRole('button',{name:'Talk about this dashboard'}).tap();
   await page.waitForFunction(()=>!!window.fixtureEar?.onresult);
   await page.evaluate(()=>window.fixtureEar.onresult({resultIndex:0,results:[{0:{transcript:'Investigate the shortfall using the active dashboard and explain what the records establish.'},isFinal:true,length:1}]}));
@@ -106,6 +112,14 @@ try {
   assert.ok(modelRequest,'A spoken dashboard question reached the colleague gateway');
   const payload=JSON.stringify(modelRequest);
   assert.match(payload,/2026-06-08/); assert.match(payload,/Downtime 8/); assert.match(payload,/dashboard open/);
+  for(let wait=0;!followupAnswer && wait<60;wait++) await page.waitForTimeout(250);
+  assert.ok(followupAnswer,'Luna received the scoped query result');
+  const savedAnswer=await page.evaluate(async cid=>{
+    const {getStudy}=await import('/src/db.ts');
+    const {outputsOfConversation}=await import('/src/capabilities/data.ts');
+    return outputsOfConversation(await getStudy(cid)).results.find(r=>r.title==='Stops in the selected view');
+  },cid);
+  assert.deepEqual(savedAnswer?.result.totals,[5]);
   assert.equal(await preview.isVisible(),true);
   console.log('PASS simulated speech reached the gateway with the displayed scope while the dashboard remained open');
   await page.getByRole('button',{name:'End voice conversation'}).tap();
@@ -117,12 +131,15 @@ try {
   await page.setViewportSize({width:1440,height:900});
   await ask('Change the downtime bar chart to a pie chart and move it to the top');
   await page.getByText('I updated this dashboard and kept your view.',{exact:true}).first().waitFor();
+  await ask('Show the date ranges on the dashboard');
+  await page.getByText(/Recorded periods · 2026-06-01 – 2026-06-08/).waitFor();
   const check=async()=>page.evaluate(async id=>{
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const {openDashboardContext}=await import('/src/colleague/openDashboardContext.ts');
     const a=await getStandingArtifact(id), section=a.recipe.report.sections[0];
     return {type:a.recipe.charts.find(c=>c.id===section.chartId)?.versions.at(-1).type,context:openDashboardContext(a),id:a.id};
   },id);
+  await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
