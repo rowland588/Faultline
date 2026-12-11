@@ -192,7 +192,8 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     }
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
-    for(const rule of recipe.columnFilters ?? []) {
+    const activeRules=(recipe.columnFilters ?? []).filter(rule=>!rule.resultId || rule.resultId===query.id);
+    for(const rule of activeRules) {
       const filter=workbookColumnFilter(rule,schema?.columns ?? [],query.source.name+' › '+name);
       if(filter) question.filters=[...(question.filters ?? []),filter];
     }
@@ -205,7 +206,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
     const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
-    found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
+    found.set(query.id, { ...query, ...(activeRules.length ? {query:{...query.query,filters:question.filters}} : {}), at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
   }
   return found;
 }
@@ -244,7 +245,7 @@ async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<stri
   });
   const report = { ...recipe.report, title, sections };
   const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
-  const fields=(recipe.columnFilters ?? []).filter(f=>f.value || f.range).map(f=>f.field+' · '+(f.range ? f.range.join(' – ') : f.value));
+  const fields=(recipe.columnFilters ?? []).filter(f=>f.value || f.range).map(f=>(f.resultId ? (recipe.queries.find(q=>q.id===f.resultId)?.title ?? 'Selected figure')+' · ' : '')+f.field+' · '+(f.range ? f.range.join(' – ') : f.value));
   const caption = [sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) }),...fields].filter(Boolean).join(' · ');
   const empty = !!(slice?.from && slice?.to) && rangeHasNoData(results.values());
   const sliceNote = caption || empty ? { ...(caption ? { caption } : {}), ...(empty ? { empty: true as const } : {}) } : undefined;

@@ -5,6 +5,7 @@ describe('workbook filters requested in conversation',()=>{
   it('understands add, select and remove instructions and leaves discussion alone',()=>{
     expect(readColumnEdit('Luna, can you add a filter for Shift?')).toEqual({field:'Shift'});
     expect(readColumnEdit('Filter Shift to Nights')).toEqual({field:'Shift',value:'Nights'});
+    expect(readColumnEdit('Filter Shift to Nights on this chart')).toEqual({field:'Shift',value:'Nights',selected:true});
     expect(readColumnEdit('Remove the Shift filter')).toEqual({field:'Shift',remove:true});
     expect(readColumnEdit('What would happen if I add a Shift filter?')).toBeUndefined();
     expect(readColumnEdit('Never add a Shift filter')).toBeUndefined();

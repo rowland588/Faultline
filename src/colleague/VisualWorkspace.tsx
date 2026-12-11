@@ -18,16 +18,16 @@ import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
-function ColumnFilter({rule,apply}:{rule:DashboardColumnFilter;apply:(rule:DashboardColumnFilter)=>Promise<void>}) {
+function ColumnFilter({rule,apply,title}:{rule:DashboardColumnFilter;title?:string;apply:(rule:DashboardColumnFilter)=>Promise<void>}) {
   const [kind,setKind]=useState(rule.range?'range':'exact');
   const [busy,setBusy]=useState(false);
   return <form className="luna-kpi-target-form" onSubmit={async e=>{
     e.preventDefault();const values=new FormData(e.currentTarget);
     const value=String(values.get('value') ?? '').trim();
-    const changed:DashboardColumnFilter=kind==='range' ? {field:rule.field,range:[Number(values.get('min')),Number(values.get('max'))]} : {field:rule.field,value};
+    const changed:DashboardColumnFilter=kind==='range' ? {field:rule.field,resultId:rule.resultId,range:[Number(values.get('min')),Number(values.get('max'))]} : {field:rule.field,resultId:rule.resultId,value};
     setBusy(true);try {await apply(changed);} finally {setBusy(false);}
   }}>
-    <label>{rule.field}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="exact">Exact value</option><option value="range">Numeric range</option></select></label>
+    <label>{title ? title+' · '+rule.field : rule.field}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="exact">Exact value</option><option value="range">Numeric range</option></select></label>
     {kind==='exact' ? <input name="value" aria-label={rule.field+' value'} defaultValue={rule.value} placeholder="All values" /> : <>
       <input name="min" aria-label={rule.field+' minimum'} type="number" step="any" required defaultValue={rule.range?.[0]} />
       <input name="max" aria-label={rule.field+' maximum'} type="number" step="any" required defaultValue={rule.range?.[1]} /></>}
@@ -222,7 +222,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
         {(exploring || pinned) && <button type="button" className="linkish" onClick={() => { setDraftFrom(undefined); setDraftTo(undefined); setStatus('Updating figures…'); void resetDashboardView(context(), cid, artifact.id).catch(fail); }}>Reset to latest</button>}
       </span></details>}
       {canRegen && !!artifact.recipe?.columnFilters?.length && <details className="luna-target-menu"><summary>Workbook filters</summary>
-        {artifact.recipe.columnFilters.map(rule=><ColumnFilter key={JSON.stringify(rule)} rule={rule} apply={async update=>{
+        {artifact.recipe.columnFilters.map(rule=><ColumnFilter key={JSON.stringify(rule)} rule={rule} title={artifact.recipe?.queries.find(q=>q.id===rule.resultId)?.title} apply={async update=>{
           try {await editDashboardDesign(context(),cid,artifact.id,'',{column:update});setStatus('Filter updated.');}catch(e){fail(e);}
         }}/>)}</details>}
       {canRegen && <DashboardTargets artifact={artifact} cid={cid} context={context} />}

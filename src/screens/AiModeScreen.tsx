@@ -2024,6 +2024,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         else if(filter.range) reply='Showing '+filter.field+' from '+filter.range[0]+' to '+filter.range[1]+' on this dashboard.';
         else if(filter.value) reply='Showing '+filter.field+' = '+filter.value+' on this dashboard.';
         else reply='The '+filter.field+' filter is ready on this dashboard.';
+        if(filter?.selected) reply+=' It applies only to the selected figure.';
       } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
       finally { setWorkSays(''); }
       await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true,...(savedId ? {artifactId:savedId} : {})});

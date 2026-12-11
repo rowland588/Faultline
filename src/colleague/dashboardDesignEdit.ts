@@ -22,12 +22,15 @@ export function dashboardEdit(words:string): DashboardEdit | undefined {
 export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
   if(edit.column) {
     const {field,value,range,remove}=edit.column;
-    const matches=(rule:{field:string})=>rule.field.toLowerCase()===field.toLowerCase();
+    const resultId=edit.column.selected ? selectedResult : edit.column.resultId;
+    if ((edit.column.selected || resultId) && !recipe.queries.some(q=>q.id===resultId))
+      throw new Error('Which figure should this filter apply to? Open its KPI card, then ask me again.');
+    const matches=(rule:{field:string;resultId?:string})=>rule.field.toLowerCase()===field.toLowerCase() && rule.resultId===resultId;
     const rules=recipe.columnFilters ?? [];
     if(remove && !rules.some(matches)) throw new Error('This dashboard has no '+field+' filter to remove.');
     if(!remove && !range && value===undefined && rules.some(matches)) return recipe;
     const rest=rules.filter(rule=>!matches(rule));
-    return {...recipe,columnFilters:remove ? rest : [...rest,{field,value,range}]};
+    return {...recipe,columnFilters:remove ? rest : [...rest,{field,value,range,...(resultId ? {resultId} : {})}]};
   }
   if (edit.dates && !edit.type && !edit.position) return {...recipe,showDates:true};
   const cards = recipe.report.sections.filter(s=>!edit.type || s.chartId);
