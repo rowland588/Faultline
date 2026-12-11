@@ -7,6 +7,10 @@ import { startFakeCloud } from '../fake-cloud.mjs';
 
 const t = await openApp({width:1440,height:900,args:['--disable-gpu','--disable-webgl']});
 const {page,ok} = t;
+// Vite serves the synthetic app without Vercel's optional voice service.
+await page.route('**/api/luna-speak', route => route.request().method() === 'GET'
+  ? route.fulfill({ json: { ok: false, key: false } })
+  : route.abort());
 const cloud = await startFakeCloud({port:40000 + process.pid % 8000, user:{id:'11111111-1111-1111-1111-111111111111',email:'acceptance@example.com'}});
 await t.ctx.route('**://*.supabase.co/**', async route => {
   const target = new URL(route.request().url());
