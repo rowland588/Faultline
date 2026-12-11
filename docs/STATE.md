@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Navigation during dashboard setup · 11 December 2026
+
+Account and navigation sheets opened from the header share the workbook picker’s layer. Escape closes the upper sheet and retains the picker. Mobile header menus are anchored below the sticky header. Opening the active visit hides the setup screen. Back restores the pending files in the same customer workspace.
+
 ## New chat in the sidebar · 11 December 2026
 
 New chat is visible with the chat search on desktop and mobile, including inside a project. A new conversation clears the search, preserves the previous chat and uses the existing project context.

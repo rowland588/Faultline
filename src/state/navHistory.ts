@@ -75,6 +75,10 @@ export function startTrail(): void {
 function currentPosition(): number {
   return typeof window === 'undefined' ? position : statePosition() ?? position;
 }
+/** Page Back returns to this entry when the page has a draft that stays open across navigation. */
+export function rememberCurrentPage(): void {
+  write({ hash: here(), position: currentPosition() });
+}
 export function previousPageHash(): string | undefined {
   return previousPage(mem, here(), currentPosition())?.hash;
 }

@@ -27,10 +27,15 @@ export function useDismiss(onClose: () => void, open = true): { onClick: (e: Rea
   return { onClick: e => { if (e.target === e.currentTarget && Date.now() - openedAt.current > 450) onClose(); } };
 }
 
-export function Sheet({ open, onClose, title, children, side }: {
+let sheetLocks=0;
+let originalOverflow='';
+
+export function Sheet({ open, onClose, title, children, side, suspended }: {
   open: boolean; onClose: () => void; title?: string; children: ReactNode;
   /** Luna env hamburger: a left drawer (ChatGPT ☰), not the right column Settings uses. */
   side?: 'left';
+  /** Keep the draft and its Back entry while another page is in front. */
+  suspended?: boolean;
 }) {
   /* A SHEET OPENED BY A TAP must not be shut by the same tap. On a phone the
      click that follows a touch lands where the finger was — and the sheet's
@@ -41,23 +46,35 @@ export function Sheet({ open, onClose, title, children, side }: {
   useEffect(() => { if (open) openedAt.current = Date.now(); }, [open]);
   /* The back button closes the sheet and leaves the page where it was
      (ui/backCloses) — as it closes a record's drawer. */
-  useBackCloses(open, onClose);
+  useBackCloses(open, onClose, suspended !== undefined);
+  const portal=useRef<HTMLDivElement>(null);
+  const close=useRef(onClose);
+  close.current=onClose;
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    if (!open || suspended) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return;
+      const sheets=document.querySelectorAll('[data-sheet-portal]');
+      if (portal.current===sheets[sheets.length-1]) close.current();
+    };
     window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden'; // lock the page behind the sheet
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; };
-  }, [open, onClose]);
+    if (sheetLocks++===0) {
+      originalOverflow=document.body.style.overflow;
+      document.body.style.overflow='hidden';
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (--sheetLocks===0) document.body.style.overflow=originalOverflow;
+    };
+  }, [open,suspended]);
 
-  if (!open) return null;
+  if (!open || suspended) return null;
   /* Luna env: a full-height column (desk) or the whole page (phone) — never a bottom overlay over the empty orb
      (24 November, T-47 — ChatGPT-like; docs/LUNAR-ENVIRONMENT.md). Factory pages keep the bottom sheet. */
   const envCol = typeof document !== 'undefined' && document.documentElement.getAttribute('data-luna-product') === 'on';
   const left = envCol && side === 'left';
   return createPortal(
-    <div className="sheet-scrim" {...(envCol ? { 'data-env-column': '' } : {})} {...(left ? { 'data-env-drawer': 'left' } : {})} onClick={() => { if (Date.now() - openedAt.current > 450) onClose(); }}>
+    <div ref={portal} data-sheet-portal="" className="sheet-scrim" {...(envCol ? { 'data-env-column': '' } : {})} {...(left ? { 'data-env-drawer': 'left' } : {})} onClick={() => { if (Date.now() - openedAt.current > 450) onClose(); }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
         {/* A WAY OUT OF EVERY SHEET (Rowland, 13 October: "when I click on the
             PDF, I can't get out of it. There's no X mark"). A sheet with more in

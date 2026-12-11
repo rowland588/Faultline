@@ -11,4 +11,8 @@
 .luna-source-flow select {font:inherit;max-width:100%;min-width:0;padding:.45rem}
 .luna-source-flow .btn-primary {justify-self:start}
 /* The mobile artifact occupies its own full-screen layer. Its source dialog must receive touch first. */
-.sheet-scrim:has(.luna-source-flow, [data-ms-picker]) {z-index:100}
+.sheet-scrim:has(.luna-source-flow, [data-ms-picker]),
+body:has(.luna-source-flow, [data-ms-picker]) > .sheet-scrim[data-env-column] {z-index:100}
+/* Header menus extend below the header into the picker. A sheet opened later
+   by Account or the navigation drawer takes precedence in portal order. */
+body:has(.luna-source-flow, [data-ms-picker]) .nv-top:has([aria-expanded="true"]) {z-index:101}

@@ -157,7 +157,7 @@ import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from 
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow, clientScope } from '../lib/activeClient';
+import { activeClientNow, clientScope, useStoredClient } from '../lib/activeClient';
 import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
@@ -265,7 +265,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   });
   const dashboardVisit = slot === 'page' && here.name === 'ai' && here.query.get('from') === 'dashboards' && !!here.query.get('work')?.startsWith('artifact:');
   const showList = useCallback((busy: boolean) => {
-    if (busy || dashboardVisit || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
+    const choosingData = document.querySelector('.luna-source-flow, [data-ms-picker]');
+    if (busy || dashboardVisit || choosingData || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
     setListOn(v => {
       const next = !v;
       try { localStorage.setItem('fl-ai-list', next ? '1' : '0'); } catch { /* this visit */ }
@@ -2731,6 +2732,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const [attach, setAttach] = useState(false);
   /* CONNECT TO MICROSOFT (20 November, docs/CONNECTED-LUNA.md X1): a file chosen from SharePoint or OneDrive, read as an upload */
   const [msPick, setMsPick] = useState(false);
+  const dashboardCustomer=useStoredClient();
   const [dashboardFlow,setDashboardFlow] = useState<'new'|HtmlArtifact|null>(null);
   const dashboardReturn = useRef<{folder?:string}>();
   const fromDashboardShelf = liveRoute.name === 'ai' && liveRoute.query.get('from') === 'dashboards';
@@ -3121,7 +3123,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
-            {dashboardFlow && <DashboardSourceSheet artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>{
+            {dashboardFlow && <DashboardSourceSheet key={JSON.stringify([session?.user.id,dashboardCustomer])} visible={shown} artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>{
               setDashboardFlow(null);
               if (dashboardFlow==='new' && dashboardReturn.current) navReplace(dashboardShelfHref(dashboardReturn.current.folder));
               dashboardReturn.current=undefined;

@@ -19719,3 +19719,13 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 .luna-kpi-target-form input { min-width: 0; width: 100%; }
 .luna-kpi-target-form small { grid-column: 1 / -1; }
 .luna-kpi-target-form button { justify-self: start; }
+
+
+/* The sticky header is a containing block for fixed descendants. Anchor its
+   phone menus below the bar so their actions stay inside the viewport. */
+@media (max-width: 719px) {
+  .nv-top .part-menu { position: static; }
+  .nv-top .part-menu-list, .nv-top .part-menu-list.is-left {
+    position: absolute; inset: 100% 8px auto; width: auto;
+  }
+}
