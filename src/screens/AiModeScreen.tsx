@@ -1632,7 +1632,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             const o = outputsOfConversation(record);
             const visual = visualsOf(finished, request, { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports });
             const count = visual.charts.length + visual.reports.length + visual.forms.length;
-            if (count > 1 || (gallery && count)) showWork(galleryRef(rid, count === 1 ? 'Visual' : 'Visuals'), { made: true });
+            if ((count > 1 || (gallery && count)) && !(workOpen && work?.kind === 'artifact' && !gallery)) showWork(galleryRef(rid, count === 1 ? 'Visual' : 'Visuals'), { made: true });
           }
         }
         const finishedWords = [replyWords, dashboardSaid].filter(Boolean).join(' ');

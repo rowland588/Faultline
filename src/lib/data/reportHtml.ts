@@ -97,7 +97,9 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
         const count = ser.panels?.reduce((sum, panel) => sum + panel.labels.length * panel.columns.length, 0) ?? ser.labels.length;
         extra = `<figure class="chart">${svg}<figcaption>Scroll the graphic to see every category. Exact values are below.${ser.notes.map(note => `<p>${esc(note)}</p>`).join('')}<p>${esc(seriesSaid(ser))}</p></figcaption></figure><details class="values"${i.dashboard ? '' : ' open'}><summary>All plotted values (${count})</summary>${table(heads, plotted)}</details>`;
         const scene = (i.dashboard && spec.type !== 'pie' || !i.dashboard && i.report.form === 'presentation') ? chartMedia(spec, ser, i.results.get(spec.resultId)) : undefined;
-        if (scene) extra = `${scene}<details class="lm-details"><summary>Explore the full chart (${count})</summary>${extra}</details>`;
+        if (i.dashboard && spec.type === 'pie' && (ser.compare || ser.panels?.length || ser.values.some(n => n == null || n < 0))) {
+          extra = '<p class="check">This view contains a comparison or values that cannot form pie slices. The current figures are shown below.</p>' + table(heads, plotted);
+        } else if (scene) extra = `${scene}<details class="lm-details"><summary>Explore the full chart (${count})</summary>${extra}</details>`;
       }
     }
   }
