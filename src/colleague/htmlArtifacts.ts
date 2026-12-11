@@ -50,8 +50,8 @@ function asStanding(s: ToolStudy, a: HtmlArtifact, conversationId: string): Stan
   return { ...a, conversationId, studyId: s.id, ...(client ? { client } : {}), ...(folderId ? { folderId } : {}) };
 }
 
-export async function standingArtifacts(): Promise<StandingArtifact[]> {
-  const all = await listAllStudies();
+export async function standingArtifacts(studies?: ToolStudy[]): Promise<StandingArtifact[]> {
+  const all = studies ?? await listAllStudies();
   const byId = new Map(all.map(s => [s.id, s]));
   const out: StandingArtifact[] = [];
   const seen = new Set<string>();

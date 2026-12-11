@@ -162,6 +162,7 @@ import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested,
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
+import { dashboardShelfHref, dashboardWorkHref } from '../colleague/dashboardNavigation';
 import { DashboardSourceSheet } from '../colleague/DashboardSourceSheet';
 import { LunaDrawer } from '../colleague/LunaDrawer';
 import { allPaceLines } from '../db/pace';
@@ -244,7 +245,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
   useEffect(() => { if (projectView && folderQ) setOverviewId(folderQ); }, [projectView, folderQ]);
   const [viewFolder, setViewFolder] = useState<string | undefined>(() => folderQ || undefined);
-  const [listSheet, setListSheet] = useState(false);
+  const [listSheet, setListSheet] = useState(() => route.query.get('drawer') === 'chats');
   /* 24 November — ChatGPT ☰ left drawer: past conversations one click. At a desk the list is open by default (kept if the person puts it
      away); on a phone the env bar’s hamburger opens the same list as a left drawer. Never buried in ⋯. */
   const [listOn, setListOn] = useState(() => {
@@ -457,14 +458,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onMakeDashboard={() => {
-    setListSheet(false);
-    const q = new URLSearchParams();
-    if (open.id) q.set('c',open.id);
-    if (viewFolder) q.set('folder',viewFolder);
-    q.set('dashboard','new');
-    nav('/ai?' + q.toString());
-  }} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const pageWords = page ? describePage(page) : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
@@ -2701,14 +2695,18 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   /* CONNECT TO MICROSOFT (20 November, docs/CONNECTED-LUNA.md X1): a file chosen from SharePoint or OneDrive, read as an upload */
   const [msPick, setMsPick] = useState(false);
   const [dashboardFlow,setDashboardFlow] = useState<'new'|HtmlArtifact|null>(null);
+  const dashboardReturn = useRef<{folder?:string}>();
+  const fromDashboardShelf = liveRoute.name === 'ai' && liveRoute.query.get('from') === 'dashboards';
+  const shelfFolder = liveRoute.query.get('shelfFolder') || undefined;
   const dashboardStartRequested = liveRoute.name === 'ai' && liveRoute.query.get('dashboard') === 'new';
   useEffect(()=>{
     if (!dashboardStartRequested || !shown) return;
+    dashboardReturn.current = fromDashboardShelf ? {folder:shelfFolder} : undefined;
     setDashboardFlow('new');
     const q = new URLSearchParams(window.location.hash.split('?')[1]);
     q.delete('dashboard');
     navReplace('/ai' + (q.size ? '?' + q.toString() : ''));
-  },[dashboardStartRequested,shown]);
+  },[dashboardStartRequested,shown,fromDashboardShelf,shelfFolder]);
   /* CONNECT (21 November, X1b — "one click, one button. Connect. And then what am I connecting to?"): Luna’s ＋ sheet, a full-height
      column on Luna. A file by its link is the factory page (`#/factory/data?link=1`) — never this sheet. `?link=1` on `#/ai` still
      opens the sheet, for a leftover address. */
@@ -2899,7 +2897,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     : work?.kind === 'visuals'
       ? galleryTurn ? <VisualWorkspace onBriefing={() => void send('Present these graphs', galleryTurn.id)} key={galleryTurn.id} turn={galleryTurn} request={requests.get(galleryTurn.id) ?? ''} outs={outs} conversationId={sid.current ?? id} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', galleryTurn.id)} /> : <p>These visuals are unavailable.</p>
       : undefined;
-  const workPane = work && <WorkPane work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} conversationPane={hall} onClose={() => {
+  const workPane = work && <WorkPane onReturnToDashboards={fromDashboardShelf && savedArtifact?.recipe ? ()=>navReplace(dashboardShelfHref(shelfFolder)) : undefined} work={work} extra={extraView} label={savedArtifact?.title} outs={outs} conversationId={sid.current ?? id} open={workOpen} conversationPane={hall} onClose={() => {
     if (work.kind === 'chart' || work.kind === 'visuals') returnedChart.current = { cid: sid.current ?? id, work };
     visualDismissed.current = true; setWorkOpen(false);
   }} onGone={() => { visualDismissed.current = true; setWork(null); setWorkOpen(false); setWorkSays(''); }} onPresent={presentReport} />;
@@ -2995,14 +2993,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
-              {lastChat && !study && lastChat.id !== sid.current && !(lunaProductEmpty && lastChat.id === walks[0]?.id) && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
+
               {lunaProductEmpty && (
-                /* the walk first on Luna's home (UI review, 10 December): Start walk, Continue walk, and the walks themselves */
-                <div className="ai-home-walk" data-home-walk>
+                <div className="luna-home-lenses" data-home-walk>
+                  <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
+                    <Icon name="board" size={22}/><span><b>Dashboards</b><small>Explore your figures with Luna</small></span>
+                  </button>
                   <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} />
-                  <button type="button" className="btn ai-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}><Icon name="list" size="1.1em" /><span>Walk notes{walks.length ? ` · ${walks.length}` : ''}</span></button>
+                  <button type="button" className="linkish luna-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}>Walk notes{walks.length ? ` · ${walks.length}` : ''}</button>
                 </div>
               )}
+              {lastChat && !study && lastChat.id !== sid.current && !(lunaProductEmpty && lastChat.id === walks[0]?.id) && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
             </li>
           )}
           {turns.length === 0 && takingDown && (
@@ -3080,7 +3081,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
-            {dashboardFlow && <DashboardSourceSheet artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>setDashboardFlow(null)} onDone={a=>{
+            {dashboardFlow && <DashboardSourceSheet artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>{
+              setDashboardFlow(null);
+              if (dashboardFlow==='new' && dashboardReturn.current) navReplace(dashboardShelfHref(dashboardReturn.current.folder));
+              dashboardReturn.current=undefined;
+            }} onDone={a=>{
+              if (dashboardFlow==='new' && dashboardReturn.current) {
+                const from=dashboardReturn.current;dashboardReturn.current=undefined;
+                setDashboardFlow(null);
+                navReplace(dashboardWorkHref({id:a.id,conversationId:sid.current,folderId},from.folder));
+                return;
+              }
               setDashboardFlow(null); showWork(artifactRef(a.id,a.title),{says:'Dashboard saved in Artifacts.'});
             }}/>}
             <ConnectSheet open={connect} onClose={() => { setConnect(null); if (linkAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
@@ -3773,7 +3784,7 @@ function workOutput(work: WorkRef, outs?: Outs, onPresent?: (reportId: string) =
   return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
 }
 
-function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label, conversationPane }: { work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void; conversationPane?: boolean }) {
+function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label, conversationPane, onReturnToDashboards }: { onReturnToDashboards?:()=>void; work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void; conversationPane?: boolean }) {
   const made = extra ?? workOutput(work, outs, onPresent, conversationId);
   return (
     <aside className={'ai-work' + (open ? ' is-open' : '')} aria-label={`The work — ${work.label}`} data-work data-work-href={work.href} data-work-kind={work.kind} {...(work.kind === 'artifact' || conversationPane ? { 'data-conversation-artifact-pane': '' } : {})}>
@@ -3781,7 +3792,7 @@ function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent
         <button type="button" className="btn ai-work-back" onClick={onClose} aria-label="Back to the conversation"><Icon name="chevronLeft" size="1.05em" />Conversation</button>
         <b className="ai-work-t">{label ?? work.label}</b>
         {!made && <button type="button" className="btn ai-work-full" onClick={() => nav(work.href.replace(/([?&])save=1(&|$)/, (_m, a: string, b: string) => (b ? a : '')).replace(/[?&]$/, ''))}>Open the page</button>}
-        <button type="button" className="btn ai-work-x" onClick={onGone} aria-label="Close the work"><Icon name="close" size="1.05em" /></button>
+        {onReturnToDashboards ? <button type="button" className="btn" onClick={onReturnToDashboards} aria-label="Back to Dashboards"><Icon name="board" size="1em"/>Dashboards</button> : <button type="button" className="btn ai-work-x" onClick={onGone} aria-label="Close the work"><Icon name="close" size="1.05em" /></button>}
       </header>
       {made ? <div className="ai-work-made" data-work-made>{made}</div>
         : <iframe key={work.href} className="ai-work-f" name={WORK_PANE} title={work.label} src={paneSrc(work.href)} data-work-frame />}

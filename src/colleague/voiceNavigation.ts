@@ -28,6 +28,7 @@ const PAGES: { words: RegExp; page: Section }[] = [
   { words: /^(?:all |every )?(?:problems?|snags?|quick snags?|issues)$/, page: SECTIONS.problems },
   { words: /^(?:all |every )?(?:machines|equipment|assets|factory machines)$/, page: { label: 'Machines', href: '/machines' } },
   { words: /^(?:saved reports|my reports|luna s reports|luna reports|reports page)$/, page: { label: 'Reports', href: '/ai/reports' } },
+  { words: /^(?:saved |workbook )?dashboards$/, page:{label:'Dashboards',href:'/ai/dashboards'} },
   { words: /^(?:walk notes|walks|my walks|line walks|walk list)$/, page: { label: 'Walk notes', href: '/ai/walks' } },
   { words: /^(?:library|documents|papers|files|reports library|reports)$/, page: { label: 'Library', href: '/library' } },
   { words: /^(?:customers?|clients?|set ?up|customer list|client list)$/, page: { label: 'Set up — Customers', href: '/factory?customer=manage' } },
