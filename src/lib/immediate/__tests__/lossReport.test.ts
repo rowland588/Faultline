@@ -144,7 +144,7 @@ describe('the first message', () => {
     expect(report.mapping?.roleLabel).toBe('downtime minutes');
     expect(report.text).not.toContain('111');
     expect(report.text).not.toContain('333');
-    expect(report.text).toContain('I have not added either up');
+    expect(report.text).toContain('Which column should I use for downtime minutes, “Duration” or “Lost time”?');
     const chosen = lossReport({ fileName: 'messy.csv', sheets: [sheet], force: { role: 'downtime minutes', column: 'Duration', sheet: 'Log' } });
     expect(chosen.text).toContain('20 min');
     expect(chosen.text).not.toContain('111');

@@ -129,7 +129,7 @@ describe('factory headings', () => {
     const report = lossReport({ fileName: 'odd.csv', sheets: [sheet] });
     expect(report.mapping?.role).toBe('downtime');
     expect(report.mapping?.options.map(o => o.column)).toEqual(['Col B']);
-    expect(report.text).toContain('I have not added it up');
+    expect(report.text).toContain('Does “Col B” record downtime minutes?');
     expect(report.text).not.toContain('333');
     expect(report.analysable).toBe(false);
     const confirmed = lossReport({

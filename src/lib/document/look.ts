@@ -218,7 +218,7 @@ function kindSaid(name: string, kind: DocumentKind, pageCount: number, blank: nu
   if (pageCount === 0) return `${head} Nothing in it could be read.`;
   if (read === 0) return `${head} ${pages}, none with words the app can read (they look like pictures). Nothing is extracted.`;
   const cut = capped ? ' Only its first part was read.' : '';
-  return `${head} ${pages}, read in the app (no AI used).${cut}`;
+  return `${head} ${pages}.${cut}`;
 }
 
 function lookSaid(o: { name: string; kind: DocumentKind; facts: DocumentFact[]; missing: DocumentField[]; pageCount: number; blank: number; capped: boolean }): { said: string; headline: string } {
@@ -226,11 +226,11 @@ function lookSaid(o: { name: string; kind: DocumentKind; facts: DocumentFact[]; 
   const held = o.facts.map(f => `· ${FIELD_WORD[f.field]} — ${f.value} (p.${f.page})`);
   const miss = o.missing.length ? `Not in the file: ${o.missing.map(f => FIELD_WORD[f]).join(', ')}.` : '';
   const offer = isCommercial(o.kind) && o.pageCount - o.blank > 0
-    ? 'Ask me if you want this as a report, a table or a graph, or turned into an SOP.'
+    ? 'Would you like a summary or the figures in a table?'
     : o.kind === 'manual' && o.pageCount - o.blank > 0
-      ? 'Ask what it says, or for a PM list from it.'
+      ? 'I can pull out the maintenance tasks if that would help.'
       : '';
-  const body = [held.length ? `Held:\n${held.join('\n')}` : '', miss, offer].filter(Boolean).join('\n\n');
+  const body = [held.length ? held.join('\n') : '', miss, offer].filter(Boolean).join('\n\n');
   const said = body ? `${head}\n\n${body}` : head;
   const bits = o.facts.slice(0, 4).map(f => `${FIELD_WORD[f.field]} ${f.value}`);
   const headline = [head.replace(/\. \d+ pages.*$/, '.'), bits.length ? bits.join('; ') : '', miss].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();

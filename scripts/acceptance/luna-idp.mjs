@@ -47,11 +47,11 @@ const said = await t.words('[data-document-look]');
 ok(/is a tender/i.test(said), `1 classified as a tender: "${said.slice(0, 140)}"`);
 ok(/£48,000/.test(said), `1 amount from the file, not invented: "${said.slice(0, 180)}"`);
 ok(/Not in the file:.*supplier/i.test(said), `1 missing supplier named: "${said.slice(0, 220)}"`);
-ok(/no AI used/i.test(said), '1 said to be done in the app');
+ok(/Would you like a summary or the figures in a table/.test(said), '1 offers a next step as a conversational question');
 ok(asks.length === before, '1 NO request sent to the AI');
 ok(await page.locator('[data-fdoc]').count() === 0, '1 no extra factory-document sheet');
 const chips = await page.locator('[data-document-look] .ai-sug').allInnerTexts();
-ok(chips.includes('A report') && chips.includes('A table') && chips.includes('Make this an SOP'), `1 form chips only because they did not name one: ${chips.join(' | ')}`);
+ok(chips.length === 0, 'no row of format buttons under the reply');
 
 await page.locator('input[type="file"][aria-label="Choose a factory document"]').setInputFiles({ name: 'site notes.txt', mimeType: 'text/plain', buffer: Buffer.from('The packing hall has two lines.') });
 await page.waitForSelector('[data-fdoc]', { timeout: 8000 }).catch(() => undefined);

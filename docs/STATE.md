@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Answering a question about an upload · 11 December 2026
+
+When a loss calculation needs a column choice, Luna asks the question in the reply. The current question accepts the heading or its position (“the second one”) in the chat or as a voice transcript. An uncertain or unrelated answer leaves the mapping open. Document uploads offer the next step in the conversation. Their source facts and page references remain available.
+
 ## Local workbook uploads · 11 December 2026
 
 A local workbook immediately explains what its rows record and how to read them. A recognisable layout gets a purpose, and an unfamiliar layout gets a description grounded in its own labels. The chat can inspect its sheets and answer questions. If several customers are available and none owns the chat, the workbook stays in the chat on this device. Date headings such as “7th Aug” identify calendar columns. The customer picker remains available when a connection needs an owner. A specific workbook instruction such as “Never add Crew” changes how that column is read in subsequent calculations and report packs.

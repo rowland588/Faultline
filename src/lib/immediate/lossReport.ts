@@ -816,11 +816,13 @@ function askOfGuess(guess: { ambiguous: Ambiguous[]; suggestions: Suggested[] })
 }
 
 const memorySaid = () => 'I have used the columns you confirmed for this layout. Say Choose the columns again to pick them once more.';
-const unsure = (a: { roleLabel: string; columns: string[] }) => `I am not sure which column is the ${a.roleLabel} — ${a.columns.join(' and ')} both look like it. I have not added either up.`;
+export function columnQuestion(ask: MappingAsk): string {
+  const names = ask.options.map(o => '“' + o.column + '”');
+  if (names.length === 1) return 'Does ' + names[0] + ' record ' + ask.roleLabel + '?';
+  return 'Which column should I use for ' + ask.roleLabel + ', ' + names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] + '?';
+}
 function askSaid(a: Ask): string {
-  if (!a.fromValues) return unsure(a);
-  if (a.columns.length === 1) return `“${a.columns[0]}” on ${a.sheet} looks like the ${a.roleLabel}, from the values. I have not added it up.`;
-  return `I am not sure which column is the ${a.roleLabel} — ${a.columns.join(' and ')} both look like it from the values. I have not added either up.`;
+  return columnQuestion(askOf(a));
 }
 const askOf = (a: Ask): MappingAsk => ({ role: a.role, roleLabel: a.roleLabel, options: a.columns.map(column => ({ column, sheet: a.sheet })) });
 const mappingChips = (a: { roleLabel: string; columns: string[]; sheet: string }) => a.columns.map(column => `Use “${column}” on ${a.sheet} as the ${a.roleLabel}`);
