@@ -100,7 +100,7 @@ ok(!/Say if it is another|tell me|I will remember/.test(text), '2 the paper asks
 ok(!/^\s*(?:TEXT|CHART)\s*$/m.test(paperText), '2 no section is labelled TEXT or CHART (CHART DATA is the values appendix)');
 onPaper(`August: ${money(E.sep.byMonth['2026-08'])}`, 'says August as the generator made it');
 onPaper(`September (part — to the 14th, 14 days): ${money(E.sep.byMonth['2026-09'])}`, 'says the part month as part');
-onPaper('Shift report: sum of Variance £ by Date by month — 270 of 270 rows, worked by Faultline’s code', 'says what the figures rest on');
+onPaper('Shift report: sum of Variance £ by Date by month — 270 of 270 rows, worked by Luna’s code', 'says what the figures rest on');
 ok(pages >= 2 && pages <= 8, `2 the paper is ${pages} pages`);
 ok(execFileSync('pdfimages', ['-list', pdf]).toString().split('\n').filter(l => /image/.test(l)).length >= 2, '2 the charts are on the paper as pictures');
 const deck = await save('[data-report-pptx]', 'pack.pptx');
