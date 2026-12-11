@@ -147,7 +147,7 @@ export async function liftHtmlArtifactsFromChat(conversationId: string): Promise
   }));
 }
 
-export async function saveHtmlArtifact(conversationId: string, report: ConvReport, html: string, recipe?: HtmlArtifact['recipe'], metrics?: HtmlArtifact['metrics'], format?: HtmlArtifact['format']): Promise<HtmlArtifact> {
+export async function saveHtmlArtifact(conversationId: string, report: ConvReport, html: string, recipe?: HtmlArtifact['recipe'], metrics?: HtmlArtifact['metrics'], format?: HtmlArtifact['format'], startTracking = false): Promise<HtmlArtifact> {
   const birth = await getStudy(conversationId);
   const existing = (await standingArtifacts()).find(a => a.reportId === report.id && a.conversationId === conversationId)
     ?? htmlArtifactsOf(birth ?? { facts: {} }).find(a => a.reportId === report.id);
@@ -166,6 +166,7 @@ export async function saveHtmlArtifact(conversationId: string, report: ConvRepor
     ...(format ? { format } : {}),
     ...(recipe ? { recipe } : {}),
     ...(metrics ? { metrics } : {}),
+    ...(startTracking ? {tracking:'live' as const} : {}),
     reportId: report.id,
     reportVersion: report.version,
     title: report.title.slice(0, 80),

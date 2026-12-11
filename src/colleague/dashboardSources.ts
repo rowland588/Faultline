@@ -1,0 +1,102 @@
+import { allSources, artifactsInHand, registerFile, resolveId } from '../capabilities/data';
+import type { CapCtx } from '../capabilities/types';
+import { activeClientNow } from '../lib/activeClient';
+import { uid } from '../lib/ids';
+import { originKey, type FileOrigin } from '../lib/data/sources';
+import { workbooks, type Progress } from '../lib/workbook/client';
+import { profileHere } from '../lib/workbook/carry';
+import { fromBlob } from '../lib/workbook/zip';
+import { workbookDigest } from '../lib/workbook/contentDigest';
+import type { WorkbookProfile } from '../lib/workbook/read';
+import type { Measure } from '../lib/workbook/query';
+import type { Chart } from '../lib/data/outputs';
+import { getStudy } from '../db';
+import { dashboardWithSources, type DashboardRecipe } from './dashboardTracking';
+import type { HtmlArtifact } from './htmlArtifacts';
+
+export interface DashboardInput {
+  file: File;
+  fileId: string;
+  origin?: FileOrigin;
+  profile: WorkbookProfile;
+  sheet: string;
+  column: string;
+  operation: 'sum' | 'avg' | 'count';
+}
+
+export async function readDashboardInput(file: File, fileId:string, origin?: FileOrigin, progress?:(value:Progress)=>void): Promise<DashboardInput> {
+  if (!/\.(xlsx|xlsm)$/i.test(file.name)) throw new Error('Choose an Excel workbook (.xlsx or .xlsm).');
+  const profile = await workbooks().read(fileId,file.name,file,progress);
+  const sheet = profile.sheets.filter(s => s.read && s.rows > 0).sort((a,b) => b.rows-a.rows)[0];
+  if (profile.status !== 'ready' || !sheet) throw new Error('The workbook could not be read completely. Check the file and try again.');
+  return {file,fileId,origin,profile,...defaultFigure(sheet)};
+}
+
+export async function releaseDashboardDraft(fileId:string) {
+  if (!fileId.startsWith('wb-dashboard-')) return;
+  if (!(await allSources()).some(s=>s.facts.fileId===fileId)) await workbooks().forget?.(fileId);
+}
+
+export function defaultFigure(sheet: WorkbookProfile['sheets'][number]): Pick<DashboardInput,'sheet'|'operation'|'column'> {
+  const quantities = sheet.columns.filter(c => c.type === 'number' && /\b(minutes|hours|units|quantity|qty|kilograms|tonnes|packs)\b/i.test(c.name) && !/\b(rate|per|id|average|avg|percent|target|planned)\b|[%/]/i.test(c.name));
+  return quantities.length === 1 ? {sheet:sheet.name,operation:'sum',column:quantities[0].name} : {sheet:sheet.name,operation:'count',column:''};
+}
+
+export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput[], title:string, reportId:string, artifact?:HtmlArtifact) {
+  const cid = ctx.conversationId;
+  if (!cid || !inputs.length || !title.trim()) throw new Error('Give the dashboard a name and add a workbook.');
+  const birth = await getStudy(cid);
+  if (!birth || birth.deletedAt || ctx.level === 'client') throw new Error('Open a conversation you can edit.');
+  const client = (await activeClientNow()).client;
+  if (artifact && (artifact.recipe?.client !== client || !(await artifactsInHand(ctx)).some(a => a.id === artifact.id))) throw new Error('Open the dashboard in its original workspace.');
+  const known = await allSources();
+  const bound = new Map(artifact?.recipe?.queries.filter(q=>q.source.kind==='workbook').map(q=>[q.source.sourceId ?? q.source.id,q.source.name]));
+  const hashes = new Set<string>();
+  const remote = new Set<string>();
+  for (const id of bound.keys()) {
+    const source = await resolveId(id,ctx);
+    if ('why' in source || source.kind !== 'workbook') throw new Error('An existing dashboard source is unavailable.');
+    if (source.source?.facts.origin) remote.add(originKey(source.source.facts.origin));
+    const editions = artifact?.recipe?.manual?.[id]?.active;
+    if (editions) editions.forEach(e=>{ if (e.hash) hashes.add(e.hash); });
+    else {
+      const hash = (await profileHere(source.fileId,source.name)).contentDigest;
+      if (hash) hashes.add(hash);
+    }
+  }
+  for (const input of inputs) {
+    const hash = input.profile.contentDigest ?? await workbookDigest(fromBlob(input.file));
+    if (hashes.has(hash) || (input.origin && remote.has(originKey(input.origin)))) throw new Error(input.file.name + ' is already included. Open Data sources and use Update files for a new week or correction.');
+    hashes.add(hash);
+    if (input.origin) remote.add(originKey(input.origin));
+    if (bound.size && !input.origin && [...bound].some(([id,name])=>[name,known.find(s=>s.id===id)?.facts.fileName].includes(input.file.name))) throw new Error('This filename already belongs to a dashboard source. Open Data sources and use Update files for another edition.');
+  }
+
+  const queries:DashboardRecipe['queries'] = [];
+  const sections:DashboardRecipe['report']['sections'] = [];
+  const charts:Chart[] = [];
+  const methods:NonNullable<DashboardRecipe['delivery']> = {};
+  for (const input of inputs) {
+    const {file,fileId,profile,origin,column,operation} = input;
+    const sheet = profile.sheets.find(s=>s.name===input.sheet && s.read);
+    if (!sheet || (operation !== 'count' && !sheet.columns.some(c=>c.name===column && c.type==='number'))) throw new Error('Choose a figure that exists on this sheet.');
+    const source = await registerFile(ctx,{fileId,fileName:file.name,bytes:file.size,status:'ready',kind:'workbook',client,origin,
+      sheets:profile.sheets.filter(s=>s.read).map(s=>({name:s.name,rows:s.rows,columns:s.columns.map(c=>({name:c.name,type:c.type}))}))});
+    if (!source) throw new Error('The workbook could not be registered.');
+    const permission = await resolveId(source.id,ctx);
+    if ('why' in permission) throw new Error(permission.why);
+    const id = uid();
+    const chartId = uid();
+    const dates = sheet.columns.filter(c=>c.type==='date');
+    const line = sheet.columns.find(c=>/^(?:(?:production|packing) )?line(?: name| id| number)?$/i.test(c.name));
+    const measure:Measure = operation === 'count' ? {op:'count'} : {op:operation,column};
+    const label = (operation === 'count' ? 'Records' : (operation === 'avg' ? 'Average ' : 'Total ') + column) + ' · ' + file.name.replace(/\.[^.]+$/,'');
+    queries.push({id,title:label,source:{kind:'workbook',id:fileId,sourceId:source.id,name:file.name,sheet:sheet.name},query:{sheet:sheet.name,measures:[measure],...(dates.length===1 ? {time:{by:'day',column:dates[0].name}} : {}),...(line ? {groupBy:[line.name]} : {})}});
+    if (dates.length===1 || line) {
+      charts.push({id:chartId,at:ctx.now,versions:[{type:dates.length===1 ? 'line':'bar',measure:0,resultId:id,title:label}]});
+      sections.push({id:uid(),kind:'chart',chartId,heading:label,evidence:[id]});
+    } else sections.push({id:uid(),kind:'table',heading:label,resultId:id,evidence:[id]});
+    methods[source.id] = origin ? origin.kind === 'link' ? 'link' : 'microsoft' : 'upload';
+  }
+  return dashboardWithSources(ctx,client,{id:reportId,title:title.trim(),sections,charts,queries,methods},artifact);
+}

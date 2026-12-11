@@ -162,6 +162,7 @@ import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested,
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
 import { LunaFiles } from '../colleague/LunaFiles';
+import { DashboardSourceSheet } from '../colleague/DashboardSourceSheet';
 import { LunaDrawer } from '../colleague/LunaDrawer';
 import { allPaceLines } from '../db/pace';
 import { listWorkspaces as readFactoryLines } from '../db/workspaces';
@@ -456,7 +457,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onMakeDashboard={() => {
+    setListSheet(false);
+    const q = new URLSearchParams();
+    if (open.id) q.set('c',open.id);
+    if (viewFolder) q.set('folder',viewFolder);
+    q.set('dashboard','new');
+    nav('/ai?' + q.toString());
+  }} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const pageWords = page ? describePage(page) : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
@@ -2042,7 +2050,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
           reply = briefing ? `I saved “${artifact.title}” in Artifacts. It opens as a presentation.` : savedDashboardWords(saved);
         } else if (!briefing && wbList.length && !sourceTurn) return false;
         else if (briefing) reply = 'Which results would you like to present?';
-        else reply = 'There are no saved graphs or report sections in this chat yet. Which data would you like the dashboard to show?';
+        else { setDashboardFlow('new'); reply = 'Which files would you like on the dashboard? You can upload workbooks or connect their originals.'; }
       } catch (error) { reply = error instanceof MissingVisualEvidence ? error.message : `I couldn’t save the ${briefing ? 'briefing' : 'dashboard'}. Your original visuals are still in this conversation.`; }
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: reply, byCode: true, ...(artifact ? { artifactId: artifact.id, trackingOffer: !!artifact.recipe && !artifact.tracking } : {}) });
       if (hall) setHallGlass(reply);
@@ -2692,6 +2700,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const [attach, setAttach] = useState(false);
   /* CONNECT TO MICROSOFT (20 November, docs/CONNECTED-LUNA.md X1): a file chosen from SharePoint or OneDrive, read as an upload */
   const [msPick, setMsPick] = useState(false);
+  const [dashboardFlow,setDashboardFlow] = useState<'new'|HtmlArtifact|null>(null);
+  const dashboardStartRequested = liveRoute.name === 'ai' && liveRoute.query.get('dashboard') === 'new';
+  useEffect(()=>{
+    if (!dashboardStartRequested || !shown) return;
+    setDashboardFlow('new');
+    const q = new URLSearchParams(window.location.hash.split('?')[1]);
+    q.delete('dashboard');
+    navReplace('/ai' + (q.size ? '?' + q.toString() : ''));
+  },[dashboardStartRequested,shown]);
   /* CONNECT (21 November, X1b — "one click, one button. Connect. And then what am I connecting to?"): Luna’s ＋ sheet, a full-height
      column on Luna. A file by its link is the factory page (`#/factory/data?link=1`) — never this sheet. `?link=1` on `#/ai` still
      opens the sheet, for a leftover address. */
@@ -2876,6 +2893,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const savedArtifact = work?.kind === 'artifact' ? ((standingArt?.id === work.id ? standingArt : undefined) ?? outs.artifacts.find(a => a.id === work.id)) : undefined;
   const extraView = work?.kind === 'artifact'
     ? savedArtifact ? <ArtifactPreview key={savedArtifact.id} artifact={savedArtifact} cid={(savedArtifact as { conversationId?: string }).conversationId || sid.current || id || ''} context={ctx} visible={workOpen}
+      onAddSource={(!projectHere || access.edit) ? ()=>setDashboardFlow(savedArtifact) : undefined}
       onMeasure={(result, measure) => { drilled.current = result && measure !== undefined ? { artifact: savedArtifact.id, result, measure } : undefined; }}
       onTalk={takingDown ? undefined : () => { if (voiceOn.current) void closeVoice(); else openVoice(); }} talking={voice} updating={workSays === 'Updating the dashboard…'} /> : <p>This file is no longer in Artifacts.</p>
     : work?.kind === 'visuals'
@@ -3062,6 +3080,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
+            {dashboardFlow && <DashboardSourceSheet artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>setDashboardFlow(null)} onDone={a=>{
+              setDashboardFlow(null); showWork(artifactRef(a.id,a.title),{says:'Dashboard saved in Artifacts.'});
+            }}/>}
             <ConnectSheet open={connect} onClose={() => { setConnect(null); if (linkAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onMicrosoft={() => { setConnect(null); setMsPick(true); }} />
             <input ref={docIn} type="file" accept=".csv,.tsv,.pdf,.docx,.txt,.md,.xlsx,.xlsm,.xls,.xlsb,text/csv,text/tab-separated-values,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden multiple aria-label="Choose a factory document" onChange={e => { pickDocs([...(e.target.files ?? [])]); e.target.value = ''; }} />
             {wb && (
@@ -3087,6 +3108,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
                 </button>
                 {attach && (
                   <div className="ai-attach-m" role="menu" aria-label="Add to the conversation" data-attach-menu>
+                    {(!projectHere || access.edit) && <button type="button" role="menuitem" className="ai-attach-i" onClick={()=>{setAttach(false);setDashboardFlow('new');}}><span className="ai-attach-ic"><Icon name="board" size="1.15em"/></span><b>Make a dashboard</b></button>}
                     <button type="button" role="menuitem" className="ai-attach-i" data-take-photo data-camera onClick={takePhoto}>
                       <span className="ai-attach-ic"><Icon name="camera" size="1.15em" /></span><span><b>Take a photo</b><span className="sub">with this device’s camera</span></span>
                     </button>

@@ -14,6 +14,7 @@ export type Progress = { stage: string; done: number; total: number };
 export interface WorkbookBackend {
   read(id: string, name: string, file: File, onProgress?: (p: Progress) => void): Promise<WorkbookProfile>;
   stop(id: string): void;
+  forget?(id: string): Promise<void>;
   profile(id: string): Promise<WorkbookProfile>;
   query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult>;
   rows(id: string, q: RowsQuery): Promise<RowsResult>;
@@ -75,6 +76,7 @@ class WorkerBackend implements WorkbookBackend {
   }
   read(id: string, name: string, file: File, onProgress?: (p: Progress) => void): Promise<WorkbookProfile> { return this.ask({ t: 'read', id, name, file }, onProgress); }
   stop(id: string): void { this.w?.postMessage({ t: 'stop', id } satisfies WorkerIn); }
+  async forget(id: string): Promise<void> { await this.ask({ t: 'forget', id }); }
   profile(id: string): Promise<WorkbookProfile> { return this.ask({ t: 'profile', id }); }
   query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult> { return this.ask({ t: 'query', id, q, sides, weeks }); }
   rows(id: string, q: RowsQuery): Promise<RowsResult> { return this.ask({ t: 'rows', id, q }); }
@@ -106,6 +108,7 @@ export async function directBackend(): Promise<WorkbookBackend> {
   return {
     async read(id, name, file, onProgress) { const s = new MemoryStore(); stores.set(id, s); const signal = { stopped: false }; signals.set(id, signal); return readWorkbook(fromBlob(file), s, { id, name, signal, ...(onProgress ? { onProgress } : {}) }); },
     stop(id) { const s = signals.get(id); if (s) s.stopped = true; },
+    async forget(id) { await stores.get(id)?.remove(); stores.delete(id); signals.delete(id); },
     profile: prof,
     async query(id, q, sides, weeks) {
       if (weeks?.length) {

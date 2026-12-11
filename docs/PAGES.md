@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**Luna · Make a dashboard.** Open the Luna sidebar or the plus menu, choose Make a dashboard, then upload Excel files, paste a file link or browse SharePoint and OneDrive. Review the file names and suggested figures, then create it. On a saved dashboard, Add data attaches a separate source; Data sources lists every workbook and offers Update files for later editions of an upload.
+
 ### Workbook dashboards in Luna
 
 Open the saved dashboard in the work pane. Touch a headline to inspect group values and example source cells. Filter view adjusts the current figures. Update files accepts a new period, a corrected period or a replacement of the full history for a manual workbook. Talk about this dashboard starts the existing voice conversation from the pane. The open view supplies visible measures, time and line scope, workbook sources and the selected measure to the conversation. A request to change a chart type or move a named panel updates the same artifact. Download HTML keeps the snapshot; a connected live download opens the authenticated dashboard.

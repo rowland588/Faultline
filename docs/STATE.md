@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Workbook dashboard setup · 11 December 2026
+
+A dashboard can start from the Luna sidebar or the plus menu without an earlier conversation or result. Source selection uses the workbook reader, link connector and Microsoft picker. Files show their progress and suggested figure. Add data extends the same artifact, and Data sources → Update files handles subsequent deliveries. The synthetic browser gate exercises two uploads, a renamed duplicate, a file link and reopening the original dashboard.
+
 ## Interactive workbook dashboards · 11 December 2026
 
 This branch adds in-place figure drill-through, per-source filter validation, access-scoped open dashboard context for conversation, and on-device weekly workbook updates in the existing artifact. New weeks run through the same raw-row query engine as individual workbooks. The user identifies each file’s source and whether it adds periods, corrects one, or replaces the complete history. A chart-type or section-order request can revise the open artifact. The release gate uses synthetic production and downtime workbooks. Linked-source refresh retains its existing acceptance journey. The [dashboard architecture](LUNA-DATA-DASHBOARDS.md) records the broader delivery gates, including unattended operation, permission changes, restore and large-file commissioning.
