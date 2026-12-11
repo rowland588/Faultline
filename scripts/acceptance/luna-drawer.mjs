@@ -83,7 +83,13 @@ try {
   await drawer.locator('[data-luna-media] > summary').click();
   await drawer.getByText(/^Factory Science ·/).click();
   const film = drawer.getByRole('button',{name:/How to Cut Lead Time/});
-  await film.tap();
+  const touch = async target => {
+    await target.scrollIntoViewIfNeeded();
+    const {x,y,width,height}=await target.boundingBox();
+    await device.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
+    await device.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await touch(film);
   const cinema = page.locator('dialog.luna-film-screen[open]');
   await cinema.waitFor();
   await page.waitForFunction(() => {
@@ -97,10 +103,14 @@ try {
       Math.abs(film.width-innerWidth)<=1 && Math.abs(film.height-innerHeight)<=1;
   });
   ok(await fillsScreen(),'The film plays over the entire phone with the app underneath');
-  await cinema.getByRole('button',{name:'Close film'}).tap();
+  await device.send('Emulation.setDeviceMetricsOverride',{width:844,height:390,mobile:true,deviceScaleFactor:1});
+  await page.waitForFunction(()=>innerWidth===844);
+  ok(await fillsScreen(),'Rotating the phone keeps the same film full screen');
+  await device.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,mobile:true,deviceScaleFactor:1});
+  await touch(cinema.getByRole('button',{name:'Close film'}));
   await cinema.waitFor({state:'detached'});
   ok(await drawer.isVisible() && await film.isVisible(),'Close returns to the same film in the open Library');
-  await film.tap();
+  await touch(film);
   await cinema.waitFor();
   await page.evaluate(()=>history.back());
   await cinema.waitFor({state:'detached'});
