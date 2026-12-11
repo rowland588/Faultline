@@ -55,7 +55,7 @@ export async function attachWorkbooks(c: CapCtx & { conversationId: string }, fi
   }
   const ordered = inDateOrder(read);
   for (const r of ordered) await prepareLook(c, r);
-  if (o.origin || given.every(entry => entry.origin)) await speakReady(c, ordered, failed);
+  if (given.length === 1 && ordered.length === 1 && (o.origin || given[0].origin)) await speakReady(c, ordered, failed);
   else await sayReceipt(c.conversationId, ordered, failed);
   return { read: ordered.map(strip), failed };
 }

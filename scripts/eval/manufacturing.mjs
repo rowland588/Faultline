@@ -43,7 +43,7 @@ export async function connectPack(t, dir) {
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const {allSources}=await import('/src/capabilities/data.ts');
     const a=await getStandingArtifact(id);const sources=await allSources();
-    return {id,chat:a.conversationId,groups:a.recipe.queries.map(q=>q.query.groupBy),choices:a.recipe.choices,inputs:Object.fromEntries(a.recipe.queries.map(q=>{
+    return {id,chat:a.conversationId,bindings:a.recipe.queries.map(q=>({id:q.id,name:q.source.name})),groups:a.recipe.queries.map(q=>q.query.groupBy),choices:a.recipe.choices,inputs:Object.fromEntries(a.recipe.queries.map(q=>{
       const rec=sources.find(s=>s.id===q.source.sourceId);
       return [rec.facts.fileName,rec.facts.fileId];
     }))};
@@ -192,28 +192,41 @@ export async function examineDeliveries(t,files,base,editionsDir) {
   if(await panel.getAttribute('open')===null) await panel.locator('summary').click();
   const stages=[];
   const domains=['production','plan'];
-  const cards=page.frameLocator('[data-artifact-preview]').locator('.metric-drill');
+
   async function verifyFigures(addition) {
     for(const [i,domain] of domains.entries()){
       const expected=base.rows[domain]+(addition?.rows[domain]??0);
-      const card=cards.filter({hasText:filenames[i]});
+      const card=page.frameLocator('[data-artifact-preview]').locator('.metric-drill[data-result="'+files.bindings[i].id+'"][data-measure="0"]');
       await card.locator('summary strong').filter({hasText:new RegExp('^'+expected.toLocaleString('en-GB')+'$')}).waitFor({timeout:60000});
     }
     assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),files.id);
+    const operational=await page.evaluate(async ({id,chat,bindings})=>{
+      const {askDashboardSource}=await import('/src/colleague/dashboardTracking.ts');
+      const totals=[];
+      for(const [i,measure,state] of [[0,'Good units','Posted'],[1,'Planned units','Current']]){
+        const result=await askDashboardSource({conversationId:chat,now:Date.now()},'dashboard:'+id+':'+bindings[i].id,undefined,
+          {measures:[{op:'sum',column:measure}],filters:[{column:'State',op:'eq',value:state}]});
+        if(!result.ok) throw Error(result.why);
+        totals.push(result.result.totals[0]);
+      }
+      return totals;
+    },files);
+    assert.deepEqual(operational,[base.basis.siteActual+(addition?.basis.siteActual??0),base.basis.sitePlan+(addition?.basis.sitePlan??0)]);
+    return operational;
   }
   async function update(folder,mode,duplicate=false) {
     const directory=join(editionsDir,folder);
     const addition=JSON.parse(await readFile(join(directory,'key.json'),'utf8'));
-    for(const name of filenames.slice(0,2)){
-      const field=panel.locator('fieldset').filter({has:page.locator('legend').getByText(name,{exact:false})});
+    for(const [i,name] of filenames.slice(0,2).entries()){
+      const field=panel.locator('fieldset').filter({has:page.locator('legend').filter({hasText:files.bindings[i].name})});
       await field.locator('input[type=file]').setInputFiles(join(directory,name));
       await field.locator('select').selectOption(mode);
     }
     await panel.getByRole('button',{name:'Update dashboard'}).click();
     const message=panel.getByRole('status');
     await message.filter({hasText:duplicate?'Already up to date':'Dashboard updated'}).waitFor({timeout:180000});
-    await verifyFigures(addition);
-    stages.push({folder,mode,duplicate,productionRows:base.rows.production+addition.rows.production,planRows:base.rows.plan+addition.rows.plan});
+    const [postedGood,currentPlan]=await verifyFigures(addition);
+    stages.push({folder,mode,duplicate,postedGood,currentPlan,productionRows:base.rows.production+addition.rows.production,planRows:base.rows.plan+addition.rows.plan});
   }
   await verifyFigures();
   await update('next','append');
