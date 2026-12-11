@@ -57,7 +57,7 @@ import type { CapCtx, CapRef, CapResult, Capability, Checked, ColleagueImport, C
 export interface DataFacts { results?: DataResult[]; charts?: Chart[]; reports?: ConvReport[] }
 const RESULTS_KEPT = 60, GROUPS_KEPT = 60;
 /** The groups a question is asked for when it does not say — a question that asks for fewer asked for its top few on purpose. */
-const DEFAULT_LIMIT = 25;
+export const DEFAULT_QUERY_GROUPS = 25;
 const outputsOf = (s: Pick<ToolStudy, 'facts'>): Required<DataFacts> => {
   const f = s.facts as DataFacts;
   return { results: Array.isArray(f.results) ? f.results : [], charts: Array.isArray(f.charts) ? f.charts : [], reports: Array.isArray(f.reports) ? f.reports : [] };
@@ -424,7 +424,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
 export async function wholeResult(ctx: CapCtx, r: DataResult): Promise<DataResult> {
   const q = r.query as Record<string, unknown>;
   if (r.result.groupsTotal <= r.result.groups.length || q.join || q.explain || q.having || r.result.top || !Array.isArray(q.measures)) return r;
-  if (typeof q.limit === 'number' && q.limit < DEFAULT_LIMIT) return r;
+  if (typeof q.limit === 'number' && q.limit < DEFAULT_QUERY_GROUPS) return r;
   const { sheet, ...qq } = q as Omit<Query, 'sheet'> & { sheet?: string };
   try {
     const again = await askSource(ctx, r.source.kind === 'workbook' ? r.source.sourceId ?? r.source.id : r.source.id, sheet ?? r.source.sheet, { ...(qq as Omit<Query, 'sheet'>), limit: LIMIT_MAX });
@@ -624,7 +624,7 @@ function checkQuery(raw: unknown): Checked<QIn> {
       ...(derive.length ? { derive } : {}), ...(parts.length ? { parts } : {}), ...(lookups.length ? { lookups } : {}), ...(calcs.length ? { calcs } : {}), ...(having.length ? { having } : {}), ...(top ? { top } : {}),
       ...(time ? { time: time as Query['time'] } : {}), ...(typeof o.sheet === 'string' ? { sheet: o.sheet } : {}),
       ...(order ? { order: { by: order.by as 'group', ...(typeof order.desc === 'boolean' ? { desc: order.desc } : {}) } } : {}),
-      limit: typeof o.limit === 'number' ? Math.max(1, Math.min(50, Math.round(o.limit))) : DEFAULT_LIMIT,
+      limit: typeof o.limit === 'number' ? Math.max(1, Math.min(50, Math.round(o.limit))) : DEFAULT_QUERY_GROUPS,
       ...(typeof o.from === 'string' ? { from: o.from } : {}),
     },
   };

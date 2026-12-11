@@ -10,7 +10,7 @@ export function DashboardTargets({artifact, cid, context}: {artifact:HtmlArtifac
   const selected=choices.find(m=>m.key===choice) ?? choices[0];
   if(!selected) return null;
   const rule=artifact.recipe?.targets?.[selected.key];
-  return <details className="luna-filter-menu"><summary>KPI targets</summary>
+  return <details className="luna-target-menu"><summary>KPI targets</summary>
     <div className="luna-art-filters">
       <label>KPI<select value={selected.key} onChange={event=>setChoice(event.target.value)}>{choices.map(m=><option key={m.key} value={m.key}>{m.label}</option>)}</select></label>
       <TargetEditor key={artifact.id+'/'+selected.key+'/'+(rule?.direction ?? '')+'/'+(rule?.value ?? '')+'/'+(rule?.warning ?? '')} rule={rule}

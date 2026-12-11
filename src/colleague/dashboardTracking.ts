@@ -1,5 +1,5 @@
 import type { CapCtx } from '../capabilities/types';
-import { allSources, askSource, resolveId, type Asked } from '../capabilities/data';
+import { allSources, askSource, DEFAULT_QUERY_GROUPS, resolveId, type Asked } from '../capabilities/data';
 import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
@@ -190,8 +190,8 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
     // Comparing actual and plan across files needs the complete set of site/line/period keys.
-    // The conversational default keeps just fifty groups. Preserve explicit slices and rankings.
-    if (question.limit === undefined && !question.top && !question.having && question.time
+    // The conversational read keeps a short display list. Preserve short lists and explicit rankings.
+    if ((question.limit ?? DEFAULT_QUERY_GROUPS) >= DEFAULT_QUERY_GROUPS && !question.top && !question.having && question.time
       && question.measures.some(m => m.op === 'sum' && m.column && productionQuantity(m.column))) {
       question.limit = LIMIT_MAX;
     }
