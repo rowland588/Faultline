@@ -35,7 +35,8 @@ describe('workbook explanations', () => {
     const {p} = await readTiny({Readings:[['Serial', 'Voltage'], ['A', 5], ['B', 7], ['C', 9]]}, 'Factory labour variance.xlsx');
     expect(workbookPurpose(p).identified).toBe(false);
     expect(workbookPurpose(p).summary).not.toContain('labour cost workbook');
-    expect(workbookPurpose(p).summary).toContain('Voltage');
+    expect(workbookPurpose(p).opening).toMatch(/Voltage.*Serial/);
+    expect(workbookPurpose(p).opening).not.toMatch(/labour|formula|data rows|what would/i);
     expect(workbookPurpose(p,'Battery acceptance inspection').summary).toContain('Battery acceptance inspection');
   });
 });
@@ -46,5 +47,19 @@ it('explains calendar dates and row labels from a sheet of status words', async 
     ['Packing', 'Green', 'Amber', 'Green'], ['Sealing', 'Amber', 'Green', 'Amber'],
     ['Filling', 'Green', 'Amber', 'Amber'], ['Labelling', 'Amber', 'Green', 'Green'],
   ]}, 'August.xlsx');
-  expect(workbookPurpose(p).summary).toContain('Read across a row');
+  expect(workbookPurpose(p).opening).toContain('Read across a row');
+  expect(workbookPurpose(p).opening).toMatch(/statuses include.*Green.*Amber/);
+});
+
+it('explains a task register from its headings even when the file name suggests costs', async () => {
+  const {p} = await readTiny({Followups:[
+    ['Action','Owner','Due date'], ['Replace label','Jan','Monday'], ['Check guard','Kim','Tuesday'], ['Verify setting','Jan','Friday'],
+  ]}, 'Costs.xlsx');
+  expect(workbookPurpose(p).opening).toMatch(/action tracker.*person responsible.*due/);
+});
+
+it('states when the entries do not establish a business purpose', async () => {
+  const {p} = await readTiny({Notes:[['Code'], ['AX'], ['TY'], ['QR']]}, 'OEE losses.xlsx');
+  expect(workbookPurpose(p)).toMatchObject({identified:false});
+  expect(workbookPurpose(p).opening).not.toMatch(/OEE|losses|cost|what would/i);
 });

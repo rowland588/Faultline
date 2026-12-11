@@ -55,7 +55,7 @@ await page.waitForSelector('.ai-turn.is-colleague [data-ai-code]', { timeout: 60
 await page.waitForTimeout(600);
 const turn = page.locator('.ai-turn.is-colleague').last();
 const said = t.norm(await savedWorkbookReading(page, basename(file)));
-ok((await turn.innerText()).includes('What would you like to do with it'), '1 the file is acknowledged with the upload receipt');
+ok((await turn.innerText()).includes('Hourly archive'), '1 the file is acknowledged with the upload receipt');
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
 
 /* ---- 2 · what it says is the generator's own totals ---- */

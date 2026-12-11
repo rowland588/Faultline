@@ -1103,7 +1103,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const had = wbList.find(w => w.id === id && (w.status === 'ready' || w.status === 'partial'));
     if (had) {
       try {
-        await workbooks().profile(id);
+        const profile = await workbooks().profile(id);
         /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too.
            A failure to keep it is said. The file is already read, so it is not read again in silence. */
         const src = conversationOnly || had.conversationOnly ? undefined : (await sourcesForChat(c)).find(x => x.facts.fileId === id);
@@ -1114,7 +1114,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         }
         const ready = [{ id, name: file.name, status: had.status, localOnly: kept.kept !== 'kept', lineId: cur?.scope.lineId, client }];
         if (origin) await speakReady(c, ready);
-        else await sayReceipt(cid, ready);
+        else await sayReceipt(cid, [{ ...ready[0], p: profile, description: src?.facts.description }]);
         setWb(current => current?.id === id ? null : current);
         return true;
       } catch { /* not on this device: read it again */ }

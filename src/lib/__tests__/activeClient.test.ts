@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workspace } from '../../types';
-import { activeClientOf, CLIENT_KEY, clientBand, clientScope, inClient, placeInClient, projectInClient, setActiveClient, snagInClient, storedClient, studyInClient } from '../activeClient';
+import { activeClientOf, chosenClient, CLIENT_KEY, clientBand, clientScope, inClient, placeInClient, projectInClient, setActiveClient, snagInClient, storedClient, studyInClient } from '../activeClient';
 import { CLIENT_KEY as STORY_KEY, clientShown } from '../storyPick';
 import { customerName, customersOf } from '../customers';
 
@@ -21,6 +21,12 @@ describe('one active client (lib/activeClient, C1)', () => {
   beforeEach(() => {
     const m = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k), clear: () => m.clear() });
+  });
+
+  it('respects All customers chosen in another tab before filing a workbook', () => {
+    setActiveClient('Previously selected customer');
+    localStorage.setItem(CLIENT_KEY, '');
+    expect(chosenClient()).toBe('');
   });
 
   it('no client named: nothing filtered, no choice offered', () => {

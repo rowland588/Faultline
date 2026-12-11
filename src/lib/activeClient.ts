@@ -41,7 +41,10 @@ export function setActiveClient(client: string): void {
 
 /* the choice this visit, for a private window where storage throws */
 let memo: string | undefined;
-const chosen = () => { const s = storedClient(); return s || (memo ?? ''); };
+const chosen = () => {
+  try { return localStorage.getItem(CLIENT_KEY) ?? ''; }
+  catch { return memo ?? ''; }
+};
 /** The client chosen now — as every page reads it, a private window's choice for this visit included. */
 export const chosenClient = (): string => chosen();
 

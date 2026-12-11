@@ -1,10 +1,12 @@
+import { workbookPurpose } from '../lib/workbook/purpose';
+import type { WorkbookProfile } from '../lib/workbook/read';
 import { dateHeading } from '../lib/workbook/dateHeading';
 import type { ColleagueTurn } from './conversation';
 import type { ColleagueWorkbook } from '../capabilities/types';
 import { CLOUD_FILE_LIMIT } from '../lib/transcode';
 import { PACK_OFFER } from '../lib/workbook/lookPack';
 
-type ReadFile = { name: string; status: ColleagueWorkbook['status']; localOnly?: boolean };
+type ReadFile = { name: string; status: ColleagueWorkbook['status']; localOnly?: boolean; p?: WorkbookProfile; description?: string };
 export function workbookReceipt(files: readonly ReadFile[], failed: readonly {name: string; why: string}[] = []): string {
   const messages: string[] = [];
   if (files.length === 1) {
@@ -16,7 +18,20 @@ export function workbookReceipt(files: readonly ReadFile[], failed: readonly {na
     if (partial) messages.push(`Only part of ${partial === 1 ? 'one workbook' : `${partial} workbooks`} could be read.`);
   }
   for (const f of failed) messages.push(`Couldn’t open ${f.name}. ${f.why}`);
-  if (files.length) messages.push(`What would you like to do with ${files.length === 1 ? 'it' : 'them'}?`);
+  const readings = new Map<string, string[]>();
+  for (const file of files) {
+    if (!file.p) continue;
+    const opening = workbookPurpose(file.p, file.description).opening;
+    const names = readings.get(opening) ?? [];
+    names.push(file.name);
+    readings.set(opening, names);
+  }
+  const shown = [...readings].slice(0, 3);
+  for (const [opening, names] of shown) {
+    const label = files.length > 1 && readings.size > 1 ? (names.length === 1 ? names[0] : names[0] + ' and ' + (names.length - 1) + ' more') + ' — ' : '';
+    messages.push(label + opening);
+  }
+  if (readings.size > shown.length) messages.push('The other workbooks are available in this chat too.');
   return messages.join(' ');
 }
 

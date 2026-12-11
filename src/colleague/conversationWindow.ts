@@ -119,7 +119,7 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
     for (let i = after + 2; i < start; i += 2) {
       const change = turns[i], answer = turns[i + 1];
       if (!keep.has(i - 1) || change.role !== 'person' ||
-          !/^(?:sorry\b|actually\b|(?:one |a |another |final |one final )?correction\b|make that\b|i meant\b|no[, ])/.test(change.text.trim().toLowerCase())) break;
+          !/^(?:sorry\b|actually\b|(?:one |a |another |final |one final )?correction\b|make that\b|scratch that\b|let me correct that\b|i meant\b|no[, ])/.test(change.text.trim().toLowerCase())) break;
       if (!answer || i + 1 >= start || answer.role !== 'colleague') break;
       const fresh = [i, i + 1].filter(n => !keep.has(n));
       const cost = fresh.reduce((n, k) => n + turns[k].text.length, 0);
