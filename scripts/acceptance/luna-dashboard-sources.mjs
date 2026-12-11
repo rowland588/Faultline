@@ -57,14 +57,17 @@ try {
   await settings.getByRole('button',{name:'Close',exact:true}).tap();
   await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
   const visit=header.locator('[data-visit-badge] button').first();
-  await visit.tap();
   const openVisit=page.getByRole('menuitem',{name:/Open the visit/i});
-  await openVisit.tap();
-  await page.waitForURL(/#\/visit\//);
-  await form.waitFor({state:'hidden'});
-  await page.getByRole('button',{name:'End the visit',exact:true}).first().tap({trial:true});
-  await page.goBack();
-  await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
+  for (const back of ['browser','header']) {
+    await visit.tap();
+    await openVisit.tap();
+    await page.waitForURL(/#\/visit\//);
+    await form.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:'End the visit',exact:true}).first().tap({trial:true});
+    if (back === 'browser') await page.goBack();
+    else await header.getByRole('button',{name:/^Back/}).first().tap();
+    await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
+  }
   await form.getByRole('button',{name:'SharePoint or OneDrive'}).tap();
   const ms=page.getByRole('dialog',{name:'Connect to Microsoft'});
   await ms.waitFor();

@@ -19,7 +19,7 @@
  * has the URL of the page under it, so none of this changes the route.
  */
 import { useEffect, useRef } from 'react';
-import { historyState, nextHistoryState } from '../state/navHistory';
+import { historyState, nextHistoryState, rememberCurrentPage } from '../state/navHistory';
 
 const KEY = 'flPanel';
 type Entry = { [KEY]?: number } | null;
@@ -72,7 +72,7 @@ function takeOff(n: number): void {
 }
 
 /** While `isOpen`, the back button closes this panel. */
-export function useBackCloses(isOpen: boolean, onClose: () => void): void {
+export function useBackCloses(isOpen: boolean, onClose: () => void, restoreOnPageBack = false): void {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -85,6 +85,7 @@ export function useBackCloses(isOpen: boolean, onClose: () => void): void {
     if (top !== undefined && !open.has(top)) history.replaceState(historyState({ [KEY]: n }), '', href);
     else history.pushState(nextHistoryState({ [KEY]: n }), '', href);
     open.add(n);
+    if (restoreOnPageBack) rememberCurrentPage();
     let backed = false;
     const onPop = () => {
       /* Back past this panel's entry, on the same page: it closes. A move to
@@ -101,5 +102,5 @@ export function useBackCloses(isOpen: boolean, onClose: () => void): void {
       open.delete(n);
       if (!backed) setTimeout(() => takeOff(n), 0);
     };
-  }, [isOpen]);
+  }, [isOpen, restoreOnPageBack]);
 }

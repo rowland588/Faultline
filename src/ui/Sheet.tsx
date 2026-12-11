@@ -30,7 +30,7 @@ export function useDismiss(onClose: () => void, open = true): { onClick: (e: Rea
 let sheetLocks=0;
 let originalOverflow='';
 
-export function Sheet({ open, onClose, title, children, side, suspended = false }: {
+export function Sheet({ open, onClose, title, children, side, suspended }: {
   open: boolean; onClose: () => void; title?: string; children: ReactNode;
   /** Luna env hamburger: a left drawer (ChatGPT ☰), not the right column Settings uses. */
   side?: 'left';
@@ -46,7 +46,7 @@ export function Sheet({ open, onClose, title, children, side, suspended = false 
   useEffect(() => { if (open) openedAt.current = Date.now(); }, [open]);
   /* The back button closes the sheet and leaves the page where it was
      (ui/backCloses) — as it closes a record's drawer. */
-  useBackCloses(open, onClose);
+  useBackCloses(open, onClose, suspended !== undefined);
   const portal=useRef<HTMLDivElement>(null);
   const close=useRef(onClose);
   close.current=onClose;
