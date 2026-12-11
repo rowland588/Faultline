@@ -1,3 +1,4 @@
+import { dateHeading } from '../lib/workbook/dateHeading';
 import type { ColleagueTurn } from './conversation';
 import type { ColleagueWorkbook } from '../capabilities/types';
 import { CLOUD_FILE_LIMIT } from '../lib/transcode';
@@ -30,4 +31,12 @@ export function legacyWorkbookReceipt(turn: ColleagueTurn, books: readonly Colle
       text.startsWith('I read ' + quoted + ' but the first look could not be worked');
   });
   return book && workbookReceipt([{ ...book, localOnly: book.bytes > CLOUD_FILE_LIMIT }]);
+}
+
+/** Keep the measured findings in saved reports while retiring the obsolete date-as-person prompt. */
+export function clearCalendarQuestion(turn: ColleagueTurn): ColleagueTurn {
+  if (!turn.workbookReceipt || turn.mappingAsk?.role !== 'person' ||
+      !turn.mappingAsk.options.some(option => dateHeading(option.column))) return turn;
+  const text = (turn.text ?? '').replace(/(?:I am not sure which column is the person —|“[^”]+” on [^\n]+ looks like the person, from the values\.)[^\n]*?(?:I have not added (?:it|either) up\.)/g, '').trim();
+  return { ...turn, text: text || 'I can read these columns by date.', suggestions: undefined, mappingAsk: undefined };
 }

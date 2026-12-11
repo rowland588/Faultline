@@ -28,15 +28,16 @@ import { csvRows, downtimeTable } from '../capabilities/intel/pareto';
 import { keepImport } from '../capabilities/intel/caps';
 
 export interface Attached { id: string; name: string; status: ColleagueWorkbook['status']; said: string; sourceId?: string }
-type Opts = { origin?: FileOrigin; lineId?: string; projectId?: string; /** The customer it is for, when the person was asked. */ client?: string; onProgress?: (p: Progress) => void };
+type Opts = { origin?: FileOrigin; lineId?: string; projectId?: string; /** The customer it is for, when the person was asked. */ client?: string; conversationOnly?: boolean; onProgress?: (p: Progress) => void };
 /** A workbook read into the conversation, its first look not said yet. */
-interface Read extends Attached { p: WorkbookProfile; lineId?: string; client?: string; localOnly: boolean }
+interface Read extends Attached { conversationOnly?: boolean; p: WorkbookProfile; lineId?: string; client?: string; localOnly: boolean }
 
 /** Read `file` into conversation `c.conversationId` and acknowledge the file when ready. Throws if the workbook cannot be read. */
 export async function attachWorkbook(c: CapCtx & { conversationId: string }, file: File, o: Opts = {}): Promise<Attached> {
   const r = await readInto(c, file, o);
   await prepareLook(c, r);
-  await speakReady(c, [r]);
+  if (o.origin) await speakReady(c, [r]);
+  else await sayReceipt(c.conversationId, [r]);
   return strip(r);
 }
 
@@ -54,7 +55,8 @@ export async function attachWorkbooks(c: CapCtx & { conversationId: string }, fi
   }
   const ordered = inDateOrder(read);
   for (const r of ordered) await prepareLook(c, r);
-  await speakReady(c, ordered, failed);
+  if (o.origin || given.every(entry => entry.origin)) await speakReady(c, ordered, failed);
+  else await sayReceipt(c.conversationId, ordered, failed);
   return { read: ordered.map(strip), failed };
 }
 
@@ -260,7 +262,7 @@ async function readInto(c: CapCtx & { conversationId: string }, file: File, o: O
 
 async function readLocked(c: CapCtx & { conversationId: string }, file: File, o: Opts, id: string): Promise<Read> {
   const cid = c.conversationId;
-  const base: ColleagueWorkbook = { id, name: file.name, bytes: file.size, at: Date.now(), status: 'reading' };
+  const base: ColleagueWorkbook = { ...(o.conversationOnly ? { conversationOnly: true } : {}), id, name: file.name, bytes: file.size, at: Date.now(), status: 'reading' };
   await noteWorkbook(c, base);
   try {
     const p = await workbooks().read(id, file.name, file, prog => o.onProgress?.(prog));
@@ -282,7 +284,7 @@ async function readLocked(c: CapCtx & { conversationId: string }, file: File, o:
     let src: Awaited<ReturnType<typeof registerFile>>;
     let unregistered = '';
     try {
-      src = await registerFile(c, { ...(o.origin ? { origin: o.origin } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status, sheets: p.sheets.filter(x => x.read).map(x => ({ name: x.name, rows: x.rows, columns: x.columns.map(cl => ({ name: cl.name, type: cl.type })) })), notRead: p.notRead.map(x => x.what), ...(o.lineId ? { lineId: o.lineId } : {}), ...(o.projectId ? { projectId: o.projectId } : {}) });
+      src = o.conversationOnly ? undefined : await registerFile(c, { ...(o.origin ? { origin: o.origin } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status, sheets: p.sheets.filter(x => x.read).map(x => ({ name: x.name, rows: x.rows, columns: x.columns.map(cl => ({ name: cl.name, type: cl.type })) })), notRead: p.notRead.map(x => x.what), ...(o.lineId ? { lineId: o.lineId } : {}), ...(o.projectId ? { projectId: o.projectId } : {}) });
     } catch (e) {
       src = undefined;
       const detail = (e instanceof Error ? e.message : String(e)).trim().replace(/\s+/g, ' ').slice(0, 300);
@@ -294,7 +296,7 @@ async function readLocked(c: CapCtx & { conversationId: string }, file: File, o:
     const said = `${readSaid} ${whereSaid(kept)}`;
     const named = src ? ` It is in the register as “${src.facts.name}” — name it as you like.` : unregistered;
     await appendAction(patchStudy, cid, { callId: uid(), name: 'workbook_read', title: 'Read a workbook', status: 'done', says: said + named, refs: [], at: Date.now() });
-    return { id, name: file.name, status: p.status, said: said + named, p, localOnly: kept !== 'kept', client: o.client, ...(src ? { sourceId: src.id } : {}), ...(o.lineId ? { lineId: o.lineId } : {}) };
+    return { conversationOnly: o.conversationOnly, id, name: file.name, status: p.status, said: said + named, p, localOnly: kept !== 'kept', client: o.client, ...(src ? { sourceId: src.id } : {}), ...(o.lineId ? { lineId: o.lineId } : {}) };
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     await noteWorkbook(c, { ...base, status: 'failed', why });
@@ -308,11 +310,11 @@ async function prepareLook(c: CapCtx & { conversationId: string }, r: Read): Pro
   try {
     const { workLook } = await import('../capabilities/look');
     const line = r.lineId ? await getWorkspace(r.lineId) : undefined;
-    const client = r.client || line?.clientName?.trim() || (await activeClientNow()).client;
-    const nb = await readNotebooks(client).catch(() => ({} as Awaited<ReturnType<typeof readNotebooks>>));
+    const client = r.conversationOnly ? '' : r.client || line?.clientName?.trim() || (await activeClientNow()).client;
+    const nb = r.conversationOnly ? {} as Awaited<ReturnType<typeof readNotebooks>> : await readNotebooks(client).catch(() => ({} as Awaited<ReturnType<typeof readNotebooks>>));
     const told = [...liveEntries(nb.client), ...liveEntries(nb.own)].flatMap(e => [e.term, e.means]);
     lookAt = Math.max(Date.now(), lookAt + 1);
-    await workLook({ ...c, now: lookAt }, { id: r.id, name: r.name }, r.p, { client, told });
+    await workLook({ ...c, now: lookAt }, { id: r.id, name: r.name, conversationOnly: r.conversationOnly }, r.p, { client, told });
   } catch (e) { console.warn('Workbook analysis could not be prepared', e); }
 }
 

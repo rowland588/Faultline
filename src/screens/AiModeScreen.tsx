@@ -17,7 +17,7 @@ import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
-import { legacyWorkbookReceipt } from '../colleague/workbookReceipt';
+import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
 import {isAreaPlace} from '../lib/areaPlace';
@@ -147,7 +147,7 @@ import type { ColleagueWorkbook } from '../capabilities/types';
 import { FactoryDocSheet, FactoryDraftBox, type DocPicked } from '../colleague/AiFactory';
 import { photoSaid, placeSaid, type WalkFacts, type WalkStop, type WalkTurn } from '../lib/walk';
 import { VideoRecorder, videoCaptureSupported } from '../tools/video/VideoRecorder';
-import { allSources, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
+import { sourcesForChat, artifactsInHand, outputsOfConversation, ownerFor } from '../capabilities/data';
 import { importDowntimeUnlessLossTook, keepWorkbookCopy } from '../lib/workbook/carry';
 
 import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from '../colleague/AiOutputs';
@@ -164,8 +164,8 @@ import { allPaceLines } from '../db/pace';
 import { listWorkspaces as readFactoryLines } from '../db/workspaces';
 import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
-import { newLunaFolder, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
-import { speakReady, speakColumn, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
+import { newLunaFolder, customerOfChat, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
+import { sayReceipt, speakReady, speakColumn, attachWorkbook, attachWorkbooks, importDowntime, attachLossShift } from '../colleague/attachWorkbook';
 import { answerMakerRate, speakMakerRate } from '../colleague/makerRateFlow';
 import { attachDocument, isChatDocument } from '../colleague/attachDocument';
 import type { FileOrigin, Source } from '../lib/data/sources';
@@ -624,7 +624,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     const books = (facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [];
     return turnsOfConversation(facts).map(t => {
       const text = legacyWorkbookReceipt(t, books);
-      return text ? { ...t, text, workbookReceipt: true } : t;
+      return text ? { ...t, text, workbookReceipt: true } : clearCalendarQuestion(t);
     });
   }, [facts]);
   const requests = useMemo(() => requestByReply(turns), [turns]);
@@ -1095,7 +1095,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   const wbRunning = useRef(new Set<string>());
   const wbList: ColleagueWorkbook[] = useMemo(() => ((facts as { workbooks?: ColleagueWorkbook[] } | undefined)?.workbooks ?? []), [facts]);
   useEffect(() => { if (sid.current && wbList.some(w => w.status === 'reading' && !wbRunning.current.has(w.id))) void settleWorkbooks(ctx(), wbRunning.current); }, [wbList, ctx]);
-  const readWorkbookFile = async (file: File, origin?: FileOrigin, client?: string): Promise<boolean> => {
+  const readWorkbookFile = async (file: File, origin?: FileOrigin, client?: string, conversationOnly = false): Promise<boolean> => {
     setImported(null); setAttachAbilities(null);
     const id = workbookId(file);
     const cid = await ensure();
@@ -1106,13 +1106,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         await workbooks().profile(id);
         /* read here before 16 November, when the file was not kept: keep it now, so the person's other devices can ask it too.
            A failure to keep it is said. The file is already read, so it is not read again in silence. */
-        const src = (await allSources()).find(x => x.facts.fileId === id);
+        const src = conversationOnly || had.conversationOnly ? undefined : (await sourcesForChat(c)).find(x => x.facts.fileId === id);
         const kept = await keepWorkbookCopy(src?.id, id, file);
         if (!kept.ok) {
           setWb({ id, name: file.name, said: kept.said, bad: true });
           return true;
         }
-        await speakReady({ ...ctx(), conversationId: cid }, [{ id, name: file.name, status: had.status, localOnly: kept.kept !== 'kept', ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}) }]);
+        const ready = [{ id, name: file.name, status: had.status, localOnly: kept.kept !== 'kept', lineId: cur?.scope.lineId, client }];
+        if (origin) await speakReady(c, ready);
+        else await sayReceipt(cid, ready);
         setWb(current => current?.id === id ? null : current);
         return true;
       } catch { /* not on this device: read it again */ }
@@ -1121,7 +1123,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     setWb({ id, name: file.name, p: { stage: 'opening it', done: 0, total: 1 } });
     /* read, noted, registered, kept and its first look said — one place for it (colleague/attachWorkbook), the exam reads through it too */
     try {
-      await attachWorkbook(c, file, { ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}), onProgress: prog => setWb(x => (x && x.id === id ? { ...x, p: prog } : x)) });
+      await attachWorkbook(c, file, { conversationOnly, ...(origin ? { origin } : {}), ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}), onProgress: prog => setWb(x => (x && x.id === id ? { ...x, p: prog } : x)) });
       setWb(current => current?.id === id ? null : current);
       return true;
     } catch (e) {
@@ -1132,7 +1134,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
   /* SEVERAL WORKBOOKS CHOSEN AT ONCE (20 November, docs/CONNECTED-LUNA.md — a file a month): each read on this device, then their
      first looks said in the order of their own dates, so each says what changed since the one before (colleague/attachWorkbook) */
-  const readWorkbookFilesNow = async (given: (File | { file: File; origin?: FileOrigin })[], client?: string) => {
+  const readWorkbookFilesNow = async (given: (File | { file: File; origin?: FileOrigin })[], client?: string, conversationOnly = false) => {
     setImported(null); setAttachAbilities(null);
     const files = given.map(x => (x instanceof File ? x : x.file));
     const cid = await ensure();
@@ -1143,7 +1145,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     let at = { i: 0, name: files[0]?.name ?? '' };
     const taken = new Set<string>();
     try {
-      const attached = await attachWorkbooks(c, given, {
+      const attached = await attachWorkbooks(c, given, { conversationOnly,
         ...(client ? { client } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}),
         onFile: (i, of, name) => { at = { i, name }; const f = files[i]; setWb(x => (x && x.id === key ? { ...x, name: `${name} (${i + 1} of ${of})`, ...(f ? { stop: workbookId(f) } : {}) } : x)); },
         onProgress: prog => setWb(x => (x && x.id === key ? { ...x, p: { ...prog, stage: `${at.name}, ${at.i + 1} of ${files.length} — ${prog.stage}` } } : x)),
@@ -1151,7 +1153,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       for (const r of attached.read) taken.add(r.name);
       setWb(current => current?.id === key ? null : current);
     } finally { wbRunning.current.delete(key); }
-    for (const f of files) void importDowntimeUnlessLossTook(f, taken.has(f.name), () => tryDowntime(f, client, true));
+    if (!conversationOnly) for (const f of files) void importDowntimeUnlessLossTook(f, taken.has(f.name), () => tryDowntime(f, client, true));
   };
   /* what was chosen in the attach box: several workbooks read together; otherwise the first file, as before */
   const pickDocs = (files: File[]) => {
@@ -1165,10 +1167,23 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
      from the conversation's line, the customer in hand, or there being only one; asked — once, one tap — only when several are in use,
      all are shown and no line is chosen (colleague/WhoseSheet). Shut without an answer, nothing is connected. */
   const [whose, setWhose] = useState<{ customers: string[]; go: (customer: string) => void } | null>(null);
-  const withCustomer = (go: (customer?: string) => void) => {
-    void ownerFor(cur?.scope.lineId).then(o => { if ('ask' in o) setWhose({ customers: o.ask, go }); else go(); }).catch(() => go());
+  const withCustomer = async (go: (customer?: string, conversationOnly?: boolean) => void, localWorkbook = false) => {
+    let bound = study ? customerOfChat(study) : '';
+    const project = (study && folderIdOf(study)) || folderId;
+    if (!bound && project) {
+      const folder = await getStudy(project);
+      if (folder && isLunaFolder(folder)) bound = customerOfFolder(folder);
+    }
+    const owner = await ownerFor(cur?.scope.lineId, bound);
+    if ('owner' in owner) go(owner.owner);
+    else if (localWorkbook) go(undefined, true);
+    else setWhose({ customers: owner.ask, go });
   };
-  const pickDoc = (file: File, origin?: FileOrigin, client?: string) => { if (client) pickDocNow(file, origin, client); else withCustomer(c => pickDocNow(file, origin, c)); };
+  const pickDoc = (file: File, origin?: FileOrigin, client?: string) => {
+    if (client) pickDocNow(file, origin, client);
+    else void withCustomer((customer, local) => pickDocNow(file, origin, customer, local), !origin && /\.(xlsx|xlsm|xls|xlsb|csv|tsv)$/i.test(file.name))
+      .catch(() => setImported('Couldn’t check where this file belongs. Please try again.'));
+  };
   const pickDocRef = useRef(pickDoc);
   pickDocRef.current = pickDoc;
   useEffect(() => {
@@ -1177,10 +1192,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     window.addEventListener(LINK_FILE_EVENT, take);
     return () => window.removeEventListener(LINK_FILE_EVENT, take);
   }, []);
-  const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => withCustomer(c => void readWorkbookFilesNow(given, c));
-  const pickDocNow = (file: File, origin?: FileOrigin, client?: string) => {
+  const readWorkbookFiles = (given: (File | { file: File; origin?: FileOrigin })[]) => void withCustomer((c, local) => void readWorkbookFilesNow(given, c, local), given.every(f => f instanceof File || !f.origin))
+    .catch(() => setImported('Couldn’t check where these files belong. Please try again.'));
+  const pickDocNow = (file: File, origin?: FileOrigin, client?: string, conversationOnly = false) => {
     if (/\.(xlsx|xlsm|xls|xlsb|csv|tsv)$/i.test(file.name)) {
-      void readWorkbookFile(file, origin, client).then(took => importDowntimeUnlessLossTook(file, took, () => tryDowntime(file, client, true)));
+      void readWorkbookFile(file, origin, client, conversationOnly).then(took => conversationOnly ? undefined : importDowntimeUnlessLossTook(file, took, () => tryDowntime(file, client, true)));
       return;
     }
     if (isChatDocument(file)) { void readChatDocument(file, origin, client); return; }
@@ -1739,6 +1755,15 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         speak(photo.words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       } else if (voiceRef.current.speakOn) speak(photo.words, reopen);
       return true;
+    }
+    if (/^(?:please )?(?:(?:show|give|run|make)(?: me)? (?:the |a |my )?)?(?:immediate )?loss report[.!?]?$/i.test(text.trim()) && wbList.filter(w => w.status === 'ready' || w.status === 'partial').length === 1) {
+      const { pick } = await import('../capabilities/workbook');
+      const c = { ...ctx(), conversationId: cid };
+      const file = await pick(c);
+      if (file.ok) {
+        await speakReady(c, [{ ...file.w, lineId: cur?.scope.lineId, client: study ? customerOfChat(study) : undefined }]);
+        return true;
+      }
     }
     if (await speakColumn({ ...ctx(), conversationId: cid }, text)) return true;
     if (await speakMakerRate({ ...ctx(), conversationId: cid }, text)) return true;

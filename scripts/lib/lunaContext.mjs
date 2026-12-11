@@ -61,3 +61,10 @@ export async function openLunaSection(page, section) {
   await details.waitFor({state: 'visible'});
   if (!(await details.evaluate(el => el.open))) await details.locator(':scope > summary').click();
 }
+
+export async function startLunaChat(page) {
+  await openLunaConversations(page);
+  const more = page.locator('[data-luna-drawer]:visible [data-luna-more-acts]');
+  if (!await more.evaluate(el => el.open)) await more.locator('summary').click();
+  await more.getByRole('button', { name: 'New chat', exact: true }).click();
+}

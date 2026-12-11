@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { basename } from 'node:path';
+import { startLunaChat } from '../lib/lunaContext.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'wbf-'));
@@ -60,7 +61,7 @@ const say = async words => {
 
 /* ---- 1 · the colours painted by hand ---- */
 let turn = await attach(F.sep);
-ok(/Immediate loss report/.test(await turn.innerText()), '1 the attachment opens with the coded loss report');
+ok(/What would you like to do with it/.test(await turn.innerText()), '1 the attachment opens with the upload receipt');
 let said = t.norm(await savedWorkbookReading(page, basename(F.sep)));
 const has = (x, m) => ok(said.includes(t.norm(x)), `${m}: "${x.slice(0, 120)}"`);
 
@@ -72,7 +73,7 @@ has('1 colour rule (conditional formatting)', '1 a rule’s colours are said not
 ok(asks.length === 0, `1 NOTHING was sent to the AI service (${asks.length} requests)`);
 
 /* ---- 2 · the pack ---- */
-ok((await turn.locator('.ai-sug').count()) > 0 && asks.length === 0, 'the report offers a next step, and nothing is sent until it is asked');
+ok((await turn.locator('.ai-sug').count()) === 0 && asks.length === 0, 'the receipt leaves the next step open, and nothing is sent until it is asked');
 turn = await say('Make this a pack');
 said = t.norm(await turn.innerText());
 ok(said.includes(t.norm('Here is the pack — Shift report September — first look')) && /no AI used/.test(said), `2 answered by the app: ${said.slice(0, 90)}`);
@@ -117,7 +118,7 @@ has(`Figures already read have CHANGED: August was ${money(E.sep.byMonth['2026-0
 ok(asks.length === 0, `3 no request was sent (${asks.length})`);
 
 /* ---- 4 · the headings, as the person says them ---- */
-await page.getByRole('button', { name: /New (chat|conversation)/ }).first().click();
+await startLunaChat(page);
 await page.waitForTimeout(900);
 turn = await attach(F.strip);
 said = t.norm(await turn.innerText());

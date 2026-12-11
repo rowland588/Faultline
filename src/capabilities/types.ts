@@ -124,7 +124,7 @@ export interface ColleagueAwaiting { tool: string; op: string; does: string; han
 /** A downtime file read in code (intel/pareto downtimeTable), kept on the conversation as IMPORTED evidence — never written into the
  *  line's timed stops. */
 /** A workbook attached in AI Mode (docs/WORKBOOKS.md) — its summary only; its cells stay in this device's private storage. */
-export interface ColleagueWorkbook { id: string; name: string; bytes: number; at: number; status: 'reading' | 'ready' | 'partial' | 'failed' | 'interrupted'; why?: string; sheets?: { name: string; state: string; rows: number; columns: number }[]; seconds?: number }
+export interface ColleagueWorkbook { conversationOnly?: boolean; id: string; name: string; bytes: number; at: number; status: 'reading' | 'ready' | 'partial' | 'failed' | 'interrupted'; why?: string; sheets?: { name: string; state: string; rows: number; columns: number }[]; seconds?: number }
 export interface ColleagueImport { id: string; name: string; at: number; lineId?: string; columns: { reason: string; minutes?: string; count?: string; line?: string; date?: string }; rows: { category: string; mins?: number; events?: number; line?: string; at?: number }[]; skipped: string[] }
 /** Shift production CSV for Loss Engine v3 — read in code on attach in Luna. */
 export interface ColleagueLossShift {

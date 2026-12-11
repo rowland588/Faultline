@@ -90,7 +90,7 @@ export async function pick(ctx: CapCtx, id?: string): Promise<{ ok: true; w: Col
   if (!want && usable.length > 1) return { ok: false, why: `This conversation has ${usable.length} workbooks — ${usable.map(x => `“${x.name}” [${x.id}]`).join(', ')}. Ask the person which, naming each; never pick one.` };
   let w = want ? all.find(x => x.id === want) : usable[0] ?? all[all.length - 1];
   const attachedId = w?.id;
-  const source = named ?? (attachedId ? sources.find(s => s.facts.fileId === attachedId) : undefined);
+  const source = w?.conversationOnly ? undefined : named ?? (attachedId ? sources.find(s => s.facts.fileId === attachedId) : undefined);
   if (source) {
     const standing = await d.standingNow(source, ctx);
     if (!standing.in) return { ok: false, why: d.notInHandSaid(source, standing) };
@@ -103,7 +103,7 @@ export async function pick(ctx: CapCtx, id?: string): Promise<{ ok: true; w: Col
   if (!w) return { ok: false, why: id ? `No workbook ${id} in this conversation.` : 'No workbook has been attached in this conversation. The person attaches one (.xlsx) with the + button.' };
   if (w.status === 'reading') return { ok: false, why: `“${w.name}” is still being read — wait for it to finish (its progress is shown in the conversation).` };
   if (w.status === 'failed' || w.status === 'interrupted') return { ok: false, why: `“${w.name}” was not read: ${w.why ?? 'it failed'}.` };
-  try { return { ok: true, w, description: source?.facts.description, p: await (await import('../lib/workbook/carry')).profileHere(w.id, w.name) }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
+  try { return { ok: true, w, description: source?.facts.description, p: w.conversationOnly ? await workbooks().profile(w.id) : await (await import('../lib/workbook/carry')).profileHere(w.id, w.name) }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
 }
 
 const colSaid = (c: ColumnProfile, rows: number): string => {
@@ -215,13 +215,13 @@ const workbookProfile: Capability = {
       ...(purpose ? [purpose.summary] : []),
       `“${p.name}” [${w.id}] — ${(p.bytes / 1e6).toFixed(1)} MB, read on this device in ${n(p.seconds)} s${p.status === 'partial' ? ' — PARTIAL: not every sheet was read in full; say so before any figure' : ''}. Dates: ${p.date1904 ? '1904 system' : '1900 system'}.`,
       ...(input.sheet ? sheets.map(s => sheetSaid(s, true)) : [`THE MAP — ${plural(physicalSheets, 'worksheet')}${p.sheets.length > physicalSheets ? ' and ' + plural(p.sheets.length - physicalSheets, 'additional analysis table') : ''}, each in a line (ask for one by name for every column):`, ...sheets.map(s => `- ${sheetLine(s)}`)]),
-      ...(p.links.length ? [`CONNECTIONS found from the values (not from formulas): ${p.links.map(linkSaid).join('; ')}.`] : ['CONNECTIONS: no two sheets share a column of values — any link between them is the person’s to say.']),
+      ...(p.links.length ? [`CONNECTIONS found from the values (not from formulas): ${p.links.map(linkSaid).join('; ')}.`] : ['CONNECTIONS: no relationship was established from shared column values. Inspect sheet references and formulas when relevant.']),
       ...(p.names.length ? [`Defined names: ${p.names.slice(0, 12).map(x => `${x.name} = ${x.ref}`).join('; ')}.`] : []),
       ...(p.week ? [`WEEKS: the workbook’s own week ends on a ${WEEKDAYS[p.week.ends]} (read from ${p.week.from.slice(0, 2).map(f => `“${f.column}” on “${f.sheet}”`).join(' and ')})${p.week.names ? ', and it names its weeks itself' : ''} — a question grouped by week follows it.`] : []),
       ...rulesSaid(p),
       ...(p.sheets.some(x => x.derived) ? [`HOW IT WAS READ: ${p.sheets.filter(x => x.derived).slice(0, 4).map(x => (x.derived as { said: string }).said).join(' ')} Say this reading when you give a figure from it, so the person can put it right.`] : []),
       ...(p.notRead.length ? [`In the file but NOT read: ${p.notRead.map(x => `${x.what} — ${x.detail}`).join(' · ')}`] : []),
-      'Every figure comes from query_workbook. The header row and each column’s meaning are the app’s reading — where a meaning, unit or definition is not plain, ask the person.',
+      'Every figure comes from query_workbook. The header row and each column’s meaning are the app’s reading — inspect relevant sheets before asking for a definition that changes the answer.',
     ];
     let says = lines.join('\n');
     if (says.length > 3900) says = `${says.slice(0, 3800)}\n… (more — ask workbook_profile for one sheet by name; every sheet is in the data below)`;
