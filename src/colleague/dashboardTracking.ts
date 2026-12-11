@@ -5,6 +5,8 @@ import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
+import { LIMIT_MAX } from '../lib/workbook/groups';
+import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
@@ -187,6 +189,12 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     }
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
+    // Comparing actual and plan across files needs the complete set of site/line/period keys.
+    // The conversational default keeps just fifty groups. Preserve explicit slices and rankings.
+    if (question.limit === undefined && !question.top && !question.having && question.time
+      && question.measures.some(m => m.op === 'sum' && m.column && productionQuantity(m.column))) {
+      question.limit = LIMIT_MAX;
+    }
     if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
     const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
