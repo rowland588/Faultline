@@ -283,7 +283,7 @@ async function lookupTable(store: WorkbookStore, p: WorkbookProfile, l: Lookup, 
 }
 
 /** Run a question over every row of a sheet. `sides` holds datasets named in a lookup’s `source` (docs/LUNA-ANALYSIS.md A4). */
-export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Query, sides?: LookupSides): Promise<QueryResult> {
+export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Query, sides?: LookupSides, editionRef?: (ch: number, slot: number, row: number) => string): Promise<QueryResult> {
   const s = sheetOf(p, q.sheet);
   const shared = await stringsOf(store, p);
   /* the words this question makes itself (a month, a weekday) go on the end of a COPY of the workbook's strings — made once, before
@@ -509,7 +509,7 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
         acc.set(k, a);
       }
       const ga: Acc = a;
-      for (const t of [ga, total]) { t.rows += 1; if (t.refs.length < 3) t.refs.push(origin ? origin(at, i, refCol, rows[i]) : rows[i]); }
+      for (const t of [ga, total]) { t.rows += 1; if (t.refs.length < 3) t.refs.push(editionRef ? editionRef(ch, refCol?.slot ?? 0, rows[i]) : origin ? origin(at, i, refCol, rows[i]) : rows[i]); }
       measures.forEach((m, j) => {
         const c = mcols[j];
         if (!c) return;
@@ -521,7 +521,7 @@ export async function runQuery(store: WorkbookStore, p: WorkbookProfile, q: Quer
           skipped[j].count += 1;
           if (kd === Kind.Blank) skipped[j].blank += 1;
           if (kd === Kind.Str && !(str[v] ?? '').trim()) skipped[j].whitespace += 1;
-          if (skipped[j].refs.length < 3) skipped[j].refs.push(origin ? origin(at, i, c, rows[i]) : rows[i]);
+          if (skipped[j].refs.length < 3) skipped[j].refs.push(editionRef ? editionRef(ch, c.slot, rows[i]) : origin ? origin(at, i, c, rows[i]) : rows[i]);
           return;
         }
         if (isSpreadOp(m.op)) {

@@ -838,6 +838,7 @@ node scripts/acceptance/luna-projects.mjs  # Luna Projects (24 November; convers
 node scripts/acceptance/luna-graphics.mjs  # Luna charts and presentations (24 November): long data sets retain labels and exact values on desk/phone; cover and section slides, keyboard/touch navigation, animated chart; PDF/PPTX include the last plotted category
 node scripts/acceptance/cloud-voice-playback.mjs  # Cloud audio interrupted during download and decoded MP3 playback in mobile Chromium.
 node scripts/acceptance/luna-film.mjs            # Selected reply, pinned chart versions, signed data, artifact playback and silent download.
+node scripts/acceptance/luna-weekly-dashboard.mjs  # Touch drill-through, weekly Excel editions, filter coverage and an in-place design revision.
 node scripts/acceptance/luna-live-dashboard.mjs  # Opt-in tracking, two revisions of a real Excel fixture, change on screen, live HTML download and freeze.
 node scripts/acceptance/luna-knowledge-documents.mjs  # Full 5S curriculum, visual exercise, site evidence request, named-source boundaries and document exports.
 node scripts/acceptance/line-recovery.mjs  # Faultline line recovery (25 November, docs/LINE-RECOVERY.md): start one DMAIC project for several lines, carry context into capacity and Problems, place line tools under DMAIC phases, open Actions/report; desktop and phone fit

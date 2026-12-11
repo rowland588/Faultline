@@ -98,7 +98,7 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   // request is enough to plot those saved figures without querying again.
   if (!visual.charts.length && !visual.reports.length) {
     visual.charts = replyChartItems('Show charts', turn.used ?? [], outs.results, outs.charts);
-    if (!visual.charts.length) return null;
+    if (briefing && !visual.charts.length) return null;
   }
   const charts = new Map(outs.charts);
   const sections: ReportSection[] = [];
@@ -110,6 +110,27 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
     charts.set(chartId, { ...chart, id: chartId, versions: [spec] });
     sections.push({ id: chartId, kind: 'chart', chartId, heading: label, evidence: [spec.resultId] });
   }
+  if (!briefing) {
+    const covered = new Set(sections.flatMap(s => [s.resultId, ...(s.evidence ?? [])]));
+    for (const section of sections) {
+      const chart = section.chartId && charts.get(section.chartId);
+      if (chart) {
+        const spec = chartNow(chart);
+        covered.add(spec.resultId);
+        if (spec.compareResultId) covered.add(spec.compareResultId);
+      }
+    }
+    for (const step of turn.used ?? []) {
+      if (step.status !== 'done') continue;
+      for (const ref of step.refs) {
+        const result = ref.kind === 'result' && outs.results.get(ref.id);
+        if (!result || covered.has(result.id)) continue;
+        covered.add(result.id);
+        sections.push({id:'result-' + result.id, kind:'table', heading:result.title, resultId:result.id, evidence:[result.id]});
+      }
+    }
+  }
+  if (!sections.length) return null;
   const verified = sections.map(section => {
     if (section.kind !== 'chart' && section.kind !== 'table') return section;
     const checked = checkSection(section, outs.results, charts);
@@ -119,7 +140,8 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   const now = Date.now();
   const first = visual.charts[0];
   const measure = first && outs.results.get(first.spec.resultId)?.result.measures[first.spec.measure];
-  const subject = visual.reports[0]?.title ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? 'Analysis';
+  const fileIds = new Set(sections.flatMap(s => s.evidence ?? []).map(id => outs.results.get(id)?.source).flatMap(source => source ? [source.sourceId ?? source.id] : []));
+  const subject = visual.reports[0]?.title ?? (!briefing && fileIds.size > 1 ? 'Operations' : undefined) ?? measure?.replace(/^sum of /i, '') ?? first?.spec.title ?? sections[0]?.heading ?? 'Analysis';
   const title = (subject.length > 6 && subject === subject.toUpperCase() ? subject[0] + subject.slice(1).toLowerCase() : subject) + (briefing ? ' briefing' : ' dashboard');
   const report: ConvReport = { id: (briefing ? 'briefing-' : 'dashboard-') + turn.id, title, form: briefing ? 'presentation' : 'report', at: now, updated: now, version: 1, sections: verified };
   const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);

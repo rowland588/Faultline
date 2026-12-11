@@ -24,6 +24,14 @@ const report: ConvReport = {
 };
 
 describe('Luna standalone HTML', () => {
+  it('keeps negative values visible when refreshed data no longer fits a pie chart', async () => {
+    const signed = {...result,result:{...result.result,groups:result.result.groups.map((g,i)=>i ? g : {...g,values:[-5]})}};
+    const pie = {...chart,versions:[{...chart.versions[0],type:'pie' as const}]};
+    const html = await reportHtml({report,dashboard:true,printed:'Today',results:new Map([[signed.id,signed]]),charts:new Map([[pie.id,pie]])}).text();
+    expect(html).toContain('cannot form pie slices');
+    expect(html).toContain('<td>-5</td>');
+    expect(html).not.toContain('data-chart-point=');
+  });
   it('includes animated slides, plotted values, source evidence and honesty marks without running source text as markup', async () => {
     const blob = reportHtml({ report, results: new Map([['R1', result]]), charts: new Map([['C1', chart]]), printed: '25 November 2026' });
     const html = await blob.text();

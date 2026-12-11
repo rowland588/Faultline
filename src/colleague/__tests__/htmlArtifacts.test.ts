@@ -41,7 +41,7 @@ describe('independent artifact records', () => {
     expect(metricsFromResults([{
       id: 'x', title: 't', at, source: { id: 's', name: 'f', kind: 'workbook' }, query: { sheet: 'A', measures: [{ op: 'sum', column: 'Variance £' }] },
       result: { sheet: 'A', rowsScanned: 1, rowsMatched: 1, groups: [], groupsTotal: 0, totals: [1204], measures: ['sum of Variance £'], groupBy: [], skipped: [], notes: [] },
-    }])).toEqual([{ label: 'Variance £', value: '1,204' }]);
+    }])).toEqual([{ key: 'x/0', label: 'Variance £', value: '1,204' }]);
   });
   it('keeps edits from two views when a freshness check and a rename overlap', async () => {
     const at = Date.now();

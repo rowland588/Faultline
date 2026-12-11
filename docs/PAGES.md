@@ -1,5 +1,10 @@
 # Faultline — page contracts
 
+### Workbook dashboards in Luna
+
+Open the saved dashboard in the work pane. Touch a headline to inspect group values and example source cells. Filter view adjusts the current figures. Update files accepts a new period, a corrected period or a replacement of the full history for a manual workbook. Talk about this dashboard starts the existing voice conversation from the pane. The open view supplies visible measures, time and line scope, workbook sources and the selected measure to the conversation. A request to change a chart type or move a named panel updates the same artifact. Download HTML keeps the snapshot; a connected live download opens the authenticated dashboard.
+
+
 ## Investigation report exports · 10 December 2026
 
 Luna’s investigation PDF, Word and HTML use shared cover artwork. The paper opens with the process, headline figures and their sources when available. The primary target appears on the cover when space permits. The comparison section groups each measure with its alternatives. Compatible numeric values have bars and exact labels. Cp and Cpk share a scale across stages. Formula and evidence tables retain their details.

@@ -215,6 +215,31 @@ export function withSlice(query: Partial<Query>, slice: DashboardSlice | undefin
   return { ...next, filters: [...(next.filters ?? []), filter] };
 }
 
+/** Apply a shared dashboard filter at the source grain, even for scalar results.
+ * Return a reason if this measure cannot truthfully answer for the selected scope. */
+export function scopedDashboardQuery(query: Partial<Query>, slice: DashboardSlice | undefined, now: number,
+  columns: readonly { name: string; type: string }[], title: string): Partial<Query> {
+  if (!slice?.line && !slice?.period && !slice?.from && !slice?.to) return query;
+  const filters = [...(query.filters ?? [])];
+  if (slice.line) {
+    const candidates = columns.filter(c => /^(?:(?:production|packing|assembly) )?line(?: name| id| number)?$/i.test(c.name.trim()));
+    const column = lineColumn(query) ?? (candidates.length === 1 ? candidates[0].name : undefined);
+    if (!column) throw new Error('“' + title + '” has no unambiguous line field. The previous view is still shown.');
+    filters.push({column, op: 'eq', value: slice.line});
+  }
+  if (slice.period || slice.from || slice.to) {
+    const candidates = columns.filter(c => c.type === 'date');
+    const column = query.time?.column ?? (candidates.length === 1 ? candidates[0].name : undefined);
+    if (!column) throw new Error('“' + title + '” has no unambiguous date field. The previous view is still shown.');
+    const period = slice.period ?? '';
+    const by = /^\d{4}$/.test(period) ? 'year' : period.includes('W') ? 'week' : /^\d{4}-\d{2}$/.test(period) ? 'month' : 'day';
+    const filter = slice.from && slice.to ? rangeFilter(column, slice.from, slice.to) : periodFilter(column, by, period, now);
+    if (!filter) throw new Error('That period is not in this data.');
+    filters.push(filter);
+  }
+  return { ...query, filters };
+}
+
 export function rangeLabel(from: string, to: string): string {
   const say = (iso: string) => {
     const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
