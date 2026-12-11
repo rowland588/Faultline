@@ -109,7 +109,7 @@ jobs:
           if-no-files-found: ignore
   exam:
     needs: manufacturing-data
-    if: always() && !cancelled() && github.ref == 'refs/heads/luna/excel-three-now-20261211' && github.run_attempt == 1 && inputs.suite == 'manufacturing' && inputs.provider == 'openai' && inputs.runs == '1' && inputs.excel_tasks == 'giveaway,yield,dashboard' && inputs.delivery_seed == '48838677397' && needs.manufacturing-data.result == 'success'
+    if: always() && !cancelled() && inputs.suite != 'manufacturing-engine' && (needs.manufacturing-data.result == 'success' || needs.manufacturing-data.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -160,32 +160,6 @@ jobs:
       - name: Read the Microsoft sample workbook through the deployed file connector
         if: inputs.suite == 'manufacturing-links'
         run: LINK_CHECK_KEY="$LUNA_CHECK_KEY" node scripts/eval/link-real.mjs "$RUNNER_TEMP/eval-out" --reference-workbooks
-      - name: Temporarily fund the Excel examination
-        id: funding
-        shell: bash
-        run: |
-          set -euo pipefail
-          endpoint="https://api.supabase.com/v1/projects/$PROJECT_REF/secrets"
-          headers=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
-          snapshot=$(curl -fsS "${headers[@]}" "$endpoint")
-          original() {
-            local name=$1 normal digest hashed
-            shift
-            digest=$(jq -er --arg n "$name" 'if type=="array" then ([.[] | select(.name==$n) | .value] | first // "unset") else error("Invalid response") end' <<< "$snapshot") || return 1
-            if [[ "$digest" == unset ]]; then echo unset; return 0; fi
-            for normal in "$@"; do
-              hashed=$(printf %s "$normal" | sha256sum | cut -d' ' -f1)
-              if [[ "${digest,,}" == "$hashed" ]]; then echo "$normal"; return 0; fi
-            done
-            return 1
-          }
-          usd=$(original ASSIST_CHECK_DAILY_USD 3 3.00 3.0)
-          calls=$(original ASSIST_CHECK_DAILY_CALLS 80)
-          echo "original=$usd" >> "$GITHUB_OUTPUT"
-          echo "calls=$calls" >> "$GITHUB_OUTPUT"
-          curl -fsS --output /dev/null "${headers[@]}" -X POST --data '[{"name":"ASSIST_CHECK_DAILY_USD","value":"7"},{"name":"ASSIST_CHECK_DAILY_CALLS","value":"125"}]' "$endpoint"
-          echo 'Excel continuation uses a temporary $7 ceiling and up to 125 responses.'
-          sleep 20
       - name: The exam, against the live model
         if: inputs.suite != 'manufacturing-links'
         shell: bash
@@ -202,34 +176,6 @@ jobs:
           { echo '## Luna — real-model exam'; echo '```'; cat "$RUNNER_TEMP/exam.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-      - name: Restore and verify the normal Excel exam allowance
-        if: always() && steps.funding.outputs.original != ''
-        env:
-          ORIGINAL: ${{ steps.funding.outputs.original }}
-          CALLS: ${{ steps.funding.outputs.calls }}
-        run: |
-          set -euo pipefail
-          endpoint="https://api.supabase.com/v1/projects/$PROJECT_REF/secrets"
-          headers=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
-          restore() {
-            local name=$1 value=$2 expected actual payload
-            if [[ "$value" == unset ]]; then
-              payload=$(jq -cn --arg n "$name" '[$n]')
-              curl -fsS --retry 3 --output /dev/null "${headers[@]}" -X DELETE --data "$payload" "$endpoint" || return 1
-              expected=unset
-            else
-              payload=$(jq -cn --arg n "$name" --arg v "$value" '[{name:$n,value:$v}]')
-              curl -fsS --retry 3 --output /dev/null "${headers[@]}" -X POST --data "$payload" "$endpoint" || return 1
-              expected=$(printf %s "$value" | sha256sum | cut -d' ' -f1)
-            fi
-            actual=$(curl -fsS --retry 3 "${headers[@]}" "$endpoint" | jq -er --arg n "$name" 'if type=="array" then ([.[]|select(.name==$n)|.value]|first // "unset") else error("Invalid response") end') || return 1
-            [[ "${actual,,}" == "$expected" ]]
-          }
-          status=0
-          restore ASSIST_CHECK_DAILY_USD "$ORIGINAL" || status=1
-          restore ASSIST_CHECK_DAILY_CALLS "$CALLS" || status=1
-          [[ "$status" == 0 ]]
-          echo 'Verified restoration of both rolling exam thresholds ($3 and 80 responses).'
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
