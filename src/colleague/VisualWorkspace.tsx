@@ -1,3 +1,4 @@
+import { DashboardTargets } from './DashboardTargets';
 import { DashboardFileUpdate } from './DashboardFileUpdate';
 import { savedFilmPreview } from './lessonFilmPlayer';
 import { KpiTracker } from './RoomShowcaseMedia';
@@ -201,6 +202,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
         {exploring && <button type="button" className="linkish" onClick={() => { setStatus('Updating figures…'); void pinDashboardView(context(), cid, artifact.id).catch(fail); }}>Pin this view for tracking</button>}
         {(exploring || pinned) && <button type="button" className="linkish" onClick={() => { setDraftFrom(undefined); setDraftTo(undefined); setStatus('Updating figures…'); void resetDashboardView(context(), cid, artifact.id).catch(fail); }}>Reset to latest</button>}
       </span></details>}
+      {canRegen && <DashboardTargets artifact={artifact} cid={cid} context={context} />}
       {canRegen && onAddSource && <button type="button" className="btn btn-sm" onClick={onAddSource}>Add data</button>}
       {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}

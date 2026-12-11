@@ -6,6 +6,7 @@ import guideStyles from './guideFigures.css?inline';
 import { comparisonHtml, comparisonTable, guideAside, guideFigure, guideSectionFigure, guideFigureHtml } from './guideFigures';
 import mediaStyles from './presentationMedia.css?inline';
 import { chartMedia, processMedia } from './presentationMedia';
+import { dashboardStatuses, type DashboardTargets } from './dashboardTargets';
 import { operationsReview } from './operationsReview';
 import { dashboardMeasures, dashboardFinding, dashboardValue } from './dashboardAnalysis';
 import { chartSvg } from './chartSvg';
@@ -16,6 +17,7 @@ import { textDocument, chartNow, evidenceSaid, seriesOf, seriesSaid, SECTION_WOR
 export interface StudySlide { svg: string; caption?: string; why?: string; source?: string }
 export interface HtmlReportInputs {
   dashboard?: boolean;
+  targets?: DashboardTargets;
   report: ConvReport;
   results: ReadonlyMap<string, DataResult>;
   charts: ReadonlyMap<string, Chart>;
@@ -130,13 +132,22 @@ function productionReviewHtml(sources:readonly DataResult[]):string {
   const header = ['Line','Actual','Plan','Actual − plan',...(review.hasStops ? ['Recorded stop minutes'] : [])];
   const rows = review.rows.map(row => [row.line,row.actual,row.plan,row.gap===0 ? 0 : -row.gap,
     ...(review.hasStops ? [row.minutes ?? 'No event recorded'] : [])]);
+  const peak=Math.max(1,...review.rows.map(row=>Math.abs(row.gap)));
+  const bars=review.rows.slice(0,6).map(row=>{
+    const tone=row.gap>0?'bad':'good';
+    const direction=row.gap>0?'below plan':row.gap<0?'above plan':'on plan';
+    const text=row.gap===0?'On plan':Math.abs(row.gap).toLocaleString('en-GB')+' '+direction;
+    return `<li data-tone="${tone}"><span>${esc(row.line)}</span><span class="gap-axis" aria-hidden="true"><i style="width:${50*Math.abs(row.gap)/peak}%"></i></span><b>${esc(text)}</b></li>`;
+  }).join('');
   return '<section class="slide" data-operations-review aria-label="Performance against plan"><div class="slide-head"><h2>Performance against plan</h2></div><div class="slide-body"><p><strong>'+esc(review.lead)+'</strong> '+esc(review.balance)+'</p>'
+    + '<figure class="plan-gaps"><figcaption>Output gap by line'+(review.rows.length>6?' · first 6 of '+review.rows.length:'')+'</figcaption><ul>'+bars+'</ul></figure>'
     + review.investigation.map(note=>'<p>'+esc(note)+'</p>').join('')
-    + '<details><summary>See the figures by line</summary>'+table(header,rows)+'<p>The plan adds the planned quantity on each production row.</p><p>'+esc(review.sources.join(' · '))+'</p></details></div></section>';
+    + '<details><summary>See the figures by line</summary>'+table(header,rows)+'<p>Actual and plan are summed within the selected lines and periods.</p><p>'+esc(review.sources.join(' · '))+'</p></details></div></section>';
 }
 
 /** Native disclosures remain usable by touch, keyboard and in a downloaded snapshot. */
-function metricExplorer(sources: readonly DataResult[]): string {
+function metricExplorer(sources: readonly DataResult[], targets?: DashboardTargets, allResults = sources): string {
+  const statuses=dashboardStatuses(allResults,targets);
   const cards = sources.flatMap(result => dashboardMeasures([result]).map((metric, index) => {
     const q = result.result;
     const insight = dashboardFinding(result, index);
@@ -148,7 +159,10 @@ function metricExplorer(sources: readonly DataResult[]): string {
     const omitted = q.groupsTotal > rows.length
       ? `<p>Showing ${rows.length} of ${q.groupsTotal} groups.</p>` : '';
     const caveats = q.notes.map(note => `<p class="note">${esc(note)}</p>`).join('');
-    return `<details class="metric-drill" data-result="${esc(result.id)}" data-measure="${index}"><summary><span>${esc(metric.metric)}</span><strong>${esc(metric.value)}</strong><small>${esc(metric.source)}</small></summary><div class="metric-detail"><h3>${esc(result.title)}</h3>${insight ? '<p>' + esc(insight) + '</p>' : ''}<p>${q.rowsMatched.toLocaleString('en-GB')} matched rows · ${esc(q.measures[index])}</p>${rows.length ? table([...q.groupBy, 'Value', 'Example source cells'], rows) : ''}${omitted}${caveats}</div></details>`;
+    const status=statuses.get(metric.key);
+    const signal=status ? `<span class="kpi-signal" data-tone="${status.tone}"><i aria-hidden="true"></i>${esc(status.label)}</span>` : '';
+    const benchmark=status?.detail ? '<span class="kpi-basis">'+esc(status.detail)+'</span>' : '';
+    return `<details class="metric-drill" data-tone="${status?.tone ?? 'neutral'}" data-result="${esc(result.id)}" data-measure="${index}"><summary><span>${esc(metric.metric)}</span><strong>${esc(metric.value)}</strong>${signal}${benchmark}<small>${esc(metric.source)}</small></summary><div class="metric-detail"><h3>${esc(result.title)}</h3>${insight ? '<p>' + esc(insight) + '</p>' : ''}<p>${q.rowsMatched.toLocaleString('en-GB')} matched rows · ${esc(q.measures[index])}</p>${rows.length ? table([...q.groupBy, 'Value', 'Example source cells'], rows) : ''}${omitted}${caveats}</div></details>`;
   }));
   return cards.length ? '<section class="metric-overview" aria-label="Explore measures">' + cards.join('') + '</section>' : '';
 }
@@ -193,7 +207,9 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:1rem;align-items:start}
   .dashboard-grid .slide{min-width:0;min-height:0;margin:0;padding:clamp(14px,2vw,25px)}.dashboard-grid h2{font-size:clamp(20px,2.6vw,33px);overflow-wrap:anywhere}
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}
-  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${i.dashboard ? productionReviewHtml(sources) + metricExplorer(sources) : ''}${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
+  .plan-gaps{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.plan-gaps figcaption{margin:0 0 .65rem;font-weight:700}.plan-gaps ul{list-style:none;padding:0;margin:0}.plan-gaps li{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr minmax(8rem,1fr);gap:.7rem;align-items:center;padding:.32rem 0;font-size:.89rem}.gap-axis{display:block;position:relative;height:.85rem;background:linear-gradient(to right,transparent 49.8%,#8a96a0 50%,transparent 50.2%)}.gap-axis i{position:absolute;height:100%;left:50%;border-radius:3px;background:#14734d}.plan-gaps [data-tone=bad] i{left:auto;right:50%;background:#b6323b}.plan-gaps b{text-align:right;font-variant-numeric:tabular-nums}.plan-gaps [data-tone=bad] b{color:#92212c}.plan-gaps [data-tone=good] b{color:#125e3d}@media(max-width:600px){.plan-gaps li{grid-template-columns:1fr auto;gap:.15rem .5rem}.gap-axis{grid-row:auto;grid-column:1/-1;order:3}.plan-gaps li{margin-bottom:.4rem}}
+  .metric-drill[data-tone=good]{border-top:4px solid #14734d}.metric-drill[data-tone=bad]{border-top:4px solid #b6323b}.metric-drill[data-tone=warning]{border-top:4px solid #a96909}.kpi-signal[data-tone=warning]{background:#fff0d2;color:#714700}.kpi-signal{display:inline-flex;align-items:center;justify-self:start;gap:.38rem;border-radius:999px;padding:.16rem .58rem;font-size:.82rem;font-weight:700;line-height:1.45}.kpi-signal[data-tone=good]{background:#e0f5e9;color:#125e3d}.kpi-signal[data-tone=bad]{background:#ffebea;color:#92212c}.kpi-signal[data-tone=neutral]{background:#eef1f6;color:#465267}.kpi-signal i{width:.45rem;height:.45rem;border-radius:100%;background:currentColor}.kpi-basis{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${i.dashboard ? productionReviewHtml(sources) + metricExplorer(sources,i.targets,i.targets ? [...i.results.values()] : sources) : ''}${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + '</div>' : sections}${sourceHtml}</main></body></html>`;
   return html;
 }
 

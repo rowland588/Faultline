@@ -5,11 +5,15 @@ import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
+import { DEFAULT_QUERY_GROUPS, LIMIT_MAX } from '../lib/workbook/groups';
+import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 import { reviseDashboard, type DashboardEdit } from './dashboardDesignEdit';
 import { applyEdition, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
+import { validDashboardTarget, type DashboardTarget, type DashboardTargets } from '../lib/data/dashboardTargets';
+
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
 export interface DashboardRecipe {
   report: ConvReport;
@@ -17,6 +21,7 @@ export interface DashboardRecipe {
   queries: Binding[];
   client: string;
   manual?: Record<string, ManualSource>;
+  targets?: DashboardTargets;
   showDates?: boolean;
   /** Per-source delivery in dashboards assembled from workbooks. */
   delivery?: Record<string,'upload'|'link'|'microsoft'>;
@@ -126,7 +131,7 @@ async function workbookRevision(recipe: DashboardRecipe, title: string, sources:
       versions.push([source.id, source.facts.fileId, source.facts.name, origin.kind === 'link' ? origin.hash : origin.eTag ?? String(origin.modifiedAt)]);
     }
   }
-  const data = new TextEncoder().encode(JSON.stringify([1, title, recipe, versions]));
+  const data = new TextEncoder().encode(JSON.stringify([2, title, recipe, versions]));
   const hash = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
@@ -184,6 +189,12 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     }
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
+    // Comparing actual and plan across files needs the complete set of site/line/period keys.
+    // The conversational read keeps a short display list. Preserve short lists and explicit rankings.
+    if ((question.limit ?? DEFAULT_QUERY_GROUPS) >= DEFAULT_QUERY_GROUPS && !question.top && !question.having && question.time
+      && question.measures.some(m => m.op === 'sum' && m.column && productionQuantity(m.column))) {
+      question.limit = LIMIT_MAX;
+    }
     if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
     const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
@@ -229,7 +240,7 @@ async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<stri
   const caption = sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) });
   const empty = !!(slice?.from && slice?.to) && rangeHasNoData(results.values());
   const sliceNote = caption || empty ? { ...(caption ? { caption } : {}), ...(empty ? { empty: true as const } : {}) } : undefined;
-  const html = await reportHtml({ dashboard: true, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();
+  const html = await reportHtml({ dashboard: true, targets:recipe.targets ?? {}, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();
   return { html, metrics: metricsFromResults(results.values()), headings: sections.map(s => s.heading) };
 }
 
@@ -457,6 +468,17 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   }
   if (!changed) return {artifact:saved,changed:false};
   return {artifact:await publishDashboardEdition(saved,recipe,askCtx),changed:true};
+}
+
+export async function setDashboardTarget(ctx:CapCtx,cid:string,aid:string,key:string,target:DashboardTarget | undefined) {
+  const saved=await getStandingArtifact(aid);
+  if (!saved?.recipe || !saved.metrics?.some(m=>m.key===key)) throw new Error('This KPI is unavailable.');
+  await requireDashboardWorkspace(saved.recipe.client);
+  if(target && !validDashboardTarget(target)) throw new Error('The warning must fall outside the on-target range.');
+  const targets={...saved.recipe.targets};
+  if(target) targets[key]=target;
+  else delete targets[key];
+  return publishDashboardEdition(saved,{...saved.recipe,targets},{...ctx,conversationId:saved.conversationId || cid});
 }
 
 export async function editDashboardDesign(ctx:CapCtx, cid:string, aid:string, words:string, edit:DashboardEdit, selectedResult?:string) {

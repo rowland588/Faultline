@@ -27,7 +27,7 @@ import { listAllSnags } from '../db/walk';
 import { workbooks } from '../lib/workbook/client';
 import type { Query, QueryResult } from '../lib/workbook/query';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
-import { LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
+import { DEFAULT_QUERY_GROUPS, LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
 import { canReviewCustomers } from './ownerReview';
 import { handScope, readOutOfHand } from './hand';
 import type { ToolStudy } from '../lib/study';
@@ -57,7 +57,6 @@ import type { CapCtx, CapRef, CapResult, Capability, Checked, ColleagueImport, C
 export interface DataFacts { results?: DataResult[]; charts?: Chart[]; reports?: ConvReport[] }
 const RESULTS_KEPT = 60, GROUPS_KEPT = 60;
 /** The groups a question is asked for when it does not say — a question that asks for fewer asked for its top few on purpose. */
-const DEFAULT_LIMIT = 25;
 const outputsOf = (s: Pick<ToolStudy, 'facts'>): Required<DataFacts> => {
   const f = s.facts as DataFacts;
   return { results: Array.isArray(f.results) ? f.results : [], charts: Array.isArray(f.charts) ? f.charts : [], reports: Array.isArray(f.reports) ? f.reports : [] };
@@ -424,7 +423,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
 export async function wholeResult(ctx: CapCtx, r: DataResult): Promise<DataResult> {
   const q = r.query as Record<string, unknown>;
   if (r.result.groupsTotal <= r.result.groups.length || q.join || q.explain || q.having || r.result.top || !Array.isArray(q.measures)) return r;
-  if (typeof q.limit === 'number' && q.limit < DEFAULT_LIMIT) return r;
+  if (typeof q.limit === 'number' && q.limit < DEFAULT_QUERY_GROUPS) return r;
   const { sheet, ...qq } = q as Omit<Query, 'sheet'> & { sheet?: string };
   try {
     const again = await askSource(ctx, r.source.kind === 'workbook' ? r.source.sourceId ?? r.source.id : r.source.id, sheet ?? r.source.sheet, { ...(qq as Omit<Query, 'sheet'>), limit: LIMIT_MAX });
@@ -624,7 +623,7 @@ function checkQuery(raw: unknown): Checked<QIn> {
       ...(derive.length ? { derive } : {}), ...(parts.length ? { parts } : {}), ...(lookups.length ? { lookups } : {}), ...(calcs.length ? { calcs } : {}), ...(having.length ? { having } : {}), ...(top ? { top } : {}),
       ...(time ? { time: time as Query['time'] } : {}), ...(typeof o.sheet === 'string' ? { sheet: o.sheet } : {}),
       ...(order ? { order: { by: order.by as 'group', ...(typeof order.desc === 'boolean' ? { desc: order.desc } : {}) } } : {}),
-      limit: typeof o.limit === 'number' ? Math.max(1, Math.min(50, Math.round(o.limit))) : DEFAULT_LIMIT,
+      limit: typeof o.limit === 'number' ? Math.max(1, Math.min(50, Math.round(o.limit))) : DEFAULT_QUERY_GROUPS,
       ...(typeof o.from === 'string' ? { from: o.from } : {}),
     },
   };
@@ -1293,6 +1292,53 @@ export const listArtifacts: Capability = {
   },
 };
 
+/** Publish selected source results during the turn, with a receipt the model can verify. */
+export const saveDashboard: Capability = {
+  name:'save_dashboard', title:'Save a KPI dashboard', kind:'local', allowed:anyone,
+  validate:raw=>checkObject(raw,{title:{kind:'string',label:'the dashboard title',required:true,max:80},
+    resultIds:{kind:'strings',label:'the KPI results',required:true,min:1,max:12}}),
+  async run(ctx,input:{title:string;resultIds:string[]}):Promise<CapResult> {
+    const chat=await conversation(ctx);
+    if(!chat.ok) return chat;
+    const {results}=outputsOf(chat.s), ids=[...new Set(input.resultIds)];
+    const selected:DataResult[]=[], sections:ReportSection[]=[], charts:Chart[]=[];
+    const methods:Record<string,'upload'|'link'|'microsoft'>={};
+    for(const id of ids){
+      const r=results.find(item=>item.id===id);
+      if(!r || !Array.isArray(r.query.measures)) return {ok:false,why:'Use a source result from this conversation for each KPI. '+id+' does not identify one.'};
+      const sourceId=r.source.sourceId ?? r.source.id;
+      const resolved=await resolveId(sourceId,ctx);
+      if('why' in resolved) return {ok:false,why:resolved.why};
+      if(resolved.kind==='workbook'){
+        const origin=resolved.source?.facts.origin;
+        methods[sourceId]=origin ? (origin.kind==='link'?'link':'microsoft') : 'upload';
+      }
+      selected.push(r);
+      const spec=fitChart({resultId:id,title:r.title,measure:0,type:r.query.time?'line':'bar'},r);
+      if(r.result.groups.length>1 && !('why' in seriesOf(spec,new Map([[id,r]])))){
+        const chart:Chart={id:'chart-'+id,versions:[spec],at:ctx.now};
+        charts.push(chart);
+        sections.push({id:'panel-'+id,kind:'chart',heading:r.title,chartId:chart.id,evidence:[id]});
+      } else sections.push({id:'panel-'+id,kind:'table',heading:r.title,resultId:id,evidence:[id]});
+    }
+    const {dashboardWithSources}=await import('../colleague/dashboardTracking');
+    const client=(await activeClientNow()).client;
+    const fingerprint=new TextEncoder().encode(JSON.stringify([chat.s.id,input.title,ids]));
+    const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprint));
+    const reportId='kpi-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    const publish=async()=>{
+      const existing=(await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
+      if(existing) return existing;
+      return dashboardWithSources(ctx,client,{id:reportId,title:input.title,sections,charts,
+        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods});
+    };
+    const saved=globalThis.navigator?.locks ? await navigator.locks.request(reportId,publish) : await publish();
+    const ref=artifactRef(saved);
+    return {ok:true,says:'Saved “'+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
+      refs:[ref],show:ref,data:{artifactId:saved.id,metrics:saved.metrics,sourceResults:ids}};
+  },
+};
+
 /* ── open_artifact ── */
 export const openArtifact: Capability = {
   name: 'open_artifact', title: 'Open an artifact', kind: 'local',
@@ -1341,4 +1387,4 @@ export const earlierReports: Capability = {
   },
 };
 
-export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, openArtifact];
+export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, saveDashboard, openArtifact];

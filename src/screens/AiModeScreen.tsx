@@ -1600,23 +1600,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
+        const dashboardRef=[...steps.values()].reverse().find(s=>s.name==='save_dashboard' && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
         const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
           const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
-          return { ...rest, ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
+          return { ...rest, ...(dashboardRef ? {artifactId:dashboardRef.id} : {}), ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
         let dashboardSaid = '';
-        if (!end.stopped && !stopAsk.current && writing?.html) {
+        if (!dashboardRef && !end.stopped && !stopAsk.current && writing?.html) {
           const hasDocument = [...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'));
           if (hasDocument) dashboardSaid = await exportDocument(cid, { turnId: rid });
           else if (!end.reply.trim().endsWith('?')) {
             dashboardSaid = 'There is no saved document from this reply to export as HTML.';
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
           }
-        } else if (!end.stopped && !stopAsk.current && dashboardAsked(request)) {
+        } else if (!dashboardRef && !end.stopped && !stopAsk.current && dashboardAsked(request)) {
           try {
             const saved = await dashboardFromChat(cid, rid);
             let trackingLive = !!saved?.artifact.tracking;
