@@ -2009,17 +2009,24 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         return true;
       }
     }
-    const designEdit = workOpen && work?.kind === 'artifact' && dashboardEdit(text);
+    const designEdit = (workOpen || fromDashboardShelf) && work?.kind === 'artifact' && dashboardEdit(text);
     if (designEdit && work) {
       const {editDashboardDesign} = await import('../colleague/dashboardTracking');
       let reply: string;
+      let savedId:string|undefined;
       setWorkSays('Updating the dashboard…');
       try {
-        await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
-        reply = designEdit.column ? (designEdit.column.remove ? 'Removed the '+designEdit.column.field+' filter.' : 'The '+designEdit.column.field+' filter is ready on this dashboard.' ) : 'I updated this dashboard and kept your view.';
+        const saved=await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
+        savedId=saved.id;
+        const filter=designEdit.column;
+        if(!filter) reply='I updated this dashboard and kept your view.';
+        else if(filter.remove) reply='Removed the '+filter.field+' filter.';
+        else if(filter.range) reply='Showing '+filter.field+' from '+filter.range[0]+' to '+filter.range[1]+' on this dashboard.';
+        else if(filter.value) reply='Showing '+filter.field+' = '+filter.value+' on this dashboard.';
+        else reply='The '+filter.field+' filter is ready on this dashboard.';
       } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
       finally { setWorkSays(''); }
-      await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true});
+      await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true,...(savedId ? {artifactId:savedId} : {})});
       if (hall) setHallGlass(reply);
       if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(reply); speak(reply,finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });}
       return true;

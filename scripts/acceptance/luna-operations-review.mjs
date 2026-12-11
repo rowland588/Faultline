@@ -63,6 +63,8 @@ try {
   };
   await ask('Add a filter for Line');
   await page.getByText('The Line filter is ready on this dashboard.',{exact:true}).first().waitFor();
+  await ask('Filter Line to Line A');
+  await page.getByText('Showing Line = Line A on this dashboard.',{exact:true}).first().waitFor();
   await ask('Add a filter for Operator');
   await page.getByText(/no column matching “Operator”/).first().waitFor();
   const check=await page.evaluate(async id=>{
