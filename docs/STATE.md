@@ -1,5 +1,10 @@
 # Luna — current state, 2 December 2026
 
+## Excel dashboard navigation and spoken edits · 11 December 2026
+
+Multi-topic boards offer Overview, per-topic analysis, Full analysis and Sources. The open dashboard supports workbook-column filter creation, exact values, inclusive numeric ranges and removal through chat or voice. Refresh validates each source before replacing the saved dashboard.
+
+
 ## Excel dashboard creation · 11 December 2026
 
 The live Excel exam established sample giveaway and nominal yield but the dashboard turn repeatedly listed Artifacts while waiting for its own turn to finish. The colleague can now call `save_dashboard` with verified result IDs during the conversation. The app validates the selected sources, builds the interactive charts and returns the stored artifact ID and figures immediately. Its chat receipt reopens that artifact. The app still supports converting a previous chat result directly.

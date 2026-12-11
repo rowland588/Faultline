@@ -1,5 +1,14 @@
 # Luna dashboards from the business’s own files
 
+## How a dashboard grows
+
+A weekly operations review opens on its decision. The overview shows a reconciled shortfall when the production and planning measures match, representative KPIs and the leading chart. Select a topic for its charts, measures and contributing cells. Full analysis exposes every panel. Sources records where the results came from. The same navigation works in downloaded HTML on a phone, with a keyboard or offline.
+
+New weekly editions update the existing measures. A new source contributes views according to the measures actually bound to the dashboard. Two files describing good units and planned units can share Production. A specific downtime measure adds Downtime. An unfamiliar measure keeps its source sheet label. Grouping is presentation only. It never joins facts, changes denominators or establishes causes.
+
+While the dashboard is open, say “Add a filter for Shift”, “Filter Shift to Nights”, “Filter Pressure between 2 and 5”, or “Remove the Shift filter”. Open a KPI card and say “Filter Shift to Nights on this chart” to change just its bound result. Luna checks a dashboard-wide field on every bound source before saving. An incompatible sheet leaves the previous dashboard available and is named in the reply. The filter applies on refresh, on later deliveries and when asking from a dashboard-bound result. For other layouts or wording, verify before claiming support. A downloaded HTML snapshot supports exploration of the saved figures. Refreshing workbooks and changing query filters use the saved dashboard in Luna.
+
+
 **Architecture and delivery plan · 11 December 2026.** This is the target design. The baseline below describes the code inspected at `ee11aedf`. Each release must earn its own acceptance evidence.
 
 ## The experience to build
