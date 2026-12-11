@@ -699,6 +699,12 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
     input_schema: obj({ words: str('Words in its title', 120) }, []),
   },
   {
+    name: 'save_dashboard',
+    kind: 'local',
+    description: 'Create and save an interactive HTML KPI dashboard in Artifacts immediately. Supply one verified query_data result ID per requested KPI from this conversation. Query site, line and period together where available. The app builds charts, drill-downs and source links and returns the saved artifact ID. No separate chart, presentation or search is required.',
+    input_schema: obj({ title: str('Dashboard title',80), resultIds: {type:'array',minItems:1,maxItems:12,items:str('A saved KPI result ID',80)} }, ['title','resultIds']),
+  },
+  {
     name: 'open_artifact',
     kind: 'local',
     description: 'Open an Artifacts file in the work pane — by artifactId from list_artifacts, or words in its title. If neither is given, opens the newest. Dashboards regenerate from data Luna already has. Never send the person hunting in a menu. Another customer\'s artifact is refused.',

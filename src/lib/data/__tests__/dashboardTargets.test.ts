@@ -36,7 +36,7 @@ describe('Excel dashboard targets',()=>{
     const r=reading('M','OEE',0.82);
     r.result.derived=[{as:'OEE',op:'ratio',a:'Good seconds',b:'Planned seconds',format:'percent'}];
     const html=reportHtmlDocument({dashboard:true,targets:{'M/0':{direction:'at-least',value:85,warning:80}},
-      report:{id:'h',title:'Review',form:'report',at:0,updated:0,version:1,sections:[{id:'x',kind:'table',resultId:r.id,evidence:[r.id]}]},
+      report:{id:'h',title:'Review',form:'report',at:0,updated:0,version:1,sections:[{id:'x',kind:'table',heading:'OEE',resultId:r.id,evidence:[r.id]}]},
       results:new Map([[r.id,r]]),charts:new Map(),printed:'Today'});
     expect(html).toContain('data-tone="warning"');expect(html).toContain('Near target');expect(html).toContain('Minimum 85%');
   });

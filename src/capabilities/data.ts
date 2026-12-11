@@ -1293,6 +1293,53 @@ export const listArtifacts: Capability = {
   },
 };
 
+/** Publish selected source results during the turn, with a receipt the model can verify. */
+export const saveDashboard: Capability = {
+  name:'save_dashboard', title:'Save a KPI dashboard', kind:'local', allowed:anyone,
+  validate:raw=>checkObject(raw,{title:{kind:'string',label:'the dashboard title',required:true,max:80},
+    resultIds:{kind:'strings',label:'the KPI results',required:true,min:1,max:12}}),
+  async run(ctx,input:{title:string;resultIds:string[]}):Promise<CapResult> {
+    const chat=await conversation(ctx);
+    if(!chat.ok) return chat;
+    const {results}=outputsOf(chat.s), ids=[...new Set(input.resultIds)];
+    const selected:DataResult[]=[], sections:ReportSection[]=[], charts:Chart[]=[];
+    const methods:Record<string,'upload'|'link'|'microsoft'>={};
+    for(const id of ids){
+      const r=results.find(item=>item.id===id);
+      if(!r || !Array.isArray(r.query.measures)) return {ok:false,why:'Use a source result from this conversation for each KPI. '+id+' does not identify one.'};
+      const sourceId=r.source.sourceId ?? r.source.id;
+      const resolved=await resolveId(sourceId,ctx);
+      if('why' in resolved) return {ok:false,why:resolved.why};
+      if(resolved.kind==='workbook'){
+        const origin=resolved.source?.facts.origin;
+        methods[sourceId]=origin ? (origin.kind==='link'?'link':'microsoft') : 'upload';
+      }
+      selected.push(r);
+      const spec=fitChart({resultId:id,title:r.title,measure:0,type:r.query.time?'line':'bar'},r);
+      if(r.result.groups.length>1 && !('why' in seriesOf(spec,new Map([[id,r]])))){
+        const chart:Chart={id:'chart-'+id,versions:[spec],at:ctx.now};
+        charts.push(chart);
+        sections.push({id:'panel-'+id,kind:'chart',heading:r.title,chartId:chart.id,evidence:[id]});
+      } else sections.push({id:'panel-'+id,kind:'table',heading:r.title,resultId:id,evidence:[id]});
+    }
+    const {dashboardWithSources}=await import('../colleague/dashboardTracking');
+    const client=(await activeClientNow()).client;
+    const fingerprint=new TextEncoder().encode(JSON.stringify([chat.s.id,input.title,ids]));
+    const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprint));
+    const reportId='kpi-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    const publish=async()=>{
+      const existing=(await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
+      if(existing) return existing;
+      return dashboardWithSources(ctx,client,{id:reportId,title:input.title,sections,charts,
+        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods});
+    };
+    const saved=globalThis.navigator?.locks ? await navigator.locks.request(reportId,publish) : await publish();
+    const ref=artifactRef(saved);
+    return {ok:true,says:'Saved “'+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
+      refs:[ref],show:ref,data:{artifactId:saved.id,metrics:saved.metrics,sourceResults:ids}};
+  },
+};
+
 /* ── open_artifact ── */
 export const openArtifact: Capability = {
   name: 'open_artifact', title: 'Open an artifact', kind: 'local',
@@ -1341,4 +1388,4 @@ export const earlierReports: Capability = {
   },
 };
 
-export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, openArtifact];
+export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, saveDashboard, openArtifact];

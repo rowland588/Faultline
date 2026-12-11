@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Excel dashboard creation · 11 December 2026
+
+The live Excel exam established sample giveaway and nominal yield but the dashboard turn repeatedly listed Artifacts while waiting for its own turn to finish. The colleague can now call `save_dashboard` with verified result IDs during the conversation. The app validates the selected sources, builds the interactive charts and returns the stored artifact ID and figures immediately. Its chat receipt reopens that artifact. The app still supports converting a previous chat result directly.
+
 ## Excel dashboard targets · 11 December 2026
 
 HTML dashboards show green and red status labels against comparable output plans. A user can set a minimum, maximum and optional amber warning in the KPI’s displayed units. Missing or incomplete readings remain neutral. The saved target applies to filtered views, refreshes and HTML downloads. The output gap chart can compare separate Excel sources when units, site, line and period match.
