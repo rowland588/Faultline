@@ -20,20 +20,26 @@ export function productionPair(columns: readonly string[]) {
   if (unit && unit === quantity(plans[0])?.unit) return {actual:actuals[0], plan:plans[0], unit};
 }
 
-const lineAxis = /^(?:(?:production|packing) )?line(?: name| id| number)?$/i;
+export const lineAxis = /^(?:(?:production|packing) )?line(?: name| id| number)?$/i;
+export const siteAxis = /^(?:site|plant|factory)(?: name| id| code)?$/i;
 const fmt = (n:number) => n.toLocaleString('en-GB',{maximumFractionDigits:2});
 
 function lineReading(r:DataResult, indices:number[]) {
   const q = r.result;
   const line = q.groupBy.findIndex(label => lineAxis.test(label));
   const date = q.groupBy.findIndex(label => / by (?:day|week|month|year)$/i.test(label));
-  if (line < 0 || q.groupBy.length !== (date < 0 ? 1 : 2) || !q.rowsMatched || !q.groups.length
+  const site = q.groupBy.findIndex(label => siteAxis.test(label));
+  const labels = new Map<string, string>();
+  if (line < 0 || q.groupBy.length !== 1 + Number(date >= 0) + Number(site >= 0) || !q.rowsMatched || !q.groups.length
     || q.top || q.only || q.groups.length !== q.groupsTotal || q.notes.some(note=>/rest were not counted/i.test(note))
     || q.skipped.some(s=>s.count && indices.some(i=>q.measures[i]===s.measure))) return;
   const lines = new Map<string, number[]>(), periods = new Set<string>();
   for (const group of q.groups) {
-    const key = group.key[line]?.trim();
-    if (!key || key === '(blank)') return;
+    const name = group.key[line]?.trim();
+    const location = site >= 0 ? group.key[site]?.trim() : undefined;
+    if (!name || name === '(blank)' || (site >= 0 && (!location || location === '(blank)'))) return;
+    const key = JSON.stringify([location ?? null, name]);
+    labels.set(key, location ? location + ' · ' + name : name);
     const values = lines.get(key) ?? indices.map(()=>0);
     for (const [j,index] of indices.entries()) {
       const value = group.values[index];
@@ -47,7 +53,7 @@ function lineReading(r:DataResult, indices:number[]) {
       periods.add(period);
     }
   }
-  return {lines,periods};
+  return {lines,labels,periods,bySite:site >= 0};
 }
 
 export function operationsReview(results:readonly DataResult[]) {
@@ -62,7 +68,7 @@ export function operationsReview(results:readonly DataResult[]) {
   });
   if (candidates.length !== 1) return;
   const {r,pair,reading} = candidates[0];
-  const rows = [...reading.lines].map(([line,[actual,plan]])=>({line,actual,plan,gap:plan-actual}))
+  const rows = [...reading.lines].map(([key,[actual,plan]])=>({key,line:reading.labels.get(key) ?? key,actual,plan,gap:plan-actual}))
     .sort((a,b)=>b.gap-a.gap || a.line.localeCompare(b.line));
   const actual=rows.reduce((n,row)=>n+row.actual,0), plan=rows.reduce((n,row)=>n+row.plan,0);
   if (plan <= 0) return;
@@ -75,8 +81,8 @@ export function operationsReview(results:readonly DataResult[]) {
     const indices=s.result.measures.flatMap((m,i)=> /^sum of (?:stop|lost|downtime) minutes$/i.test(m) || (/^sum of minutes$/i.test(m) && /\b(?:stops?|downtime)\b/i.test(s.source.name+' '+s.result.sheet)) ? [i] : []);
     if (indices.length!==1) return [];
     const found=lineReading(s,indices);
-    if (!found || found.periods.size!==reading.periods.size || [...found.periods].some(p=>!reading.periods.has(p))) return [];
-    return [{s,lines:found.lines}];
+    if (!found || found.bySite!==reading.bySite || [...found.lines.keys()].some(key=>!reading.lines.has(key)) || found.periods.size!==reading.periods.size || [...found.periods].some(p=>!reading.periods.has(p))) return [];
+    return [{s,lines:found.lines,labels:found.labels}];
   });
   const stop = stops.length===1 ? stops[0] : undefined;
   const investigation:string[]=[];
@@ -88,10 +94,10 @@ export function operationsReview(results:readonly DataResult[]) {
   }
   if (stop) {
     const max=[...stop.lines.values()].reduce((highest,[n])=>Math.max(highest,n),0);
-    const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>k);
+    const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>stop.labels.get(k) ?? k);
     if (max>0 && stop.lines.size===1) investigation.push(leaders[0]+' recorded '+fmt(max)+' min of stops in this view.');
     else if (max>0) investigation.push(leaders.join(', ')+' recorded the most stop time ('+fmt(max)+' min). Check the event records before attributing the output gap to stops.');
   }
-  return {lead,balance,investigation,rows:rows.map(row=>({...row, minutes:stop?.lines.get(row.line)?.[0]})),hasStops:!!stop,
+  return {lead,balance,investigation,rows:rows.map(({key,...row})=>({...row, minutes:stop?.lines.get(key)?.[0]})),hasStops:!!stop,
     sources:[r,...(stop?[stop.s]:[])].map(s=>s.source.name+' › '+s.result.sheet)};
 }

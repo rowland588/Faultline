@@ -29,6 +29,7 @@
  *   node scripts/acceptance/microsoft-files.mjs   (SMOKE_BASE, as smoke) */
 import { savedWorkbookReading } from '../lib/workbookReading.mjs';
 import { execFileSync } from 'node:child_process';
+import XLSX from 'xlsx';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,9 @@ const WB = join(dir, 'Shift report September.xlsx');
 execFileSync('node', ['scripts/workbook/make-marked-workbook.mjs', WB], { stdio: 'ignore' });
 const WB_BYTES = readFileSync(WB);
 execFileSync('node', ['scripts/workbook/make-reading-workbooks.mjs', dir], { stdio: 'ignore' });
+const legacyBook=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(legacyBook,XLSX.utils.aoa_to_sheet([['Machine','Minutes'],['Filler',14],['Sealer',9]]),'Stops');
+const legacy=XLSX.write(legacyBook,{type:'buffer',bookType:'biff8'});
 const MONTH = m => readFileSync(join(dir, `shift-report-${m}.xlsx`));
 const ID = '1a2b3c4d-1234-5678-9abc-1234567890ab';
 const b64url = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -88,7 +92,7 @@ await ctx.route('https://graph.microsoft.com/**', async r => {
   if (p === '/me') return json({ id: 'user-1', displayName: 'Pat Example' });
   if (p === '/me/drive/recent') return json({ error: { code: 'notSupported', message: 'Deprecated endpoint' } }, 400);
   if (p === '/me/drive/root/children') return json({ value: [file('P1', 'line photo.png', 9000), file('F2', 'Notes.xlsx', 3000), { id: 'F1', name: 'Reports', folder: { childCount: 2 }, parentReference: { driveId: 'D1' } }, { id: 'F3', name: 'Locked', folder: { childCount: 1 }, parentReference: { driveId: 'D1' } }] });
-  if (p === '/drives/D1/items/F1/children') return json({ value: [file('W1', 'Shift report September.xlsx', WB_BYTES.length, { '@microsoft.graph.downloadUrl': 'https://dl.example-files.test/sep' }), file('W0', 'Old summary.xls', 4000), { id: 'F4', name: 'Monthly', folder: { childCount: 2 }, parentReference: { driveId: 'D1' } }] });
+  if (p === '/drives/D1/items/F1/children') return json({ value: [file('W1', 'Shift report September.xlsx', WB_BYTES.length, { '@microsoft.graph.downloadUrl': 'https://dl.example-files.test/sep' }), file('W0', 'Old summary.xls', legacy.length, {'@microsoft.graph.downloadUrl':'https://dl.example-files.test/legacy'}), { id: 'F4', name: 'Monthly', folder: { childCount: 2 }, parentReference: { driveId: 'D1' } }] });
   if (p === '/drives/D1/items/F4/children') return json({ value: ['april', 'march'].map(m => file(`M-${m}`, `shift-report-${m}.xlsx`, MONTH(m).length, { '@microsoft.graph.downloadUrl': `https://dl.example-files.test/${m}` })) });
   if (p === '/drives/D1/items/F3/children') return json({ error: { code: 'accessDenied' } }, 403);
   if (p === '/sites/example.sharepoint.com:/sites/Operations') return json({ id: 'S1', displayName: 'Customer Operations', webUrl: 'https://example.sharepoint.com/sites/Operations' });
@@ -98,7 +102,7 @@ await ctx.route('https://graph.microsoft.com/**', async r => {
   if (p === '/drives/D1/items/W1') return json(file('W1', 'Shift report September.xlsx', WB_BYTES.length, { eTag: version.eTag, lastModifiedDateTime: version.at, '@microsoft.graph.downloadUrl': 'https://dl.example-files.test/sep' }));
   return json({ error: { code: 'itemNotFound' } }, 404);
 });
-await ctx.route('https://dl.example-files.test/**', r => { const m = /\/(march|april)$/.exec(new URL(r.request().url()).pathname)?.[1]; return r.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, body: m ? MONTH(m) : WB_BYTES }); });
+await ctx.route('https://dl.example-files.test/**', r => { const m = /\/(march|april)$/.exec(new URL(r.request().url()).pathname)?.[1]; return r.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, body: r.request().url().endsWith('/legacy') ? legacy : m ? MONTH(m) : WB_BYTES }); });
 
 /* since 21 November ＋ has ONE Connect row and its sheet asks what to: Microsoft 365 is one of its two answers (colleague/ConnectSheet) */
 const plus = async () => { await page.locator('.ai[data-ai-slot="page"] .ai-plus').click(); await page.waitForTimeout(300); await page.locator('[data-connect-open]').click(); await page.locator('[data-connect-to="microsoft"]').click(); await page.waitForTimeout(600); };
@@ -140,9 +144,6 @@ const mine = (await page.locator('[data-ms-item]').evaluateAll(es => es.map(e =>
 ok(mine.join(' | ') === 'Locked | Reports | Notes.xlsx', `3 folders first, then the files Faultline can read — no picture (${mine.join(' | ')})`);
 await page.locator('[data-ms-item="Reports"]').click(); await page.waitForTimeout(800);
 ok(/My files › Reports/.test(await t.words('[data-ms-where]')) && (await page.locator('.msp-back').count()) === 1, '3 a folder opened, its path said and the way back');
-await page.locator('[data-ms-item="Old summary.xls"]').click(); await page.waitForTimeout(300);
-ok(!/save it as \.xlsx/.test(await t.words('[data-ms-error]')), '3 an .xls is not refused as an old format');
-
 /* ---- 4 · a workbook chosen and read ---- */
 const before = await page.locator('.ai-turn.is-colleague [data-ai-code]').count();
 await page.locator('[data-ms-item="Shift report September.xlsx"]').click();
@@ -233,8 +234,17 @@ const origins10 = await page.evaluate(async () => (await (await import('/src/db.
 ok(origins10.join(' | ') === 'M-april My files › Reports › Monthly › shift-report-april.xlsx | M-march My files › Reports › Monthly › shift-report-march.xlsx', `10 each in the register with its own origin and path (${origins10.join(' | ')})`);
 ok(asks.length === 0, `10 no request to the gateway (${asks.length})`);
 await plus();
+await page.getByRole('tab',{name:'My files'}).click();
+await page.locator('[data-ms-item="Reports"]').click();
+await page.locator('[data-ms-item="Old summary.xls"]').click();
+await page.waitForFunction(async ()=>{
+  const {listAllStudies}=await import('/src/db.ts');
+  return (await listAllStudies()).some(s=>s.tool==='source' && s.facts?.source?.fileName==='Old summary.xls' && s.facts?.source?.status==='ready');
+},undefined,{timeout:60000});
+ok(true,'10 the legacy Excel workbook was read and registered as ready');
 
 /* ---- 7 · Sign out ---- */
+await plus();
 await page.locator('[data-ms-who] .linkish').click(); await page.waitForTimeout(400);
 ok((await page.locator('[data-ms-signin-go]').count()) === 1 && await page.evaluate(() => localStorage.getItem('faultline.ms.session')) === null, '7 Sign out forgets the sign-in on this device');
 

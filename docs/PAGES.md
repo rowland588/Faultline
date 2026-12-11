@@ -4,7 +4,7 @@
 
 ### Workbook dashboards in Luna
 
-When a sheet includes a clearly matched actual and plan, open the figure choice to review the comparison. Performance against plan shows the overall gap and the line breakdown. A separate stops workbook can supply recorded minutes. Ask “How are we doing against plan?” to hear the figures in the displayed dashboard.
+When a sheet includes a clearly matched actual and plan, open the figure choice to review the comparison. Performance against plan shows the overall gap and the line breakdown. When a newly connected sheet identifies both site and line, the breakdown keeps each site’s line separate. A separate stops workbook can supply recorded minutes. Ask “How are we doing against plan?” to hear the figures in the displayed dashboard.
 
 A dashboard opened from Dashboards fills the main desktop canvas, with Luna’s conversation beside the figures. On a phone the dashboard uses the full screen. Touch a headline to inspect group values and example source cells. Filter view adjusts the current figures. Update files accepts a new period, a corrected period or a replacement of the full history for a manual workbook. Talk about this dashboard starts the existing voice conversation from the pane. The open view supplies visible measures, time and line scope, workbook sources and the selected measure to the conversation. A request to change a chart type or move a named panel updates the same artifact. Download HTML keeps the snapshot; a connected live download opens the authenticated dashboard.
 

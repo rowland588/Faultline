@@ -20,15 +20,16 @@ export async function querySeries(parts: SeriesPart[], query: Query, sides?: Loo
     const sheet = sheetOf(part.profile, query.sheet);
     if (sheet.derived || sheet.partOf || sheet.dataFrom !== base.dataFrom || JSON.stringify(part.profile.week) !== JSON.stringify(first.profile.week))
       throw new Error('These sheets use different reporting calendars, derived tables or header settings. Use a cumulative export for this calculation.');
-    const columns = new Map(base.columns.map((column, i) => {
+    const columns = new Map<number,ColumnProfile>();
+    for (const [i,column] of base.columns.entries()) {
       const matches = sheet.columns.filter(c => c.name === column.name);
       const found = matches[0];
       if (matches.length !== 1 || found.type !== column.type || !!found.percent !== !!column.percent || !!found.duration !== !!column.duration || found.typed?.unit !== column.typed?.unit)
-        throw new Error('The headings or units changed for “' + column.name + '” in ' + part.profile.name + '. The previous dashboard is still available.');
+        continue;
       formulaCounts[i].formulas += found.formulas;
       formulaCounts[i].formulasNoValue += found.formulasNoValue;
-      return [column.slot, found];
-    }));
+      columns.set(column.slot,found);
+    }
     const dictionary = (await stringsOf(part.store, part.profile)).map(text => {
       const existing = strings.get(text);
       if (existing !== undefined) return existing;
@@ -50,7 +51,11 @@ export async function querySeries(parts: SeriesPart[], query: Query, sides?: Loo
     const chunk = chunks[Number(match[3])];
     if (match[1] === 'rows') return chunk.part.store.get(rowsKey(chunk.sheet.index,chunk.ch));
     const physical = chunk.columns.get(Number(match[2]));
-    if (!physical) return undefined;
+    if (!physical) {
+      const expected=base.columns.find(c=>c.slot===Number(match[2]));
+      if (expected) throw new Error('The headings or units changed for “' + expected.name + '” in ' + chunk.part.profile.name + '. The previous dashboard is still available.');
+      return undefined;
+    }
     const bytes = await chunk.part.store.get(chunkKey(chunk.sheet.index, physical.slot, chunk.ch));
     if (!bytes) return undefined;
     const {n,kinds,vals} = unpackChunk(bytes);

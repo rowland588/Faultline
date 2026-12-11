@@ -8,8 +8,9 @@ import { profileHere } from '../lib/workbook/carry';
 import { fromBlob } from '../lib/workbook/zip';
 import { workbookDigest } from '../lib/workbook/contentDigest';
 import type { WorkbookProfile } from '../lib/workbook/read';
-import type { Measure } from '../lib/workbook/query';
-import { productionPair } from '../lib/data/operationsReview';
+import { LIMIT_MAX } from '../lib/workbook/groups';
+import type { Measure, Query } from '../lib/workbook/query';
+import { lineAxis, productionPair, siteAxis } from '../lib/data/operationsReview';
 import type { Chart } from '../lib/data/outputs';
 import { getStudy } from '../db';
 import { dashboardWithSources, type DashboardRecipe } from './dashboardTracking';
@@ -94,10 +95,18 @@ export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput
     const id = uid();
     const chartId = uid();
     const dates = sheet.columns.filter(c=>c.type==='date');
-    const line = sheet.columns.find(c=>/^(?:(?:production|packing) )?line(?: name| id| number)?$/i.test(c.name));
+    const line = sheet.columns.find(c=>lineAxis.test(c.name));
+    const sites = sheet.columns.filter(c=>siteAxis.test(c.name));
+    const groupBy = line ? [...(sites.length === 1 ? [sites[0].name] : []), line.name] : [];
+    const date = dates.length===1 ? dates[0] : undefined;
+    let time:Query['time'];
+    if (date) {
+      const days = date.min!==undefined && date.max!==undefined ? (date.max-date.min)/86_400_000 : 0;
+      time = {column:date.name,by:days>90 ? 'month' : days>31 ? 'week' : 'day'};
+    }
     const measure:Measure = operation === 'count' ? {op:'count'} : {op:operation,column};
     const label = (operation === 'count' ? 'Records' : (operation === 'avg' ? 'Average ' : 'Total ') + column) + ' · ' + file.name.replace(/\.[^.]+$/,'');
-    queries.push({id,title:label,source:{kind:'workbook',id:fileId,sourceId:source.id,name:file.name,sheet:sheet.name},query:{sheet:sheet.name,measures:planColumn ? [measure,{op:'sum',column:planColumn}] : [measure],...(dates.length===1 ? {time:{by:'day',column:dates[0].name}} : {}),...(line ? {groupBy:[line.name]} : {})}});
+    queries.push({id,title:label,source:{kind:'workbook',id:fileId,sourceId:source.id,name:file.name,sheet:sheet.name},query:{sheet:sheet.name,measures:planColumn ? [measure,{op:'sum',column:planColumn}] : [measure],...(time ? {time} : {}),...(groupBy.length ? {groupBy} : {}),...((time || groupBy.length) ? {limit:LIMIT_MAX} : {})}});
     if (dates.length===1 || line) {
       charts.push({id:chartId,at:ctx.now,versions:[{type:dates.length===1 ? 'line':'bar',measure:0,resultId:id,title:label}]});
       sections.push({id:uid(),kind:'chart',chartId,heading:label,evidence:[id]});
