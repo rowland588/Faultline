@@ -1,3 +1,4 @@
+import type { DashboardColumnFilter } from './dashboardColumnFilter';
 import { DashboardTargets } from './DashboardTargets';
 import { DashboardFileUpdate } from './DashboardFileUpdate';
 import { savedFilmPreview } from './lessonFilmPlayer';
@@ -8,7 +9,7 @@ import type { ColleagueTurn } from './conversation';
 import { dashboardDownload, illustratedHtml, type HtmlArtifact } from './htmlArtifacts';
 import type { CapCtx } from '../capabilities/types';
 import { onDataChange } from '../db';
-import { dashboardTimes, exploreDashboard, pinDashboardView, refreshDashboard, resetDashboardView } from './dashboardTracking';
+import { editDashboardDesign, dashboardTimes, exploreDashboard, pinDashboardView, refreshDashboard, resetDashboardView } from './dashboardTracking';
 import { customRange, explorationOn, kpiLabel, presetRange, RANGE_PRESETS, toggleKpi, type DashboardView, type DashboardViewState, type RangePreset } from './dashboardView';
 import { deliverBlob } from '../lib/savePdf';
 import { downloadBoardDocx } from './photoDocs/docx';
@@ -17,6 +18,23 @@ import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
+function ColumnFilter({rule,apply,title}:{rule:DashboardColumnFilter;title?:string;apply:(rule:DashboardColumnFilter)=>Promise<void>}) {
+  const [kind,setKind]=useState(rule.range?'range':'exact');
+  const [busy,setBusy]=useState(false);
+  return <form className="luna-kpi-target-form" onSubmit={async e=>{
+    e.preventDefault();const values=new FormData(e.currentTarget);
+    const value=String(values.get('value') ?? '').trim();
+    const changed:DashboardColumnFilter=kind==='range' ? {field:rule.field,resultId:rule.resultId,range:[Number(values.get('min')),Number(values.get('max'))]} : {field:rule.field,resultId:rule.resultId,value};
+    setBusy(true);try {await apply(changed);} finally {setBusy(false);}
+  }}>
+    <label>{title ? title+' · '+rule.field : rule.field}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="exact">Exact value</option><option value="range">Numeric range</option></select></label>
+    {kind==='exact' ? <input name="value" aria-label={rule.field+' value'} defaultValue={rule.value} placeholder="All values" /> : <>
+      <input name="min" aria-label={rule.field+' minimum'} type="number" step="any" required defaultValue={rule.range?.[0]} />
+      <input name="max" aria-label={rule.field+' maximum'} type="number" step="any" required defaultValue={rule.range?.[1]} /></>}
+    <button className="btn btn-sm" disabled={busy}>Apply filter</button>
+  </form>;
+}
+
 export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking, updating, onAddSource }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean; updating?: boolean; onAddSource?: () => void }) {
   const storedTracker=artifact.id.startsWith('demo-') && artifact.reportId.endsWith('-tracker') ? savedTrackerData(artifact.html) : undefined;
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
@@ -24,6 +42,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const [status, setStatus] = useState('');
   const [latest, setLatest] = useState<Pick<HtmlArtifact, 'id' | 'checkedAt' | 'recalculatedAt'>>();
   const [pending, setPending] = useState<DashboardView | null | undefined>(undefined);
+  const activeTopic = useRef<{artifact:string;key:string}>();
   const refresh = useRef<() => void>();
   const exploreAt = useRef({ html: artifact.viewHtml, at: artifact.recalculatedAt });
   exploreAt.current = { html: artifact.viewHtml, at: artifact.recalculatedAt };
@@ -202,6 +221,10 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
         {exploring && <button type="button" className="linkish" onClick={() => { setStatus('Updating figures…'); void pinDashboardView(context(), cid, artifact.id).catch(fail); }}>Pin this view for tracking</button>}
         {(exploring || pinned) && <button type="button" className="linkish" onClick={() => { setDraftFrom(undefined); setDraftTo(undefined); setStatus('Updating figures…'); void resetDashboardView(context(), cid, artifact.id).catch(fail); }}>Reset to latest</button>}
       </span></details>}
+      {canRegen && !!artifact.recipe?.columnFilters?.length && <details className="luna-target-menu"><summary>Workbook filters</summary>
+        {artifact.recipe.columnFilters.map(rule=><ColumnFilter key={JSON.stringify(rule)} rule={rule} title={artifact.recipe?.queries.find(q=>q.id===rule.resultId)?.title} apply={async update=>{
+          try {await editDashboardDesign(context(),cid,artifact.id,'',{column:update});setStatus('Filter updated.');}catch(e){fail(e);}
+        }}/>)}</details>}
       {canRegen && <DashboardTargets artifact={artifact} cid={cid} context={context} />}
       {canRegen && onAddSource && <button type="button" className="btn btn-sm" onClick={onAddSource}>Add data</button>}
       {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
@@ -210,9 +233,18 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
-      if (!hasRecipe || preview.playable || !onMeasure) return;
-      onMeasure();
+      if (!hasRecipe || preview.playable) return;
       const doc = event.currentTarget.contentDocument;
+      if (!doc) return;
+      const choices=Array.from(doc.querySelectorAll<HTMLInputElement>('.dashboard-views input[data-view-key]'));
+      const restored=choices.find(choice=>activeTopic.current?.artifact===artifact.id && choice.dataset.viewKey===activeTopic.current.key);
+      if (restored) restored.checked=true;
+      choices.forEach(choice=>choice.addEventListener('change',()=>{
+        activeTopic.current={artifact:artifact.id,key:choice.dataset.viewKey ?? 'overview'};
+        onMeasure?.();
+      }));
+      if (!onMeasure) return;
+      onMeasure();
       doc?.addEventListener('toggle', event => {
         const card = (event.target as Element | null)?.closest<HTMLDetailsElement>('details.metric-drill');
         if (card?.open) onMeasure(card.dataset.result, Number(card.dataset.measure));

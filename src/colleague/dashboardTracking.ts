@@ -14,6 +14,8 @@ import { reviseDashboard, type DashboardEdit } from './dashboardDesignEdit';
 import { applyEdition, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
 import { validDashboardTarget, type DashboardTarget, type DashboardTargets } from '../lib/data/dashboardTargets';
 
+import { workbookColumnFilter, type DashboardColumnFilter } from './dashboardColumnFilter';
+
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
 export interface DashboardRecipe {
   report: ConvReport;
@@ -22,6 +24,7 @@ export interface DashboardRecipe {
   client: string;
   manual?: Record<string, ManualSource>;
   targets?: DashboardTargets;
+  columnFilters?: DashboardColumnFilter[];
   showDates?: boolean;
   /** Per-source delivery in dashboards assembled from workbooks. */
   delivery?: Record<string,'upload'|'link'|'microsoft'>;
@@ -180,7 +183,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     const source = editions?.[0]?.sourceId ?? currentSource(sourceId, sources);
     const name = String(query.query.sheet ?? query.source.sheet ?? '');
     let schema: {columns:{name:string; type:string}[]} | undefined = sources.find(s => s.id === source)?.facts.sheets?.find(s => s.name === name);
-    if (sliceActive(slice) && !schema && query.source.kind === 'workbook') {
+    if ((sliceActive(slice) || recipe.columnFilters?.length) && !schema && query.source.kind === 'workbook') {
       const resolved = await resolveId(source, askCtx);
       if (resolved && !('why' in resolved) && resolved.kind === 'workbook') {
         const profile = await (await import('../lib/workbook/carry')).profileHere(resolved.fileId,resolved.name);
@@ -189,6 +192,11 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     }
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
+    const activeRules=(recipe.columnFilters ?? []).filter(rule=>!rule.resultId || rule.resultId===query.id);
+    for(const rule of activeRules) {
+      const filter=workbookColumnFilter(rule,schema?.columns ?? [],query.source.name+' › '+name);
+      if(filter) question.filters=[...(question.filters ?? []),filter];
+    }
     // Comparing actual and plan across files needs the complete set of site/line/period keys.
     // The conversational read keeps a short display list. Preserve short lists and explicit rankings.
     if ((question.limit ?? DEFAULT_QUERY_GROUPS) >= DEFAULT_QUERY_GROUPS && !question.top && !question.having && question.time
@@ -198,7 +206,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
     const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
-    found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
+    found.set(query.id, { ...query, ...(activeRules.length ? {query:{...query.query,filters:question.filters}} : {}), at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
   }
   return found;
 }
@@ -237,7 +245,8 @@ async function htmlFor(recipe: DashboardRecipe, title: string, results: Map<stri
   });
   const report = { ...recipe.report, title, sections };
   const [{ reportHtml }, { studyPictures }] = await Promise.all([import('../lib/data/reportHtml'), import('../lib/data/studyPicture')]);
-  const caption = sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) });
+  const fields=(recipe.columnFilters ?? []).filter(f=>f.value || f.range).map(f=>(f.resultId ? (recipe.queries.find(q=>q.id===f.resultId)?.title ?? 'Selected figure')+' · ' : '')+f.field+' · '+(f.range ? f.range.join(' – ') : f.value));
+  const caption = [sliceCaption({ from: slice?.from, to: slice?.to, hidden: picked.hidden.map(kpiLabel) }),...fields].filter(Boolean).join(' · ');
   const empty = !!(slice?.from && slice?.to) && rangeHasNoData(results.values());
   const sliceNote = caption || empty ? { ...(caption ? { caption } : {}), ...(empty ? { empty: true as const } : {}) } : undefined;
   const html = await reportHtml({ dashboard: true, targets:recipe.targets ?? {}, report, charts, results, pictures: await studyPictures(report), printed: new Date().toLocaleDateString('en-GB'), ...(sliceNote ? { slice: sliceNote } : {}) }).text();

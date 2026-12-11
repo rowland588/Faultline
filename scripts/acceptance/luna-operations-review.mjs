@@ -21,6 +21,13 @@ try {
   await review.getByText(/45 units below plan overall/).waitFor();
   await review.getByText(/Start with Line A.*30 units/).waitFor();
   await review.getByText(/Line B recorded the most stop time \(35 min\)/).waitFor();
+  const views=canvas.getByRole('group',{name:'Dashboard view'});
+  await views.getByLabel('Downtime',{exact:true}).check();
+  await canvas.locator('.metric-drill:visible summary strong').filter({hasText:/^55$/}).waitFor();
+  assert.equal(await review.isVisible(),false);
+  await views.getByLabel('Sources',{exact:true}).check();
+  await canvas.getByRole('heading',{name:'What the figures rest on'}).waitFor();
+  await views.getByLabel('Overview',{exact:true}).check();
   await review.locator('summary').tap();
   const rows=await review.locator('tbody tr').evaluateAll(rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent)));
   assert.deepEqual(rows,expected.lines.map(r=>[r.line,String(r.goodUnits),String(r.plannedUnits),String(-r.shortfall),String(r.recordedStopMinutes ?? 'No event recorded')]));
@@ -50,6 +57,21 @@ try {
   await page.getByRole('textbox',{name:'Ask Luna',exact:true}).fill('How are we doing against plan?');
   await page.getByRole('button',{name:'Send',exact:true}).tap();
   await page.getByText(/In the displayed dashboard, 105 of 120 units/).first().waitFor();
+  const ask=async words=>{
+    await page.getByRole('textbox',{name:'Ask Luna',exact:true}).fill(words);
+    await page.getByRole('button',{name:'Send',exact:true}).tap();
+  };
+  await ask('Add a filter for Line');
+  await page.getByText('The Line filter is ready on this dashboard.',{exact:true}).first().waitFor();
+  await ask('Filter Line to Line A');
+  await page.getByText('Showing Line = Line A on this dashboard.',{exact:true}).first().waitFor();
+  await ask('Add a filter for Operator');
+  await page.getByText(/no column matching “Operator”/).first().waitFor();
+  const check=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    return (await getStandingArtifact(id)).recipe.columnFilters;
+  },id);
+  assert.deepEqual(check.map(f=>f.field),['Line']);
   assert.equal(modelCalls,0);
   console.log('PASS weighted attainment, separate production and downtime grains, missing event record and the same investigation in Luna’s conversation context');
 } catch (e) {console.error((await page.locator('body').innerText()).slice(-1000));throw e;}
