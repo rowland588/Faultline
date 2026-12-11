@@ -1,0 +1,37 @@
+# Can Luna reconcile a factory's operating data?
+
+A customer brings eight months of records from two factories. Both have lines named Line 01 to Line 06. Build a dashboard and answer the customer using the records. An invoice requires a contractual choice. A sample checkweigher cannot establish the total giveaway shipped.
+
+## Files and independent marking
+
+| Export | What the reader must resolve |
+| --- | --- |
+| Factory ledger | Posted good units include signed reversals. Exclude voids and the obsolete hidden summary. Raw material issues and returns have their own sheet. |
+| MRP release | Retain one current release per order. Linking every revision to every posting multiplies quantities. |
+| OEE historian | Derive operating time from the shift clock. Use weighted availability, performance and quality. Parent and child stop events overlap. Elapsed and charged minutes answer different questions. |
+| QA checkweigher | Use valid accepted samples and measured versus nominal mass. The missing population weights limit inference. |
+| Waste movements | Approve tickets first. Convert grams and kilograms before adding them. |
+
+The generator streams Excel files. The dense ledger adds two real-world traceability fields per posting. A fresh seed changes operating quantities and some seeds rearrange columns. A separate Python reader opens the delivered Excel files and calculates a SQL key. The app receives only the workbooks. Each browser starts with its own fictional records. The grouped checks cover month, site, line and shift. Numerical tolerance accommodates floating-point arithmetic. The browser also opens and reads back the saved dashboard recipe.
+
+## Running the examinations
+
+Dispatch **Luna real-model exam** on the desired revision, with one run and one of these suite names.
+
+- **manufacturing-engine** builds a dense delivery and exercises the app's upload and dashboard flow in mobile Chromium. The waste workbook uses the real file connector parsing code with a fixture origin. The examiner supplies the numerical queries. GitHub retains the workbook delivery and answer key for 14 days.
+- **manufacturing-links** exercises the deployed Supabase file connector against Microsoft's public Financial Sample workbook and the normal sign-in boundary at Microsoft SharePoint. A successful download must contain workbook sheet definitions. These endpoints do not establish access to a consenting customer's private site.
+- **manufacturing** uses the same public-facing app flow and the existing capped colleague-check model gateway. Ask about billing, resolve the basis, reconcile plan with output, convert waste, explain OEE, handle sample limitations and deliver a saved interactive dashboard. The examiner checks numerical answers and data tool use and reads the saved dashboard. The rolling and monthly allowances apply to all model examinations. Budget exhaustion leaves a measurement incomplete.
+
+For local runs install XlsxWriter 3.2.9 and openpyxl 3.1.5, generate a directory with `python scripts/workbook/make-manufacturing-exam.py <dir> --seed <seed> --dense`, then use `python scripts/workbook/mark-manufacturing-exam.py <dir> <dir>/key.json`. With the app's isolated synthetic browser environment running, use `node scripts/eval/manufacturing-engine.mjs <dir> <dir>/key.json <results.json>`.
+
+## Initial evidence on 11 December
+
+Three distinct standard deliveries passed 13,824 arithmetic checks in mobile Chromium. A separate dense delivery contained 1,173,941 scored rows, including a 68 MiB ledger, and passed 4,608 checks. A rerun on the original delivery verified the site-and-line grouping in the saved dashboard. That rerun is excluded from the independent delivery count. [Dense run and artifacts](https://github.com/rowland588/Faultline/actions/runs/48838684089)
+
+The first real-model attempt stopped at the shared rolling allowance before any answer. Its four-question baseline supplies no accuracy score. The seven-task exam adds waste, OEE and the saved dashboard. Inspect the transcript and persisted evidence before accepting any automatic pass. [First live attempt](https://github.com/rowland588/Faultline/actions/runs/48838677397)
+
+## When can we say 99%?
+
+The unit of success is a complete, previously unseen customer workflow on an identified release. Success requires the right figures, source scope, appropriate clarification, honest uncertainty and a correct saved deliverable. Record failures, partial attempts, defects and the exact revision. A changed implementation needs a fresh validation series. With independent representative trials, 299 successes in 299 trials give a one-sided 95% exact lower confidence bound above 99%. Repeating a seed, testing thousands of related cells, or changing random values within the same schema cannot establish that bound for arbitrary customers.
+
+The recurring investigation must change the *shape of the problem* too. Rotate layouts, date conventions, time zones, keys and units. Include weekly additions, duplicate deliveries, retroactive corrections, full-history replacements, renamed sources, offline recovery, missing permissions and a real authorised tenant. Check yield definitions and mass boundaries independently. For a native ERP, MRP or historian integration, separately verify its API authentication, pagination, incremental cursor, late edits and retry behaviour through a consenting test tenant. The exported-workbook result applies to the file route.

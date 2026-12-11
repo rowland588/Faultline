@@ -21,12 +21,12 @@ on:
         required: true
         default: '1'
       suite:
-        description: 'manufacturing examines ambiguous and multi-file factory questions with the capped live model; manufacturing-engine runs a large offline reconciliation. Use grok-access for a model catalogue check without generating an answer or grok-hello for one metered greeting. Use actions for discussion, confirmation and saved tracker recall. Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
+        description: 'manufacturing-links checks the deployed file connector against Microsoft reference endpoints; manufacturing examines ambiguous and multi-file factory questions with the capped live model; manufacturing-engine runs a large offline reconciliation. Use grok-access for a model catalogue check without generating an answer or grok-hello for one metered greeting. Use actions for discussion, confirmation and saved tracker recall. Which exam: bagger (the 13 turns), packing (the packing-line investigation, marked by the records), workbook (a production log, ten questions, marked against its own figures) or analysis (the same log, six questions that are one question each: a share, a rate, a weekday, the top of each group, a condition, a change)'
         required: true
         default: 'bagger'
 
 concurrency:
-  group: ${{ inputs.suite == 'manufacturing-engine' && 'luna-offline-manufacturing' || 'luna-eval' }}
+  group: ${{ inputs.suite == 'manufacturing-links' && 'luna-reference-connectors' || inputs.suite == 'manufacturing-engine' && 'luna-offline-manufacturing' || 'luna-eval' }}
   cancel-in-progress: false
 
 jobs:
@@ -138,7 +138,11 @@ jobs:
         with:
           name: manufacturing-delivery
           path: ${{ runner.temp }}/pack
+      - name: Read the Microsoft sample workbook through the deployed file connector
+        if: inputs.suite == 'manufacturing-links'
+        run: LINK_CHECK_KEY="$LUNA_CHECK_KEY" node scripts/eval/link-real.mjs "$RUNNER_TEMP/eval-out" --reference-workbooks
       - name: The exam, against the live model
+        if: inputs.suite != 'manufacturing-links'
         shell: bash
         env:
           LUNA_EXAM_PROVIDER: ${{ inputs.provider }}

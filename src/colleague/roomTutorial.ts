@@ -43,7 +43,7 @@ export const roomLessons = [
     match: /kpi|html tracker|live html|interactive dashboard/i,
     example: 'Build an HTML tracker for my weekly KPIs',
     voice:
-      'I build HTML you can keep. Here is a working one, already organised. Change a number and the chart moves. Save it to Artifacts and it still works on its own. Open Dashboards on my home screen. Choose a saved dashboard to talk about its figures, or choose Make a dashboard to bring your files together. Add data brings in another source. In Data sources, update an uploaded file with next week’s copy. With actual and planned units by line, I can show which line missed plan. A separate stop log can show where the most time was recorded. Ask me how we are doing against plan. In a workbook dashboard, open a figure to see the contributing records, or talk to me about the view.',
+      'I build HTML you can keep. Here is a working one, already organised. Change a number and the chart moves. Save it to Artifacts and it still works on its own. Open Dashboards on my home screen. Choose a saved dashboard to talk about its figures, or choose Make a dashboard to bring your files together. Add data brings in another source. In Data sources, update an uploaded file with next week’s copy. With actual and planned units by line, I can show which line missed plan. When two sites use the same line name, the site heading keeps them separate. A separate stop log can show where the most time was recorded. Ask me how we are doing against plan. In a workbook dashboard, open a figure to see the contributing records, or talk to me about the view.',
   },
   {
     id: 'sop',

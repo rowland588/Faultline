@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Multi-source manufacturing exam · 11 December 2026
+
+A full-size Excel delivery exercises duplicate line names across sites, superseded releases, signed production reversals, overlapping stop events, mixed waste units and incomplete sample readings. New dashboard sources preserve explicit site and line. The independent SQL answer key, first results, real-model spending limit and evidence still needed are in [the examination record](LUNA-MANUFACTURING-DATA-EXAM.md).
+
 ## Vercel Git deployment triggers · 11 December 2026
 
 Only pushes to main trigger a Vercel deployment. Feature branches run GitHub checks. The previous ignored-build command queued branch previews and then marked each canceled. Vercel’s branch rules now prevent those deployments at the trigger. The registry test that timed out in production on 10 December already has its corrected 30-second timeout in main.

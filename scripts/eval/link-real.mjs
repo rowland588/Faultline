@@ -72,11 +72,15 @@ console.log(`The deployed link function: ${FN}\n`);
 { const r = await ask('https://example.com/a.xlsx', null); const good = !r.ok && r.status === 401; if (!good) failed++; console.log(`${good ? 'PASS' : 'FAIL'}  nobody signed in, no key → refused (${r.status} ${r.why})`); }
 { const r = await ask('https://example.com/a.xlsx', 'not-the-key-not-the-key-not-the-key'); const good = !r.ok && r.status === 401; if (!good) failed++; console.log(`${good ? 'PASS' : 'FAIL'}  a wrong key → refused (${r.status})`); }
 
-for (const [i, c] of CASES.entries()) {
+// The manufacturing exam exercises public reference data and the normal sign-in boundary.
+const selected = args.includes('--reference-workbooks')
+  ? CASES.filter(c => c.url === 'https://go.microsoft.com/fwlink/?LinkID=521962' || c.url === 'https://microsoft.sharepoint.com/_layouts/15/sharepoint.aspx')
+  : CASES;
+for (const [i, c] of selected.entries()) {
   let r;
   try { r = await ask(c.url); } catch (e) { r = { ok: false, status: 0, code: 'unreachable', why: String(e?.message ?? e) }; }
   const got = r.ok ? 'file' : r.code || `http-${r.status}`;
-  const good = c.want.includes(got);
+  const good = c.want.includes(got) && !(args.includes('--reference-workbooks') && r.ok && !sheetsOf(r.bytes).length);
   if (!good) failed++;
   let said;
   if (r.ok) {

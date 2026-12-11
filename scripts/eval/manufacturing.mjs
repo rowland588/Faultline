@@ -139,8 +139,8 @@ export async function manufacturingExam(t) {
       record=await t.page.evaluate(async ({cid,say})=>{
         const {getStudy}=await import('/src/db.ts');
         const turns=(await getStudy(cid))?.facts?.turns??[];const last=turns.at(-1);
-        if(last?.kind!=='reply'|| turns.at(-2)?.text!==say || (last.answering && last.answering!=='failed') || !last.text) return null;
-        return {reply:last.text,failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status}))};
+        if(last?.kind!=='reply'|| turns.at(-2)?.text!==say || (last.answering!=='failed' && (last.answering || !last.text))) return null;
+        return {reply:last.text || last.why || 'Request failed',failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status}))};
       },{cid:files.chat,say});
       if(record) break;
       await t.page.waitForTimeout(300);
