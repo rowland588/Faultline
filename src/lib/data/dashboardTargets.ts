@@ -3,11 +3,13 @@ import { productionComparisons } from './operationsReview';
 import type { DataResult } from './outputs';
 
 /** Limits are expressed in the displayed units, including percentage points. */
-export interface DashboardTarget { direction: 'at-least' | 'at-most'; value: number; warning?: number }
+export interface DashboardTarget { direction: 'at-least' | 'at-most' | 'between'; value: number; upper?: number; warning?: number }
 export type DashboardTargets = Record<string, DashboardTarget>;
 interface Status { tone: 'good' | 'bad' | 'warning' | 'neutral'; label: string; detail?: string }
 
 export function validDashboardTarget(target:DashboardTarget) {
+  if (target.direction==='between') return Number.isFinite(target.value) && typeof target.upper==='number' && Number.isFinite(target.upper) && target.upper>target.value
+    && (target.warning===undefined || (Number.isFinite(target.warning) && target.warning>0));
   const min=target.direction==='at-least';
   return (min || target.direction==='at-most') && Number.isFinite(target.value)
     && (target.warning===undefined || (Number.isFinite(target.warning) && (min ? target.warning<target.value : target.warning>target.value)));
@@ -41,6 +43,13 @@ export function dashboardStatuses(results: readonly DataResult[], targets: Dashb
     }
     if(!target || !validDashboardTarget(target)) continue;
     if(!usable(r,index)) {statuses.set(key,{tone:'neutral',label:'Insufficient data'}); continue;}
+    if (target.direction==='between' && target.upper!==undefined) {
+      const distance=Math.max(target.value-shown,shown-target.upper,0);
+      const tone=distance===0 ? 'good' : distance<=(target.warning ?? 0) ? 'warning' : 'bad';
+      statuses.set(key,{tone,label:tone==='good'?'Within range':tone==='warning'?'Near range':shown<target.value?'Below range':'Above range',
+        detail:'Target '+target.value.toLocaleString('en-GB',{maximumFractionDigits:8})+'–'+target.upper.toLocaleString('en-GB',{maximumFractionDigits:8})+(percent?'%':'')});
+      continue;
+    }
     const meets=target.direction==='at-most' ? shown<=target.value : shown>=target.value;
     const near=!meets && target.warning!==undefined && (target.direction==='at-most' ? shown<=target.warning : shown>=target.warning);
     const label=meets?'On target':near?'Near target':target.direction==='at-most'?'Above limit':'Below target';

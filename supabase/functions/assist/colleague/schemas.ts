@@ -701,8 +701,15 @@ export const CAPABILITY_SCHEMAS: CapabilitySchema[] = [
   {
     name: 'save_dashboard',
     kind: 'local',
-    description: 'Create and save an interactive HTML KPI dashboard in Artifacts immediately. Supply one verified query_data result ID per requested KPI from this conversation. Query site, line and period together where available. The app builds charts, drill-downs and source links and returns the saved artifact ID. No separate chart, presentation or search is required.',
-    input_schema: obj({ title: str('Dashboard title',80), resultIds: {type:'array',minItems:1,maxItems:12,items:str('A saved KPI result ID',80)} }, ['title','resultIds']),
+    description: 'Create and save an interactive HTML KPI dashboard in Artifacts immediately. Supply one verified query_data result ID per requested KPI from this conversation. Query site, line and period together where available. The app builds charts, drill-downs and source links and returns the saved artifact ID. For an explicit request to add figures to an existing dashboard, include its artifactId. Its title, existing figures and pages are preserved.',
+    input_schema: obj({ title: str('Dashboard title',80), artifactId:str('Existing dashboard to extend, when requested',120), resultIds: {type:'array',minItems:1,maxItems:12,items:str('A saved KPI result ID',80)} }, ['title','resultIds']),
+  },
+  {
+    name: 'compose_dashboard', kind: 'local',
+    description: 'Edit the same saved dashboard on an explicit design request. Create named pages, move a result and its charts to a page, place a Factory Science library film by exact or unique title, add an illustrated process sequence, set an analysis/briefing/wallboard layout, rename or remove a custom page. Removing a page returns its figures to their automatic subjects. Edits publish together after validation.',
+    input_schema: obj({artifactId:str('Authorised dashboard ID from save_dashboard or list_artifacts',120),
+      edits:{type:'array',minItems:1,maxItems:32,items:obj({op:{type:'string',enum:['create','move','film','remove','layout','diagram','rename']},
+        page:str('User-facing page title',80),subject:str('For move use a bound result ID, title or workbook name. For film use its Library title. For diagram separate supplied steps with arrows ->. For layout use analysis, briefing or wallboard. For rename use the new name.',240)},['op','page'])}},['artifactId','edits']),
   },
   {
     name: 'open_artifact',

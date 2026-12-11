@@ -1,7 +1,7 @@
 .dashboard-views{border:0;padding:0;margin:0 0 1.2rem;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
 .dashboard-views legend{font-size:.8rem;font-weight:700;color:var(--muted);padding:0 0 .3rem}
 .dashboard-views label{position:relative;cursor:pointer;border:1px solid #b6c8d1;background:#fff;border-radius:9px;color:#25465a;font-size:.95rem;font-weight:600;min-height:44px;padding:.55rem .9rem;display:inline-flex;align-items:center}
-.dashboard-views input{position:absolute;opacity:0;width:1px;height:1px}
+.dashboard-views input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .dashboard-views label:has(input:checked){background:#17394b;color:#fff;border-color:#17394b}
 .dashboard-views label:focus-within{outline:3px solid #1979a7;outline-offset:2px}
 @media screen{
@@ -11,3 +11,19 @@
  .dashboard:has(#view-sources:checked) .sources{display:block}
 }
 @media print{.dashboard-views{display:none}}
+
+.board-media figure{margin:1em 0}
+.board-media video{display:block;width:100%;max-height:65vh;background:#101820;border-radius:8px}
+.board-media figcaption{font-weight:650;margin-bottom:.5em}
+@media screen{.dashboard:has(#view-overview:checked) .board-media{display:none}}
+
+.board-focus{margin:1rem 0;padding:1rem clamp(1rem,3vw,2rem);background:#edf5f4;color:#183d42;border-left:4px solid #21636a}
+.board-focus h2{font-size:1.4rem}.board-focus h3{font-size:1rem}.board-focus p{max-width:76ch}
+@media screen{.dashboard:has(.topic-choice:checked) .board-focus,.dashboard:has(#view-sources:checked) .board-focus{display:none}}
+
+
+.board-focus>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1.4rem}
+.board-focus h3{margin:0 0 .3rem}.board-focus article>strong{font-size:1.8rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.board-focus article>span{font-weight:600}.board-focus article p{margin:.5rem 0;font-size:.94rem}
+.share-track{background:#c7dddb;border-radius:4px;height:.42rem;margin:.6rem 0;max-width:32rem}
+.share-track i{display:block;height:100%;border-radius:inherit;background:#337a80}

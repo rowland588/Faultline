@@ -98,10 +98,76 @@ try {
   const conversation=await page.locator('section.ai-main:visible').boundingBox();
   assert.ok(canvas.width>conversation.width*1.8 && canvas.x<conversation.x,'The dashboard has the main canvas alongside Luna ' + JSON.stringify({canvas,conversation}));
   await page.getByPlaceholder('Ask Luna about this dashboard…').waitFor();
+  const askBoard=async (words,label)=>{
+    await page.getByPlaceholder('Ask Luna about this dashboard…').fill(words);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByText(label,{exact:true}).first().waitFor();
+  };
+  await askBoard('Move Waste.xlsx to a separate page called Shift handover','Moved the result and its linked figures to Shift handover.');
+  await askBoard('Add film How Pack Weight Spread Creates Giveaway to page Shift handover','Added the film to Shift handover.');
+  await askBoard('Add a process diagram to page Shift handover: Inspect -> Weigh -> Record','Added the process diagram to Shift handover.');
+  await askBoard('Set page Shift handover to briefing','Applied the briefing layout to Shift handover.');
+  await views.getByLabel('Shift handover',{exact:true}).check();
+  await figure('Waste kg',9);
+  assert.equal(await frame.locator('.metric-drill:visible').count(),1);
+  await frame.getByText('Weigh',{exact:true}).waitFor();
+  assert.match(await frame.locator('video:visible').getAttribute('src'),/factory-science\/e05\.mp4$/);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Refresh now'}).tap();
+  await figure('Waste kg',9);
+  await frame.getByText('Weigh',{exact:true}).waitFor();
+  const edition=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const a=await getStandingArtifact(id);
+    return {id:a.id,pages:a.recipe.pages,html:a.html.includes('factory-science/e05.mp4')};
+  },id);
+  assert.equal(edition.id,id);
+  assert.deepEqual(edition.pages.map(p=>[p.name,p.layout,p.films,p.steps]),[['Shift handover','briefing',['e05'],['Inspect','Weigh','Record']]]);
+  assert.equal(edition.html,true);
+  const receipt=await page.evaluate(async({id,cid})=>{
+    const {runCall}=await import('/src/capabilities/registry.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const run=(edits,role={})=>runCall({conversationId:cid,now:Date.now(),...role},
+      {id:crypto.randomUUID(),name:'compose_dashboard',input:{artifactId:id,edits}},{confirmed:false});
+    const before=await getStandingArtifact(id);
+    const refused=await run([{op:'create',page:'Unsaved'},{op:'move',subject:'Unknown',page:'Unsaved'}]);
+    const denied=await run([{op:'create',page:'Read-only'}],{level:'client'});
+    const after=await getStandingArtifact(id);
+    const saved=await run([{op:'create',page:'Site meeting'},{op:'layout',page:'Site meeting',subject:'wallboard'}]);
+    if (!saved.ok) throw new Error('Composition tool refused: '+saved.why);
+    return {failed:!refused.ok,denied:!denied.ok,unchanged:JSON.stringify(before.recipe.pages)===JSON.stringify(after.recipe.pages),
+      saved:saved.ok && saved.data.artifactId===id && saved.data.pages.some(p=>p.name==='Site meeting' && p.layout==='wallboard')};
+  },{id,cid:record.cid});
+  assert.deepEqual(receipt,{failed:true,denied:true,unchanged:true,saved:true});
+  await page.setViewportSize({width:1440,height:900});
+  await askBoard('Undo the last page edit','Restored the previous page layout using the current data.');
+  await views.getByLabel('Site meeting',{exact:true}).waitFor({state:'detached'});
+  await views.getByLabel('Shift handover',{exact:true}).check();
+  await figure('Waste kg',9);
+  const addition=await page.evaluate(async({id,cid})=>{
+    const {runCall}=await import('/src/capabilities/registry.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const original=await getStandingArtifact(id);
+    const binding=original.recipe.queries.find(q=>q.source.name==='Waste.xlsx');
+    const ctx={conversationId:cid,now:Date.now()};
+    const call=(name,input)=>runCall(ctx,{id:crypto.randomUUID(),name,input},{confirmed:false});
+    const answer=await call('query_data',{source:binding.source.sourceId ?? binding.source.id,title:'Recorded waste by line',sheet:'Daily',groupBy:['Line'],measures:[{op:'sum',column:'Waste kg'}]});
+    if(!answer.ok)throw Error(answer.why);
+    const input={title:original.title,artifactId:id,resultIds:[answer.data.resultId]};
+    const appended=await call('save_dashboard',input);
+    if(!appended.ok)throw Error(appended.why);
+    const repeat=await call('save_dashboard',input);
+    if(!repeat.ok)throw Error(repeat.why);
+    const newest=await getStandingArtifact(id);
+    return {same:original.id===appended.data.artifactId && original.id===repeat.data.artifactId,
+      count:newest.recipe.queries.filter(q=>q.id===answer.data.resultId).length,
+      retained:newest.recipe.pages.some(p=>p.name==='Shift handover')};
+  },{id,cid:record.cid});
+  assert.deepEqual(addition,{same:true,count:1,retained:true});
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
   assert.equal(modelCalls,0);
-  console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with independent delivery modes and exact figures.');
+  console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with exact figures, a multimedia handover page, atomic layout edits, permission checks and undo on the same dashboard.');
 } catch(e) {
   console.error((await page.locator('body').innerText()).slice(-1800));
   throw e;

@@ -14,7 +14,7 @@ import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FOR
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
-import { dashboardEdit } from '../colleague/dashboardDesignEdit';
+import { dashboardEdit, multiPageEdit } from '../colleague/dashboardDesignEdit';
 import { asksForDisplayedPlan, displayedPlanAnswer, openDashboardContext } from '../colleague/openDashboardContext';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
@@ -1600,7 +1600,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const jobNow = currentThread(factsOfConversation(savedConversation).threads ?? [])?.job;
         const jobKept = jobNow && (jobNow.startedAt >= at || jobNow.steps.some(x => (x.at ?? 0) >= at)) ? jobNow : undefined;
         const offeringPresent = offerGraph && presentOffer(request);
-        const dashboardRef=[...steps.values()].reverse().find(s=>s.name==='save_dashboard' && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
+        const dashboardRef=[...steps.values()].reverse().find(s=>(s.name==='save_dashboard' || s.name==='compose_dashboard') && s.status==='done')?.refs.find(ref=>ref.kind==='artifact');
         const replyWords = presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
@@ -1800,6 +1800,38 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       }
     }
     if (discussionOnly(text)) return false;
+    const designEdit = (workOpen || fromDashboardShelf) && work?.kind === 'artifact' && savedArtifact?.recipe && dashboardEdit(text);
+    if (designEdit && work) {
+      const {editDashboardDesign} = await import('../colleague/dashboardTracking');
+      let reply: string;
+      let savedId:string|undefined;
+      setWorkSays('Updating the dashboard…');
+      try {
+        const saved=await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
+        savedId=saved.id;
+        const filter=designEdit.column;
+        if(designEdit.undoPages) reply='Restored the previous page layout using the current data.';
+        else if(designEdit.board) {
+          const edit=designEdit.board;
+          reply=edit.op==='remove' ? 'Removed the '+edit.page+' page. Its figures are available in their subject views.' :
+            edit.op==='rename' ? 'Renamed '+edit.page+' to '+edit.subject+'.' :
+            edit.op==='layout' ? 'Applied the '+edit.subject+' layout to '+edit.page+'.' :
+            edit.op==='diagram' ? 'Added the process diagram to '+edit.page+'.' :
+            edit.op==='create' ? 'The '+edit.page+' page is ready.' : (edit.op==='film' ? 'Added the film to ' : 'Moved the result and its linked figures to ')+edit.page+'.';
+        } else if(!filter) reply='I updated this dashboard and kept your view.';
+        else if(filter.remove) reply='Removed the '+filter.field+' filter.';
+        else if(filter.range) reply='Showing '+filter.field+' from '+filter.range[0]+' to '+filter.range[1]+' on this dashboard.';
+        else if(filter.value) reply='Showing '+filter.field+' = '+filter.value+' on this dashboard.';
+        else reply='The '+filter.field+' filter is ready on this dashboard.';
+        if(filter?.selected) reply+=' It applies only to the selected figure.';
+      } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
+      finally { setWorkSays(''); }
+      await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true,...(savedId ? {artifactId:savedId} : {})});
+      if (hall) setHallGlass(reply);
+      if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(reply); speak(reply,finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });}
+      return true;
+    }
+    if ((workOpen || fromDashboardShelf) && savedArtifact?.recipe && multiPageEdit(text)) return false;
     const photo = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
     if (photo) {
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: photo.words, byCode: photo.byCode, ...(photo.suggestions.length ? { suggestions: photo.suggestions } : {}), ...(photo.photoReading ? { photoReading: true } : {}), ...(photo.artifact ? { artifactId: photo.artifact.id } : {}) } as ColleagueTurn);
@@ -2008,29 +2040,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(answer); speak(answer,finished=>{if (finished) reopen(true,()=>vMove({type:'speak-end'})); else vMove({type:'speak-end'});});}
         return true;
       }
-    }
-    const designEdit = (workOpen || fromDashboardShelf) && work?.kind === 'artifact' && dashboardEdit(text);
-    if (designEdit && work) {
-      const {editDashboardDesign} = await import('../colleague/dashboardTracking');
-      let reply: string;
-      let savedId:string|undefined;
-      setWorkSays('Updating the dashboard…');
-      try {
-        const saved=await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
-        savedId=saved.id;
-        const filter=designEdit.column;
-        if(!filter) reply='I updated this dashboard and kept your view.';
-        else if(filter.remove) reply='Removed the '+filter.field+' filter.';
-        else if(filter.range) reply='Showing '+filter.field+' from '+filter.range[0]+' to '+filter.range[1]+' on this dashboard.';
-        else if(filter.value) reply='Showing '+filter.field+' = '+filter.value+' on this dashboard.';
-        else reply='The '+filter.field+' filter is ready on this dashboard.';
-        if(filter?.selected) reply+=' It applies only to the selected figure.';
-      } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
-      finally { setWorkSays(''); }
-      await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true,...(savedId ? {artifactId:savedId} : {})});
-      if (hall) setHallGlass(reply);
-      if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(reply); speak(reply,finished => { if (finished) reopen(true, () => vMove({type:'speak-end'})); else vMove({type:'speak-end'}); });}
-      return true;
     }
     const preceding = sourceTurn ? turns.find(t => t.id === sourceTurn) : turns.filter(t => !t.struck).slice(-1)[0];
     const pending = preceding?.kind === 'reply' && preceding.trackingOffer && preceding.artifactId

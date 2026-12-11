@@ -1,11 +1,19 @@
+import { composeBoard, readBoardEdit, type BoardEdit } from './dashboardComposition';
 import { readColumnEdit, type ColumnEdit } from './dashboardColumnFilter';
 import {chartNow, type ChartType} from '../lib/data/outputs';
 import type { DashboardRecipe } from './dashboardTracking';
 
-export interface DashboardEdit { type?:ChartType; position?:'first'|'last'; dates?:boolean; column?:ColumnEdit }
+export interface DashboardEdit { undoPages?:boolean; board?:BoardEdit; type?:ChartType; position?:'first'|'last'; dates?:boolean; column?:ColumnEdit }
+export const multiPageEdit=(words:string)=>/\bpage\b/i.test(words) && /\b(?:and|then)\s+(?:then\s+)?(?:create|add|move|rename|put|set|change|remove|delete)\b/i.test(words);
+
 /** Narrow, explicit edits can run without a model. Leave ordinary questions alone. */
 export function dashboardEdit(words:string): DashboardEdit | undefined {
   if (/\b(?:do not|don't|never)\s+(?:change|switch|move|replace|use|make)\b/i.test(words)) return;
+  // Send multi-step page requests to the composition tool as one transaction.
+  if (multiPageEdit(words)) return;
+  if (/^(?:luna[, ]+)?(?:please )?undo (?:the |my )?(?:last |previous )?(?:dashboard )?page (?:change|edit)[.! ]*$/i.test(words.trim())) return {undoPages:true};
+  const board=readBoardEdit(words);
+  if (board) return {board};
   const column=readColumnEdit(words);
   if(column) return {column};
   const dates = /\b(?:show|display|include|add|see)\b.*\bdate (?:range|ranges|window)\b/i.test(words);
@@ -20,6 +28,7 @@ export function dashboardEdit(words:string): DashboardEdit | undefined {
 }
 
 export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
+  if(edit.board) return composeBoard(recipe,edit.board,selectedResult);
   if(edit.column) {
     const {field,value,range,remove}=edit.column;
     const resultId=edit.column.selected ? selectedResult : edit.column.resultId;
@@ -47,4 +56,21 @@ export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:Dashb
   const sections = edit.position === 'first' ? [card,...others] : edit.position === 'last' ? [...others,card] : recipe.report.sections;
   const charts = recipe.charts.map(c=>edit.type && c.id === card.chartId ? {...c,versions:[{...chartNow(c),type:edit.type}]} : c);
   return {...recipe,...(edit.dates ? {showDates:true} : {}),report:{...recipe.report,sections},charts};
+}
+
+
+/** One checkpoint per successful composition, regardless of how many operations it contains.
+ * Only page descriptors are kept, so undo always reads the current workbook editions. */
+export function applyDashboardEdits(recipe:DashboardRecipe, changes:readonly {words:string;edit:DashboardEdit;selectedResult?:string}[]):DashboardRecipe {
+  if (changes.some(c=>c.edit.undoPages)) {
+    if (changes.length!==1) throw new Error('Undo the last page change on its own.');
+    const history=recipe.pageHistory ?? [];
+    if (!history.length) throw new Error('There is no earlier page layout to restore.');
+    return {...recipe,pages:history[history.length-1],pageHistory:history.slice(0,-1)};
+  }
+  const updated=changes.reduce((draft,c)=>reviseDashboard(draft,c.words,c.edit,c.selectedResult),recipe);
+  if (changes.some(c=>c.edit.board) && JSON.stringify(updated.pages ?? [])!==JSON.stringify(recipe.pages ?? [])) {
+    return {...updated,pageHistory:[...(recipe.pageHistory ?? []).slice(-7),recipe.pages ?? []]};
+  }
+  return updated;
 }

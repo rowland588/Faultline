@@ -1296,14 +1296,18 @@ export const listArtifacts: Capability = {
 export const saveDashboard: Capability = {
   name:'save_dashboard', title:'Save a KPI dashboard', kind:'local', allowed:anyone,
   validate:raw=>checkObject(raw,{title:{kind:'string',label:'the dashboard title',required:true,max:80},
+    artifactId:{kind:'string',label:'the existing dashboard ID',max:120},
     resultIds:{kind:'strings',label:'the KPI results',required:true,min:1,max:12}}),
-  async run(ctx,input:{title:string;resultIds:string[]}):Promise<CapResult> {
+  async run(ctx,input:{title:string;resultIds:string[];artifactId?:string}):Promise<CapResult> {
     const chat=await conversation(ctx);
     if(!chat.ok) return chat;
     const {results}=outputsOf(chat.s), ids=[...new Set(input.resultIds)];
+    const destination=input.artifactId ? (await artifactsInHand(ctx)).find(a=>a.id===input.artifactId && a.conversationId===chat.s.id) : undefined;
+    if (input.artifactId && (!destination?.recipe || ctx.level==='client')) return {ok:false,why:'Open the original dashboard in a conversation you can edit.'};
     const selected:DataResult[]=[], sections:ReportSection[]=[], charts:Chart[]=[];
     const methods:Record<string,'upload'|'link'|'microsoft'>={};
     for(const id of ids){
+      if (destination?.recipe?.queries.some(q=>q.id===id)) continue;
       const r=results.find(item=>item.id===id);
       if(!r || !Array.isArray(r.query.measures)) return {ok:false,why:'Use a source result from this conversation for each KPI. '+id+' does not identify one.'};
       const sourceId=r.source.sourceId ?? r.source.id;
@@ -1327,15 +1331,47 @@ export const saveDashboard: Capability = {
     const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprint));
     const reportId='kpi-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
     const publish=async()=>{
-      const existing=(await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
+      if (destination && !selected.length) return destination;
+      const existing=!destination && (await artifactsInHand(ctx)).find(a=>a.conversationId===chat.s.id && a.reportId===reportId);
       if(existing) return existing;
       return dashboardWithSources(ctx,client,{id:reportId,title:input.title,sections,charts,
-        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods});
+        queries:selected.map(r=>({id:r.id,title:r.title,source:r.source,query:r.query})),methods},destination);
     };
     const saved=globalThis.navigator?.locks ? await navigator.locks.request(reportId,publish) : await publish();
     const ref=artifactRef(saved);
-    return {ok:true,says:'Saved “'+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
+    return {ok:true,says:(destination ? 'Updated “' : 'Saved “')+saved.title+'” in Artifacts. '+(saved.metrics ?? []).map(m=>m.label+' '+m.value).join('; ')+'.',
       refs:[ref],show:ref,data:{artifactId:saved.id,metrics:saved.metrics,sourceResults:ids}};
+  },
+};
+
+/** Apply a whole proposed layout against the authorised dashboard before publishing it. */
+export const composeDashboard: Capability = {
+  name:'compose_dashboard', title:'Edit dashboard pages', kind:'local', allowed:anyone,
+  validate:raw=>{
+    if (!raw || typeof raw!=='object' || Array.isArray(raw)) return {ok:false,why:'Give the dashboard ID and its page edits.'};
+    const {edits,...rest}=raw as Record<string,unknown>;
+    const board=checkObject(rest,{artifactId:{kind:'string',label:'the dashboard ID',required:true,max:120}});
+    if (!board.ok) return board;
+    if (!Array.isArray(edits) || !edits.length || edits.length>32) return {ok:false,why:'Give between one and 32 page edits in one request.'};
+    const changes=[];
+    for (const item of edits) {
+      const c=checkObject(item,{op:{kind:'enum',label:'page operation',required:true,values:['create','move','film','remove','layout','diagram','rename']},
+        page:{kind:'string',label:'page name',required:true,max:80},subject:{kind:'string',label:'result or film title',max:240}});
+      if (!c.ok) return c;
+      if ((c.input.op!=='remove' && c.input.op!=='create') && !c.input.subject) return {ok:false,why:'Supply the subject for the requested page edit.'};
+      changes.push(c.input);
+    }
+    return {ok:true,input:{artifactId:board.input.artifactId,edits:changes}};
+  },
+  async run(ctx,input:{artifactId:string;edits:import('../colleague/dashboardComposition').BoardEdit[]}) {
+    if (!ctx.conversationId) return {ok:false,why:'Open a conversation to edit a dashboard.'};
+    const {editDashboardBatch}=await import('../colleague/dashboardTracking');
+    try {
+      const saved=await editDashboardBatch(ctx,ctx.conversationId,input.artifactId,input.edits.map(board=>({words:'',edit:{board}})));
+      const ref=artifactRef(saved);
+      return {ok:true,says:'Saved the updated pages in '+saved.title+'.',show:ref,refs:[ref],
+        data:{artifactId:saved.id,pages:saved.recipe?.pages,metrics:saved.metrics}};
+    } catch(error) { return {ok:false,why:error instanceof Error ? error.message : 'The dashboard could not be updated.'}; }
   },
 };
 
@@ -1387,4 +1423,4 @@ export const earlierReports: Capability = {
   },
 };
 
-export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, saveDashboard, openArtifact];
+export const DATA: readonly Capability[] = [listSources, resolveSourceCap, nameSource, sourceFields, queryData, makeChart, refineChart, buildReport, outputsState, refreshReport, resolveReportSectionCap, patchReport, earlierReports, listArtifacts, saveDashboard, composeDashboard, openArtifact];

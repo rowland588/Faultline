@@ -1,5 +1,5 @@
 import { proceduresOf } from '../lib/manual/manual';
-import { reportHtml } from '../lib/data/reportHtml';
+import { reportHtml, reportHtmlDocument } from '../lib/data/reportHtml';
 import type { ConvReport } from '../lib/data/outputs';
 import { saveRoomArtifact } from './htmlArtifacts';
 import type { RoomDemo } from './roomDemo';
@@ -130,4 +130,21 @@ export function savedTrackerData(html: string) {
   } catch {
     return;
   }
+}
+
+/** The room example uses the same renderer and the same readings as the editable tracker. */
+export async function handoverBoard(readings: TrackerReadings) {
+  const {Downtime:minutes}=readings;
+  const id='demo-stops';
+  const result:import('../lib/data/outputs').DataResult={
+    id,title:'Recorded downtime',at:0,source:{id,kind:'workbook',name:'Sample shift log'},
+    query:{groupBy:['Week'],measures:[{column:'Downtime minutes',op:'sum'}]},
+    result:{sheet:'Weekly stops',groupBy:['Week'],measures:['sum of Downtime minutes'],
+      totals:[minutes.reduce((sum,n)=>sum+n,0)],rowsMatched:minutes.length,rowsScanned:minutes.length,
+      groupsTotal:minutes.length,groups:minutes.map((n,i)=>({key:['Week '+(i+1)],values:[n],rows:1,refs:[]})),notes:[],skipped:[]}
+  };
+  return reportHtmlDocument({dashboard:true,printed:'Room demonstration',charts:new Map(),results:new Map([[id,result]]),
+    report:{id:'demo-handover',title:'Weekly downtime review',at:0,updated:0,version:1,form:'report',
+      sections:[{id:'stops',kind:'table',heading:'Downtime by week',resultId:id,evidence:[id]}]},
+    pages:[{name:'Shift handover',results:[id],films:['e09'],layout:'briefing',steps:['Review weekly stops','Check the shift log','Agree the next observation']}]});
 }

@@ -41,3 +41,26 @@ describe('Excel dashboard targets',()=>{
     expect(html).toContain('data-tone="warning"');expect(html).toContain('Near target');expect(html).toContain('Minimum 85%');
   });
 });
+
+describe('Operating ranges and attributable loss',()=>{
+  it('checks both inclusive boundaries and both warning bands',()=>{
+    const target={direction:'between' as const,value:10,upper:20,warning:2};
+    expect([7,8,10,20,22,23].map(n=>dashboardStatuses([reading('M','Average fill',n)],{'M/0':target}).get('M/0')?.tone))
+      .toEqual(['bad','warning','good','good','warning','bad']);
+    expect(validDashboardTarget({...target,upper:10})).toBe(false);
+    expect(validDashboardTarget({...target,warning:-1})).toBe(false);
+  });
+  it('shows a reconciled recorded contribution and suppresses incomplete or ambiguous rankings',async()=>{
+    const {lossContribution}=await import('../dashboardAnalysis');
+    const r=reading('W','Waste kg',100);
+    const q=r.result;
+    q.groupBy=['Reason']; q.groupsTotal=2;
+    q.groups=['Trim','Damaged'].map((key,i)=>({key:[key],values:[i===0?75:25],refs:[],rows:1}));
+    expect(lossContribution(r,0)).toMatchObject({label:'Trim',percentage:'75%',detail:'75 of 100 recorded Waste kg.'});
+    q.groupsTotal=3;expect(lossContribution(r,0)).toBeUndefined();
+    q.groupsTotal=2;q.groups[0].values[0]=25;expect(lossContribution(r,0)).toBeUndefined();
+    q.groups[0].values[0]=74;expect(lossContribution(r,0)).toBeUndefined();
+    q.groups[0].values[0]=75;q.derived=[{as:'Waste kg',op:'ratio',a:'Waste',b:'Output',format:'percent'}];
+    expect(lossContribution(r,0)).toBeUndefined();
+  });
+});
