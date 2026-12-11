@@ -27,7 +27,7 @@ import { listAllSnags } from '../db/walk';
 import { workbooks } from '../lib/workbook/client';
 import type { Query, QueryResult } from '../lib/workbook/query';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
-import { LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
+import { DEFAULT_QUERY_GROUPS, LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
 import { canReviewCustomers } from './ownerReview';
 import { handScope, readOutOfHand } from './hand';
 import type { ToolStudy } from '../lib/study';
@@ -57,7 +57,6 @@ import type { CapCtx, CapRef, CapResult, Capability, Checked, ColleagueImport, C
 export interface DataFacts { results?: DataResult[]; charts?: Chart[]; reports?: ConvReport[] }
 const RESULTS_KEPT = 60, GROUPS_KEPT = 60;
 /** The groups a question is asked for when it does not say — a question that asks for fewer asked for its top few on purpose. */
-export const DEFAULT_QUERY_GROUPS = 25;
 const outputsOf = (s: Pick<ToolStudy, 'facts'>): Required<DataFacts> => {
   const f = s.facts as DataFacts;
   return { results: Array.isArray(f.results) ? f.results : [], charts: Array.isArray(f.charts) ? f.charts : [], reports: Array.isArray(f.reports) ? f.reports : [] };
