@@ -25,7 +25,7 @@
  *
  * LUNA_CHECK_KEY is push_keys.cron_key — read from the database by whoever runs this, never written to a file or a commit. The run
  * writes OUT_DIR/luna-real-<when>.json (every turn: what was said, Luna's reply, her steps with their inputs and statuses, the marks
- * and why, the time each ask took) and prints the score. Completed exams exit 0 at any score. An interrupted measurement exits 2. */
+ * and why, the time each ask took) and prints the score. Manufacturing exits 1 on a failed task. Other completed exams record their score. An interrupted measurement exits 2. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { actionsExam } from './actions.mjs';
@@ -167,7 +167,7 @@ for (let run = 1; run <= RUNS; run++) {
     provider, models: [...new Set(asks.map(a => a.model).filter(Boolean))],
     suite: SUITE, run, at: new Date().toISOString(), minutes: +((Date.now() - t0) / 60_000).toFixed(1),
     score: allowanceRefusal || (selectedProvider && !asks.some(a => a.model)) ? null : kept?.score ?? null,
-    incompleteReason: allowanceRefusal?.why ?? (selectedProvider && !asks.some(a => a.model) ? 'No model reply recorded for ' + selectedProvider + '.' : null) ?? (kept ? null : 'The fixture did not save an exam result.'),
+    incompleteReason: allowanceRefusal?.why ?? (selectedProvider && !asks.some(a => a.model) ? 'No model reply recorded for ' + selectedProvider + '.' : null) ?? kept?.incompleteReason ?? (kept ? null : 'The fixture did not save an exam result.'),
     turns: kept?.turns ?? [], audit: kept?.audit ?? [], auditScore: kept?.auditScore ?? null,
     asks: { count: asks.length, medianMs: ms[Math.floor(ms.length / 2)] ?? null, p90Ms: ms[Math.floor(ms.length * 0.9)] ?? null, maxMs: ms.at(-1) ?? null, failed: asks.filter(a => a.status >= 400).length, streamed: asks.filter(a => a.streamed).length, firstWordsMedianMs: first[Math.floor(first.length / 2)] ?? null },
   };
@@ -189,4 +189,5 @@ const file = path.join(OUT, `luna-real-${new Date().toISOString().replace(/[:.]/
 fs.writeFileSync(file, JSON.stringify(results, null, 2));
 console.log(`\nKept: ${file}`);
 await t.browser?.close?.();
-process.exit(results.some(r => r.incompleteReason) ? 2 : 0);
+const failedManufacturing = SUITE === 'manufacturing' && results.some(r => r.turns.some(t => !t.pass));
+process.exit(results.some(r => r.incompleteReason) ? 2 : failedManufacturing ? 1 : 0);

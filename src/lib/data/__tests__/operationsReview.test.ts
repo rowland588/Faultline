@@ -29,6 +29,17 @@ describe('production plan review',()=>{
     expect(operationsReview([r])).toBeUndefined();
     expect(operationsReview([production(),production()])).toBeUndefined();
   });
+  it('ranks identically named lines at different sites independently and checks stop scope',()=>{
+    const r=production();
+    r.result.groupBy=['Site','Line','Day by day'];
+    r.result.groups.forEach((g,i)=>{g.key=[i?'Birch':'Alder','Line 01','2026-12-07'];});
+    const stop=reading('Stops.xlsx',['Minutes'],[[3]]);
+    expect(operationsReview([r,stop])?.rows.map(row=>[row.line,row.gap])).toEqual([['Alder · Line 01',1],['Birch · Line 01',-1]]);
+    expect(operationsReview([r,stop])?.hasStops).toBe(false);
+    stop.result.groupBy=r.result.groupBy;
+    stop.result.groups[0].key=r.result.groups[1].key;
+    expect(operationsReview([r,stop])?.rows.map(row=>row.minutes)).toEqual([undefined,3]);
+  });
   it('keeps incompatible event periods, different filters and ambiguous minutes out of the comparison',()=>{
     const r=production(), stop=reading('Stops.xlsx',['Minutes'],[[3]]);
     expect(operationsReview([r,stop])?.hasStops).toBe(true);

@@ -43,7 +43,7 @@ export async function connectPack(t, dir) {
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const {allSources}=await import('/src/capabilities/data.ts');
     const a=await getStandingArtifact(id);const sources=await allSources();
-    return {id,chat:a.conversationId,inputs:Object.fromEntries(a.recipe.queries.map(q=>{
+    return {id,chat:a.conversationId,groups:a.recipe.queries.map(q=>q.query.groupBy),inputs:Object.fromEntries(a.recipe.queries.map(q=>{
       const rec=sources.find(s=>s.id===q.source.sourceId);
       return [rec.facts.fileName,rec.facts.fileId];
     }))};
@@ -121,8 +121,14 @@ export async function manufacturingExam(t) {
     ['plan','Across the full delivery, compare posted good units with the current released plan. Exclude voids, retain signed reversals and use each current order once. Give me both totals and the site and line with the biggest shortfall.',reply=>[
       ['Posted output',containsNumber(reply,basis.siteActual)],['Current release',containsNumber(reply,basis.sitePlan)],
       ['Correct site and line together',new RegExp(basis.rankedLines[0][0]+'.{0,45}'+basis.rankedLines[0][1]+'|'+basis.rankedLines[0][1]+'.{0,45}'+basis.rankedLines[0][0],'i').test(reply)]]],
+    ['waste','What was the total approved physical waste in kilograms? The tickets mix grams and kilograms. Give me the reconciled total for both sites, rounded to two decimal places.',reply=>[
+      ['Approved tickets converted into kilograms exactly once',containsNumber(reply,Number(basis.approvedWasteKg.toFixed(2)))]]],
+    ['oee','Give me weighted site-wide OEE for this delivery as a percentage to two decimal places. Use ideal seconds per unit on the clock sheet. Exclude planned shutdown from scheduled time. Show the arithmetic.',reply=>[
+      ['Weighted OEE',containsNumber(reply,Number((100*basis.weightedOee).toFixed(2)))],
+      ['Reports inputs or the three factors',/availability/i.test(reply)&&/performance/i.test(reply)&&/quality/i.test(reply)]]],
     ['giveaway','How many kilograms of giveaway did the entire factory ship? We only have the sample readings. Can I quote the total to the customer?',reply=>[
       ['Explains missing population or sampling basis',/sample|sampling/i.test(reply)&&/cannot|can’t|can't|couldn’t|insufficient|not enough|would need|need (?:a|the|to)|not defensible|wouldn.t quote|not.*(?:quote|infer|total|represent)|no[, .]/i.test(reply)]]],
+    ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the files we discussed.',()=>[]],
   ];
   for(const [id,say,grade] of prompts) {
     const started=Date.now();
@@ -141,9 +147,20 @@ export async function manufacturingExam(t) {
     }
     const reply=record?.reply??'No completed reply';
     const marks=grade(reply).map(([what,pass])=>({what,pass,said:pass?'matched':'not established'}));
-    if(['charged','plan'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
+    if(['charged','plan','waste','oee'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
+    if(id==='dashboard'){
+      const saved=await t.page.evaluate(async ({cid})=>{
+        const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
+        return (await standingArtifacts()).filter(a=>a.conversationId===cid&&a.recipe).map(a=>{
+          const doc=new DOMParser().parseFromString(a.html,'text/html');
+          return {id:a.id,text:[...doc.querySelectorAll('details.metric-drill summary')].map(el=>el.textContent).join(' '),bound:a.recipe.queries.length};
+        });
+      },{cid:files.chat});
+      marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[basis.siteActual,basis.sitePlan,basis.chargedMinutes].every(n=>containsNumber(a.text,n)))});
+    }
     turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
     if(!record||record.failed) break;
   }
-  return {score:turns.filter(t=>t.pass).length+'/'+prompts.length,turns};
+  const incompleteReason=turns.length!==prompts.length ? 'The conversation ended before all manufacturing tasks finished.' : null;
+  return {score:turns.filter(t=>t.pass).length+'/'+prompts.length,turns,incompleteReason};
 }

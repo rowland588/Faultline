@@ -7,8 +7,10 @@ try{
   await t.seed();
   const files=await connectPack(t,dir);
   const audit=await examineEngine(t,files,key);
-  await writeFile(out,JSON.stringify({audit,files:Object.keys(files.inputs)},null,2));
+  const groups=files.groups;
+  const separateSites=groups.length===5 && groups.every(g=>g?.includes('Site') && g.includes('Line'));
+  await writeFile(out,JSON.stringify({audit,files:Object.keys(files.inputs),dashboard:{groups,separateSites}},null,2));
   console.log(JSON.stringify(audit));
-  if(audit.some(a=>a.failures)) process.exitCode=1;
+  if(!separateSites || audit.some(a=>a.failures)) process.exitCode=1;
 } catch(error){console.error((await t.page.locator('body').innerText()).slice(-1600));throw error;}
 finally{await t.browser.close();}
