@@ -808,8 +808,9 @@ export function columnChoice(text: string): { column: string; sheet: string; rol
 type Ask = Ambiguous & { fromValues?: boolean };
 
 function askOfGuess(guess: { ambiguous: Ambiguous[]; suggestions: Suggested[] }): Ask | undefined {
-  if (guess.ambiguous[0]) return guess.ambiguous[0];
-  const s = guess.suggestions[0];
+  const ambiguous = guess.ambiguous.find(a => a.role !== 'person');
+  if (ambiguous) return ambiguous;
+  const s = guess.suggestions.find(a => a.role !== 'person');
   if (!s) return undefined;
   return { role: s.role, roleLabel: s.roleLabel, sheet: s.sheet, columns: [...s.columns], fromValues: true };
 }

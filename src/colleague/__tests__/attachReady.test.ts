@@ -52,7 +52,7 @@ vi.mock('../conversation', async () => {
   return { ...actual, appendTurn: h.appendTurn, appendAction: h.appendAction };
 });
 
-import { attachWorkbook, speakColumn, speakReady } from '../attachWorkbook';
+import { attachWorkbook, attachWorkbooks, speakColumn, speakReady } from '../attachWorkbook';
 
 const ctx = { now: Date.UTC(2026, 11, 6), conversationId: 'conv-1', me: 'Rowland' };
 const readyProfile = {
@@ -221,4 +221,13 @@ describe('each file keeps its own column card', () => {
     expect(opts.line.packsPerMin).toBe(80);
     expect(opts.line.rateBasis).toBeUndefined();
   });
+});
+
+it('acknowledges a local batch once and identifies unreadable files without asking about columns', async () => {
+  h.read.mockRejectedValueOnce(new Error('Damaged file')).mockResolvedValue(readyProfile);
+  await attachWorkbooks(ctx, [new File([], 'bad.xlsx'), file()], { conversationOnly: true });
+  expect(turns().map(t => t.text)).toEqual(['stops.xlsx is ready on this device. Couldn’t open bad.xlsx. Damaged file What would you like to do with it?']);
+  expect(h.immediateFromWorkbook).not.toHaveBeenCalled();
+  expect(h.registerFile).not.toHaveBeenCalled();
+  expect(h.keepWorkbookFile).not.toHaveBeenCalled();
 });

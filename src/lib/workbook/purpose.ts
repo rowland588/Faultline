@@ -1,3 +1,4 @@
+import { dateHeading } from './dateHeading';
 import { rolesOf } from './firstLook';
 import type { WorkbookProfile } from './read';
 
@@ -23,6 +24,9 @@ export function workbookPurpose(profile: WorkbookProfile, description?: string):
   const minutes = contains(/\b(?:minutes|mins|duration|downtime)\b/i);
   const reasons = labels.some(name => /\b(?:stop reason|reason|fault)\b/i.test(name));
 
+  const days = fields.filter(field => dateHeading(field.name));
+  const rowLabel = fields.find(field => !days.includes(field) && field.type === 'text');
+
   let reading: string;
   let identified = true;
   if (description?.trim()) {
@@ -35,6 +39,11 @@ export function workbookPurpose(profile: WorkbookProfile, description?: string):
     reading = `This looks like a production performance and ${labour ? 'labour cost' : 'cost'} workbook. It can help you see how actual performance compares with target and investigate differences by ${breakdown}.`;
   } else if (minutes && reasons) {
     reading = 'This workbook records durations by reason. It can show which recorded reasons account for the most time.';
+  } else if (days.length >= 2 && rowLabel) {
+    const examples = rowLabel.top?.slice(0, 2).map(([label]) => '“' + label + '”').join(' and ');
+    reading = '“' + sheet.name + '” is organised by date. Each row is labelled by “' + rowLabel.name + '”'
+      + (examples ? ', for example ' + examples : '') + '. Read across a row to see its entry for each day, including '
+      + days.slice(0, 2).map(field => '“' + field.name + '”').join(' and ') + '.';
   } else {
     identified = false;
     reading = 'The business purpose needs interpretation from the sheet map and the contents of the relevant sheets.';

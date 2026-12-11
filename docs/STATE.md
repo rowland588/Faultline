@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Local workbook uploads · 11 December 2026
+
+A local workbook gives one short receipt. The chat can inspect its sheets and answer questions. If several customers are available and none owns the chat, the workbook stays in the chat on this device. Date headings such as “7th Aug” identify calendar columns. The customer picker remains available when a connection needs an owner.
+
 ## Landing page · 11 December 2026
 
 The signed-out page introduces Luna as an intelligent system for manufacturing and describes her work with production data and team observations. The introduction appears on desktop and phone.

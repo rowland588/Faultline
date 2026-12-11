@@ -107,9 +107,10 @@ const handNow = async (): Promise<{ ac: HandNow; lineClient: (id?: string) => st
 };
 /** Whose a file about to be connected will be — or the customers to ask between, when it cannot be known (several in use, none in
  *  hand, the conversation on no line). '' only where no customer is named at all. */
-export async function ownerFor(lineId?: string): Promise<{ owner: string } | { ask: string[] }> {
+export async function ownerFor(lineId?: string, conversationCustomer?: string): Promise<{ owner: string } | { ask: string[] }> {
   const line = lineId ? await getWorkspace(lineId) : undefined;
   if (line?.clientName?.trim()) return { owner: line.clientName.trim() };
+  if (conversationCustomer?.trim()) return { owner: conversationCustomer.trim() };
   const ac = await activeClientNow();
   if (ac.client) return { owner: ac.client };
   if (ac.clients.length > 1) return { ask: ac.clients };

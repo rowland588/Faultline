@@ -10,6 +10,8 @@
  * added up (planned, actual, good, scrap, run) is written once per source row, so it is not counted once per reason.
  * A figure that is one value for the shift (shift length, rate, crew, wage, margin) is repeated on every melted row. */
 
+import { dateHeading, type DateHeading } from './dateHeading';
+export { dateHeading, type DateHeading } from './dateHeading';
 import { guessColumns, type Role } from '../immediate/guessColumns';
 import { isSummaryHeading, isTotalLabel, periodOf, textNumber } from './textCells';
 
@@ -77,11 +79,6 @@ const MEASURE_ROLES = new Set<Role>([
 /** A transposed sheet is only worth reading when it holds something the loss report can add up. */
 const USEFUL_ROLES = new Set<Role>(['downtime', 'reason', 'planned', 'actual', 'good', 'scrap', 'run', 'shiftLength', 'start', 'end', 'changeover']);
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const DAY_WORD = '(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?';
-
-export interface DateHeading { iso?: string; label: string }
-
 const roleCache = new Map<string, Role | undefined>();
 
 /** The role guessColumns would give this header on its own, if it clears the same bar. */
@@ -112,60 +109,6 @@ function seriesMember(name: string): boolean {
   const n = norm(name).toLowerCase();
   if (/^(?:line|shift|sku|product|machine|station|head|sample|check|reading)\b/.test(n) && /\d/.test(n)) return true;
   return /^(?:line|shift)\s+[a-z]$/.test(n);
-}
-
-function monthIndex(word: string): number {
-  return MONTHS.indexOf(word.slice(0, 3).toLowerCase());
-}
-
-function isoOf(day: number, month: number, explicit: number | undefined, now: number): string | null {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  let year: number;
-  if (explicit != null) {
-    year = explicit < 100 ? 2000 + explicit : explicit;
-    if (year < 1990 || year > 2100) return null;
-  } else {
-    year = new Date(now).getUTCFullYear();
-    const ahead = Date.UTC(year, month - 1, day);
-    if (ahead > now + 31 * 86_400_000) year -= 1;
-  }
-  const ms = Date.UTC(year, month - 1, day);
-  const back = new Date(ms);
-  if (back.getUTCFullYear() !== year || back.getUTCMonth() !== month - 1 || back.getUTCDate() !== day) return null;
-  return back.toISOString().slice(0, 10);
-}
-
-/** A heading that is a day, a week, or a short date. Months, quarters and years are not — those grids are left alone. */
-export function dateHeading(heading: string, now = Date.now()): DateHeading | null {
-  const t = norm(heading);
-  if (!t || t.length > 32 || isTotalHeading(t)) return null;
-  const period = periodOf(t);
-  if (period && (period.kind === 'date' || period.kind === 'week' || period.kind === 'day')) {
-    if (period.ms != null) {
-      const iso = new Date(period.ms).toISOString().slice(0, 10);
-      return { iso, label: iso };
-    }
-    return { label: period.label };
-  }
-  let m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(t);
-  if (m) {
-    let day = Number(m[1]);
-    let month = Number(m[2]);
-    if (month > 12 && day <= 12) { const swap = day; day = month; month = swap; }
-    const iso = isoOf(day, month, undefined, now);
-    return iso ? { iso, label: iso } : null;
-  }
-  m = new RegExp(`^${DAY_WORD}\\.?\\s+(\\d{1,2})\\s+([A-Za-z]{3,9})(?:\\s+(\\d{2,4}))?$`, 'i').exec(t);
-  if (m) {
-    const iso = isoOf(Number(m[1]), monthIndex(m[2]) + 1, m[3] ? Number(m[3]) : undefined, now);
-    return iso ? { iso, label: iso } : null;
-  }
-  m = /^(\d{1,2})\s+([A-Za-z]{3,9})(?:\s+(\d{2,4}))?$/.exec(t);
-  if (m && monthIndex(m[2]) >= 0) {
-    const iso = isoOf(Number(m[1]), monthIndex(m[2]) + 1, m[3] ? Number(m[3]) : undefined, now);
-    return iso ? { iso, label: iso } : null;
-  }
-  return null;
 }
 
 function cellText(v: WideCell | undefined): string {

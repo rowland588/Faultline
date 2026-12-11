@@ -39,3 +39,12 @@ describe('workbook explanations', () => {
     expect(workbookPurpose(p,'Battery acceptance inspection').summary).toContain('Battery acceptance inspection');
   });
 });
+
+it('explains calendar dates and row labels from a sheet of status words', async () => {
+  const {p} = await readTiny({'Station checks': [
+    ['Workstation', '7th Aug', '8th Aug', '9th Aug'],
+    ['Packing', 'Green', 'Amber', 'Green'], ['Sealing', 'Amber', 'Green', 'Amber'],
+    ['Filling', 'Green', 'Amber', 'Amber'], ['Labelling', 'Amber', 'Green', 'Green'],
+  ]}, 'August.xlsx');
+  expect(workbookPurpose(p).summary).toContain('Read across a row');
+});

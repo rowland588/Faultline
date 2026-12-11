@@ -222,3 +222,14 @@ describe('a remembered layout', () => {
     expect(await recallColumns(layout)).toEqual([]);
   });
 });
+
+it('keeps calendar headings out of role choices, including old saved person mappings', () => {
+  const dates = ['7th Aug', '8th August', 'Aug 7', '2026-08-09'];
+  const calendar = dates.map(name => ({ name, type: 'text', top: [['Amber', 6], ['Green', 4]] as [string, number][] }));
+  const sheet = { name: 'Checks', columns: calendar };
+  const saved = { role: 'person', sheet: sheet.name, column: dates[0] };
+  const guess = guessColumns([sheet], saved, [saved]);
+  expect(guess).toEqual({ picked: [], ambiguous: [], suggestions: [], fromMemory: [] });
+  expect(guessColumns([{ ...sheet, columns: [...calendar, { name: 'Operator', type: 'text', top: [] }] }]).picked)
+    .toContainEqual({ role: 'person', sheet: 'Checks', column: 'Operator' });
+});

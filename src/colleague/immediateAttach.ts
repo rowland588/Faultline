@@ -5,6 +5,7 @@ import type { WorkbookProfile, ColumnProfile } from '../lib/workbook/read';
 import { forgetColumns, recallColumns, rememberColumns } from '../lib/immediate/columnMap';
 import { roleOfLabel } from '../lib/immediate/guessColumns';
 import { lossReport, type ImmediateInput, type ImmediateReport, type ImmediateSheet, type LineMoney } from '../lib/immediate/lossReport';
+import { dateHeading } from '../lib/workbook/dateHeading';
 import { columnCapFor } from '../lib/workbook/reshape';
 
 function filled(c: ColumnProfile): number {
@@ -44,7 +45,7 @@ export async function immediateFromWorkbook(id: string, profile: WorkbookProfile
   if (o.forget) await forgetColumns(layout, o.customer);
   else if (o.force) {
     const role = roleOfLabel(o.force.role);
-    if (role) await rememberColumns(layout, [{ role, column: o.force.column, sheet: o.force.sheet }], o.customer);
+    if (role && !dateHeading(o.force.column)) await rememberColumns(layout, [{ role, column: o.force.column, sheet: o.force.sheet }], o.customer);
   }
   const remembered = o.forget ? [] : await recallColumns(layout, o.customer);
   const input: ImmediateInput = {

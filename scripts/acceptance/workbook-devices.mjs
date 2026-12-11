@@ -61,7 +61,7 @@ await t.go('#/ai', 2500);
 await page.locator('input[aria-label="Choose a factory document"]').setInputFiles(f);
 const receipt = page.locator('[data-workbook-receipt]').filter({ hasText: 'Cellox downtime.xlsx' });
 await receipt.waitFor({ timeout: 120000 });
-ok((await receipt.innerText()).includes('Immediate loss report') && (await receipt.innerText()).includes('Cellox downtime.xlsx'), '1 the file opens with the coded loss report');
+ok((await receipt.innerText()).includes('What would you like to do with it') && (await receipt.innerText()).includes('Cellox downtime.xlsx'), '1 the file opens with the upload receipt');
 const kept = await page.evaluate(async () => {
   const db = await import('/src/db.ts');
   const src = (await db.listAllStudies()).find(s => s.tool === 'source' && s.facts.source?.kind === 'workbook');

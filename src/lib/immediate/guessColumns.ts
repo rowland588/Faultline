@@ -4,6 +4,8 @@
  * A column recognised from its values is returned as a suggestion, and is not used until confirmed.
  * A mapping this device already confirmed is applied first. */
 
+import { dateHeading } from '../workbook/dateHeading';
+import { periodOf } from '../workbook/textCells';
 import { valueRole, type ValueColumn } from './columnValues';
 import { canonTokens, tokenEdits } from './spell';
 
@@ -178,7 +180,9 @@ export function guessColumns(sheets: readonly GuessSheet[], force?: { role: stri
   const fromMemory: Picked[] = [];
   const forcedRole = force ? roleOfLabel(force.role) : undefined;
   const memory = remembered ?? [];
-  for (const sheet of sheets) {
+  for (const input of sheets) {
+    // In a calendar matrix the header is the period. Values beneath it describe that period.
+    const sheet = { ...input, columns: input.columns.filter(col => !dateHeading(col.name) && !periodOf(col.name)) };
     const taken = new Set<string>();
     const scoredAll = sheet.columns.flatMap(col => {
       const header = normHead(col.name);

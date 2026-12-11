@@ -99,16 +99,16 @@ const sinceOf = (look: FirstLook): { since?: string[]; comparedWith?: { name: st
 /** The look worked and kept: on the conversation, and its snapshot — with the reading it was read by — on the file's record. Nothing
  *  when the workbook has no table to lead with. `asked` is what was said in this conversation; left out, the customer's own reading of
  *  the same report is looked for and used. */
-export async function workLook(ctx: CapCtx, w: { id: string; name: string }, p0: WorkbookProfile, o: { client: string; told?: readonly string[]; asked?: Reading }): Promise<FirstLook | undefined> {
-  const carried = o.asked === undefined ? await carriedReading(o.client, w, p0).catch(() => undefined) : undefined;
+export async function workLook(ctx: CapCtx, w: { id: string; name: string; conversationOnly?: boolean }, p0: WorkbookProfile, o: { client: string; told?: readonly string[]; asked?: Reading }): Promise<FirstLook | undefined> {
+  const carried = !w.conversationOnly && o.asked === undefined ? await carriedReading(o.client, w, p0).catch(() => undefined) : undefined;
   const p = carried?.p ?? p0, first = o.asked ?? carried?.reading, dropped = carried?.dropped ?? [];
   /* WHAT IT IS COMPARED WITH (22 November, the review). A newer version of a linked file is compared with THE READING BEFORE IT of
      that same file and nothing else — it used to be compared with whichever same-shaped report of the customer was read last, so
      Line 1's weekly KPI file could be said to have "changed" against Line 2's. Anything else (an upload, a link's first reading) is
      compared, as it always was, with the newest same-shaped report read for the customer — said in its look ("Since “March.xlsx”…"),
      and NOT kept on its record as a change to this file: nothing of it changed. */
-  const before = await readingBefore(w.id).catch(() => undefined);
-  const base: LookOptions = { ...(o.told ? { told: o.told } : {}), earlier: before ? [before.snap] : await earlierSnaps(o.client), now: ctx.now };
+  const before = w.conversationOnly ? undefined : await readingBefore(w.id).catch(() => undefined);
+  const base: LookOptions = { ...(o.told ? { told: o.told } : {}), earlier: before ? [before.snap] : w.conversationOnly ? [] : await earlierSnaps(o.client), now: ctx.now };
   const run = (q: Query) => workbooks().query(w.id, q);
   const tried = await firstLook(p, run, { ...base, ...(hasReading(first) ? { reading: first } : {}), ...(dropped.length ? { dropped } : {}) });
   /* a reading that leaves this file with no table to lead with is not followed — and that is said */
@@ -120,6 +120,7 @@ export async function workLook(ctx: CapCtx, w: { id: string; name: string }, p0:
   const kept: KeptLook = { workbookId: w.id, name: p.name, at: ctx.now, sheet: look.roles.sheet, headline: look.roles.headline as KeptLook['headline'], ...(look.roles.date ? { date: look.roles.date } : {}), dims: look.splitDims, parts: look.parts, total: look.snap.total, rows: look.snap.over ?? look.snap.rows, ...(look.months.length ? { period: look.months.length === 1 ? look.months[0].label : `${look.months[0].label} to ${look.months[look.months.length - 1].label}` } : {}), ...(hasReading(reading) ? { asked: reading } : {}), ...(filters.length ? { basis: filters } : {}), ...(look.week ? { weekly: true } : {}) };
   const c = await conversation(ctx);
   if (c.ok) await patchStudy(c.s.id, s => ({ facts: { ...s.facts, looks: [...looksOf(s).filter(x => x.workbookId !== w.id), kept].slice(-6) } as ToolStudy['facts'] }));
+  if (w.conversationOnly) return look;
   const src = (await allSources()).find(s => s.facts.fileId === w.id);
   if (src) await patchStudy(src.id, s => ({ facts: { ...s.facts, source: { ...(s.facts as unknown as { source: SourceFacts }).source, look: { snap: look.snap, client: o.client, ...(hasReading(reading) ? { reading } : {}), ...(before ? sinceOf(look) : {}) } } } as unknown as ToolStudy['facts'] }));
   return look;
@@ -185,16 +186,16 @@ export const readWorkbookAs: Capability = {
     const k = await pick(ctx, input.workbookId);
     if (!k.ok) return { ok: false, why: k.why };
     const before = await keptLook(ctx, k.w.id);
-    const file = (await allSources()).find(s => s.facts.fileId === k.w.id);
+    const file = k.w.conversationOnly ? undefined : (await allSources()).find(s => s.facts.fileId === k.w.id);
     const client = file ? (await standingNow(file, ctx)).customer : await clientOf(ctx);
     const said: string[] = [];
     try {
       /* what stands so far: said in this conversation, else carried from this customer's earlier reading of the same report */
-      const c = before ? undefined : await carriedReading(client, k.w, k.p).catch(() => undefined);
+      const c = before || k.w.conversationOnly ? undefined : await carriedReading(client, k.w, k.p).catch(() => undefined);
       const was: Reading | undefined = before?.asked ?? c?.reading;
       const p1 = c?.p ?? k.p;
       const [{ readNotebooks, liveEntries }] = await Promise.all([import('../colleague/notebook')]);
-      const nb = await readNotebooks(client).catch(() => ({} as Awaited<ReturnType<typeof readNotebooks>>));
+      const nb = k.w.conversationOnly ? {} as Awaited<ReturnType<typeof readNotebooks>> : await readNotebooks(client).catch(() => ({} as Awaited<ReturnType<typeof readNotebooks>>));
       const told = [...liveEntries(nb.client), ...liveEntries(nb.own)].flatMap(e => [e.term, e.means]);
       /* WHAT HAVE I TOLD YOU — the reading in words; nothing is read again */
       if (input.told) {
@@ -203,7 +204,7 @@ export const readWorkbookAs: Capability = {
       }
       /* FORGET — every reading of this customer's that fits is put away (kept, never applied), and the workbook read unaided */
       if (input.forget) {
-        const n = await forgetReadings(client, p1, ctx.now);
+        const n = k.w.conversationOnly ? 0 : await forgetReadings(client, p1, ctx.now);
         const heads = (was?.heads ?? []).filter(h => h.row !== undefined || h.names?.length);
         const look = await workLook(ctx, k.w, p1, { client, told, asked: { at: ctx.now } });
         const lead = `${hasReading(was) || n ? 'Forgotten — what you told me about this report is put away and will not be used again.' : 'There was nothing I had been told about this report.'}${heads.length ? ` The headings I took at your word (${heads.map(h => `“${h.sheet}”`).join(', ')}) stay as they are in this copy — attach the workbook again to have it read from the top.` : ''} This is how I read it by myself:`;
