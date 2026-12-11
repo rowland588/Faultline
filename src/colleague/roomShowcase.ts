@@ -1,5 +1,5 @@
 import { proceduresOf } from '../lib/manual/manual';
-import { reportHtml } from '../lib/data/reportHtml';
+import { reportHtml, reportHtmlDocument } from '../lib/data/reportHtml';
 import type { ConvReport } from '../lib/data/outputs';
 import { saveRoomArtifact } from './htmlArtifacts';
 import type { RoomDemo } from './roomDemo';
@@ -134,7 +134,6 @@ export function savedTrackerData(html: string) {
 
 /** The room example uses the same renderer and the same readings as the editable tracker. */
 export async function handoverBoard(readings: TrackerReadings) {
-  const {reportHtmlDocument}=await import('../lib/data/reportHtml');
   const {Downtime:minutes}=readings;
   const id='demo-stops';
   const result:import('../lib/data/outputs').DataResult={

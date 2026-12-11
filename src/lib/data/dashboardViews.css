@@ -20,3 +20,10 @@
 .board-focus{margin:1rem 0;padding:1rem clamp(1rem,3vw,2rem);background:#edf5f4;color:#183d42;border-left:4px solid #21636a}
 .board-focus h2{font-size:1.4rem}.board-focus h3{font-size:1rem}.board-focus p{max-width:76ch}
 @media screen{.dashboard:has(.topic-choice:checked) .board-focus,.dashboard:has(#view-sources:checked) .board-focus{display:none}}
+
+
+.board-focus>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1.4rem}
+.board-focus h3{margin:0 0 .3rem}.board-focus article>strong{font-size:1.8rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.board-focus article>span{font-weight:600}.board-focus article p{margin:.5rem 0;font-size:.94rem}
+.share-track{background:#c7dddb;border-radius:4px;height:.42rem;margin:.6rem 0;max-width:32rem}
+.share-track i{display:block;height:100%;border-radius:inherit;background:#337a80}

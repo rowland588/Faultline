@@ -1,6 +1,6 @@
 # Faultline — page contracts
 
-Dashboard custom pages accept workbook figures, Factory Science films and process diagrams through conversation. Choose analysis, briefing or wallboard layout. Target ranges show a written status. Overview identifies the largest evidenced share of a recorded loss where the full result reconciles.
+Dashboard custom pages accept workbook figures, Factory Science films and process diagrams through conversation. Choose analysis, briefing or wallboard layout. Say “Undo the last page edit” to restore the previous layout against current data. Target ranges show a written status. Overview identifies the largest evidenced share of a recorded loss where the full result reconciles.
 
 Luna’s sidebar places Library above Notes and Recent chats. Selecting a library film on a phone opens a full-screen player. Close or Back returns to the list.
 

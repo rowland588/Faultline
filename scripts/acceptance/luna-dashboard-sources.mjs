@@ -124,10 +124,30 @@ try {
   assert.equal(edition.id,id);
   assert.deepEqual(edition.pages.map(p=>[p.name,p.layout,p.films,p.steps]),[['Shift handover','briefing',['e05'],['Inspect','Weigh','Record']]]);
   assert.equal(edition.html,true);
+  const receipt=await page.evaluate(async({id,cid})=>{
+    const {runCall}=await import('/src/capabilities/registry.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const run=(edits,role={})=>runCall({conversationId:cid,now:Date.now(),...role},
+      {id:crypto.randomUUID(),name:'compose_dashboard',input:{artifactId:id,edits}},{confirmed:false});
+    const before=await getStandingArtifact(id);
+    const refused=await run([{op:'create',page:'Unsaved'},{op:'move',subject:'Unknown',page:'Unsaved'}]);
+    const denied=await run([{op:'create',page:'Read-only'}],{level:'client'});
+    const after=await getStandingArtifact(id);
+    const saved=await run([{op:'create',page:'Site meeting'},{op:'layout',page:'Site meeting',subject:'wallboard'}]);
+    if (!saved.ok) throw new Error('Composition tool refused: '+saved.why);
+    return {failed:!refused.ok,denied:!denied.ok,unchanged:JSON.stringify(before.recipe.pages)===JSON.stringify(after.recipe.pages),
+      saved:saved.ok && saved.data.artifactId===id && saved.data.pages.some(p=>p.name==='Site meeting' && p.layout==='wallboard')};
+  },{id,cid:record.cid});
+  assert.deepEqual(receipt,{failed:true,denied:true,unchanged:true,saved:true});
+  await page.setViewportSize({width:1440,height:900});
+  await askBoard('Undo the last page edit','Restored the previous page layout using the current data.');
+  assert.equal(await views.getByLabel('Site meeting',{exact:true}).count(),0);
+  await views.getByLabel('Shift handover',{exact:true}).check();
+  await figure('Waste kg',9);
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
   assert.equal(modelCalls,0);
-  console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with independent delivery modes and exact figures.');
+  console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with exact figures, a multimedia handover page, atomic layout edits, permission checks and undo on the same dashboard.');
 } catch(e) {
   console.error((await page.locator('body').innerText()).slice(-1800));
   throw e;

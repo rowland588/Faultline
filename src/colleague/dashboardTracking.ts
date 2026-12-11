@@ -10,7 +10,7 @@ import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
-import { reviseDashboard, type DashboardEdit } from './dashboardDesignEdit';
+import { applyDashboardEdits, type DashboardEdit } from './dashboardDesignEdit';
 import { applyEdition, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
 import { validDashboardTarget, type DashboardTarget, type DashboardTargets } from '../lib/data/dashboardTargets';
 
@@ -18,6 +18,7 @@ import { workbookColumnFilter, type DashboardColumnFilter } from './dashboardCol
 
 type Binding = Pick<DataResult, 'id' | 'title' | 'source' | 'query'>;
 export interface DashboardRecipe {
+  pageHistory?: import('./dashboardComposition').BoardPage[][];
   pages?: import('./dashboardComposition').BoardPage[];
   report: ConvReport;
   charts: Chart[];
@@ -150,8 +151,10 @@ async function requireDashboardWorkspace(client: string) {
   if ((await activeClientNow()).client !== client) throw new Error('Open the customer workspace where this dashboard was created.');
 }
 
+class DashboardChanged extends Error {}
+
 function requireSameEdition(current: HtmlArtifact, original: HtmlArtifact) {
-  if (current.updatedAt !== original.updatedAt) throw new Error('The dashboard changed during this check. Open it again to see its latest version.');
+  if (current.updatedAt !== original.updatedAt) throw new DashboardChanged('The dashboard changed during this check. Open it again to see its latest version.');
 }
 
 export interface DashboardRefreshOpts {
@@ -498,15 +501,30 @@ export async function editDashboardDesign(ctx:CapCtx, cid:string, aid:string, wo
 export async function editDashboardBatch(ctx:CapCtx, cid:string, aid:string, changes:readonly {words:string;edit:DashboardEdit;selectedResult?:string}[]) {
   if (ctx.level==='client') throw new Error('This account has read-only dashboard access.');
   const {artifactsInHand} = await import('../capabilities/data');
-  const saved = (await artifactsInHand({...ctx,conversationId:cid})).find(a=>a.id===aid);
-  if (!saved?.recipe) throw new Error('Open the original dashboard to change its design.');
-  await requireDashboardWorkspace(saved.recipe.client);
-  const recipe=changes.reduce((draft,change)=>reviseDashboard(draft,change.words,change.edit,change.selectedResult),saved.recipe);
-  const next=await publishDashboardEdition(saved,recipe,{...ctx,conversationId:saved.conversationId || cid});
+  const load=async()=>{
+    const board=(await artifactsInHand({...ctx,conversationId:cid})).find(a=>a.id===aid);
+    if (!board?.recipe) throw new Error('Open the original dashboard to change its design.');
+    await requireDashboardWorkspace(board.recipe.client);
+    return {...board,recipe:board.recipe};
+  };
+  const publish=(board:Awaited<ReturnType<typeof load>>)=>publishDashboardEdition(board,
+    applyDashboardEdits(board.recipe,changes),{...ctx,conversationId:board.conversationId || cid});
+  const saved=await load();
+  let next:HtmlArtifact;
+  try { next=await publish(saved); }
+  catch (error) {
+    if (!(error instanceof DashboardChanged)) throw error;
+    const current=await load();
+    // A refresh can publish between the edit and its save. Repeat on the fresh
+    // data only when the underlying recipe is still the one the person edited.
+    const design=(r:DashboardRecipe)=>JSON.stringify({...r,choices:undefined});
+    if (design(current.recipe)!==design(saved.recipe) || current.title!==saved.title) throw error;
+    next=await publish(current);
+  }
   const last=changes[changes.length-1]?.edit.board;
   if(last && typeof window!=='undefined') {
     const name=last.op==='rename' ? last.subject : last.page;
-    const page=recipe.pages?.find(p=>p.name.toLowerCase()===name.toLowerCase());
+    const page=next.recipe?.pages?.find(p=>p.name.toLowerCase()===name.toLowerCase());
     window.dispatchEvent(new CustomEvent('luna-board-view',{detail:{artifact:aid,key:page ? 'page:'+page.name : 'overview'}}));
   }
   return next;

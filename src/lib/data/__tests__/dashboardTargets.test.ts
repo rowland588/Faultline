@@ -56,7 +56,7 @@ describe('Operating ranges and attributable loss',()=>{
     const q=r.result;
     q.groupBy=['Reason']; q.groupsTotal=2;
     q.groups=['Trim','Damaged'].map((key,i)=>({key:[key],values:[i===0?75:25],refs:[],rows:1}));
-    expect(lossContribution(r,0)).toContain('Trim accounts for 75 of 100 recorded Waste kg (75%)');
+    expect(lossContribution(r,0)).toMatchObject({label:'Trim',percentage:'75%',detail:'75 of 100 recorded Waste kg.'});
     q.groupsTotal=3;expect(lossContribution(r,0)).toBeUndefined();
     q.groupsTotal=2;q.groups[0].values[0]=25;expect(lossContribution(r,0)).toBeUndefined();
     q.groups[0].values[0]=74;expect(lossContribution(r,0)).toBeUndefined();

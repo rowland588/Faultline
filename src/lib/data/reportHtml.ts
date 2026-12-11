@@ -208,7 +208,10 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
     }
     return [];
   });
-  const focusHtml=priorities.length ? '<section class="board-focus" aria-label="Where to look first"><h2>Where to look first</h2>'+priorities.map(p=>'<article data-topics="'+p.topic.id+'"><h3>'+esc(p.topic.label)+'</h3><p>'+esc(p.finding)+'</p><small>'+esc(p.source)+'</small></article>').join('')+'</section>' : '';
+  const focusHtml=priorities.length ? '<section class="board-focus" aria-label="Where to look first"><h2>Where to look first</h2><div>'+priorities.map(({topic,finding,source})=>
+    '<article data-topics="'+topic.id+'"><h3>'+esc(finding.metric)+'</h3><strong>'+esc(finding.percentage)+'</strong><span> · '+esc(finding.label)+'</span>'+
+    '<div class="share-track" aria-hidden="true"><i style="width:'+Math.min(100,finding.share)+'%"></i></div><p>'+esc(finding.detail)+'</p>'+
+    '<p>'+esc(finding.next)+'</p><small>'+esc(source)+'</small></article>').join('')+'</div></section>' : '';
   const filmOrigin='https://faultline.opexelevate.co.uk';
   const pagePanels=(i.dashboard ? i.pages ?? [] : []).map(page=>{
     const topic=topics.find(t=>t.key==='page:'+page.name);

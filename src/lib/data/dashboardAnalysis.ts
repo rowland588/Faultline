@@ -43,9 +43,9 @@ export function dashboardFinding(r: DataResult, index: number): string | undefin
 
 /** A contribution to the recorded amount is useful even without a target. Rates
  * and averages cannot be added, and a partial ranking cannot explain the whole. */
-export function lossContribution(r:DataResult,index:number): string | undefined {
+export function lossContribution(r:DataResult,index:number) {
   const q=r.result, measure=q.measures[index], total=q.totals[index];
-  if (derivedAt(q,index) || !/^sum of /i.test(measure) || !/\b(?:waste|scrap|giveaway|overfill|downtime|stop minutes|lost time|rejects?)\b/i.test(measure)
+  if (derivedAt(q,index) || /%|\b(?:rate|ratio|percent(?:age)?|per|average|mean)\b/i.test(measure) || !/^sum of /i.test(measure) || !/\b(?:waste|scrap|giveaway|overfill|downtime|stop minutes|lost time|rejects?)\b/i.test(measure)
       || typeof total!=='number' || !Number.isFinite(total) || total<=0 || q.top || q.only || q.groups.length!==q.groupsTotal
       || q.skipped.some(s=>s.measure===measure && s.count) || q.notes.some(n=>/rest were not counted/i.test(n))) return;
   const dimension=q.groupBy.findIndex(name=>/^(?:reason|stop reason|loss reason|cause|defect|product|sku|line|packing line|production line)$/i.test(name));
@@ -63,7 +63,8 @@ export function lossContribution(r:DataResult,index:number): string | undefined 
   if (ranked.length<2 || ranked[0][1]===ranked[1][1] || Math.abs(sum-total)>Math.max(1,total)*1e-9) return;
   const label=JSON.parse(ranked[0][0]).filter(Boolean).join(' · '), amount=ranked[0][1];
   const metric=measure.replace(/^sum of /i,'');
-  return label+' accounts for '+dashboardValue(r,index,amount)+' of '+dashboardValue(r,index,total)+' recorded '+metric+
-    ' ('+(100*amount/total).toLocaleString('en-GB',{maximumFractionDigits:1})+'%). Check the '+q.groupBy[dimension].toLowerCase()+
-    ' entries for '+label+' first. Compare production volume before judging relative performance.';
+  const share=100*amount/total;
+  return {metric, label, share, percentage:share.toLocaleString('en-GB',{maximumFractionDigits:1})+'%',
+    detail:dashboardValue(r,index,amount)+' of '+dashboardValue(r,index,total)+' recorded '+metric+'.',
+    next:'Check the '+q.groupBy[dimension].toLowerCase()+' entries for '+label+'. Compare production volume before judging relative performance.'};
 }
