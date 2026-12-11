@@ -43,7 +43,7 @@ describe('document_look', { timeout: 30_000 }, () => {
     expect(r.says).toMatch(/is a tender/);
     expect(r.says).toMatch(/£48,000/);
     expect(r.says).toMatch(/Not in the file: supplier/);
-    expect(r.says).toMatch(/no AI used/);
+    expect(r.says).toContain('Would you like a summary or the figures in a table?');
     const data = r.data as { kind: string; missing: string[]; facts: { field: string; pounds?: number }[] };
     expect(data.kind).toBe('tender');
     expect(data.facts.find(f => f.field === 'amount')?.pounds).toBe(48000);
