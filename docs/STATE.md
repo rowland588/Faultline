@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Excel dashboard targets · 11 December 2026
+
+HTML dashboards show green and red status labels against comparable output plans. A user can set a minimum, maximum and optional amber warning in the KPI’s displayed units. Missing or incomplete readings remain neutral. The saved target applies to filtered views, refreshes and HTML downloads. The output gap chart can compare separate Excel sources when units, site, line and period match.
+
 ## Excel conversation evidence · 11 December 2026
 
 Five completed answers from the [499,804-row Excel conversation](https://github.com/rowland588/Faultline/actions/runs/48849972827) matched the independent ledger, including a billing clarification and a follow-up reuse of its sourced figure. Weighted ideal time for good units was 159,688,675.1 seconds over 241,137,900 planned operating seconds. The Excel examiner now accepts the workbook query tool, checks those operands, and excludes interrupted replies. Its independent OEE ledger weights good units at each row’s ideal speed. A [fresh dashboard attempt](https://github.com/rowland588/Faultline/actions/runs/48851917394) reached the metered limit before saving a qualifying artifact. The ordinary allowance was restored and verified. Giveaway, nominal yield and the customer dashboard still need completed conversational proof. Use the optional `excel_tasks` workflow input to resume just those questions with delivery seed `48838677397`. Partial runs retain their own denominator.
