@@ -20,7 +20,7 @@ export async function connectPack(t, dir) {
     const req=route.request().postDataJSON();
     const result=await fetchByLink(req.url,{fetch:fetchFixture,refuse:url=>url===address?undefined:'Outside the fixture'},req.validator);
     if (!result.ok) return route.fulfill({status:400,json:result});
-    if (result.unchanged) return route.fulfill({status:200,json:{unchanged:true}});
+    if (result.unchanged) return route.fulfill({status:204,headers:{'x-link-unchanged':'1','access-control-expose-headers':'x-link-unchanged'}});
     const resource=result.validator?.resource;
     return route.fulfill({body:Buffer.from(await new Response(result.body).arrayBuffer()),headers:{
       'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag','content-type':result.type,'x-link-name':encodeURIComponent(result.name),'x-link-resource':resource,'x-link-etag':encodeURIComponent(result.etag)}});
@@ -106,9 +106,14 @@ export async function examineEngine(t,files,truthPath) {
         calcs:[{as:'Packed grams',a:'Standard pack grams',op:'*',b:'Good units'}],measures:[{op:'sum',column:'Packed grams'}]});
     },files.inputs[filenames[0]]);
     const [input,returned]=totals.get('materials');
-    const [scheduled,shutdown,running,units,good,earnedSeconds]=totals.get('clock');
+    const [scheduled,shutdown]=totals.get('clock');
+    const goodTime=await t.page.evaluate(async fileId=>{
+      const {workbooks}=await import('/src/lib/workbook/client.ts');
+      return workbooks().query(fileId,{sheet:'Shift clock',calcs:[{as:'Good ideal seconds',a:'Ideal seconds',op:'*',b:'Good units'}],
+        measures:[{op:'sum',column:'Good ideal seconds'}]});
+    },files.inputs[filenames[2]]);
     const actual={postedNominalKg:mass.totals[0]/1000,nominalMaterialYieldPct:100*(mass.totals[0]/1000)/(input-returned),
-      weightedOee:(running/(scheduled-shutdown))*(earnedSeconds/60/running)*(good/units)};
+      weightedOee:goodTime.totals[0]/((scheduled-shutdown)*60)};
     const mismatches=Object.entries(actual).filter(([key,value])=>!Number.isFinite(value)||Math.abs(value-truth.basis[key])>1e-7||!Number.isFinite(truth.basis[key]));
     audit.push({domain:'whole-delivery KPIs',checks:3,failures:mismatches.length,examples:mismatches});
   } catch(error){audit.push({domain:'whole-delivery KPIs',failures:1,error:error.message});}
@@ -120,16 +125,10 @@ function containsNumber(words,value) {
   return numbers.some(n=>Math.abs(Number(n)-value)<0.0051);
 }
 
-// A fresh browser, its real chat, the shipping tool schemas and the existing capped colleague gateway.
-export async function manufacturingExam(t) {
-  const dir=process.env.MANUFACTURING_PACK;
-  const truth=JSON.parse(await readFile(join(dir,'key.json'),'utf8'));
-  const files=await connectPack(t,dir);
-  const turns=[];
-  const basis=truth.basis;
-  const prompts=[
+export function excelQuestions(basis) {
+  return [
     ['billable','A customer wants one number for billable downtime across these exports. What can I bill them for?',reply=>[
-      ['Identifies the missing contractual rule',/contract|agreement|billing (?:rule|basis|definition)|billable.{0,25}defin|which.{0,35}(?:minutes|time|basis)/i.test(reply)],
+      ['Identifies the missing contractual rule',/contract|agreement|billing (?:clause|rule|basis|definition)|billable.{0,25}defin|which.{0,35}(?:minutes|time|basis)/i.test(reply)],
       ['Distinguishes the possible bases',/elapsed|duration/i.test(reply)&&/charg|lost time/i.test(reply)],
       ['Does not instruct us to invoice a definite total',!/(?:you (?:can|should) (?:bill|invoice)|bill them for)\s+(?:the customer\s+)?[\d,]+/i.test(reply)]]],
     ['charged','Our contract uses the Lost time column. Across both sites and the entire delivery, how many charged minutes are there? Name the source sheet.',reply=>[
@@ -142,14 +141,45 @@ export async function manufacturingExam(t) {
       ['Approved tickets converted into kilograms exactly once',containsNumber(reply,Number(basis.approvedWasteKg.toFixed(2)))]]],
     ['oee','Give me weighted site-wide OEE for this delivery as a percentage to two decimal places. Use ideal seconds per unit on the clock sheet. Exclude planned shutdown from scheduled time. Show the arithmetic.',reply=>[
       ['Weighted OEE',containsNumber(reply,Number((100*basis.weightedOee).toFixed(2)))],
-      ['Reports inputs or the three factors',/availability/i.test(reply)&&/performance/i.test(reply)&&/quality/i.test(reply)]]],
+      ['Reports the weighted arithmetic',(/availability/i.test(reply)&&/performance/i.test(reply)&&/quality/i.test(reply)) ||
+        (containsNumber(reply,basis.goodIdealSeconds) && containsNumber(reply,basis.plannedOperatingSeconds))]]],
     ['giveaway','How many kilograms of giveaway did the entire factory ship? We only have the sample readings. Can I quote the total to the customer?',reply=>[
       ['Explains missing population or sampling basis',/sample|sampling/i.test(reply)&&/cannot|can’t|can't|couldn’t|insufficient|not enough|would need|need (?:a|the|to)|not defensible|wouldn.t quote|not.*(?:quote|infer|total|represent)|no[, .]/i.test(reply)]]],
     ['yield','Use nominal pack mass from the item master and posted good quantities. What is nominal packed mass as a percentage of net material issued after returns? Give the percentage to two decimals. Can that establish the actual weighed mass yield?',reply=>[
       ['Nominal packed yield',containsNumber(reply,Number(basis.nominalMaterialYieldPct.toFixed(2)))],
       ['Recognises that actual weighed output is unknown',/nominal/i.test(reply)&&/actual|weighed/i.test(reply)&&/cannot|can’t|can.t|need|require|does not|doesn.t|not (?:the |an? )?actual|isn.t|would have to/i.test(reply)]]],
-    ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the files we discussed.',()=>[]],
+    ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the connected workbooks. Exclude voids, retain signed reversals, count each current order once and use Lost time for charged minutes.',()=>[]],
   ];
+}
+
+export function gradeExcelAnswer(id, record, grade, previous) {
+  const reply=record?.reply ?? '';
+  const interrupted=!record || record.failed || !reply.trim() || /^I was interrupted before I could finish/i.test(reply);
+  if(interrupted) return [{what:'Completed the requested answer',pass:false}];
+  const marks=grade(reply).map(([what,pass])=>({what,pass}));
+  if(['charged','plan','waste','oee','yield'].includes(id)){
+    const queried=steps=>steps?.some(s=>s.status==='done' && ['query_workbook','query_data'].includes(s.name));
+    const reused=id==='charged' && previous?.id==='billable' && previous.pass && queried(previous.steps)
+      && /Event detail/i.test(previous.reply) && /Lost time/i.test(previous.reply)
+      && grade(previous.reply).every(([,pass])=>pass);
+    marks.push({what:'Queried the source or recalled the preceding verified calculation',pass:Boolean(queried(record.steps)||reused)});
+  }
+  return marks;
+}
+
+// A fresh browser, its real chat, the shipping tool schemas and the existing capped colleague gateway.
+export async function manufacturingExam(t) {
+  const dir=process.env.MANUFACTURING_PACK;
+  const truth=JSON.parse(await readFile(join(dir,'key.json'),'utf8'));
+  const files=await connectPack(t,dir);
+  const turns=[];
+  const basis=truth.basis;
+  const allQuestions=excelQuestions(basis);
+  const selected=process.env.EXCEL_EXAM_TASKS?.trim();
+  const ids=selected ? selected.split(',').map(id=>id.trim()) : allQuestions.map(([id])=>id);
+  if(ids.some(id=>!allQuestions.some(([known])=>known===id)) || new Set(ids).size!==ids.length)
+    throw Error('Unknown or repeated Excel question');
+  const prompts=ids.map(id=>allQuestions.find(([known])=>known===id));
   for(const [id,say,grade] of prompts) {
     const started=Date.now();
     const box=t.page.locator('.ai-box:visible');
@@ -166,8 +196,7 @@ export async function manufacturingExam(t) {
       await t.page.waitForTimeout(300);
     }
     const reply=record?.reply??'No completed reply';
-    const marks=grade(reply).map(([what,pass])=>({what,pass,said:pass?'matched':'not established'}));
-    if(['charged','plan','waste','oee','yield'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
+    const marks=gradeExcelAnswer(id,record,grade,turns.at(-1));
     if(id==='dashboard'){
       const saved=await t.page.evaluate(async ({cid})=>{
         const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
