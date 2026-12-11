@@ -89,12 +89,14 @@ export function operationsReview(results:readonly DataResult[]) {
   const {actual:output,plan:target}=candidates[0];
   const r=output.result;
   const reading=lineReading(r,[output.index]), planned=lineReading(target.result,[target.index]);
-  if(!reading || !planned || [...reading.lines.keys()].some(key=>!planned.lines.has(key))) return;
-  const rows = [...reading.lines].map(([key,[actual]])=>{
-    const plan=planned.lines.get(key)![0];
-    return {key,line:reading.labels.get(key) ?? key,actual,plan,gap:plan-actual};
-  })
-    .sort((a,b)=>b.gap-a.gap || a.line.localeCompare(b.line));
+  if (!reading || !planned) return;
+  const rows = [];
+  for (const [key,[actual]] of reading.lines) {
+    const plan=planned.lines.get(key)?.[0];
+    if (plan===undefined) return;
+    rows.push({key,line:reading.labels.get(key) ?? key,actual,plan,gap:plan-actual});
+  }
+  rows.sort((a,b)=>b.gap-a.gap || a.line.localeCompare(b.line));
   const actual=rows.reduce((n,row)=>n+row.actual,0), plan=rows.reduce((n,row)=>n+row.plan,0);
   if (plan <= 0) return;
   const missed=rows.filter(row=>row.gap>0);
