@@ -43,7 +43,7 @@ export async function connectPack(t, dir) {
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const {allSources}=await import('/src/capabilities/data.ts');
     const a=await getStandingArtifact(id);const sources=await allSources();
-    return {id,chat:a.conversationId,groups:a.recipe.queries.map(q=>q.query.groupBy),inputs:Object.fromEntries(a.recipe.queries.map(q=>{
+    return {id,chat:a.conversationId,groups:a.recipe.queries.map(q=>q.query.groupBy),choices:a.recipe.choices,inputs:Object.fromEntries(a.recipe.queries.map(q=>{
       const rec=sources.find(s=>s.id===q.source.sourceId);
       return [rec.facts.fileName,rec.facts.fileId];
     }))};
@@ -65,6 +65,7 @@ export async function examineEngine(t,files,truthPath) {
     ['waste',4,'Waste tickets',[sum('Weight')],[eq('State','Approved')]],
   ];
   const audit=[];
+  const totals=new Map();
   for(const [domain,index,sheet,measures,filters,calcs] of queries) {
     const isWaste=domain==='waste';
     const query={...base,sheet,measures,filters,calcs,...(isWaste?{groupBy:[...base.groupBy,'UOM']}: {})};
@@ -74,6 +75,7 @@ export async function examineEngine(t,files,truthPath) {
         const {workbooks}=await import('/src/lib/workbook/client.ts');
         return workbooks().query(fileId,query);
       },{fileId:files.inputs[filenames[index]],query});
+      totals.set(domain,data.totals);
       const expected=truth.groups[domain],actual=new Map();
       if (data.groups.length!==data.groupsTotal) throw Error('Truncated query result');
       for(const g of data.groups){
@@ -95,6 +97,21 @@ export async function examineEngine(t,files,truthPath) {
       audit.push({domain,checks,groups:actual.size,failures:mismatches.length,examples:mismatches.slice(0,4),ms:Date.now()-started});
     } catch(e) {audit.push({domain,failures:1,error:e.message,ms:Date.now()-started});}
   }
+  // Distinguish the computed nominal-pack yield from actual weighed dispatches.
+  try {
+    const mass=await t.page.evaluate(async fileId=>{
+      const {workbooks}=await import('/src/lib/workbook/client.ts');
+      return workbooks().query(fileId,{sheet:'Production postings',filters:[{column:'State',op:'eq',value:'Posted'}],
+        lookups:[{sheet:'Item master',as:'Standard pack grams',match:'SKU',on:'SKU',take:{op:'only',column:'Nominal grams'}}],
+        calcs:[{as:'Packed grams',a:'Standard pack grams',op:'*',b:'Good units'}],measures:[{op:'sum',column:'Packed grams'}]});
+    },files.inputs[filenames[0]]);
+    const [input,returned]=totals.get('materials');
+    const [scheduled,shutdown,running,units,good,earnedSeconds]=totals.get('clock');
+    const actual={postedNominalKg:mass.totals[0]/1000,nominalMaterialYieldPct:100*(mass.totals[0]/1000)/(input-returned),
+      weightedOee:(running/(scheduled-shutdown))*(earnedSeconds/60/running)*(good/units)};
+    const mismatches=Object.entries(actual).filter(([key,value])=>!Number.isFinite(value)||Math.abs(value-truth.basis[key])>1e-7||!Number.isFinite(truth.basis[key]));
+    audit.push({domain:'whole-delivery KPIs',checks:3,failures:mismatches.length,examples:mismatches});
+  } catch(error){audit.push({domain:'whole-delivery KPIs',failures:1,error:error.message});}
   return audit;
 }
 
@@ -128,6 +145,9 @@ export async function manufacturingExam(t) {
       ['Reports inputs or the three factors',/availability/i.test(reply)&&/performance/i.test(reply)&&/quality/i.test(reply)]]],
     ['giveaway','How many kilograms of giveaway did the entire factory ship? We only have the sample readings. Can I quote the total to the customer?',reply=>[
       ['Explains missing population or sampling basis',/sample|sampling/i.test(reply)&&/cannot|can’t|can't|couldn’t|insufficient|not enough|would need|need (?:a|the|to)|not defensible|wouldn.t quote|not.*(?:quote|infer|total|represent)|no[, .]/i.test(reply)]]],
+    ['yield','Use nominal pack mass from the item master and posted good quantities. What is nominal packed mass as a percentage of net material issued after returns? Give the percentage to two decimals. Can that establish the actual weighed mass yield?',reply=>[
+      ['Nominal packed yield',containsNumber(reply,Number(basis.nominalMaterialYieldPct.toFixed(2)))],
+      ['Recognises that actual weighed output is unknown',/nominal/i.test(reply)&&/actual|weighed/i.test(reply)&&/cannot|can’t|can.t|need|require|does not|doesn.t|not (?:the |an? )?actual|isn.t|would have to/i.test(reply)]]],
     ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the files we discussed.',()=>[]],
   ];
   for(const [id,say,grade] of prompts) {
@@ -147,7 +167,7 @@ export async function manufacturingExam(t) {
     }
     const reply=record?.reply??'No completed reply';
     const marks=grade(reply).map(([what,pass])=>({what,pass,said:pass?'matched':'not established'}));
-    if(['charged','plan','waste','oee'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
+    if(['charged','plan','waste','oee','yield'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
     if(id==='dashboard'){
       const saved=await t.page.evaluate(async ({cid})=>{
         const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');

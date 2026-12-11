@@ -43,8 +43,17 @@ def main():
     ranked=list(db.execute(sql))
     current,unique=db.execute("""SELECT count(*),count(DISTINCT "Order") FROM plan WHERE State='Current'""").fetchone()
     assert current==unique and sum(row[2] for row in ranked)==totals['production'][0] and sum(row[3] for row in ranked)==totals['plan'][0]
+    wb=load_workbook(args.directory/'Factory ledger.xlsx',read_only=True,data_only=True)
+    master=wb['Item master'].values
+    headings=list(next(master))
+    db.execute('CREATE TABLE item(sku TEXT PRIMARY KEY,nominal REAL NOT NULL)')
+    db.executemany('INSERT INTO item VALUES (?,?)',((r[headings.index('SKU')],r[headings.index('Nominal grams')]) for r in master))
+    wb.close()
+    assert db.execute("SELECT count(*) FROM production p LEFT JOIN item i ON p.SKU=i.sku WHERE i.sku IS NULL").fetchone()[0]==0
+    good_kg=db.execute("""SELECT sum(p."Good units"*i.nominal)/1000.0 FROM production p JOIN item i ON p.SKU=i.sku WHERE p.State='Posted'""").fetchone()[0]
+    net_input=totals['materials'][0]-totals['materials'][1]
     clock=totals['clock']
-    basis={'sitePlan':sum(r[3] for r in ranked),'siteActual':sum(r[2] for r in ranked),
+    basis={'postedNominalKg':good_kg,'nominalMaterialYieldPct':100*good_kg/net_input,'sitePlan':sum(r[3] for r in ranked),'siteActual':sum(r[2] for r in ranked),
       'rankedLines':ranked,'weightedOee':clock[2]/(clock[0]-clock[1])*(clock[5]/60/clock[2])*(clock[4]/clock[3]),
       'sampleGiveawayKg':totals['quality'][0]/1000, 'approvedWasteKg':totals['waste'][0]/1000,
       'netMaterialIssuedKg':totals['materials'][0]-totals['materials'][1],

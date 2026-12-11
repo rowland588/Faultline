@@ -20,7 +20,7 @@ Dispatch **Luna real-model exam** on the desired revision, with one run and one 
 
 - **manufacturing-engine** builds a dense delivery and exercises the app's upload and dashboard flow in mobile Chromium. The waste workbook uses the real file connector parsing code with a fixture origin. The examiner supplies the numerical queries. GitHub retains the workbook delivery and answer key for 14 days.
 - **manufacturing-links** exercises the deployed Supabase file connector against Microsoft's public Financial Sample workbook and the normal sign-in boundary at Microsoft SharePoint. A successful download must contain workbook sheet definitions. These endpoints do not establish access to a consenting customer's private site.
-- **manufacturing** uses the same public-facing app flow and the existing capped colleague-check model gateway. Ask about billing, resolve the basis, reconcile plan with output, convert waste, explain OEE, handle sample limitations and deliver a saved interactive dashboard. The examiner checks numerical answers and data tool use and reads the saved dashboard. The rolling and monthly allowances apply to all model examinations. Budget exhaustion leaves a measurement incomplete.
+- **manufacturing** uses the same public-facing app flow and the existing capped colleague-check model gateway. Ask about billing, resolve the basis, reconcile plan with output, convert waste, explain OEE, handle sample limitations distinguish nominal mass yield from weighed dispatches and deliver a saved interactive dashboard. The examiner checks numerical answers and data tool use and reads the saved dashboard. The rolling and monthly allowances apply to all model examinations. Budget exhaustion leaves a measurement incomplete.
 
 For local runs install XlsxWriter 3.2.9 and openpyxl 3.1.5, generate a directory with `python scripts/workbook/make-manufacturing-exam.py <dir> --seed <seed> --dense`, then use `python scripts/workbook/mark-manufacturing-exam.py <dir> <dir>/key.json`. With the app's isolated synthetic browser environment running, use `node scripts/eval/manufacturing-engine.mjs <dir> <dir>/key.json <results.json>`.
 
@@ -28,7 +28,7 @@ For local runs install XlsxWriter 3.2.9 and openpyxl 3.1.5, generate a directory
 
 Three distinct standard deliveries passed 13,824 arithmetic checks in mobile Chromium. A separate dense delivery contained 1,173,941 scored rows, including a 68 MiB ledger, and passed 4,608 checks. A rerun on the original delivery verified the site-and-line grouping in the saved dashboard. That rerun is excluded from the independent delivery count. [Dense run and artifacts](https://github.com/rowland588/Faultline/actions/runs/48838684089)
 
-The first real-model attempt stopped at the shared rolling allowance before any answer. Its four-question baseline supplies no accuracy score. The seven-task exam adds waste, OEE and the saved dashboard. Inspect the transcript and persisted evidence before accepting any automatic pass. [First live attempt](https://github.com/rowland588/Faultline/actions/runs/48838677397)
+The first real-model attempt stopped at the shared rolling allowance before any answer. Its four-question baseline supplies no accuracy score. The eight-task exam adds waste, OEE, nominal material yield and the saved dashboard. Inspect the transcript and persisted evidence before accepting any automatic pass. [First live attempt](https://github.com/rowland588/Faultline/actions/runs/48838677397)
 
 ## When can we say 99%?
 
