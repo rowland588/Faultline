@@ -11,6 +11,9 @@ name: Luna real-model exam
 on:
   workflow_dispatch:
     inputs:
+      excel_tasks:
+        description: 'Optional Excel follow-up questions in order, comma-separated. Leave blank for the full exam. Choices: billable, charged, plan, waste, oee, giveaway, yield, dashboard.'
+        required: false
       delivery_seed:
         description: 'Optional numeric manufacturing delivery seed to replay an exact case'
         required: false
@@ -163,6 +166,7 @@ jobs:
         env:
           LUNA_EXAM_PROVIDER: ${{ inputs.provider }}
           EXAM_RUNS: ${{ inputs.runs }}
+          EXCEL_EXAM_TASKS: ${{ inputs.excel_tasks }}
           MANUFACTURING_PACK: ${{ runner.temp }}/pack
           EXAM_SUITE: ${{ inputs.suite }}
           SMOKE_BASE: http://127.0.0.1:5191

@@ -53,8 +53,12 @@ def main():
     good_kg=db.execute("""SELECT sum(p."Good units"*i.nominal)/1000.0 FROM production p JOIN item i ON p.SKU=i.sku WHERE p.State='Posted'""").fetchone()[0]
     net_input=totals['materials'][0]-totals['materials'][1]
     clock=totals['clock']
+    # Weight good units at the ideal cycle time of their own row. Faster and slower
+    # products can have different reject rates, so a global count yield distorts OEE.
+    good_seconds=db.execute('SELECT sum("Ideal seconds"*"Good units") FROM clock').fetchone()[0]
+    planned_seconds=(clock[0]-clock[1])*60
     basis={'postedNominalKg':good_kg,'nominalMaterialYieldPct':100*good_kg/net_input,'sitePlan':sum(r[3] for r in ranked),'siteActual':sum(r[2] for r in ranked),
-      'rankedLines':ranked,'weightedOee':clock[2]/(clock[0]-clock[1])*(clock[5]/60/clock[2])*(clock[4]/clock[3]),
+      'rankedLines':ranked,'weightedOee':good_seconds/planned_seconds,'goodIdealSeconds':good_seconds,'plannedOperatingSeconds':planned_seconds,
       'sampleGiveawayKg':totals['quality'][0]/1000, 'approvedWasteKg':totals['waste'][0]/1000,
       'netMaterialIssuedKg':totals['materials'][0]-totals['materials'][1],
       'chargedMinutes':totals['events'][1],'elapsedEventMinutes':totals['events'][0]}

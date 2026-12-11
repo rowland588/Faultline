@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Excel conversation evidence · 11 December 2026
+
+Five completed answers from the [499,804-row Excel conversation](https://github.com/rowland588/Faultline/actions/runs/48849972827) matched the independent ledger, including a billing clarification and a follow-up reuse of its sourced figure. Weighted ideal time for good units was 159,688,675.1 seconds over 241,137,900 planned operating seconds. The Excel examiner now accepts the workbook query tool, checks those operands, and excludes interrupted replies. Its independent OEE ledger weights good units at each row’s ideal speed. A [fresh dashboard attempt](https://github.com/rowland588/Faultline/actions/runs/48851917394) reached the metered limit before saving a qualifying artifact. The ordinary allowance was restored and verified. Giveaway, nominal yield and the customer dashboard still need completed conversational proof. Use the optional `excel_tasks` workflow input to resume just those questions with delivery seed `48838677397`. Partial runs retain their own denominator.
+
 ## Multi-source manufacturing exam · 11 December 2026
 
 A full-size Excel delivery exercises duplicate line names across sites, superseded releases, signed production reversals, overlapping stop events, mixed waste units and incomplete sample readings. New dashboard sources preserve explicit site and line. The independent SQL answer key, first results, real-model spending limit and evidence still needed are in [the examination record](LUNA-MANUFACTURING-DATA-EXAM.md).
