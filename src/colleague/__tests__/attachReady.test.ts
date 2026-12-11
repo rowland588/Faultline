@@ -52,6 +52,7 @@ vi.mock('../conversation', async () => {
   return { ...actual, appendTurn: h.appendTurn, appendAction: h.appendAction };
 });
 
+import { clearCalendarQuestion } from '../workbookReceipt';
 import { attachWorkbook, attachWorkbooks, speakColumn, speakReady } from '../attachWorkbook';
 
 const ctx = { now: Date.UTC(2026, 11, 6), conversationId: 'conv-1', me: 'Rowland' };
@@ -224,10 +225,17 @@ describe('each file keeps its own column card', () => {
 });
 
 it('acknowledges a local batch once and identifies unreadable files without asking about columns', async () => {
-  h.read.mockRejectedValueOnce(new Error('Damaged file')).mockResolvedValue(readyProfile);
+  h.read.mockRejectedValueOnce(new Error('Damaged file.')).mockResolvedValue(readyProfile);
   await attachWorkbooks(ctx, [new File([], 'bad.xlsx'), file()], { conversationOnly: true });
-  expect(turns().map(t => t.text)).toEqual(['stops.xlsx is ready on this device. Couldn’t open bad.xlsx. Damaged file What would you like to do with it?']);
+  expect(turns().map(t => t.text)).toEqual(['stops.xlsx is ready on this device. Couldn’t open bad.xlsx. Damaged file. What would you like to do with it?']);
   expect(h.immediateFromWorkbook).not.toHaveBeenCalled();
   expect(h.registerFile).not.toHaveBeenCalled();
   expect(h.keepWorkbookFile).not.toHaveBeenCalled();
+});
+
+it('removes an obsolete date choice from an older report and keeps its measured findings', () => {
+  const turn: ColleagueTurn = { id: 'old', at: 1, kind: 'reply', byCode: true, workbookReceipt: true,
+    text: 'Packing stopped for 20 minutes. I am not sure which column is the person — 7th Aug and 8th Aug both look like it from the values. I have not added either up.',
+    mappingAsk: { ...mapping('person', ['7th Aug', '8th Aug']), fileId: 'a' } };
+  expect(clearCalendarQuestion(turn)).toMatchObject({ text: 'Packing stopped for 20 minutes.', mappingAsk: undefined });
 });

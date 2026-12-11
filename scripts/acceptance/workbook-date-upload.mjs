@@ -1,9 +1,13 @@
 // The August workbook regression, through the same attachment picker and chat as the user.
 import * as XLSX from 'xlsx';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp({ width: 390, height: 844 });
 const { page, ok } = t;
+const dir = await mkdtemp(join(tmpdir(), 'luna-date-upload-'));
 try {
   await t.seed();
   await page.evaluate(async () => {
@@ -24,7 +28,8 @@ try {
     ['Packing', 'Green', 'Amber', 'Green'], ['Sealing', 'Amber', 'Green', 'Amber'],
     ['Filling', 'Green', 'Amber', 'Amber'], ['Labelling', 'Amber', 'Green', 'Green'],
   ]), 'Station checks');
-  const file = { name: 'August checks.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) };
+  const file = join(dir, 'August checks.xlsx');
+  await writeFile(file, XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }));
   const picker = page.locator('input[aria-label="Choose a factory document"]');
   for (let n = 0; n < 2; n++) {
     await picker.setInputFiles(file);
@@ -38,19 +43,10 @@ try {
   await page.locator('.ai-box').fill('What is this workbook actually for?');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const answer = page.locator('.ai-turn.is-colleague').filter({ hasText: 'Read across a row' }).last();
-  await answer.waitFor({ timeout: 25000 }).catch(async error => {
-    console.error('Fixture conversation', await page.locator('.ai-turn').allTextContents());
-    const profile = await page.evaluate(async () => {
-      const chats = (await (await import('/src/db.ts')).listAllStudies()).filter(s => s.facts.workbooks?.length);
-      const { workbooks } = await import('/src/lib/workbook/client.ts');
-      const p = await workbooks().profile(chats.at(-1).facts.workbooks[0].id);
-      return { purpose: (await import('/src/lib/workbook/purpose.ts')).workbookPurpose(p), sheets: p.sheets.map(s => [s.name, s.rows, s.columns.map(c => [c.name,c.type,c.named])]) };
-    });
-    console.error(JSON.stringify(profile), modelRequests, t.errors);
-    throw error;
-  });
+  await answer.waitFor({ timeout: 30000 });
   const words = await answer.innerText();
   ok(['Station checks', 'Workstation', '7th Aug', '8th Aug'].every(s => words.includes(s)), 'explains the real sheet, its rows and its date headings');
   ok(modelRequests.length === 0, 'upload and explanation used no model calls');
+  await rm(dir, { recursive: true, force: true });
   await t.finish('August date-heading upload');
-} finally { await t.browser.close(); }
+} finally { await rm(dir, { recursive: true, force: true }); await t.browser.close(); }

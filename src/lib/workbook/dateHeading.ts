@@ -6,6 +6,7 @@ const DAY_WORD = '(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)
 export interface DateHeading { iso?: string; label: string }
 
 function monthIndex(word: string): number {
+  if (!/^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i.test(word)) return -1;
   return MONTHS.indexOf(word.slice(0, 3).toLowerCase());
 }
 
@@ -38,6 +39,7 @@ export function dateHeading(heading: string, now = Date.now()): DateHeading | nu
     }
     return { label: period.label };
   }
+  if (period?.kind === 'month') return null;
   let m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(t);
   if (m) {
     let day = Number(m[1]);
