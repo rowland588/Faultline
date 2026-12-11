@@ -1,5 +1,6 @@
 /* THE WORKBOOK'S OWN THREAD (docs/WORKBOOKS.md): a workbook is read, and asked of, in a background worker so the conversation never waits
  * on it — the file read a slice at a time straight from the disk, the cells kept in the browser's private file storage on this device. */
+import { querySeries } from './series';
 import { fromBlob } from './zip';
 import { readWorkbook, type WorkbookProfile } from './read';
 import { runQuery, sourceRows, sheetGrid, type Query, type LookupSides, type Filter } from './query';
@@ -57,7 +58,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
     } else if (m.t === 'profile') post({ t: 'done', job: m.job, value: await profileOf(m.id) });
     else if (m.t === 'query') {
       const value = m.weeks?.length
-        ? await (await import('./series')).querySeries(await Promise.all([m.id,...m.weeks].map(async id => ({profile:await profileOf(id), store:st(id)}))), m.q, m.sides)
+        ? await querySeries(await Promise.all([m.id,...m.weeks].map(async id => ({profile:await profileOf(id), store:st(id)}))), m.q, m.sides)
         : await runQuery(st(m.id), await profileOf(m.id), m.q, m.sides);
       post({t:'done', job:m.job, value});
     }
