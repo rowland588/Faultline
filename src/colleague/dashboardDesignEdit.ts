@@ -1,10 +1,13 @@
+import { readColumnEdit, type ColumnEdit } from './dashboardColumnFilter';
 import {chartNow, type ChartType} from '../lib/data/outputs';
 import type { DashboardRecipe } from './dashboardTracking';
 
-export interface DashboardEdit { type?:ChartType; position?:'first'|'last'; dates?:boolean }
+export interface DashboardEdit { type?:ChartType; position?:'first'|'last'; dates?:boolean; column?:ColumnEdit }
 /** Narrow, explicit edits can run without a model. Leave ordinary questions alone. */
 export function dashboardEdit(words:string): DashboardEdit | undefined {
   if (/\b(?:do not|don't|never)\s+(?:change|switch|move|replace|use|make)\b/i.test(words)) return;
+  const column=readColumnEdit(words);
+  if(column) return {column};
   const dates = /\b(?:show|display|include|add|see)\b.*\bdate (?:range|ranges|window)\b/i.test(words);
   if (dates && !/\b(?:chart|move)\b/i.test(words)) return {dates:true};
   if (!/\b(?:change|switch|move|put|show|use|make|turn|we(?:'d| would) like)\b/i.test(words) || /^(?:what|why|how|would it|should)/i.test(words.trim())) return;
@@ -17,6 +20,15 @@ export function dashboardEdit(words:string): DashboardEdit | undefined {
 }
 
 export function reviseDashboard(recipe:DashboardRecipe, words:string, edit:DashboardEdit, selectedResult?:string): DashboardRecipe {
+  if(edit.column) {
+    const {field,value,range,remove}=edit.column;
+    const matches=(rule:{field:string})=>rule.field.toLowerCase()===field.toLowerCase();
+    const rules=recipe.columnFilters ?? [];
+    if(remove && !rules.some(matches)) throw new Error('This dashboard has no '+field+' filter to remove.');
+    if(!remove && !range && value===undefined && rules.some(matches)) return recipe;
+    const rest=rules.filter(rule=>!matches(rule));
+    return {...recipe,columnFilters:remove ? rest : [...rest,{field,value,range}]};
+  }
   if (edit.dates && !edit.type && !edit.position) return {...recipe,showDates:true};
   const cards = recipe.report.sections.filter(s=>!edit.type || s.chartId);
   const meaningful = (s:string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!['chart','graph','the','from','line','show','table','by','of','a','to'].includes(w)) ?? [];

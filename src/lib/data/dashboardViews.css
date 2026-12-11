@@ -1,0 +1,13 @@
+.dashboard-views{border:0;padding:0;margin:0 0 1.2rem;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.dashboard-views legend{font-size:.8rem;font-weight:700;color:var(--muted);padding:0 0 .3rem}
+.dashboard-views label{position:relative;cursor:pointer;border:1px solid #b6c8d1;background:#fff;border-radius:9px;color:#25465a;font-size:.95rem;font-weight:600;min-height:44px;padding:.55rem .9rem;display:inline-flex;align-items:center}
+.dashboard-views input{position:absolute;opacity:0;width:1px;height:1px}
+.dashboard-views label:has(input:checked){background:#17394b;color:#fff;border-color:#17394b}
+.dashboard-views label:focus-within{outline:3px solid #1979a7;outline-offset:2px}
+@media screen{
+ .dashboard:has(.dashboard-views) .contents,.dashboard:has(.dashboard-views) .sources{display:none}
+ .dashboard:has(#view-overview:checked) .metric-drill[data-secondary],.dashboard:has(#view-overview:checked) .dashboard-grid>.slide~.slide{display:none}
+ .dashboard:has(.topic-choice:checked) [data-operations-review],.dashboard:has(#view-sources:checked) :is(.metric-overview,.dashboard-grid,[data-operations-review]){display:none}
+ .dashboard:has(#view-sources:checked) .sources{display:block}
+}
+@media print{.dashboard-views{display:none}}

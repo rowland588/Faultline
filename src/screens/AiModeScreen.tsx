@@ -2016,7 +2016,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       setWorkSays('Updating the dashboard…');
       try {
         await editDashboardDesign(ctx(),cid,work.id,text,designEdit,drilled.current?.artifact === work.id ? drilled.current.result : undefined);
-        reply = 'I updated this dashboard and kept your view.';
+        reply = designEdit.column ? (designEdit.column.remove ? 'Removed the '+designEdit.column.field+' filter.' : 'The '+designEdit.column.field+' filter is ready on this dashboard.' ) : 'I updated this dashboard and kept your view.';
       } catch (error) { reply = error instanceof Error ? error.message : 'The dashboard could not be changed.'; }
       finally { setWorkSays(''); }
       await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:reply,byCode:true});
