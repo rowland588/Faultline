@@ -234,8 +234,6 @@ const origins10 = await page.evaluate(async () => (await (await import('/src/db.
 ok(origins10.join(' | ') === 'M-april My files › Reports › Monthly › shift-report-april.xlsx | M-march My files › Reports › Monthly › shift-report-march.xlsx', `10 each in the register with its own origin and path (${origins10.join(' | ')})`);
 ok(asks.length === 0, `10 no request to the gateway (${asks.length})`);
 await plus();
-
-await plus();
 await page.getByRole('tab',{name:'My files'}).click();
 await page.locator('[data-ms-item="Reports"]').click();
 await page.locator('[data-ms-item="Old summary.xls"]').click();
@@ -246,6 +244,7 @@ await page.waitForFunction(async ()=>{
 ok(true,'10 the legacy Excel workbook was read and registered as ready');
 
 /* ---- 7 · Sign out ---- */
+await plus();
 await page.locator('[data-ms-who] .linkish').click(); await page.waitForTimeout(400);
 ok((await page.locator('[data-ms-signin-go]').count()) === 1 && await page.evaluate(() => localStorage.getItem('faultline.ms.session')) === null, '7 Sign out forgets the sign-in on this device');
 
