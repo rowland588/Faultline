@@ -16,7 +16,7 @@ import { ReplyCharts, ReportDocument } from './AiOutputs';
 import { textDocument } from '../lib/data/outputs';
 import { visualsOf, type VisualOutputs } from './visualWork';
 
-export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking, updating }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean; updating?: boolean }) {
+export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking, updating, onAddSource }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean; updating?: boolean; onAddSource?: () => void }) {
   const storedTracker=artifact.id.startsWith('demo-') && artifact.reportId.endsWith('-tracker') ? savedTrackerData(artifact.html) : undefined;
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
@@ -201,6 +201,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
         {exploring && <button type="button" className="linkish" onClick={() => { setStatus('Updating figures…'); void pinDashboardView(context(), cid, artifact.id).catch(fail); }}>Pin this view for tracking</button>}
         {(exploring || pinned) && <button type="button" className="linkish" onClick={() => { setDraftFrom(undefined); setDraftTo(undefined); setStatus('Updating figures…'); void resetDashboardView(context(), cid, artifact.id).catch(fail); }}>Reset to latest</button>}
       </span></details>}
+      {canRegen && onAddSource && <button type="button" className="btn btn-sm" onClick={onAddSource}>Add data</button>}
       {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}
       <button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button>

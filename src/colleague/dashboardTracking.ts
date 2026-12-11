@@ -18,6 +18,8 @@ export interface DashboardRecipe {
   client: string;
   manual?: Record<string, ManualSource>;
   showDates?: boolean;
+  /** Per-source delivery in dashboards assembled from workbooks. */
+  delivery?: Record<string,'upload'|'link'|'microsoft'>;
   /** The period and line tracking follows. A custom range, hidden KPI or temporary line lives on the artifact, not here, until that look is pinned. Absent: the whole saved question. */
   view?: DashboardView;
   /** Periods and lines from an unfiltered reading, so a filtered picture does not empty the list. */
@@ -131,7 +133,7 @@ async function workbookRevision(recipe: DashboardRecipe, title: string, sources:
 
 export class DashboardLinkNeeded extends Error {
   constructor(readonly binding: string, name: string) {
-    super('I have an uploaded copy of “' + name + '”. Paste a link to the original Excel workbook for automatic refresh, or use Update files on the dashboard for weekly deliveries.');
+    super('I have an uploaded copy of “' + name + '”. Paste a link to the original Excel workbook for automatic refresh, or use Update files under Data sources for weekly deliveries.');
   }
 }
 
@@ -182,7 +184,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     }
     const { sheet, ...params } = scopedDashboardQuery(query.query as Partial<Query>, slice, askCtx.now, schema?.columns ?? [], query.title);
     const question = { ...params, ...(params.lookups ? { lookups: params.lookups.map(l => l.source ? { ...l, source: currentSource(l.source, sources) } : l) } : {}) } as Omit<Query, 'sheet'>;
-    if (liveCheck && !editions?.length && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
+    if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
     const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
     found.set(query.id, { ...query, at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
@@ -466,7 +468,34 @@ export async function editDashboardDesign(ctx:CapCtx, cid:string, aid:string, wo
   return publishDashboardEdition(saved,recipe,{...ctx,conversationId:saved.conversationId || cid});
 }
 
-async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecipe, askCtx:CapCtx) {
+export async function dashboardWithSources(ctx:CapCtx, client:string, added:{
+  id:string; title:string; sections:ConvReport['sections']; charts:Chart[]; queries:Binding[]; methods:NonNullable<DashboardRecipe['delivery']>;
+}, saved?:HtmlArtifact) {
+  await requireDashboardWorkspace(client);
+  const original = saved?.recipe;
+  const delivery = {...original?.delivery,...added.methods};
+  const sources = await allSources();
+  for (const q of original?.queries ?? []) {
+    const id = q.source.sourceId ?? q.source.id;
+    if (q.source.kind !== 'workbook' || delivery[id]) continue;
+    const origin = sources.find(s=>s.id===id || s.facts.fileId===id)?.facts.origin;
+    delivery[id] = origin ? origin.kind === 'link' ? 'link' : 'microsoft' : 'upload';
+  }
+  const report:ConvReport = original ? {...original.report,sections:[...original.report.sections,...added.sections]} :
+    {id:added.id,title:added.title,form:'report',sections:added.sections,at:ctx.now,updated:ctx.now,version:1};
+  const recipe:DashboardRecipe = {...original,client,report,delivery,charts:[...(original?.charts ?? []),...added.charts],queries:[...(original?.queries ?? []),...added.queries]};
+  const connected = Object.values(added.methods).some(method=>method !== 'upload');
+  if (saved) return publishDashboardEdition(saved,recipe,ctx,connected);
+  const results = await askAll(recipe,sources,ctx,undefined,false);
+  recipe.choices = sliceChoices(recipe.queries,results);
+  const rendered = await htmlFor(recipe,report.title,results,undefined,undefined);
+  await requireDashboardWorkspace(client);
+  const {saveHtmlArtifact} = await import('./htmlArtifacts');
+  if (!ctx.conversationId) throw new Error('Open a conversation to save this dashboard.');
+  return saveHtmlArtifact(ctx.conversationId,report,rendered.html,recipe,rendered.metrics,undefined,connected);
+}
+
+async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecipe, askCtx:CapCtx, startTracking = false) {
   const sources = await allSources();
   const plain = await askAll(recipe,sources,askCtx,undefined,false);
   recipe.choices = sliceChoices(recipe.queries,plain);
@@ -487,7 +516,7 @@ async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecip
   await requireDashboardWorkspace(recipe.client);
   const next = await patchHtmlArtifact(saved.id, a => {
     requireSameEdition(a,saved);
-    return {...a,recipe,html:main.html,metrics:main.metrics,viewHtml:view?.html,workbookRevision:undefined,updatedAt:Date.now(),recalculatedAt:Date.now()};
+    return {...a,...(startTracking ? {tracking:'live' as const} : {}),recipe,html:main.html,metrics:main.metrics,viewHtml:view?.html,workbookRevision:undefined,updatedAt:Date.now(),recalculatedAt:Date.now()};
   });
   if (!next) throw new Error('The dashboard is no longer available.');
   return next;

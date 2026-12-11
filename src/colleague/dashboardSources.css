@@ -1,0 +1,14 @@
+.luna-source-flow {display:grid;gap:1rem;padding:.4rem 1rem 1.5rem;min-width:0}
+.luna-source-flow h3,.luna-source-flow p {margin:0}
+.luna-source-options {display:flex;flex-wrap:wrap;gap:.5rem}
+.luna-source-options button {display:flex;align-items:center;gap:.5rem;min-height:44px;padding:.6rem .85rem;background:var(--surface,white);color:inherit;border:1px solid var(--line,#abbecb);border-radius:.55rem;font:inherit;cursor:pointer}
+.luna-source-rows {list-style:none;padding:0;margin:0;display:grid;gap:.65rem}
+.luna-source-rows li {border:1px solid var(--line,#abbecb);border-radius:.6rem;padding:.8rem;overflow-wrap:anywhere}
+.luna-source-line {display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.luna-source-line small {display:block}
+.luna-source-flow summary {cursor:pointer;padding:.55rem 0}
+.luna-source-flow label {display:grid;gap:.3rem;margin:.3rem 0}
+.luna-source-flow select {font:inherit;max-width:100%;min-width:0;padding:.45rem}
+.luna-source-flow .btn-primary {justify-self:start}
+/* The mobile artifact occupies its own full-screen layer. Its source dialog must receive touch first. */
+.sheet-scrim:has(.luna-source-flow, [data-ms-picker]) {z-index:100}

@@ -43,7 +43,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onMakeDashboard, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -54,6 +54,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onNewNote: () => void;
   /** Start a walk: a note, with Luna's voice, asking where you are. */
   onStartWalk: () => void;
+  onMakeDashboard?: () => void;
   /** Open a saved walk in voice, where it was left. */
   onResumeWalk: (w: WalkRef) => void;
   onArtifact: (conversationId: string, id: string) => void;
@@ -343,6 +344,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
         <WalkButtons last={walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
+        {onMakeDashboard && <button type="button" className="luna-drawer-link" onClick={onMakeDashboard}><Icon name="board" size={19}/>Make a dashboard</button>}
         <details className="luna-drawer-more-acts" data-luna-more-acts>
           <summary>More</summary>
           <button type="button" className="ai-new luna-drawer-new" data-ai-new onClick={() => onPick()}><Icon name="pencil" size={18} />New chat</button>
