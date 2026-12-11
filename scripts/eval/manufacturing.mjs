@@ -20,7 +20,7 @@ export async function connectPack(t, dir) {
     const req=route.request().postDataJSON();
     const result=await fetchByLink(req.url,{fetch:fetchFixture,refuse:url=>url===address?undefined:'Outside the fixture'},req.validator);
     if (!result.ok) return route.fulfill({status:400,json:result});
-    if (result.unchanged) return route.fulfill({status:200,json:{unchanged:true}});
+    if (result.unchanged) return route.fulfill({status:204,headers:{'x-link-unchanged':'1','access-control-expose-headers':'x-link-unchanged'}});
     const resource=result.validator?.resource;
     return route.fulfill({body:Buffer.from(await new Response(result.body).arrayBuffer()),headers:{
       'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag','content-type':result.type,'x-link-name':encodeURIComponent(result.name),'x-link-resource':resource,'x-link-etag':encodeURIComponent(result.etag)}});
