@@ -87,6 +87,7 @@ import { useAiMode } from './colleague/aiMode';
 const MyTemplatesScreen = lazy(() => import('./screens/MyTemplatesScreen').then(m => ({ default: m.MyTemplatesScreen })));
 const AiUsageScreen = lazy(() => import('./screens/AiUsageScreen').then(m => ({ default: m.AiUsageScreen })));
 const WalkNotesScreen = lazy(() => import('./screens/WalkNotesScreen').then(m => ({ default: m.WalkNotesScreen })));
+const LunaDashboardsScreen = lazy(()=>import('./screens/LunaDashboardsScreen').then(m=>({default:m.LunaDashboardsScreen})));
 const LunaReportsScreen = lazy(() => import('./screens/LunaReportsScreen').then(m => ({ default: m.LunaReportsScreen })));
 const MailContactsScreen = lazy(() => import('./screens/MailContactsScreen').then(m => ({ default: m.MailContactsScreen })));
 const LunaExamScreen = lazy(() => import('./screens/LunaExamScreen').then(m => ({ default: m.LunaExamScreen })));
@@ -296,6 +297,7 @@ function app(route: Route, aiOn: boolean) {
   if (route.name === 'aiUsage') return <AiUsageScreen />;
   if (route.name === 'aiContacts') return <MailContactsScreen />;
   if (route.name === 'aiWalks') return <WalkNotesScreen />;
+  if (route.name === 'aiDashboards') return <LunaDashboardsScreen folder={route.query.get('folder') || undefined}/>;
   if (route.name === 'aiReports') return <LunaReportsScreen />;
   if (route.name === 'aiExam') return <LunaExamScreen />;
   if (route.name === 'tools') return <ToolsScreen />;

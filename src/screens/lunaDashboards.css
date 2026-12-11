@@ -1,0 +1,8 @@
+.luna-dashboards {width:min(100%,64rem);margin-inline:auto}
+.luna-dashboards>.btn {margin-block:.5rem 1rem}
+.luna-dashboard-list {margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.75rem;list-style:none}
+.luna-dashboard-list a {min-height:5.5rem;display:flex;align-items:center;gap:1rem;padding:1rem 1.2rem;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.luna-dashboard-list a:hover,.luna-dashboard-list a:focus-visible {border-color:var(--accent)}
+.luna-dashboard-list a>span {min-width:0;flex:1;display:grid;gap:.35rem;overflow-wrap:anywhere}
+.luna-dashboard-list svg {flex:none;color:var(--accent)}
+.luna-dashboard-list small {color:var(--muted)}

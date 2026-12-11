@@ -4,7 +4,7 @@ import type { Route } from '../state/useRoute';
 /** Is this route the Luna product shell — no factory rail or scope tabs (docs/DIRECTION.md 23 November)? */
 export function isEnvRoute(r: Pick<Route, 'name' | 'query'>, aiOn: boolean): boolean {
   if (r.name === 'home') return r.query.get('present') !== '1';
-  if (r.name === 'ai' || r.name === 'aiConversation') return true;
+  if (r.name === 'ai' || r.name === 'aiDashboards' || r.name === 'aiConversation') return true;
   return aiOn && (r.name === 'aiPresent' || r.name === 'aiUsage' || r.name === 'aiExam' || r.name === 'today');
 }
 

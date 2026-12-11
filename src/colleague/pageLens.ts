@@ -21,7 +21,7 @@ const PROJECT_PAGES: Partial<Record<Route['name'], string>> = {
 const PAGES: Partial<Record<Route['name'], string>> = {
   home: 'Luna home', ai: 'Luna', today: 'Today', projects: 'the Projects list', quickSnags: 'the Problems list', allActions: 'the Actions list',
   factory: 'the Factory (lines and set up)', factoryMachines: 'every machine in the factory', dataConnections: 'Data connections', tools: 'the Tools directory',
-  library: 'the Library of papers and photos', business: 'Business and people', templates: 'My templates', aiContacts: 'email Contacts', aiWalks: 'Walk notes', aiReports: 'Reports', aiUsage: 'AI usage',
+  library: 'the Library of papers and photos', business: 'Business and people', templates: 'My templates', aiContacts: 'email Contacts', aiDashboards: 'your dashboards', aiWalks: 'Walk notes', aiReports: 'Reports', aiUsage: 'AI usage',
   story: 'the Story (client update)', overview: 'the Factory overview', clients: 'the customers home', area: 'an area of the factory', areaReport: 'an area report',
   linePrograms: 'line Programs', lineTools: 'line tools', sixmList: '6M problems', sixmTool: 'a 6M problem', methodPage: 'a method page', toolPage: 'a tool page',
   toolWorld: 'a tool family', videos: 'video studies', talks: 'Line Talks', paceReport: 'the customer report',
