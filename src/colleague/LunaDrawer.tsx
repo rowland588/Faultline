@@ -347,7 +347,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <WalkButtons last={walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
         <details className="luna-drawer-more-acts" data-luna-more-acts>
           <summary>More</summary>
-          <button type="button" className="ai-new luna-drawer-new" data-ai-new onClick={() => onPick()}><Icon name="pencil" size={18} />New chat</button>
           <button type="button" className="ai-new luna-drawer-new" data-luna-new-note onClick={() => onNewNote()}><Icon name="plus" size={18} />New note (typed)</button>
         </details>
       </div>
@@ -428,7 +427,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
           {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
         </section>
         <section className="ai-drawer-sec luna-drawer-recents" data-luna-chats aria-label="Chats">
-          <h2 className="luna-drawer-label">{open ? 'Project chats' : 'Recent chats'}</h2>
+          <div className="luna-chat-heading">
+            <h2 className="luna-drawer-label">{open ? 'Project chats' : 'Recent chats'}</h2>
+            <button type="button" className="luna-drawer-new" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
+              <Icon name="pencil" size={16} />New chat
+            </button>
+          </div>
           <label className="luna-drawer-search"><Icon name="search" size={16} /><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} /></label>
           {all === null ? <p className="sub ai-list-none">Loading chats…</p> : !visibleChats.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching chats.' : 'No chats yet.'}</p> :
             <ul className="ai-convs">{visibleChats.map(chatRow)}</ul>}

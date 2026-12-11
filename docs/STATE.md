@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## New chat in the sidebar · 11 December 2026
+
+New chat is visible with the chat search on desktop and mobile, including inside a project. A new conversation clears the search, preserves the previous chat and uses the existing project context.
+
 ## Composable dashboards · 11 December 2026
 
 The [system architecture](LUNA-BOARD-ARCHITECTURE.md) distinguishes implemented editing from planned capabilities. Dashboard recipes support custom pages, moving results, Library films, process diagrams, layouts and two-sided KPI targets. The composition tool saves a batch in one revision. Previously saved pages can be restored against current data, and a newly calculated KPI can be added to the open dashboard by ID. The room tracker can open a synthetic shift handover dashboard.

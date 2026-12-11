@@ -29,6 +29,9 @@
 .luna-drawer .luna-drawer-label {
   color: var(--muted); margin: 0 10px 6px; font-size: .78rem; font-weight: 650; letter-spacing: .01em;
 }
+.luna-chat-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 4px 6px; flex-wrap:wrap; }
+.luna-chat-heading .luna-drawer-label { margin:0 6px; }
+.luna-chat-heading .luna-drawer-new { gap:6px; font-size:.88rem; }
 .luna-drawer-search {
   display: flex; align-items: center; gap: 8px; min-height: 36px; border: 1px solid var(--line);
   border-radius: 8px; padding: 0 9px; margin: 0 4px 7px; color: var(--muted); background: var(--surface);
