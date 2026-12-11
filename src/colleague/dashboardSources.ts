@@ -9,6 +9,7 @@ import { fromBlob } from '../lib/workbook/zip';
 import { workbookDigest } from '../lib/workbook/contentDigest';
 import type { WorkbookProfile } from '../lib/workbook/read';
 import type { Measure } from '../lib/workbook/query';
+import { productionPair } from '../lib/data/operationsReview';
 import type { Chart } from '../lib/data/outputs';
 import { getStudy } from '../db';
 import { dashboardWithSources, type DashboardRecipe } from './dashboardTracking';
@@ -21,6 +22,7 @@ export interface DashboardInput {
   profile: WorkbookProfile;
   sheet: string;
   column: string;
+  planColumn?: string;
   operation: 'sum' | 'avg' | 'count';
 }
 
@@ -37,7 +39,9 @@ export async function releaseDashboardDraft(fileId:string) {
   if (!(await allSources()).some(s=>s.facts.fileId===fileId)) await workbooks().forget?.(fileId);
 }
 
-export function defaultFigure(sheet: WorkbookProfile['sheets'][number]): Pick<DashboardInput,'sheet'|'operation'|'column'> {
+export function defaultFigure(sheet: WorkbookProfile['sheets'][number]): Pick<DashboardInput,'sheet'|'operation'|'column'|'planColumn'> {
+  const pair = productionPair(sheet.columns.filter(c=>c.type==='number').map(c=>c.name));
+  if (pair) return {sheet:sheet.name,column:pair.actual,planColumn:pair.plan,operation:'sum'};
   const quantities = sheet.columns.filter(c => c.type === 'number' && /\b(minutes|hours|units|quantity|qty|kilograms|tonnes|packs)\b/i.test(c.name) && !/\b(rate|per|id|average|avg|percent|target|planned)\b|[%/]/i.test(c.name));
   return quantities.length === 1 ? {sheet:sheet.name,operation:'sum',column:quantities[0].name} : {sheet:sheet.name,operation:'count',column:''};
 }
@@ -77,9 +81,11 @@ export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput
   const charts:Chart[] = [];
   const methods:NonNullable<DashboardRecipe['delivery']> = {};
   for (const input of inputs) {
-    const {file,fileId,profile,origin,column,operation} = input;
+    const {file,fileId,profile,origin,column,operation,planColumn} = input;
     const sheet = profile.sheets.find(s=>s.name===input.sheet && s.read);
     if (!sheet || (operation !== 'count' && !sheet.columns.some(c=>c.name===column && c.type==='number'))) throw new Error('Choose a figure that exists on this sheet.');
+    const pair = productionPair(sheet.columns.filter(c=>c.type==='number').map(c=>c.name));
+    if (planColumn && (!pair || pair.actual!==column || pair.plan!==planColumn || operation!=='sum')) throw new Error('Check the actual and planned quantities for this sheet.');
     const source = await registerFile(ctx,{fileId,fileName:file.name,bytes:file.size,status:'ready',kind:'workbook',client,origin,
       sheets:profile.sheets.filter(s=>s.read).map(s=>({name:s.name,rows:s.rows,columns:s.columns.map(c=>({name:c.name,type:c.type}))}))});
     if (!source) throw new Error('The workbook could not be registered.');
@@ -91,7 +97,7 @@ export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput
     const line = sheet.columns.find(c=>/^(?:(?:production|packing) )?line(?: name| id| number)?$/i.test(c.name));
     const measure:Measure = operation === 'count' ? {op:'count'} : {op:operation,column};
     const label = (operation === 'count' ? 'Records' : (operation === 'avg' ? 'Average ' : 'Total ') + column) + ' · ' + file.name.replace(/\.[^.]+$/,'');
-    queries.push({id,title:label,source:{kind:'workbook',id:fileId,sourceId:source.id,name:file.name,sheet:sheet.name},query:{sheet:sheet.name,measures:[measure],...(dates.length===1 ? {time:{by:'day',column:dates[0].name}} : {}),...(line ? {groupBy:[line.name]} : {})}});
+    queries.push({id,title:label,source:{kind:'workbook',id:fileId,sourceId:source.id,name:file.name,sheet:sheet.name},query:{sheet:sheet.name,measures:planColumn ? [measure,{op:'sum',column:planColumn}] : [measure],...(dates.length===1 ? {time:{by:'day',column:dates[0].name}} : {}),...(line ? {groupBy:[line.name]} : {})}});
     if (dates.length===1 || line) {
       charts.push({id:chartId,at:ctx.now,versions:[{type:dates.length===1 ? 'line':'bar',measure:0,resultId:id,title:label}]});
       sections.push({id:uid(),kind:'chart',chartId,heading:label,evidence:[id]});
