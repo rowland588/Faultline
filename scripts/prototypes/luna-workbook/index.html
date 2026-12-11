@@ -253,7 +253,7 @@
     @media print {
       @page {
         size: A4;
-        margin: 18mm;
+        margin: 15mm;
       }
       body {
         background: #fff;
@@ -292,8 +292,11 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
+      body {font-size: 10.5pt;}
+      h1 {font-size:28px;} h2 {font-size:25px;}
+      .bar {margin:8px 0;} details {break-inside:avoid;}
       .metric {
-        font-size: 52px;
+        font-size: 40px;
       }
       .bar {
         break-inside: avoid;
@@ -316,7 +319,7 @@
     <div id="connect" class="row" hidden>
       <button class="primary" id="link">Connect sample workbook</button
       ><label class="file"
-        >Open sample on this device<input id="local" type="file" accept=".xlsx"
+        >Open Excel on this device<input id="local" type="file" accept=".xlsx"
       /></label>
     </div>
     <p id="said" hidden></p>
@@ -339,7 +342,7 @@
     </section>
     <footer id="foot"></footer>
   </main>
-  <script src="/device.js"></script>
+  <!-- device worker is loaded on demand -->
   <script>
     const $ = (id) => document.getElementById(id);
     const site =
@@ -399,6 +402,8 @@
         '</div></div><div class="note"><b>Try it at handover</b><br>Which field tells you how much time was lost? Which field tells you the recorded reason?</div><details><summary>Check your answer</summary><p>Minutes measures duration. Reason describes the event. To establish its cause, check the event with the people on shift.</p></details>'
       );
     }
+    const number = (v) =>
+      new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(v);
     function chart(r) {
       const max = Math.max(1, ...r.lines.map((l) => l[1]));
       return r.lines
@@ -407,7 +412,7 @@
             '<div class="bar"><div class="line"><b>' +
             esc(line) +
             "</b><strong>" +
-            esc(min) +
+            number(min) +
             ' min</strong></div><div class="track"><div class="fill ' +
             (i ? "secondary" : "") +
             '" style="width:' +
@@ -415,11 +420,30 @@
             '%"></div></div><div class="shifts">' +
             r.shifts
               .filter((s) => s[0] === line)
-              .map((s) => esc(s[1]) + " " + esc(s[2]) + " min")
+              .map((s) => esc(s[1]) + " " + number(s[2]) + " min")
               .join(" · ") +
             "</div></div>",
         )
         .join("");
+    }
+    function dataQuality(r) {
+      const skipped = r.skipped?.[0]?.count || 0;
+      const labels = r.lines.map(([name]) => name.trim().toLowerCase());
+      const variants = new Set(labels).size < labels.length;
+      if (!skipped && !variants) return "";
+      return (
+        '<p class="note">' +
+        (skipped
+          ? number(r.matched - skipped) +
+            " of " +
+            number(r.matched) +
+            " matching rows supplied numeric minutes. "
+          : "") +
+        (variants
+          ? "Similar line names appear separately. Confirm the names before combining them."
+          : "") +
+        "</p>"
+      );
     }
     function draw() {
       const p = project,
@@ -442,29 +466,34 @@
       const lead = r.lines[0];
       section.innerHTML =
         '<div class="over">' +
-        names[v] +
+        (v === "dashboard" && p.dashboard?.mode === "snapshot"
+          ? "Saved dashboard"
+          : names[v]) +
         "</div><h2>" +
         (v === "report"
           ? "Downtime findings"
           : v === "dashboard"
-            ? "Weekly downtime"
+            ? p.dashboard?.mode === "snapshot"
+              ? "Downtime snapshot"
+              : "Weekly downtime"
             : "Where time was lost") +
         '</h2><p class="muted">' +
         esc(r.start) +
         " — " +
         esc(r.end) +
         '</p><div class="metric">' +
-        esc(r.total) +
+        number(r.total) +
         " <small>minutes recorded</small></div><figure>" +
         chart(r) +
+        dataQuality(r) +
         "</figure>" +
         (v === "report" && lead
           ? '<p class="note">' +
             esc(lead[0]) +
             " accounts for " +
-            esc(lead[1]) +
+            number(lead[1]) +
             " of " +
-            esc(r.total) +
+            number(r.total) +
             " recorded minutes. Review its shift entries before assigning a cause.</p>"
           : "") +
         (v === "dashboard"
@@ -475,9 +504,16 @@
             "</p>"
           : "") +
         "<details><summary>Workbook evidence · " +
-        esc(r.matched) +
-        " rows</summary><p>Shift log.xlsx · " +
+        number(r.matched) +
+        " matching rows</summary><p>" +
+        esc(p.name || "Shift log.xlsx") +
+        " · Sample cells: " +
         r.refs.map(esc).join(", ") +
+        (r.skipped?.length
+          ? " · Excluded from the sum: " +
+            esc(r.skipped[0].count) +
+            " non-numeric cells"
+          : "") +
         "</p></details>";
       if (v === "report") {
         const print = button(section, "Print or save PDF", () => {
@@ -492,7 +528,8 @@
       current = view === undefined ? p.view : view;
       $("site").textContent = p.site + " / Projects";
       $("src").textContent = p.source
-        ? "Shift log.xlsx · " +
+        ? (p.name || "Shift log.xlsx") +
+          " · " +
           (p.source === "device" ? "Original on device" : "Connected workbook")
         : "Choose how Luna can read the fictional shift log.";
       $("reply").textContent = p.reply;
@@ -507,7 +544,13 @@
       $("tabs").replaceChildren();
       for (const [k, label] of Object.entries(names)) {
         if (k === "analysis" ? !p.result : !p[k]) continue;
-        const b = button($("tabs"), label, () => render(p, k));
+        const b = button(
+          $("tabs"),
+          k === "dashboard" && p.dashboard?.mode === "snapshot"
+            ? "Saved dashboard"
+            : label,
+          () => render(p, k),
+        );
         b.setAttribute("aria-pressed", String(k === current));
       }
       $("help").open = p.pending;
@@ -515,7 +558,14 @@
         ? "Confirm weekly refresh"
         : "Example requests";
       $("examples").replaceChildren();
-      for (const q of p.pending ? ["Yes", "No"] : asks)
+      for (const q of p.pending
+        ? ["Yes", "No"]
+        : p.source === "device" && p.result
+          ? [
+              ...asks,
+              p.dashboard ? "Refresh this dashboard" : "Save this dashboard",
+            ]
+          : asks)
         button($("examples"), q, () => send(q));
       draw();
     }
@@ -533,16 +583,65 @@
       if (!res.ok) throw Error("The workbook could not be read.");
       return await res.json();
     }
+    let worker,
+      callId = 0;
+    const pendingCalls = new Map();
+    function requestWorker(payload) {
+      if (!worker) {
+        worker = new Worker("/device.js");
+        worker.onmessage = ({ data }) => {
+          const waiter = pendingCalls.get(data.id);
+          if (!waiter) return;
+          pendingCalls.delete(data.id);
+          if (data.error) waiter.reject(new Error(data.error));
+          else waiter.resolve(data.result);
+        };
+        worker.onerror = () => {
+          for (const waiter of pendingCalls.values())
+            waiter.reject(
+              new Error(
+                "The local workbook reader stopped. Reopen the workbook to retry.",
+              ),
+            );
+          pendingCalls.clear();
+          worker.terminate();
+          worker = undefined;
+        };
+      }
+      const id = ++callId;
+      return new Promise((resolve, reject) => {
+        pendingCalls.set(id, { resolve, reject });
+        worker.postMessage({ ...payload, id });
+      });
+    }
+    async function setDeviceFile(file) {
+      if (file instanceof Uint8Array)
+        file = new File([file], project?.name || "Shift log.xlsx");
+      localBytes = file;
+      if (file) await requestWorker({ task: "attach", file });
+    }
     async function send(words) {
       try {
         let localResult;
         const guide = /guide|teach|training/i.test(words),
-          analysis = /downtime|lost|shift split|stop time/i.test(words);
-        if (project.source === "device" && localBytes && (guide || analysis))
-          localResult = await Workbook.calculate(localBytes, {
-            task: guide ? "guide" : "analysis",
+          analysis =
+            /downtime|lost|shift split|stop time|^refresh this dashboard$/i.test(
+              words,
+            ),
+          purpose = /what.*(workbook|file).*(for|about)|what.*purpose/i.test(
+            words,
+          );
+        if (
+          project.source === "device" &&
+          localBytes &&
+          (guide || analysis || purpose)
+        ) {
+          $("reply").textContent = "Reading the workbook on this device…";
+          localResult = await requestWorker({
+            task: guide ? "guide" : purpose ? "purpose" : "analysis",
             ...project.period,
           });
+        }
         render(await api({ words, localResult }));
         $("words").value = "";
       } catch (e) {
@@ -577,18 +676,25 @@
       const f = e.target.files[0];
       if (!f) return;
       try {
+        $("reply").textContent = "Opening the file on this device…";
         const bytes = new Uint8Array(await f.arrayBuffer());
         const fingerprint = Array.from(
           new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
           (b) => b.toString(16).padStart(2, "0"),
         ).join("");
-        const p = await api({ cmd: "local", fingerprint });
-        await deviceStore(bytes);
-        localBytes = bytes;
+        const saved = project?.fingerprint;
+        if (saved && saved !== fingerprint)
+          throw Error("Choose the original workbook for this project.");
+        await requestWorker({ task: "validate", file: f });
+        await deviceStore(f);
+        const p = await api({ cmd: "local", fingerprint, name: f.name });
+        await setDeviceFile(f);
         render(p);
       } catch (e) {
         $("reply").textContent =
-          "Choose the original sample workbook for this project.";
+          e.name === "QuotaExceededError"
+            ? "The browser has insufficient storage to keep this workbook."
+            : e.message;
       }
     };
     if (recording) {
@@ -605,8 +711,8 @@
       $("scene").onchange = replay;
       replay();
     } else {
-      Promise.all([api(), deviceStore()]).then(([p, bytes]) => {
-        localBytes = bytes;
+      Promise.all([api(), deviceStore()]).then(async ([p, bytes]) => {
+        await setDeviceFile(bytes);
         render(p);
       });
       $("foot").textContent =

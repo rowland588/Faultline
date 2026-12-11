@@ -49,8 +49,9 @@ def turn(p, data, at):
                 raise ValueError('Missing fingerprint')
             if p.get('fingerprint') not in (None,fingerprint): raise ValueError('Wrong original workbook')
             p['fingerprint']=fingerprint
+            p['name']=str(data.get('name','Shift log.xlsx'))[:255]
         p['source']=kind
-        p['reply']='Shift log.xlsx is ready'+(' on this device' if kind=='device' else '')+'. What would you like to do with it?'
+        p['reply']=p.get('name','Shift log.xlsx')+' is ready'+(' on this device' if kind=='device' else '')+'. What would you like to do with it?'
         p['view']=None
     elif not p['source']: p['reply']='Choose the sample connection or open the sample workbook first.'
     elif words in ('yes','confirm','yes, track it'):
@@ -62,11 +63,25 @@ def turn(p, data, at):
         else: p['reply']='There is no change waiting for confirmation.'
     elif words in ('no','cancel','not now'):
         p.update(pending=False,reply='No schedule change.')
+    elif p['source']=='device' and words in ('save this dashboard','make a dashboard','refresh this dashboard'):
+        result=data.get('localResult') if words.startswith('refresh') else p['result']
+        if not result:
+            p['reply']='Open the original workbook to refresh.' if words.startswith('refresh') else 'Which calculation should I save as a dashboard?'
+        else:
+            checked=at if words.startswith('refresh') else dt.datetime.fromisoformat(p['analysed'])
+            dashboard(p,result,checked)
+            p['dashboard']['mode']='snapshot'
+            p.update(view='dashboard',reply='Dashboard saved from this local workbook. You can refresh it on a device with the original.')
     elif any(word in words for word in ['track','monday','schedule','weekly']) and not any(word in words for word in ['teach','training','guide','lost','downtime','shift split']):
         if p['source']=='device': p['reply']='Your saved figures are here. To refresh while this device is closed, connect the original workbook.'
         elif not p['result']: p['reply']='Which measure should the dashboard track?'
         elif p['schedule']: p.update(view='dashboard',reply='The Monday refresh is already scheduled.')
         else: p.update(pending=True,reply='Refresh downtime for the previous week every Monday at 08:00 London time?')
+    elif p['source']=='device' and ('purpose' in words or ('what' in words and ('workbook' in words or 'file' in words) and ('for' in words or 'about' in words))):
+        found=data.get('localResult') or p.get('purpose')
+        if found:
+            p.update(purpose=found,view=None,reply=found['summary'])
+        else: p['reply']='Open the original workbook so I can check what it contains.'
     elif any(word in words for word in ['guide','teach','training']):
         if p['source']=='device' and not data.get('localResult'):
             p['reply']='Open the original workbook on this device so I can read its example.'
@@ -142,4 +157,6 @@ class Handler(BaseHTTPRequestHandler):
         file,mime=files[path];self.send(200,(ROOT/file).read_bytes(),mime)
     def do_POST(self): self.handle_api(True)
 threading.Thread(target=loop,daemon=True).start()
-ThreadingHTTPServer(('127.0.0.1',args.port),Handler).serve_forever()
+httpd=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+(state/'port.txt').write_text(str(httpd.server_port))
+httpd.serve_forever()

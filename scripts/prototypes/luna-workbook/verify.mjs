@@ -304,10 +304,26 @@ try {
     viewport: { width: 1100, height: 800 },
   });
   await page.goto(url + "/?site=Alder");
+  await page
+    .locator("#local")
+    .setInputFiles({
+      name: "Damaged.xlsx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("not a workbook"),
+    });
+  await page
+    .getByText(
+      "I couldn’t open this Excel file. Choose a readable .xlsx workbook.",
+    )
+    .waitFor();
+  assert.equal((await get("Alder")).source, null);
+  checks.push(
+    "A damaged file gets an explanation and never becomes the project source",
+  );
   await page.locator("#local").setInputFiles("fixtures/other-site.xlsx");
   await page
     .getByText(
-      "Shift log.xlsx is ready on this device. What would you like to do with it?",
+      "other-site.xlsx is ready on this device. What would you like to do with it?",
     )
     .waitFor();
   // Use the fixture's first reporting week for the device-only example.
@@ -354,12 +370,12 @@ try {
   );
   await devicePhone.locator("#local").setInputFiles("fixtures/revised.xlsx");
   await devicePhone
-    .getByText("Choose the original sample workbook for this project.")
+    .getByText("Choose the original workbook for this project.")
     .waitFor();
   await devicePhone.locator("#local").setInputFiles("fixtures/other-site.xlsx");
   await devicePhone
     .getByText(
-      "Shift log.xlsx is ready on this device. What would you like to do with it?",
+      "other-site.xlsx is ready on this device. What would you like to do with it?",
     )
     .waitFor();
   await ask(devicePhone, loss);
@@ -374,7 +390,7 @@ try {
   );
   const recording = JSON.stringify(scenes).replaceAll("<", "\\u003c");
   const replay = readFileSync("index.html", "utf8").replace(
-    '<script src="/device.js"></script>',
+    "<!-- device worker is loaded on demand -->",
     "<script>window.recordedRun=" + recording + "</script>",
   );
   const replayPath = path.join(dest, "Luna-workbook-walkthrough.html");

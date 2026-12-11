@@ -34,3 +34,22 @@ The test creates a fresh database in a temporary directory, closes the desktop b
 ## Production handoff
 
 Use the normal chat and voice request path to preserve intention when a source arrives. Keep the shared workbook engine and permissions. Bind the report, source revision and tracking recipe to one authorised project and schedule. Move the supported connected-source refresh into the production standing-job runner, then repeat the same scenario through a signed-in browser and scoped connector. Use the same-project and second-project assertions, close the first device, verify persistence in Supabase and repeat with voice input. The mock-up establishes the behaviour and expected figures. It does not evaluate speech, general model reasoning, production access control or a live Microsoft connection.
+
+## Large unconnected Excel upload
+
+Open **Excel on this device** to select a local .xlsx. The original stays in IndexedDB in the browser that opened it. On the first question, a dedicated worker reads the file in slices with Luna's workbook reader and keeps the parsed sheets for subsequent questions in that session. Reopening the browser can read the saved original again. The receipt uses the actual filename. The local stop-log example recognises one visible table with Date, Line, Shift, Reason and Minutes. The purpose question uses Luna's workbook-purpose reader. The prototype does not infer column mappings for every possible workbook.
+
+Ask for a supervisor guide, a previous-week downtime calculation, a customer report or “Save this dashboard”. The local dashboard is a snapshot. Ask “Refresh this dashboard” on the device holding the workbook to recalculate. Another device can see the saved outputs. If the original is missing, the last successful result and date remain. Scheduling requires a connected source. Browser storage is subject to quota and clearing. These tests cover desktop Chromium and a separate phone-sized browser.
+
+The large proof uses three independent seeded logs in one Excel workbook, with one current log, two hidden archive logs, product reference data and a lookup sheet. To reproduce with the Luna checkout (use its absolute path for REPO), generate the inputs and run from this prototype folder:
+
+```sh
+node "$REPO/scripts/workbook/make-workbook.mjs" current.xlsx 600000 21
+node "$REPO/scripts/workbook/make-workbook.mjs" archive-one.xlsx 600000 31
+node "$REPO/scripts/workbook/make-workbook.mjs" archive-two.xlsx 200000 41
+python fixtures/large.py "Plant downtime.xlsx" current.xlsx archive-one.xlsx archive-two.xlsx
+node build.mjs "$REPO"
+node verify-large.mjs "$REPO" "Plant downtime.xlsx" ./large-evidence
+```
+
+The fixture builder independently sums the saved Excel XML with decimal arithmetic. Its JSON control file accompanies the workbook. The browser test reconciles each line and shift, the total, matching rows and excluded cells. It compares the report against the saved result and exercises a separate mobile-sized browser and a full desktop browser restart. Only use synthetic fixtures with this loopback demo server.

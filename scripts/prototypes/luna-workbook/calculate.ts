@@ -1,5 +1,5 @@
 // Built against the reviewed Luna revision. Run build.mjs with the checkout path to rebuild.
-import { readWorkbook } from "LUNA/src/lib/workbook/read";
+import { readWorkbook, type WorkbookProfile } from "LUNA/src/lib/workbook/read";
 import { MemoryStore } from "LUNA/src/lib/workbook/store";
 import { runQuery, sourceRows } from "LUNA/src/lib/workbook/query";
 
@@ -13,10 +13,38 @@ export async function calculate(
     store,
     { id: "fixture", name: "Shift log.xlsx" },
   );
-  const sheet = "Stop log";
+  return answer(store, profile, input);
+}
+export async function answer(
+  store: MemoryStore,
+  profile: WorkbookProfile,
+  input: { task: string; start?: string; end?: string },
+) {
+  const required = ["Date", "Line", "Shift", "Reason", "Minutes"];
+  const candidates = profile.sheets.filter(
+    (s) =>
+      s.read &&
+      !s.partOf &&
+      !s.derived &&
+      s.state === "visible" &&
+      required.every((name) => s.columns.some((c) => c.name === name)),
+  );
+  if (candidates.length !== 1)
+    throw Error(
+      candidates.length
+        ? "Several visible sheets match the stop log. Choose a single source sheet before calculating."
+        : "I could not identify a dated stop log with line, shift, reason and minutes in this workbook.",
+    );
+  const sheet = candidates[0].name;
   if (input.task === "guide") {
-    const sample = await sourceRows(store, profile, { sheet, limit: 1 });
+    const sample = await sourceRows(store, profile, {
+      sheet,
+      columns: required,
+      filters: [{ column: "Minutes", op: "gte", value: 0 }],
+      limit: 1,
+    });
     const row = sample.rows[0];
+    if (!row) throw Error("There are no event rows for a worked example.");
     return {
       sheet,
       columns: sample.columns,
@@ -51,7 +79,7 @@ export async function calculate(
       sheet,
       filters: query.filters,
       columns: ["Line", "Shift", "Minutes"],
-      limit: 100,
+      limit: 8,
     });
     return {
       start: input.start,
@@ -59,7 +87,9 @@ export async function calculate(
       lines: lines.groups.map((g) => [g.key[0], g.values[0]]),
       shifts: shifts.groups.map((g) => [...g.key, g.values[0]]),
       total: lines.totals[0],
-      matched: detail.matched,
+      matched: lines.rowsMatched,
+      sheet,
+      notes: lines.notes,
       skipped: lines.skipped,
       refs: detail.rows.map((r) => r.cells.Minutes.ref),
     };
