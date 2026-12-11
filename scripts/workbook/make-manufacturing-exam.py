@@ -12,6 +12,7 @@ def main():
     ap.add_argument('out', type=Path)
     ap.add_argument('--seed', type=int, required=True)
     ap.add_argument('--days', type=int, default=240)
+    ap.add_argument('--start-day',type=int,default=0,help='Operating day offset for a subsequent delivery')
     ap.add_argument('--dense',action='store_true',help='96 traceable short postings per order; exercises the device-only size boundary')
     args = ap.parse_args()
     if not 1 <= args.days <= 366:
@@ -76,7 +77,7 @@ def main():
         add('Instructions', *row)
     add('Old summary','Prior year - obsolete',99999999)
     sheets['Old summary'][0].hide()
-    for d in range(args.days):
+    for d in range(args.start_day,args.start_day+args.days):
         day=datetime(2025,1,1)+timedelta(days=d)
         for site in ['Alder','Birch']:
             for line_index in range(1,7):

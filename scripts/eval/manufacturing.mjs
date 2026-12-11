@@ -173,14 +173,60 @@ export async function manufacturingExam(t) {
         const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
         return (await standingArtifacts()).filter(a=>a.conversationId===cid&&a.recipe).map(a=>{
           const doc=new DOMParser().parseFromString(a.html,'text/html');
-          return {id:a.id,text:[...doc.querySelectorAll('details.metric-drill summary')].map(el=>el.textContent).join(' '),bound:a.recipe.queries.length};
+          return {id:a.id,cards:[...doc.querySelectorAll('details.metric-drill summary')].map(el=>({value:el.querySelector('strong')?.textContent??'',source:el.querySelector('small')?.textContent??''})),bound:a.recipe.queries.length};
         });
       },{cid:files.chat});
-      marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[basis.siteActual,basis.sitePlan,basis.chargedMinutes].every(n=>containsNumber(a.text,n)))});
+      marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[[basis.siteActual,'Production postings'],[basis.sitePlan,'Order releases'],[basis.chargedMinutes,'Event detail']].every(([value,source])=>a.cards.some(c=>c.source.includes(source)&&containsNumber(c.value,value))))});
     }
     turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
     if(!record||record.failed) break;
   }
   const incompleteReason=turns.length!==prompts.length ? 'The conversation ended before all manufacturing tasks finished.' : null;
   return {score:turns.filter(t=>t.pass).length+'/'+prompts.length,turns,incompleteReason};
+}
+
+// Keep the original dashboard open while two new files arrive together and are corrected.
+export async function examineDeliveries(t,files,base,editionsDir) {
+  const {page}=t;
+  const panel=page.locator('.luna-update-files');
+  if(await panel.getAttribute('open')===null) await panel.locator('summary').click();
+  const stages=[];
+  const domains=['production','plan'];
+  const cards=page.frameLocator('[data-artifact-preview]').locator('.metric-drill');
+  async function verifyFigures(addition) {
+    for(const [i,domain] of domains.entries()){
+      const expected=base.rows[domain]+(addition?.rows[domain]??0);
+      const card=cards.filter({hasText:filenames[i]});
+      await card.locator('summary strong').filter({hasText:new RegExp('^'+expected.toLocaleString('en-GB')+'$')}).waitFor({timeout:60000});
+    }
+    assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),files.id);
+  }
+  async function update(folder,mode,duplicate=false) {
+    const directory=join(editionsDir,folder);
+    const addition=JSON.parse(await readFile(join(directory,'key.json'),'utf8'));
+    for(const name of filenames.slice(0,2)){
+      const field=panel.locator('fieldset').filter({has:page.locator('legend').getByText(name,{exact:false})});
+      await field.locator('input[type=file]').setInputFiles(join(directory,name));
+      await field.locator('select').selectOption(mode);
+    }
+    await panel.getByRole('button',{name:'Update dashboard'}).click();
+    const message=panel.getByRole('status');
+    await message.filter({hasText:duplicate?'Already up to date':'Dashboard updated'}).waitFor({timeout:180000});
+    await verifyFigures(addition);
+    stages.push({folder,mode,duplicate,productionRows:base.rows.production+addition.rows.production,planRows:base.rows.plan+addition.rows.plan});
+  }
+  await verifyFigures();
+  await update('next','append');
+  await update('next','append',true);
+  await update('corrected','correct');
+  const saved=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const artifact=await getStandingArtifact(id);
+    return artifact.recipe.queries.slice(0,2).map(q=>{
+      const record=artifact.recipe.manual[q.source.sourceId];
+      return {active:record.active.length,retired:record.retired.length};
+    });
+  },files.id);
+  assert.deepEqual(saved,[{active:2,retired:1},{active:2,retired:1}]);
+  return {passed:true,stages,saved};
 }

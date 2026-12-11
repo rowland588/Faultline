@@ -49,6 +49,15 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.suite == 'manufacturing-engine' }}" == true ]]; then extra+=(--dense); fi
           python scripts/workbook/make-manufacturing-exam.py "$RUNNER_TEMP/pack" --seed "$GITHUB_RUN_ID" "${extra[@]}"
           python scripts/workbook/mark-manufacturing-exam.py "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json"
+          if [[ "${{ inputs.suite }}" == manufacturing-engine ]]; then
+            for edition in next corrected; do
+              seed=$((GITHUB_RUN_ID+1))
+              if [[ "$edition" == corrected ]]; then seed=$((GITHUB_RUN_ID+2)); fi
+              folder="$RUNNER_TEMP/pack/$edition"
+              python scripts/workbook/make-manufacturing-exam.py "$folder" --days 7 --start-day 240 --seed "$seed"
+              python scripts/workbook/mark-manufacturing-exam.py "$folder" "$folder/key.json"
+            done
+          fi
           du -h "$RUNNER_TEMP/pack"/*.xlsx
       - uses: actions/upload-artifact@v4
         with:
@@ -81,7 +90,7 @@ jobs:
           export CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"
           VITE_SUPABASE_URL=https://testproj.supabase.co VITE_SUPABASE_ANON_KEY=testkey npm run dev -- --port 5191 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
           for i in {1..60}; do curl -fsS "$SMOKE_BASE" > /dev/null && break; sleep 1; done
-          EXAM_PROFILE="$RUNNER_TEMP/exam-profile" node scripts/eval/manufacturing-engine.mjs "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json" "$RUNNER_TEMP/reconciliation.json"
+          MANUFACTURING_EDITIONS="$RUNNER_TEMP/pack" EXAM_PROFILE="$RUNNER_TEMP/exam-profile" node scripts/eval/manufacturing-engine.mjs "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack/key.json" "$RUNNER_TEMP/reconciliation.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
