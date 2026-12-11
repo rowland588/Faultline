@@ -30,10 +30,12 @@ export function useDismiss(onClose: () => void, open = true): { onClick: (e: Rea
 let sheetLocks=0;
 let originalOverflow='';
 
-export function Sheet({ open, onClose, title, children, side }: {
+export function Sheet({ open, onClose, title, children, side, suspended = false }: {
   open: boolean; onClose: () => void; title?: string; children: ReactNode;
   /** Luna env hamburger: a left drawer (ChatGPT ☰), not the right column Settings uses. */
   side?: 'left';
+  /** Keep the draft and its Back entry while another page is in front. */
+  suspended?: boolean;
 }) {
   /* A SHEET OPENED BY A TAP must not be shut by the same tap. On a phone the
      click that follows a touch lands where the finger was — and the sheet's
@@ -49,7 +51,7 @@ export function Sheet({ open, onClose, title, children, side }: {
   const close=useRef(onClose);
   close.current=onClose;
   useEffect(() => {
-    if (!open) return;
+    if (!open || suspended) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return;
       const sheets=document.querySelectorAll('[data-sheet-portal]');
@@ -64,9 +66,9 @@ export function Sheet({ open, onClose, title, children, side }: {
       window.removeEventListener('keydown', onKey);
       if (--sheetLocks===0) document.body.style.overflow=originalOverflow;
     };
-  }, [open]);
+  }, [open,suspended]);
 
-  if (!open) return null;
+  if (!open || suspended) return null;
   /* Luna env: a full-height column (desk) or the whole page (phone) — never a bottom overlay over the empty orb
      (24 November, T-47 — ChatGPT-like; docs/LUNAR-ENVIRONMENT.md). Factory pages keep the bottom sheet. */
   const envCol = typeof document !== 'undefined' && document.documentElement.getAttribute('data-luna-product') === 'on';

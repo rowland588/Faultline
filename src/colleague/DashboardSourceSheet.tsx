@@ -12,8 +12,8 @@ import { MicrosoftPicker } from './MicrosoftPicker';
 import './dashboardSources.css';
 
 interface Row {key:string; name:string; state:string; input?:DashboardInput; error?:boolean}
-export function DashboardSourceSheet({artifact,context,onDone,onClose}:{
-  artifact?:HtmlArtifact; context:()=>Promise<CapCtx>; onDone:(artifact:HtmlArtifact)=>void; onClose:()=>void;
+export function DashboardSourceSheet({visible,artifact,context,onDone,onClose}:{
+  visible:boolean; artifact?:HtmlArtifact; context:()=>Promise<CapCtx>; onDone:(artifact:HtmlArtifact)=>void; onClose:()=>void;
 }) {
   const [rows,setRows] = useState<Row[]>([]);
   const [name,setName] = useState('');
@@ -64,7 +64,7 @@ export function DashboardSourceSheet({artifact,context,onDone,onClose}:{
   };
   const close = () => { if (!busy) onClose(); };
   return <>
-    <Sheet open={!ms} onClose={close} title={artifact ? 'Add data to ' + artifact.title : 'Make a dashboard'}>
+    <Sheet open={!ms} suspended={!visible} onClose={close} title={artifact ? 'Add data to ' + artifact.title : 'Make a dashboard'}>
       <div className="luna-source-flow">
         {artifact?.recipe && <details><summary>Already on this dashboard</summary><ul>{[...new Map(artifact.recipe.queries.map(q=>[q.source.sourceId ?? q.source.id,q.source.name]))].map(([id,source])=><li key={id}>{source}</li>)}</ul></details>}
         <h3>Connect your data</h3>
@@ -94,6 +94,6 @@ export function DashboardSourceSheet({artifact,context,onDone,onClose}:{
         <button type="button" className="btn btn-primary" disabled={busy || !rows.length || rows.some(r=>!r.input)} onClick={()=>void submit()}>{busy ? 'Building dashboard…' : artifact ? 'Add to dashboard' : 'Create dashboard'}</button>
       </div>
     </Sheet>
-    <MicrosoftPicker open={ms} onClose={()=>setMs(false)} onPick={(file,origin)=>stage([{file,origin}])} onPickMany={stage}/>
+    <MicrosoftPicker open={visible && ms} onClose={()=>setMs(false)} onPick={(file,origin)=>stage([{file,origin}])} onPickMany={stage}/>
   </>;
 }
