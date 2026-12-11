@@ -19698,3 +19698,12 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
 
 .luna-art-spinner {display:inline-block;width:1em;height:1em;vertical-align:-.12em;border:2px solid currentColor;border-right-color:transparent;border-radius:var(--radius-round, 50%);margin-inline-end:.5em}
 @media(prefers-reduced-motion:no-preference){.luna-art-spinner{animation:luna-art-spin .8s linear infinite}@keyframes luna-art-spin{to{transform:rotate(1turn)}}}
+
+/* A dashboard opened from the collection is the workspace. Its conversation stays beside the figures. */
+@media (min-width:1100px) {
+  html .nv.is-env .ai[data-ai-slot="page"][data-dashboard-visit]:has(.ai-work.is-open):not(:has(.ai-ctx.is-building)) {
+    grid-template-columns:minmax(0,1fr) clamp(20rem,28vw,26rem);
+  }
+  .ai[data-dashboard-visit]:has(.ai-work.is-open):not(:has(.ai-ctx.is-building)) > .ai-work { grid-column:1;grid-row:1;border-left:0;border-right:1px solid var(--line); }
+  .ai[data-dashboard-visit]:has(.ai-work.is-open):not(:has(.ai-ctx.is-building)) > .ai-main { grid-column:2;grid-row:1;min-width:0; }
+}

@@ -84,6 +84,11 @@ try {
   await page.getByRole('button',{name:'Refresh now'}).tap();
   await figure('Kilograms',9);
   await figure('Minutes',20);
+  await page.setViewportSize({width:1440,height:900});
+  const canvas=await page.locator('.ai-work.is-open').boundingBox();
+  const conversation=await page.locator('section.ai-main:visible').boundingBox();
+  assert.ok(canvas.width>conversation.width*1.8 && canvas.x<conversation.x,'The dashboard has the main canvas alongside Luna');
+  await page.getByPlaceholder('Ask Luna about this dashboard…').waitFor();
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();
   assert.equal(modelCalls,0);

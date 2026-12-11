@@ -263,14 +263,15 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     } catch { /* this visit */ }
     return typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches;
   });
+  const dashboardVisit = slot === 'page' && here.name === 'ai' && here.query.get('from') === 'dashboards' && !!here.query.get('work')?.startsWith('artifact:');
   const showList = useCallback((busy: boolean) => {
-    if (busy || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
+    if (busy || dashboardVisit || slot !== 'page' || !deskWide()) { setListSheet(true); return; }
     setListOn(v => {
       const next = !v;
       try { localStorage.setItem('fl-ai-list', next ? '1' : '0'); } catch { /* this visit */ }
       return next;
     });
-  }, [slot]);
+  }, [slot,dashboardVisit]);
   useEffect(() => onChats(() => showList(false)), [showList]);
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
@@ -486,7 +487,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   }
   return (
     <LunaPlace.Provider value={slot}>
-    <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' ? ' is-list' : '')} data-ai data-ai-slot={slot}>
+    <div className={'ai' + (slot === 'panel' ? ' is-panel' : '') + (listOn && slot === 'page' && !dashboardVisit ? ' is-list' : '')} data-ai data-ai-slot={slot} data-dashboard-visit={dashboardVisit || undefined}>
       <aside className="ai-list" aria-label="Notes and chats">{listSheet ? null : list}</aside>
       {overview && <main className="luna-project-home"><header><h1>{overview.name}</h1>
         <button className="btn" type="button" onClick={() => setOverviewId(undefined)}>Back to chat</button></header>
@@ -3114,7 +3115,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             {imported && <p className="ai-imported" data-imported role="status">{imported} <button type="button" className="b ghost" aria-label="Close" onClick={() => setImported(null)}>×</button></p>}
             <div className="ai-box-wrap">
               <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
-                placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
+                placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
                 onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
             </div>

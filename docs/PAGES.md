@@ -4,7 +4,7 @@
 
 ### Workbook dashboards in Luna
 
-Open the saved dashboard in the work pane. Touch a headline to inspect group values and example source cells. Filter view adjusts the current figures. Update files accepts a new period, a corrected period or a replacement of the full history for a manual workbook. Talk about this dashboard starts the existing voice conversation from the pane. The open view supplies visible measures, time and line scope, workbook sources and the selected measure to the conversation. A request to change a chart type or move a named panel updates the same artifact. Download HTML keeps the snapshot; a connected live download opens the authenticated dashboard.
+A dashboard opened from Dashboards fills the main desktop canvas, with Luna’s conversation beside the figures. On a phone the dashboard uses the full screen. Touch a headline to inspect group values and example source cells. Filter view adjusts the current figures. Update files accepts a new period, a corrected period or a replacement of the full history for a manual workbook. Talk about this dashboard starts the existing voice conversation from the pane. The open view supplies visible measures, time and line scope, workbook sources and the selected measure to the conversation. A request to change a chart type or move a named panel updates the same artifact. Download HTML keeps the snapshot; a connected live download opens the authenticated dashboard.
 
 
 ## Investigation report exports · 10 December 2026
