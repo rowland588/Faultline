@@ -60,7 +60,7 @@ try {
   await figure('Good units',90);
   assert.equal(await preview.getAttribute('data-artifact-preview'),id);
   const files=page.locator('.luna-update-files');
-  await files.locator('summary').tap();
+  if (await files.getAttribute('open') === null) await files.locator('summary').tap();
   await files.getByText('File link',{exact:true}).waitFor();
   assert.equal(await files.locator('input[type=file]').count(),2);
   const record=await page.evaluate(async id=>{
@@ -85,9 +85,10 @@ try {
   await figure('Kilograms',9);
   await figure('Minutes',20);
   await page.setViewportSize({width:1440,height:900});
+  await page.waitForFunction(()=>matchMedia('(min-width:1100px)').matches && document.querySelector('.ai-work.is-open').getBoundingClientRect().left<document.querySelector('section.ai-main').getBoundingClientRect().left);
   const canvas=await page.locator('.ai-work.is-open').boundingBox();
   const conversation=await page.locator('section.ai-main:visible').boundingBox();
-  assert.ok(canvas.width>conversation.width*1.8 && canvas.x<conversation.x,'The dashboard has the main canvas alongside Luna');
+  assert.ok(canvas.width>conversation.width*1.8 && canvas.x<conversation.x,'The dashboard has the main canvas alongside Luna ' + JSON.stringify({canvas,conversation}));
   await page.getByPlaceholder('Ask Luna about this dashboard…').waitFor();
   await t.go('#/ai?dashboard=new');
   await form.getByText('Connect your data',{exact:true}).waitFor();

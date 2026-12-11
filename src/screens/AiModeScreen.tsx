@@ -2930,6 +2930,9 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         void stopListening(); setVoice(false); vMove({type:'close'});
       }}/>}
       <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
+        {fromDashboardShelf && savedArtifact?.recipe && workOpen && !hall && <header className="luna-dashboard-companion">
+          <LunaGlobe className="ai-head-av ai-orb" size="mark" state={asking ? 'thinking' : undefined}/><div><strong>Luna</strong><small>{savedArtifact.title}</small></div>
+        </header>}
         {checkIn && !hall && <p className="ai-reminder" role="status">{checkIn}</p>}
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
