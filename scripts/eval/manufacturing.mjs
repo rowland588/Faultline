@@ -148,10 +148,9 @@ export async function manufacturingExam(t) {
     ['yield','Use nominal pack mass from the item master and posted good quantities. What is nominal packed mass as a percentage of net material issued after returns? Give the percentage to two decimals. Can that establish the actual weighed mass yield?',reply=>[
       ['Nominal packed yield',containsNumber(reply,Number(basis.nominalMaterialYieldPct.toFixed(2)))],
       ['Recognises that actual weighed output is unknown',/nominal/i.test(reply)&&/actual|weighed/i.test(reply)&&/cannot|can’t|can.t|need|require|does not|doesn.t|not (?:the |an? )?actual|isn.t|would have to/i.test(reply)]]],
-    ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the connected Excel workbooks. Exclude voids, retain posted reversals, use each current order once, and use Lost time for charged minutes.',()=>[]],
+    ['dashboard','Make and save an interactive customer HTML dashboard for this review. Show posted good units, current planned units and charged stop minutes for both sites. Use the files we discussed.',()=>[]],
   ];
-  const selected=['dashboard','giveaway','yield'].map(id=>prompts.find(p=>p[0]===id));
-  for(const [id,say,grade] of selected) {
+  for(const [id,say,grade] of prompts) {
     const started=Date.now();
     const box=t.page.locator('.ai-box:visible');
     await box.fill(say);await t.page.getByRole('button',{name:'Send',exact:true}).click();
@@ -168,7 +167,7 @@ export async function manufacturingExam(t) {
     }
     const reply=record?.reply??'No completed reply';
     const marks=grade(reply).map(([what,pass])=>({what,pass,said:pass?'matched':'not established'}));
-    if(['charged','plan','waste','oee','yield'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && ['query_data','query_workbook'].includes(s.name))});
+    if(['charged','plan','waste','oee','yield'].includes(id)) marks.push({what:'Used a data query',pass:!!record?.steps.some(s=>s.status==='done' && s.name==='query_data')});
     if(id==='dashboard'){
       const saved=await t.page.evaluate(async ({cid})=>{
         const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
@@ -179,11 +178,11 @@ export async function manufacturingExam(t) {
       },{cid:files.chat});
       marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[[basis.siteActual,'Production postings'],[basis.sitePlan,'Order releases'],[basis.chargedMinutes,'Event detail']].every(([value,source])=>a.cards.some(c=>c.source.includes(source)&&containsNumber(c.value,value))))});
     }
-    turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&!/I was interrupted before I could finish/i.test(reply)&&marks.every(m=>m.pass)});
+    turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
     if(!record||record.failed) break;
   }
-  const incompleteReason=turns.length!==selected.length ? 'The conversation ended before all manufacturing tasks finished.' : null;
-  return {score:turns.filter(t=>t.pass).length+'/'+selected.length,turns,incompleteReason};
+  const incompleteReason=turns.length!==prompts.length ? 'The conversation ended before all manufacturing tasks finished.' : null;
+  return {score:turns.filter(t=>t.pass).length+'/'+prompts.length,turns,incompleteReason};
 }
 
 // Keep the original dashboard open while two new files arrive together and are corrected.
