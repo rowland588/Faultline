@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/Icon';
+import { productionPair } from '../lib/data/operationsReview';
 import { uid } from '../lib/ids';
 import type { FileOrigin } from '../lib/data/sources';
 import type { CapCtx } from '../capabilities/types';
@@ -77,12 +78,14 @@ export function DashboardSourceSheet({artifact,context,onDone,onClose}:{
         {!!rows.length && <><h3>Sources to add</h3><ul className="luna-source-rows">{rows.map(row=>{
           const input = row.input;
           const sheet = input?.profile.sheets.find(s=>s.name===input.sheet);
+          const pair = sheet && productionPair(sheet.columns.filter(c=>c.type==='number').map(c=>c.name));
           return <li key={row.key}><div className="luna-source-line"><div><b>{row.name}</b><small role="status">{row.state}{input && ' · ' + (input.origin ? (input.origin.kind === 'link' ? 'File link' : 'Microsoft 365') : 'Uploaded on this device')}</small></div>
             <button type="button" className="linkish" aria-label={'Remove ' + row.name} disabled={busy} onClick={()=>{discard(row.key);setRows(old=>old.filter(r=>r.key!==row.key));}}>Remove</button></div>
-            {input && sheet && <details><summary>{input.sheet} · {input.operation === 'count' ? 'Record count' : (input.operation === 'sum' ? 'Total ' : 'Average ') + input.column}</summary>
-              <label>Sheet<select value={input.sheet} disabled={busy} onChange={e=>{const s=input.profile.sheets.find(s=>s.name===e.target.value); if(s) change(row,defaultFigure(s));}}>{input.profile.sheets.filter(s=>s.read && s.rows>0).map(s=><option key={s.name}>{s.name}</option>)}</select></label>
-              <label>Figure<select value={input.column} disabled={busy} onChange={e=>change(row,{column:e.target.value,operation:e.target.value ? 'sum':'count'})}><option value="">Record count</option>{sheet.columns.filter(c=>c.type==='number').map(c=><option key={c.name}>{c.name}</option>)}</select></label>
-              {input.column && <label>Calculation<select value={input.operation} disabled={busy} onChange={e=>change(row,{operation:e.target.value==='avg'?'avg':'sum'})}><option value="sum">Total</option><option value="avg">Average</option></select></label>}
+            {input && sheet && <details><summary>{input.sheet} · {input.operation === 'count' ? 'Record count' : (input.operation === 'sum' ? 'Total ' : 'Average ') + input.column}{input.planColumn && ' and ' + input.planColumn}</summary>
+              <label>Sheet<select value={input.sheet} disabled={busy} onChange={e=>{const s=input.profile.sheets.find(s=>s.name===e.target.value); if(s) change(row,{planColumn:undefined,...defaultFigure(s)});}}>{input.profile.sheets.filter(s=>s.read && s.rows>0).map(s=><option key={s.name}>{s.name}</option>)}</select></label>
+              <label>Figure<select value={input.column} disabled={busy} onChange={e=>change(row,{column:e.target.value,planColumn:undefined,operation:e.target.value ? 'sum':'count'})}><option value="">Record count</option>{sheet.columns.filter(c=>c.type==='number').map(c=><option key={c.name}>{c.name}</option>)}</select></label>
+              {input.column && <label>Calculation<select value={input.operation} disabled={busy} onChange={e=>change(row,{planColumn:undefined,operation:e.target.value==='avg'?'avg':'sum'})}><option value="sum">Total</option><option value="avg">Average</option></select></label>}
+              {pair && input.column===pair.actual && input.operation==='sum' && <label><span><input type="checkbox" checked={!!input.planColumn} disabled={busy} onChange={e=>change(row,{planColumn:e.target.checked ? pair.plan : undefined})}/> Compare with the sum of {pair.plan}</span></label>}
             </details>}
           </li>;
         })}</ul></>}

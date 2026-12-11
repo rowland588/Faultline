@@ -1,0 +1,94 @@
+import type { DataResult } from './outputs';
+
+/** Pair additive quantities only when both headings explicitly name the same unit. */
+function quantity(name: string) {
+  const words = name.toLowerCase().trim().replace(/[_-]+/g, ' ').split(/\s+/);
+  if (words.length !== 2) return;
+  const unit = words.find(w => /^(units?|packs?|cases?|pieces?|bottles?)$/.test(w));
+  if (!unit) return;
+  const role = words.find(w => w !== unit);
+  const kind = /^(actual|good|produced|completed)$/.test(role ?? '') ? 'actual'
+    : /^(planned|plan|target|budgeted)$/.test(role ?? '') ? 'plan' : undefined;
+  if (kind) return {kind, unit:unit.replace(/s$/, '')};
+}
+
+export function productionPair(columns: readonly string[]) {
+  const actuals = columns.filter(name => quantity(name)?.kind === 'actual');
+  const plans = columns.filter(name => quantity(name)?.kind === 'plan');
+  if (actuals.length !== 1 || plans.length !== 1) return;
+  const unit = quantity(actuals[0])!.unit;
+  if (unit === quantity(plans[0])!.unit) return {actual:actuals[0], plan:plans[0], unit};
+}
+
+const lineAxis = /^(?:(?:production|packing) )?line(?: name| id| number)?$/i;
+const fmt = (n:number) => n.toLocaleString('en-GB',{maximumFractionDigits:2});
+
+function lineReading(r:DataResult, indices:number[]) {
+  const q = r.result;
+  const line = q.groupBy.findIndex(label => lineAxis.test(label));
+  const date = q.groupBy.findIndex(label => / by (?:day|week|month|year)$/i.test(label));
+  if (line < 0 || q.groupBy.length !== (date < 0 ? 1 : 2) || !q.rowsMatched || !q.groups.length
+    || q.top || q.only || q.groups.length !== q.groupsTotal || q.notes.some(note=>/rest were not counted/i.test(note))
+    || q.skipped.some(s=>s.count && indices.some(i=>q.measures[i]===s.measure))) return;
+  const lines = new Map<string, number[]>(), periods = new Set<string>();
+  for (const group of q.groups) {
+    const key = group.key[line]?.trim();
+    if (!key || key === '(blank)') return;
+    const values = lines.get(key) ?? indices.map(()=>0);
+    for (const [j,index] of indices.entries()) {
+      const value = group.values[index];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return;
+      values[j] += value;
+    }
+    lines.set(key,values);
+    if (date >= 0) {
+      const period=group.key[date];
+      if (!period || period==='(blank)') return;
+      periods.add(period);
+    }
+  }
+  return {lines,periods};
+}
+
+export function operationsReview(results:readonly DataResult[]) {
+  const candidates = results.flatMap(r=>{
+    const labels = r.result.measures.map(label => /^sum of (.+)$/i.exec(label)?.[1] ?? '');
+    const pair = productionPair(labels);
+    if (!pair) return [];
+    const ai=labels.indexOf(pair.actual), pi=labels.indexOf(pair.plan);
+    const reading=lineReading(r,[ai,pi]);
+    if (!reading) return [];
+    return [{r,pair,reading}];
+  });
+  if (candidates.length !== 1) return;
+  const {r,pair,reading} = candidates[0];
+  const rows = [...reading.lines].map(([line,[actual,plan]])=>({line,actual,plan,gap:plan-actual}))
+    .sort((a,b)=>b.gap-a.gap || a.line.localeCompare(b.line));
+  const actual=rows.reduce((n,row)=>n+row.actual,0), plan=rows.reduce((n,row)=>n+row.plan,0);
+  if (plan <= 0) return;
+  const missed=rows.filter(row=>row.gap>0);
+  const lead = fmt(actual)+' of '+fmt(plan)+' '+pair.unit+'s produced ('+fmt(actual/plan*100)+'% of plan).';
+  const net=plan-actual;
+  const balance = net===0 ? 'Output met plan overall.' : 'Output was '+fmt(Math.abs(net))+' '+pair.unit+'s '+(net>0?'below':'above')+' plan overall.';
+  const stops = results.flatMap(s=>{
+    if (s===r || !reading.periods.size || JSON.stringify(s.query.filters ?? [])!==JSON.stringify(r.query.filters ?? [])) return [];
+    const indices=s.result.measures.flatMap((m,i)=> /^sum of (?:stop|lost|downtime) minutes$/i.test(m) || (/^sum of minutes$/i.test(m) && /\b(?:stops?|downtime)\b/i.test(s.source.name+' '+s.result.sheet)) ? [i] : []);
+    if (indices.length!==1) return [];
+    const found=lineReading(s,indices);
+    if (!found || found.periods.size!==reading.periods.size || [...found.periods].some(p=>!reading.periods.has(p))) return [];
+    return [{s,lines:found.lines}];
+  });
+  const stop = stops.length===1 ? stops[0] : undefined;
+  const investigation:string[]=[];
+  if (missed.length) {
+    const first=missed.filter(row=>row.gap===missed[0].gap).map(row=>row.line).join(', ');
+    investigation.push('Start with '+first+' for the largest output shortfall ('+fmt(missed[0].gap)+' '+pair.unit+'s).');
+  }
+  if (stop) {
+    const max=[...stop.lines.values()].reduce((highest,[n])=>Math.max(highest,n),0);
+    const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>k);
+    if (max>0) investigation.push(leaders.join(', ')+' recorded the most stop time ('+fmt(max)+' min). Check the event records before attributing the output gap to stops.');
+  }
+  return {lead,balance,investigation,rows:rows.map(row=>({...row, minutes:stop?.lines.get(row.line)?.[0]})),hasStops:!!stop,
+    sources:[r,...(stop?[stop.s]:[])].map(s=>s.source.name+' › '+s.result.sheet)};
+}

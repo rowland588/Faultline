@@ -15,7 +15,7 @@ import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { dashboardEdit } from '../colleague/dashboardDesignEdit';
-import { openDashboardContext } from '../colleague/openDashboardContext';
+import { asksForDisplayedPlan, displayedPlanAnswer, openDashboardContext } from '../colleague/openDashboardContext';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
@@ -1410,7 +1410,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       const focusedConversation = async () => {
         const base = await conversationFocus(cid, focusExtra, ctx());
-        if (!workOpen || work?.kind !== 'artifact') return base;
+        if ((!workOpen && !fromDashboardShelf) || work?.kind !== 'artifact') return base;
         const allowed = await artifactsInHand({...ctx(), conversationId: cid}, folderId);
         const current = allowed.find(artifact => artifact.id === work.id);
         return [base, current && openDashboardContext(current, drilled.current)].filter(Boolean).join('\n');
@@ -1996,6 +1996,17 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         speak(words, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
       }
       return true;
+    }
+    if ((workOpen || fromDashboardShelf) && work?.kind==='artifact' && asksForDisplayedPlan(text)) {
+      const allowed = await artifactsInHand({...ctx(),conversationId:cid},folderId);
+      const dashboard = allowed.find(a=>a.id===work.id);
+      const answer = dashboard && displayedPlanAnswer(dashboard);
+      if (answer) {
+        await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),who:WHO,kind:'reply',text:answer,byCode:true});
+        if (hall) setHallGlass(answer);
+        if (spokenNow && voiceOn.current) {vMove({type:'reply-words'}); setSaying(answer); speak(answer,finished=>{if (finished) reopen(true,()=>vMove({type:'speak-end'})); else vMove({type:'speak-end'});});}
+        return true;
+      }
     }
     const designEdit = workOpen && work?.kind === 'artifact' && dashboardEdit(text);
     if (designEdit && work) {

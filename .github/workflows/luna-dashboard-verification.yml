@@ -11,6 +11,8 @@ on:
       - 'src/router.tsx'
       - 'src/state/useRoute.ts'
       - 'src/lib/data/**'
+      - 'scripts/workbook/operations-review-fixture.mjs'
+      - 'scripts/acceptance/luna-operations-review.mjs'
       - 'src/lib/workbook/**'
       - 'src/lib/fileLink/**'
       - 'src/lib/microsoft/**'
@@ -59,5 +61,6 @@ jobs:
           node scripts/acceptance/luna-live-dashboard.mjs
           node scripts/acceptance/luna-weekly-dashboard.mjs
           node scripts/acceptance/luna-dashboard-sources.mjs
+          node scripts/acceptance/luna-operations-review.mjs
           node scripts/acceptance/luna-knowledge-documents.mjs
           node scripts/acceptance/luna-topic-presentation.mjs

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Production against plan on a workbook dashboard · 11 December 2026
+
+The source builder recognises an unambiguous actual and planned quantity in the same unit on one sheet. Compare with plan can be switched off. A complete set of line results supports a weighted plan review, individual line gaps and a comparison with separately grouped stop minutes when the recorded periods match. The dashboard conversation carries that reading. A direct question about attainment on the displayed view uses code. The synthetic phone journey checks the calculations, drills into the lines and follows up after filtering. Period-specific questions continue through Luna’s normal analysis tools.
+
 ## Dashboard-led home · 11 December 2026
 
 Home opens Dashboards alongside Start walk. The Dashboards collection lists saved workbook dashboards within the active scope and opens the selected artifact and its conversation. Make a dashboard starts the existing source flow. The mobile source acceptance journey now starts on Home and reopens the saved dashboard from the collection.
