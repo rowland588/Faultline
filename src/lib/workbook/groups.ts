@@ -29,6 +29,7 @@ export interface Top { n: number }
 export const HAVING_MAX = 3, TOP_MAX = 20;
 /** The most groups a question may be asked for — by the app's own code (a join asks each side uncut); Luna's questions are held
  *  to fifty by their tools. */
+export const DEFAULT_QUERY_GROUPS = 25;
 export const LIMIT_MAX = 5000;
 export class GroupsError extends Error {}
 

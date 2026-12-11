@@ -1,11 +1,11 @@
 import type { CapCtx } from '../capabilities/types';
-import { allSources, askSource, DEFAULT_QUERY_GROUPS, resolveId, type Asked } from '../capabilities/data';
+import { allSources, askSource, resolveId, type Asked } from '../capabilities/data';
 import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
 import type { Query } from '../lib/workbook/query';
-import { LIMIT_MAX } from '../lib/workbook/groups';
+import { DEFAULT_QUERY_GROUPS, LIMIT_MAX } from '../lib/workbook/groups';
 import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
