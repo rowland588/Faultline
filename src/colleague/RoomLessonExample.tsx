@@ -34,9 +34,11 @@ export function RoomLessonExample({
     const view = capacityView();
     return <><ChartCard chart={view.chart} version={1} results={view.results} animated />
       <button type="button" className="btn" onClick={async () => {
-        const { paperObservationPdf } = await import('./observationSheet');
+        const { paperObservationPdf, requestedObservationSheet } = await import('./observationSheet');
         const { deliverBlob } = await import('../lib/savePdf');
-        const pdf = await paperObservationPdf({ line: 'Line X', factor: 'Actual running speed', response: 'Waste rate', massWaste: true });
+        const example = requestedObservationSheet('Make a recording sheet for Line X to compare speed and waste');
+        if (!example) return;
+        const pdf = await paperObservationPdf({...example,rows:20,extra:['Temperature']});
         await deliverBlob(pdf, 'Line X - Speed and waste.pdf', { keep: false });
       }}>Download example floor sheet</button></>;
   }

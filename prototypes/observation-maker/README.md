@@ -11,3 +11,5 @@ There is related work on distinguishing test sequences and on event-log conforma
 Generate the separate clipboard sheet and its calculation workbook with `python prototypes/observation-maker/line_sheet.py output` (ReportLab and XlsxWriter). On the Review sheet, declare the product, waste stream and running speed unit. The chart and descriptive correlation use only paired rows marked Include with valid readings. Overall waste percentage is weighted by material input.
 
 The Excel download used by Luna is the generated workbook in `src/assets/speed-waste-study.xlsx`. Regenerate it with the script above and copy the workbook there when the study changes. Time plots use independent observation timestamps and a shared clock scale.
+
+Regenerate the general numeric-pair workbook using `python prototypes/observation-maker/paired_workbook.py src/assets/paired-study.xlsx`. Luna binds field names as XML text. The calculation ranges and chart definitions come from the workbook generator.

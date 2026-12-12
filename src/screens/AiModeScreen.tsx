@@ -1,3 +1,4 @@
+import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { openDocumentRevision, revisionContext } from '../colleague/documentRevision';
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
@@ -22,7 +23,7 @@ import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
-import { requestedObservationSheet } from '../colleague/observationSheet';
+import { requestedObservationSheet, studyChange, reviseObservationSheet, studyDescription } from '../colleague/observationSheet';
 import { visibleFollowUps } from '../colleague/followUpSuggestions';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
@@ -1560,7 +1561,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), documentDesign(request, writing.kind).prompt, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
@@ -1582,8 +1583,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           if (writing && call.name === 'build_report') {
             const data = call.input as {reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
             if (!data?.reportId) {
-              const gap = trainingDraftGap(request, data?.sections ?? (data?.section ? [data.section] : []));
+              const sections = data?.sections ?? (data?.section ? [data.section] : []);
+              if (!Array.isArray(sections)) return {ok:false,why:'Supply the sections as a list.'};
+              const fitted = fitDocumentSections(request, writing.kind, sections);
+              const gap = fitted.gap || trainingDraftGap(request, sections);
               if (gap) return {ok:false,why:gap};
+              if (fitted.sections !== sections) {
+                call = {...call, input:{...data, ...(data?.sections ? {sections:fitted.sections} : {section:fitted.sections[0]})}};
+              }
             }
           }
           if (writing && presentationKind(writing.kind) && call.name === 'build_report') {
@@ -1660,7 +1667,9 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         if (writing && !end.stopped && !stopAsk.current && ![...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'))) {
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
-          if (draft && !trainingDraftGap(request,draft.sections)) {
+          const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);
+          if (draft && fitted && !fitted.gap && !trainingDraftGap(request,draft.sections)) {
+            draft.sections = fitted.sections.map((section,i) => ({...draft.sections[i],text:section.text}));
             const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:documentPurpose(writing.kind), documentBasis:basis() || 'General operational guidance.' }, draft);
             await recordStep(cid, rid, steps, written.step);
             if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
@@ -1813,14 +1822,31 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
-    const floorSheet = (!takingDownRef.current || /^luna\b/i.test(text)) && requestedObservationSheet(text);
+    const directed = !takingDownRef.current || /^luna\b/i.test(text);
+    const change = directed && studyChange(text);
+    if (change) {
+      const source = await getStudy(cid);
+      const turns = source && turnsOfConversation(factsOfConversation(source)).filter(t => !t.struck);
+      const last = turns?.slice().reverse().find(t => t.kind === 'typed' || t.kind === 'said');
+      const prior = turns?.slice().reverse().find(t => t.kind === 'reply' && !t.answering);
+      const target = workOpen ? (work?.kind === 'artifact' ? work.id : undefined) : prior?.artifactId;
+      if (target && last) {
+        const allowed = await artifactsInHand({...ctx(),conversationId:cid},folderId);
+        const sheet = allowed.find(a => a.id === target && a.conversationId === cid && a.format === 'observation-sheet');
+        if (sheet) {
+          await saidByCode(cid, await reviseObservationSheet(sheet,change,last.id), spokenNow);
+          return true;
+        }
+      }
+    }
+    const floorSheet = directed && requestedObservationSheet(text);
     if (floorSheet) {
       const source = await getStudy(cid);
       const last = source && [...turnsOfConversation(factsOfConversation(source))].reverse().find(t => !t.struck && t.kind !== 'reply');
       if (last) {
         const { keepObservationSheet } = await import('../colleague/observationSheet');
         const artifact = await keepObservationSheet(cid, last.id, floorSheet);
-        await saidByCode(cid, { words: floorSheet.massWaste ? 'Your study is in Artifacts. The Excel workbook plots speed and waste over time and compares them across runs. The PDF has the same plots for paper.' : 'Your eight-run observation sheet is in Artifacts. Open it for the printable PDF.', artifact }, spokenNow);
+        await saidByCode(cid, { words: studyDescription(floorSheet), artifact }, spokenNow);
         return true;
       }
     }

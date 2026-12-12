@@ -10312,6 +10312,11 @@ label.ax-done-on, .pc-closed-on { flex: 0 0 auto; max-width: 260px; }
 .pdfr-checks li.block { color: var(--danger); }
 .pdfr-checks .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; margin-right: 8px; }
 .pdfr-x { background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+@media screen and (max-width: 1099px) {
+  body:has(.pdfr) .ai-work.is-open:has([data-study-open]) {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+}
 @media print { .pdfr { display: none !important; } }
 /* While a sheet is open it steps aside — it sat over the sheet's own buttons
    ("Move 1" under "Open", found by the Problems acceptance) — and is back

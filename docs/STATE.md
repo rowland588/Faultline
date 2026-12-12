@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Adaptive document design · 12 December 2026
+
+The document writer now tailors its brief to the reader’s decision, comparison, investigation, operating procedure or communication. A requested blank capture table is checked before save and sized from the requested count. Custom prose stays in the normal authoring and evidence flow.
+
+“Make me something to investigate why waste increases throughout the shift” starts a prospective study using equal material windows. “Add temperature, move the graphs to a separate page and give me room for 20 observations” edits the saved study. PDF rows paginate in groups of eight. Measurement sheets accept up to 100 printable rows and three extra labels. Excel retains 200 rows for repeated readings. The plotting workbook is a downloadable blank tool. Editing the design in Luna does not import or overwrite readings in downloaded copies.
+
 ## Open document revisions · 12 December 2026
 
 With an authored text report or its current HTML edition open in its original chat, ask “Rewrite the opening paragraph in this document for the incoming lead.” Luna gives the model the current section IDs and a bounded excerpt. The editor targets the same report, preserves untouched sections and re-exports an open HTML edition into the same Artifact. The scripted browser exercise checks the request, saved identity, changed paragraph, untouched table and refreshed preview. This path covers authored text documents. Standalone paper forms, workbooks and unrelated Artifacts have separate editing behaviour.
