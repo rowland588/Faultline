@@ -25,6 +25,8 @@ for (const width of [390, 320]) {
   await page.setViewportSize({ width, height: 844 });
   ok(await reply.getByText("Good to hear you're well. How's the day going?").isVisible(), width + 'px · the greeting is readable');
   ok(!await chat.locator('.ai-strip:visible, .ai-floor:visible, [data-record-location]:visible, .ai-hint:visible, .ai-sugs:visible').count(), width + 'px · no empty context, filing request, hardware diagnostics or generic next steps');
+  const menuTarget = await reply.getByLabel('Actions for this reply').boundingBox();
+  ok(menuTarget && menuTarget.width >= 44 && menuTarget.height >= 44, width + 'px · reply menu has a 44px touch target');
   const bounds = await chat.locator('.ai-tools .ai-mic-bar:visible, .ai-tools [data-voice-open]:visible, .ai-tools .ai-send:visible').evaluateAll(buttons =>
     buttons.map(b => { const r = b.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]; }));
   ok(bounds.length === 3 && bounds.every(([left,top,right,bottom]) => left >= 0 && right <= width && bottom <= 844 && top >= 0) && bounds.every(b => Math.abs(b[1] - bounds[0][1]) <= 3), width + 'px · Mic, Talk and Send fit on one row', JSON.stringify(bounds));
