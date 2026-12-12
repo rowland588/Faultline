@@ -7,3 +7,5 @@ Run `python prototypes/observation-maker/build.py instrument.html` and open the 
 The phone replay tested three hidden event orders, a missed signal, a tie, equivalent predictions, a new two-event study, correction and reopening. This prototype is independent of customer data and the production chat until explicitly integrated. The separate paper-sheet capability is reachable from Luna chat.
 
 There is related work on distinguishing test sequences and on event-log conformance. Worldwide novelty has not been established.
+
+Generate the separate clipboard sheet and its calculation workbook with `python prototypes/observation-maker/line_sheet.py output` (ReportLab and XlsxWriter). On the Review sheet, declare the product, waste stream and running speed unit. The chart and descriptive correlation use only paired rows marked Include with valid readings. Overall waste percentage is weighted by material input.
