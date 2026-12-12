@@ -14,6 +14,10 @@ describe('an observation sheet from a floor question', () => {
     expect(requestedObservationSheet('Make a sheet for Line Cellox B to track speed and waste')?.line).toBe(
       'Line Cellox B',
     );
+    const plotted = requestedObservationSheet('Luna make me a documnet to measure speed and waste correlation');
+    expect(plotted?.massWaste).toBe(true);
+    expect(requestedObservationSheet('Make a document to measure speed and waste using the uploaded workbook')).toBeUndefined();
+    expect(observationHtml(plotted!)).toContain('one point per matched window');
     expect(s).toMatchObject({ line: 'Line X', massWaste: true });
     expect(
       requestedObservationSheet('What is the correlation between speed and waste on Line X?'),

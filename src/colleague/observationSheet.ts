@@ -23,7 +23,9 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
       text.trim(),
     ) ||
     /\b(?:don['’]?t|do not|should we|if we|if I)\b/i.test(text) ||
-    !/\b(?:sheet|form|paper|clipboard|recording tool|waste for line)\b/i.test(text) ||
+    (!/\b(?:sheet|form|paper|clipboard|recording tool|waste for line)\b/i.test(text) &&
+      !/\b(?:document|documnet|documet)\s+(?:to|for)\s+(?:measure|measuring|study|studying|track|tracking|record|recording)\b/i.test(text)) ||
+    /\b(?:existing|uploaded|attached|yesterday['’]s|last week['’]s)\b/i.test(text) ||
     !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text)
   )
     return;
@@ -54,6 +56,7 @@ export function sheetColumns(s: ObservationSheet) {
   return [
     'Run',
     'From – to',
+    ...(s.massWaste ? ['Waste seen at'] : []),
     s.factor,
     ...(s.massWaste ? ['Material input (kg)', 'Discarded waste (kg)', 'Waste (%)'] : [s.response]),
     'Conditions / exceptions',
@@ -70,7 +73,7 @@ const fields = (s: ObservationSheet) => [
 const guidance = (s: ObservationSheet) =>
   s.massWaste
     ? [
-        'Use actual average speed while running. Weigh input and discarded material for the same material window.',
+        'Use actual average speed while running. Record the start and end of each window. Match downstream waste to the material that ran at that speed; allow for travel time.',
         'Waste (%) = 100 × discarded kg / input kg. Example only: 1.8 kg out of 120 kg = 1.50%.',
         'Use a new sheet if the product, pack size or waste definition changes. Count material once. Record interruptions. Leave missing readings blank.',
       ]
@@ -117,6 +120,7 @@ export function observationHtml(s: ObservationSheet) {
       .slice(1)
       .map((g) => '<p>' + safe(g) + '</p>')
       .join('') +
+    (s.massWaste ? '<section><h2>Plot the readings</h2><p>Plot speed and waste percentage on separate charts on the same clock scale, using the speed window end and the time waste was observed. Mark speed changes, stops and changeovers. Then plot one point per matched window: speed across, waste percentage up. The PDF has blank graph paper. The Excel workbook draws all three charts from your readings.</p></section>' : '') +
     '</body></html>'
   );
 }
@@ -174,7 +178,7 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
   });
   cell(guidance(sheet)[0], 10, 70, 9);
   const cols = sheetColumns(sheet),
-    widths = sheet.massWaste ? [12, 34, 45, 40, 40, 28, 78] : [12, 39, 66, 66, 94];
+    widths = sheet.massWaste ? [12, 31, 28, 41, 40, 40, 26, 59] : [12, 39, 66, 66, 94];
   let x = 10;
   pdf.setFillColor(229, 240, 233);
   pdf.rect(x, 76, 277, 14, 'F');
@@ -191,5 +195,22 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
   }
   cell(guidance(sheet)[1], 10, 184, 9, true);
   cell(guidance(sheet)[2], 10, 195, 9);
+  if (sheet.massWaste) {
+    pdf.addPage();
+    cell('Speed and waste | Plot your observations', 12, 16, 18, true);
+    cell('Use the same clock scale for the speed window end and the time waste was seen. Space times proportionally. Mark stops or product changes.', 12, 27, 10);
+    const grid = (title: string, x: number, y: number, w: number, h: number, axis: string) => {
+      cell(title, x, y - 4, 10, true);
+      pdf.setDrawColor(176, 190, 183);
+      for (let i = 0; i <= 8; i++) pdf.line(x + w * i / 8, y, x + w * i / 8, y + h);
+      for (let i = 0; i <= 4; i++) pdf.line(x, y + h * i / 4, x + w, y + h * i / 4);
+      cell(axis, x, y + h + 10, 8);
+    };
+    grid('Actual speed (unit: ______)', 18, 45, 142, 42, 'Window-end time');
+    grid('Waste (% of input)', 18, 122, 142, 42, 'Waste collection time (same clock scale)');
+    grid('Waste (%) against running speed', 180, 45, 100, 95, 'Actual running speed');
+    cell('One point per matched material window. Compare similar products and mark any delay between the speed change and the waste collection point.', 180, 161, 9, false, 98);
+    cell('What changed first? _________________________   What else changed? _________________________', 14, 193, 10);
+  }
   return pdf.output('blob');
 }

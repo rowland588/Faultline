@@ -23,7 +23,7 @@ it('makes the requested five-asset capacity document, and preserves custom brief
   const request = writingRequest(words)!;
   const draft = libraryDocument(request);
   expect(draft?.title).toContain('5 assets');
-  expect(draft?.sections[1].text.match(/\| \d+ ______/g)).toHaveLength(5);
+  expect(draft?.sections[1].text?.match(/\| \d+ ______/g)).toHaveLength(5);
   expect(libraryDocument(writingRequest(words + ' with a page of interview questions')!)).toBeUndefined();
   expect(writingRequest('Write a supplier letter about returning damaged totes')?.kind).toBe('letter');
 });

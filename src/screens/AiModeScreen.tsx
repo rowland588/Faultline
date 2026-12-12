@@ -1801,7 +1801,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       if (last) {
         const { keepObservationSheet } = await import('../colleague/observationSheet');
         const artifact = await keepObservationSheet(cid, last.id, floorSheet);
-        await saidByCode(cid, { words: 'Your eight-run observation sheet is in Artifacts. Open it for the printable PDF.', artifact }, spokenNow);
+        await saidByCode(cid, { words: floorSheet.massWaste ? 'Your study is in Artifacts. The Excel workbook plots speed and waste over time and compares them across runs. The PDF has the same plots for paper.' : 'Your eight-run observation sheet is in Artifacts. Open it for the printable PDF.', artifact }, spokenNow);
         return true;
       }
     }
