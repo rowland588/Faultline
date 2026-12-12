@@ -139,16 +139,14 @@ await page.getByRole('button', {name:/^Conversation mode/i}).click();
 await page.waitForTimeout(1000);
 ok((await page.evaluate(() => location.hash)).includes('/ai/conversation'), '4 entry opens conversation mode');
 
-plan = [
-  () => ({ ok: true, reply: 'I will put the line on screen.', calls: [{ id: 'sw1', name: 'show_work', input: { lineId: sd.wsId } }], assistant: { v: 1, rounds: ['sw1'] } }),
-  () => ({ ok: true, reply: 'There it is.' }),
-];
+plan = [];
+const beforeShow = asks.length;
 await page.locator('[data-conversation-exit]').click();
 await page.waitForTimeout(400);
 await t.go(`#/ai/conversation?line=${encodeURIComponent(sd.wsId)}`, 3000);
 await sendVoice('Show me the line on screen', /line|screen/i);
 await page.waitForSelector('[data-conversation-artifact]', { timeout: 25000 });
-ok((await page.locator('[data-conversation-artifact]').count()) === 1, '5 show_work — artifact strip on conversation');
+ok(asks.length === beforeShow && (await page.locator('[data-conversation-artifact-pane][data-work]').getAttribute('data-work-href')) === '/lines/' + sd.wsId, '5 Luna shows the current line in conversation without a model call');
 ok((await page.locator('[data-conversation-artifact][data-conversation-artifact-open="yes"]').count()) === 1, '5 artifact auto-opens after show_work');
 await page.waitForSelector('[data-conversation-artifact-pane][data-work]', { timeout: 15000 });
 ok((await page.locator('[data-conversation-artifact-pane] [data-work-frame]').count()) === 1, '5 work pane inside conversation artifact');
@@ -204,17 +202,18 @@ const review = demo.getByRole('region', { name: 'Measured action outcome' });
 ok(await review.getByText(/demo-carton-2026-11-10.csv/).isVisible() &&
   await review.getByText(/demo-carton-2026-11-14.csv/).count() === 0,
   'phone shows the baseline and waits for the follow-up shift');
-await speakInDemo('Add the follow-up shift', /2.1 after it/);
+await speakInDemo('Add the follow-up shift', /2\.1 after the revised trial/);
 ok(await review.getByText(/demo-carton-2026-11-14.csv · 2.1 min/).isVisible(),
   'phone adds the follow-up and recalculates the observed jam rate');
 await speakInDemo('Animate this', /film is in Artifacts/);
 const film = demo.frameLocator('iframe[title^="Demo film"]');
 await film.getByRole('button', { name: 'Play', exact: true }).waitFor();
-await film.getByText('Chart values (2 rows)').click();
+await film.getByText('Chart values (3 rows)').click();
 const filmRows = await film.getByRole('row').allInnerTexts();
 ok(filmRows.some(row => row.includes('Baseline') && row.includes('6 min/scheduled hour')) &&
+  filmRows.some(row => row.includes('First trial') && row.includes('7.8 min/scheduled hour')) &&
   filmRows.some(row => row.includes('Follow-up') && row.includes('2.1 min/scheduled hour')),
-  'opened film keeps both dated values and units from the screen');
+  'opened film keeps the baseline, unsuccessful first trial and revised trial with their units');
 await film.getByRole('button', { name: 'Next', exact: true }).click();
 await film.getByRole('heading', { name: 'Set and lock the carton infeed guide' }).first().waitFor();
 await film.getByRole('button', { name: 'Next', exact: true }).click();

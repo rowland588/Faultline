@@ -7,7 +7,7 @@
  * still found by the find capability. Walks are not here (the Notes page owns "continue our walk in …"). */
 import type { CapRef } from '../capabilities/types';
 
-export type NavigationIntent = { kind: 'section'; label: string; href: string } | { kind: 'project' | 'line'; name: string } | { kind: 'lines' | 'site'; query: string };
+export type NavigationIntent = { kind: 'show-current'; target: 'line' | 'project' } | { kind: 'section'; label: string; href: string } | { kind: 'project' | 'line'; name: string } | { kind: 'lines' | 'site'; query: string };
 /** Where the person is when they speak — "this line", "this project" read from it. */
 export interface NavigationHere { lineId?: string; projectId?: string }
 
@@ -86,6 +86,8 @@ export function navigationIntent(words: string, onProjectsPage = false, here: Na
   if (/\bwalk\b(?! notes)/i.test(said)) return null;
   if (/^go home$/i.test(said)) return { kind: 'section', label: 'Home', href: '/' };
   const lead = LEAD;
+  const current = /^(?:show(?: me)?|put|bring up|display) (?:this|the|our|my|the current) (line|project)(?: on (?:the )?screen)?$/i.exec(said);
+  if (current) return { kind: 'show-current', target: current[1].toLowerCase() === 'line' ? 'line' : 'project' };
   const directory = new RegExp(String.raw`^${lead}\s+(?:the\s+)?(?:factory(?: floor)?|(?:production )?lines|sites)(?:\s+(?:page|list))?$`, 'i');
   if (directory.test(said)) return { kind: 'lines', query: '' };
   /* a tab of the line or project beside her, said as "this line's …" */
