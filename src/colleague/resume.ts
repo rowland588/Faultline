@@ -16,14 +16,14 @@ export function resumeIntent(words: string): boolean {
 }
 
 type Convo = Pick<ToolStudy, 'id' | 'updatedAt' | 'deletedAt' | 'facts'>;
-type Facts = { note?: boolean; turns?: unknown[]; threads?: { scope?: ThreadScope }[] };
+type Facts = { archivedChat?: boolean; note?: boolean; turns?: unknown[]; threads?: { scope?: ThreadScope }[] };
 
 /** The conversation to carry on: the newest with turns about this line or project, else the newest with turns at all — never a note
  *  (a walk), never one put away, never the one in hand. onScreen says whether it was about the page beside her. */
 export function pickResume(all: readonly Convo[], here: { lineId?: string; projectId?: string }, notId?: string): { id: string; onScreen: boolean } | undefined {
   const live = all.filter(c => !c.deletedAt && c.id !== notId).filter(c => {
     const f = c.facts as Facts;
-    return f && !f.note && (f.turns?.length ?? 0) > 0;
+    return f && !f.note && !f.archivedChat && (f.turns?.length ?? 0) > 0;
   }).sort((a, b) => b.updatedAt - a.updatedAt);
   const about = (c: Convo) => ((c.facts as Facts).threads ?? []).some(t => (here.lineId && t.scope?.lineId === here.lineId) || (here.projectId && t.scope?.projectId === here.projectId));
   if (here.lineId || here.projectId) {

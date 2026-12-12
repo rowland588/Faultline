@@ -49,7 +49,7 @@ export interface ActionOutcome {
   limits: string[];
 }
 export { isOutcomeNote, outcomeScope } from './actionOutcomeScope';
-import { isOutcomeNote } from './actionOutcomeScope';
+import { isOutcomeNote, outcomeScope } from './actionOutcomeScope';
 
 export function planFromNote(note: TestItem | undefined): OutcomePlan | undefined {
   if (!note || note.deletedAt || note.kind !== 'note' || !isOutcomeNote(note.testId)) return;
@@ -110,6 +110,23 @@ export function outcomeSignature(study: ToolStudy | undefined, plan: OutcomePlan
           plan.metric === 'oee' ? x.economics.ratePerMin : null,
         ]
   );
+}
+
+/** One reading per metric and pair of saved shifts. Correcting its metadata updates that reading. */
+export function outcomeReviewId(actionId: string, plan: OutcomePlan) {
+  return 'review:' + JSON.stringify([actionId, plan.metric, plan.baselineId, plan.followupId, plan.metric === 'loss_rate' ? plan.lossReason : '']);
+}
+
+export function earlierOutcomes(action: PaceTodoRow, notes: readonly TestItem[], studies: readonly ToolStudy[], lineId?: string) {
+  const scope = outcomeScope(action.id);
+  const own = notes.filter(note => note.projectId === action.projectId && note.testId === scope && !note.deletedAt);
+  const current = planFromNote(own.find(note => note.id === scope));
+  const currentId = current && outcomeReviewId(action.id, current);
+  return own.flatMap(note => {
+    const plan = planFromNote(note);
+    if (!plan?.followupId || note.id === currentId || note.id !== outcomeReviewId(action.id, plan)) return [];
+    return [{ id: note.id, date: plan.followupDate ?? '', ...measureActionOutcome(action, plan, studies, lineId) }];
+  }).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }
 
 export function measureActionOutcome(

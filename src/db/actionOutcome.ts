@@ -5,6 +5,7 @@ import {
   measureActionOutcome,
   outcomeScope,
   outcomeSignature,
+  outcomeReviewId,
   planFromNote,
   validOutcomeDay,
   type OutcomePlan,
@@ -101,7 +102,14 @@ export async function saveOutcomePlan(
     if (previous && (previous.projectId !== projectId || previous.testId !== stored.testId))
       throw new Error('This record belongs to different work.');
     if (!planFromNote(stored)) throw new Error('This measurement definition is invalid.');
-    await tx.objectStore('test_items').put(stored);
+    const items = tx.objectStore('test_items');
+    const prior = planFromNote(previous);
+    if (prior?.followupId && previous && outcomeReviewId(actionId, prior) !== outcomeReviewId(actionId, reviewed)) {
+      const priorId = outcomeReviewId(actionId, prior);
+      if (!(await items.getKey(priorId))) await items.put({ ...previous, id: priorId, updatedAt: at });
+    }
+    if (reviewed.followupId) await items.put({ ...stored, id: outcomeReviewId(actionId, reviewed) });
+    await items.put(stored);
     await tx.done;
     signalWrite();
     return measureActionOutcome(

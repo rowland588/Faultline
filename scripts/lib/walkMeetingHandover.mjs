@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 // Exercise the operator's whole walk, interruption and report using isolated synthetic records.
 export async function walkMeetingHandover(t) {
   const {page, ok} = t;
@@ -19,6 +21,19 @@ export async function walkMeetingHandover(t) {
   await page.getByText(fullScreenLine,{exact:true}).last().waitFor();
   ok(true,'Walk notes opens a full-screen walk, Text edits it, and Back to Notes returns to its saved entry');
   const originalWalk = new URLSearchParams(page.url().split('?')[1]).get('c');
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 48;
+    const brush = canvas.getContext('2d');
+    brush.fillStyle = 'steelblue';
+    brush.fillRect(8, 8, 64, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.getByLabel('Choose photos').setInputFiles({
+    name: 'roll-mark.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64'),
+  });
+  await page.locator('img.ai-photo').last().waitFor();
   await page.getByRole('button',{name:'Back to Notes'}).click();
   await notes.getByRole('button',{name:'New note'}).click();
   const meetingLine = 'Shift meeting agreed the delivery roster for Monday.';
@@ -71,8 +86,23 @@ export async function walkMeetingHandover(t) {
   await sendNote('Yes');
   const handover = page.getByRole('button',{name:'Hand over report'});
   await handover.waitFor();
-  const paper = await t.pdfText(()=>handover.click(),'resumed-walk');
+  const [download, paper] = await Promise.all([
+    page.waitForEvent('download'),
+    t.pdfText(() => handover.click(), 'resumed-walk'),
+  ]);
+  const images = execFileSync('pdfimages', ['-list', await download.path()], { encoding: 'utf8' });
+  ok(/^\s*\d+\s+\d+\s+image\s+80\s+48\b/m.test(images), 'The customer PDF embeds the 80 by 48 walk photograph');
   ok(paper.includes('damaged roll') && paper.includes('Sam') && !paper.includes('delivery roster'), 'The handed-over PDF carries the walk finding and named follow-up and omits the separate meeting');
+  const evidence = await page.evaluate(async id => {
+    const db = await import('/src/db.ts');
+    const walk = await db.getStudy(id);
+    const image = walk.facts.turns.find(turn => turn.kind === 'photo');
+    const report = walk.facts.reports.find(r => r.id === walk.facts.walkReport.reportId);
+    const reference = report?.sections.flatMap(section => section.photos ?? []).find(p => p.blobKey === image?.media?.blobKey);
+    const blob = reference && await db.getBlob(reference.blobKey);
+    return { bytes: blob?.size, project: walk.projectId || walk.facts.projectId || walk.facts.folderId };
+  }, originalWalk);
+  ok(evidence.bytes > 0 && !evidence.project, 'An independent walk retains the uploaded photograph and its report points to the same saved image');
   const saved = await page.evaluate(async id => {
     const [{getStudy},{storedVisit}] = await Promise.all([import('/src/db.ts'),import('/src/lib/visits.ts')]);
     const f = (await getStudy(id)).facts;
@@ -93,4 +123,5 @@ export async function walkMeetingHandover(t) {
   const persisted = await page.evaluate(async text => (await (await import('/src/db.ts')).listAllStudies())
     .filter(s=>s.facts.note && s.facts.turns.some(turn=>turn.text===text)).map(s=>s.id),followUp);
   ok(persisted.length===1 && persisted[0]!==originalWalk, 'Quick desktop navigation keeps the meeting line and leaves the resumed walk open');
+  return { walkId: originalWalk, lineId };
 }

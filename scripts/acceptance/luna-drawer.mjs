@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
 import { openSeedPage } from '../lib/seedPage.mjs';
+import { floorEvidenceAfterCorrection } from '../lib/floorEvidenceAfterCorrection.mjs';
 import { walkMeetingHandover } from '../lib/walkMeetingHandover.mjs';
 import { startFakeCloud } from '../fake-cloud.mjs';
 
@@ -138,7 +139,9 @@ try {
   await page.getByRole('textbox',{name:'Ask Luna',exact:true}).waitFor();
   ok(!page.url().includes('c=drawer-chat-2') && page.url().includes('folder='),'New chat on a phone opens a fresh project conversation');
   await page.locator('.nv-top [data-ai-chats]:visible').click();
-  ok(await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).isVisible(),'The previous project chat is still available');
+  const previousChat = drawer.getByRole('button', {name: 'Build the weekly loss chart', exact: true});
+  await previousChat.waitFor();
+  ok(await previousChat.isVisible(), 'The previous project chat is still available');
 
   const notes = drawer.getByRole('region',{name:'Notes',exact:true});
   await notes.getByText('No notes yet.',{exact:true}).waitFor();
@@ -179,7 +182,8 @@ try {
   await page.getByText('Home walk on the test sealer',{exact:true}).last().waitFor();
   ok(!await drawer.isVisible(),'A walk started on Home can switch to Text and reopen as a saved note');
 
-  await walkMeetingHandover(t);
+  const floor = await walkMeetingHandover(t);
+  await floorEvidenceAfterCorrection(t, floor);
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.

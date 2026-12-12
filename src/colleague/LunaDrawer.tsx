@@ -122,13 +122,13 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     load();
     const off = onDataChange(load);
     return () => { live = false; off(); };
-  }, []);
+  }, [cs.client, userId]);
   const ac = useMemo(() => ({
     client: cs.filtering ? cs.client : '',
     archived: new Set(cs.archived.map(c => customerKey(c.name))),
     clients: cs.clients,
   }), [cs.filtering, cs.client, cs.archived, cs.clients]);
-  const inHand = (customer: string): boolean => standingOfNamed(customer, ac, customerKey).in;
+  const inHand = (customer: string): boolean => cs.ready && standingOfNamed(customer, ac, customerKey).in;
   const chats = (all ?? []).filter(s => inHand(customerOfChat(s, cs.lineClient)));
   const listedChats = chats.filter(s => (s.facts as { archivedChat?: boolean }).archivedChat !== true);
   const projects = (folders ?? []).filter(s => !s.deletedAt && !ac.archived.has(customerKey(customerOfFolder(s))));
@@ -168,7 +168,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     return !a.folderId && !home;
   });
   /* a project's library is that project's files; at the root, only files not in a project — never another project's */
-  const library = (files ?? []).filter(s => (open ? s.facts.folderId === open.id : !s.facts.folderId));
+  const library = (files ?? []).filter(s => inHand(s.whose) && (open ? s.facts.folderId === open.id : !s.facts.folderId));
   const fileCount = (id: string) => (files ?? []).filter(s => s.facts.folderId === id).length;
   const rename = async (id: string, text: string) => {
     setNaming(null);

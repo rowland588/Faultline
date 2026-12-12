@@ -44,6 +44,9 @@ const MEDIA_RULE = [...MEDIA_RULE_SQL.matchAll(/from public\.(\w+) where ([^']*)
    which the column rule above cannot say: read as the rule says it, and only
    while the rule does. */
 const STUDY_FOOTAGE = MEDIA_RULE_SQL.includes("from public.studies where facts -> ''video'' -> ''media'' ->> ''blobKey'' = $1 or facts -> ''video'' -> ''media'' ->> ''thumbKey'' = $1");
+const STUDY_TURN_MEDIA = MEDIA_RULE_SQL.includes("facts -> ''turns'' @> $2") &&
+  MEDIA_RULE_SQL.includes("jsonb_build_object('media', jsonb_build_object('blobKey', k))");
+
 
 
 export function startFakeCloud({ port = 54392, user } = {}) {
@@ -181,6 +184,11 @@ export function startFakeCloud({ port = 54392, user } = {}) {
     if (STUDY_FOOTAGE) for (const r of tables.get('studies')?.values() ?? []) {
       const m = r.facts?.video?.media;
       if (m && (m.blobKey === k || m.thumbKey === k)) return true;
+    }
+    if (STUDY_TURN_MEDIA) {
+      for (const row of tables.get('studies')?.values() ?? []) {
+        if (!row.deleted_at && row.facts?.turns?.some(turn => turn.media?.blobKey === k)) return true;
+      }
     }
     return false;
   }

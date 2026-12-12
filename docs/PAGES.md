@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+In Luna, generic Continue and recall use the customer and project being viewed. Switching customer starts a fresh working context. The project's action measurement editor shows earlier trials alongside the current comparison. See [production readiness](LUNA-PRODUCTION-READINESS.md).
+
 On workbook dashboards, Overview prioritises operating measures. Full analysis retains the row and field counts used to check those measures. A count can headline its own result or carry a target. The room demo’s weekly downtime board shows its number of weekly readings in Full analysis.
 
 Dashboard custom pages accept workbook figures, Factory Science films and process diagrams through conversation. Choose analysis, briefing or wallboard layout. Say “Undo the last page edit” to restore the previous layout against current data. Target ranges show a written status. Overview identifies the largest evidenced share of a recorded loss where the full result reconciles.

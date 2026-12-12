@@ -207,8 +207,11 @@ ok(!!box && box.y + box.height <= vh && box.y + box.height >= vh - 120, `6 the c
 ok((await page.locator('.nv.is-env .nv-bar:visible').count()) === 0, '6 Luna’s product shell — no factory phone bar around her');
 await page.locator('.ai-plus').click(); await page.waitForTimeout(300);
 const menu = await page.locator('[data-attach-menu] [role=menuitem]').allInnerTexts();
-/* four rows, the last ONE Connect (21 November — Rowland: "one click, one button. Connect. And then what am I connecting to?"): it was Connect to Microsoft (20 November); the sheet behind it asks — a link, or Microsoft 365 (colleague/ConnectSheet, file-link.mjs, microsoft-files.mjs) */
-ok(menu.length === 4 && /Take a photo/.test(menu[0]) && /Photos/.test(menu[1]) && /spreadsheet/.test(menu[2]) && /Excel/.test(menu[2]) && /^Connect\n/.test(menu[3]) && /link/.test(menu[3]) && /SharePoint and OneDrive/.test(menu[3]), `6 ＋ offers a photo taken, photos, a file or spreadsheet (Excel, CSV, a factory document) and Connect — to a link, or to SharePoint and OneDrive: ${menu.map(x => x.split('\n')[0]).join(' · ')}`);
+const [dashboard, camera, photos, workbook, connect] = menu;
+ok(menu.length === 5 && dashboard === 'Make a dashboard' && /Take a photo/.test(camera) && /Photos/.test(photos)
+  && /spreadsheet/.test(workbook) && /Excel/.test(workbook) && /^Connect\n/.test(connect)
+  && /link/.test(connect) && /SharePoint and OneDrive/.test(connect),
+  `6 ＋ offers dashboard creation, photo capture, photos, workbook upload and one connection picker: ${menu.map(x => x.split('\n')[0]).join(' · ')}`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 ok((await page.locator('[data-attach-menu]').count()) === 0, '6 Escape puts the ＋ menu away');
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-390.png` });

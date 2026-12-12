@@ -3,6 +3,7 @@ import type { PaceLineRow, PaceTodoRow } from '../db/rows';
 import { outcomeLine, outcomeSources, readOutcomeInputs, saveOutcomePlan, type OutcomeSource } from '../db/actionOutcome';
 import {
   measureActionOutcome,
+  earlierOutcomes,
   outcomeReadingText,
   OUTCOME_METRICS,
   outcomeScope,
@@ -44,6 +45,7 @@ function OutcomeEditor({
 }) {
   const [shifts, setShifts] = useState<OutcomeSource[]>([]);
   const [plan, setPlan] = useState<OutcomePlan>();
+  const [history, setHistory] = useState<ReturnType<typeof earlierOutcomes>>([]);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const line = outcomeLine(action, lines);
@@ -54,6 +56,7 @@ function OutcomeEditor({
         if (!live) return;
         const sources = outcomeSources(action, studies, line);
         setShifts(sources);
+        setHistory(earlierOutcomes(action, notes, sources, line));
         const origin = action.sources?.find((r) => r.kind === 'study' && sources.some((s) => s.id === r.id));
         setPlan(
           planFromNote(notes.find((n) => n.id === outcomeScope(action.id))) ?? {
@@ -82,6 +85,7 @@ function OutcomeEditor({
       await saveOutcomePlan(projectId, action.id, plan, shifts);
       const saved = await readOutcomeInputs(projectId);
       setShifts(outcomeSources(action, saved.studies, line));
+      setHistory(earlierOutcomes(action, saved.notes, saved.studies, line));
       setPlan(planFromNote(saved.notes.find((n) => n.id === outcomeScope(action.id))));
       setMessage('Measurement links saved.');
     } catch (e) {
@@ -199,6 +203,16 @@ function OutcomeEditor({
           {l}
         </p>
       ))}
+      {history.length > 0 && <details>
+        <summary>Earlier measurements ({history.length})</summary>
+        <ul>{history.map(reading => <li key={reading.id}>
+          <strong>{reading.date || reading.followup?.source || reading.metricLabel}</strong>
+          <p>{reading.summary}</p>
+          {reading.baseline && <p>Baseline · {outcomeReadingText(reading.baseline, reading.unit)}</p>}
+          {reading.followup && <p>Follow-up · {outcomeReadingText(reading.followup, reading.unit)}</p>}
+          <small>{reading.limits.join(' ')}</small>
+        </li>)}</ul>
+      </details>}
       {message && <p role="status">{message}</p>}
     </div>
   );
