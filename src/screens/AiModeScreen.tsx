@@ -2974,7 +2974,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
-  const panel = <ContextPanel onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
+  const panel = <ContextPanel onRegister={(file, client) => { setCtxSheet(false); setDocPicked({ file, client, register: true }); }} onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
   /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
@@ -3625,8 +3625,9 @@ function TaskCard({ task, onSay }: { task: NonNullable<Thread['task']>; onSay: (
   );
 }
 
-function ContextPanel({ cur, parked, sources, nameOf, places = [], onBack, drafts, make, act, canMakeFactory, onSay, here, trail, room = [], agreed = [], onStop, onReadFile }: {
+function ContextPanel({ onRegister, cur, parked, sources, nameOf, places = [], onBack, drafts, make, act, canMakeFactory, onSay, here, trail, room = [], agreed = [], onStop, onReadFile }: {
   /** A newer version of a SharePoint or OneDrive file, read as an upload is (X2). */
+  onRegister: (file: File, client: string) => void;
   onReadFile?: (f: File, o: FileOrigin, customer?: string) => void;
   here?: WalkStop; trail?: readonly WalkStop[]; places?:readonly LocationWorkspace[];
   /** Who is in the room with the person, as Luna last said it. */
@@ -3715,7 +3716,7 @@ function ContextPanel({ cur, parked, sources, nameOf, places = [], onBack, draft
         <section className="ai-ctx-s" aria-label="Being built" data-ctx-built>
           <p className="ai-ctx-h">Being built · {drafts.length}</p>
           {[...drafts].sort((a, b) => b.at - a.at).map(d => (d.kind === 'factory'
-            ? <FactoryDraftBox key={d.id} d={d} make={make} act={items => act(d.id, items)} canMake={canMakeFactory} />
+            ? <FactoryDraftBox key={d.id} d={d} onRegister={onRegister} make={make} act={items => act(d.id, items)} canMake={canMakeFactory} />
             : <DraftBox key={d.id} d={d} make={make} onSay={onSay} />))}
         </section>
       )}

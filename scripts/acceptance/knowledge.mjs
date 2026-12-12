@@ -97,7 +97,7 @@ ok(/A person disputes this/.test(flat(await sec.locator(`[data-claim="${claimId}
 await sec.locator(`[data-claim="${claimId}"] [data-lf-investigate]`).click();
 await page.waitForTimeout(800);
 const sheet = page.locator(`[data-raise-finding="${claimId}"]`);
-ok(await sheet.count() === 1 && /Raised from What Faultline found on Line K1 — linked to it/.test(flat(await sheet.textContent())), '4 Investigate opens the problem sheet, saying where it came from');
+ok(await sheet.count() === 1 && /Raised from What Luna found on Line K1 — linked to it/.test(flat(await sheet.textContent())), '4 Investigate opens the problem sheet, saying where it came from');
 const words = await page.locator('.qs textarea, .qs input[aria-label="What is the problem"]').first().inputValue().catch(() => '');
 ok(/Jam on the Bagger has come back/.test(words), '4 the finding’s words in it, to change', words);
 await page.locator('.sheet button.btn-primary, .qs button.btn-primary').filter({ hasText: /^Save/ }).first().click();

@@ -40,7 +40,7 @@ const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const dir = mkdtempSync(join(tmpdir(), 'fl-actions-'));
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -101,18 +101,18 @@ const whats = (await page.locator('.act-li .lt-what').allInnerTexts()).map(flat)
 ok(t.n > 0 && whats.length === t.n && same(whats, t.whats.map(flat)), `2 every thing owed and every problem taken for the project: ${t.n} (${t.register} from the register)`, JSON.stringify(whats.slice(0, 5)));
 const tile = async k => flat(await page.locator('.act-tiles .ln-tile', { has: page.locator('.ln-k', { hasText: new RegExp(`^${k}$`) }) }).locator('.ln-v').innerText());
 ok(await tile('Open') === String(t.n) && await tile('Late') === String(t.late), `2 the tiles: ${t.n} open, ${t.late} late — of them ${t.owedLate} late as Needs you counts them`);
-const heads = (await page.locator('.fold .fold-t').allInnerTexts()).map(flat);
+const heads = (await page.locator('.fold:not([data-fold="act-numbers"]) .fold-t').allInnerTexts()).map(flat);
 ok(JSON.stringify(heads) === JSON.stringify(t.people), `2 who is doing what — a group a person: ${heads.join(' · ')}`, JSON.stringify(t.people));
 ok(flat(await page.locator('.ln-close > span:last-child').innerText()) === t.closing, `2 the closing line: "${t.closing}"`);
 
 /* ---- 3 by when, by where, and the filters ---- */
 await page.getByLabel('Group actions by').selectOption({label:'When'}); await page.waitForTimeout(300);
 await openActionFolds();
-const whenHeads = (await page.locator('.fold .fold-t').allInnerTexts()).map(flat);
+const whenHeads = (await page.locator('.fold:not([data-fold="act-numbers"]) .fold-t').allInnerTexts()).map(flat);
 ok(whenHeads.length > 0 && whenHeads.every(h => ['Late', 'Due in the next 7 days', 'Later', 'No date agreed'].includes(h)) && (await page.locator('.act-li').count()) === t.n, `3 by when: ${whenHeads.join(' · ')}`);
 await page.getByLabel('Group actions by').selectOption({label:'Where'}); await page.waitForTimeout(300);
 await openActionFolds();
-ok((await page.locator('.act-li').count()) === t.n, `3 by where: ${(await page.locator('.fold .fold-t').allInnerTexts()).length} places`);
+ok((await page.locator('.act-li').count()) === t.n, `3 by where: ${(await page.locator('.fold:not([data-fold="act-numbers"]) .fold-t').allInnerTexts()).length} places`);
 for (const [label, n] of [['Late', t.late], ['Critical and high', t.pri], ['Nobody yet', t.nobody]]) {
   await page.getByLabel('Show actions').selectOption({label}); await page.waitForTimeout(300);
   ok((await page.locator('.act-li').count()) === n, `3 only ${label.toLowerCase()}: ${n}`);
@@ -166,7 +166,7 @@ await go('#/actions');
   ok(t.whats.every(w => all.includes(flat(w))) && all.length > t.n, `8 every project's actions — ${t.name}'s ${t.n} among ${all.length}`);
   await page.getByLabel('Group actions by').selectOption({label:'Project'}); await page.waitForTimeout(300);
   await openActionFolds();
-  const groups = (await page.locator('.fold .fold-t').allInnerTexts()).map(flat);
+  const groups = (await page.locator('.fold:not([data-fold="act-numbers"]) .fold-t').allInnerTexts()).map(flat);
   const sixm = await page.evaluate(async id => (await (await import('/src/db.ts')).getProject(id))?.name, sd.pacedProjectId);
   ok(groups.includes(t.name) && groups.includes(sixm), `8 by project: ${groups.join(' · ')}`);
   const own = page.locator('.fold', { has: page.locator('.fold-t', { hasText: t.name }) }).locator('.act-li');

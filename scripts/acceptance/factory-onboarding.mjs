@@ -24,7 +24,7 @@
  *
  *   node scripts/acceptance/factory-onboarding.mjs   (SMOKE_BASE, as smoke) */
 import { openApp } from '../lib/tocBrowser.mjs';
-import { openLunaContext, openLunaFolds, openLunaList } from '../lib/lunaContext.mjs';
+import { openLunaContext, openLunaFolds } from '../lib/lunaContext.mjs';
 
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
@@ -70,6 +70,13 @@ await page.evaluate(async () => {
   const w = await addLineToFactory('Dairy Line 1');
   await d.updateWorkspace({ ...w, clientName: 'Brook Dairy', siteName: 'Farm', areaName: 'Packaging', assets: ['Separator', 'Bagging machine'] });
 });
+
+// Start this customer's engagement before the conversation. The other customer's line stays independent.
+await page.evaluate(async name => {
+  const { addCustomer } = await import('/src/lib/customers.ts');
+  const r = await addCustomer(name);
+  if (!r.ok) throw Error(r.why);
+}, CLIENT);
 
 /* ---- 1 · the onboarding said ---- */
 await t.go('#/ai', 2500);
@@ -134,8 +141,9 @@ const preview = await t.words(`${box} [data-draft-card]`);
 ok(/Make Customer X Foods’s factory in the app/.test(preview) && /3 new lines — Packaging Line 1 \(Main factory › Packaging\) with Weighing scale, Bagging machine/.test(preview) && /Held on the draft/.test(preview), `3 what it will make said first: "${preview.slice(0, 160)}"`);
 ok(!(await db()).lines.some(l => l.clientName === CLIENT), '3 nothing written while the card waits');
 await page.locator(`${box} [data-draft-card]`).getByRole('button', { name: 'Do it' }).click();
-await page.waitForSelector(`${box}[data-draft-status="made"]`, { timeout: 10000 }).catch(() => undefined);
-await page.waitForTimeout(800);
+await page.locator(`${box}[data-draft-status="made"]`).waitFor({state:'attached',timeout:45000});
+await openLunaContext(page);
+await page.waitForFunction(sel => document.querySelectorAll(sel).length === 3, `${box} [data-fd-level="line"][data-fd-state="made"]`);
 let d = await db();
 const mine = d.lines.filter(l => l.clientName === CLIENT);
 ok(mine.length === 3 && mine.every(l => l.siteName === 'Main factory' && l.areaName === 'Packaging' && l.known?.clientName?.how === 'reported'), '3 Do it: three lines on Customer X Foods, Main factory › Packaging, how known reported');
@@ -160,10 +168,8 @@ ok(/scale/.test(kindRow) && /Reported in “AI Mode/.test(kindRow), `3 the weigh
 
 /* ---- 4 · a CSV register uploaded ---- */
 await page.goBack(); await page.waitForTimeout(500);
-await t.go('#/ai', 2000);
-await openLunaList(page);
-await page.locator('.ai-conv').first().click().catch(() => undefined);
-await page.waitForTimeout(1500);
+const conversationId = await page.evaluate(async id => (await (await import('/src/db.ts')).listAllStudies()).find(s => s.facts?.drafts?.some(d => d.id === id))?.id, draftId);
+await t.go('#/ai?c=' + encodeURIComponent(conversationId), 1500);
 const csv = [
   'Customer X Foods — equipment register',
   'Date: 2026-03-01',
@@ -173,7 +179,12 @@ const csv = [
   'Main factory,Packaging,Packaging Line 3,Metal detector,Metal detector,Loma,IQ4,M3001',
   'Main factory,Packaging,,Spare scale,Weighing scale,Avery,AV-200,S900',
 ].join('\n');
-await page.locator('input[aria-label="Choose a factory document"]').setInputFiles({ name: 'Equipment register.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+await openLunaContext(page); await openLunaFolds(page);
+const [selectingRegister] = await Promise.all([
+  page.waitForEvent('filechooser'),
+  page.locator(box).getByRole('button', { name: 'Add equipment register' }).click(),
+]);
+await selectingRegister.setFiles({ name: 'Equipment register.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 await page.waitForSelector('[data-fdoc]', { timeout: 5000 }).catch(() => undefined);
 ok((await page.locator('input[aria-label="Whose factory is it"]').inputValue()) === CLIENT, '4 the sheet asks whose factory — Customer X Foods, from the draft');
 await page.locator('[data-fdoc-read]').click();
@@ -250,7 +261,7 @@ ok(/Replaced by Bagger — Ishida Atlas/.test(rep), `5 the old machine’s page:
 
 /* ---- 6 · the phone ---- */
 await page.setViewportSize({ width: 390, height: 844 });
-const conversationId = await page.evaluate(async id => (await (await import('/src/db.ts')).listAllStudies()).find(s => s.facts?.drafts?.some(d => d.id === id))?.id, draftId);
+
 await t.go('#/ai?c=' + encodeURIComponent(conversationId), 1500);
 await page.locator('.ai-strip').click(); await page.waitForTimeout(700);
 ok((await page.locator('.sheet [data-draft-kind="factory"]').count()) === 1 && (await t.wide()) <= 0, `phone: the factory in the context sheet, nothing off the side (${await t.wide()} px)`);

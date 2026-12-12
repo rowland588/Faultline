@@ -138,7 +138,8 @@ export async function previewCall(ctx: CapCtx, call: CapCall): Promise<{ ok: tru
     if (!v.ok) return { ok: false, why: v.why };
     const a = await cap.allowed(ctx, v.input);
     if (!a.ok) return { ok: false, why: a.why };
-    return { ok: true, title: cap.title, says: cap.preview ? await cap.preview({ ...ctx, callId: call.id }, v.input) : cap.title };
+    const preview = cap.preview ? await cap.preview({ ...ctx, callId: call.id }, v.input) : cap.title;
+    return typeof preview === 'string' ? { ok: true, title: cap.title, says: preview } : { ok: false, why: preview.why };
   } catch (e) {
     console.error('capability preview failed', call.name, e);
     return { ok: false, why: `“${cap.title}” could not be looked at just now.` };

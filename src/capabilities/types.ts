@@ -61,7 +61,7 @@ export interface Capability {
   /** The person's access, as the screens check it (lib/access, cloud/access accessOf / can). */
   allowed(ctx: CapCtx, input: any): Promise<Allowed>;   // eslint-disable-line @typescript-eslint/no-explicit-any
   /** A write: what will happen, in a sentence, BEFORE it runs. */
-  preview?(ctx: CapCtx, input: any): Promise<string>;   // eslint-disable-line @typescript-eslint/no-explicit-any
+  preview?(ctx: CapCtx, input: any): Promise<string | { why: string }>;   // eslint-disable-line @typescript-eslint/no-explicit-any
   run(ctx: CapCtx, input: any): Promise<CapResult>;   // eslint-disable-line @typescript-eslint/no-explicit-any
   /** A write into one existing record: which (its id). Once the person has said yes to that record in this conversation, later
    *  writes into it go without a card (confirm once — docs/AI-OPERATING.md). */

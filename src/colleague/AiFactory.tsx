@@ -10,7 +10,7 @@
  *   FactoryDocSheet  a document picked — whose factory, its date — read (colleague/factorySource), kept as a factory source and its
  *                    proposals put on the draft (capabilities/factoryBuild takeDocument). */
 import { DOC_KINDS, DOC_KIND_WORD, type DocKind } from '../lib/manual/store';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { allPaceLines, listAllAssets, listWorkspaces, onDataChange } from '../db';
 import type { Workspace } from '../types';
 import type { Asset } from '../lib/testing';
@@ -85,7 +85,8 @@ export type MakeFlow = {
   run: (d: ColleagueDraft) => Promise<{ ok: true; says: string } | { ok: false; why: string }>;
 };
 
-export function FactoryDraftBox({ d, make, act, canMake }: { d: ColleagueDraft; make: MakeFlow; act: (items: FactoryOp[]) => Promise<CapResult>; canMake: boolean }) {
+export function FactoryDraftBox({ d, make, act, canMake, onRegister }: { onRegister: (file: File, client: string) => void; d: ColleagueDraft; make: MakeFlow; act: (items: FactoryOp[]) => Promise<CapResult>; canMake: boolean }) {
+  const registerInput = useRef<HTMLInputElement>(null);
   const ex = useExisting();
   const v = useMemo(() => (ex ? factoryView(d, ex) : null), [d, ex]);
   const [ask, setAsk] = useState<{ says: string } | { why: string } | null>(null);
@@ -140,6 +141,14 @@ export function FactoryDraftBox({ d, make, act, canMake }: { d: ColleagueDraft; 
       {ask && 'why' in ask && <p className="sub ai-draft-ask is-off" role="status">{ask.why}</p>}
       {said && <p className={'ai-draft-ask' + (said.bad ? ' is-off' : '')} role="status">{said.text}</p>}
       <div className="ai-draft-acts">
+        {canMake && <>
+          <input hidden type="file" ref={registerInput} accept=".csv,.txt,.pdf,.docx" aria-label="Equipment register" onChange={e => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (file) onRegister(file, d.factory?.client.value ?? '');
+          }} />
+          <button className="btn" type="button" disabled={busy} onClick={() => registerInput.current?.click()}>Add equipment register</button>
+        </>}
         {canMake && !ask && !v.blockers.length && unmade && <button type="button" className={'btn' + (d.status === 'draft' ? ' btn-primary' : '')} data-make onClick={() => void start()}>{d.status === 'made' ? 'Make what is new' : 'Make it'}</button>}
       </div>
       {!canMake && <p className="sub ai-ctx-none" data-draft-readonly>You can read this here; only somebody who may change the factory makes it.</p>}
@@ -149,7 +158,7 @@ export function FactoryDraftBox({ d, make, act, canMake }: { d: ColleagueDraft; 
 
 /* ================================================================ a factory document read into the draft */
 
-export interface DocPicked { file: File; client: string }
+export interface DocPicked { file: File; client: string; register?: boolean }
 
 export function FactoryDocSheet({ picked, onClose, read, lines = [], lineId, keep }: {
   picked: DocPicked | null; onClose: () => void;
@@ -174,7 +183,7 @@ export function FactoryDocSheet({ picked, onClose, read, lines = [], lineId, kee
     setClient(picked?.client ?? ''); setDay(''); setSaid(null); setMachine('');
     setLine(lineId && lines.some(l => l.id === lineId) ? lineId : lines[0]?.id ?? '');
     setDocKind(/draw|dwg|layout|schematic/i.test(picked?.file.name ?? '') ? 'drawing' : /spec|data.?sheet/i.test(picked?.file.name ?? '') ? 'specification' : /cert|declaration/i.test(picked?.file.name ?? '') ? 'certificate' : 'manual');
-    setWhat(canKeep && /manual|instruction|handbook|operat|mainten|spec|data.?sheet|draw|cert/i.test(picked?.file.name ?? '') ? 'machine' : 'factory');
+    setWhat(!picked?.register && canKeep && /manual|instruction|handbook|operat|mainten|spec|data.?sheet|draw|cert/i.test(picked?.file.name ?? '') ? 'machine' : 'factory');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when another file is picked
   }, [picked]);
   const machines = (lines.find(l => l.id === line)?.assets ?? []).filter(a => a.trim() && a.trim().toLowerCase() !== 'whole line');

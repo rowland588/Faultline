@@ -204,7 +204,7 @@ export const sendEmail: Capability = {
   allowed: ctx => mayEdit(ctx),
   async preview(ctx, input: SendIn) {
     const d = await draftOf(ctx, input);
-    if (!d.ok) return d.why;
+    if (!d.ok) return { why: d.why };
     await emailCard(ctx, JSON.stringify([input, d.client, d.subject, d.body, d.files, d.sender.ready]), true);
     const attach = d.files?.length ? `, with ${d.files.map(f => f.name).join(', ')} attached` : '';
     const destination = input.who ? input.who + ' (' + input.to + ')' : input.to;

@@ -61,6 +61,7 @@ export async function prepareCall(ctx: CapCtx, cid: string, call: CapCall): Prom
   const a = await c.allowed(ctx, v.input);
   if (!a.ok) return { ok: false, title: c.title, why: a.why };
   const preview = c.preview ? await c.preview({ ...ctx, callId: call.id }, v.input) : c.title;
+  if (typeof preview !== 'string') return { ok: false, title: c.title, why: preview.why };
   const target = c.target?.(v.input);
   const facts = factsOfConversation((await getStudy(cid)) as ToolStudy);
   const cf = facts as Lists;

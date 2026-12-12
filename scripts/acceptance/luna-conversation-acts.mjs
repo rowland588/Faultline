@@ -7,6 +7,14 @@ import { openLunaSection } from '../lib/lunaContext.mjs';
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
 await t.seed();
+await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const { liveProductionLines } = await import('/src/lib/lines.ts');
+  const { setActiveClient } = await import('/src/lib/activeClient.ts');
+  for (const w of await liveProductionLines(await db.listWorkspaces())) await db.patchWorkspaceRecord(w.id, { clientName: 'Branston' });
+  setActiveClient('Branston');
+});
+
 
 const CORS = { 'access-control-allow-origin': '*' };
 const asks = [];
@@ -51,7 +59,9 @@ ok(/what should the report cover/i.test(await page.locator('.ai-turn.is-colleagu
 
 await page.evaluate(async () => {
   const d = await import('/src/db.ts');
-  const s = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const id = new URLSearchParams(location.hash.split('?')[1]).get('c');
+  const s = id && await d.getStudy(id);
+  if (!s?.facts?.colleague) throw Error('The opened conversation must own the source chart');
   const result = {
     id: 'Rseed', title: 'Downtime by category', at: Date.now(),
     source: { kind: 'dataset', id: 'stops:w', name: 'Line 2 — stops' }, query: {},
@@ -82,20 +92,13 @@ await page.waitForTimeout(400);
 ok((await page.locator('[data-card="send_email"][data-card-status="declined"]').count()) === 1, '4 Not now — nothing sent');
 ok(/not now|nothing was sent/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()), '4 she says nothing was sent');
 
-await page.evaluate(async () => {
-  const db = await import('/src/db.ts');
-  const { liveProductionLines } = await import('/src/lib/lines.ts');
-  const { setActiveClient } = await import('/src/lib/activeClient.ts');
-  for (const w of await liveProductionLines(await db.listWorkspaces())) await db.patchWorkspaceRecord(w.id, { clientName: 'Branston' });
-  setActiveClient('Branston');
-});
 const beforeSched = asks.length;
 plan = [
   () => ({ ok: true, reply: "I'll keep that going for Jane.", calls: [{ id: 's1', name: 'send_email', input: { to: 'jane@acme.test', repeat: 'daily', time: '07:00', chartId: 'Cseed' } }], assistant: { v: 1, rounds: ['s1'] } }),
   b => ({ ok: true, reply: b.pending?.results?.some(r => r.id === 's1' && r.declined) ? 'You said not now — no schedule was added.' : 'Scheduled.' }),
 ];
 await send('Could you email jane@acme.test that downtime chart every morning?');
-await page.waitForSelector('[data-card="send_email"][data-card-status="waiting"]', { timeout: 12000 }).catch(() => undefined);
+await page.locator('[data-card="send_email"][data-card-status="waiting"]').last().waitFor({ timeout: 45000 });
 const sched = page.locator('[data-card="send_email"]').last();
 ok(asks.length > beforeSched, '5 schedule — Luna was asked, not a keyword router');
 ok((await sched.getAttribute('data-card-status')) === 'waiting', '5 a confirm card for the schedule');

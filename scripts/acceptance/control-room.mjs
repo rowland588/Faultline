@@ -270,7 +270,7 @@ ok(bar.join(' · ') === 'Luna · Tools · Add problem · Actions · More', `11b 
 await scopePage(page, 'Tools'); /* the Factory's Tools tab since 16 November (docs/NAV.md N3) */ await page.waitForTimeout(1200);
 const toTools = /#\/tools/.test(page.url());
 await page.locator('.nv-bar .nv-bi', { hasText: /^Luna$/ }).click();
-await page.locator('.ai.is-list').waitFor();
+await page.getByRole('button', { name: 'Notes and chats', exact: true }).waitFor();
 ok(toTools && new URL(page.url()).hash === '#/', '11c Tools opens the library and Luna returns home');
 await page.goto(BASE + '/#/factory');
 await page.locator('.nv-bar').waitFor();

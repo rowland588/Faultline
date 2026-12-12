@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Equipment registers and email confirmation · 12 December 2026
+
+A site draft can take an equipment register through **Add equipment register**. CSV entries are proposed for review against that customer’s existing lines and machines. General workbook attachments keep their ordinary analysis path. An email request naming a chart absent from the conversation now returns the missing-source explanation before a Send button can be offered. On a phone, the log checklist gives Edit and Take off their own touch targets. The 5S check can be removed without activating the neighbouring starter list.
+
 ## Showing the current work in conversation · 12 December 2026
 
 “Show me the line on screen” opens the line in the current conversation. Previously Luna searched for a line named “on screen”. The same command works for the current project. If the conversation has no such location, Luna asks which one. A named line still uses the normal record search. The scoped voice journey checks the open line ID, the conversation pane and zero model requests with simulated speech.

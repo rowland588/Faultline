@@ -70,7 +70,7 @@ await openLineMore(page);   /* its tools, Stops timed among them, are in More ab
 ok(/No problems open/.test(await txt()) && /Tools on this line/.test(await txt()), '4 the line page: no problems, its tools');
 // THE STOPWATCH FROM THE LINE (docs/UPGRADE-AUDIT.md F1): Stops timed first among the tools, none yet, Time a stop beside it (off the header since 27 October)
 await openLineToolOptions(page);
-ok(/None yet — the stopwatch/.test(await page.locator('.pl-tool.is-stops').innerText()), '4a Stops timed, first tool: none yet');
+ok(/Record stops to see which losses recur/.test(await page.locator('.pl-tool.is-stops').innerText()), '4a Stops timed, first tool: none yet');
 ok(await page.locator('.pl .pace-head-actions .pl-time').count() === 0, '4b no stopwatch button on the line\'s header');
 await page.locator('.pl .pl-stops-li .pl-time').first().click(); await page.waitForTimeout(1500);
 ok(/#\/w\/[^/]+\/capture$/.test(page.url()), `4b Time a stop, beside Stops timed, opens the stopwatch on the line: ${page.url().split('#')[1]}`);

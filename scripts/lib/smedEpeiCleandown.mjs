@@ -273,6 +273,7 @@ export async function epeiAndCleandown({ page, ok, BASE, sd, OUT, pdfText, join 
   }
   /* 9e · a client on the project: sees the clean and the interval's products, changes neither */
   await page.evaluate(() => localStorage.setItem('faultline.access.force', 'client'));
+  await page.reload(); // A new test identity starts with fresh access state.
   await go(`#/smed/${K}`);
   await page.locator('.co-steps, .ie-strip').first().waitFor({ timeout: 10000 }).catch(() => {});
   await stage('Record');
