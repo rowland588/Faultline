@@ -80,6 +80,19 @@ describe('what the walk list holds', () => {
     expect(walkOf(empty)).toBeUndefined();
   });
 
+  it('continues an unlocated walk after a newer meeting and a written note', () => {
+    const unlocated = walk('original', NOW - DAY);
+    Object.assign(unlocated.facts, { noteOrigin: 'walk' });
+    const meeting = walk('meeting', NOW - 1);
+    Object.assign(meeting.facts, { room: ['Sam'] });
+    const typed = walk('typed', NOW);
+    const photoMeeting = newConversation({id: 'photos', at: NOW, name: 'Meeting', note: true});
+    Object.assign(photoMeeting.facts, {room: ['Sam'], turns: [{id: 'minutes', kind: 'photo', at: NOW}]});
+    const list = walksIn([meeting, typed, photoMeeting, unlocated]);
+    expect(list.map(w => w.id)).toEqual(['original']);
+    expect(planWalk({ kind: 'continue', place: '' }, list, NOW)).toMatchObject({ kind: 'resume', walk: { id: 'original' } });
+  });
+
   it('says where and when on the Continue button', () => {
     const w = walksIn([walk('a', NOW - DAY, { line: 'U3 Divider' })])[0];
     expect(continueLabel(w, NOW)).toBe('Continue walk – U3 Divider, yesterday');

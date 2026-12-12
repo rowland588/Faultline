@@ -107,8 +107,8 @@ import {
 } from '../colleague/conversation';
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
-import { WalkButtons, useWalks } from '../colleague/WalkButtons';
-import { walkOf, whenSaid, walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
+import { WalkButtons, useConversationsInHand } from '../colleague/WalkButtons';
+import { whenSaid, walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
@@ -278,7 +278,10 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
-  const walkList = useWalks(all);
+  const customerChats = useConversationsInHand(all);
+  const localChats = useMemo(() => viewFolder ? customerChats.filter(s => folderIdOf(s) === viewFolder) : customerChats, [customerChats, viewFolder]);
+  const localChatsRef = useRef(localChats); localChatsRef.current = localChats;
+  const walkList = useMemo(() => walksIn(localChats), [localChats]);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;
   /* "CONTINUE: <last conversation>" on a new, empty chat (10 December, colleague/ContinueChip) — the same pick as the words "continue" */
   const hereLine = pageScope?.kind === 'line' ? pageScope.wsId : undefined;
@@ -405,9 +408,8 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       const now = Date.now();
       /* the customer in hand first; then every customer's — several walks that day elsewhere are asked about, never guessed */
       const everything = allRef.current ?? [];
-      const mine = new Set(walkListRef.current.map(w => w.id));
-      let hit = pickRecall(everything.filter(x => mine.has(x.id) || !walkOf(x)), recall, now);
-      if (!hit) {
+      let hit = pickRecall(localChatsRef.current, recall, now);
+      if (!hit && !recall.only) {
         const span = recallSpan(recall.day, now);
         const elsewhere = walksIn(everything).filter(w => w.at >= span.from && w.at < span.to);
         if (elsewhere.length > 1) {
@@ -417,7 +419,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
         }
         hit = pickRecall(everything, recall, now);
       }
-      if (!hit) return { says: recallNone(recall, pickRecall(allRef.current ?? [], { day: { kind: 'last' }, walk: recall.walk }, now + 86_400_000), now), leaves: false };
+      if (!hit) return { says: recallNone(recall, pickRecall(localChatsRef.current, { ...recall, day: { kind: 'last' } }, now + 86_400_000), now), leaves: false };
       const says = recallSays(hit, now);
       if (hit.walk) goWalk({ id: hit.id, walk: { resume: true, ...(hit.place ? { place: hit.place } : {}), recap: says } });
       else { setWalkAsk(null); goChat(hit.id); if (canSpeak()) speak(says); }
@@ -425,6 +427,12 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
     const intent = readWalkIntent(text);
     if (!intent) { if (asked) setWalkAsk(null); return null; }
+    if (intent.kind === 'continue' && intent.note) {
+      const last = localChatsRef.current.find(s => !s.deletedAt && !(s.facts as { archivedChat?: boolean }).archivedChat && isNote(factsOfConversation(s)) && turnsOfConversation(factsOfConversation(s)).length);
+      if (!last) return { says: 'There is no saved note here yet.', leaves: false };
+      goChat(last.id);
+      return { says: 'Here is your last note.', leaves: true };
+    }
     let plan = planWalk(intent, walkListRef.current);
     /* NOT IN THIS CUSTOMER: every customer's walks are looked through before saying there is none — one found opens, several are asked */
     if (plan.kind === 'offer' && intent.kind === 'continue' && intent.place) {
@@ -745,7 +753,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       ...(start ? { thread: { id: uid(), ...start } } : {}),
       ...(folderId ? { folderId } : {}),
       ...(client ? { client } : {}),
-      ...(asNote ? { note: true } : {}),
+      ...(asNote ? { note: true, startedWalk: !!walk } : {}),
     });
     await putStudy(s);
     sid.current = s.id;

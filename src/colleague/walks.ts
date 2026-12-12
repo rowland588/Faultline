@@ -1,7 +1,7 @@
 /* WALKS, FOUND AND RESUMED (10 December 2026 — Rowland: "I expected a button for line walk, full conversational mode, and
  * continue from where I left off … Luna, go to notes, let's continue our walk in U3 divider").
  *
- * A walk is a note that has something in it: a line kept, a photograph, or a place. The phone keeps it. This reads the list of
+ * A walk is a note started as a walk or carrying walk evidence. Ordinary notes stay in Notes. The phone keeps it. This reads the list of
  * them, finds the one a person means from loose words ("U3 divider", "the U3 Divider line"), and reads the spoken or typed
  * command in code — no model is asked. Pure: the screen hands it the notes and does the opening.
  *
@@ -9,7 +9,7 @@
 
 import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, turnsOfConversation } from './conversation';
-import { isNote } from './note';
+import { captureLabel, isNote } from './note';
 import { placeSaid, type WalkStop } from '../lib/walk';
 
 export interface WalkRef {
@@ -31,6 +31,8 @@ export function walkOf(s: ToolStudy): WalkRef | undefined {
   if (s.deletedAt) return undefined;
   const f = factsOfConversation(s) as ReturnType<typeof factsOfConversation> & { position?: WalkStop; walk?: WalkStop[]; archivedChat?: boolean };
   if (!isNote(f) || f.archivedChat === true) return undefined;
+  const label = captureLabel(f);
+  if (label !== 'Walk' && label !== 'Meeting · walk') return undefined;
   const turns = turnsOfConversation(f);
   const trail = f.walk ?? [];
   const last = trail.length ? trail[trail.length - 1] : undefined;
@@ -99,7 +101,7 @@ export function matchWalks(walks: readonly WalkRef[], place: string): WalkRef[] 
 
 /* ---------------------------------------------------------------- the words */
 
-export type WalkIntent = { kind: 'continue' | 'start'; place: string } | { kind: 'notes' };
+export type WalkIntent = { kind: 'continue' | 'start'; place: string; note?: true } | { kind: 'notes' };
 
 const clean = (s: string): string => s.trim().replace(/[“”"]/g, '').replace(/[’‘]/g, "'").replace(/[.!?,;:]+$/g, '').replace(/\s+/g, ' ').trim();
 const LEAD = /^(?:(?:hey|hi|ok|okay|please|luna|and|so|then|now)[,\s]+)+/i;
@@ -124,7 +126,7 @@ export function readWalkIntent(text: string): WalkIntent | null {
   const ok = (p: string) => p.split(/\s+/).filter(Boolean).length <= MAX_WORDS;
 
   const a = new RegExp('^' + CONTINUE + '\\s+(?:with\\s+)?(?:(?:our|the|my|that|this|last|previous|same)\\s+)*(?:walk|note)s?(?:\\s+' + AT + '\\s+(.+))?$', 'i').exec(s);
-  if (a) { const place = PLACE(a[1]); return ok(place) ? { kind: 'continue', place } : null; }
+  if (a) { const place = PLACE(a[1]); return ok(place) ? { kind: 'continue', place, ...(!place && /notes?$/i.test(s) ? { note: true as const } : {}) } : null; }
   const b = new RegExp('^' + CONTINUE + '\\s+(?:with\\s+)?(?:(?:our|the|my)\\s+)?(.+?)\\s+(?:walk|note)s?$', 'i').exec(s);
   if (b) { const place = PLACE(b[1]); return place && ok(place) ? { kind: 'continue', place } : null; }
 

@@ -94,12 +94,16 @@ export function placeAlready(position: WalkPlace | undefined, place: string): bo
 /** What the sidebar says the note became, from what is already in it. */
 export function captureLabel(f: {
   room?: readonly string[];
+  noteOrigin?: 'note' | 'walk';
+  liveWalk?: string;
+  walkReport?: unknown;
   position?: unknown;
   walk?: readonly unknown[];
   turns?: readonly { kind?: string; meetingSpeaker?: string }[];
 }): 'Note' | 'Walk' | 'Meeting' | 'Meeting · walk' {
   const turns = f.turns ?? [];
-  const walk = (f.walk?.length ?? 0) > 0 || !!f.position || turns.some(t => t.kind === 'photo');
+  const walk = f.noteOrigin === 'walk' || !!f.liveWalk || !!f.walkReport || (f.walk?.length ?? 0) > 0 || !!f.position
+    || (!f.noteOrigin && turns.some(t => t.kind === 'photo'));
   const meeting = (f.room?.length ?? 0) > 0 || turns.some(t => !!t.meetingSpeaker?.trim());
   if (walk && meeting) return 'Meeting · walk';
   if (walk) return 'Walk';
