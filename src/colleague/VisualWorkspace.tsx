@@ -1,3 +1,4 @@
+import { PdfReadyHost } from '../ui/PdfReady';
 import speedWasteWorkbook from '../assets/speed-waste-study.xlsx?url';
 import { readObservationSheet } from './observationSheet';
 import type { DashboardColumnFilter } from './dashboardColumnFilter';
@@ -282,6 +283,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {artifact.format === 'observation-sheet' && <StudyDownload artifact={artifact}/>}
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
+    {visible && artifact.format === 'observation-sheet' && <PdfReadyHost />}
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe allowFullScreen key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
       if (!hasRecipe || preview.playable) return;
       const doc = event.currentTarget.contentDocument;
