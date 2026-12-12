@@ -2,7 +2,7 @@
 
 ## Equipment registers and email confirmation · 12 December 2026
 
-A site draft can take an equipment register through **Add equipment register**. CSV entries are proposed for review against that customer’s existing lines and machines. General workbook attachments keep their ordinary analysis path. An email request naming a chart absent from the conversation now returns the missing-source explanation before a Send button can be offered.
+A site draft can take an equipment register through **Add equipment register**. CSV entries are proposed for review against that customer’s existing lines and machines. General workbook attachments keep their ordinary analysis path. An email request naming a chart absent from the conversation now returns the missing-source explanation before a Send button can be offered. On a phone, the log checklist gives Edit and Take off their own touch targets. The 5S check can be removed without activating the neighbouring starter list.
 
 ## Showing the current work in conversation · 12 December 2026
 

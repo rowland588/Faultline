@@ -15597,6 +15597,10 @@ button.ln-tile:hover, a.ln-tile:hover { transform: translateY(-1px); box-shadow:
 .lg-li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .lg-li p { margin: 2px 0 0; }
 .lg-li-act { display: flex; gap: 12px; align-items: flex-start; flex-shrink: 0; }
+@media (max-width: 700px) {
+  .lg-checks .linkish { min-height: 44px; min-width: 44px; }
+  .lg-checks .linkish::after { content: none; }
+}
 .lg-off { margin-top: 8px; }
 .lg-pic { margin: 6px 0 10px; }
 .lg-svg { width: 100%; max-width: 560px; height: auto; display: block; }

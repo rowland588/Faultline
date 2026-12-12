@@ -71,6 +71,13 @@ await page.evaluate(async () => {
   await d.updateWorkspace({ ...w, clientName: 'Brook Dairy', siteName: 'Farm', areaName: 'Packaging', assets: ['Separator', 'Bagging machine'] });
 });
 
+// Start this customer's engagement before the conversation. The other customer's line stays independent.
+await page.evaluate(async name => {
+  const { addCustomer } = await import('/src/lib/customers.ts');
+  const r = await addCustomer(name);
+  if (!r.ok) throw Error(r.why);
+}, CLIENT);
+
 /* ---- 1 · the onboarding said ---- */
 await t.go('#/ai', 2500);
 await openLunaContext(page); await openLunaFolds(page);   /* F2: the context one tap away at a desk, opened as a person would */
@@ -134,8 +141,9 @@ const preview = await t.words(`${box} [data-draft-card]`);
 ok(/Make Customer X Foods’s factory in the app/.test(preview) && /3 new lines — Packaging Line 1 \(Main factory › Packaging\) with Weighing scale, Bagging machine/.test(preview) && /Held on the draft/.test(preview), `3 what it will make said first: "${preview.slice(0, 160)}"`);
 ok(!(await db()).lines.some(l => l.clientName === CLIENT), '3 nothing written while the card waits');
 await page.locator(`${box} [data-draft-card]`).getByRole('button', { name: 'Do it' }).click();
-await page.waitForSelector(`${box}[data-draft-status="made"]`, { timeout: 10000 }).catch(() => undefined);
-await page.waitForTimeout(800);
+await page.locator(`${box}[data-draft-status="made"]`).waitFor({state:'attached',timeout:45000});
+await openLunaContext(page);
+await page.waitForFunction(sel => document.querySelectorAll(sel).length === 3, `${box} [data-fd-level="line"][data-fd-state="made"]`);
 let d = await db();
 const mine = d.lines.filter(l => l.clientName === CLIENT);
 ok(mine.length === 3 && mine.every(l => l.siteName === 'Main factory' && l.areaName === 'Packaging' && l.known?.clientName?.how === 'reported'), '3 Do it: three lines on Customer X Foods, Main factory › Packaging, how known reported');
