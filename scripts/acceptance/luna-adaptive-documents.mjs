@@ -71,5 +71,30 @@ ok(
     strFromU8(files['xl/charts/chart1.xml']).includes('Minutes into shift'),
   'the downloaded workbook reflects the actual design',
 );
+await page.getByRole('button', { name: 'Close the work' }).click();
+await ask('Please print a recording sheet to compare temperature with seal strength on Line B');
+const pairedReceipt = chat.locator('.luna-file-receipt').filter({ hasText: /temperature and seal strength/i });
+await pairedReceipt.last().waitFor();
+if (!(await page.locator('[data-work].is-open').isVisible())) await pairedReceipt.last().click();
+await frame.getByText('Second reading at', { exact: true }).waitFor();
+const pairedPaper = await t.pdfText(
+  () => page.getByRole('button', { name: 'Download printable PDF' }).click(),
+  'seal-study',
+);
+ok(
+  /First reading time/.test(pairedPaper) &&
+    /Second reading time/.test(pairedPaper) &&
+    /seal strength/i.test(pairedPaper) &&
+    !/waste/i.test(pairedPaper),
+  'both paper time plots and the recording grid follow the new comparison',
+);
+const pairedDownload = page.waitForEvent('download');
+await page.getByRole('link', { name: 'Download plotting workbook' }).click();
+const pairedFiles = unzipSync(await readFile(await (await pairedDownload).path()));
+const labels = strFromU8(pairedFiles['xl/sharedStrings.xml']);
+ok(
+  labels.includes('temperature') && labels.includes('seal strength') && !/waste|FIELD_/i.test(labels),
+  'the new workbook matches the paper study without inheriting the waste design',
+);
 ok(calls === 0, 'the matched study and revision needed no model calls');
 await t.finish('Adaptive field study');

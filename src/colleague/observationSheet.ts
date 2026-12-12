@@ -63,7 +63,9 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
     return;
   if (
     trend &&
-    !/\b(?:speed|cost|litres?|volume|rejects?|defects?|pieces|units|temperature|humidity|counts?)\b/i.test(text)
+    !/\b(?:speed|cost|litres?|volume|rejects?|defects?|pieces|units|temperature|humidity|counts?)\b/i.test(
+      text,
+    )
   )
     return {
       line,
@@ -94,18 +96,24 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
 }
 
 const safe = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
+  );
 export function sheetTitle(s: ObservationSheet) {
   return (
     (s.line ? s.line + ' · ' : '') +
-    (s.shiftTrend ? 'Waste through the shift' : s.massWaste ? 'Speed and waste' : s.factor + ' and ' + s.response)
+    (s.shiftTrend
+      ? 'Waste through the shift'
+      : s.massWaste
+        ? 'Speed and waste'
+        : s.factor + ' and ' + s.response)
   );
 }
 export function sheetColumns(s: ObservationSheet) {
   return [
     'Run',
-    'From – to',
-    ...(s.massWaste ? ['Waste seen at'] : []),
+    ...(s.massWaste ? ['From – to', 'Waste seen at'] : ['First reading at', 'Second reading at']),
     s.factor,
     ...(s.massWaste ? ['Material input (kg)', 'Discarded waste (kg)', 'Waste (%)'] : [s.response]),
     ...(s.extra ?? []),
@@ -253,7 +261,7 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
     });
     cell(guidance(sheet)[0], 10, 70, 9);
     const cols = sheetColumns(sheet),
-      sizes = sheet.massWaste ? [12, 31, 28, 41, 40, 40, 26] : [12, 39, 66, 66];
+      sizes = sheet.massWaste ? [12, 31, 28, 41, 40, 40, 26] : [12, 34, 34, 57, 57];
     const widths = [...sizes, ...(sheet.extra ?? []).map(() => 37), sheet.massWaste ? 59 : 94];
     const scale = 277 / widths.reduce((a, b) => a + b, 0);
     const bottom = 90 + 10.5 * pageRows;
@@ -284,15 +292,30 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
       10,
     );
     const grid = (title: string, x: number, y: number, w: number, h: number, axis: string) => {
-      cell(title, x, y - 4, 10, true);
+      cell(title, x, y - 4, 10, true, w);
       pdf.setDrawColor(176, 190, 183);
       for (let i = 0; i <= 8; i++) pdf.line(x + (w * i) / 8, y, x + (w * i) / 8, y + h);
       for (let i = 0; i <= 4; i++) pdf.line(x, y + (h * i) / 4, x + w, y + (h * i) / 4);
-      cell(axis, x, y + h + 10, 8);
+      cell(axis, x, y + h + 10, 8, false, w);
     };
-    grid(sheet.factor + ' (unit: ______)', 18, 45, 142, 42, 'Window-end time');
-    grid('Waste (% of input)', 18, 122, 142, 42, 'Waste collection time (same clock scale)');
-    grid(sheet.massWaste ? 'Waste (% of input)' : sheet.response, 180, 45, 100, 95, sheet.factor);
+    const outcome = sheet.massWaste ? 'Waste (% of input)' : sheet.response;
+    grid(
+      sheet.shiftTrend ? sheet.factor : sheet.factor + ' (unit: ______)',
+      18,
+      45,
+      142,
+      42,
+      sheet.massWaste ? 'Window-end time' : 'First reading time',
+    );
+    grid(
+      outcome,
+      18,
+      122,
+      142,
+      42,
+      sheet.massWaste ? 'Waste collection time (same clock scale)' : 'Second reading time (same clock scale)',
+    );
+    grid(outcome, 180, 45, 100, 95, sheet.factor);
     cell(
       sheet.shiftTrend
         ? 'Check for an upward trend. Repeat on comparable shifts. Check whether a rise follows a restart or a change of product.'
@@ -371,7 +394,8 @@ export async function reviseObservationSheet(
       if (change.remove) sheet.extra = extra.filter((name) => !same(name));
       else if (!sheetColumns(sheet).some(same)) {
         if (extra.length >= 3) {
-          words = 'There are three extra fields already. Which one should I replace to keep the paper legible?';
+          words =
+            'There are three extra fields already. Which one should I replace to keep the paper legible?';
           return current;
         }
         sheet.extra = [...extra, field[0].toUpperCase() + field.slice(1)];
@@ -393,5 +417,7 @@ export function studyDescription(sheet: ObservationSheet) {
     : sheet.massWaste
       ? 'Match the waste to the material that ran at each speed. The plots preserve any delay before collection.'
       : 'Record both measurements for each run. Use the scatter plot for numeric pairs.';
-  return method + ' The sheet in Artifacts has ' + (sheet.rows ?? 8) + ' rows and separate graph paper.' + detail;
+  return (
+    method + ' The sheet in Artifacts has ' + (sheet.rows ?? 8) + ' rows and separate graph paper.' + detail
+  );
 }
