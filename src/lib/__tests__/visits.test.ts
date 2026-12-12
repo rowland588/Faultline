@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { customerRows, dayOf, holdingOf, isHolding, owedAcross, placesFor, visitInHand, visitRecords, visitSays, visitWindow, visitsOf, HOLDING_TYPE } from '../visits';
+import { customerRows, dayOf, holdingOf, isHolding, owedAcross, placesFor, visitForCustomer, visitInHand, visitRecords, visitSays, visitWindow, visitsOf, HOLDING_TYPE } from '../visits';
 import { mergeRows } from '../../cloud/sync';
 import type { ToolStudy } from '../study';
 import type { Workspace, Observation } from '../../types';
@@ -34,6 +34,11 @@ describe('visits — kept on the Story', () => {
     expect(visitInHand(vs, { storyId: 's', id: 'a' })?.id).toBe('a');
     expect(visitInHand(vs, { storyId: 's', id: 'e' })).toBeUndefined();
     expect(visitInHand(vs, null)).toBeUndefined();
+    const hand = { storyId: 's', id: 'a' };
+    expect(visitForCustomer(vs, hand, 'b')?.id).toBe('a');
+    expect(visitForCustomer(vs, hand, 'C')).toBeUndefined();
+    expect(visitForCustomer(vs, hand, '')).toBeUndefined();
+    expect(visitForCustomer(vs, { storyId: 's', id: 'e' }, 'B')).toBeUndefined();
   });
   it('two devices adding a visit each to the same story both keep theirs (the facts merged by id one level down)', () => {
     const base = { facts: { chapters: [], visits: [{ id: 'a', day: 'd', startedAt: 1 }] } };

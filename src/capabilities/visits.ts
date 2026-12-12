@@ -26,7 +26,7 @@ import { listAllSnags, listAllStandards, listAllStudies, listObservations, listW
 import { listDepartments } from '../db/departments';
 import { customersOf, customerKey, customerName } from '../lib/customers';
 import { setActiveClient, activeClientNow } from '../lib/activeClient';
-import { endVisit, startVisit, storedVisit, visitDay, visitInHand, visitRecords, visitSays, visitsOf, isHolding, type Visit } from '../lib/visits';
+import { endVisit, startVisit, storedVisit, visitDay, visitForCustomer, visitInHand, visitRecords, visitSays, visitsOf, isHolding, type Visit } from '../lib/visits';
 import { problemCost } from '../lib/problemCost';
 import { neckOf } from '../lib/lineLoss';
 import { studyTitle } from '../lib/studyLinks';
@@ -38,8 +38,9 @@ import type { CapCtx, CapRef, CapResult, Capability } from './types';
 const visitRef = (v: Visit): CapRef => ({ kind: 'page', id: v.id, label: `${v.client} · Visit ${visitDay(v)}`, href: `/visit/${encodeURIComponent(v.id)}` });
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
-async function inHandNow(): Promise<Visit | undefined> {
-  return visitInHand(visitsOf(await listAllStudies()), storedVisit());
+async function inHandNow(client?: string): Promise<Visit | undefined> {
+  const active = client?.trim() || (await activeClientNow()).client;
+  return visitForCustomer(visitsOf(await listAllStudies()), storedVisit(), active);
 }
 
 /* ── start_visit ── */
@@ -85,21 +86,21 @@ export const startVisitCap: Capability = {
 /* ── end_visit ── */
 export const endVisitCap: Capability = {
   name: 'end_visit', title: 'End the visit', kind: 'write',
-  validate: raw => checkObject(raw, {}),
-  allowed: async (ctx: CapCtx) => {
-    const v = await inHandNow();
-    if (!v) return { ok: false, why: 'No visit is in hand on this device — nothing to end.' };
+  validate: raw => checkObject(raw, { client: { kind: 'string', label: 'the named customer', max: 80 } }),
+  allowed: async (ctx: CapCtx, input: { client?: string }) => {
+    const v = await inHandNow(input.client);
+    if (!v) return { ok: false, why: 'No visit report is open for this customer — nothing to end.' };
     return mayEdit(ctx);
   },
-  async preview() {
-    const v = await inHandNow();
+  async preview(_ctx, input: { client?: string }) {
+    const v = await inHandNow(input.client);
     if (!v) return 'No visit is in hand.';
     const f = await recordsOf(v);
     return `End the visit at ${v.client} (since ${hhmm(v.startedAt)}) — ${visitSays(f).toLowerCase()}. Its page then lists what was captured, and the visit report is made from it when you ask.`;
   },
-  async run(): Promise<CapResult> {
-    const v = await inHandNow();
-    if (!v) return { ok: false, why: 'No visit is in hand on this device.' };
+  async run(_ctx, input: { client?: string }): Promise<CapResult> {
+    const v = await inHandNow(input.client);
+    if (!v) return { ok: false, why: 'No visit report is open for this customer.' };
     await endVisit(v);
     const f = await recordsOf({ ...v, endedAt: Date.now() });
     return { ok: true, says: `The visit at ${v.client} is ended — ${visitSays(f).toLowerCase()}. Make the visit report from its page when you want it.`, refs: [visitRef(v)] };
@@ -121,11 +122,11 @@ export const visitState: Capability = {
   allowed: anyone,
   async run(): Promise<CapResult> {
     const all = visitsOf(await listAllStudies());
-    const hand = visitInHand(all, storedVisit());
     const ac = await activeClientNow();
+    const hand = visitForCustomer(all, storedVisit(), ac.client);
     /* the visit in hand, else the latest at the client the person is in — never another customer's */
     const v = hand ?? (ac.client ? all.find(x => customerKey(x.client) === customerKey(ac.client)) : undefined);
-    if (!v) return { ok: true, says: `No visit is in hand${ac.client ? `, and none has been made at ${ac.client}` : ''}. Start one when the person arrives at a customer.`, data: { inHand: false, client: ac.client }, refs: [] };
+    if (!v) return { ok: true, says: `No visit is in hand${ac.client ? `, and none has been made at ${ac.client}` : ''}. A dated report can be started from the customer menu.`, data: { inHand: false, client: ac.client }, refs: [] };
     const f = await recordsOf(v);
     const [lines, standards] = await Promise.all([listWorkspaces(), listAllStandards()]);
     const byLine = new Map(lines.map(w => [w.id, w]));
@@ -191,7 +192,7 @@ export const listCustomers: Capability = {
     const live = cs.filter(c => !c.archived), away = cs.filter(c => c.archived);
     const now = (await activeClientNow()).client;
     return {
-      ok: true, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/factory?customer=manage' }],
+      ok: true, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/clients?customer=manage' }],
       data: { inUse: live.map(c => ({ name: c.name, site: c.site ?? null, lines: c.lines })), archived: away.map(c => ({ name: c.name, site: c.site ?? null, lines: c.lines, archivedAt: c.archivedAt ?? null })), inHand: now },
       says: `${live.length ? `Customers in use: ${live.map(customerSaid).join('; ')}.` : 'No customer is named yet — one is added on Set up, or by starting a visit there.'}${away.length ? ` Archived — kept exactly as they were, in no list, and nothing of them is read: ${away.map(customerSaid).join('; ')}.` : ''}${now ? ` The person is in ${now}.` : live.length > 1 ? ' The person is in all of them at once.' : ''} Putting one away is archive_customer and bringing one back is continue_customer — a card each, only when they ask for that customer by name.`,
     };
@@ -219,7 +220,7 @@ export const archiveCustomerCap: Capability = {
     const c = named(await customersNow(), input.client);
     const r = await archiveCustomer(c?.name ?? input.client);
     if (!r.ok) return r;
-    return { ok: true, says: `${c?.name ?? input.client.trim()} is put away — out of every list, everything kept, and nothing of it is read until you continue it. Set up › Customers › Archived, or ask.`, data: { client: c?.name ?? input.client.trim(), archived: true }, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/factory?customer=manage' }] };
+    return { ok: true, says: `${c?.name ?? input.client.trim()} is put away — out of every list, everything kept, and nothing of it is read until you continue it. Set up › Customers › Archived, or ask.`, data: { client: c?.name ?? input.client.trim(), archived: true }, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/clients?customer=manage' }] };
   },
 };
 
@@ -243,7 +244,7 @@ export const continueCustomerCap: Capability = {
     const c = named(await customersNow(), input.client);
     const r = await continueCustomer(c?.name ?? input.client);
     if (!r.ok) return r;
-    return { ok: true, says: `${c?.name ?? input.client.trim()} is continued — back as it was, and the customer you are in now.`, data: { client: c?.name ?? input.client.trim(), archived: false }, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/factory?customer=manage' }] };
+    return { ok: true, says: `${c?.name ?? input.client.trim()} is continued — back as it was, and the customer you are in now.`, data: { client: c?.name ?? input.client.trim(), archived: false }, refs: [{ kind: 'page', id: 'customers', label: 'Customers', href: '/clients?customer=manage' }] };
   },
 };
 

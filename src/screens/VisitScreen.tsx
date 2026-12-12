@@ -6,6 +6,7 @@
  * model), photos, measurements and studies, Line Talks. A problem held at the customer before its line was known offers PLACE ON A LINE.
  * What we recommend next is typed here. MAKE THE VISIT REPORT is the client-facing paper (lib/report/visitPaper), kept under Saved copies like
  * every paper. In hand: End the visit is the primary; ended: the report is. */
+import { openQuickSnag } from '../snag/QuickSnag';
 import { lossRowSaid, visitLoss, visitWhatIf, type VisitLoss } from '../lib/visitLoss';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listAllSnags, listAllStandards, listAllStudies, listObservations, listWorkspaces, onDataChange } from '../db';
@@ -85,11 +86,12 @@ function VisitPage({ v, got }: { v: Visit; got: Got }) {
   };
   return (
     <div className="wrap vs" data-visit={v.id} data-visit-state={ended ? 'ended' : 'in-hand'}>
-      <PageHeader eyebrow={`VISIT · ${ended ? 'ENDED' : 'IN HAND'}`} title={`${v.client} — ${visitDayLong(v)}`}
+      <PageHeader eyebrow={`Visit report · ${ended ? 'Finished' : 'Collecting evidence'}`} title={`${v.client} — ${visitDayLong(v)}`}
         says={<span>{[v.site, ended ? `${hhmm(v.startedAt)}–${hhmm(v.endedAt ?? v.startedAt)}` : `since ${hhmm(v.startedAt)}`, v.by].filter(Boolean).join(' · ')} · <b data-visit-says>{visitSays(f)}</b></span>}
-        primary={ended ? { label: 'Make the visit report', run: () => void makeReport(), className: 'vs-report' } : { label: 'End the visit', run: () => void endVisit(v), className: 'vs-end' }}
+        primary={ended ? { label: 'Make the visit report', run: () => void makeReport(), className: 'vs-report' } : { label: 'Record a problem', run: () => openQuickSnag(), className: 'vs-capture' }}
         papers={[{ label: 'Visit report', for: 'for the client: what we were asked, what we saw, what we found with its money, the photos, what we recommend next', make: makeReport }]}
         more={[{ label: `${v.client}’s story`, run: () => nav('/story') }, { label: 'Start another visit', run: () => openStartVisit(v.client) }]} />
+      {!ended && <button type="button" className="btn vs-end" onClick={() => void endVisit(v)}>Finish collecting</button>}
       {said && <p className="sub" role="status">{said}</p>}
 
       {/* THE HEADLINE (12 November, lib/visitLoss): where the time went on the visit and what it cost — the first thing read */}
@@ -113,14 +115,14 @@ function VisitPage({ v, got }: { v: Visit; got: Got }) {
         </section>
       )}
 
-      <section className="vs-sec" aria-label="What we were asked">
+      {v.brief && <section className="vs-sec" aria-label="What we were asked">
         <h2 className="ln-h">What we were asked</h2>
-        <p className={v.brief ? 'vs-brief' : 'sub'} data-visit-brief>{v.brief || 'Nothing said at the door — the visit is what was seen on the floor.'}</p>
-      </section>
+        <p className="vs-brief" data-visit-brief>{v.brief}</p>
+      </section>}
 
       <section className="vs-sec" aria-label="What was found">
         <h2 className="ln-h">What was found <span className="act-col-n">{f.problems.length}</span></h2>
-        {f.problems.length === 0 ? <p className="sub">No problem taken on the visit yet — ＋ Problem in the bar takes one here{places.length ? '' : ', held at the customer until its line is known'}.</p> : (
+        {f.problems.length === 0 ? <p className="sub">No problems recorded during this visit.</p> : (
           <ul className="lt-rows" data-visit-problems>
             {f.problems.map(s => {
               const c = money(s), w = byLine.get(s.workspaceId);
@@ -138,18 +140,15 @@ function VisitPage({ v, got }: { v: Visit; got: Got }) {
         )}
       </section>
 
-      <section className="vs-sec" aria-label="Photos">
+      {f.photos.length > 0 && <section className="vs-sec" aria-label="Photos">
         <h2 className="ln-h">Photos <span className="act-col-n">{f.photos.length}</span></h2>
-        {f.photos.length === 0 ? <p className="sub">No photo taken on the visit yet.</p> : (
           <ul className="vs-photos" data-visit-photos>
             {f.photos.map(p => <Photo key={p.key} p={p} />)}
           </ul>
-        )}
-      </section>
+      </section>}
 
-      <section className="vs-sec" aria-label="Measurements and studies">
+      {f.studies.length + f.talks.length + f.stops.length > 0 && <section className="vs-sec" aria-label="Measurements and studies">
         <h2 className="ln-h">Measurements, studies and talks <span className="act-col-n">{f.studies.length + f.talks.length + (f.stops.length ? 1 : 0)}</span></h2>
-        {f.studies.length + f.talks.length + f.stops.length === 0 ? <p className="sub">Nothing measured, studied or talked through on the visit yet.</p> : (
           <ul className="lt-rows" data-visit-seen>
             {stopsByLine(f).map(x => (
               <li key={x.line.id} className="lt-li"><button type="button" className="lt-row" onClick={() => nav(lineHref(x.line.id, 'logs'))}><b className="lt-what">Stops timed — {x.line.name}</b><span className="lt-says">{plural(x.n, 'stop')} · {x.min} min</span></button></li>
@@ -161,8 +160,7 @@ function VisitPage({ v, got }: { v: Visit; got: Got }) {
               <li key={s.id} className="lt-li" data-visit-talk={s.id}><button type="button" className="lt-row" onClick={() => nav(`/talk/${encodeURIComponent(s.id)}`)}><b className="lt-what">Line Talk — {s.name}</b><span className="lt-says">{byLine.get(s.workspaceId ?? '')?.name ?? ''} · {hhmm(s.createdAt)}</span></button></li>
             ))}
           </ul>
-        )}
-      </section>
+      </section>}
 
       <section className="vs-sec" aria-label="What we recommend next">
         <h2 className="ln-h">What we recommend next</h2>

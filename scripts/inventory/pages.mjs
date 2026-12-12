@@ -84,7 +84,7 @@ export const PAGES = (sd, cap) => [
     { what: 'Outlook — Connect Outlook (or set up Microsoft first) so Luna can send on a confirm card (24 November, docs/LUNA-MAIL.md)', sel: '[data-ms-outlook-card] [data-ms-outlook]', text: /^(Connect Outlook|Set up Microsoft first)$/ },
     { what: 'A link — Ready, nothing to set up: Connect opens this page’s own form (24 November — never a sheet over Luna)', sel: '[data-link-card] [data-link-card-open]', text: /^Connect$/ },
     { what: 'its title and its one sentence', sel: '[data-page="data-connections"] .part-head h1', text: /^Data connections$/ },
-    { what: 'the Factory\'s Set up tab lit', sel: '.nv-tabs .nv-tab.is-on', text: /^Set up$/ },
+    { what: 'the Luna menu remains available in data setup', sel: '.nv-top.is-env [data-ai-chats]' },
     /* ON since 15 November (lib/production/switch; held 12–15 November): how the connections stand, and Add a connection */
     { what: 'how the connections stand, in one sentence', sel: '[data-dc-says]', text: /connections? to your own systems|^None yet\. Connect your MES/ },
     { what: 'a connection a row, its health in words', sel: '[data-connection] [data-dc-health]', n: 1 },
@@ -1209,10 +1209,11 @@ export const PAGES = (sd, cap) => [
     await db.updateWorkspace({ ...l, clientName: 'Hartley Foods', siteName: 'Leeds' });
     await db.addSnag({ id: crypto.randomUUID(), workspaceId: h.id, problem: 'Guard on the infeed is loose', status: 'open', priority: 'high', raisedAt: t0, updatedAt: t0, media: [] });
   }, must: [
-    { what: 'what it is — a visit, in hand', sel: '.part-head .pace-eyebrow', text: /^VISIT · IN HAND$/ },
+    { what: 'the report is collecting evidence', sel: '.part-head .pace-eyebrow', text: /^Visit report · Collecting evidence$/i },
     { what: 'the customer and the day', sel: '.part-head .pace-title', text: /^Hartley Foods — / },
     { what: 'what it found, in a line', sel: '[data-visit-says]', text: /1 problem/ },
-    { what: 'End the visit — the one primary while it is in hand', sel: '.part-head .btn-primary', text: /^End the visit$/ },
+    { what: 'record a problem while collecting', sel: '.part-head .btn-primary', text: /^Record a problem$/ },
+    { what: 'finish collecting for the report', sel: '.vs-end', text: /^Finish collecting$/ },
     { what: 'the visit report, in Report ▾', sel: '.part-head .part-menu-b', n: 2 },
     { what: 'what we were asked', sel: '[data-visit-brief]', text: /packing performance/ },
     { what: 'what was found — a row a problem, opening it', sel: '[data-visit-problem]' },

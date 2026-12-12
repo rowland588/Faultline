@@ -23,10 +23,16 @@ const READ_NEXT: Record<string, readonly string[]> = {
   read_record: ['What does that mean for the line?', 'Compare with last time'],
 };
 
-const DEFAULT = ['What should we do next?', 'Put that in a report', 'Show me a graph'] as const;
+const oldFallback = ['What should we do next?', 'Put that in a report', 'Show me a graph'] as const;
 
-export function followUpSuggestions(ran: ReadonlySet<string>, gateway: readonly string[], personAsked: string): string[] {
-  if (gateway.length) return [...gateway].slice(0, 3);
+/** Earlier conversations stored these three placeholders even after a greeting. */
+export function visibleFollowUps(suggestions: readonly string[], hasTools: boolean): readonly string[] {
+  if (!hasTools && suggestions.length === oldFallback.length && oldFallback.every((label, i) => suggestions[i] === label)) return [];
+  return suggestions;
+}
+
+export function followUpSuggestions(ran: ReadonlySet<string>, gateway: readonly string[]): string[] {
+  if (gateway.length) return [...visibleFollowUps(gateway, ran.size > 0)].slice(0, 3);
   const keys = [...ran].reverse();
   const out: string[] = [];
   const seen = new Set<string>();
@@ -37,7 +43,5 @@ export function followUpSuggestions(ran: ReadonlySet<string>, gateway: readonly 
     out.push(t);
   };
   for (const k of keys) for (const s of READ_NEXT[k] ?? []) { add(s); if (out.length >= 3) return out; }
-  if (/report|pdf|send|email/i.test(personAsked)) DEFAULT.forEach(s => add(s));
-  else for (const s of DEFAULT) { add(s); if (out.length >= 3) break; }
-  return out.slice(0, 3);
+  return out;
 }

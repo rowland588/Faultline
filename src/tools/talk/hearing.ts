@@ -225,6 +225,19 @@ export class Ear {
     this.session = { final: '', interim: '' };
   }
 
+  /** Retire the recogniser used during loudspeaker playback. Android can deliver
+   * its final transcript after playback ends. Results from that instance must
+   * never reach the listener for the person's next turn. */
+  finishPlayback(delayMs: number): void {
+    if (!this.on) return;
+    const previous = this.rec;
+    this.rec = null;
+    if (this.wait) clearTimeout(this.wait);
+    this.cutAll();
+    try { previous?.abort(); } catch { /* already ended */ }
+    this.wait = setTimeout(() => { this.wait = null; this.open(); }, delayMs);
+  }
+
   /** Stop listening; the words of the piece, once the phone has finished
    *  writing what it heard last (a moment, never more than `ms`). */
   stop(ms = 2500): Promise<Cut> {

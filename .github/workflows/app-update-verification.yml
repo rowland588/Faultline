@@ -1,5 +1,11 @@
 name: Installed app update verification
 on:
+  workflow_dispatch:
+    inputs:
+      prior_release:
+        description: 'Git revision currently installed by the test cohort'
+        default: 'main'
+        required: true
   pull_request:
     paths:
       - 'src/lib/appUpdate.ts'
@@ -17,15 +23,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the previous release for upgrade and rollback
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || inputs.prior_release }}
+          path: .update-baseline
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm ci
+        working-directory: .update-baseline
       - run: npx playwright install chromium --with-deps
       - name: Test update recovery
         run: npx vitest run src/lib/__tests__/appUpdate.test.ts
-      - name: Test real installed app update and offline restart
+      - name: Test installed app upgrade, offline work and rollback to the previous release
+        env:
+          PRIOR_RELEASE_DIR: ${{ github.workspace }}/.update-baseline
         run: |
           export CHROMIUM="$(node -e "console.log(require('playwright').chromium.executablePath())")"
           node scripts/pwa-update.mjs

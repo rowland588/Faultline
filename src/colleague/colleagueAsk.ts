@@ -370,7 +370,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
     && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
   const fastStart = !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
-  const mergeSug = (gateway: readonly string[]) => followUpSuggestions(ran, gateway, personText);
+  const mergeSug = (gateway: readonly string[]) => followUpSuggestions(ran, gateway);
   /* the steps that ran in this answer, by name */
   const ran = new Set<string>();
   /* Work's first words usually arrive on the round AFTER tools. Rebuilding files / Today / what-stands-now

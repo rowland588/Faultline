@@ -5,12 +5,6 @@
   color: var(--ink);
 }
 .luna-drawer-primary { padding: 2px 4px 10px; display: flex; flex-direction: column; gap: 8px; }
-.luna-drawer .luna-drawer-new {
-  min-height: 44px; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
-  padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--line));
-  border-radius: 10px; background: var(--drawer-tint); color: var(--drawer-accent);
-  font: inherit; font-weight: 650; cursor: pointer;
-}
 .luna-drawer .ai-drawer-body { padding: 0 4px 10px; scrollbar-width: thin; }
 .luna-drawer summary { cursor: pointer; }
 .luna-drawer .luna-drawer-link,
@@ -31,7 +25,6 @@
 }
 .luna-chat-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 4px 6px; flex-wrap:wrap; }
 .luna-chat-heading .luna-drawer-label { margin:0 6px; }
-.luna-chat-heading .luna-drawer-new { gap:6px; font-size:.88rem; }
 .luna-drawer-search {
   display: flex; align-items: center; gap: 8px; min-height: 36px; border: 1px solid var(--line);
   border-radius: 8px; padding: 0 9px; margin: 0 4px 7px; color: var(--muted); background: var(--surface);

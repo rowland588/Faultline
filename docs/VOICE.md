@@ -1,5 +1,9 @@
 # Voice — dictation and the two-way voice conversation (9 November)
 
+## Talking on an Android phone speaker
+
+While Luna speaks, say “Luna, stop” or use the interrupt control. Give the next instruction once she is listening. Recognition during loudspeaker playback handles the stop command only. The app discards late results from that session before it accepts another question. The headset-only preference retains free-form interruption when a headset is detected.
+
 ## Cloud speech and interruptions
 
 Luna requests one MP3 sentence at a time. The server shares a seven-second deadline between sign-in verification and speech retrieval, checks the response format and carries cancellation upstream. The browser allows eight seconds for the audio to start. If startup fails it speaks the sentence with the device voice and uses that voice for the next 30 seconds. A spoken stop cancels the pending sentence or the playing audio and leaves the microphone available.

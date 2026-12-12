@@ -255,6 +255,21 @@ export function visitInHand(visits: readonly Visit[], hand: VisitHand | null): V
   return v && v.endedAt == null ? v : undefined;
 }
 
+/** An optional visit contributes to automatic capture only while its customer is selected. */
+export function visitForCustomer(visits: readonly Visit[], hand: VisitHand | null, client: string): Visit | undefined {
+  const visit = visitInHand(visits, hand);
+  return visit && client && customerKey(visit.client) === customerKey(client) ? visit : undefined;
+}
+
+/** Read the specific saved visit for a photograph. An ended visit or a different customer's chat cannot own it. */
+export async function captureVisitId(chatCustomer: string): Promise<string | undefined> {
+  const hand = storedVisit();
+  if (!hand) return undefined;
+  const [story, active] = await Promise.all([(await db()).getStudy(hand.storyId), (await import('./activeClient')).activeClientNow()]);
+  if (!story || (chatCustomer && customerKey(chatCustomer) !== customerKey(active.client))) return undefined;
+  return visitForCustomer(visitsOf([story]), hand, active.client)?.id;
+}
+
 /* ------------------------------------------------------------------------------------------------------------------------ */
 /*  WRITES — through the db's own functions                                                                                   */
 /* ------------------------------------------------------------------------------------------------------------------------ */

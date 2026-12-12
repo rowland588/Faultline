@@ -26,7 +26,6 @@ import { Sheet } from './Sheet';
 import { lineHref } from './rail';
 import { AiDoor } from '../colleague/AiDoor';
 import { ClientSwitch } from './ClientSwitch';
-import { VisitBadge } from './VisitBadge';
 import { setActiveClient, useClientScope, type ClientScope } from '../lib/activeClient';
 import { openChats } from '../colleague/environment';
 
@@ -57,8 +56,8 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const chatEnabled = useAiMode();
   const siteContext = !workspace && !recordReturn && (scope.kind === 'home' || scope.kind === 'factory');
   /* the one business in the app is named, never "Site"; with several the switch beside the mark names it (UI review, 10 December) */
-  const named = useClientScope();
-  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? (!named.several && named.clients.length === 1 ? named.clients[0] : 'Site')
+  const cs = useClientScope();
+  const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? (!cs.several && cs.clients.length === 1 ? cs.clients[0] : 'Site')
     : scope.kind === 'line' ? lines.find(l => l.id === scope.wsId)?.name ?? 'A line'
       : projects.find(p => p.id === scope.projectId)?.name ?? 'A project');
   /* where the place's name goes — its own first page */
@@ -76,7 +75,6 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const backLabel = toLunaHome ? 'Luna home' : 'Back — to the page you were on';
   /* THE CLIENT YOU ARE IN (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1) — named and switched beside the mark when the lines name
      more than one; Go to ▾ offers that client's lines and projects only */
-  const cs = useClientScope();
   /* A PAGE OF ANOTHER CLIENT'S opens as normal — a deep link still works — and the bar follows it, so it never says one business over
      another's page: inside a line or a project of a client other than the one chosen, that client becomes the active one */
   const at = clientScope ?? scope;
@@ -85,14 +83,20 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   /* …followed when the PAGE changes, never when the client is changed on it (a client chosen there goes to its own Lines tab) */
   const placeKey = cs.ready ? `${at.kind}:${at.kind === 'line' ? at.wsId : at.kind === 'project' ? at.projectId : ''}` : '';
   useEffect(() => { if (follow) setActiveClient(follow); }, [placeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showLunaMenu = () => {
+    if (['home', 'ai', 'aiConversation'].includes(route.name)) return openChats();
+    const folder = route.query.get('folder');
+    const query = new URLSearchParams({ drawer: 'chats' });
+    if (folder) query.set('folder', folder);
+    nav('/ai?' + query.toString());
+  };
   if (env) return (
     <header className="nv-top is-env">
       {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
-      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => route.name === 'aiDashboards' ? nav('/ai?' + new URLSearchParams({...Object.fromEntries(route.query), drawer:'chats'})) : openChats()} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
+      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={showLunaMenu} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
         <Icon name="menu" size={20} />
       </button>}
-      <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
-      <VisitBadge cs={cs} />
+      <ClientSwitch always cs={cs} here={placeClients} />
       {/* Subpages return to their work. The Luna home screen has no parent page. */}
       {!lunaHome && <button type="button" className="nv-back" onClick={() => toLunaHome ? nav('/') : goBack('/')} aria-label={backLabel} title={backLabel} data-env-back><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}
       <span className="nv-gap" aria-hidden />
@@ -108,8 +112,6 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
         <LogoMark size={28} id="nv" />
       </button>
       <ClientSwitch cs={cs} here={placeClients} onGoTo={() => setOpen(true)} />
-      {/* THE VISIT IN HAND (lib/visits, C3) — Business B · Visit 11 Nov ▾, its page and End the visit */}
-      <VisitBadge cs={cs} />
       {/* BACK — to the page you were on (9 November, state/navHistory): shown whenever this session has one to go back to;
           ‹ Factory / ‹ Projects beside it still go UP to the scope's top */}
       {back && <button type="button" className="nv-back" onClick={() => goBack(home)} aria-label="Back — to the page you were on" title="Back to the page you were on"><Icon name="chevronLeft" size={16} /><span className="nv-back-l">Back</span></button>}

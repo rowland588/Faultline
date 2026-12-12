@@ -27,7 +27,8 @@ for (const width of [390, 1440]) {
   const back = page.locator('[data-env-back]');
   await back.click();
   await page.waitForURL('**/#/');
-  assert.equal(await back.count(), 0);
+  await page.locator('.ai-compose').waitFor();
+  await back.waitFor({ state: 'detached' });
   t.ok(true, 'Factory history stays behind Luna home at ' + width + 'px, including a reload and the usage screen');
 }
 await t.finish('Verified Luna home navigation.');

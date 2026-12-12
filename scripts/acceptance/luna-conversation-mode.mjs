@@ -111,16 +111,27 @@ ok(/Morning|Hello|Evening|What are we/i.test(await glass()), '2 hello — reply 
 ok(['processing', 'preparing', 'speaking', 'listening', 'idle'].includes(await state()), '2 voice state on the surface');
 
 await page.waitForFunction(() => document.querySelector('.lc')?.getAttribute('data-voice-state') === 'listening');
-await page.evaluate(() => { window.__speakMs = 6000; });
+await page.evaluate(() => {
+  window.__speakMs = 6000;
+  Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 14) Chrome/132 Mobile', configurable: true });
+});
 plan = [() => ({ok:true,reply:'There are several different figures in the report. I will go through the shifts first.'})];
 await say('explain those figures');
 await page.waitForFunction(() => window.speechSynthesis.speaking && window.__ear?.running);
+const playbackRequests = asks.length;
+await page.evaluate(() => { window.__playbackEar = window.__ear; });
+await say('the report has got various numbers', false);
+await say('there are seven figures on that board');
+ok(await page.evaluate(() => window.speechSynthesis.speaking), 'Android speaker mistranscription cannot interrupt Luna or become a user turn');
 await say('there are several figures in the report', false);
 ok(await page.evaluate(() => window.speechSynthesis.speaking), 'a speaker echo with a dropped word leaves Luna speaking');
 await say('there are several figures in the report');
 ok(await page.evaluate(() => window.speechSynthesis.speaking), 'finalising the echoed phrase does not start a user turn');
 const quiet = await page.evaluate(() => window.__say('Luna, stop', false) && !window.speechSynthesis.speaking);
-await say('Luna, stop');
+await page.waitForFunction(() => window.__ear !== window.__playbackEar && window.__ear?.running);
+await page.evaluate(() => window.__playbackEar.onresult?.({ results: [{ 0: { transcript: 'create an action for everyone' }, length: 1, isFinal: true }] }));
+ok(asks.length === playbackRequests && !await lc().getByText('Create an action for everyone.', { exact: true }).count(), 'late playback cannot become an instruction');
+await page.evaluate(() => { delete navigator.userAgent; });
 ok(quiet && await page.evaluate(() => window.__ear?.running), 'Phone conversation mode silences Luna mid-sentence and keeps the microphone ready');
 await page.evaluate(() => { window.__speakMs = 280; });
 
@@ -130,10 +141,11 @@ plan = [
 ];
 await sendVoice('Raise a problem about a film jam on the wrapper', /register|Raise a problem/i);
 await page.waitForSelector('.lc [data-card="raise_problem"][data-card-status="waiting"]', { timeout: 20000 }).catch(() => undefined);
+ok(asks.length === playbackRequests + 1 && /^raise a problem about a film jam on the wrapper[.!?]?$/i.test(asks.at(-1)?.turns?.at(-1)?.text || ''), 'only the real follow-up reaches the gateway once');
 ok((await page.locator('.lc [data-card="raise_problem"][data-card-status="waiting"]').count()) === 1, '3 write card — glass overlay waiting');
 
 await t.go('#/ai', 2500);
-await page.getByRole('button', {name:'Settings', exact:true}).click();
+await page.getByRole('button', {name:'More options', exact:true}).click();
 await page.getByRole('menuitem', {name:/Settings/i}).click();
 await page.getByRole('button', {name:/^Conversation mode/i}).click();
 await page.waitForTimeout(1000);
