@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Installed update and offline walk recovery · 12 December 2026
+
+Opening a saved note offline after an update exposed missing JavaScript and styles. The installed app now keeps the walk screen and its build dependencies with the shell. A failed chunk download can trigger one online recovery reload per build. The installed-app regression now writes an actual note and reopens that same record offline after upgrading.
+
 ## Picking up a walk after a meeting · 12 December 2026
 
 A newer typed note or meeting used to take the place of the last walk. New records keep how they started. Existing walks can also be recognised from their saved location, walk controls, photos or report. Older text-only notes without that evidence remain in Notes. Asking for a note and asking for a walk use distinct selections. Finishing a note save on desktop now respects a newer sidebar selection. See the [flow review](LUNA-FLOW-REVIEW.md).

@@ -32,7 +32,7 @@ try {
   await ctx.route('**://*.supabase.co/**', r => r.abort());
   await ctx.addInitScript(() => localStorage.setItem('sb-testproj-auth-token', JSON.stringify({ access_token: 'smoke', token_type: 'bearer', refresh_token: 'smoke', expires_at: Math.floor(Date.now() / 1000) + 31_536_000, user: { id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'update@example.com', app_metadata: {}, user_metadata: {} } })));
   const page = await ctx.newPage(); page.setDefaultTimeout(60000);
-  await page.goto(base + '/#/room');
+  await page.goto(base + '/#/ai');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 60000 });
   if (await page.locator('.upd').count()) throw new Error('First install falsely announced an update');
@@ -40,6 +40,15 @@ try {
     await new Promise((done, fail) => { const req = indexedDB.open('faultline-update-proof', 1); req.onupgradeneeded = () => req.result.createObjectStore('saved'); req.onsuccess = () => { const db = req.result; const tx = db.transaction('saved', 'readwrite'); tx.objectStore('saved').put('keep this work', 'proof'); tx.oncomplete = () => { db.close(); done(); }; tx.onerror = () => fail(tx.error); }; req.onerror = () => fail(req.error); });
     await (await caches.open('faultline-update-proof')).put('/proof', new Response('keep this cache'));
   });
+  const notes = page.locator('[data-luna-drawer]:visible').getByRole('region',{name:'Notes',exact:true});
+  if (!await notes.isVisible()) await page.getByRole('button',{name:'Notes and chats',exact:true}).first().click();
+  await notes.getByRole('button',{name:'New note'}).click();
+  const words = 'Check the blue pallet label before handover.';
+  await page.getByRole('textbox',{name:'Write a line'}).fill(words);
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  await notes.locator('[data-conv]').filter({hasText:words}).click();
+  await page.getByText(words,{exact:true}).last().waitFor();
+  const noteUrl = page.url();
   const openAccount = async () => {
     if (!await page.locator('[data-acct-update]').isVisible()) await page.getByRole('button', { name: /^Account —/ }).click();
     await page.locator('[data-acct-update]').waitFor();
@@ -57,4 +66,8 @@ try {
   console.log('PASS installed app moves from A to B and retains IndexedDB and origin caches');
   await ctx.setOffline(true); await page.reload(); await openAccount(); await page.locator('[data-acct-update]').filter({ hasText: 'Build update-B' }).waitFor();
   console.log('PASS new version launches offline after update');
+  await page.getByRole('dialog',{name:'Account',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByText(words,{exact:true}).last().waitFor();
+  if (page.url() !== noteUrl) throw Error('The installed update lost the open note');
+  console.log('PASS original note reopens on the new build while offline');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }

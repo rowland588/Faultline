@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PRODUCT } from '../product';
-import { PRECACHE_GLOBS, choosePrecache, shellPrecacheUrl, shellUrlsFromHtml } from '../shellPrecache';
+import { PRECACHE_GLOBS, choosePrecache, offlineWalkAssets, shellPrecacheUrl, shellUrlsFromHtml } from '../shellPrecache';
 
 describe('precache shell', () => {
   it('keeps the document, the entry, the libraries and the icons', () => {
@@ -30,6 +30,16 @@ describe('precache shell', () => {
     for (const glob of PRECACHE_GLOBS) {
       expect(glob).not.toMatch(/version\.json|woff2|ttf|guide|demo/);
     }
+  });
+
+  it('keeps both shared code and CSS for the walk while leaving other lazy tools on demand', () => {
+    const chunk = (name:string, imports:string[] = [], css:string[] = []) => ({
+      name, fileName: 'assets/'+name+'.js', isEntry:name==='start', imports, css,
+    });
+    const graph = [chunk('start'),chunk('AiModeScreen',['assets/shared.js'],['assets/walk.css']),chunk('shared',['assets/start.js']),chunk('pdf')];
+    const keep = offlineWalkAssets(graph);
+    const entries = [...graph.map(c=>({url:c.fileName})),{url:'assets/walk.css'}];
+    expect(choosePrecache(entries,'',keep).map(e=>e.url).sort()).toEqual(['assets/AiModeScreen.js','assets/shared.js','assets/start.js','assets/walk.css']);
   });
 
   it('keeps only what the document links, once each', () => {
