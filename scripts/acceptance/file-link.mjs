@@ -193,7 +193,7 @@ const card = page.locator('[data-link-card]');
 ok((await card.count()) === 1 && /^Open a file URL\s*Ready/.test((await card.innerText()).replace(/\s+/g, ' ')) && /Paste an Excel or document link/.test(await card.innerText()) && (await t.words('[data-link-card-open]')) === 'Connect', `6 Data connections: "${(await card.innerText()).replace(/\s+/g, ' ')}"`);
 await page.locator('[data-link-card-open]').click();
 await page.locator('[data-link-sheet]').waitFor({ timeout: 15000 }).catch(() => undefined);
-ok(/#\/factory\/data\?link=1/.test(page.url()) && (await page.locator('[data-link-page] [data-link-sheet]').count()) === 1 && (await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.sheet[aria-label="Connect"]').count()) === 0, '6 its Connect opens the link on Data connections — the page, not a sheet over Luna');
+ok(/#\/factory\/data\?link=1/.test(page.url()) && (await page.locator('[data-link-page] [data-link-sheet]').count()) === 1 && await page.locator('[data-ai-chats]').isVisible() && (await page.locator('.nv-main > .luna-slot-page').count()) === 0 && (await page.locator('.sheet[aria-label="Connect"]').count()) === 0, '6 Connect opens the link form as the main page with Luna navigation');
 await page.locator('[data-link-page] .part-back').click(); await page.waitForTimeout(500);
 
 /* ---- 7 · the phone ---- */
