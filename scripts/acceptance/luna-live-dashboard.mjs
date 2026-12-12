@@ -151,6 +151,8 @@ try {
   release();
   await page.getByText(/Showing the last saved data/).waitFor();
   ok(await awaitValue(later.expected),'When the source is unavailable, the last checked result stays visible');
+  const staleStatus = await page.locator('.luna-art-tools > [role=status]').innerText();
+  ok(!/^Live\b/.test(staleStatus) && /last saved data/.test(staleStatus), 'An unavailable source is labelled as saved data even while tracking is enabled');
   offline=false;
   await page.getByRole('button',{name:'Refresh now'}).click();
   await page.getByText(/Live · Checked/).waitFor();

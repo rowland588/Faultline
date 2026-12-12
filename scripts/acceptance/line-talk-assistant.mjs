@@ -56,7 +56,7 @@ let fail = 0;
 const ok = (c, what, detail) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${what}${!c && detail ? ` — ${String(detail).slice(0, 600)}` : ''}`); if (!c) fail++; };
 const pdfText = f => execFileSync('pdftotext', ['-raw', f, '-'], { encoding: 'utf8' });
 
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, permissions: ['microphone'], acceptDownloads: true });
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* fine */ } }, [`sb-${REF}-auth-token`, SESSION]);
 await ctx.route('**://*.supabase.co/**', r => r.abort());
@@ -227,7 +227,7 @@ plan.push({ a: { reply: 'Here is the line-walk report, with P1 and P2 beside wha
 ] } }, extra: { unsure: ['15'] } });
 await send();
 ok(await waitFor(async () => /LINE-WALK REPORT[\s\S]*Line 7 — walk[\s\S]*1 section · 2 photos/.test(await page.locator('.tk-doc').last().innerText().catch(() => ''))), '7 the document’s card', await page.locator('.tk-doc').last().innerText().catch(() => ''));
-ok(/^Check before you use it: 15 is not in what was said or in Faultline’s records\.$/.test((await replies().last().locator('.tk-unsure').innerText().catch(() => '')).trim()), '7 a figure it was not given — said, to check');
+ok(/^Check before you use it: 15 is not in what was said or in Luna’s records\.$/.test((await replies().last().locator('.tk-unsure').innerText().catch(() => '')).trim()), '7 a figure it was not given — said, to check');
 ok((asks.at(-1)?.turns.at(-1)?.text ?? '') === asked7, '7 asked in the shortcut’s words');
 
 /* 8 — opened, edited where it stands, kept */

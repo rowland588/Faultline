@@ -19664,7 +19664,7 @@ html[data-luna-product] .ai-work-f, html[data-luna-product] .ai-work-made { back
   .act .cw-link,
   .act select,
   .act .btn,
-  .ie .btn,
+  .ie .btn:where(:not(.ie-key)),
   .ie .ie-confs .chip,
   .ie .ie-cap-box .text-input,
   .ie .ie-agree .text-input,

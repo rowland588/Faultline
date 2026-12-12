@@ -20,7 +20,7 @@ for (const width of [390, 1440]) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.nv-top.is-env').waitFor();
     assert.equal(await page.locator('[data-env-back]').count(), 0);
-    assert.ok(await page.getByRole('button', { name: 'Menu', exact: true }).isVisible());
+    assert.ok(await page.getByRole('button', { name: 'Notes and chats', exact: true }).isVisible());
   }
   await openHub();
   await page.evaluate(() => { location.hash = '#/ai/usage'; });

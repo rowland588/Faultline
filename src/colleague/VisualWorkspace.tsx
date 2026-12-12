@@ -40,6 +40,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const [trackerEdits,setTrackerEdits]=useState<{id:string;metric:Kpi;readings:TrackerReadings}>();
   const tracker=storedTracker && (trackerEdits?.id===artifact.id?trackerEdits:storedTracker);
   const [status, setStatus] = useState('');
+  const [sourceUnavailable, setSourceUnavailable] = useState(false);
   const [latest, setLatest] = useState<Pick<HtmlArtifact, 'id' | 'checkedAt' | 'recalculatedAt'>>();
   const [pending, setPending] = useState<DashboardView | null | undefined>(undefined);
   const activeTopic = useRef<{artifact:string;key:string}>();
@@ -72,14 +73,17 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       running = true;
       try {
         const updated = await refreshDashboard(context(), cid, artifact.id, false, force);
-        if (!closed) { setLatest({ id: updated.id, checkedAt: updated.checkedAt, recalculatedAt: updated.recalculatedAt }); setStatus(''); }
+        if (!closed) { setSourceUnavailable(false); setLatest({ id: updated.id, checkedAt: updated.checkedAt, recalculatedAt: updated.recalculatedAt }); setStatus(''); }
         if (!closed && explorationOn(updated.viewState) && (updated.recalculatedAt !== seenRecalc || !updated.viewHtml)) {
           seenRecalc = updated.recalculatedAt;
           try { await exploreDashboard(context(), cid, artifact.id); }
           catch (e) { if (!closed && !(e instanceof Error && /changed during this check/.test(e.message))) setStatus(e instanceof Error ? e.message : 'The dashboard could not be filtered.'); }
         }
       } catch (e) {
-        if (!closed) setStatus('Showing the last saved data. ' + (e instanceof Error ? e.message : 'Source unavailable.'));
+        if (!closed) {
+          setSourceUnavailable(true);
+          setStatus(e instanceof Error ? e.message : 'Source unavailable.');
+        }
       } finally {
         // This effect runs one refresh at a time. A source change during a read schedules one more check.
         running = false; // eslint-disable-line require-atomic-updates
@@ -200,6 +204,9 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   } : artifact, live);
   const lookNote = pinned ? 'Pinned for tracking' : exploring ? 'Not pinned' : '';
   const detail = [status, times, lookNote].filter(Boolean).join(' · ');
+  const sourceStatus = sourceUnavailable ? ['Showing the last saved data.', detail].filter(Boolean).join(' ')
+    : live ? 'Live · ' + (detail || 'Checking source data…')
+    : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts';
   const periodLabel = artifact.viewState?.from && artifact.viewState.to ? artifact.viewState.from + ' – ' + artifact.viewState.to : periods.find(p => p.value === view?.period)?.label;
   const selectedScope = [lineValue,periodLabel].filter(Boolean).join(' · ');
   const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
@@ -210,7 +217,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
     }}>
-      <span role="status" aria-busy={!!updating}>{updating ? <><span className="luna-art-spinner" aria-hidden="true"/>Updating dashboard…</> : live ? 'Live · ' + (detail || 'Checking source data…') : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts'}</span>
+      <span role="status" aria-busy={!!updating}>{updating ? <><span className="luna-art-spinner" aria-hidden="true"/>Updating dashboard…</> : sourceStatus}</span>
       {canRegen && onTalk && <button className="btn btn-sm" type="button" aria-pressed={!!talking} onClick={onTalk}>{talking ? 'End voice conversation' : 'Talk about this dashboard'}</button>}
       {artifact.recipe?.showDates && <span>{periodLabel || (recorded ? 'Recorded periods · ' + recorded : 'Date coverage unavailable')}</span>}
       {showFilters && <details className="luna-filter-menu"><summary>{selectedScope || 'Filter view'}</summary><span className="luna-art-filters">

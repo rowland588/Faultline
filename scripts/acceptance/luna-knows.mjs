@@ -154,8 +154,8 @@ const bOct = bodies.length;
 await send('And October?');
 await finished(3);
 const made = await lastTurn();
-ok(bodies.length === bOct + 2 && String(bodies[bOct + 1]?.turns?.slice(-1)[0]?.text ?? '').includes('found nowhere in what the app worked out, what the person said or what you were told: 12,345'), '3b a figure the headline does not hold is sent back to her by the app’s check, named');
-ok(made.unsure.includes('12,345'), `3b …and, said again, is marked for the person to check (${JSON.stringify(made.unsure)})`);
+ok(bodies.length === bOct + 2 && String(bodies[bOct + 1]?.turns?.slice(-1)[0]?.text ?? '').includes('found nowhere in what the app worked out, what the person said or what you were told: −£12,345'), '3b a figure the headline does not hold is sent back to her by the app’s check, named');
+ok(made.unsure.includes('−£12,345'), `3b …and, said again, is marked for the person to check (${JSON.stringify(made.unsure)})`);
 
 /* ---- 4 · only the customer in hand ---- */
 const ask = (input, conv) => page.evaluate(async ({ input }) => { const reg = await import('/src/capabilities/registry.ts'); const d = await import('/src/db.ts'); const c = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0]; const r = await reg.runCall({ now: Date.now(), level: 'owner', conversationId: c?.id }, { id: 'x', name: 'query_data', input }, { confirmed: false }); return r.ok ? `OK: ${r.says}` : r.why; }, { input, conv });
