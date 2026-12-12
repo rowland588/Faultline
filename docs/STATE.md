@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Weekly workbook history · 12 December 2026
+
+Adding a renamed copy of a superseded workbook through Add data could create a second source. The picker now checks previous editions of this dashboard before saving any source. A genuinely different inspection file can still be added in the same picker.
+
 ## Excel operations review · 12 December 2026
 
 The weekly browser scenario starts in conversation, appends and corrects an edition, then adds an inspection workbook as its own subject. It checks the saved source families and a filter that misses one source. Dashboard overview keeps supporting counts available through Full analysis. The dense examiner opens that view before auditing every source. [Cumulative examination](LUNA-MANUFACTURING-DATA-EXAM.md).
