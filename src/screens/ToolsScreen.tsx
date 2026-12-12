@@ -74,7 +74,7 @@ export function ToolsScreen() {
       {/* THE PAGE HEADER — one number, the tools (Rowland, 7 November: "you've split down every single functionality within its tool
           and then called each functionality a tool ... I can't tell what we have and what we need to build"; catalogue/counts) */}
       <PageHeader title="Tools" />
-      <ViewTabs label="Tools workspace" value={saved ? 'saved' : 'library'} onChange={v => nav(`/tools${v === 'saved' ? '?view=saved' : ''}`)} views={[{ key: 'library', label: 'Library' }, { key: 'saved', label: 'Saved work' }]} />
+      <ViewTabs label="Tools workspace" value={saved ? 'saved' : 'library'} onChange={v => nav(`/tools${v === 'saved' ? '?view=saved' : ''}`)} views={[{ key: 'library', label: 'Browse tools' }, { key: 'saved', label: 'Saved work' }]} />
       {saved ? <SavedToolWork /> : <>
       <label className="et-search">
         <span className="field-label">Find a tool</span>

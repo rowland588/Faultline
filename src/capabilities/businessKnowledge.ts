@@ -7,7 +7,6 @@ import { uid } from '../lib/ids';
 import { activeClientNow } from '../lib/activeClient';
 import { anchorFor, customerKey, customersOf, type Customer } from '../lib/customers';
 import { storyOfClient } from '../lib/storyPick';
-import { visitInHand, visitsOf, storedVisit } from '../lib/visits';
 import { applyBusiness, businessOf, businessSaid, type BusinessKeep, type BusinessKnowledge } from '../lib/businessKnowledge';
 import { currentThread, factsOfConversation } from '../colleague/conversation';
 import { anyone } from './access';
@@ -29,7 +28,6 @@ async function customerIn(ctx: CapCtx, input: { client?: string; lineId?: string
   const [lines, studies] = await Promise.all([listWorkspaces(), listAllStudies()]);
   const all = customersOf(lines, studies).filter(c => !c.archived);
   const hand = (await activeClientNow()).client;
-  const visit = visitInHand(visitsOf(studies), storedVisit());
   const named = input.client?.trim() ?? '';
   const lineWorkspace = !named && input.lineId ? await getWorkspace(input.lineId) : undefined;
   if (!named && input.lineId && !lineWorkspace) return { ok: false, why: 'There is no line with that id.' };
@@ -37,8 +35,8 @@ async function customerIn(ctx: CapCtx, input: { client?: string; lineId?: string
   const threadStudy = !named && !lineName && ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
   const threadLine = threadStudy ? currentThread(factsOfConversation(threadStudy).threads ?? [])?.scope.lineId : undefined;
   const threadWorkspace = threadLine ? await getWorkspace(threadLine) : undefined;
-  const name = named || lineName || threadWorkspace?.clientName?.trim() || visit?.client || hand;
-  if (!name) return { ok: false, why: 'No customer is in hand. Start the visit with their name first.' };
+  const name = named || lineName || threadWorkspace?.clientName?.trim() || hand;
+  if (!name) return { ok: false, why: 'Which customer is this for?' };
   const customer = all.find(c => customerKey(c.name) === customerKey(name));
   if (!customer) {
     const gone = customersOf(lines, studies).find(c => c.archived && customerKey(c.name) === customerKey(name));

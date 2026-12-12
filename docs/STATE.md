@@ -1,5 +1,10 @@
 # Luna — current state, 2 December 2026
 
+## Customer context and site work · 12 December 2026
+
+The daily header names the selected customer. Its menu offers a dated visit report when one is needed. A consultant can start an independent walk, tool, project or dashboard throughout the engagement. New chat and Tools are directly available in the Luna drawer. Notes, Reports, Tools and customer management retain the Luna menu and Back. The customer directory opens the chosen customer in Luna. See [the UI review](LUNA-FLOW-REVIEW.md) and the customer navigation, visit, handover and dashboard-source acceptance journeys.
+
+
 ## Customer reports at handover · 12 December 2026
 
 Library → All reports follows the current customer for both papers and saved HTML. A report can inherit its customer from its project. In All customers the owner appears beside the title so two teams can use the same report name. The phone fixture compares two businesses, an archived customer and unfiled work, then reads the handed-over PDF. Opening All reports dismisses the drawer. Opening, handing over and exporting use the same report edition, including an older report revised after its neighbour. Artifacts identifies its empty state as saved HTML.

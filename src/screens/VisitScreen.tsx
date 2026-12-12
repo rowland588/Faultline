@@ -6,6 +6,7 @@
  * model), photos, measurements and studies, Line Talks. A problem held at the customer before its line was known offers PLACE ON A LINE.
  * What we recommend next is typed here. MAKE THE VISIT REPORT is the client-facing paper (lib/report/visitPaper), kept under Saved copies like
  * every paper. In hand: End the visit is the primary; ended: the report is. */
+import { QuickSnagButton } from '../snag/QuickSnag';
 import { lossRowSaid, visitLoss, visitWhatIf, type VisitLoss } from '../lib/visitLoss';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listAllSnags, listAllStandards, listAllStudies, listObservations, listWorkspaces, onDataChange } from '../db';
@@ -120,7 +121,8 @@ function VisitPage({ v, got }: { v: Visit; got: Got }) {
 
       <section className="vs-sec" aria-label="What was found">
         <h2 className="ln-h">What was found <span className="act-col-n">{f.problems.length}</span></h2>
-        {f.problems.length === 0 ? <p className="sub">No problem taken on the visit yet — ＋ Problem in the bar takes one here{places.length ? '' : ', held at the customer until its line is known'}.</p> : (
+        {!ended && <QuickSnagButton />}
+        {f.problems.length === 0 ? <p className="sub">No problems recorded during this visit.</p> : (
           <ul className="lt-rows" data-visit-problems>
             {f.problems.map(s => {
               const c = money(s), w = byLine.get(s.workspaceId);

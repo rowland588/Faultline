@@ -18,7 +18,7 @@ Luna has one home. A named site, area, line, machine, action or project is work 
 
 Dashboards lead on the Luna home screen. Open a saved dashboard to work with Luna on its figures, or start a floor walk from the same home to capture observations. The dashboard carries its source data and conversation when reopened. Both routes belong to the same customer and project context.
 
-Rowland’s consultancy work can start with only a toolkit and phone. A method project gives its work a sequence. Tools, walks, data and dashboards each work independently and may be linked as evidence in any order. A workday imposes no boundary on the source or the investigation. See the [production-readiness journeys](LUNA-PRODUCTION-READINESS.md).
+Rowland’s consultancy work can start with only a toolkit and phone. A method project gives its work a sequence. Tools, walks, data and dashboards each work independently and may be linked as evidence in any order. A workday imposes no boundary on the source or the investigation. See the [production-readiness journeys](LUNA-PRODUCTION-READINESS.md). Customer selection persists across days. A visit report is optional and collects observations for a named customer over a specific period.
 
 ## How the demo evolves
 

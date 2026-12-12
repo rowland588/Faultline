@@ -43,7 +43,7 @@ import { pinSnag, recall, remember } from './quick';
 import { addLineToFactory, isAreaPlace, liveProductionLines, machineOntoLine } from '../lib/lines';
 import { factoryLinesOf, type JobLine } from '../lib/lineRecords';
 import { withToolLink, type ToolLink } from './toolLink';
-import { ensureHoldingLine, holdingName, holdingOf, isHolding, placesFor, storedVisit, visitInHand, visitsOf, type Visit } from '../lib/visits';
+import { ensureHoldingLine, holdingName, holdingOf, isHolding, placesFor, storedVisit, visitForCustomer, visitsOf, type Visit } from '../lib/visits';
 import { customerKey } from '../lib/customers';
 import type { ProjectActionLine } from '../lib/projectActionLine';
 
@@ -168,7 +168,7 @@ function QuickSnagSheet({ snag, from: raised, wsId, projectId, onClose }: {
       const theClient = (w: Workspace) => !(ac.several && ac.client) || customerKey(w.clientName) === customerKey(ac.client);
       /* an area's own place is offered only when the problem is raised in it (lib/areaPlace) — it is never a line to pick */
       const ws = all.filter(w => (keep.has(w.id) && theClient(w)) || w.id === ownLine || (w.id === wsId && isAreaPlace(w)));
-      const v = snag ? undefined : visitInHand(visitsOf(studies), storedVisit());
+      const v = snag ? undefined : visitForCustomer(visitsOf(studies), storedVisit(), ac.client);
       if (!live) return;
       setLines(ws); setJobLines(pl); setVisit(v); setClients(ac.clients); setUnplacedClient(ac.client || (ac.clients.length === 1 ? ac.clients[0] : '') );
       if (raised?.projectLine) { setLine(raised.projectLine.workspaceId); return; }

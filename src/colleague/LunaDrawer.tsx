@@ -42,7 +42,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onDashboards, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onDashboards, onTools, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -55,6 +55,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onStartWalk: () => void;
   onDashboards?: () => void;
   onReports: () => void;
+  onTools: () => void;
   /** Open a saved walk in voice, where it was left. */
   onResumeWalk: (w: WalkRef) => void;
   onArtifact: (conversationId: string, id: string) => void;
@@ -342,7 +343,11 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   return (
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
+        <button type="button" className="luna-drawer-link" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
+          <Icon name="pencil" size={19} />New chat
+        </button>
         {onDashboards && <button type="button" className="luna-drawer-link" onClick={onDashboards}><Icon name="board" size={19}/>Dashboards</button>}
+        {!open && <button type="button" className="luna-drawer-link" onClick={onTools}><Icon name="study" size={19}/>Tools</button>}
       </div>
       <div className="ai-drawer-body">
         {open ? <div className="luna-drawer-project">
@@ -428,9 +433,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <section className="ai-drawer-sec luna-drawer-recents" data-luna-chats aria-label="Chats">
           <div className="luna-chat-heading">
             <h2 className="luna-drawer-label">{open ? 'Project chats' : 'Recent chats'}</h2>
-            <button type="button" className="luna-drawer-new" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
-              <Icon name="pencil" size={16} />New chat
-            </button>
           </div>
           <label className="luna-drawer-search"><Icon name="search" size={16} /><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} /></label>
           {all === null ? <p className="sub ai-list-none">Loading chats…</p> : !visibleChats.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching chats.' : 'No chats yet.'}</p> :

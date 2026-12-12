@@ -59,8 +59,8 @@ try {
   const settings=page.getByRole('dialog',{name:'Settings',exact:true});
   await settings.getByRole('button',{name:'Close',exact:true}).tap();
   await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
-  const visit=header.locator('[data-visit-badge] button').first();
-  const openVisit=page.getByRole('menuitem',{name:/Open the visit/i});
+  const visit=header.locator('[data-client-switch] button').first();
+  const openVisit=page.getByRole('menuitem',{name:/Open visit report/i});
   for (const back of ['browser','header']) {
     await visit.tap();
     await openVisit.tap();

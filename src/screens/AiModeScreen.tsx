@@ -484,7 +484,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onTools={() => { setListSheet(false); nav('/tools'); }} onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const pageWords = page ? describePage(page) : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
@@ -1096,6 +1096,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
      it was taken — kept on the photo's turn of this conversation, the one photograph, never copied */
   const addPhotos = async (files: Blob[]) => {
     const cid = await ensure();
+    const chat = await getStudy(cid);
+    const folder = chat && folderIdOf(chat);
+    const project = folder ? await getStudy(folder) : undefined;
+    const owner = chat && customerOfChat(chat, id => lines.find(l => l.id === id)?.clientName ?? '');
+    const visitId = await (await import('../lib/visits')).captureVisitId(owner || (project && customerOfFolder(project)) || '');
     for (const f of files) {
       if (!f.type.startsWith('image/')) continue;
       const image = takingDownRef.current ? await fitWalkPhoto(f) : f;
@@ -1103,7 +1108,6 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       await putBlob(blobKey, image);
       const here = ((await getStudy(cid))?.facts as WalkFacts | undefined)?.position;
       /* THE VISIT IN HAND (lib/visits, C3): the photo says it was taken on it — so the visit reads it even before any place is said */
-      const visitId = (await import('../lib/visits')).storedVisit()?.id;
       const row = walkPhotoRecord({ id: uid(), at, blobKey, mime: image.type || 'image/jpeg', ...(here ? { where: here } : {}), ...(visitId ? { visitId } : {}) });
       await appendTurn(patchStudy, cid, { ...row, ...(me ? { who: me } : {}) } as WalkTurn);
     }

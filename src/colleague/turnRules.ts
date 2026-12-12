@@ -127,7 +127,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   /* THE CLIENT THE PERSON IS IN (C1) — said when the lines name more than one, so a talk at a business's page is that business's */
   /* THE VISIT IN HAND (C6, lib/visits) — the customer and the visit always said, so a new business with no line is still in hand */
   const vv = await import('../lib/visits');
-  const v = vv.visitInHand(vv.visitsOf(studies), vv.storedVisit());
+  const v = vv.visitForCustomer(vv.visitsOf(studies), vv.storedVisit(), ac.client);
   const visit = v && !projectId ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
   /* WHO SHE IS TALKING TO (colleague/person): the person and their practice (Your brand), their capacity — independent, or a member
      of one business in the role its administrator gave — and the business in hand. For depth and manner only. */

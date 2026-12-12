@@ -59,7 +59,10 @@ ok(v.vs.length === 1 && visit.client === 'Business B' && visit.site === 'Leeds' 
   `1 the visit kept on Business B’s story and in hand on this device (${JSON.stringify(v.vs)})`);
 ok(page.url().includes(`#/visit/${visit.id}`) && (await page.locator('[data-visit-state="in-hand"]').count()) === 1, '1 the visit’s page opens, in hand');
 const dayWord = await page.evaluate(() => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
-ok((await t.words('.nv-client-l')) === 'Business B' && (await t.words('.nv-visit-l')) === `Visit ${dayWord}`, `1 the top bar: "${await t.words('.nv-client-l')}" and "${await t.words('.nv-visit-l')}"`);
+ok((await t.words('.nv-client-l')) === 'Business B' && !await page.locator('[data-visit-badge]').count(), 'One customer control names Business B; the visit is optional');
+await page.locator('.nv-client-b').click();
+ok((await page.locator('[data-customer-visit]').getAttribute('data-customer-visit')) === visit.id, 'The customer menu opens this specific visit report');
+await page.keyboard.press('Escape');
 ok(/packing performance/.test(await t.words('[data-visit-brief]')), '1 what we were asked, on the page');
 
 /* 2 — A PROBLEM AND A PHOTO WITH NO LINE */
@@ -98,7 +101,7 @@ const placed = await page.evaluate(async id => (await (await import('/src/db.ts'
 ok(placed === bLine.id && (await page.locator('[data-place-on-line]').count()) === 0 && /B Packing 1/.test(await t.words('[data-visit-problems]')), '3 Place on a line: the problem moved onto B Packing 1, said on its row');
 
 /* 4 — END THE VISIT */
-await page.locator('.nv-visit-b').click(); await page.locator('[data-visit-end]').click(); await page.waitForTimeout(2000);
+await page.locator('.vs-end').click(); await page.waitForTimeout(2000);
 const problems = await page.locator('[data-visit-problem]').evaluateAll(els => els.map(e => e.getAttribute('data-visit-problem')));
 const body = (await page.locator('.nv-main').innerText()).replace(/\s+/g, ' ');
 ok((await page.locator('[data-visit-state="ended"]').count()) === 1 && (await page.locator('.nv-visit').count()) === 0, '4 ended: the page says so and the bar no longer carries a visit');
@@ -151,13 +154,14 @@ const bRow = await t.words('[data-home-customer="Business B"]');
 ok((await page.locator('[data-consultant-home]').count()) === 1 && /^Good (morning|afternoon|evening)/.test(await t.words('.ch-hi')) && JSON.stringify(rows) === JSON.stringify(['Branston', 'Business B']),
   `6 the home: greeting, a row a customer (${rows.join(', ')})`);
 ok(new RegExp(`engagement under way · last visit ${dayWord} · 1 open`).test(bRow), `6 Business B’s row in words: "${bRow}"`);
-ok((await page.locator('[data-home-visit]').count()) === 1 && (await page.getByRole('button', { name: 'Start a visit' }).count()) >= 1, '6 recent visits and Start a visit');
+ok((await page.locator('[data-home-visit]').count()) === 1 && (await page.getByRole('button', { name: 'Start a visit report' }).count()) >= 1, '6 recent visits and Start a visit');
 
 /* 7 — BACK AT BRANSTON */
 await page.locator('[data-home-customer="Branston"] .lt-row').click(); await page.waitForTimeout(2500);
-ok(page.url().endsWith('#/story') && (await t.words('.nv-client-l')) === 'Branston', `7 its row: Branston’s Story, the bar saying "${await t.words('.nv-client-l')}"`);
+ok(page.url().endsWith('#/ai') && (await t.words('.nv-client-l')) === 'Branston', `7 its row: Branston in Luna, the bar saying "${await t.words('.nv-client-l')}"`);
 await t.go('#/snags', 3000);
-const sb = (await page.locator('.nv-main').innerText());
+await page.getByText('BRANSTON-ONLY sealer drift', { exact: true }).first().waitFor();
+const sb = await page.locator('.nv-main').innerText();
 ok(!sb.includes('VISIT-B') && sb.includes('BRANSTON-ONLY'), '7 Problems: Branston’s, nothing of Business B');
 
 /* 8 — KEPT AFTER A RELOAD */
@@ -176,7 +180,7 @@ ok((await t.wide()) <= 0, `9 the phone: the visit’s page nothing off the side 
 await page.evaluate(async id => { (await import('/src/lib/visits.ts')).setVisitInHand(null); const v = (await import('/src/lib/visits.ts')).visitsOf(await (await import('/src/db.ts')).listAllStudies()).find(x => x.id === id); await (await import('/src/db.ts')).patchStudy(v.storyId, cur => ({ facts: { ...cur.facts, visits: cur.facts.visits.map(x => (x.id === id ? { ...x, endedAt: undefined } : x)) } })); (await import('/src/lib/visits.ts')).setVisitInHand({ storyId: v.storyId, id }); }, visit.id);
 await page.waitForTimeout(1200);
 const barRight = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.nv-top > *')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect().right)) - window.innerWidth);
-ok((await page.locator('.nv-visit-b').count()) === 1 && barRight <= 0 && (await page.locator('.nv-visit-b').evaluate(e => e.getBoundingClientRect().height)) >= 44,
-  `9 the phone: the bar with the client and the visit in hand — nothing past the edge (${barRight}), the visit 44 px`);
+ok((await page.locator('.nv-client-b').count()) === 1 && barRight <= 0 && (await page.locator('.nv-client-b').evaluate(e => e.getBoundingClientRect().height)) >= 44,
+  `9 the phone: the named customer control with an active report — nothing past the edge (${barRight}), the visit 44 px`);
 
 await t.finish('Visits and the consultant’s home: proved');

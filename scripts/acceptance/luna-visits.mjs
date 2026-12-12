@@ -65,8 +65,7 @@ await card.getByRole('button', { name: 'Do it' }).click();
 await answered(1);
 const made = await page.evaluate(async () => { const v = await import('/src/lib/visits.ts'); const vs = v.visitsOf(await (await import('/src/db.ts')).listAllStudies()); return { vs: vs.map(x => [x.client, x.site, x.brief]), hand: v.storedVisit()?.id === vs[0]?.id }; });
 ok(JSON.stringify(made.vs) === JSON.stringify([['Business B', 'Leeds', 'look at their production performance']]) && made.hand, `2 Do it: the customer and the visit made, in hand (${JSON.stringify(made)})`);
-const dayWord = await page.evaluate(() => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
-ok((await t.words('.nv-client-l')) === 'Business B' && (await t.words('.nv-visit-l')) === `Visit ${dayWord}`, `2 the top bar: "${await t.words('.nv-client-l')}" · "${await t.words('.nv-visit-l')}"`);
+ok((await t.words('.nv-client-l')) === 'Business B' && !await page.locator('[data-visit-badge]').count(), 'The customer is visible without a separate visit gate');
 
 /* 3 — THE NEXT TURN CARRIES THE CLIENT AND THE VISIT */
 plan = [() => ({ ok: true, reply: 'Noted.' })];
@@ -114,7 +113,7 @@ plan = [
 await send('End the visit at Business B');
 await page.waitForSelector('[data-card="end_visit"][data-card-status="waiting"]', { timeout: 10000 }).catch(() => undefined);
 const ec = page.locator('[data-card="end_visit"]').last();
-ok(/End the visit at Business B/.test((await ec.innerText()).replace(/\s+/g, ' ')) && (await page.locator('.nv-visit').count()) === 1, '6 end_visit is a card; the visit still in hand while it waits');
+ok(/End the visit at Business B/.test((await ec.innerText()).replace(/\s+/g, ' ')) && !!await page.evaluate(async ()=>(await import('/src/lib/visits.ts')).storedVisit()), '6 end_visit is a card; the visit still in hand while it waits');
 await ec.getByRole('button', { name: 'Do it' }).click();
 await answered(5);
 const ended = await page.evaluate(async () => { const v = await import('/src/lib/visits.ts'); return { hand: v.storedVisit(), ended: v.visitsOf(await (await import('/src/db.ts')).listAllStudies())[0].endedAt != null }; });
