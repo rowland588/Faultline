@@ -1,8 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LunaDrawer } from '../LunaDrawer';
 import { newConversation } from '../conversation';
+
+const scope = vi.hoisted(() => ({ ready: true }));
+vi.mock('../../lib/activeClient', async importOriginal => {
+  const original = await importOriginal<typeof import('../../lib/activeClient')>();
+  return { ...original, useClientScope: () => ({ ...original.clientScope([], [], ''), ready: scope.ready }) };
+});
+beforeEach(() => { scope.ready = true; });
 
 const none = () => undefined;
 
@@ -25,7 +32,7 @@ describe('the Notes drawer on a customer with nothing yet', () => {
   });
 
   it('offers Continue walk – place, when, once a walk is kept', () => {
-    const at = Date.now() - 3600_000;
+    const at = new Date().setHours(12, 0, 0, 0);
     const note = newConversation({ id: 'w1', at, name: 'AI Mode', note: true });
     const f = note.facts as unknown as Record<string, unknown>;
     f.turns = [{ id: 't1', at, kind: 'typed', text: 'divider jammed' }];
@@ -35,5 +42,10 @@ describe('the Notes drawer on a customer with nothing yet', () => {
     }));
     expect(html).toContain('data-walk-continue-last');
     expect(html).toContain('Continue walk – U3 Divider, today');
+    scope.ready = false;
+    const pending = renderToStaticMarkup(createElement(LunaDrawer, {
+      all: [note], folders: [], onOverview: none, onPick: none, onNewNote: none, onStartWalk: none, onResumeWalk: none, onArtifact: none, onOpenFolder: none, onGone: none,
+    }));
+    expect(pending).not.toContain('data-walk-continue-last');
   });
 });

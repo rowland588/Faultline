@@ -10316,7 +10316,8 @@ label.ax-done-on, .pc-closed-on { flex: 0 0 auto; max-width: 260px; }
 /* While a sheet is open it steps aside — it sat over the sheet's own buttons
    ("Move 1" under "Open", found by the Problems acceptance) — and is back
    the moment the sheet closes. */
-body:has(.sheet-scrim) .pdfr { display: none; }
+body:has(.sheet-scrim) .pdfr,
+body:has([data-luna-shown] [data-dashboard-open]) .pdfr { display: none; }
 /* While the bar is up the page keeps room for it at its foot, so it never
    sits over the last fields of a form (walkthrough, 25 October: it covered a
    problem's Whose and Due, pages after the report it was for). */

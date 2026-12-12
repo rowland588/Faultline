@@ -157,6 +157,7 @@ import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from 
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
+import { customerKey } from '../lib/customers';
 import { activeClientNow, chosenClient, clientScope, onActiveClient, useStoredClient } from '../lib/activeClient';
 import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
@@ -318,6 +319,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     if (placeQ && placeQ !== lastPlace.current) setOpen({ key: uid() });
     lastPlace.current = placeQ || lastPlace.current;
   }, [placeQ]);
+  const canLeaveConversation = useRef<() => boolean>(() => true);
   // The Luna host stays mounted between customers. Start the next customer's work
   // in a fresh conversation before a new attachment can inherit the previous owner.
   useEffect(() => {
@@ -327,6 +329,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       if (next === previous) return;
       previous = next;
       setWalkAsk(null);
+      if (!canLeaveConversation.current()) return;
       setOverviewId(undefined);
       setViewFolder(undefined);
       setOpen({ key: uid() });
@@ -490,7 +493,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -514,7 +517,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -575,8 +578,9 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
+function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
+  canLeave: { current: () => boolean };
   /** Stop the note and show Notes. The lines already kept stay there. */
   onEndNote?: () => void;
   /** The next new chat is a note: lines stay until Luna is addressed. */
@@ -1208,6 +1212,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     if (!bound && project) {
       const folder = await getStudy(project);
       if (folder && isLunaFolder(folder)) bound = customerOfFolder(folder);
+    }
+    const active = await activeClientNow();
+    if (bound && active.several && active.client && customerKey(active.client) !== customerKey(bound)) {
+      setImported(`This conversation belongs to ${bound}. Start a new chat to add a file for ${active.client}.`);
+      return;
     }
     const owner = await ownerFor(cur?.scope.lineId, bound);
     if ('owner' in owner) go(owner.owner);
@@ -2309,6 +2318,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
   };
 
   const sending = useRef(false);
+  useLayoutEffect(() => {
+    canLeave.current = () => !takingDownRef.current && !typingRef.current.trim() &&
+      !sending.current && !asking && !voiceOn.current && !wbRunning.current.size && !(making.current && !sid.current) && !waits.current.size;
+    return () => { canLeave.current = () => true; };
+  }, [canLeave, asking]);
   const send = (words?: string, sourceTurn?: string, heard = false): Promise<void> => {
     if (sending.current || asking) return Promise.resolve();
     sending.current = true;

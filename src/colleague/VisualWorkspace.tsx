@@ -205,7 +205,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
   const recorded = dated.length ? dated[0].label + (dated.length > 1 ? ' – ' + dated[dated.length - 1].label : '') : '';
   const showFilters = canRegen && (periods.length > 0 || lines.length > 0 || kpiIds.length > 0);
-  return <div className="luna-art-preview">
+  return <div className="luna-art-preview" data-dashboard-open={visible && hasRecipe ? true : undefined}>
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();

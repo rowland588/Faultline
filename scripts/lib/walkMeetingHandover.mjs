@@ -123,4 +123,5 @@ export async function walkMeetingHandover(t) {
   const persisted = await page.evaluate(async text => (await (await import('/src/db.ts')).listAllStudies())
     .filter(s=>s.facts.note && s.facts.turns.some(turn=>turn.text===text)).map(s=>s.id),followUp);
   ok(persisted.length===1 && persisted[0]!==originalWalk, 'Quick desktop navigation keeps the meeting line and leaves the resumed walk open');
+  return { walkId: originalWalk, lineId };
 }
