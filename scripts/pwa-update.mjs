@@ -8,12 +8,13 @@ import { join, extname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const root = mkdtempSync(join(tmpdir(), 'faultline-pwa-'));
-const build = id => new Promise((done, fail) => {
-  const child = spawn('npx', ['vite', 'build', '--outDir', join(root, id), '--emptyOutDir'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FAULTLINE_BUILD_ID: id, FAULTLINE_BUILD_STAMP: id, VITE_SUPABASE_URL: 'https://testproj.supabase.co', VITE_SUPABASE_ANON_KEY: 'testkey' } });
+const build = (id, cwd) => new Promise((done, fail) => {
+  const child = spawn('npx', ['vite', 'build', '--outDir', join(root, id), '--emptyOutDir'], { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FAULTLINE_BUILD_ID: id, FAULTLINE_BUILD_STAMP: id, VITE_SUPABASE_URL: 'https://testproj.supabase.co', VITE_SUPABASE_ANON_KEY: 'testkey' } });
   let output = ''; child.stdout.on('data', x => { output = (output + x).slice(-8000); }); child.stderr.on('data', x => { output = (output + x).slice(-8000); });
   child.on('error', fail); child.on('exit', code => { if (code) fail(new Error(output)); else { console.log(`PASS production build ${id}`); done(); } });
 });
-await build('update-A'); await build('update-B');
+await build('update-A', process.env.PRIOR_RELEASE_DIR || process.cwd());
+await build('update-B', process.cwd());
 let current = 'update-A';
 const types = { '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 const server = createServer(async (req, res) => {
@@ -59,7 +60,7 @@ try {
   if (!await page.locator('[data-acct-update]').innerText().then(x => x.includes('update-A'))) throw new Error('Offline attempt replaced the running build');
   console.log('PASS offline update explains failure and retains installed build');
   await ctx.setOffline(false); current = 'update-B';
-  await check(); await page.waitForEvent('load');
+  await Promise.all([page.waitForEvent('load'), check()]);
   await openAccount(); await page.locator('[data-acct-update]').filter({ hasText: 'Build update-B' }).waitFor();
   const retained = await page.evaluate(async () => ({ work: await new Promise((done, fail) => { const req = indexedDB.open('faultline-update-proof', 1); req.onsuccess = () => { const db = req.result; const get = db.transaction('saved').objectStore('saved').get('proof'); get.onsuccess = () => { done(get.result); db.close(); }; get.onerror = () => fail(get.error); }; req.onerror = () => fail(req.error); }), cache: await (await (await caches.open('faultline-update-proof')).match('/proof'))?.text() }));
   if (retained.work !== 'keep this work' || retained.cache !== 'keep this cache') throw new Error('An update discarded saved data or origin caches');
@@ -70,4 +71,24 @@ try {
   await page.getByText(words,{exact:true}).last().waitFor();
   if (page.url() !== noteUrl) throw Error('The installed update lost the open note');
   console.log('PASS original note reopens on the new build while offline');
+  const followUp = 'The next shift moved the blue label onto the guard.';
+  await page.getByRole('textbox', { name: 'Write a line' }).fill(followUp);
+  await page.getByRole('button', { name: 'Back to Notes' }).click();
+  await notes.locator('[data-conv]').filter({ hasText: words }).click();
+  await page.getByText(followUp, { exact: true }).last().waitFor();
+  if (page.url() !== noteUrl) throw Error('The follow-up was saved in another note');
+  current = 'update-A';
+  await ctx.setOffline(false);
+  await Promise.all([page.waitForEvent('load'), check()]);
+  await openAccount();
+  await page.locator('[data-acct-update]').filter({ hasText: 'Build update-A' }).waitFor();
+  await page.getByRole('dialog', { name: 'Account', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByText(followUp, { exact: true }).last().waitFor();
+  console.log('PASS previous release reads the follow-up written offline by the candidate');
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.getByText(words, { exact: true }).last().waitFor();
+  await page.getByText(followUp, { exact: true }).last().waitFor();
+  if (page.url() !== noteUrl) throw Error('Rollback lost the original note location');
+  console.log('PASS previous release reopens the same note offline with work from both builds');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }
