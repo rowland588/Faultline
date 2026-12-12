@@ -202,17 +202,18 @@ const review = demo.getByRole('region', { name: 'Measured action outcome' });
 ok(await review.getByText(/demo-carton-2026-11-10.csv/).isVisible() &&
   await review.getByText(/demo-carton-2026-11-14.csv/).count() === 0,
   'phone shows the baseline and waits for the follow-up shift');
-await speakInDemo('Add the follow-up shift', /2.1 after it/);
+await speakInDemo('Add the follow-up shift', /2\.1 after the revised trial/);
 ok(await review.getByText(/demo-carton-2026-11-14.csv · 2.1 min/).isVisible(),
   'phone adds the follow-up and recalculates the observed jam rate');
 await speakInDemo('Animate this', /film is in Artifacts/);
 const film = demo.frameLocator('iframe[title^="Demo film"]');
 await film.getByRole('button', { name: 'Play', exact: true }).waitFor();
-await film.getByText('Chart values (2 rows)').click();
+await film.getByText('Chart values (3 rows)').click();
 const filmRows = await film.getByRole('row').allInnerTexts();
 ok(filmRows.some(row => row.includes('Baseline') && row.includes('6 min/scheduled hour')) &&
+  filmRows.some(row => row.includes('First trial') && row.includes('7.8 min/scheduled hour')) &&
   filmRows.some(row => row.includes('Follow-up') && row.includes('2.1 min/scheduled hour')),
-  'opened film keeps both dated values and units from the screen');
+  'opened film keeps the baseline, unsuccessful first trial and revised trial with their units');
 await film.getByRole('button', { name: 'Next', exact: true }).click();
 await film.getByRole('heading', { name: 'Set and lock the carton infeed guide' }).first().waitFor();
 await film.getByRole('button', { name: 'Next', exact: true }).click();
