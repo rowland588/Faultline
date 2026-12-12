@@ -48,7 +48,7 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
 }
 
 const safe = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 export function sheetTitle(s: ObservationSheet) {
   return (s.line ? s.line + ' · ' : '') + (s.massWaste ? 'Speed and waste' : s.factor + ' and ' + s.response);
 }

@@ -88,7 +88,7 @@ export const roomLessons = [
     match: /training|teach|lesson|theory of constraints/i,
     example: 'Make a presentation explaining the Theory of Constraints',
     voice:
-      'I teach when you ask. Here is the opening of a Theory of Constraints lesson. A general subject can start from the topic. Instructions for your own machine need your source.',
+      'I teach when you ask. Here is the opening of a Theory of Constraints lesson. A general subject can start from the topic. Instructions for your own machine need your source. With a written guide open, ask me to rewrite a section for the next shift.',
   },
   {
     id: 'followup',

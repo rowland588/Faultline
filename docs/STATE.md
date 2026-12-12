@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Open document revisions · 12 December 2026
+
+With an authored text report or its current HTML edition open in its original chat, ask “Rewrite the opening paragraph in this document for the incoming lead.” Luna gives the model the current section IDs and a bounded excerpt. The editor targets the same report, preserves untouched sections and re-exports an open HTML edition into the same Artifact. The scripted browser exercise checks the request, saved identity, changed paragraph, untouched table and refreshed preview. This path covers authored text documents. Standalone paper forms, workbooks and unrelated Artifacts have separate editing behaviour.
+
 ## Paper observation sheets · 12 December 2026
 
 Speed and waste studies include aligned speed and waste time plots and a paired scatter plot. The writable PDF and plotting workbook share the collection method. The workbook uses observation timestamps and matched material windows, preserving collection lag.

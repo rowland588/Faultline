@@ -1,3 +1,4 @@
+import { openDocumentRevision, revisionContext } from '../colleague/documentRevision';
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
@@ -1461,6 +1462,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       let reportNumber = 0;
       let assignmentNumber = 0;
       const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const revision = !site && !writing && workOpen && sid.current === cid
+        ? openDocumentRevision(request, work, outs.reports, outs.artifacts) : undefined;
       const turnContext = () => ({...ctx(), readingWords: latestWords});
       const workingPreferences = () => [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
@@ -1478,6 +1481,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       const focusedConversation = async () => {
         const base = await conversationFocus(cid, focusExtra, ctx());
+        if (revision) {
+          const study = await getStudy(cid);
+          const current = study && outputsOfConversation(study).reports.find(r => r.id === revision.report.id);
+          return current ? revisionContext(current) + '\n' + base : base;
+        }
         if ((!workOpen && !fromDashboardShelf) || work?.kind !== 'artifact') return base;
         const allowed = await artifactsInHand({...ctx(), conversationId: cid}, folderId);
         const current = allowed.find(artifact => artifact.id === work.id);
@@ -1558,6 +1566,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if (revision && (call.name === 'build_report' || call.name === 'patch_report')) {
+            const input = call.input as {reportId?:string; sections?:unknown; op?:string} | undefined;
+            if (input?.reportId && input.reportId !== revision.report.id)
+              return {ok:false,why:'Edit only the open document ' + revision.report.id + '.'};
+            if (input?.sections && input.op !== 'add')
+              return {ok:false,why:'Use a section operation on the open document. Replace the named section or add new content explicitly.'};
+            call = {...call, input:{...input,reportId:revision.report.id}};
+          }
           const file = site && selectedRead(call, selected);
           const priorResult = (call.input as {from?:string} | null)?.from;
           if (site && priorResult && !briefOutputs.has(priorResult)) return {ok:false,why:'That earlier result was not selected for this brief.'};
@@ -1678,7 +1694,10 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           return { ...rest, ...(dashboardRef ? {artifactId:dashboardRef.id} : {}), ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
         let dashboardSaid = '';
-        if (!dashboardRef && !end.stopped && !stopAsk.current && writing?.html) {
+        if (revision?.html && [...steps.values()].some(step => step.status === 'done' && step.refs.some(ref =>
+          ref.kind === 'convreport' && ref.id.split('@')[0] === revision.report.id))) {
+          dashboardSaid = await exportDocument(cid, { reportId: revision.report.id });
+        } else if (!dashboardRef && !end.stopped && !stopAsk.current && writing?.html) {
           const hasDocument = [...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'));
           if (hasDocument) dashboardSaid = await exportDocument(cid, { turnId: rid });
           else if (!end.reply.trim().endsWith('?')) {

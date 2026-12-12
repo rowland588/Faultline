@@ -20,10 +20,12 @@ it('understands the format before the topic', () => {
 
 it('makes the requested five-asset capacity document, and preserves custom briefs for the writer', () => {
   const words = 'Make me a document to go and study line capacity across a line that has 5 assets';
-  const request = writingRequest(words)!;
+  const request = writingRequest(words);
+  if (!request) throw new Error(words);
   const draft = libraryDocument(request);
   expect(draft?.title).toContain('5 assets');
   expect(draft?.sections[1].text?.match(/\| \d+ ______/g)).toHaveLength(5);
-  expect(libraryDocument(writingRequest(words + ' with a page of interview questions')!)).toBeUndefined();
+  const custom = writingRequest(words + ' with a page of interview questions');
+  expect(custom && libraryDocument(custom)).toBeUndefined();
   expect(writingRequest('Write a supplier letter about returning damaged totes')?.kind).toBe('letter');
 });
