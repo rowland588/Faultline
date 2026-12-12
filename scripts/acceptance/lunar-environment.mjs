@@ -228,7 +228,7 @@ ok((await t.wide()) <= 0 && small === 0, `8 a phone: nothing off the side, the b
 /* on a phone ☰ is the bar’s hamburger (24 November — ChatGPT Android); Everything is in Settings; Open factory is not on the first screen */
 ok((await page.locator('.nv-top [data-ai-chats]:visible').count()) === 1 && (await page.locator('.nv-top [data-luna-menu] button:visible').count()) === 1 && (await page.locator('.nv-top [data-everything-open]:visible').count()) === 0 && (await page.locator('.nv-top [data-env-lines]').count()) === 0 && (await page.locator('.ai-head').evaluate(e => e.getBoundingClientRect().height)) <= 1, '8 a phone: ☰ and Settings in the bar, no row of her own under it, Open factory out of the way');
 await page.locator('.nv-top [data-ai-chats]').click(); await page.waitForTimeout(400);
-ok((await page.locator('.sheet-scrim[data-env-drawer="left"] .sheet[aria-label="Chats"]').count()) === 1, '8 ☰ opens the left drawer of chats');
+ok((await page.locator('.sheet-scrim[data-env-drawer="left"] .sheet[aria-label="Notes & chats"]').count()) === 1, '8 ☰ opens the left drawer of chats');
 ok((await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-projects]').count()) === 1 && (await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-library]').count()) === 1 && (await page.locator('.sheet-scrim[data-env-drawer="left"] [data-luna-chats]').count()) === 1 && (await page.locator('.sheet-scrim[data-env-drawer="left"] [data-ai-new]').count()) === 1, '8 the drawer holds Projects, Library, Chats and New chat');
 const chatsCol = await page.evaluate(() => {
   const scrim = document.querySelector('.sheet-scrim[data-env-drawer="left"]');

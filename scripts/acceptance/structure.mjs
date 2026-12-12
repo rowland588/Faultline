@@ -108,9 +108,9 @@ const shown = async l => (await l.count()) > 0 && await l.first().isVisible();
    rail and the phone's bar are one menu on every page; a scope's own pages are the tabs across the top. */
 const LIMIT = { factory: 3, line: 8, project: 18 };   /* the factory: Overview · Story · Lines · Set up (13 November, docs/OVERVIEW.md — the overview is a page of the Factory, so a tab; it was Story · Lines · Set up (27 October, the line is home; 8 November, the Story is home — S5, the board its Lines tab) */
 const MENU = 'Luna · Tools · Actions · Projects';   /* Tools and Reports tabs of each place since 16 November (docs/NAV.md N3) */ //   /* Luna first (Faultline, 11 November), Today next (W7) */
-const ONE_BAR_FACTORY = 'Luna · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November */ //   /* Problems the line's, 27 October */
-const ONE_BAR_PROJECT = 'Luna · Tools · Problem · Actions · More';   /* stage-gate project phone bar (A3) */
-const ONE_BAR_6M = 'Luna · Tools · Problem · Actions · More';   /* 6M / lever-tree project phone bar */
+const ONE_BAR_FACTORY = 'Luna · Tools · Add problem · Actions · More';   /* Tools a tab of each place since 16 November */ //   /* Problems the line's, 27 October */
+const ONE_BAR_PROJECT = 'Luna · Tools · Add problem · Actions · More';   /* stage-gate project phone bar (A3) */
+const ONE_BAR_6M = 'Luna · Tools · Add problem · Actions · More';   /* 6M / lever-tree project phone bar */
 const BAR_OK = new Set([ONE_BAR_FACTORY, ONE_BAR_PROJECT, ONE_BAR_6M]);
 for (const width of [1360, 390]) {
   const { ctx, page, go, sd } = await device(width, 'team');
@@ -136,7 +136,12 @@ for (const width of [1360, 390]) {
       };
     });
     /* Luna now keeps the same workspace navigation and is checked here too. */
-    const kind = scopeOf(got.scope);
+    const visitClient = pg.name === 'A visit' ? await page.evaluate(async () => {
+      const { visitsOf } = await import('/src/lib/visits.ts');
+      const visitId = location.hash.split('/visit/')[1]?.split('?')[0];
+      return visitsOf(await (await import('/src/db.ts')).listAllStudies()).find(visit => visit.id === visitId)?.client;
+    }) : undefined;
+    const kind = visitClient && got.scope === visitClient ? 'factory' : scopeOf(got.scope);
     if (!kind) { unnamed.push(`${pg.name}: "${got.said}"`); continue; }
     if (kind === 'home') continue;
     /* Luna product home (23 November): no factory menu, rail or phone bar — structure proved by lunar-environment.mjs */

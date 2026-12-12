@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Dashboard freshness and shop-floor capture · 12 December 2026
+
+After a source check fails the dashboard shows the last saved figures and the time of its last successful check. Its live label returns after a successful reconnection. Capability studies retain their large Good and Failed counting buttons on a phone. The original full-gate failures and repeat checks are recorded in [the release ledger](https://github.com/rowland588/Faultline/issues/221).
+
 ## Independent work, customer scope and trial history · 12 December 2026
 
 The [readiness journeys](LUNA-PRODUCTION-READINESS.md) cover independent entry and later linking. The main-branch full gate reproduced a linked workbook recorded under the previous customer. The repair starts a new context on customer switch and restricts generic recall to the current context. Project action comparisons retain previous trials in the action editor, saved readers and customer reports. The walk regression places a synthetic photograph through the phone file input and checks the embedded image in the downloaded PDF. A later workbook correction updates the same dashboard while both independent capacity measurements and the issued walk report retain their original contents. Opening the dashboard temporarily puts away the download notice so its data controls work on a phone. Release and remaining acceptance evidence belong in [issue 221](https://github.com/rowland588/Faultline/issues/221).

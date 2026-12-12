@@ -132,8 +132,8 @@ for (const old of ['#/start', '#/methods', '#/design', '#/design?say=Line%202%20
 
 /* 6 — the phone */
 await page.setViewportSize({ width: 390, height: 800 });
-const BAR_FACTORY = 'Luna · Tools · Problem · Actions · More';   /* Tools a tab of each place since 16 November (docs/NAV.md N3) */ //   /* Problems the line's, 27 October */
-const BAR_PROJECT = 'Luna · Tools · Problem · Actions · More';   /* project-scoped bar (A3) */
+const BAR_FACTORY = 'Luna · Tools · Add problem · Actions · More';   /* Tools a tab of each place since 16 November (docs/NAV.md N3) */ //   /* Problems the line's, 27 October */
+const BAR_PROJECT = 'Luna · Tools · Add problem · Actions · More';   /* project-scoped bar (A3) */
 for (const [h, want] of [['#/story', BAR_FACTORY], ['#/room', BAR_FACTORY], ['#/projects', BAR_FACTORY], ['#/factory', BAR_FACTORY], [projectAt, BAR_PROJECT]]) {
   await go(h);
   const five = (await page.locator('.nv-bar .nv-bi').allInnerTexts()).map(flat).join(' · ');

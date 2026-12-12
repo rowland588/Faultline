@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+A dashboard with an unavailable workbook labels its figures as last saved and shows its last successful check. In a capability study the Good and Failed buttons retain their 72-pixel touch targets on phones.
+
 In Luna, generic Continue and recall use the customer and project being viewed. Switching customer starts a fresh working context. The project's action measurement editor shows earlier trials alongside the current comparison. See [production readiness](LUNA-PRODUCTION-READINESS.md).
 
 On workbook dashboards, Overview prioritises operating measures. Full analysis retains the row and field counts used to check those measures. A count can headline its own result or carry a target. The room demo’s weekly downtime board shows its number of weekly readings in Full analysis.

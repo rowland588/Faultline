@@ -8,14 +8,14 @@ const shots = process.env.UI_REVIEW_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 await p.evaluate(async id => { const db = await import('/src/db.ts'); await db.patchWorkspaceRecord(id, { clientName: 'Acme Foods', siteName: 'Hull', areaName: 'Packing' }); }, sd.line7WsId);
 await t.go(`#/project/${sd.methodProjectId}`);
-ok((await p.locator('.nv-bar').innerText()).includes('Factory') && !(await p.locator('.nv-bar').innerText()).includes('Timeline'), 'method projects retain global navigation');
+ok((await p.locator('.nv-bar').innerText()).includes('Luna') && !(await p.locator('.nv-bar').innerText()).includes('Timeline'), 'method projects retain global navigation');
 await p.locator('.nv-bar button').filter({ hasText: 'More' }).click();
 await p.locator('.nv-sheet .nv-ri').first().waitFor();
 ok(await p.locator('.nv-sheet .nv-ri').count() > 0, 'More contains real destinations');
 await t.go(`#/project/${sd.methodProjectId}`);
 ok((await p.locator('.scope-page-picker select option').allInnerTexts()).join(' · ') === 'Overview · Actions · Problems · Tools · Reports · More', 'method project shows six clear pages');
 await p.locator('.scope-page-picker select').selectOption({ label: 'More' });
-ok((await p.locator('.nv-scope-more .nv-ri-l').allInnerTexts()).join(' · ') === 'Journey · Notes · Details', 'method project keeps secondary pages in More');
+ok((await p.locator('.nv-scope-more .nv-ri-l').allInnerTexts()).join(' · ') === 'Journey · Meeting points · Details', 'method project keeps secondary pages in More');
 await p.locator('.nv-scope-more .nv-ri').filter({ hasText: 'Journey' }).click();
 await p.waitForFunction(() => /\/journey/.test(location.hash) && document.querySelector('.scope-page-picker select')?.value === 'pmore', null, { timeout: 5000 }).catch(() => {});   /* the picker read once Journey has opened, not mid-navigation */
 ok(await p.locator('.scope-page-picker select').inputValue() === 'pmore', 'Journey retains its project context in More');
