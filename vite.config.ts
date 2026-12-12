@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import identity from './src/brand/identity.json';
 import { isAppNavigation, navigationHandler } from './src/lib/navigationShell';
-import { PRECACHE_GLOBS, choosePrecache } from './src/lib/shellPrecache';
+import { PRECACHE_GLOBS, choosePrecache, offlineWalkAssets } from './src/lib/shellPrecache';
 import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 /* Set once the build's out dir is known, including a test build's --outDir. */
 let builtDir = resolve('dist');
+let walkAssets = new Set<string>();
 
 // Luna — local-first PWA. The service worker precaches the app shell so it
 // launches with no network (data already lives in IndexedDB); autoUpdate keeps
@@ -47,7 +48,17 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    { name: 'faultline-build-dir', configResolved(config) { builtDir = resolve(config.root, config.build.outDir); } },
+    {
+      name: 'luna-offline-assets',
+      enforce: 'post',
+      configResolved(config) { builtDir = resolve(config.root, config.build.outDir); },
+      generateBundle(_, bundle) {
+        walkAssets = offlineWalkAssets(Object.values(bundle).flatMap(item => item.type === 'chunk' ? [{
+          fileName: item.fileName, name: item.name, isEntry: item.isEntry, imports: item.imports,
+          css: Array.from(item.viteMetadata?.importedCss ?? []),
+        }] : []));
+      },
+    },
     { name: 'faultline-version',
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: version }); },
       configureServer(server) { server.middlewares.use('/version.json', (_req, res) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(version); }); },
@@ -96,7 +107,7 @@ export default defineConfig({
         manifestTransforms: [entries => {
           let html: string | null = null;
           try { html = readFileSync(resolve(builtDir, 'index.html'), 'utf8'); } catch { html = null; }
-          return { manifest: choosePrecache(entries, html), warnings: [] };
+          return { manifest: choosePrecache(entries, html, walkAssets), warnings: [] };
         }],
         /* `/` must not be answered from the precached index. That cache-first
            match is what kept the old sign-in on screen while the network had Luna. */
