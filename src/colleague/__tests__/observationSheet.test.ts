@@ -11,6 +11,9 @@ describe('an observation sheet from a floor question', () => {
     const s = requestedObservationSheet(
       'make me a waste for line x want to track the correlation between speed and waste',
     );
+    expect(requestedObservationSheet('Make a sheet for Line Cellox B to track speed and waste')?.line).toBe(
+      'Line Cellox B',
+    );
     expect(s).toMatchObject({ line: 'Line X', massWaste: true });
     expect(
       requestedObservationSheet('What is the correlation between speed and waste on Line X?'),

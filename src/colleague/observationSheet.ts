@@ -27,13 +27,11 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
     !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text)
   )
     return;
-  const quoted = text.match(/\bline\s+["“]([^"”]{1,45})["”]/i);
-  const named =
-    text.match(/\bline\s+([\p{L}\d_-]+(?:\s+(?:[A-Z]\b|\d+\b))?)/u) ?? text.match(/\bline\s+([\p{L}\d_-]+)/iu);
-  const line =
-    quoted || named
-      ? 'Line ' + cleanLabel((quoted ?? named)![1]).replace(/^([a-z])$/, (x) => x.toUpperCase())
-      : '';
+  const named = text.match(
+    /\bline\s+(?:["“]([^"”]+)["”]|([^,.;:?!\n]+?)(?=\s+(?:(?:i|we)\s+(?:want|need)|(?:want|need)\s+to|to\s+(?:compare|record|track|study|measure)|where|because)\b|[,.;:?!\n]|$))/iu,
+  );
+  const label = cleanLabel(named?.[1] ?? named?.[2] ?? '');
+  const line = label ? 'Line ' + label.replace(/^([a-z])$/, (x) => x.toUpperCase()) : '';
   if (
     /\bspeed\b/i.test(text) &&
     /\bwaste\b/i.test(text) &&
