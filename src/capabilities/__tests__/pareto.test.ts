@@ -7,7 +7,22 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import type { Observation } from '../../types';
 import type { CapCtx } from '../types';
-import { csvRows, downtimeTable, paretoEvidence, sameReason, type Source } from '../intel/pareto';
+import { ambiguousDowntimeColumns, csvRows, downtimeTable, paretoOfSource, paretoEvidence, sameReason, type Source } from '../intel/pareto';
+
+it('asks which duration matters when two time columns fit a downtime export', () => {
+  expect(ambiguousDowntimeColumns(['Date', 'Downtime reason', 'Duration (mins)', 'Lost time'])).toEqual(['Duration (mins)', 'Lost time']);
+  expect(ambiguousDowntimeColumns(['Date', 'Downtime reason', 'Duration (mins)', 'Stops'])).toEqual([]);
+});
+
+it('counts a high-volume export by recorded day and event count', () => {
+  const result = paretoOfSource({ basis: 'imported', label: 'Workbook', rows: [
+    { category: 'Microstop', at: new Date(2026, 9, 1).getTime(), events: 250_000, mins: 400 },
+    { category: 'Microstop', at: new Date(2026, 9, 2).getTime(), events: 150_000, mins: 200 },
+  ] });
+  expect(result.totalEvents).toBe(400_000);
+  expect(result.totalMins).toBe(600);
+  expect(result.confidence).toMatchObject({ days: 2, events: 400_000, level: 'thin' });
+});
 
 beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); vi.resetModules(); });
 

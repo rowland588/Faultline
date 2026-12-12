@@ -16,6 +16,7 @@
  *   7  the phone: Over to you's presses 44 px, nothing off the side
  *
  *   node scripts/acceptance/ai-pareto.mjs   (SMOKE_BASE, as smoke) */
+import * as XLSX from 'xlsx';
 import { openApp } from '../lib/tocBrowser.mjs';
 import { openLunaContext, openLunaFolds } from '../lib/lunaContext.mjs';
 import { openLineMore, openLineToolOptions } from '../lib/lineMore.mjs';
@@ -125,20 +126,33 @@ writeFileSync(csv, [
   `${secondDay},Line 3,Film break,14,2`,
   `${thirdDay},Line 3,Bag presentation,25,6`,
   `${thirdDay},Line 3,Label,abc,1`,
+  `${thirdDay},Line 30,Separate line,900,400`,
 ].join('\n'));
 const before = (await obsOf()).length;
-await page.locator('input[type="file"][aria-label="Choose a factory document"]').setInputFiles(csv);
-await page.waitForSelector('[data-imported]', { timeout: 8000 }).catch(() => undefined);
-const note = await t.words('[data-imported]');
-ok(/Read “line3-downtime-last-week\.csv” in code: 3 rows .*1 row left out — row 5 \(“Label”\) — “abc” is not a number\. Kept as imported evidence \[imp-/.test(note), `4 the file read in code, the row it could not read named: "${note.slice(0, 100)}"`);
-ok((await page.locator('.sheet, [role="dialog"]').filter({ hasText: 'whose factory' }).count()) === 0, '4 a downtime file is not taken for a factory document');
-const impId = /\[(imp-[a-z0-9]+)\]/.exec(note)?.[1];
-await round('I’ve attached last week’s downtime export.', [calls(['i1', 'import_table', {}], ['p4', 'pareto', { lineId: line, importId: impId }], ['pastDay', 'pareto', { lineId: line, importId: impId, days: 1 }]), then('The file agrees bag presentation leads.')]);
+const planBook = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(planBook, XLSX.utils.aoa_to_sheet([['Product', 'Plan'], ['Rolls', 370]]), 'Production');
+const planning = join(tmpdir(), 'separate-plan-' + process.pid + '.xlsx');
+writeFileSync(planning, XLSX.write(planBook, {type: 'buffer', bookType: 'xlsx'}));
+await page.locator('input[aria-label="Choose a factory document"]').setInputFiles([planning, csv]);
+await page.locator('[data-workbook-receipt]').last().waitFor({timeout: 60000});
+const attached = await page.evaluate(async () => (await (await import('/src/db.ts')).listAllStudies())
+  .flatMap(s => (s.facts.workbooks ?? []).filter(w => w.status === 'ready').map(w => w.name)));
+ok(attached.includes('line3-downtime-last-week.csv') && attached.includes(planning.split('/').at(-1)), '4 one selection retained the Excel plan and the separate downtime CSV');
+await round('Compare last week’s downtime file with the stops we timed.', [
+  calls(['i1', 'import_table', {}]),
+  body => {
+    const files = body.pending?.results?.find(r => r.id === 'i1')?.data?.imports;
+    const importId = files?.find(i => i.name.includes('line3-downtime-last-week.csv'))?.id ?? 'missing';
+    return calls(['p4', 'pareto', {lineId: line, importId}], ['pastDay', 'pareto', {lineId: line, importId, days: 1}])();
+  },
+  then('The file agrees bag presentation leads.')
+]);
 const i1 = result('i1'), p4 = result('p4'), pastDay = result('pastDay');
-ok(i1?.ok && /3 rows — reason “Downtime reason”, minutes “Duration \(mins\)”, count “Stops”, by line, dated/.test(i1.says), '4 import_table lists it with the columns found');
-ok(asks.at(-2)?.focus?.includes?.('Files read in code (imported evidence): “line3-downtime-last-week.csv”') || JSON.stringify(asks.slice(-3)).includes('Files read in code (imported evidence)'), '4 the gateway is told the file is there, as imported');
+const evidence = i1?.data?.imports?.find(i => i.name.includes('line3-downtime-last-week.csv'));
+ok(evidence?.rows === 4 && evidence.skipped.some(s => s.includes('Label') && s.includes('abc')), '4 the downtime tool identified the four valid rows and named the rejected reading');
+ok(i1?.ok && /reason “Downtime reason”, minutes “Duration \(mins\)”, count “Stops”, by line, dated/.test(i1.says), '4 the app exposes the workbook columns to the analysis tool');
 ok(p4?.ok && p4.data?.lead?.basis === 'measured' && p4.data.sources.some(s => s.basis === 'imported' && s.totalMins === 71 && s.totalEvents === 16), '4 pareto: the stopwatch still leads; the file ranked on its own');
-ok(/imported from a file \(“line3-downtime-last-week\.csv”\)/.test(p4?.says ?? ''), '4 said as imported, kept apart');
+ok(/imported from a file \(“line3-downtime-last-week\.csv/.test(p4?.says ?? ''), '4 said as imported, kept apart');
 ok(pastDay?.ok && pastDay.data?.lead?.basis === 'measured' && !pastDay.data.sources.some(s => s.basis === 'imported'), '4 a one-day window excludes last week’s imported rows and retains today’s stopwatch readings');
 ok((await obsOf()).length === before, '4 the line’s stops unchanged by the file');
 

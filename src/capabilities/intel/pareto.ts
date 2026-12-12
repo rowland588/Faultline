@@ -105,9 +105,15 @@ export function paretoOfSource(src: Source): SourcePareto {
   const byTime = timed ? rank(gs.map(g => ({ category: g.category, v: g.mins as number, mins: g.mins, ...(counted ? { events: g.events } : {}) }))) : undefined;
   const byCount = counted ? rank(gs.map(g => ({ category: g.category, v: g.events as number, events: g.events, ...(timed ? { mins: g.mins } : {}) }))) : undefined;
   const lines = [...new Set(src.rows.map(r => r.line).filter((l): l is string => !!l))];
-  const at = src.rows.flatMap(r => (r.at !== undefined ? Array.from({ length: Math.max(1, Math.round(r.events ?? 1)) }, () => r.at as number) : []));
+  const at: number[] = [];
+  let datedEvents = 0;
+  for (const row of src.rows) {
+    if (row.at === undefined) continue;
+    at.push(row.at);
+    datedEvents += row.events === undefined ? 1 : Math.round(row.events);
+  }
   const events = gs.reduce((n, g) => n + (g.events ?? 0), 0);
-  const conf: Confidence = at.length ? confidenceOf(at, 'stop')
+  const conf: Confidence = at.length ? confidenceOf(at, 'stop', datedEvents)
     : { level: events >= 60 ? 'fair' : events ? 'thin' : 'none', days: 0, events, says: events ? `${plural(events, 'stop')}, the days not known` : 'no stops counted in it' };
   return { basis: src.basis, label: src.label, ...(byTime ? { byTime } : {}), ...(byCount ? { byCount } : {}),
     ...(timed ? { totalMins: r1(gs.reduce((n, g) => n + (g.mins ?? 0), 0)) } : {}), ...(counted ? { totalEvents: events } : {}),
@@ -252,6 +258,17 @@ const HEAD = {
   line: /^(production )?line$/,
   date: /^(date|day|start|started|when|shift date)$/,
 };
+
+export function ambiguousDowntimeColumns(names: string[]): string[] {
+  for (const [kind, pattern] of Object.entries(HEAD)) {
+    const choices = names.filter(name => {
+      const label = name.trim().toLowerCase();
+      return pattern.test(label) && (kind === 'reason' || !HEAD.reason.test(label));
+    });
+    if (choices.length > 1) return choices;
+  }
+  return [];
+}
 
 /** A downtime table from its rows (the first holding the headings): the reason column, and minutes and/or a count. Undefined when the
  *  rows are not one — no reason column, or nothing to quantify it by. Times "h:mm:ss" are read; a value that is not a number is skipped

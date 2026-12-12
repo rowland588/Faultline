@@ -55,3 +55,8 @@ The separate file-link check used a simulated Microsoft private URL. On a phone-
 ## 12 December · equally frequent stops
 
 The synthetic upload has 120 stop rows, with 40 each for Film splice, Feed jam and Label check. Duration sums to 300, and Lost time sums to 720. Label check accounts for 280 minutes. The previous release incorrectly named Feed jam as the most frequent. In the neighbouring workbook one Film splice becomes a Feed jam: the totals stay fixed and Feed jam leads with 41 occurrences. Both runs belong in the ledger. The capped model exam is a separate check.
+
+
+## Line diagnosis with mixed workbooks · 12 December
+
+The phone and desktop Pareto workflow selects a separate Excel production plan and a CSV containing two lines, an invalid duration and dated stops. The independent expected values for Line 3 are 71 minutes and 16 stops. Another line contributes 900 minutes and 400 stops and must be excluded. Requesting the last day excludes the previous week's import. The original timed observations retain their identity. A deterministic model fixture exercises the app's normal conversation and tools. Record release status in [issue 221](https://github.com/rowland588/Faultline/issues/221).
