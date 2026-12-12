@@ -17,7 +17,7 @@ export const PLACES: Place[] = [
   { key: 'tools', label: 'Tools', to: '/tools', icon: 'chart', says: 'Every tool, study and calculator', words: 'tool capability pareto smed changeover balance capacity value stream sampling reliability control chart analysis 6m fishbone' },
   { key: 'library', label: 'Library', to: '/library', icon: 'document', says: 'Every report and paper made', words: 'reports pdf papers download saved copies print' },
   /* the customers themselves (21 November — Rowland: "Can't find archive client?") */
-  { key: 'customers', label: 'Customers', to: '/factory?customer=manage', icon: 'people', says: 'Add, archive or continue a customer (client)', words: 'customers clients business company new unarchive restore bring back reinstate put away finished' },
+  { key: 'customers', label: 'Customers', to: '/clients?customer=manage', icon: 'people', says: 'Add, archive or continue a customer (client)', words: 'customers clients business company new unarchive restore bring back reinstate put away finished' },
   /* the business's own systems Luna reads (docs/DATA-CONNECTIONS.md) — a place of its own since 20 November (Rowland: "Where is the connector … for Luna") */
   { key: 'connections', label: 'Data connections', to: '/factory/data', icon: 'cloud', says: 'The business’s own systems Luna reads', words: 'connect connector connectors connection link file sharepoint onedrive microsoft excel workbook spreadsheet csv mes erp import data send email outlook mail' },
 ];

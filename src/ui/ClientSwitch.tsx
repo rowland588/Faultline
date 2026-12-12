@@ -9,7 +9,7 @@ import { customerKey } from '../lib/customers';
 import { openStartVisit } from './StartVisit';
 
 export function ClientSwitch({ cs, here = [], onGoTo, always = false }: {
-  cs: ClientScope;
+  cs: ClientScope & { ready: boolean };
   always?: boolean;
   /** The clients of the line or project the page is of — another chosen there opens that client’s named work in Luna, never left on a page
    *  the bar no longer says. */

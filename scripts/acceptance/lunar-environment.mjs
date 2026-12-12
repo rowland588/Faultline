@@ -95,7 +95,7 @@ ok((await page.locator('[data-everything]').count()) === 0, '3 Escape closes it'
 const DEST = [
   ['problems', '#/snags', /Problem/i],
   ['connections', '#/factory/data', /Data connections/],
-  ['customers', '#/factory?customer=manage', /Set up/i],
+  ['customers', '#/clients?customer=manage', /Customers/i],
   ['actions', '#/actions', /Action/i],
   ['tools', '#/tools', /Tool/i],
   ['library', '#/library', /Library|Your work/i],

@@ -17,7 +17,7 @@ export const TOOL_PLACES: Place[] = [
   { kind: 'page', label: 'Add an area', href: '#/factory?add=area' },
   { kind: 'page', label: 'Data connections', sub: 'Connect a file or business system', href: '#/factory/data' },
   /* the customers themselves (21 November — Rowland: "Can't find archive client?"): found here too by "archive client", "customer" */
-  { kind: 'page', label: 'Customers — add, archive or continue a client', sub: 'Set up', href: '#/factory?customer=manage' },
+  { kind: 'page', label: 'Customers — add, archive or continue a client', sub: 'Customer directory', href: '#/clients?customer=manage' },
   { kind: 'page', label: 'Standing briefings — weekly', sub: 'Set up', href: '#/factory?standing=1' },
   { kind: 'page', label: 'Outlook — send this email from Luna', sub: 'Data connections', href: '#/factory/data?ms=1&mail=1' },
   { kind: 'page', label: 'Luna — make a report, send it, remind me tomorrow', sub: 'Ask Luna', href: '#/ai' },

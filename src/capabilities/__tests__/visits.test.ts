@@ -69,6 +69,10 @@ describe('the visit through the capabilities', () => {
     await reg.runCall(ctx(), call('start_visit', { client: 'Business B' }), { confirmed: true });
     const r = await reg.runCall(ctx(), call('switch_client', { client: 'branston' }), { confirmed: false });
     expect(r.ok && r.says).toMatch(/You are in Branston now.*The visit at Business B is still in hand/);
+    const current = await reg.runCall(ctx(), call('visit_state', {}), { confirmed: false });
+    expect(current.ok && current.says).not.toContain('Business B');
+    expect((await reg.previewCall(ctx(), call('end_visit', {}))).ok).toBe(false);
+    expect((await reg.previewCall(ctx(), call('end_visit', { client: 'Business B' }))).ok).toBe(true);
     expect(ac.storedClient()).toBe('Branston');
     const no = await reg.runCall(ctx(), call('switch_client', { client: 'Cobb Foods' }), { confirmed: false });
     expect(!no.ok && no.why).toMatch(/No customer called “Cobb Foods”/);
@@ -105,7 +109,7 @@ describe('the customers themselves — listed, archived and continued by Luna, e
     const r = await reg.runCall(ctx(), call('list_customers', {}), { confirmed: false });
     expect(r.ok && r.says).toBe('Customers in use: Branston — 1 line; Cobb Foods (York) — no lines yet. Archived — kept exactly as they were, in no list, and nothing of them is read: Dale Dairies — no lines yet. The person is in Cobb Foods. Putting one away is archive_customer and bringing one back is continue_customer — a card each, only when they ask for that customer by name.');
     expect(r.ok && r.data).toMatchObject({ inUse: [{ name: 'Branston', lines: 1 }, { name: 'Cobb Foods', site: 'York' }], archived: [{ name: 'Dale Dairies' }], inHand: 'Cobb Foods' });
-    expect(r.ok && r.refs).toEqual([{ kind: 'page', id: 'customers', label: 'Customers', href: '/factory?customer=manage' }]);
+    expect(r.ok && r.refs).toEqual([{ kind: 'page', id: 'customers', label: 'Customers', href: '/clients?customer=manage' }]);
   });
 
   it('archive_customer is a card: nothing until the yes; then out of every list with its records untouched; continue_customer brings it back', async () => {

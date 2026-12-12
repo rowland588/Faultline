@@ -107,7 +107,7 @@ ok(/You are in Branston now.*The visit at Business B is still in hand/.test(awai
 
 /* 6 — END THE VISIT, BY A CARD */
 plan = [
-  () => ({ ok: true, reply: 'End it?', calls: [{ id: 'e1', name: 'end_visit', input: {} }], assistant: { v: 1 } }),
+  () => ({ ok: true, reply: 'End it?', calls: [{ id: 'e1', name: 'end_visit', input: { client: 'Business B' } }], assistant: { v: 1 } }),
   b => ({ ok: true, reply: b.pending?.results?.[0]?.ok ? 'Ended.' : 'Not ended.' }),
 ];
 await send('End the visit at Business B');
