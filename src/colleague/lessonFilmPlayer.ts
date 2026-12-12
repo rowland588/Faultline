@@ -137,7 +137,7 @@ const scenesOf = (x: unknown): x is FilmScene[] => Array.isArray(x) && x.length 
 
 // Older films had no stored format. Match the complete shipped template, excluding its two data slots.
 const legacyTemplate = '8180a857dd29183abe61a296e940c0254f766fd6e986d4e3fc8d9490574ab882';
-export async function savedFilmPreview(html: string, format?: 'lesson-film'): Promise<string | undefined> {
+export async function savedFilmPreview(html: string, format?: import('./htmlArtifacts').HtmlArtifact['format']): Promise<string | undefined> {
   try {
     if (format === 'lesson-film') {
       const start = html.indexOf(metadata);
@@ -146,7 +146,7 @@ export async function savedFilmPreview(html: string, format?: 'lesson-film'): Pr
       if (end < from) return;
       const data: unknown = JSON.parse(html.slice(from, end));
       if (object(data) && text(data.title) && scenesOf(data.scenes)) return filmDocument(data.title, data.scenes);
-    } else if (html.includes('<div class="dots" id="dots">') && crypto.subtle) {
+    } else if (!format && html.includes('<div class="dots" id="dots">') && crypto.subtle) {
       const open = '<script>const scenes=';
       const start = html.indexOf(open), end = html.lastIndexOf(';let i=0,t=0;');
       const title = /<title>([^<>]*)<\/title>/.exec(html);

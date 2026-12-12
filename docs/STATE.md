@@ -4,6 +4,8 @@
 
 An explicit request to collect paired measurements produces an eight-run sheet, saved with the conversation and downloadable as an A4 landscape PDF. The speed–waste sheet declares the speed unit and uses discarded material as a percentage of input. Requests to analyse existing numbers continue through the analysis flow. The Tools chapter of the room demo downloads the example.
 
+Document requests without an exact library match use the general authoring path. Floor forms get writable fields and units. Letters and briefs get prose for their audience. A simple line capacity study with a stated asset count has one row per asset, common units, loss categories and a line-exit check. Custom fields, named assets and parallel-line requests pass the entire brief to the writer. Authored drafts are saved reports in the conversation; their HTML copies are independent Artifacts.
+
 ## Android speaker conversations and the phone chat · 12 December 2026
 
 A greeting opens on the messages and composer. Chat details holds the location of an unfiled conversation. Settings holds screen and headset diagnostics. Saved replies with the old three generic prompts also render quietly. A reply's menu still allows a finding to become an action.
