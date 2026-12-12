@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
 import { openSeedPage } from '../lib/seedPage.mjs';
 import { floorEvidenceAfterCorrection } from '../lib/floorEvidenceAfterCorrection.mjs';
+import { restoreFloorEvidence } from '../lib/restoreFloorEvidence.mjs';
 import { walkMeetingHandover } from '../lib/walkMeetingHandover.mjs';
 import { startFakeCloud } from '../fake-cloud.mjs';
 
@@ -14,11 +15,12 @@ await page.route('**/api/luna-speak', route => route.request().method() === 'GET
   ? route.fulfill({ json: { ok: false, key: false } })
   : route.abort());
 const cloud = await startFakeCloud({port:40000 + process.pid % 8000, user:{id:'11111111-1111-1111-1111-111111111111',email:'acceptance@example.com'}});
-await t.ctx.route('**://*.supabase.co/**', async route => {
+const connect = context => context.route('**://*.supabase.co/**', async route => {
   const target = new URL(route.request().url());
   const response = await route.fetch({url:cloud.url+target.pathname+target.search});
   await route.fulfill({response});
 });
+await connect(t.ctx);
 // Exercise one loaded release even when another local client edits a Vite module.
 await t.ctx.routeWebSocket(url => url.host === new URL(BASE).host, () => {});
 page.setDefaultNavigationTimeout(120000);
@@ -184,6 +186,7 @@ try {
 
   const floor = await walkMeetingHandover(t);
   await floorEvidenceAfterCorrection(t, floor);
+  await restoreFloorEvidence(t, floor.walkId, connect);
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.
