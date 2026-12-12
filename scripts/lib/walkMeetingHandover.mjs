@@ -79,4 +79,18 @@ export async function walkMeetingHandover(t) {
     return {visit:storedVisit()?.id, status:f.walkReport?.status, reportCount:f.reports?.length};
   },originalWalk);
   ok(saved.visit===visitId && saved.status==='done' && saved.reportCount===1, 'The original visit and a single finished walk report survived handover');
+
+  // On desktop the next destination is clickable while the note is still saving.
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  await notes.getByRole('button',{name:'New note'}).click();
+  const followUp = 'Separate agenda for next Tuesday.';
+  await page.getByRole('textbox',{name:'Write a line'}).fill(followUp);
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  await notes.locator('[data-walk-continue-last]').click();
+  await page.locator('[data-voice-chat]:visible').click();
+  await page.getByText(afterMeeting,{exact:true}).last().waitFor();
+  const persisted = await page.evaluate(async text => (await (await import('/src/db.ts')).listAllStudies())
+    .filter(s=>s.facts.note && s.facts.turns.some(turn=>turn.text===text)).map(s=>s.id),followUp);
+  ok(persisted.length===1 && persisted[0]!==originalWalk, 'Quick desktop navigation keeps the meeting line and leaves the resumed walk open');
 }

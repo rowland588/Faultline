@@ -39,6 +39,7 @@ describe('the walk command, read in code', () => {
   });
 
   it('hears a walk with no place, and a start', () => {
+    expect(readWalkIntent('Luna, continue my note')).toEqual({kind:'continue', place:'', note:true});
     expect(readWalkIntent('Luna, continue our walk')).toEqual({ kind: 'continue', place: '' });
     expect(readWalkIntent("Luna, go to notes, let's continue the walk")).toEqual({ kind: 'continue', place: '' });
     expect(readWalkIntent('Luna, start a walk on the filler')).toEqual({ kind: 'start', place: 'filler' });
@@ -87,7 +88,7 @@ describe('what the walk list holds', () => {
     Object.assign(meeting.facts, { room: ['Sam'] });
     const typed = walk('typed', NOW);
     const photoMeeting = newConversation({id: 'photos', at: NOW, name: 'Meeting', note: true});
-    Object.assign(photoMeeting.facts, {room: ['Sam'], turns: [{id: 'minutes', kind: 'photo', at: NOW}]});
+    Object.assign(photoMeeting.facts, {liveWalk:'listening', room: ['Sam'], turns: [{id: 'minutes', kind: 'photo', at: NOW}]});
     const list = walksIn([meeting, typed, photoMeeting, unlocated]);
     expect(list.map(w => w.id)).toEqual(['original']);
     expect(planWalk({ kind: 'continue', place: '' }, list, NOW)).toMatchObject({ kind: 'resume', walk: { id: 'original' } });

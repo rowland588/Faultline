@@ -721,6 +721,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     if(kind==='chart' || kind==='convreport' || kind==='result' || kind==='visuals')showWork({kind,id:parts.join(':'),label:'Saved output',href:''});
   },[actionOutput,actionStudyId,showWork]);
   const shownNow = useRef(shown); shownNow.current = shown;
+  // A note can finish saving after the sidebar has opened another conversation.
+  const editorMounted = useRef(false);
+  useLayoutEffect(() => {
+    editorMounted.current = true;
+    return () => { editorMounted.current = false; };
+  }, []);
   useEffect(() => onShowInEnvironment(w => { if (shownNow.current && !panelRef.current) showWork({ kind: 'page', id: w.href, label: w.label, href: w.href }); }), [showWork]);
   const ctx = useCallback((): CapCtx => ({
     now: Date.now(), ...(saidAt.current ? { saidAt: saidAt.current } : {}), ...(email ? { email } : {}), ...(me ? { me } : {}), ...(sid.current ? { conversationId: sid.current } : {}),
@@ -758,7 +764,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     await putStudy(s);
     sid.current = s.id;
     setStudy(s);
-    onMade(s.id);
+    if (editorMounted.current) onMade(s.id);
     return s.id;
   };
 
@@ -2534,7 +2540,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         const done = await finishWalkReport(sid.current, Date.now());
         if (done) await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
       }
-      (onEndNote ?? onNew)();
+      if (editorMounted.current && shownNow.current) (onEndNote ?? onNew)();
     } catch {
       setSaid({ text: 'Could not finish saving the note. Your note is still open. Try again.', bad: true });
     }

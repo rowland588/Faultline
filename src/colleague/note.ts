@@ -102,7 +102,7 @@ export function captureLabel(f: {
   turns?: readonly { kind?: string; meetingSpeaker?: string }[];
 }): 'Note' | 'Walk' | 'Meeting' | 'Meeting · walk' {
   const turns = f.turns ?? [];
-  const walk = f.noteOrigin === 'walk' || !!f.liveWalk || !!f.walkReport || (f.walk?.length ?? 0) > 0 || !!f.position
+  const walk = f.noteOrigin === 'walk' || (!f.noteOrigin && !!f.liveWalk) || !!f.walkReport || (f.walk?.length ?? 0) > 0 || !!f.position
     || (!f.noteOrigin && turns.some(t => t.kind === 'photo'));
   const meeting = (f.room?.length ?? 0) > 0 || turns.some(t => !!t.meetingSpeaker?.trim());
   if (walk && meeting) return 'Meeting · walk';
