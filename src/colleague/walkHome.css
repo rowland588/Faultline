@@ -5,8 +5,6 @@
 .walk-home-start small { font-size: .8rem; font-weight: 450; opacity: .85; }
 .walk-home-continue { min-height: 56px; padding: 10px 16px; font-weight: 600; }
 .luna-drawer .walk-home-start { min-height: 64px; }
-.note-acts-main { align-items: stretch; }
-.note-acts-main .note-walk-talk { flex: 1 1 100%; min-height: 64px; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; gap: 10px; }
-.note-acts-main .btn { flex: 1 1 8em; }
-.note-acts-main .ai-compose-more-wrap { flex: 1 1 6em; }
-.note-start { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.luna-note-header { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; border-bottom: 1px solid var(--line); }
+.luna-note-header h1 { flex: 1; min-width: 0; margin: 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.luna-note-header .btn { min-height: 44px; }

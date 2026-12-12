@@ -37,7 +37,7 @@ Actions (`#/actions`, and a project's or line's): the list comes first. The six 
 
 ## Walk notes, one voice pattern · 10 December 2026
 
-In the sidebar, **Notes → Start line walk** opens a voice walk. **New note** starts a typed note. Saved notes appear under those controls.
+In the sidebar, **Notes → Start line walk** opens a voice walk. **New note** starts a typed note. Saved notes appear under those controls. A typed note has a Notes back button, a writing box and Note options for location and voice. Finish walk saves and returns to Notes. Text switches from voice into the same note.
 
 Luna → Walk notes (`#/ai/walks`, also from the Luna home and by saying "walk notes"). It's a framed page with the bottom bar and ‹ Luna. Start walk sits at the top, then every walk kept with Luna, newest first. Each row shows its name, its place and when, with **Continue** (opens it in voice, full screen) and **Open** (read it). With no walks it says "No walks yet." Luna's empty home leads with Start walk, Continue walk and Walk notes. A project's notes page and its More entry are now called **Meeting points**, so "Notes" no longer means two things.
 
@@ -188,7 +188,7 @@ The look is minimal v2 (`docs/design/minimal-v2`; `docs/BRAND.md`). **The frame:
 
 **Talk on every page (10 December, colleague/LunaTalk):** with AI Mode on and Luna put away, one round **Talk** button (the wave and the word, 48px, `data-luna-talk`) at the foot of every framed page — above the phone's bar, bottom right at a desk. It opens Luna beside the page and starts her voice conversation there. It is not drawn on Luna's own pages (#/, #/ai, Today) or while her panel is open.
 
-**Walk full screen (10 December, colleague/WalkButtons):** in an empty note, beside Start walk and Continue walk, **Walk full screen** (`data-walk-full`) opens a new walk in Conversation mode (#/ai/conversation), listening. Not shown in Conversation mode itself.
+**Full-screen walk:** Walk notes opens a voice walk in Conversation mode. The typed note editor offers voice under Note options.
 
 **Hand over (10 December, colleague/handOver):** in a walk note with a report building or finished, **Hand over** (`data-hand-over`) sits beside Done for now. It makes the report as a PDF with its photos, downloads it and holds it in the bar at the foot (Open, Send). Also by voice: "hand it over", "give me the PDF", "export as Word". A new empty chat shows **Continue: <last conversation>** (`data-continue-chat`).
 

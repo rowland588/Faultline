@@ -142,9 +142,19 @@ try {
   const notes = drawer.getByRole('region',{name:'Notes',exact:true});
   await notes.getByText('No notes yet.',{exact:true}).waitFor();
   await touch(notes.getByRole('button',{name:'New note'}));
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  await notes.getByText('No notes yet.',{exact:true}).waitFor();
+  ok(await notes.locator('[data-conv]').count()===0,'Leaving a blank note creates no saved record');
+  await touch(notes.getByRole('button',{name:'New note'}));
+  const noteScreen=page.locator('.ai-main:visible');
+  ok(await noteScreen.getByRole('button',{name:/Start walk|Walk full screen|^Stop$|^Continue$/}).count()===0 &&
+    !await noteScreen.getByLabel('Where I am',{exact:true}).isVisible(),'A new typed note has no idle walk controls or location form');
+  await noteScreen.getByRole('button',{name:'Note options'}).click();
+  await page.getByRole('menuitem',{name:/Where I am/}).click();
+  await noteScreen.getByLabel('Where I am',{exact:true}).waitFor();
   const observation = 'Sealer stopped twice on the packing line';
   await page.getByRole('textbox',{name:'Write a line'}).fill(observation);
-  await page.getByRole('button',{name:'Done for now'}).click();
+  await page.getByRole('button',{name:'Back to Notes'}).click();
   const kept = notes.locator('[data-conv]');
   await kept.waitFor();
   await touch(kept);
@@ -153,7 +163,31 @@ try {
   await page.locator('.nv-top [data-ai-chats]:visible').click();
   await touch(notes.getByRole('button',{name:/Start line walk/}));
   await page.locator('[data-voice-mode]:visible').waitFor();
-  ok(!await drawer.isVisible(),'Start line walk opens the voice conversation directly from phone Notes');
+  await page.getByRole('button',{name:'Finish walk'}).click();
+  await notes.waitFor();
+  ok(await notes.isVisible(),'Finish walk returns to the project Notes list in one tap');
+  await page.getByRole('dialog',{name:'Notes & chats'}).getByRole('button',{name:'Close',exact:true}).click();
+  await drawer.waitFor({state:'hidden'});
+  await t.go('#/ai');
+  await page.locator('[data-home-walk] [data-walk-start]').click();
+  await page.getByRole('button',{name:'Finish walk'}).waitFor();
+  await page.locator('[data-voice-chat]:visible').click();
+  await page.getByRole('textbox',{name:'Write a line'}).fill('Home walk on the test sealer');
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  await notes.locator('[data-conv]').first().click();
+  await page.getByText('Home walk on the test sealer',{exact:true}).last().waitFor();
+  ok(!await drawer.isVisible(),'A walk started on Home can switch to Text and reopen as a saved note');
+
+  await t.go('#/ai/walks');
+  await page.locator('[data-walk-notes-start]').click();
+  await page.locator('[data-conversation-chat]').click();
+  const fullScreenLine='Marked the damaged roll on the full-screen walk';
+  await page.getByRole('textbox',{name:'Write a line'}).fill(fullScreenLine);
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  const walksPage=page.locator('[data-walk-notes]');
+  await walksPage.locator('[data-walk-note-open]').first().click();
+  await page.getByText(fullScreenLine,{exact:true}).last().waitFor();
+  ok(true,'Walk notes opens a full-screen walk, Text edits it, and Back to Notes returns to its saved entry');
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.

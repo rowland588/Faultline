@@ -86,7 +86,9 @@ describe('the Hand over button and words', () => {
     expect(screen).toMatch(/const handable = takingDown && \(walkReportStatus === 'building' \|\| walkReportStatus === 'done'\)/);
     expect(screen).toMatch(/if \(handOverIntent\(text\)\) \{\s*const handed = await handOverTurn\(cid, text, Date\.now\(\)\);/);
   });
-  it('Done for now with a report building finishes it and stays, to hand it over', () => {
-    expect(src('src/screens/AiModeScreen.tsx')).toMatch(/the report is finished and the note stays open, so the Hand over button is there/);
+  it('finishes a pending report before returning to Notes', () => {
+    const exit = src('src/screens/AiModeScreen.tsx').split('const saveAndLeaveNote = async () => {')[1].split('/** The person names')[0];
+    expect(exit.indexOf('await finishWalkReport')).toBeGreaterThan(0);
+    expect(exit.indexOf('(onEndNote ?? onNew)()')).toBeGreaterThan(exit.indexOf('await finishWalkReport'));
   });
 });

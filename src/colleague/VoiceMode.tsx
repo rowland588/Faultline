@@ -101,7 +101,8 @@ export function VoiceMode(p: VoiceModeProps) {
   const words = live ? p.heard : p.saying;
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
-  const end = useConfirmEnd(p.onEnd);
+  const confirmedEnd = useConfirmEnd(p.onEnd);
+  const end = p.takingDown ? { label: 'Finish walk', armed: false, press: p.onEnd } : confirmedEnd;
   const lastHeard = useLastHeard(p.heard);
   if (p.bar && !full) {
     return createPortal(
@@ -120,7 +121,7 @@ export function VoiceMode(p: VoiceModeProps) {
             <Icon name={speaking ? 'stop' : 'mic'} size="1.15em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done' : live ? 'Listening' : 'Talk'}</span>
           </button>
           <button type="button" className="vm-bar-b" onClick={() => setFull(true)} data-voice-full aria-label="Voice full screen" title="Full screen"><Icon name="arrowUp" size="1.15em" /></button>
-          <button type="button" className={'vm-bar-b is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'} title={end.label}><Icon name="close" size="1.15em" />{end.armed && <span>{end.label}</span>}</button>
+          <button type="button" className={'vm-bar-b is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={p.takingDown ? 'Finish walk' : end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'} title={end.label}><Icon name="close" size="1.15em" />{end.armed && <span>{end.label}</span>}</button>
         </div>
       </div>,
       document.body,
@@ -159,7 +160,7 @@ export function VoiceMode(p: VoiceModeProps) {
           <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? liveWord : live ? 'Listening' : 'Talk'}</span>
         </button>
         <button type="button" className="vm-act" onClick={() => { if (p.bar && full) { setFull(false); return; } p.onChat(); }} data-voice-chat aria-label="Text — read and type the conversation"><Icon name="list" size="1.25em" /><span>Text</span></button>
-        <button type="button" className={'vm-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
+        <button type="button" className={'vm-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={p.takingDown ? 'Finish walk' : end.armed ? 'Tap again to end the voice conversation' : 'End the voice conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
       </footer>
 
       <Sheet open={settings} onClose={() => setSettings(false)} title="Voice settings">
