@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Workbook evidence in line diagnosis · 12 December 2026
+
+Picking an Excel plan with a CSV downtime export now opens both in the conversation. A request to compare the export with timed stops reads the workbook on demand. The ranking keeps the two evidence sources distinct, filters for the selected line and period, and identifies rejected readings. Two plausible duration columns are flagged for clarification. The compact reader directs large sheets to the full workbook query engine. The room demo can compare a sample workbook with timed stops. [Manufacturing examination](LUNA-MANUFACTURING-DATA-EXAM.md).
+
 ## Dashboard freshness and shop-floor capture · 12 December 2026
 
 After a source check fails the dashboard shows the last saved figures and the time of its last successful check. Its live label returns after a successful reconnection. Capability studies retain their large Good and Failed counting buttons on a phone. The original full-gate failures and repeat checks are recorded in [the release ledger](https://github.com/rowland588/Faultline/issues/221).

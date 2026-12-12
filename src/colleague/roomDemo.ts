@@ -232,6 +232,22 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/compare .*?(?:file|export|workbook).*?(?:timed stops|stopwatch)/.test(s)) {
+    const { downtimeTable, paretoOfSource } = await import('../capabilities/intel/pareto');
+    const { importRowsForLines } = await import('../capabilities/intel/workbookImports');
+    const table = downtimeTable([['Line', 'Reason', 'Minutes', 'Stops'], ['Packing line', 'Jams', 32, 8],
+      ['Packing line', 'Film', 14, 2], ['Packing line', 'Jams', 25, 6], ['Other line', 'Film', 900, 400]]);
+    const line = { id: 'packing', name: 'Packing line' };
+    const rows = table && importRowsForLines(table, [line], [line]).rows;
+    if (rows) {
+      const file = paretoOfSource({ basis: 'imported', label: 'Example workbook', rows });
+      const timed = demoStops.reduce((sum, stop) => sum + stop.durationMs / 60000, 0);
+      return { ...state, playing: false, view: 'analysis', analysis: { question: words, rows: [
+        { label: 'Example workbook · Packing line', value: file.totalMins + ' min across ' + file.totalEvents + ' stops' },
+        { label: 'Stopwatch observations', value: timed + ' min across ' + demoStops.length + ' stops' },
+      ] }, words: 'The example workbook records ' + file.totalMins + ' minutes for this line. The stopwatch recorded ' + timed + ' minutes. I would check whether the records cover the same stops before drawing a conclusion.' };
+    }
+  }
   if (askOutcome.test(s) || addFollowup.test(s)) {
     const followup = addFollowup.test(s) || !!state.outcomeFollowup;
     return { ...state, playing: false, view: 'tutorial', lesson: roomLessons.findIndex(l => l.id === 'followup'),

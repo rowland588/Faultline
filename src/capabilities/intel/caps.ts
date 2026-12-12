@@ -5,7 +5,8 @@
  *   import_table     the downtime files read in code on this conversation
  *   hand_over        a step only the person can do (level 3): their page opened, what to do said, the step kept on the subject
  *   handover_state   whether the record has moved since — read, never assumed */
-import { getStudy, getWorkspace, listObservations, listStudiesForLine, patchStudy } from '../../db';
+import { importRowsForLines, workbookImports } from './workbookImports';
+import { getStudy, getWorkspace, listWorkspaces, listObservations, listStudiesForLine, patchStudy } from '../../db';
 import type { ToolStudy } from '../../lib/study';
 import { studyHref } from '../../lib/studyLinks';
 import { checkObject, ID } from '../check';
@@ -139,10 +140,16 @@ export const pareto: Capability = {
       if (before) previous = previous ? { ...previous, rows: [...previous.rows, ...before.rows] } : before;
     }
     const imports = s ? importsOf(s) : [];
-    const imp = input.importId ? imports.find(i => i.id === input.importId) : undefined;
+    const stored = input.importId ? imports.find(i => i.id === input.importId) : undefined;
+    const read = !stored && input.importId && s ? await workbookImports(ctx, s, input.importId) : undefined;
+    const imp = stored ?? read?.imports[0];
+    if (!imp && read?.notes.length) return { ok: false, why: read.notes.join(' ') };
     if (input.importId && !imp) return { ok: false, why: `No file read with id ${input.importId} on this conversation.` };
     if (imp) {
-      const inPeriod = imp.rows.filter(r => r.at === undefined || (r.at >= from && r.at < to));
+      const selected = importRowsForLines(imp, lines, lines.length && imp.columns.line ? await listWorkspaces() : []);
+      if (!selected.rows) return { ok: false, why: selected.why };
+      const rows = selected.rows;
+      const inPeriod = rows.filter(r => r.at === undefined ? !imp.columns.date : r.at >= from && r.at < to);
       sources.push({ basis: 'imported', label: `${BASIS_WORD.imported} (“${imp.name}”)`, rows: inPeriod, ...(imp.rows.some(r => r.at !== undefined) ? { from, to } : {}) });
     }
     if (input.reported?.length) sources.push({ basis: 'reported', label: 'said in this conversation (reported)', rows: input.reported.map(r => ({ category: r.category, ...(r.minutes !== undefined ? { mins: r.minutes } : {}), ...(r.stops !== undefined ? { events: r.stops } : {}) })) });
@@ -164,10 +171,13 @@ export const importTable: Capability = {
   allowed: anyone,
   async run(ctx, input: { importId?: string }): Promise<CapResult> {
     const { s } = await here(ctx);
-    const all = s ? importsOf(s) : [];
+    const stored = s ? importsOf(s) : [];
+    const read = s && !stored.some(i => i.id === input.importId) ? await workbookImports(ctx, s, input.importId) : { imports: [], notes: [] };
+    const all = [...stored, ...read.imports];
+    if (!all.length && read.notes.length) return { ok: true, says: read.notes.join(' '), data: { imports: [] }, refs: [] };
     const list = input.importId ? all.filter(i => i.id === input.importId) : all;
     if (!list.length) return { ok: true, says: input.importId ? `No file read with id ${input.importId}.` : 'No downtime file has been read in this conversation. The person can attach one (CSV or Excel) with the + button: a column of reasons and a column of minutes or counts.', data: { imports: [] }, refs: [] };
-    return { ok: true, says: list.map(i => `“${i.name}” [${i.id}]: ${plural(i.rows.length, 'row')} — reason “${i.columns.reason}”${i.columns.minutes ? `, minutes “${i.columns.minutes}”` : ''}${i.columns.count ? `, count “${i.columns.count}”` : ''}${i.columns.line ? ', by line' : ''}${i.columns.date ? ', dated' : ''}${i.skipped.length ? `; ${plural(i.skipped.length, 'row')} left out` : ''}. Imported — use pareto with importId.`).join('\n'),
+    return { ok: true, says: list.map(i => `“${i.name}” [${i.id}]: ${plural(i.rows.length, 'row')} — reason “${i.columns.reason}”${i.columns.minutes ? `, minutes “${i.columns.minutes}”` : ''}${i.columns.count ? `, count “${i.columns.count}”` : ''}${i.columns.line ? ', by line' : ''}${i.columns.date ? ', dated' : ''}${i.skipped.length ? `; ${plural(i.skipped.length, 'row')} left out` : ''}. Imported — use pareto with importId.`).concat(read.notes).join('\n'),
       data: { imports: list.map(i => ({ id: i.id, name: i.name, columns: i.columns, rows: i.rows.length, skipped: i.skipped })) }, refs: [] };
   },
 };

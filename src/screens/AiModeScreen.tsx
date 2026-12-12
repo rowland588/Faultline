@@ -1196,7 +1196,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   };
   /* what was chosen in the attach box: several workbooks read together; otherwise the first file, as before */
   const pickDocs = (files: File[]) => {
-    const books = files.filter(f => /\.(xlsx|xlsm|xls|xlsb)$/i.test(f.name));
+    const books = files.filter(f => /\.(xlsx|xlsm|xls|xlsb|csv|tsv)$/i.test(f.name));
     if (books.length > 1) { readWorkbookFiles(books); return; }
     const first = books[0] ?? files[0];
     if (first) pickDoc(first);

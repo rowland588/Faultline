@@ -26,8 +26,7 @@ export const THIN_DAYS = 7, THIN_EVENTS = 20, FAIR_DAYS = 21, FAIR_EVENTS = 60;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
 /** From the moments things were logged. `what` names the events ("stop", "shift"). */
-export function confidenceOf(at: readonly number[], what = 'event'): Confidence {
-  const events = at.length;
+export function confidenceOf(at: readonly number[], what = 'event', events = at.length): Confidence {
   const days = new Set(at.map(t => new Date(t).toDateString())).size;
   const level: Level = events === 0 ? 'none'
     : days < THIN_DAYS || events < THIN_EVENTS ? 'thin'

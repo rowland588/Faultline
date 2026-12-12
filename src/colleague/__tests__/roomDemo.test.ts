@@ -8,6 +8,10 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows the floor measurements and the selected line in a sample export separately', async () => {
+    const show = await demoAnswer(startDemo(), 'Compare a workbook with our timed stops');
+    expect(show?.analysis?.rows.map(row => row.value)).toEqual(['71 min across 16 stops', '70 min across 5 stops']);
+  });
   it('shows how an unfinished project charter is continued in the next meeting', async () => {
     const state = await demoAnswer(startDemo(), 'Show us an unfinished charter');
     expect(state?.analysis?.rows.map(r => r.label)).toEqual(['First meeting', 'Next meeting', 'Save']);

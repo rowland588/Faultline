@@ -46,6 +46,7 @@ await page.locator('[data-visit-new-customer]').click();
 await page.getByLabel('The new customer’s name').fill('Business B');
 await page.getByLabel('The site').fill('Leeds');
 await page.getByLabel('What you were asked at the door').fill('Look at packing performance — nights are worst');
+ok(!await page.locator('[data-luna-talk]').isVisible(), 'The background voice control gives way to the visit form');
 await page.locator('[data-visit-start]').click(); await page.waitForTimeout(2500);
 const v = await page.evaluate(async () => {
   const db = await import('/src/db.ts');

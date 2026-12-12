@@ -1,6 +1,6 @@
 # Faultline — page contracts
 
-A dashboard with an unavailable workbook labels its figures as last saved and shows its last successful check. In a capability study the Good and Failed buttons retain their 72-pixel touch targets on phones.
+A dashboard with an unavailable workbook labels its figures as last saved and shows its last successful check. While a sheet is open the floating Talk button gives way to its controls, including Start the visit. In a capability study the Good and Failed buttons retain their 72-pixel touch targets on phones.
 
 In Luna, generic Continue and recall use the customer and project being viewed. Switching customer starts a fresh working context. The project's action measurement editor shows earlier trials alongside the current comparison. See [production readiness](LUNA-PRODUCTION-READINESS.md).
 
