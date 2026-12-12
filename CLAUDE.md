@@ -1926,3 +1926,5 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 ### Findings into actions — 17 November
 
 `node scripts/acceptance/action-flow.mjs` proves saved tool/problem/Luna output → independently owned and dated real tasks without a required project or duplicated faults, shared/place access, completion/outcome/source return, linking a saved use as supporting evidence on existing project actions/tests, line paper facts and phone/tablet/desktop controls. AI suggestions retain their standing; completing a task does not verify improvement. See `docs/ACTION-FLOW.md`.
+
+**Adaptive field studies · 12 December 2026.** Run `node scripts/acceptance/luna-adaptive-documents.mjs` on the fixture server. One mobile chat creates a shift study, revises it to 20 observations with temperature, reopens it and downloads the PDF and Excel workbook. A second study checks that both downloads use the new measurements and timing fields.
