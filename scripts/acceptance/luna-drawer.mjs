@@ -166,6 +166,8 @@ try {
   await page.getByRole('button',{name:'Finish walk'}).click();
   await notes.waitFor();
   ok(await notes.isVisible(),'Finish walk returns to the project Notes list in one tap');
+  await page.getByRole('dialog',{name:'Notes & chats'}).getByRole('button',{name:'Close',exact:true}).click();
+  await drawer.waitFor({state:'hidden'});
   await t.go('#/ai');
   await page.locator('[data-home-walk] [data-walk-start]').click();
   await page.getByRole('button',{name:'Finish walk'}).waitFor();
