@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {openApp} from '../lib/tocBrowser.mjs';
 
 // Both teams issue an identically titled handover. Each visit must open its own.
-export async function customerReportShelf(t) {
+async function customerReportShelf(t) {
   const {page}=t;
   await page.evaluate(async()=>{
     const {putStudy}=await import('/src/db.ts');
@@ -55,4 +56,15 @@ export async function customerReportShelf(t) {
   await change('');
   await scope(['cedar','maple','personal'],['Cedar Film','Maple Canning']);
   console.log('PASS same-title customer papers and HTML pages respect customer, project and archive. Deliberate All customers identifies each. The downloaded PDF contains only the selected evidence.');
+}
+
+for (const width of [1366,390]) {
+  const t=await openApp({width,height:900,mobile:width===390});
+  try {
+    await t.seed();
+    await customerReportShelf(t);
+    assert.deepEqual(t.errors,[]);
+  } finally {
+    await t.browser.close();
+  }
 }

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
 import { openSeedPage } from '../lib/seedPage.mjs';
 import { floorEvidenceAfterCorrection } from '../lib/floorEvidenceAfterCorrection.mjs';
-import { customerReportShelf } from '../lib/customerReportShelf.mjs';
 import { restoreFloorEvidence } from '../lib/restoreFloorEvidence.mjs';
 import { walkMeetingHandover } from '../lib/walkMeetingHandover.mjs';
 import { startFakeCloud } from '../fake-cloud.mjs';
@@ -188,7 +187,6 @@ try {
   const floor = await walkMeetingHandover(t);
   await floorEvidenceAfterCorrection(t, floor);
   await restoreFloorEvidence(t, floor.walkId, connect);
-  await customerReportShelf(t);
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.
