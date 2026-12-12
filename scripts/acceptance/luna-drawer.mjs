@@ -46,6 +46,8 @@ try {
   await page.goto(BASE+'/#/ai',{waitUntil:'domcontentloaded'});
   let drawer=page.locator('[data-luna-drawer]:visible');
   await drawer.locator('[data-conv="drawer-chat-0"]').waitFor({timeout:90000});
+  const deskNotes = drawer.getByRole('region',{name:'Notes',exact:true});
+  ok(await deskNotes.getByRole('button',{name:/Start line walk/}).isVisible() && await deskNotes.getByRole('button',{name:'New note'}).isVisible(),'The empty desktop Notes section offers a walk and a typed note');
   const beforeHistory = await drawer.evaluate(el =>
     !!(el.querySelector('[data-luna-library]').compareDocumentPosition(el.querySelector('[data-luna-chats]')) & Node.DOCUMENT_POSITION_FOLLOWING));
   ok(beforeHistory,'Library is reachable before the conversation history');
@@ -136,6 +138,22 @@ try {
   ok(!page.url().includes('c=drawer-chat-2') && page.url().includes('folder='),'New chat on a phone opens a fresh project conversation');
   await page.locator('.nv-top [data-ai-chats]:visible').click();
   ok(await drawer.getByRole('button',{name:'Build the weekly loss chart',exact:true}).isVisible(),'The previous project chat is still available');
+
+  const notes = drawer.getByRole('region',{name:'Notes',exact:true});
+  await notes.getByText('No notes yet.',{exact:true}).waitFor();
+  await touch(notes.getByRole('button',{name:'New note'}));
+  const observation = 'Sealer stopped twice on the packing line';
+  await page.getByRole('textbox',{name:'Write a line'}).fill(observation);
+  await page.getByRole('button',{name:'Done for now'}).click();
+  const kept = notes.locator('[data-conv]');
+  await kept.waitFor();
+  await touch(kept);
+  await page.getByText(observation,{exact:true}).last().waitFor();
+  ok(!await drawer.isVisible(),'A typed project note saves and reopens from Notes on the phone');
+  await page.locator('.nv-top [data-ai-chats]:visible').click();
+  await touch(notes.getByRole('button',{name:/Start line walk/}));
+  await page.locator('[data-voice-mode]:visible').waitFor();
+  ok(!await drawer.isVisible(),'Start line walk opens the voice conversation directly from phone Notes');
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.
