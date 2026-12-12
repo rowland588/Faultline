@@ -67,7 +67,7 @@ ok(/packing performance/.test(await t.words('[data-visit-brief]')), '1 what we w
 
 /* 2 — A PROBLEM AND A PHOTO WITH NO LINE */
 const jpeg = Buffer.from((await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); x.fillStyle = '#c4281c'; x.fillRect(0, 0, 320, 240); x.fillStyle = '#fff'; x.fillRect(40, 40, 120, 80); return c.toDataURL('image/jpeg', 0.9); })).split(',')[1], 'base64');
-await page.locator('.qs-top').first().click(); await page.waitForTimeout(1200);
+await page.getByRole('button', { name: 'Record a problem', exact: true }).click(); await page.waitForTimeout(1200);
 const sel = await page.getByLabel('Which line').inputValue();
 const selText = await page.getByLabel('Which line').locator('option:checked').innerText();
 ok(sel === '__hold__' && selText === 'Business B — not yet placed' && (await page.locator('[data-qs-hold]').count()) === 1,
@@ -159,10 +159,21 @@ ok((await page.locator('[data-home-visit]').count()) === 1 && (await page.getByR
 /* 7 — BACK AT BRANSTON */
 await page.locator('[data-home-customer="Branston"] .lt-row').click(); await page.waitForTimeout(2500);
 ok(page.url().endsWith('#/ai') && (await t.words('.nv-client-l')) === 'Branston', `7 its row: Branston in Luna, the bar saying "${await t.words('.nv-client-l')}"`);
+await page.evaluate(() => {
+  window.visitCustomerLeaks = [];
+  window.visitCustomerObserver = new MutationObserver(() => {
+    if (location.hash !== '#/snags') return;
+    for (const row of document.querySelectorAll('.qsl-what')) {
+      if (row.textContent.includes('VISIT-B')) window.visitCustomerLeaks.push(row.textContent);
+    }
+  });
+  window.visitCustomerObserver.observe(document.body, { childList: true, subtree: true });
+});
 await t.go('#/snags', 3000);
 const registerRows = page.locator('.qsl-what');
 await registerRows.filter({ hasText: 'BRANSTON-ONLY sealer drift' }).first().waitFor({ timeout: 20000 });
-ok(await registerRows.filter({ hasText: 'VISIT-B' }).count() === 0, '7 Problems shows the selected customer’s record and excludes Business B’s record');
+const leaked = await page.evaluate(() => { window.visitCustomerObserver.disconnect(); return window.visitCustomerLeaks; });
+ok(!leaked.length && await registerRows.filter({ hasText: 'VISIT-B' }).count() === 0, '7 Problems shows only the selected customer throughout loading');
 
 /* 8 — KEPT AFTER A RELOAD */
 await page.reload(); await page.waitForTimeout(2500);

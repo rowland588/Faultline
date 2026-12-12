@@ -16,6 +16,7 @@ import { DEFAULT_PATHS, FIELD_WORDS, PRODUCTION_FIELDS, unfetchable, type Produc
 import { healthSaid } from '../lib/production/production';
 import { nav, navReplace, useRoute } from '../state/useRoute';
 import { useCanStartProjects } from '../cloud/access';
+import { useAiMode } from '../colleague/aiMode';
 import { PageHeader, StateTag } from '../ui/parts';
 import { Fold } from '../ui/Fold';
 import { Icon } from '../ui/Icon';
@@ -33,6 +34,7 @@ const here = (c?: string) => `/factory/data${c ? `?c=${encodeURIComponent(c)}` :
 
 export function DataConnectionsScreen() {
   const route = useRoute();
+  const luna = useAiMode();
   const open = route.query.get('c') ?? '';
   const on = productionDataOn();
   const may = useCanStartProjects() && on;
@@ -69,7 +71,7 @@ export function DataConnectionsScreen() {
   if (msOpen) {
     return (
       <div className="wrap qsl dc-page" data-page="data-connections" data-ms-page>
-        <PageHeader eyebrow="FACTORY · SET UP" title="Connect to Microsoft" back={{ to: here(), label: 'Data connections' }}
+        <PageHeader title="Connect to Microsoft" back={{ to: here(), label: 'Data connections' }}
           says={<span className="sub">Use your organisation’s Microsoft account to connect.</span>} />
         {/* ?ms=1&id=… — the link the automatic set-up prints (public/microsoft-setup.sh): this page, the Application ID in hand */}
         <MicrosoftConnectSheet ownerSetup={route.query.get('setup') === '1'} outlook={route.query.get('mail') === '1'} approval={route.query.get('approval') === '1'} offered={route.query.get('id') ?? undefined} />
@@ -80,7 +82,7 @@ export function DataConnectionsScreen() {
   if (linkAsked && !conn && !adding) {
     return (
       <div className="wrap qsl dc-page" data-page="data-connections" data-link-page>
-        <PageHeader eyebrow="FACTORY · SET UP" title="Open a file URL" back={{ to: '/factory/data', label: 'Data connections' }}
+        <PageHeader title="Open a file URL" back={{ to: '/factory/data', label: 'Data connections' }}
           says={<span className="sub">Open a file shared from OneDrive, SharePoint, Google Drive or Dropbox.</span>} />
         <ConnectLink onPick={(file, origin) => { holdLink(file, origin); nav('/ai'); }} />
       </div>
@@ -89,7 +91,7 @@ export function DataConnectionsScreen() {
 
   return (
     <div className="wrap qsl dc-page" data-page="data-connections">
-      <PageHeader eyebrow="FACTORY · SET UP" title="Data connections" back={{ to: '/factory', label: 'Set up' }}
+      <PageHeader title="Data connections" back={luna ? undefined : { to: '/factory', label: 'Set up' }}
         says={<span className="sub" data-dc-says>{says}</span>}
         primary={may && !adding && !conn ? { label: 'Add a connection', run: () => setAdding(true) } : undefined} />
 
