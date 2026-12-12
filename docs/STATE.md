@@ -1,4 +1,8 @@
 # Luna — current state, 2 December 2026
+## Finding work during a background save · 12 December 2026
+
+A chat save briefly cleared the open line picker. Keep its results while the same customer refreshes, invalidate them on customer or archive visibility changes and clear them when the picker closes. The named-records check sends the data-change signal while the row is visible and then checks switching customers.
+
 ## Returning with a paper study · 12 December 2026
 
 The paired observation PDF carries its study code and revision. Attach the completed pages together in the original conversation and say “Here are the results from our trial.” Luna requests a transcription through the existing colleague gateway, with only the newly supplied photos. No tool call from that transcription can run. The app matches the accessible design and revision. Older unnumbered pages require a unique title match within this chat and explicit checking. Missing and unclear core readings, impossible weights, repeated runs and stale revisions cannot silently enter a calculation.
