@@ -2127,7 +2127,24 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       let href: string | undefined;
       let search: { scope: 'lines' | 'site' | 'projects'; query: string } | undefined;
       let words: string;
-      if (route.kind === 'section') {
+      if (route.kind === 'show-current') {
+        const scope = cur?.scope ?? start?.scope;
+        const target = route.target;
+        const recordId = target === 'line' ? pageLineId ?? scope?.lineId : pageProjectId ?? scope?.projectId;
+        if (recordId) {
+          const input = target === 'line' ? { lineId: recordId } : { projectId: recordId };
+          const result = await runCall(ctx(), { id: uid(), name: 'show_work', input }, { confirmed: false });
+          if (result.ok && result.show) {
+            showWork(result.show);
+            words = result.says;
+          } else {
+            words = result.ok ? 'I couldn’t open that ' + target + '.' : result.why;
+          }
+        } else {
+          words = 'Which ' + target + ' would you like to see?';
+          search = { scope: target === 'line' ? 'lines' : 'projects', query: '' };
+        }
+      } else if (route.kind === 'section') {
         href = route.href; words = `Opening ${route.label}.`;
       } else if ('query' in route) {
         search = { scope: route.kind, query: route.query };

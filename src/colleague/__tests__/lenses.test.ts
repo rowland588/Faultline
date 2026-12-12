@@ -48,7 +48,10 @@ describe('voice lens — every main page by its loose name', () => {
     expect(navigationIntent("let's continue our walk in U3 divider")).toBeNull();
     expect(navigationIntent('go to notes and continue the walk')).toBeNull();
   });
-  it('keeps the named line and project paths as they were', () => {
+  it('distinguishes the line or project in hand from a named record', () => {
+    expect(navigationIntent('Luna, show me the line on screen.')).toEqual({ kind: 'show-current', target: 'line' });
+    expect(navigationIntent('Put this project on the screen')).toEqual({ kind: 'show-current', target: 'project' });
+    expect(navigationIntent('show me the line called Screen Print')).toEqual({ kind: 'line', name: 'Screen Print' });
     expect(navigationIntent('Luna, open the line called U3 Divider')).toEqual({ kind: 'line', name: 'U3 Divider' });
     expect(navigationIntent('open project Packing week please')).toEqual({ kind: 'project', name: 'Packing week' });
   });
