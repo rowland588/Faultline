@@ -87,7 +87,7 @@ describe('the Hand over button and words', () => {
     expect(screen).toMatch(/if \(handOverIntent\(text\)\) \{\s*const handed = await handOverTurn\(cid, text, Date\.now\(\)\);/);
   });
   it('finishes a pending report before returning to Notes', () => {
-    const exit = src('src/screens/AiModeScreen.tsx').split('const endNote = async () => {')[1].split('/** The person names')[0];
+    const exit = src('src/screens/AiModeScreen.tsx').split('const saveAndLeaveNote = async () => {')[1].split('/** The person names')[0];
     expect(exit.indexOf('await finishWalkReport')).toBeGreaterThan(0);
     expect(exit.indexOf('(onEndNote ?? onNew)()')).toBeGreaterThan(exit.indexOf('await finishWalkReport'));
   });

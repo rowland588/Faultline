@@ -47,7 +47,7 @@ import type { ActionSource } from '../lib/actionSources';
  * WHICH RECORD: a study of tool `talk`, facts.colleague (no new table). WHERE IT SHOWS: here; the door is the top bar's
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation, setPendingWalk, takePendingWalk } from '../colleague/lunaPanel';
+import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation, setPendingWalk, peekPendingWalk, takePendingWalk } from '../colleague/lunaPanel';
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
@@ -236,10 +236,11 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
      while its first Send makes its record (the address is then quietly given its id, for a reload) */
   const [open, setOpen] = useState<{ key: string; id?: string; note?: boolean; walk?: WalkStart }>(() => {
     /* a walk asked for full screen (goWalk with full, "start a walk in full screen") opens here, in the hall, as a walk */
-    const pw = hall ? takePendingWalk() : undefined;
+    const pw = hall ? peekPendingWalk() : undefined;
     if (pw) return { key: uid(), ...(pw.id ? { id: pw.id } : { note: true }), walk: pw.walk };
     const asked = route.query.get('c') ?? peekPendingOpen(); return { key: uid(), ...(asked ? { id: asked } : {}) };
   });
+  useEffect(() => { if (hall) takePendingWalk(); }, [hall]);
   const folderQ = route.query.get('folder') ?? '';
   const projectView = route.query.get('projectView');
   const [overviewId, setOverviewId] = useState<string | undefined>(() => projectView ? folderQ : undefined);
@@ -2505,9 +2506,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     })();
   };
   const leavingNote = useRef(false);
-  const endNote = async () => {
-    if (leavingNote.current) return;
-    leavingNote.current = true;
+  const saveAndLeaveNote = async () => {
     try {
       cancelReopen();
       clearTurn();
@@ -2530,9 +2529,12 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       (onEndNote ?? onNew)();
     } catch {
       setSaid({ text: 'Could not finish saving the note. Your note is still open. Try again.', bad: true });
-    } finally {
-      leavingNote.current = false;
     }
+  };
+  const endNote = () => {
+    if (leavingNote.current) return;
+    leavingNote.current = true;
+    void saveAndLeaveNote().finally(() => { leavingNote.current = false; });
   };
   /** The person names the place. A sentence does not set it. Yes on the offer does, and so does the box. Later photos stamp it. */
   const keepPlace = (raw: string, alsoLine: boolean) => {
@@ -2684,7 +2686,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     if (ear.current) await stopListening();
     setVoice(false);
     vMove({ type: 'close' });
-    if (hall) onHallExit?.();
+    if (hall && !takingDown) onHallExit?.();
   };
   const voiceTap = () => {
     if (vState === 'listening' || vState === 'transcribing') { if (typingRef.current.trim()) endTurnRef.current(); return; }
@@ -2967,7 +2969,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         clearDemoAdvance(); cancelReopen(); clearTurn(); stopSpeaking(); voiceOn.current=false; setRoomDemo(cur=>cur && {...cur,playing:false});
         void stopListening(); setVoice(false); vMove({type:'close'});
       }}/>}
-      <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
+      <section className={'ai-main' + (wide ? ' is-wide' : '') + (hall && !(takingDown && !voice) ? ' is-hall' : '')} aria-label="The conversation" {...(hall ? { 'data-ai-hall-thread': '' } : {})}>
         {fromDashboardShelf && savedArtifact?.recipe && workOpen && !hall && <header className="luna-dashboard-companion">
           <LunaGlobe className="ai-head-av ai-orb" size="mark" state={asking ? 'thinking' : undefined}/><div><strong>Luna</strong><small>{savedArtifact.title}</small></div>
         </header>}
@@ -3228,7 +3230,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
-          onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={takingDown ? endNote : closeVoice} />
+          onChat={() => void closeVoice()} onEnd={takingDown ? endNote : closeVoice} />
       ) : (
         <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}

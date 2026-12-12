@@ -178,6 +178,17 @@ try {
   await page.getByText('Home walk on the test sealer',{exact:true}).last().waitFor();
   ok(!await drawer.isVisible(),'A walk started on Home can switch to Text and reopen as a saved note');
 
+  await t.go('#/ai/walks');
+  await page.locator('[data-walk-notes-start]').click();
+  await page.locator('[data-conversation-chat]').click();
+  const fullScreenLine='Marked the damaged roll on the full-screen walk';
+  await page.getByRole('textbox',{name:'Write a line'}).fill(fullScreenLine);
+  await page.getByRole('button',{name:'Back to Notes'}).click();
+  const walksPage=page.locator('[data-walk-notes]');
+  await walksPage.locator('[data-walk-note-open]').first().click();
+  await page.getByText(fullScreenLine,{exact:true}).last().waitFor();
+  ok(true,'Walk notes opens a full-screen walk, Text edits it, and Back to Notes returns to its saved entry');
+
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.
 await page.goto('about:blank');

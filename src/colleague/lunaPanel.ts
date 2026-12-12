@@ -83,6 +83,7 @@ export function resumeConversation(conversationId: string, voice = false): void 
 /** A walk to open full screen (Conversation mode): kept until the hall starts and takes it once (10 December). */
 let pendingWalk: { id?: string; walk: import('./walks').WalkStart } | undefined;
 export function setPendingWalk(w: { id?: string; walk: import('./walks').WalkStart }): void { pendingWalk = w; }
+export const peekPendingWalk = () => pendingWalk;
 export const takePendingWalk = (): { id?: string; walk: import('./walks').WalkStart } | undefined => { const w = pendingWalk; pendingWalk = undefined; return w; };
 
 /** Open Conversation mode full screen — Luna Hall (23 November, docs/LUNA-ROOM.md §5 C1). */

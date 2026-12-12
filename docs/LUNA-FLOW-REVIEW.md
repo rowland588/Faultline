@@ -22,6 +22,6 @@ Start with what the operator is trying to finish. For each journey, enter throug
 
 ## First case, 12 December
 
-Rowland's phone showed two Start walk buttons, Walk full screen, Stop, Continue and a location form inside a new typed note. The note editor and the voice walk shared the same empty-state and controls. Another path on Home started the voice interface inside a plain chat. The sidebar, Home and saved Walk notes routes must each be tested because they enter through different handlers.
+Rowland's phone showed two Start walk buttons, Walk full screen, Stop, Continue and a location form inside a new typed note. The note editor and the voice walk shared the same empty-state and controls. Another path on Home started the voice interface inside a plain chat. Testing the Walk notes page also found its full-screen Text button opened a read-only thread. Rendering could consume its walk request before the screen mounted. The regression follows each of these entry points separately.
 
 The regression for the first repair is in scripts/acceptance/luna-drawer.mjs. Existing tests for the next cases include luna-visits.mjs, recovery-loss-action-outcome.mjs, talk-report-flow.mjs, luna-weekly-dashboard.mjs and recovery-customer-journey.mjs. A green result from a previous release is a starting point. Record each complete cross-screen journey on its own release before marking it verified.

@@ -2,7 +2,7 @@
 
 ## Note and walk exits · 12 December 2026
 
-The note editor keeps walk controls out of its empty state. The Notes back button keeps the pending line. Finish walk returns to the list, and Home starts the same kind of saved walk as the sidebar. [Customer flow review and test plan](LUNA-FLOW-REVIEW.md).
+The note editor keeps walk controls out of its empty state. The Notes back button keeps the pending line. Finish walk returns to the list, and Home starts the same kind of saved walk as the sidebar. A full-screen walk keeps its pending start through rendering and Text opens the editable note. [Customer flow review and test plan](LUNA-FLOW-REVIEW.md).
 
 ## Sidebar walk notes · 12 December 2026
 

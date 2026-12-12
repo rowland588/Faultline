@@ -94,7 +94,7 @@ export function ConversationMode(p: ConversationModeProps) {
   const end = p.takingDown ? { label: 'Finish walk', armed: false, press: p.onEnd } : confirmedEnd;
   const lastHeard = useLastHeard(p.heard);
   const openChat = () => {
-    if (p.thread) setThreadOpen(true);
+    if (p.thread && !p.takingDown) setThreadOpen(true);
     else p.onChat();
   };
 
