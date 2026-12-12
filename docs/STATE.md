@@ -1,4 +1,19 @@
 # Luna — current state, 2 December 2026
+## Finding work during a background save · 12 December 2026
+
+A chat save briefly cleared the open line picker. Keep its results while the same customer refreshes, invalidate them on customer or archive visibility changes and clear them when the picker closes. The named-records check sends the data-change signal while the row is visible and then checks switching customers.
+
+## Returning with a paper study · 12 December 2026
+
+The paired observation PDF carries its study code and revision. Attach the completed pages together in the original conversation and say “Here are the results from our trial.” Luna requests a transcription through the existing colleague gateway, with only the newly supplied photos. No tool call from that transcription can run. The app matches the accessible design and revision. Older unnumbered pages require a unique title match within this chat and explicit checking. Missing and unclear core readings, impossible weights, repeated runs and stale revisions cannot silently enter a calculation.
+
+Check the transcription against the photo. Say “Run 2 waste was 4 kg”, “Exclude run 2” or answer a question about one number. After confirmation Luna calculates a ratio of totals for mass waste, plots matched observations, describes the association and suggests a check. The original photos and correction history stay with the conversation. No project, action or verified evidence record is created automatically. This is for Luna's paired recording sheets. Other documents keep their existing photo routes. The phone proof uses a simulated vision reply. Test handwriting under real lighting separately.
+
+## Adaptive document design · 12 December 2026
+
+The document writer now tailors its brief to the reader’s decision, comparison, investigation, operating procedure or communication. A requested blank capture table is checked before save and sized from the requested count. Custom prose stays in the normal authoring and evidence flow.
+
+“Make me something to investigate why waste increases throughout the shift” starts a prospective study using equal material windows. “Add temperature, move the graphs to a separate page and give me room for 20 observations” edits the saved study. PDF rows paginate in groups of eight. Measurement sheets accept up to 100 printable rows and three extra labels. Excel retains 200 rows for repeated readings. The plotting workbook is a downloadable blank tool. Editing the design in Luna does not import or overwrite readings in downloaded copies.
 
 ## Open document revisions · 12 December 2026
 

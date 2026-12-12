@@ -10312,6 +10312,11 @@ label.ax-done-on, .pc-closed-on { flex: 0 0 auto; max-width: 260px; }
 .pdfr-checks li.block { color: var(--danger); }
 .pdfr-checks .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; margin-right: 8px; }
 .pdfr-x { background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+/* Keep file actions in the visible study instead of covering its other downloads. */
+body:has([data-study-open] .pdfr) .pdfr:not([data-study-open] .pdfr) { display:none; }
+[data-study-open] .pdfr { position:static; width:100%; box-shadow:none; border-bottom:1px solid var(--line); }
+[data-study-open] .luna-art-tools { max-height:42%; overflow:auto; }
+[data-study-open] .luna-art-tools .linkish { min-height:44px; display:inline-flex; align-items:center; }
 @media print { .pdfr { display: none !important; } }
 /* While a sheet is open it steps aside — it sat over the sheet's own buttons
    ("Move 1" under "Open", found by the Problems acceptance) — and is back
@@ -19737,3 +19742,13 @@ body:has(.sheet-scrim) .luna-talk { display: none; }
     position: absolute; inset: 100% 8px auto; width: auto;
   }
 }
+
+.paper-readings { margin-block: .75rem; max-width: 100%; }
+.paper-readings summary { cursor:pointer; font-weight:600; }
+.paper-readings > div { max-width:100%; overflow:auto; max-height:45vh; }
+.paper-readings table { font-variant-numeric:tabular-nums; border-collapse:collapse; }
+.paper-readings :is(th,td) { padding:.55rem; text-align:left; border-bottom:1px solid currentColor; }
+.paper-readings thead th { min-width:6em; vertical-align:bottom; }
+.trial-plot { margin:1rem 0 0; max-width: 30rem; }
+.trial-plot svg { display:block; width:100%; }
+.trial-plot figcaption { font-weight:600; }

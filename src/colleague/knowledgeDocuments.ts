@@ -18,7 +18,7 @@ export interface DocumentDraft { form?: 'presentation'; title: string; sections:
 const section = (heading: string, text: string): Section => ({ kind: 'text', heading, text });
 const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
-const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|document|capture sheet|recording sheet|observation sheet|form|protocol|memo|letter|register|questionnaire|agenda|scorecard|logbook|brief|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|slide deck|presentation|slides|induction plan|work instruction|standard operating procedure|SOP)\b/i;
+const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|document|data collection form|tally sheet|capture sheet|recording sheet|observation sheet|field study|form|business case|proposal|options appraisal|decision paper|risk assessment|standard work|quick reference|specification|meeting minutes|one-pager|fact sheet|protocol|memo|letter|register|questionnaire|agenda|scorecard|logbook|brief|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|slide deck|presentation|slides|induction plan|work instruction|standard operating procedure|SOP)\b/i;
 
 export const presentationKind = (kind: string) => /^(?:slide deck|slides|presentation)$/i.test(kind);
 
@@ -39,10 +39,13 @@ export function writingRequest(words: string, previousReply?: string) {
   if (/^write (?:this|that|it) up as (?:a |the )?(?:line )?(?:walk|talk) report$/i.test(input)) return undefined;
   // Operational reports are generated from the saved record by make_report.
   if (start && /^(?:(?:the|this|that|my|our|a)\s+)?(?:project|line|area|client|study)\s+report$/i.test(input.slice(start[0].length))) return undefined;
-  if (!start || !formats.test(input) || /\bdashboards?\b/i.test(input)) return undefined;
+  if (!start || /\bdashboards?\b/i.test(input)) return undefined;
+  // A request for an instrument can describe only the job, with no format name.
+  const goal = /^(?:something|a (?:way|tool)) (?:to|for) (?:investigat|diagnos|compar|measur|observ|record|understand|find out|check|assess)\w*\b/i.test(input.slice(start[0].length));
+  if (!formats.test(input) && !goal) return undefined;
   const html = /\bhtml\b/i.test(input) && !/\b(?:without|skip|no)\s+(?:the\s+)?html\b/i.test(input);
   const brief = input.slice(start[0].length).replace(/\s*(?:,?\s+and\s+(?:then\s+)?|,\s*)(?:turn|convert|export|save|put|make)\b[^.?!]*\bhtml\b.*$/i, '').trim();
-  const kind = formats.exec(brief)?.[0] ?? 'document';
+  const kind = formats.exec(brief)?.[0] ?? 'field study';
   const subject = brief.replace(/\b(?:in|as)\s+(?:(?:an?|the)\s+)?html\b|\bhtml\b/gi, '').replace(kind, ' ').replace(/^(?:an?|the)\s+/i, '').trim().replace(/^(?:to explain|explaining|on|about|for|in)\s+/i, '').trim();
   if (!subject || /^(?:this|that|it|up)$/i.test(subject)) return undefined;
   return { brief, kind, subject, html };

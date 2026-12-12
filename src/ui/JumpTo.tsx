@@ -33,11 +33,14 @@ export function JumpTo({ showButton = true }: { showButton?: boolean }) {
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
   const [places, setPlaces] = useState<Place[]>(TOOL_PLACES);
-  const [loading, setLoading] = useState(false);
+  const [loadedFor, setLoadedFor] = useState<string>();
   const [loadError, setLoadError] = useState(false);
   const { projects } = useProjects();
   /* the active client's places only (lib/activeClient, docs/CONSULTANT-WORKSPACE.md C1); under All customers each says whose */
   const cs = useClientScope();
+  // While the same list refreshes, a chat save must not remove the row under a finger.
+  // A change of customer or archive visibility invalidates the old list immediately.
+  const visibility = JSON.stringify([cs.client, cs.clients, cs.archived.map(c => c.name)]);
   const input = useRef<HTMLInputElement>(null);
 
   // A switch away from another client's open record mounts a fresh header on Luna.
@@ -62,9 +65,8 @@ export function JumpTo({ showButton = true }: { showButton?: boolean }) {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener(OPEN_SEARCH, requested); };
   }, []);
   useEffect(() => {
-    if (!open || !cs.ready) return;
+    if (!open || !cs.ready) { setLoadedFor(undefined); return; }
     let active = true;
-    setLoading(true);
     setLoadError(false);
     void (async () => {
       const [ws, std, snags, assets, jobLines, studies, walkIds] = await Promise.all([listWorkspaces(), listAllStandards(), listAllSnags(), listAllAssets(), allPaceLines(), listAllStudies(), projectWalkIds()]);
@@ -73,11 +75,11 @@ export function JumpTo({ showButton = true }: { showButton?: boolean }) {
         projects: projects.filter(p => cs.project(p.id)), ...(cs.all ? { whose: { line: cs.lineClient, project: (id: string) => cs.whose({ projectId: id }) } } : {}) }));
     })().catch(() => {
       if (active) { setPlaces(TOOL_PLACES); setLoadError(true); }
-    }).finally(() => { if (active) setLoading(false); });
+    }).finally(() => { if (active) setLoadedFor(visibility); });
     return () => { active = false; };
-  }, [open, projects, cs]);
+  }, [open, projects, cs, visibility]);
 
-  const reading = loading || !cs.ready;
+  const reading = !cs.ready || loadedFor !== visibility;
   const hits = useMemo(() => reading ? [] : jumpTo(q, places, scope === 'all' ? 12 : places.length, scope), [q, places, scope, reading]);
   const go = (p?: Place) => { if (!p) return; setOpen(false); if (p.problemId) openProblem(p.problemId); else nav(p.kind === 'tool' || p.kind === 'product' ? toolsHref(p.href) : p.href); };
 

@@ -1,11 +1,16 @@
 import type { ConvReport } from '../lib/data/outputs';
-import { saveHtmlArtifact } from './htmlArtifacts';
+import { requestedRows } from './documentDesign';
+import { patchHtmlArtifact, saveHtmlArtifact, type StandingArtifact } from './htmlArtifacts';
 
 export interface ObservationSheet {
   line: string;
   factor: string;
   response: string;
   massWaste: boolean;
+  shiftTrend?: boolean;
+  rows?: number;
+  extra?: string[];
+  lastEdit?: string;
 }
 
 function cleanLabel(value: string) {
@@ -18,15 +23,31 @@ function cleanLabel(value: string) {
 
 /** A request to collect new observations. Questions about existing data go to the analyst. */
 export function requestedObservationSheet(text: string): ObservationSheet | undefined {
+  const rows = requestedRows(text);
+  if (rows !== undefined && (rows < 1 || rows > 100)) return;
+  const trend =
+    /\bwaste\b/i.test(text) &&
+    /\b(?:throughout|across|during|over|into|through|end of) (?:a |the |each )?shift\b/i.test(text);
+  const count = rows ? { rows } : {};
+  // A mixed brief belongs with the author, instead of silently dropping requested fields.
+  if (
+    /\b(?:include|including|add|plus|with (?:an? |the )?(?:field|column)|separate (?:section|page) for)\b/i.test(
+      text,
+    )
+  )
+    return;
   if (
     !/^(?:[\s,]*(?:hey|luna|please|okay|ok|and|also|now|can you|could you|would you|i want you to|i need you to)\b[\s,]*)*(?:make|build|create|design|print|generate|prepare|draw up)\b/i.test(
       text.trim(),
     ) ||
     /\b(?:don['’]?t|do not|should we|if we|if I)\b/i.test(text) ||
-    (!/\b(?:sheet|form|paper|clipboard|recording tool|waste for line)\b/i.test(text) &&
-      !/\b(?:document|documnet|documet)\s+(?:to|for)\s+(?:measure|measuring|study|studying|track|tracking|record|recording)\b/i.test(text)) ||
+    (!trend &&
+      !/\b(?:sheet|form|paper|clipboard|recording tool|waste for line)\b/i.test(text) &&
+      !/\b(?:document|documnet|documet)\s+(?:to|for)\s+(?:measure|measuring|study|studying|track|tracking|record|recording)\b/i.test(
+        text,
+      )) ||
     /\b(?:existing|uploaded|attached|yesterday['’]s|last week['’]s)\b/i.test(text) ||
-    !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text)
+    (!trend && !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text))
   )
     return;
   const named = text.match(
@@ -35,30 +56,67 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
   const label = cleanLabel(named?.[1] ?? named?.[2] ?? '');
   const line = label ? 'Line ' + label.replace(/^([a-z])$/, (x) => x.toUpperCase()) : '';
   if (
+    /\b(?:explain|training|presentation|lesson|yesterday|last shift|from (?:this|my|the) (?:file|workbook|data)|dashboard)\b/i.test(
+      text,
+    )
+  )
+    return;
+  if (
+    trend &&
+    !/\b(?:speed|cost|litres?|volume|rejects?|defects?|pieces|units|temperature|humidity|counts?)\b/i.test(
+      text,
+    )
+  )
+    return {
+      line,
+      ...count,
+      factor: 'Minutes into shift',
+      response: 'Waste rate',
+      massWaste: true,
+      shiftTrend: true,
+    };
+  if (
     /\bspeed\b/i.test(text) &&
     /\bwaste\b/i.test(text) &&
     !/\b(?:cost|energy|downtime|water|money|litres?|meters?|metres?)\b/i.test(text)
   )
-    return { line, factor: 'Actual running speed', response: 'Waste rate', massWaste: true };
+    return { line, ...count, factor: 'Actual running speed', response: 'Waste rate', massWaste: true };
   const names = text.match(
     /\b(?:compare|comparison of|correlation between)\s+(.+?)\s+(?:with|and|versus|against)\s+(.+?)(?=\s+(?:on|for|at)\s+(?:the\s+)?line\b|[?.!;]|$)/i,
   );
+  if (
+    names &&
+    /\b(?:operators?|shifts?|brands?|categories|lines?|machines?|teams?|colou?rs?)\b/i.test(
+      names[1] + ' ' + names[2],
+    )
+  )
+    return;
   if (!names || names[1].length > 50 || names[2].length > 50) return;
-  return { line, factor: cleanLabel(names[1]), response: cleanLabel(names[2]), massWaste: false };
+  return { line, ...count, factor: cleanLabel(names[1]), response: cleanLabel(names[2]), massWaste: false };
 }
 
 const safe = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
+  );
 export function sheetTitle(s: ObservationSheet) {
-  return (s.line ? s.line + ' · ' : '') + (s.massWaste ? 'Speed and waste' : s.factor + ' and ' + s.response);
+  return (
+    (s.line ? s.line + ' · ' : '') +
+    (s.shiftTrend
+      ? 'Waste through the shift'
+      : s.massWaste
+        ? 'Speed and waste'
+        : s.factor + ' and ' + s.response)
+  );
 }
 export function sheetColumns(s: ObservationSheet) {
   return [
     'Run',
-    'From – to',
-    ...(s.massWaste ? ['Waste seen at'] : []),
+    ...(s.massWaste ? ['From – to', 'Waste seen at'] : ['First reading at', 'Second reading at']),
     s.factor,
     ...(s.massWaste ? ['Material input (kg)', 'Discarded waste (kg)', 'Waste (%)'] : [s.response]),
+    ...(s.extra ?? []),
     'Conditions / exceptions',
   ];
 }
@@ -67,13 +125,15 @@ const fields = (s: ObservationSheet) => [
   'Date / shift',
   'Product / SKU and pack size',
   'Observer',
-  s.factor + ' · unit and source',
+  s.shiftTrend ? 'Shift start time' : s.factor + ' · unit and source',
   s.massWaste ? 'Waste stream included' : s.response + ' · unit and source',
 ];
 const guidance = (s: ObservationSheet) =>
   s.massWaste
     ? [
-        'Use actual average speed while running. Record the start and end of each window. Match downstream waste to the material that ran at that speed; allow for travel time.',
+        s.shiftTrend
+          ? 'Use equal windows from shift start. Record elapsed minutes at each window end. Match waste to input. Note product, restarts, breaks and rework.'
+          : 'Use actual average speed while running. Record the start and end of each window. Match downstream waste to the material that ran at that speed; allow for travel time.',
         'Waste (%) = 100 × discarded kg / input kg. Example only: 1.8 kg out of 120 kg = 1.50%.',
         'Use a new sheet if the product, pack size or waste definition changes. Count material once. Record interruptions. Leave missing readings blank.',
       ]
@@ -104,7 +164,7 @@ export function observationHtml(s: ObservationSheet) {
     cols.map((c) => '<th>' + safe(c) + '</th>').join('') +
     '</tr></thead><tbody>' +
     Array.from(
-      { length: 8 },
+      { length: s.rows ?? 8 },
       (_, i) =>
         '<tr><td>' +
         (i + 1) +
@@ -120,7 +180,11 @@ export function observationHtml(s: ObservationSheet) {
       .slice(1)
       .map((g) => '<p>' + safe(g) + '</p>')
       .join('') +
-    (s.massWaste ? '<section><h2>Plot the readings</h2><p>Plot speed and waste percentage on separate charts on the same clock scale, using the speed window end and the time waste was observed. Mark speed changes, stops and changeovers. Then plot one point per matched window: speed across, waste percentage up. The PDF has blank graph paper. The Excel workbook draws all three charts from your readings.</p></section>' : '') +
+    (s.shiftTrend
+      ? '<section><h2>Does the waste rate rise?</h2><p>Plot waste percentage against minutes from shift start. Mark restarts and product changes. Repeat on similar shifts to see whether the pattern follows elapsed time or a particular event.</p></section>'
+      : s.massWaste
+        ? '<section><h2>Plot the readings</h2><p>Plot speed and waste percentage on separate charts on the same clock scale, using the speed window end and the time waste was observed. Mark speed changes, stops and changeovers. Then plot one point per matched window: speed across, waste percentage up. The PDF has blank graph paper. The Excel workbook draws all three charts from your readings.</p></section>'
+        : '<p>Compare the time plots and paired readings. For numerical observations, use the workbook to see the scatter plot.</p>') +
     '</body></html>'
   );
 }
@@ -135,9 +199,24 @@ export function readObservationSheet(html: string): ObservationSheet | undefined
       typeof s.massWaste === 'boolean' &&
       [s.line, s.factor, s.response].every((x) => typeof x === 'string' && x.length <= 60) &&
       s.factor &&
-      s.response
+      s.response &&
+      (s.rows === undefined || (Number.isInteger(s.rows) && s.rows >= 1 && s.rows <= 100)) &&
+      (s.extra === undefined ||
+        (Array.isArray(s.extra) &&
+          s.extra.length <= 3 &&
+          s.extra.every((x: unknown) => typeof x === 'string' && x.length <= 30))) &&
+      (s.shiftTrend === undefined || (s.shiftTrend === true && s.massWaste))
     )
-      return { line: s.line, factor: s.factor, response: s.response, massWaste: s.massWaste };
+      return {
+        line: s.line,
+        factor: s.factor,
+        response: s.response,
+        massWaste: s.massWaste,
+        ...(s.rows ? { rows: s.rows } : {}),
+        ...(s.shiftTrend ? { shiftTrend: true } : {}),
+        ...(s.extra?.length ? { extra: s.extra } : {}),
+        ...(typeof s.lastEdit === 'string' ? { lastEdit: s.lastEdit.slice(0, 100) } : {}),
+      };
   } catch {
     /* An old or damaged sheet still has its original HTML. */
   }
@@ -157,7 +236,11 @@ export async function keepObservationSheet(cid: string, turnId: string, sheet: O
   return saveHtmlArtifact(cid, report, observationHtml(sheet), undefined, undefined, 'observation-sheet');
 }
 
-export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob> {
+export function studyReference(file: {id:string; reportVersion:number}) {
+  return file.id.slice(0,8).toUpperCase() + '-R' + file.reportVersion;
+}
+
+export async function paperObservationPdf(sheet: ObservationSheet, reference?:string): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const cell = (words: string, x: number, y: number, size: number, bold = false, width = 275) => {
@@ -165,52 +248,182 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
     pdf.setFontSize(size);
     pdf.text(pdf.splitTextToSize(words, width), x, y);
   };
-  pdf.setTextColor(14, 99, 92);
-  cell('LUNA   /   FLOOR STUDY', 10, 11, 10, true);
-  pdf.setTextColor(24, 48, 49);
-  cell(sheetTitle(sheet), 10, 22, 18, true);
-  fields(sheet).forEach((label, i) => {
-    const x = 10 + (i % 3) * 92,
-      y = 38 + Math.floor(i / 3) * 16;
-    cell(label, x, y, 8, true, 88);
-    pdf.setDrawColor(157, 172, 166);
-    pdf.line(x, y + 6, x + 86, y + 6);
-  });
-  cell(guidance(sheet)[0], 10, 70, 9);
-  const cols = sheetColumns(sheet),
-    widths = sheet.massWaste ? [12, 31, 28, 41, 40, 40, 26, 59] : [12, 39, 66, 66, 94];
-  let x = 10;
-  pdf.setFillColor(229, 240, 233);
-  pdf.rect(x, 76, 277, 14, 'F');
-  cols.forEach((label, i) => {
-    cell(label, x + 2, 81, 8, true, widths[i] - 4);
-    pdf.line(x, 76, x, 174);
-    x += widths[i];
-  });
-  pdf.line(x, 76, x, 174);
-  for (let i = 0; i <= 8; i++) {
-    const y = 90 + i * 10.5;
-    pdf.line(10, y, 287, y);
-    if (i < 8) cell(String(i + 1), 12, y + 7, 9);
+  const total = sheet.rows ?? 8;
+  for (let first = 0; first < total; first += 8) {
+    if (first) pdf.addPage();
+    const pageRows = Math.min(8, total - first);
+    pdf.setTextColor(14, 99, 92);
+    cell('LUNA   /   FLOOR STUDY', 10, 11, 10, true);
+    if (reference) cell('Study ' + reference + '   /   Page ' + (first/8+1) + ' of ' + Math.ceil(total/8), 207, 11, 10, true);
+    pdf.setTextColor(24, 48, 49);
+    cell(sheetTitle(sheet), 10, 22, 18, true);
+    fields(sheet).forEach((label, i) => {
+      const x = 10 + (i % 3) * 92,
+        y = 38 + Math.floor(i / 3) * 16;
+      cell(label, x, y, 8, true, 88);
+      pdf.setDrawColor(157, 172, 166);
+      pdf.line(x, y + 6, x + 86, y + 6);
+    });
+    cell(guidance(sheet)[0], 10, 70, 9);
+    const cols = sheetColumns(sheet),
+      sizes = sheet.massWaste ? [12, 31, 28, 41, 40, 40, 26] : [12, 34, 34, 57, 57];
+    const widths = [...sizes, ...(sheet.extra ?? []).map(() => 37), sheet.massWaste ? 59 : 94];
+    const scale = 277 / widths.reduce((a, b) => a + b, 0);
+    const bottom = 90 + 10.5 * pageRows;
+    let x = 10;
+    pdf.setFillColor(229, 240, 233);
+    pdf.rect(x, 76, 277, 14, 'F');
+    cols.forEach((label, i) => {
+      cell(label, x + 2, 81, 8, true, widths[i] * scale - 3);
+      pdf.line(x, 76, x, bottom);
+      x += widths[i] * scale;
+    });
+    pdf.line(x, 76, x, bottom);
+    for (let i = 0; i <= pageRows; i++) {
+      const y = 90 + i * 10.5;
+      pdf.line(10, y, 287, y);
+      if (i < pageRows) cell(String(first + i + 1), 12, y + 7, 9);
+    }
+    cell(guidance(sheet)[1], 10, 184, 9, true);
+    cell(guidance(sheet)[2], 10, 195, 9);
   }
-  cell(guidance(sheet)[1], 10, 184, 9, true);
-  cell(guidance(sheet)[2], 10, 195, 9);
-  if (sheet.massWaste) {
+  {
     pdf.addPage();
-    cell('Speed and waste | Plot your observations', 12, 16, 18, true);
-    cell('Use the same clock scale for the speed window end and the time waste was seen. Space times proportionally. Mark stops or product changes.', 12, 27, 10);
+    if (reference) cell('Study ' + reference + '   /   Graphs', 211, 9, 9, true);
+    cell(sheetTitle(sheet).slice(0, 65) + ' | Plot your observations', 12, 16, 13, true);
+    cell(
+      'Use the same clock scale on the left. Space times proportionally. Mark stops, breaks and product changes.',
+      12,
+      27,
+      10,
+    );
     const grid = (title: string, x: number, y: number, w: number, h: number, axis: string) => {
-      cell(title, x, y - 4, 10, true);
+      cell(title, x, y - 4, 10, true, w);
       pdf.setDrawColor(176, 190, 183);
-      for (let i = 0; i <= 8; i++) pdf.line(x + w * i / 8, y, x + w * i / 8, y + h);
-      for (let i = 0; i <= 4; i++) pdf.line(x, y + h * i / 4, x + w, y + h * i / 4);
-      cell(axis, x, y + h + 10, 8);
+      for (let i = 0; i <= 8; i++) pdf.line(x + (w * i) / 8, y, x + (w * i) / 8, y + h);
+      for (let i = 0; i <= 4; i++) pdf.line(x, y + (h * i) / 4, x + w, y + (h * i) / 4);
+      cell(axis, x, y + h + 10, 8, false, w);
     };
-    grid('Actual speed (unit: ______)', 18, 45, 142, 42, 'Window-end time');
-    grid('Waste (% of input)', 18, 122, 142, 42, 'Waste collection time (same clock scale)');
-    grid('Waste (%) against running speed', 180, 45, 100, 95, 'Actual running speed');
-    cell('One point per matched material window. Compare similar products and mark any delay between the speed change and the waste collection point.', 180, 161, 9, false, 98);
-    cell('What changed first? _________________________   What else changed? _________________________', 14, 193, 10);
+    const outcome = sheet.massWaste ? 'Waste (% of input)' : sheet.response;
+    grid(
+      sheet.shiftTrend ? sheet.factor : sheet.factor + ' (unit: ______)',
+      18,
+      45,
+      142,
+      42,
+      sheet.massWaste ? 'Window-end time' : 'First reading time',
+    );
+    grid(
+      outcome,
+      18,
+      122,
+      142,
+      42,
+      sheet.massWaste ? 'Waste collection time (same clock scale)' : 'Second reading time (same clock scale)',
+    );
+    grid(outcome, 180, 45, 100, 95, sheet.factor);
+    cell(
+      sheet.shiftTrend
+        ? 'Check for an upward trend. Repeat on comparable shifts. Check whether a rise follows a restart or a change of product.'
+        : 'One point per matched pair. Compare similar products. Allow for delays between the two readings.',
+      180,
+      161,
+      9,
+      false,
+      98,
+    );
+    cell(
+      'What changed first? _________________________   What else changed? _________________________',
+      14,
+      193,
+      10,
+    );
   }
   return pdf.output('blob');
+}
+
+export function studyChange(words: string) {
+  const instruction = words.trim().replace(/^(?:luna[, ]+)?(?:please )?(?:(?:can|could|would) you )?/i, '');
+  if (
+    !/^(?:add|include|record|move|put|change|allow|give|make|remove|drop|use|increase|reduce|expand|leave)\b/i.test(
+      instruction,
+    ) ||
+    /\b(?:instead of|don.t|do not|new sheet|copy|project|task|action|dashboard|customer|email|remind|report)\b/i.test(
+      instruction,
+    )
+  )
+    return;
+  const rows = requestedRows(instruction);
+  const field =
+    /^(?:add|include|record|remove|drop)\s+(?:(?:an?|the) )?(?:(?:field|column) (?:for|called) )?([\p{L}][\p{L}\d °%()/-]{0,29}?)(?=\s+(?:and |to (?:it|this|the)|from (?:it|this|the)|column\b)|[,.;!?]|$)/iu
+      .exec(instruction)?.[1]
+      ?.trim();
+  const separate = /\b(?:plots?|graphs?|charts?)\b.*\b(?:separate|own|another|next|second) page\b/i.test(
+    instruction,
+  );
+  if (
+    field &&
+    /\b(?:graph|plot|chart|observations?|rows?|samples?|runs?|readings?|entries|photos?|pictures?|date range|filter)\b/i.test(
+      field,
+    )
+  )
+    return;
+  if (!field && rows === undefined && !separate) return;
+  return { rows, field, remove: /^(?:remove|drop)/i.test(instruction), separate };
+}
+
+export async function reviseObservationSheet(
+  file: StandingArtifact,
+  change: NonNullable<ReturnType<typeof studyChange>>,
+  turnId: string,
+) {
+  let words = '';
+  const artifact = await patchHtmlArtifact(file.id, (current) => {
+    const sheet = readObservationSheet(current.html);
+    if (!sheet || current.format !== 'observation-sheet') {
+      words = 'I could not read this sheet. The original is still saved.';
+      return current;
+    }
+    if (sheet.lastEdit === turnId) return current;
+    if (change.rows !== undefined && (change.rows < 1 || change.rows > 100)) {
+      words = 'How many rows would you like on paper, from 1 to 100?';
+      return current;
+    }
+    const field = change.field;
+    const extra = sheet.extra ?? [];
+    if (field) {
+      const same = (name: string) => field.toLowerCase() === name.toLowerCase();
+      if (change.remove && !extra.some(same)) {
+        words = 'Which extra column should I remove? The calculation needs its original measurements.';
+        return current;
+      }
+      if (change.remove) sheet.extra = extra.filter((name) => !same(name));
+      else if (!sheetColumns(sheet).some(same)) {
+        if (extra.length >= 3) {
+          words =
+            'There are three extra fields already. Which one should I replace to keep the paper legible?';
+          return current;
+        }
+        sheet.extra = [...extra, field[0].toUpperCase() + field.slice(1)];
+      }
+    }
+    if (change.rows) sheet.rows = change.rows;
+    sheet.lastEdit = turnId;
+    words = studyDescription(sheet);
+    return { ...current, html: observationHtml(sheet), reportVersion: current.reportVersion + 1 };
+  });
+  if (!artifact) return { words: 'That sheet is no longer available.' };
+  return { words: words || 'This edit was already saved.', artifact };
+}
+
+export function studyDescription(sheet: ObservationSheet) {
+  const detail = sheet.extra?.length ? ' Extra fields: ' + sheet.extra.join(', ') + '.' : '';
+  const method = sheet.shiftTrend
+    ? 'Compare waste as a percentage of input at equal intervals from shift start. Mark breaks and restarts so you can see whether they explain a rise.'
+    : sheet.massWaste
+      ? 'Match the waste to the material that ran at each speed. The plots preserve any delay before collection.'
+      : 'Record both measurements for each run. Use the scatter plot for numeric pairs.';
+  return (
+    method + ' The sheet in Artifacts has ' + (sheet.rows ?? 8) + ' rows and separate graph paper. Photograph the completed pages here and say “Here are our trial results.”' + detail
+  );
 }

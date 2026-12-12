@@ -1,5 +1,6 @@
+import { PdfReadyHost } from '../ui/PdfReady';
 import speedWasteWorkbook from '../assets/speed-waste-study.xlsx?url';
-import { readObservationSheet } from './observationSheet';
+import { readObservationSheet, studyReference } from './observationSheet';
 import type { DashboardColumnFilter } from './dashboardColumnFilter';
 import { DashboardTargets } from './DashboardTargets';
 import { DashboardFileUpdate } from './DashboardFileUpdate';
@@ -35,6 +36,33 @@ function ColumnFilter({rule,apply,title}:{rule:DashboardColumnFilter;title?:stri
       <input name="max" aria-label={rule.field+' maximum'} type="number" step="any" required defaultValue={rule.range?.[1]} /></>}
     <button className="btn btn-sm" disabled={busy}>Apply filter</button>
   </form>;
+}
+
+function StudyDownload({artifact}:{artifact:HtmlArtifact}) {
+  const [link,setLink] = useState<{html:string;url?:string;error?:string}>();
+  const [attempt,retry] = useState(0);
+  useEffect(() => {
+    const html = artifact.html;
+    const sheet = readObservationSheet(html);
+    if (!sheet) return;
+    if (sheet.massWaste && !sheet.shiftTrend && !sheet.extra?.length) {
+      setLink({html,url:speedWasteWorkbook});
+      return;
+    }
+    let closed = false;
+    let url = '';
+    void import('./studyWorkbook').then(module => module.studyWorkbook(sheet)).then(blob => {
+      if (closed) return;
+      url = URL.createObjectURL(blob);
+      setLink({html,url});
+    }).catch(error => {
+      if (!closed) setLink({html,error:error instanceof Error ? error.message : 'Could not make the workbook.'});
+    });
+    return () => { closed = true; if (url) URL.revokeObjectURL(url); };
+  },[artifact.html,attempt]);
+  if (link?.html !== artifact.html) return <span role="status">Preparing plots…</span>;
+  if (link.error) return <span role="alert">{link.error} <button type="button" className="linkish" onClick={()=>{setLink(undefined);retry(n=>n+1);}}>Try again</button></span>;
+  return <a className="linkish" href={link.url} download={artifact.title.replace(/[\\/:*?"<>|]/g,' ') + '.xlsx'}>Download plotting workbook</a>;
 }
 
 export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, onTalk, talking, updating, onAddSource }: { artifact: HtmlArtifact; cid: string; context: () => CapCtx; visible: boolean; onMeasure?: (result?: string, measure?: number) => void; onTalk?: () => void; talking?: boolean; updating?: boolean; onAddSource?: () => void }) {
@@ -214,7 +242,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
   const recorded = dated.length ? dated[0].label + (dated.length > 1 ? ' – ' + dated[dated.length - 1].label : '') : '';
   const showFilters = canRegen && (periods.length > 0 || lines.length > 0 || kpiIds.length > 0);
-  return <div className="luna-art-preview" data-dashboard-open={visible && hasRecipe ? true : undefined}>
+  return <div className="luna-art-preview" data-study-open={visible && artifact.format === "observation-sheet" ? true : undefined} data-dashboard-open={visible && hasRecipe ? true : undefined}>
     <div className="luna-art-tools" onPointerDown={event => {
       // Returning focus from the scrolled iframe can move the toolbar before mouseup.
       if (event.pointerType === 'mouse' && event.target instanceof HTMLButtonElement) event.preventDefault();
@@ -250,12 +278,12 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {artifact.format === 'observation-sheet' && <button className="linkish" type="button" onClick={async () => {
         const { paperObservationPdf } = await import('./observationSheet');
         const sheet = readObservationSheet(artifact.html);
-        if (sheet) await deliverBlob(await paperObservationPdf(sheet), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });
+        if (sheet) await deliverBlob(await paperObservationPdf(sheet, studyReference(artifact)), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });
       }}>Download printable PDF</button>}
-      {artifact.format === 'observation-sheet' && readObservationSheet(artifact.html)?.massWaste &&
-        <a className="linkish" href={speedWasteWorkbook} download="Speed and waste study.xlsx">Download plotting workbook</a>}
+      {artifact.format === 'observation-sheet' && <StudyDownload artifact={artifact}/>}
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
+    {visible && artifact.format === 'observation-sheet' && <PdfReadyHost />}
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe allowFullScreen key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
       if (!hasRecipe || preview.playable) return;
       const doc = event.currentTarget.contentDocument;

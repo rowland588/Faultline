@@ -32,6 +32,18 @@ await acmeRow.waitFor();
 const description = await acmeRow.innerText();
 ok(await page.locator('.jt-row').count() === 1 && description.includes('Hull') && description.includes('Packing'),
   'The Factory command offers Acme’s named line with its site and area');
+const steady = await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const list = document.querySelector('.jt-list');
+  const reads = [];
+  const observer = new MutationObserver(() => reads.push(list.innerText));
+  observer.observe(list, { childList: true, subtree: true });
+  db.signalData();
+  await new Promise(resolve => setTimeout(resolve, 400));
+  observer.disconnect();
+  return [...reads, list.innerText].every(text => text.includes('Cellox A') && !text.includes('Wrapper B'));
+});
+ok(steady, 'A background write leaves the selected customer’s line available while search refreshes');
 await page.keyboard.press('Escape');
 
 await send('Open site Hull');
