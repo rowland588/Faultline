@@ -8,6 +8,7 @@ import { briefingRequest } from '../colleague/presentAsk';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
+import { cardAnswer, continuedBrief, documentPlace, meetingOpener } from '../colleague/voiceBrief';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
@@ -139,7 +140,7 @@ import { describePage } from '../colleague/pageLens';
 import { listenWhileSpeaking, useAudioRoute, useVoicePrefs } from '../colleague/voicePrefs';
 import {
   EARCON_KEY, FLOOR_LIMIT, HeadsetButton, SAY_TO_ANSWER, ScreenKeeper, buttonSaid, cardPrompt, earcon, floorCheck, jobBatchCardPrompt, keepSaid, phaseOf, pressAction,
-  realEnv, reopenAfterSpeech, shouldBargeIn, spokenAnswer, unspoken, type ButtonState, type CheckItem, type KeepState,
+  realEnv, reopenAfterSpeech, shouldBargeIn, unspoken, type ButtonState, type CheckItem, type KeepState,
 } from '../colleague/floor';
 import { leftSaid, useTimers } from '../colleague/timers';
 import { useReminders } from '../colleague/reminders';
@@ -712,7 +713,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     setWork(r);
     if (o?.says) setWorkSays(o.says);
     if (deskWide()) setChosen(false);
-    if (hall || !(o?.made && !deskWide() && (jobWorking.current || r.kind === 'visuals' || r.kind === 'artifact'))) setWorkOpen(true);
+    if (hall || !(o?.made && !deskWide() && (jobWorking.current || (voiceOn.current && (r.kind === 'convreport' || r.kind === 'study')) || r.kind === 'visuals' || r.kind === 'artifact'))) setWorkOpen(true);
     else setWorkOpen(false);
     if (hall && r.kind === 'artifact') {
       try {
@@ -975,7 +976,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         /* SAID YES — a card waiting is answered only by a whole phrase of the strict list, its words finished */
         const card = hearFor.current;
         if (card && waits.current.has(card) && !h.interim.trim()) {
-          const m = spokenAnswer(h.final);
+          const m = cardAnswer(h.final, card === draftCard.current && !isSpeaking());
           if (m) {
             hearFor.current = null;
             ear.current = null; e.abort(); setListening(false);
@@ -985,7 +986,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             answerCard(card, m.answer === 'yes', m.said);
             return;
           }
-          if (h.final.trim()) setSaid({ text: `Heard “${h.final.trim()}” — to answer the card say “yes, do it”, “yes, send it” or “not now”, or tap Do it or Not now.` });
+          if (h.final.trim()) {
+            clearTurn(); e.cut(); setBox(base.current);
+            setSaid({ text: `Heard “${h.final.trim()}” — to answer the card say “yes, do it”, “yes, send it” or “not now”, or tap Do it or Not now.` });
+            return;
+          }
         }
         spoken.current = true;
         setBox(joinWords(base.current, h.final, h.interim));
@@ -1401,6 +1406,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const [, setWaitTick] = useState(0);
   /* the card the microphone is listening for a "yes, do it" on; what each card was answered with out loud; what of
      this turn's words has been spoken already (before a card) */
+  const draftCard = useRef<string | null>(null);
   const hearFor = useRef<string | null>(null);
   const saidFor = useRef(new Map<string, string>());
   const spokenSoFar = useRef('');
@@ -1507,7 +1513,10 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           return await respond(reading.words,reading.trial);
         }
       }
-      const {request, writing, site, note} = authorBrief(latestWords, asked);
+      const continuation = continuedBrief(latestWords, asked);
+      const {request, writing, site, note} = authorBrief(continuation ?? latestWords, asked);
+      const modelTurns = continuation ? asked.map((turn,i) => i === asked.length-1
+        ? {...turn,text:request,heard:request} : turn) : asked;
       const revision = !site && !writing && workOpen && sid.current === cid
         ? openDocumentRevision(request, work, outs.reports, outs.artifacts) : undefined;
       const turnContext = () => ({...ctx(), readingWords: latestWords});
@@ -1587,7 +1596,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const [inHand, earlier] = await Promise.all([inHandOnce, earlierOnce]);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(asked, named)),
+        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
         worked: site ? [] : workedInCode(asked),
         earlier,
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
@@ -1606,12 +1615,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), documentDesign(request, writing.kind).prompt, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', documentDesign(request, writing.kind).prompt, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if ((writing || revision) && ['open_page','show_work','add_to_factory_draft','start_draft'].includes(call.name))
+            return {ok:false,why:'Stay in the conversation and draft the document here with build_report. No setup is required.'};
           if (revision && (call.name === 'build_report' || call.name === 'patch_report')) {
             const input = call.input as {reportId?:string; sections?:unknown; op?:string} | undefined;
             if (input?.reportId && input.reportId !== revision.report.id)
@@ -1676,7 +1687,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           return r;
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
-        prepare: (call): Promise<Prepared> => site ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
+        prepare: (call): Promise<Prepared> => site || ((writing || revision) && call.name !== 'write_document') ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
         jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {
@@ -1687,6 +1698,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             /* HANDS-FREE: with Conversation on, the card is said out loud, ending "Shall I do it?", and the microphone opens
                for the answer — matched in code on a strict list of whole phrases, never by the model */
             if (!voiceRef.current.talkOn) return;
+            const destination = step.call.input as {lineId?:string;projectId?:string} | undefined;
+            draftCard.current = step.call.name === 'write_document' && !step.batch && !destination?.lineId && !destination?.projectId ? step.call.id : null;
             hearFor.current = step.call.id;
             const before = spokenNow ? forSpeech(wordsRef.current).slice(vUpTo) : unspoken(wordsRef.current, spokenSoFar.current);
             spokenSoFar.current = wordsRef.current;
@@ -1805,14 +1818,21 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       } else {
         await changeTurn(patchStudy, cid, rid, t => ({ ...t, ...(end.reply ? { text: end.reply } : {}), answering: end.offline ? 'waiting' : 'failed', why: interruptedMessage(end.why), timing: end.timing }));
-        if (spokenNow && voiceOn.current && !speechCut.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(end.offline ? 'No signal — I will answer when it is back.' : 'I could not answer that just now — say it again when you are ready.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
+        if (spokenNow && voiceOn.current && !speechCut.current) { vMove({ type: 'trouble', fatal: false }); setVNote(end.why); speak(savedReportNames.size ? interruptedMessage(end.why) : end.offline ? 'No signal — I will answer when it is back.' : 'I couldn’t finish that reply. Your words are still here. You can retry from the chat.', () => { vMove({ type: 'recovered' }); reopen(true); }); }
       }
     } catch (e) {
       console.warn('AI Mode could not ask', e);
+      if (spokenNow && voiceOn.current && !speechCut.current) {
+        vMove({type:'trouble',fatal:false});
+        speak(interruptedMessage('I couldn’t finish that reply. Your words are still here.'), () => {
+          vMove({type:'recovered'}); reopen(true);
+        });
+      }
       await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'failed', why: interruptedMessage('Luna could not answer just now — ask again. What you said is kept.') }));
     } finally {
       for (const [, res] of waits.current) res(false);
       waits.current.clear();
+      draftCard.current = null;
       hearFor.current = null;
       voiceRequest.current = null;
       setAsking(null); setWords(''); setStopping(false);
@@ -1823,7 +1843,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     if (!asking || stopAsk.current) return;
     stopAsk.current = true; setStopping(true);
     for (const [, res] of waits.current) res(false);
-    waits.current.clear(); hearFor.current = null;
+    waits.current.clear(); draftCard.current = null; hearFor.current = null;
     stopSpeaking();
     setWaitTick(n => n + 1);
   };
@@ -1837,6 +1857,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     const res = waits.current.get(callId);
     if (!res) return;
     waits.current.delete(callId);
+    if (draftCard.current === callId) draftCard.current = null;
     if (hearFor.current === callId) hearFor.current = null;
     /* answered while the card was still being said: the rest is cut short, and nothing opens after it */
     stopSpeaking();
@@ -1854,8 +1875,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+  const saidByCode = async (cid: string, wr: { words: string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {
@@ -1868,6 +1889,19 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
     const directed = !takingDownRef.current || /^luna\b/i.test(text);
+    if (directed && !waits.current.size) {
+      if (meetingOpener(text)) {
+        await saidByCode(cid, { words: 'I’m ready. What’s first?' }, spokenNow);
+        return true;
+      }
+      const place = documentPlace(text);
+      if (place) {
+        await saidByCode(cid, {words:'What should the document help the team at '+place+' do?',documentPlace:place},spokenNow);
+        return true;
+      }
+      const continuation = continuedBrief(text, turns);
+      if (continuation) text = continuation;
+    }
     if (directed && turns.some(t=>t.trial)) {
       const source=await getStudy(cid);
       const history=source && turnsOfConversation(factsOfConversation(source));
@@ -2270,7 +2304,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       }
       return true;
     }
-    const route = navigationIntent(text, window.location.hash.startsWith('#/projects'), { lineId: pageLineId, projectId: pageProjectId });
+    const route = writing ? null : navigationIntent(text, window.location.hash.startsWith('#/projects'), { lineId: pageLineId, projectId: pageProjectId });
     if (route) {
       let href: string | undefined;
       let search: { scope: 'lines' | 'site' | 'projects'; query: string } | undefined;

@@ -176,6 +176,39 @@ export async function invokeColleague(body: ColleagueBody, onText?: (soFar: stri
   if (!supabase) return { ok: false, off: true, why: NO_CLOUD };
   if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true, why: NO_SIGNAL };
   if (signal?.aborted) return { ok: false, why: STOPPED };
+  if (!body.spoken) return requestRound(body, onText, signal);
+
+  // Bound the silence of one voice request, including its fallback. Waiting for a human
+  // decision between requests is unlimited. Ignore late packets even if a transport ignores abort.
+  const active = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let interrupt: (answer: GatewayAnswer) => void;
+  const interrupted = new Promise<GatewayAnswer>(resolve => { interrupt = resolve; });
+  const stop = () => { interrupt({ok:false,why:STOPPED}); active.abort(); };
+  signal?.addEventListener('abort',stop,{once:true});
+  const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        interrupt({ok:false,why:'Luna stopped waiting for a reply. Your words are saved. Retry from this chat.'});
+        active.abort();
+      },45000);
+    };
+  reset();
+  try {
+    let previous = '';
+    return await Promise.race([interrupted,requestRound(body,onText ? text => {
+      if (active.signal.aborted) return;
+      if (text && text !== previous) reset();
+      previous = text;
+      onText(text);
+    } : undefined,active.signal)]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort',stop);
+  }
+}
+
+async function requestRound(body: ColleagueBody,onText?: (soFar:string)=>void,signal?:AbortSignal):Promise<GatewayAnswer> {
   const { stream: _s, ...plain } = body; void _s;
   if (onText) {
     const streamed = await askStreamed(plain, onText, signal);

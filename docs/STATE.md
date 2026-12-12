@@ -1,4 +1,8 @@
 # Luna — current state, 2 December 2026
+## Staying in Talk during a document brief · 12 December 2026
+
+The mobile replay uses a simulated recogniser and scripted gateway. An extended meeting greeting and a document request naming only Unit Two get local answers. The next turn supplies the purpose. The case exercises an attempted setup page and factory draft, a spoken “yeah” to the immediate offer to write, one saved handover and the returning microphone. Other changes and sending still require their existing checks. A stalled voice request times out after 45 seconds without progress, with the words retained. A rejected storage upload remains pending with a bounded retry delay. No physical audio measurement or attribution of the reported freeze to a particular endpoint.
+
 ## Finding work during a background save · 12 December 2026
 
 A chat save briefly cleared the open line picker. Keep its results while the same customer refreshes, invalidate them on customer or archive visibility changes and clear them when the picker closes. The named-records check sends the data-change signal while the row is visible and then checks switching customers.

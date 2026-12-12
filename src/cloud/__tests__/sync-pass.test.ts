@@ -34,6 +34,7 @@ function fakeCloud() {
     limit: Infinity,
     upserts: [] as { table: string; ids: string[]; ok: boolean }[],
     uploads: [] as string[],
+    rejectUpload: false,
     removed: [] as string[],
     pulls: 0,
     rows: (t: string) => [...(tables.get(t)?.values() ?? [])],
@@ -90,6 +91,7 @@ function fakeCloud() {
       upload: async (key: string, blob: Blob) => {
         if (c.offline) return { error: { message: 'Failed to fetch' } };
         c.uploads.push(key);
+        if (c.rejectUpload) return { error: {status:400,message:'Refused'} };
         if (blob.size > c.limit) return { error: { status: 413, statusCode: '413', message: 'The object exceeded the maximum allowed size' } };
         c.objects.set(key, blob);
         return { error: null };
@@ -252,6 +254,29 @@ describe('a sync pass', () => {
     await sync.syncNow();
     expect(cloud.rows('tests')[0].result).toBe('edited on the laptop');
     expect(cloud.uploads).toEqual([]);
+  });
+
+  it('paces a refused object across saves, keeping it pending until it really uploads', async () => {
+    const {db,sync} = await boot();
+    const device = cloud;
+    device.rejectUpload = true;
+    const media = [{id:'m1',kind:'video' as const,blobKey:'retry-me',mime:'video/webm',capturedAt:1}];
+    await db.putBlob('retry-me',new Blob(['local'], {type:'video/webm'}));
+    await db.putTest(T('t1',{media}));
+    await db.putTest(T('t2',{media}));
+    await sync.syncNow();
+    await sync.syncNow();
+    expect(cloud.uploads).toEqual(['retry-me']);
+    expect(sync.syncStatus().pendingUp).toBe(1);
+    expect(await db.getBlob('retry-me')).toBeTruthy();
+    device.rejectUpload = false;
+    const clock = vi.spyOn(Date,'now').mockReturnValue(Date.now()+61000);
+    try {
+      await sync.syncNow();
+      expect(cloud.uploads).toEqual(['retry-me','retry-me']);
+      expect(sync.syncStatus().pendingUp).toBe(0);
+      expect(cloud.objects.has('retry-me')).toBe(true);
+    } finally { clock.mockRestore(); }
   });
 
   it('a file over the limit is named too big, sent once, and not counted as still to back up', async () => {

@@ -30,6 +30,7 @@ export const reportTopicQuestion = 'What should the report cover, and who will u
 
 export function writingRequest(words: string, previousReply?: string) {
   const requested = command(words)
+    .replace(/^(?:I(?:'d|’d| would) like|I (?:want(?:ed)?|need)) (?:you )?to (?=(?:make|create|write|draft|prepare|design|build|produce|generate)\b)/i, '')
     .replace(/^(?:I(?:'d|’d| would) like|I (?:want|need)) you to\s+/i, '')
     .replace(/^(?:I(?:'d|’d| would) like|I (?:want|need))\s+/i, 'write ');
   const answer = previousReply === reportTopicQuestion && !/^(?:cancel|stop|no|never mind)\b/i.test(requested);

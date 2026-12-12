@@ -67,6 +67,31 @@ describe('invokeColleague, as a stream', () => {
   beforeEach(() => { invoke.mockReset(); vi.stubGlobal('navigator', { onLine: true }); });
   const body = { task: 'colleague' as const, turns: [{ role: 'person' as const, text: 'What is open?', at: 'now' }], today: 'today' };
 
+  it('ends a stalled voice round once, even if the transport ignores abort', async () => {
+    vi.useFakeTimers();
+    try {
+      invoke.mockImplementationOnce(() => new Promise(() => {}));
+      const answer = invokeColleague({...body,spoken:true}, vi.fn());
+      await vi.advanceTimersByTimeAsync(45001);
+      expect(await answer).toMatchObject({ok:false,why:expect.stringContaining('Retry')});
+      expect(invoke.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(invoke).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cancels a stalled voice request immediately and drops a late response', async () => {
+    const controller = new AbortController();
+    const onText = vi.fn();
+    invoke.mockImplementationOnce(() => new Promise(resolve => {
+      controller.signal.addEventListener('abort', () => resolve({data:new Response(streamOf([ev(FINAL)]))}));
+    }));
+    const answer = invokeColleague({...body,spoken:true},onText,controller.signal);
+    controller.abort();
+    expect(await answer).toMatchObject({ok:false,why:expect.stringContaining('Stopped')});
+    expect(onText).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('asks with stream: true, hands on the words and reads the final event as the plain answer', async () => {
     invoke.mockResolvedValueOnce({ data: new Response(streamOf([ev({ delta: 'Line 7 has two open problems. ' }), ev({ delta: 'The jam costs most.\nSugg' }), ev(FINAL)])), error: null });
     const seen: string[] = [];

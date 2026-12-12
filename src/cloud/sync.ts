@@ -238,13 +238,20 @@ const cameDown = new Set<string>();
 /** Whether this device fetched the file from the cloud this session — exported for its test. */
 export const fetchedFromCloud = (key: string): boolean => cameDown.has(key);
 
-async function uploadMedia(_uid: string, keys: MediaKey[], uploaded: Set<string>, wanted: Set<string>, tooBig: Map<string, number>): Promise<void> {
+// An object may be referenced by several rows and also be in the retry queue.
+// Keep pendingUploads authoritative. Only pace repeated storage refusals in this session.
+const refusedMedia = new Map<string, { next: number; delay: number }>();
+async function uploadMedia(uid: string, attempted: Set<string>, keys: MediaKey[], uploaded: Set<string>, wanted: Set<string>, tooBig: Map<string, number>): Promise<void> {
   const sb = supabase!;
   for (const { key, mime } of keys) {
     if (!key) continue;
     if (uploaded.has(key) || tooBig.has(key)) continue;
     if (cameDown.has(key)) { uploaded.add(key); continue; }
     wanted.add(key);
+    const object = JSON.stringify([uid, key]);
+    const refusal = refusedMedia.get(object);
+    if (attempted.has(key) || (refusal && Date.now() < refusal.next)) continue;
+    attempted.add(key);
     const raw = await getBlob(key);
     if (raw && cameDown.has(key)) { uploaded.add(key); wanted.delete(key); continue; }   // landed while we looked
     if (!raw) { uploaded.add(key); continue; }         // referenced but gone locally — skip
@@ -263,8 +270,13 @@ async function uploadMedia(_uid: string, keys: MediaKey[], uploaded: Set<string>
          aside, by name and size, kept on this device, and said. Repair sync
          tries it again (the limit is a setting that can be raised). */
       if (isTooLarge(error)) { tooBig.set(key, blob.size); wanted.delete(key); }
+      else if (Number((error as {status?: number}).status) === 400 || Number((error as {statusCode?: string}).statusCode) === 400) {
+        const delay = Math.min(300000, (refusal?.delay ?? 30000) * 2);
+        refusedMedia.set(object, { next: Date.now() + delay, delay });
+      }
       continue;                                        // otherwise stays in `wanted` − `uploaded` → retried next sync
     }
+    refusedMedia.delete(object);
     uploaded.add(key);
   }
 }
@@ -1144,6 +1156,8 @@ export async function syncNow(): Promise<void> {
 
     // ---- PUSH: every row whose clock differs from the one we last got
     //      accepted for it. Never a comparison against a wall clock. ----
+    for (const [key, refusal] of refusedMedia) if (refusal.next + 300000 < Date.now()) refusedMedia.delete(key);
+    const attemptedUploads = new Set<string>();
     const wanted = new Set<string>(wantedUploads);
     const alive = new Set<string>();          // every row still here, for the prune
     const liveBlobs = new Set<string>();      // every blob a live row names, for the other prune
@@ -1295,7 +1309,7 @@ export async function syncNow(): Promise<void> {
          seeing a placeholder for a few minutes, which `pendingDownloads`
          already retries on every sync until the file lands. Only the rows the
          cloud took: the bucket refuses a file no row names yet. */
-      for (const b of accepted) await uploadMedia(uid, map.mediaKeys(b.local), uploaded, wanted, tooBig);
+      for (const b of accepted) await uploadMedia(uid, attemptedUploads, map.mediaKeys(b.local), uploaded, wanted, tooBig);
       for (const b of batch) if (!acceptedKeys.has(b.key)) for (const m of map.mediaKeys(b.local)) if (!uploaded.has(m.key) && !tooBig.has(m.key)) wanted.add(m.key);
     }
 
@@ -1304,7 +1318,7 @@ export async function syncNow(): Promise<void> {
     if (moved) { runQueued = true; tr(`${moved} row(s) still to send after the cloud moved under them: another pass follows`); }
 
     // ---- and only now, what failed on earlier passes ----
-    if (wantedUploads.size) await uploadMedia(uid, [...wantedUploads].map(key => ({ key })), uploaded, wanted, tooBig);
+    if (wantedUploads.size) await uploadMedia(uid, attemptedUploads, [...wantedUploads].map(key => ({ key })), uploaded, wanted, tooBig);
 
     /* The cursor is now ONLY the legacy pull's (a cloud too old for rev
        cursors). Compare-and-set so a Full re-sync tapped mid-pass is not
@@ -1438,6 +1452,7 @@ export async function fullResync(): Promise<void> {
   await metaPut('pendingUploads', { keys: [] });
   await metaPut('pendingDownloads', { keys: [] });
   await metaPut(TOO_BIG_KEY, {});      // the limit may have been raised: try them once more
+  refusedMedia.clear();
   absent.clear(); absentSince.clear(); lastAsked.clear();
   await metaPut(ABSENT_KEY, { keys: [] });   // repair asks for every missing file afresh
   set({ state: 'syncing', error: undefined });
