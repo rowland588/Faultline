@@ -1,4 +1,6 @@
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
+import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
+import { TrialReadings } from '../colleague/TrialReadings';
 import { openDocumentRevision, revisionContext } from '../colleague/documentRevision';
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
@@ -1462,6 +1464,49 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         !/^(?:luna[, ]+)?(?:please\s+)?(?:retry|(?:try|ask|send) (?:it |that )?again)(?:[, ]+please)?[.!?]*$/i.test((t.text ?? t.heard ?? '').trim()));
       let reportNumber = 0;
       let assignmentNumber = 0;
+      const fresh = unansweredTurns(asked);
+      const photos = fresh.filter(t => t.kind === 'photo' && t.media);
+      const previous = [...asked].reverse().find(t => !t.struck && t.kind === 'reply' && !t.answering);
+      if (trialRequest(latestWords) && (photos.length || previous?.artifactId)) {
+        const access = () => artifactsInHand({...ctx(),conversationId:cid},folderId);
+        const plans = (await access()).filter(f => f.format==='observation-sheet');
+        if (plans.some(f=>f.conversationId===cid) || (plans.length && photos.length && /trial|study|filled|completed/i.test(latestWords))) {
+          const respond = async (text:string, trial?:TrialReading) => {
+            if(stopAsk.current || controller?.signal.aborted) {text='I stopped reading the trial.';trial=undefined;}
+            await changeTurn(patchStudy,cid,rid,t=>({...t,answering:undefined,text,trial}));
+            if (hall) setHallGlass(text);
+            if(spokenNow && voiceOn.current && !speechCut.current) {vMove({type:'reply-words'});setSaying(text);speak(text,vDone);}
+            else if(!speechCut.current && voiceRef.current.speakOn) speak(text,reopen);
+          };
+          if(!photos.length) return await respond('Please attach a photo of the completed sheet with the reference and readings visible.');
+          if(photos.length>TALK_LIMITS.images) return await respond('Please send up to '+TALK_LIMITS.images+' completed pages together. I haven’t combined any yet.');
+          const named = photoLabels(asked);
+          const images: {photo:string;data:string}[] = [];
+          const photoIds = new Map<string,string>();
+          for (const turn of photos) {
+            const photo=named.get(turn.id);
+            const data=turn.media && await pictureForAssistant(turn.media.blobKey,TALK_LIMITS.imageBytes);
+            if(!photo || !data) return await respond('I couldn’t open one of the photographs. Please attach the completed pages again.');
+            images.push({photo,data});
+            photoIds.set(photo,turn.id);
+          }
+          const { client }=await activeClientNow();
+          const body = {task:'colleague' as const,today:longDay(),conversationId:cid,...(client?{client}:{}),images,
+            turns:[...conversationInput(photos,named).turns,{role:'person' as const,text:trialTranscription,at:new Date(at).toISOString()}]};
+          const result=await invokeColleague(body,undefined,controller?.signal);
+          if(!result.ok) {
+            if(stopAsk.current) return await respond('');
+            await changeTurn(patchStudy,cid,rid,t=>({...t,answering:'failed',why:result.why}));
+            if(spokenNow) vMove({type:'trouble',fatal:false});
+            return;
+          }
+          const current = await getStudy(cid);
+          const active = current && turnsOfConversation(factsOfConversation(current));
+          if(!active || !photos.every(photo=>active.some(t=>t.id===photo.id&&!t.struck))) return await respond('The photos changed. Please send the pages you want me to use.');
+          const reading = readTrial(result.calls?.length?'':result.reply,photoIds,await access(),cid,active);
+          return await respond(reading.words,reading.trial);
+        }
+      }
       const {request, writing, site, note} = authorBrief(latestWords, asked);
       const revision = !site && !writing && workOpen && sid.current === cid
         ? openDocumentRevision(request, work, outs.reports, outs.artifacts) : undefined;
@@ -1809,8 +1854,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+  const saidByCode = async (cid: string, wr: { words: string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {
@@ -1823,6 +1868,15 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
     const directed = !takingDownRef.current || /^luna\b/i.test(text);
+    if (directed && turns.some(t=>t.trial)) {
+      const source=await getStudy(cid);
+      const history=source && turnsOfConversation(factsOfConversation(source));
+      const prior=history?.slice().reverse().find(t=>!t.struck && t.kind==='reply' && !t.answering);
+      if(history && prior?.trial && !unansweredTurns(history).some(t=>t.kind==='photo')){
+        const next=followTrial(text,prior.trial,await artifactsInHand({...ctx(),conversationId:cid},folderId),history);
+        if(next){await saidByCode(cid,next,spokenNow);return true;}
+      }
+    }
     const change = directed && studyChange(text);
     if (change) {
       const source = await getStudy(cid);
@@ -3491,6 +3545,14 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           {t.trackingOffer && artifact.recipe && !artifact.tracking && <div className="luna-visual-actions"><button type="button" className="btn btn-sm" onClick={() => onTrack?.(true)}>Yes, track changes</button><button type="button" className="linkish" onClick={() => onTrack?.(false)}>Keep a snapshot</button></div>}</> : <p>This HTML file was removed from Artifacts.</p>}
       </div></li>;
   }
+  if (t.trial) return (
+    <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-trial-review>
+      <LunaGlobe className="ai-avatar ai-orb" />
+      <div className="ai-turn-b"><span className="ai-meta">Luna · {hhmm(t.at)}</span>
+        <p>{t.text}</p><TrialReadings trial={t.trial}/>
+      </div>
+    </li>
+  );
   if (t.workbookReceipt) return (
     <li className="ai-turn is-colleague" data-turn={t.id} data-kind="reply" data-workbook-receipt {...((t.text ?? '').includes('Immediate loss report') ? { 'data-immediate-loss': '1' } : {})}>
       <LunaGlobe className="ai-avatar ai-orb" />

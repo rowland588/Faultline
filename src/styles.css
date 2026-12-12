@@ -19742,3 +19742,13 @@ body:has(.sheet-scrim) .luna-talk { display: none; }
     position: absolute; inset: 100% 8px auto; width: auto;
   }
 }
+
+.paper-readings { margin-block: .75rem; max-width: 100%; }
+.paper-readings summary { cursor:pointer; font-weight:600; }
+.paper-readings > div { max-width:100%; overflow:auto; max-height:45vh; }
+.paper-readings table { font-variant-numeric:tabular-nums; font-size:.9rem; border-collapse:collapse; }
+.paper-readings :is(th,td) { padding:.55rem; text-align:left; border-bottom:1px solid currentColor; }
+.paper-readings thead th { min-width:6em; vertical-align:bottom; }
+.trial-plot { margin:1rem 0 0; max-width: 30rem; }
+.trial-plot svg { display:block; width:100%; }
+.trial-plot figcaption { font-weight:600; }

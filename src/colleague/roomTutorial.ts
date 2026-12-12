@@ -79,7 +79,7 @@ export const roomLessons = [
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
-      'You can open Tools and start measuring on its own, even before you have a project or connected data. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line. When the team works on paper, ask me to make a recording sheet. The example compares speed with waste. Ask me to add temperature and make room for twenty observations. I update the same study.',
+      'You can open Tools and start measuring on its own, even before you have a project or connected data. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line. When the team works on paper, ask me to make a recording sheet. The example compares speed with waste. Ask me to add temperature and make room for twenty observations. I update the same study. Bring back a photo of the filled sheet and tell me these are your trial results. Check what I read before I calculate the relationship.',
   },
   {
     id: 'training',

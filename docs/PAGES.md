@@ -1,4 +1,5 @@
 # Faultline — page contracts
+After filling in a printed paired study, attach the pages together in chat and say “Here are our trial results.” Check the readings against the paper and correct any value before confirming. The confirmed answer includes the plot and the readings remain expandable.
 
 From chat, ask Luna to make a paper recording sheet for a line. A speed and waste sheet collects actual speed, matched input mass and discarded mass. Open the saved artifact and choose **Download printable PDF**. For another paired measurement use “Make a recording sheet to compare temperature with seal strength on Line A”.
 

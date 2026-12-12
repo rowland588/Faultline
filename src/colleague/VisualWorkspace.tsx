@@ -1,6 +1,6 @@
 import { PdfReadyHost } from '../ui/PdfReady';
 import speedWasteWorkbook from '../assets/speed-waste-study.xlsx?url';
-import { readObservationSheet } from './observationSheet';
+import { readObservationSheet, studyReference } from './observationSheet';
 import type { DashboardColumnFilter } from './dashboardColumnFilter';
 import { DashboardTargets } from './DashboardTargets';
 import { DashboardFileUpdate } from './DashboardFileUpdate';
@@ -278,7 +278,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {artifact.format === 'observation-sheet' && <button className="linkish" type="button" onClick={async () => {
         const { paperObservationPdf } = await import('./observationSheet');
         const sheet = readObservationSheet(artifact.html);
-        if (sheet) await deliverBlob(await paperObservationPdf(sheet), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });
+        if (sheet) await deliverBlob(await paperObservationPdf(sheet, studyReference(artifact)), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });
       }}>Download printable PDF</button>}
       {artifact.format === 'observation-sheet' && <StudyDownload artifact={artifact}/>}
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}

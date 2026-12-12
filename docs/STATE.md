@@ -1,4 +1,9 @@
 # Luna — current state, 2 December 2026
+## Returning with a paper study · 12 December 2026
+
+The paired observation PDF carries its study code and revision. Attach the completed pages together in the original conversation and say “Here are the results from our trial.” Luna requests a transcription through the existing colleague gateway, with only the newly supplied photos. No tool call from that transcription can run. The app matches the accessible design and revision. Older unnumbered pages require a unique title match within this chat and explicit checking. Missing and unclear core readings, impossible weights, repeated runs and stale revisions cannot silently enter a calculation.
+
+Check the transcription against the photo. Say “Run 2 waste was 4 kg”, “Exclude run 2” or answer a question about one number. After confirmation Luna calculates a ratio of totals for mass waste, plots matched observations, describes the association and suggests a check. The original photos and correction history stay with the conversation. No project, action or verified evidence record is created automatically. This is for Luna's paired recording sheets. Other documents keep their existing photo routes. The phone proof uses a simulated vision reply. Test handwriting under real lighting separately.
 
 ## Adaptive document design · 12 December 2026
 

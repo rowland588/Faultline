@@ -236,7 +236,11 @@ export async function keepObservationSheet(cid: string, turnId: string, sheet: O
   return saveHtmlArtifact(cid, report, observationHtml(sheet), undefined, undefined, 'observation-sheet');
 }
 
-export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob> {
+export function studyReference(file: {id:string; reportVersion:number}) {
+  return file.id.slice(0,8).toUpperCase() + '-R' + file.reportVersion;
+}
+
+export async function paperObservationPdf(sheet: ObservationSheet, reference?:string): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const cell = (words: string, x: number, y: number, size: number, bold = false, width = 275) => {
@@ -250,6 +254,7 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
     const pageRows = Math.min(8, total - first);
     pdf.setTextColor(14, 99, 92);
     cell('LUNA   /   FLOOR STUDY', 10, 11, 10, true);
+    if (reference) cell('Study ' + reference + '   /   Page ' + (first/8+1) + ' of ' + Math.ceil(total/8), 207, 11, 10, true);
     pdf.setTextColor(24, 48, 49);
     cell(sheetTitle(sheet), 10, 22, 18, true);
     fields(sheet).forEach((label, i) => {
@@ -284,6 +289,7 @@ export async function paperObservationPdf(sheet: ObservationSheet): Promise<Blob
   }
   {
     pdf.addPage();
+    if (reference) cell('Study ' + reference + '   /   Graphs', 211, 9, 9, true);
     cell(sheetTitle(sheet).slice(0, 65) + ' | Plot your observations', 12, 16, 13, true);
     cell(
       'Use the same clock scale on the left. Space times proportionally. Mark stops, breaks and product changes.',
@@ -418,6 +424,6 @@ export function studyDescription(sheet: ObservationSheet) {
       ? 'Match the waste to the material that ran at each speed. The plots preserve any delay before collection.'
       : 'Record both measurements for each run. Use the scatter plot for numeric pairs.';
   return (
-    method + ' The sheet in Artifacts has ' + (sheet.rows ?? 8) + ' rows and separate graph paper.' + detail
+    method + ' The sheet in Artifacts has ' + (sheet.rows ?? 8) + ' rows and separate graph paper. Photograph the completed pages here and say “Here are our trial results.”' + detail
   );
 }
