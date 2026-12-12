@@ -85,10 +85,14 @@ try {
   await page.getByRole('dialog', { name: 'Account', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByText(followUp, { exact: true }).last().waitFor();
   console.log('PASS previous release reads the follow-up written offline by the candidate');
+  // A cold launch exercises the installed worker after the old window is gone.
+  // Reloading the transitioning window can race the worker's own navigation.
   await ctx.setOffline(true);
-  await page.reload();
-  await page.getByText(words, { exact: true }).last().waitFor();
-  await page.getByText(followUp, { exact: true }).last().waitFor();
-  if (page.url() !== noteUrl) throw Error('Rollback lost the original note location');
+  await page.close();
+  const reopened = await ctx.newPage();
+  await reopened.goto(noteUrl, { waitUntil: 'domcontentloaded' });
+  await reopened.getByText(words, { exact: true }).last().waitFor();
+  await reopened.getByText(followUp, { exact: true }).last().waitFor();
+  if (reopened.url() !== noteUrl) throw Error('Rollback lost the original note location');
   console.log('PASS previous release reopens the same note offline with work from both builds');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }
