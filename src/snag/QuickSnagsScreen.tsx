@@ -485,6 +485,8 @@ export function QuickSnagsScreen() {
     </button>
   );
 
+  // The register can load before the customer directory after returning from Luna.
+  if (!cs.ready) return <div className="wrap qsl" aria-busy="true"><PageHeader title="Problems" /></div>;
   return (
     <div className={'wrap qsl qsl-reg' + (chosen.length ? ' has-bar' : '')}>
       {/* THE PAGE HEADER (docs/STRUCTURE.md §5.4, B3): the register's name, what it says, Problem the one

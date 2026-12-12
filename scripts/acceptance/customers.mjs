@@ -171,8 +171,8 @@ await t.go('#/today', 2500);
 await page.locator('.nv-client-b').click(); await page.waitForTimeout(300);
 ok((await page.locator('[data-client-manage]').innerText()).startsWith('Manage customers…'), '6 the top bar’s customer menu offers Manage customers…');
 await page.locator('[data-client-manage]').click(); await page.waitForTimeout(1800);
-ok(/#\/factory\?customer=manage$/.test(page.url()) && await inView() && (await page.locator('[data-fold="fac-customers-archived"].is-open').count()) === 1 && (await page.locator('[data-customer-continue="Dale Dairies"]:visible').count()) === 1,
-  '6 …and it lands on Set up’s Customers, in view, the archived open with Continue beside Dale Dairies');
+ok(/#\/clients\?customer=manage$/.test(page.url()) && await inView() && (await page.locator('[data-fold="fac-customers-archived"].is-open').count()) === 1 && (await page.locator('[data-customer-continue="Dale Dairies"]:visible').count()) === 1,
+  '6 …and it lands on Customers, in view, the archived open with Continue beside Dale Dairies');
 /* Everything, by the words a person would type */
 const everything = async words => {
   await t.go('#/today', 2000);
@@ -187,7 +187,7 @@ for (const words of ['archive', 'customer', 'client', 'archive client', 'archive
   ok(places.includes('customers'), `6 Everything, typing “${words}”: Customers is offered (${places.join(', ') || 'nothing'})`);
   if (words === 'archive client') {
     await page.locator('[data-everything-place="customers"]').click(); await page.waitForTimeout(1800);
-    ok(/#\/factory\?customer=manage$/.test(page.url()) && await inView(), '6 …and opening it lands on Set up’s Customers, in view');
+    ok(/#\/clients\?customer=manage$/.test(page.url()) && await inView(), '6 …and opening it lands on Customers, in view');
   } else await page.keyboard.press('Escape');
 }
 /* what is only found by typing: the people of the business, and the account — which is a sheet, not a page */
@@ -210,7 +210,7 @@ await page.locator('.jt-in').fill('archive client'); await page.waitForTimeout(5
 const jump = await page.locator('.jt-row').allInnerTexts();
 ok(jump.some(x => /Customers — add, archive or continue a client/.test(x)), `6 the top bar’s search, typing “archive client”: ${jump[0]?.replace(/\s+/g, ' ') ?? 'nothing'}`);
 await page.locator('.jt-row', { hasText: 'Customers — add, archive or continue a client' }).first().click(); await page.waitForTimeout(1800);
-ok(/#\/factory\?customer=manage$/.test(page.url()) && await inView(), '6 …and it lands on Set up’s Customers, in view');
+ok(/#\/clients\?customer=manage$/.test(page.url()) && await inView(), '6 …and it lands on Customers, in view');
 /* …and back, by Luna */
 const back = await cap('continue_customer', { client: 'Dale Dairies' }, true);
 await page.waitForTimeout(1200);

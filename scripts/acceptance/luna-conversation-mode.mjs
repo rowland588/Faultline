@@ -145,7 +145,7 @@ ok(asks.length === playbackRequests + 1 && /^raise a problem about a film jam on
 ok((await page.locator('.lc [data-card="raise_problem"][data-card-status="waiting"]').count()) === 1, '3 write card — glass overlay waiting');
 
 await t.go('#/ai', 2500);
-await page.getByRole('button', {name:'Settings', exact:true}).click();
+await page.getByRole('button', {name:'More options', exact:true}).click();
 await page.getByRole('menuitem', {name:/Settings/i}).click();
 await page.getByRole('button', {name:/^Conversation mode/i}).click();
 await page.waitForTimeout(1000);

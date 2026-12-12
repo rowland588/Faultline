@@ -33,7 +33,10 @@ await p.getByRole('button', { name: 'Search lines, machines and records', exact:
 await p.getByRole('dialog', { name: 'Jump to', exact: true }).waitFor();
 ok(true, 'record search is also available from the global More menu');
 await p.keyboard.press('Escape');
-await t.go('#/');
+await p.getByRole('dialog', { name: 'Jump to', exact: true }).waitFor({ state: 'hidden' });
+await p.locator('.nv-bar button').filter({ hasText: /^Luna$/ }).click();
+await p.waitForURL('**/#/');
+
 await p.locator('.nv-top [data-ai-chats]').click(); await p.waitForTimeout(400);
 ok(await p.locator('[data-env-lines]').count() === 0, 'the drawer stays in Luna');
 await t.finish('Accepted: small-screen AI navigation and complete record search');

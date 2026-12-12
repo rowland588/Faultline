@@ -1,5 +1,25 @@
 # Luna customer flow review
 
+## Customer work and navigation, 12 December 2026
+
+A consultant can be at the same site with the team for months. Choosing a customer sets the context for work and persists across days. Starting a visit report is a separate, optional decision to collect evidence for a specific period. Walks, tools, chats and connected dashboards can all begin independently. A project supplies a sequence when the consultant chooses a project method.
+
+| Surface | What the person should be able to do | What the review changed or checks |
+| --- | --- | --- |
+| Home and navigation | Start a conversation, look at the figures, or go straight to the floor | New chat is the first drawer action. Dashboards and standalone Tools open directly. Walk notes keeps its own capture and resume actions. |
+| Customers and visit reports | Choose the business once and keep working. Collect a dated report when needed | One header control names the customer, including on a phone. The menu opens that customer’s report with the site and date. The customer directory opens the selected customer in Luna. |
+| Notes, walks and meetings | Start or resume the right record, capture a photograph and leave without losing it | Walk notes retains Luna’s navigation. Check the saved photograph and report membership after switching customers with an open report. Check the independent walk, separate meeting and downloadable handover. |
+| Library, Artifacts and Reports | Find the issued document for this customer and distinguish it from a saved HTML output | Library opens Reports. Reports keeps the customer and opens the edition shown on its row. Artifacts holds saved HTML. The report shelf test downloads PDFs and checks two customers with identically titled documents. |
+| Dashboards and data setup | Add data to an existing dashboard and return to the work in progress | Check visiting the customer report, account and notes from setup with staged files. Keep the working dashboard, source identity and last successful figures. |
+| Tools, lines and projects | Open a tool directly or enter it from a named project phase and get back to that phase | Tools has Browse tools and Saved work. A named line or project retains its own working controls. An open visit report leads with Record a problem. Finish collecting is a separate action. Photo and measurement sections appear when there is evidence to show. |
+| Actions and problems | Use the correct owner and line, including when no project or line has been selected | A problem at the current customer uses that customer's holding place. An open report at another customer supplies no default for a problem, conversation or photograph. The Problems register waits for customer selection to load before showing rows. |
+| Account and update | Reach account and update from the current work and return to the same work | Check the account overlay on the Luna shell, the staged-data interruption and the separate offline update and recovery journeys. |
+
+The browser review checks Home, Dashboards, Walk notes, Reports, Tools, Projects, a project, a line, Actions, Problems, Customers, a visit report, Data connections and Account at 320 × 650, 390 × 844, 844 × 390 and 1440 × 900. Run `scripts/acceptance/luna-navigation-layout.mjs` for the layout review. Run `scripts/acceptance/luna-customer-navigation.mjs` for the independent tool and photo journey, including real scrolling. A fixed-height chat layout had prevented ordinary scrolling in Tools. Work pages now scroll separately from the chat composer. On a cold start Luna announces that she is opening. The compact header menu has a visible ellipsis for Settings, Search records and Recent work.
+
+Regression evidence is recorded on [the delivery checkpoint](https://github.com/rowland588/Faultline/issues/221). A browser viewport check measures layout. The customer journeys also exercise the controls and inspect saved records and downloads. Physical Android microphone and installed-app behaviour require separate device evidence.
+
+
 Start with what the operator is trying to finish. For each journey, enter through the same button or spoken request a customer would use. Record the starting screen, every tap or spoken turn, the visible result and where Back goes. Then reopen the work and check its contents. Use synthetic customers, files and visits.
 
 ## Order of work

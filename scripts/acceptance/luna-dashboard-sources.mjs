@@ -54,19 +54,20 @@ try {
     await chats.getByRole('button',{name:'New chat',exact:true}).tap({trial:true});
     await chats.getByRole('button',{name:'Close',exact:true}).tap();
   }
-  await header.getByRole('button',{name:'Settings',exact:true}).tap();
+  await header.getByRole('button',{name:'More options',exact:true}).tap();
   await page.getByRole('menuitem',{name:/^Settings/}).tap();
   const settings=page.getByRole('dialog',{name:'Settings',exact:true});
   await settings.getByRole('button',{name:'Close',exact:true}).tap();
   await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
-  const visit=header.locator('[data-visit-badge] button').first();
-  const openVisit=page.getByRole('menuitem',{name:/Open the visit/i});
+  const visit=header.locator('[data-client-switch] button').first();
+  const openVisit=page.getByRole('menuitem',{name:/Open visit report/i});
   for (const back of ['browser','header']) {
     await visit.tap();
     await openVisit.tap();
     await page.waitForURL(/#\/visit\//);
     await form.waitFor({state:'hidden'});
-    await page.getByRole('button',{name:'End the visit',exact:true}).first().tap({trial:true});
+    await page.getByRole('button',{name:'Record a problem',exact:true}).tap({trial:true});
+    await page.getByRole('button',{name:'Finish collecting',exact:true}).first().tap({trial:true});
     if (back === 'browser') await page.goBack();
     else await header.getByRole('button',{name:/^Back/}).first().tap();
     await form.getByText('Ready · Uploaded on this device',{exact:true}).nth(1).waitFor();
@@ -207,7 +208,7 @@ try {
   await form.getByText('Connect your data',{exact:true}).waitFor();
   await visit.tap();await openVisit.tap();
   await page.waitForURL(/#\/visit\//);
-  await page.getByRole('button',{name:'End the visit',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Finish collecting',exact:true}).first().waitFor();
   assert.equal(modelCalls,0);
   console.log('PASS create from two real Excel workbooks; reject a renamed duplicate; add a linked third source; reopen the same mixed-source dashboard with exact figures, a multimedia handover page, atomic layout edits, permission checks and undo on the same dashboard.');
 } catch(e) {

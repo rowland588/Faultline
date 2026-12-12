@@ -83,7 +83,7 @@ await door.click(); await page.waitForTimeout(1500);
 ok(page.url().endsWith('#/factory/data'), '1 the door opens Set up › Data connections');
 ok(/^None yet\. Connect your MES, ERP or monitoring system/.test(await t.words('[data-dc-says]')), '1 nothing yet, said so');
 ok((await page.locator('.part-head .btn-primary').count()) === 1 && (await page.locator('.part-head .btn-primary').innerText()) === 'Add a connection', '1 Add a connection — the one primary');
-ok((await t.words('.nv-tabs .nv-tab.is-on')) === 'Set up', '1 the Set up tab lit');
+ok(await page.locator('[data-ai-chats]').isVisible() && await page.locator('[data-env-back]').isVisible(), 'Data connections keeps the Luna menu and a way back to the originating page');
 
 /* ---- 2 · a push connection and its token, once ---- */
 await page.locator('.part-head .btn-primary').click();

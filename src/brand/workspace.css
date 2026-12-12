@@ -587,3 +587,12 @@ html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose,html[dat
 .cn-how dt{font-weight:600}
 .cn-how dd{margin:0;color:var(--ink-2)}
 .dc-files .ms-card,.dc-link-card{margin:0}
+
+/* The compact header menu keeps its visible icon at every width. */
+.nv-top .nv-luna-acts .nv-luna-b.luna-options {
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: nowrap;
+  width: 44px; min-width: 44px; height: 44px; padding: 0;
+}
+.nv-top .nv-luna-acts .luna-options > .icon:first-child { padding: 0; }
+.nv-top .nv-luna-acts .luna-options > .part-menu-w,
+.nv-top .nv-luna-acts .luna-options > .icon:last-child { display: none; }

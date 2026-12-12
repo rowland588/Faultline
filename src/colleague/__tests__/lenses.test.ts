@@ -20,7 +20,7 @@ describe('voice lens — every main page by its loose name', () => {
       ['Luna, can you take me to the library please', '/library'],
       ['bring up my actions', '/actions'],
       ['show me all the problems', '/snags'],
-      ['open my customers', '/factory?customer=manage'],
+      ['open my customers', '/clients?customer=manage'],
       ['go to today', '/today'],
       ['open the tools page', '/tools'],
       ['show me the machines', '/machines'],

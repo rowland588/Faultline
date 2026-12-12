@@ -10838,11 +10838,7 @@ button.nv-crumb:hover { color: var(--ink); background: var(--surface-2); }
 .fac-customer-form { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .fac-customer-form .text-input { flex: 1 1 200px; min-height: var(--tap); }
 /* THE VISIT IN HAND (ui/VisitBadge, lib/visits — C3): Business B · Visit 11 Nov ▾, a violet dot for under way beside its word */
-.nv-visit { flex: none; min-width: 0; }
-.nv-visit-b { max-width: 260px; }
-.nv-visit-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-visit-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--st-w); }
-.nv-visit-s { display: none; }
 /* Go to a line or project, in the client's menu — on a phone only, where the client stands in Go to's place */
 .nv-client-list .nv-client-goto { display: none; }
 @media (max-width: 719px) {
@@ -10856,11 +10852,6 @@ button.nv-crumb:hover { color: var(--ink); background: var(--surface-2); }
   .nv-client-list .nv-client-goto { display: grid; }
   /* a visit in hand takes Go to's place too, its words giving way first */
   /* on a phone the visit is its dot and the word Visit (its customer is the client beside it; the menu says the rest) */
-  .nv-visit-b { min-height: 44px; padding: 0 var(--space-1); gap: 2px; }
-  .nv-visit-l { display: none; }
-  .nv-visit-s { display: inline; }
-  .nv-top:has(.nv-visit) .nv-client .nv-client-b { max-width: 21vw; }
-  .nv-top:has(.nv-visit) .nv-goto, .nv-top:has(.nv-visit) .nv-mark { display: none; }
 }
 /* Keeps the snag button and you at the right (Frame: the search box that
    held this place is gone until search exists). */
@@ -19052,7 +19043,7 @@ body:has([data-luna-shown] .ai-type) .pdfr { bottom: auto; top: calc(var(--nv-to
    screen-minus-bar tall; now the main area is that tall and she takes what the notice leaves. The notice itself is one quiet line here. */
 .nv.is-env .nv-main { display: flex; flex-direction: column; height: calc(100vh - var(--nv-top)); height: calc(100dvh - var(--nv-top)); overflow: hidden; }
 .nv.is-env .nv-main > *:not(.luna-slot-page) { flex: none; }
-.nv.is-env .nv-main:has(.today) { overflow-y: auto; }
+.nv.is-env .nv-main:has(.today), .nv.is-env .nv-main.nv-work-page { overflow-y: auto; }
 .nv.is-env .nv-main .ai[data-ai-slot="page"] { height: auto; flex: 1 1 0; min-height: 0; }
 
 /* LUNA PRODUCT ON A PHONE, EMPTY (24 November — ChatGPT-simple): one column, hero scrolls or centres, compose docked — only .ai-turns scrolls */

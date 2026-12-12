@@ -50,6 +50,7 @@ const ICONS = {
   chart: <path d="M4 3.75V20h16.25M7.5 15l4-4 3 3 5-6" />,
   list: <><path d="M9 7h10.5M9 12h10.5M9 17h10.5" /><circle cx="4.75" cy="7" r=".6" /><circle cx="4.75" cy="12" r=".6" /><circle cx="4.75" cy="17" r=".6" /></>,
   /* Luna env hamburger (24 November — ChatGPT ☰, three lines, no dots) */
+  more: <g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></g>,
   menu: <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,

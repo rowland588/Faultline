@@ -79,7 +79,7 @@ export const roomLessons = [
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
-      'I bring the tool the question needs. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line.',
+      'You can open Tools and start measuring on its own, even before you have a project or connected data. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line.',
   },
   {
     id: 'training',

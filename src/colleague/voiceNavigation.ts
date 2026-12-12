@@ -31,7 +31,7 @@ const PAGES: { words: RegExp; page: Section }[] = [
   { words: /^(?:saved |workbook )?dashboards$/, page:{label:'Dashboards',href:'/ai/dashboards'} },
   { words: /^(?:walk notes|walks|my walks|line walks|walk list)$/, page: { label: 'Walk notes', href: '/ai/walks' } },
   { words: /^(?:library|documents|papers|files|reports library|reports)$/, page: { label: 'Library', href: '/library' } },
-  { words: /^(?:customers?|clients?|set ?up|customer list|client list)$/, page: { label: 'Set up — Customers', href: '/factory?customer=manage' } },
+  { words: /^(?:customers?|clients?|set ?up|customer list|client list)$/, page: { label: 'Customers', href: '/clients?customer=manage' } },
   { words: /^(?:story|client update)$/, page: { label: 'Story', href: '/story' } },
   { words: /^(?:factory overview|overview)$/, page: { label: 'Overview', href: '/overview' } },
   { words: /^templates$/, page: { label: 'My templates', href: '/templates' } },

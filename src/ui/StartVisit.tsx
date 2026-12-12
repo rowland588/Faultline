@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from './Sheet';
 import { useClientScope } from '../lib/activeClient';
+import { useVisits } from '../lib/useVisits';
 import { startVisit } from '../lib/visits';
 import { readBrand } from '../lib/brand';
 import { nav } from '../state/useRoute';
@@ -30,6 +31,7 @@ const NEW = '__new__';
 function StartVisitSheet({ client, onClose }: { client?: string; onClose: () => void }) {
   const cs = useClientScope();
   const customers = cs.customers;
+  const { inHand } = useVisits();
   const [pick, setPick] = useState<string>(client ?? '');
   const [name, setName] = useState('');
   const [site, setSite] = useState('');
@@ -50,9 +52,10 @@ function StartVisitSheet({ client, onClose }: { client?: string; onClose: () => 
     nav(`/visit/${encodeURIComponent(r.visit.id)}`);
   };
   return (
-    <Sheet open onClose={onClose} title="Start a visit">
+    <Sheet open onClose={onClose} title="Start a visit report">
       <form className="vs-start" data-start-visit onSubmit={e => { e.preventDefault(); void go(); }}>
-        <p className="sub">A day at a customer. Everything you capture from here — problems, photos, measurements, talks — is theirs and is read onto the visit; no line is needed to start.</p>
+        <p className="sub">Group the observations and measurements you capture for this customer into a dated report.</p>
+        {inHand && <p className="sub">Starting this report closes the previous visit period and keeps its evidence.</p>}
         <div className="qs-mach" role="group" aria-label="Which customer">
           <span className="qs-l">WHICH CUSTOMER</span>
           <div className="chip-row">
@@ -72,7 +75,7 @@ function StartVisitSheet({ client, onClose }: { client?: string; onClose: () => 
         <div className="ax-foot">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <span className="vs-gap" aria-hidden />
-          <button type="submit" className="btn btn-primary" disabled={!who || busy} data-visit-start>Start the visit</button>
+          <button type="submit" className="btn btn-primary" disabled={!who || busy} data-visit-start>Start report</button>
         </div>
       </form>
     </Sheet>
