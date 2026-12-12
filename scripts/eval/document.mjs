@@ -13,15 +13,17 @@ export async function documentExam(t) {
   const started = Date.now();
   await page.locator('.ai-box').fill(question);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await page.waitForFunction(
-    async (id) => {
-      const { getStudy } = await import('/src/db.ts');
-      const last = (await getStudy(id)).facts.turns.at(-1);
-      return last?.kind === 'reply' && last.answering !== 'waiting';
-    },
-    cid,
-    { timeout: 160000 },
-  );
+  for (;;) {
+    const ended = await page.evaluate(async ({cid,question}) => {
+      const {getStudy} = await import('/src/db.ts');
+      const turns=(await getStudy(cid)).facts.turns;
+      const last=turns.at(-1);
+      return turns.at(-2)?.text===question && last?.kind==='reply' && (last.answering==='failed' || (!last.answering && !!last.text));
+    },{cid,question});
+    if(ended) break;
+    if(Date.now()-started>160000) throw Error('No completed reply to the document brief');
+    await page.waitForTimeout(250);
+  }
   await page.reload();
   const result = await page.evaluate(async (id) => {
     const { getStudy } = await import('/src/db.ts');
