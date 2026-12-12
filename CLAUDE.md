@@ -1930,3 +1930,5 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 **Adaptive field studies · 12 December 2026.** Run `node scripts/acceptance/luna-adaptive-documents.mjs` on the fixture server. One mobile chat creates a shift study, revises it to 20 observations with temperature, reopens it and downloads the PDF and Excel workbook. A second study checks that both downloads use the new measurements and timing fields.
 
 **Returning with paper · 12 December 2026.** Run `node scripts/acceptance/luna-paper-trial.mjs`. A synthetic photograph and scripted vision response exercise the actual chat, corrections, consent, plot, evidence and persistence. Keep handwriting quality evaluation separate.
+
+**Talk through a document · 12 December 2026.** Run `node scripts/acceptance/luna-voice-brief.mjs` on the fixture server. The scripted phone exchange checks the greeting, place, purpose, unwanted setup, spoken acceptance, saved report and microphone recovery.
