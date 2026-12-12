@@ -445,6 +445,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   };
   /** Leave the note on screen. The lines stay in Notes. The microphone is stopped by the note before this runs. */
   const leaveNote = () => {
+    if (hall) { nav('/ai/walks'); return; }
     setOverviewId(undefined);
     setOpen({ key: uid() });
     if (deskWide() && slot === 'page') setListOn(true);
@@ -2503,24 +2504,35 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       try { const handed = await handOverTurn(cid, 'hand it over', Date.now()); if (handed) await saidByCode(cid, handed, false); } finally { setHanding(false); }
     })();
   };
-  const endNote = () => {
-    void (async () => {
+  const leavingNote = useRef(false);
+  const endNote = async () => {
+    if (leavingNote.current) return;
+    leavingNote.current = true;
+    try {
+      cancelReopen();
+      clearTurn();
+      voiceOn.current = false;
+      stopSpeaking();
+      setVoice(false);
+      vMove({ type: 'close' });
       if (roomDown.current) await stopRoom();
       else if (ear.current) await stopListening();
       const pending = typingRef.current.trim();
-      if (pending) await sendRef.current(pending);
-      /* the walk is over: a report building from it is finished, and said, before the note is left (colleague/walkReport) */
+      if (pending) {
+        const cid = await ensure();
+        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: spoken.current ? 'said' : 'typed', text: pending, ...(spoken.current ? { heard: pending } : {}), ...(me ? { who: me } : {}) });
+        setBox('');
+      }
       if (sid.current) {
-        const done = await finishWalkReport(sid.current, Date.now()).catch(() => undefined);
-        if (done) {
-          await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
-          if (canSpeak()) speak(done.words);
-          /* the report is finished and the note stays open, so the Hand over button is there; Done for now again leaves */
-          return;
-        }
+        const done = await finishWalkReport(sid.current, Date.now());
+        if (done) await appendTurn(patchStudy, sid.current, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: done.words, byCode: true, ...(done.artifact ? { artifactId: done.artifact.id } : {}) } as ColleagueTurn);
       }
       (onEndNote ?? onNew)();
-    })();
+    } catch {
+      setSaid({ text: 'Could not finish saving the note. Your note is still open. Try again.', bad: true });
+    } finally {
+      leavingNote.current = false;
+    }
   };
   /** The person names the place. A sentence does not set it. Yes on the offer does, and so does the box. Later photos stamp it. */
   const keepPlace = (raw: string, alsoLine: boolean) => {
@@ -2633,12 +2645,6 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     vMove({ type: 'open' });
     if (canSpeak()) speak(welcome, finished => { if (finished && voiceOn.current) startRef.current(); });
     else startListening();
-  };
-  const startWalkHere = () => {
-    const here = (facts as WalkFacts | undefined)?.position;
-    const place = here ? placeSaid(here) : '';
-    if (!place) askPlace.current = true;
-    beginWalkVoice(walkWelcome(place ? { place } : {}));
   };
   useEffect(() => {
     if (!walk || walkStarted.current) return;
@@ -2792,6 +2798,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     ...(!hall ? [{ label: 'Conversation mode', hint: 'full screen — speak only', run: () => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) }) }] : []),
   ];
   const noteMore: MoreItem[] = [
+    { label: 'Talk through this note', run: openVoice },
     { label: roomOn ? 'Stop recording the room' : 'Record the room', hint: 'the words stay in the note; the sound is not kept', run: startRoom },
     { label: 'Take a photo', run: takePhoto },
     { label: 'Where I am', hint: (facts as WalkFacts | undefined)?.position ? placeSaid((facts as WalkFacts).position) : 'say or type the line or place', run: () => setPlaceOpen(o => !o) },
@@ -2801,7 +2808,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
     : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
     : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
     : 'Nothing is changed until you tap Do it on a card.';
-  const showHint = !envCalmEmpty && (listening || waitingCard || !!asking || talkOn);
+  const showHint = !takingDown && !envCalmEmpty && (listening || waitingCard || !!asking || talkOn);
   const hallWaiting = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i--) {
       const t = turns[i];
@@ -2967,7 +2974,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         {checkIn && !hall && <p className="ai-reminder" role="status">{checkIn}</p>}
         {/* on a phone her menu is in the frame's top bar (useLunaBarSlot): this row stays only while it has something of its own to
             say — a conversation's own title, a timer running, the work put away */}
-        <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
+        {takingDown ? <header className="luna-note-header">
+          <button type="button" className="btn" data-note-end onClick={() => void endNote()} aria-label="Back to Notes"><Icon name="chevronLeft" size={18} />Notes</button>
+          <h1>{title === 'Luna' ? 'New note' : title}</h1>
+          <MoreMenu label="More" named="Note options" items={noteMore} />
+        </header> : <header className={'ai-head' + (barSlot ? ' is-bar' : '') + (headBare ? ' is-bare' : '') + (headCalm && !barSlot ? ' is-calm' : '')}>
           <LunaGlobe className="ai-head-av ai-orb" state={asking ? 'thinking' : undefined} />
           <div className="ai-head-main">
             {title !== 'Luna' && <h1 className="ai-title" data-ai-title>{title}</h1>}
@@ -2986,8 +2997,8 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             </button>}
             {!headCalm && !barSlot && <MoreMenu label="Settings" named="Settings" items={slimMenuItems} />}
           </div>
-        </header>
-        {barSlot && createPortal(
+        </header>}
+        {!takingDown && barSlot && createPortal(
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
             <MoreMenu label="Settings" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
@@ -2995,7 +3006,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
         {!envCalmEmpty && !takingDown && (
           <LocationControl unfiledText={study ? 'Saved in Unfiled work' : 'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session && !asking && (!projectHere || access.edit) && (!requestedThread || resumedThread.current === `${study?.id}:${requestedThread}`)} onPick={async workspaceId => { const cid = await ensure(); await placeLunaSubject(cid, cur?.id === 'start' ? undefined : cur?.id, workspaceId); }} />
         )}
-        {!envCalmEmpty && talkOn && (
+        {!envCalmEmpty && !takingDown && talkOn && (
           <p className="ai-floor" data-ai-floor aria-live="polite">
             {keepSaid(keep) && <span className={'ai-floor-i' + (keep === 'held' || keep === 'away' ? '' : ' is-a')} data-keep={keep}><Icon name={keepOk ? 'check' : 'warning'} size={13} />{keepSaid(keep)}</span>}
             {buttonSaid(button) && <span className={'ai-floor-i' + (button === 'ready' ? '' : ' is-a')} data-button={button}><Icon name={buttonOk ? 'check' : 'warning'} size={13} />{buttonSaid(button)}</span>}
@@ -3041,18 +3052,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
                     <Icon name="board" size={22}/><span><b>Dashboards</b><small>Explore your figures with Luna</small></span>
                   </button>
-                  <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} />
+                  <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={() => onWalkWords?.('start a walk')} onContinue={w => onResumeWalk?.(w)} />
                   <button type="button" className="linkish luna-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}>Walk notes{walks.length ? ` · ${walks.length}` : ''}</button>
                 </div>
               )}
               {lastChat && !study && lastChat.id !== sid.current && !(lunaProductEmpty && lastChat.id === walks[0]?.id) && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}
-            </li>
-          )}
-          {turns.length === 0 && takingDown && (
-            <li className="ai-empty note-start" data-note-open>
-              <p className="ai-empty-g">Walk the line with Luna</p>
-              <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={startWalkHere} onContinue={w => onResumeWalk?.(w)} {...(hall ? {} : { onFullScreen: () => { setPendingWalk({ walk: {} }); setLunaPanel('closed'); nav('/ai/conversation'); } })} />
-              <p className="sub">Or write a line, or say it. A walk stays in this note. Open it again next week. The sound is not kept.</p>
             </li>
           )}
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
@@ -3078,26 +3082,10 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
               <button type="button" className="linkish" onClick={() => { stopSpeaking(); if (talkOn) startListening(); }}>{talkOn ? 'Stop and talk' : 'Stop'}</button>
             </p>
           )}
-          {takingDown && turns.length > 0 && (
-            <p className="sub" data-note-carry>Same note. Say record the room, or press the button. Come back any week.</p>
-          )}
-          {takingDown && (
+          {takingDown && roomOn && !voice && (
             <LiveWalkBar mode={walkMode} onStop={() => void pressWalkRef.current('Luna stop', true)} onContinue={() => void pressWalkRef.current('Luna continue', false)} onPhoto={() => camIn.current?.click()} />
           )}
-          {takingDown && (
-            <div className="note-acts note-acts-main" role="group" aria-label="Note">
-              {!voice && <button type="button" className="btn btn-primary note-walk-talk" data-note-talk data-voice-open onClick={turns.length ? openVoice : startWalkHere}>
-                <Icon name="wave" size="1.3em" />{turns.length ? 'Talk with Luna' : 'Start walk'}
-              </button>}
-              {handable && <button type="button" className="btn btn-primary" data-hand-over disabled={handing} onClick={handOverPress} title="The report as a PDF to download, read, and hand to someone. Say “give me the Word file” for Word.">
-                <Icon name="download" size="1.1em" />{handing ? 'Making it…' : 'Hand over'}
-              </button>}
-              <button type="button" className="btn" data-note-end onClick={endNote} title="Leave it in Notes. Open it again to carry on.">
-                <Icon name="close" size="1.1em" />Done for now
-              </button>
-              <span className="ai-compose-more-wrap"><MoreMenu label="More" named="More for this note" items={noteMore} /></span>
-            </div>
-          )}
+          {handable && <button type="button" className="btn" data-hand-over disabled={handing} onClick={handOverPress}><Icon name="download" size="1em" />Hand over report</button>}
           {takingDown && placeAsk && (
             <div className="note-where" data-note-place-offer role="group" aria-label="Keep this place">
               <p className="sub">Keep “{placeAsk}” as where I am?</p>
@@ -3108,7 +3096,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             </div>
           )}
           {takingDown && !placeOpen && !!walkF?.position && <p className="sub" data-note-place>At: {placeSaid(walkF.position) || 'A place not named'}</p>}
-          {takingDown && (placeOpen || !walkF?.position) && (
+          {takingDown && placeOpen && (
             <form className="note-where" data-note-where onSubmit={e => { e.preventDefault(); markPlace(); }}>
               {walkF?.position && <p className="sub" data-note-place>Last place: {placeSaid(walkF.position) || 'A place not named'}</p>}
               <label>
@@ -3240,11 +3228,11 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
-          onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={() => void closeVoice()} />
+          onChat={() => { /* sheet holds the thread in ConversationMode */ }} onEnd={takingDown ? endNote : closeVoice} />
       ) : (
         <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
-          onChat={() => void closeVoice()} onEnd={() => void closeVoice()} bar={!!dock || !shown} />
+          onChat={() => void closeVoice()} onEnd={takingDown ? endNote : closeVoice} bar={!!dock || !shown} />
       ))}
       <Sheet open={checking !== null} onClose={() => setChecking(null)} title="Before you walk the floor">
         <div className="ai-check-in" data-floor-check>

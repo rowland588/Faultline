@@ -1,0 +1,27 @@
+# Luna customer flow review
+
+Start with what the operator is trying to finish. For each journey, enter through the same button or spoken request a customer would use. Record the starting screen, every tap or spoken turn, the visible result and where Back goes. Then reopen the work and check its contents. Use synthetic customers, files and visits.
+
+## Order of work
+
+| Order | Journey to run | Specific failure to look for | Proof of completion |
+|---|---|---|---|
+| 1 | Open Notes, write one observation, leave and reopen it. Start a line walk from Home, the sidebar and Walk notes. Switch to text or finish the walk. | A second start button after the user has started, an inactive microphone presented as recording, a draft dropped on exit, a hidden exit or an empty note created on cancel. | Read the observation back from the same note. Verify that finishing closes voice capture, returns to the right list and creates no duplicate. Repeat with a project selected. |
+| 2 | Start a visit on a phone, interrupt a line walk with a meeting, then resume the walk. Record one finding, assign an action and hand over the current report. | Visit menus appearing behind sheets, Back reopening an action on the same page, a second walk created on resume, an old report exported, a finding assigned to the wrong line. | The original visit and walk IDs survive. Read back the owner and line on the action and the observation in the exported report. Repeat without an assigned line. |
+| 3 | Start a dashboard from both chat and the dashboard shelf. Attach two Excel files, cancel setup with a file staged, reopen it, correct one week and add an unrelated file. | A picker covering navigation, an apparently successful save that lands on another dashboard, a filter or correction applied to only part of the view. | Verify the saved dashboard ID, versions and values against a separate answer key. Reopen the dashboard from its shelf. Repeat with a failed refresh and a phone keyboard open. |
+| 4 | Open a project, run a tool in its current phase, create an action and export the project for a customer. Repeat on another line in the same site. | A tool exits into the global app, a phase loses its result, duplicate doors to the same action, records leaking between lines or projects. | Each result and action is in the intended phase and report. Back returns to the originating project. |
+| 5 | Return on the next visit. Find a previous chat, note, dashboard and report. Open Profile, check for an update and go back to the open work. | Dead controls after returning, a changed customer, lost context or a screen that can only be escaped by reloading. | Record the route and selected record before and after leaving. Reopen on a clean session to distinguish persistent work from what is only held on screen. |
+
+## How to find and fix gaps
+
+1. Capture a baseline before editing. Include an empty screen, an existing record and an interrupted task. Do one pass starting from the operator's words or onscreen labels alone. Having to know a hidden button or an internal name is a finding.
+2. Exercise a narrow phone, phone landscape and desktop. Check actual hit targets, horizontal scroll, on-screen keyboard, dialogs, keyboard focus and browser Back. Test mic denial and losing the network where relevant. Record separately what was seen on a physical Android phone and what was simulated in Chromium.
+3. Fix in order of impact. A lost or misfiled record, a microphone still running after leaving, or a blocked exit comes first. Then remove misleading controls and repeated steps. Keep infrequent actions reachable from the relevant screen.
+4. Add the reproduced case to the closest existing browser journey. Retest the exact case and a neighbouring case. Inspect the saved record or exported file as well as what the screen says. For notes, count the notes before and after cancelling an empty draft.
+5. Record each finding with the route, device, expected and observed behaviour, fix, regression case and release. Verify on the published bundles in an isolated session. Carry outstanding journeys forward in [the release checkpoint](https://github.com/rowland588/Faultline/issues/221).
+
+## First case, 12 December
+
+Rowland's phone showed two Start walk buttons, Walk full screen, Stop, Continue and a location form inside a new typed note. The note editor and the voice walk shared the same empty-state and controls. Another path on Home started the voice interface inside a plain chat. The sidebar, Home and saved Walk notes routes must each be tested because they enter through different handlers.
+
+The regression for the first repair is in scripts/acceptance/luna-drawer.mjs. Existing tests for the next cases include luna-visits.mjs, recovery-loss-action-outcome.mjs, talk-report-flow.mjs, luna-weekly-dashboard.mjs and recovery-customer-journey.mjs. A green result from a previous release is a starting point. Record each complete cross-screen journey on its own release before marking it verified.

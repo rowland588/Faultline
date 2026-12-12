@@ -90,7 +90,8 @@ export function ConversationMode(p: ConversationModeProps) {
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
 
-  const end = useConfirmEnd(p.onEnd);
+  const confirmedEnd = useConfirmEnd(p.onEnd);
+  const end = p.takingDown ? { label: 'Finish walk', armed: false, press: p.onEnd } : confirmedEnd;
   const lastHeard = useLastHeard(p.heard);
   const openChat = () => {
     if (p.thread) setThreadOpen(true);
@@ -150,7 +151,7 @@ export function ConversationMode(p: ConversationModeProps) {
           <Icon name={speaking ? 'stop' : 'mic'} size="1.35em" /><span>{speaking ? 'Interrupt' : p.state === 'processing' ? 'Thinking…' : live && p.heard.trim() ? 'Done' : live ? 'Listening' : 'Talk'}</span>
         </button>
         <button type="button" className="lc-act" onClick={openChat} data-conversation-chat data-voice-chat aria-label="Text — read and type the conversation"><Icon name="list" size="1.25em" /><span>Text</span></button>
-        <button type="button" className={'lc-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={end.armed ? 'Tap again to end the conversation' : 'End the conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
+        <button type="button" className={'lc-act is-end' + (end.armed ? ' is-armed' : '')} onClick={end.press} data-voice-end aria-label={p.takingDown ? 'Finish walk' : end.armed ? 'Tap again to end the conversation' : 'End the conversation'}><Icon name="close" size="1.25em" /><span>{end.label}</span></button>
       </footer>
 
       <p className="lc-cast sub" data-conversation-cast>On a TV: cast or open this address in the room browser — HDMI or Chrome Cast.</p>

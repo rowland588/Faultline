@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Note and walk exits · 12 December 2026
+
+The note editor keeps walk controls out of its empty state. The Notes back button keeps the pending line. Finish walk returns to the list, and Home starts the same kind of saved walk as the sidebar. [Customer flow review and test plan](LUNA-FLOW-REVIEW.md).
+
 ## Sidebar walk notes · 12 December 2026
 
 Notes now offers Start line walk and New note directly above the saved notes. The latest walk can be continued from the same section, scoped to the open project when present.
