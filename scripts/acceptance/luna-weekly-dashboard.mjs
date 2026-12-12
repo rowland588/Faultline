@@ -38,7 +38,7 @@ try {
         used.push({callId:name+i,name,status:'done',kind:'read',at:ctx.now,title:input.title,says:result.says,refs:result.refs});
         return result;
       };
-      const q=i ? {groupBy:['Reason'],measures:[{op:'sum',column:'Minutes'}]} : {groupBy:['Line'],time:{column:'Day',by:'day'},measures:[{op:'sum',column:'Good units'},{op:'sum',column:'Planned units'}],derive:[{as:'Attainment',op:'ratio',a:0,b:1,format:'percent'}]};
+      const q=i ? {groupBy:['Reason'],measures:[{op:'sum',column:'Minutes'}]} : {groupBy:['Line'],time:{column:'Day',by:'day'},measures:[{op:'sum',column:'Good units'},{op:'sum',column:'Planned units'},{op:'count'},{op:'count',column:'Planned units'}],derive:[{as:'Attainment',op:'ratio',a:0,b:1,format:'percent'}]};
       const result=await call('query_data',{source:src.id,sheet:'Daily',title:i?'Downtime by reason':'Production attainment',...q});
       if(i) await call('make_chart',{title:'Downtime by reason',resultId:result.data.resultId,type:'bar',unit:'min'});
     }
@@ -73,6 +73,13 @@ try {
   const card=label=>frame.locator('.metric-drill').filter({has:frame.locator('summary span').getByText(label,{exact:true})});
   const value=async (label,v)=>{ await card(label).locator('summary strong').filter({hasText:new RegExp('^'+v+'$')}).waitFor({timeout:12000});};
   await value('Good units','90'); await value('Minutes','30');
+  const views=frame.getByRole('group',{name:'Dashboard view'});
+  assert.equal(await card('rows').isVisible(),false);
+  assert.equal(await card('count of Planned units').isVisible(),false);
+  await views.getByLabel('Full analysis',{exact:true}).check();
+  await value('rows','1');
+  await value('count of Planned units','1');
+  await views.getByLabel('Overview',{exact:true}).check();
   await card('Minutes').locator('summary').tap();
   await card('Minutes').getByRole('cell',{name:'Film',exact:true}).waitFor();
   assert.match(await card('Minutes').innerText(),/Daily!/);
@@ -142,6 +149,37 @@ try {
   await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
+  const inspections=fixtures('Rework checks.xlsx',[
+    ['Day','Inspection area','Waste kg'],[day(8),'Sealing',7],[day(9),'Checking',11],
+  ]);
+  await page.getByRole('button',{name:'Add data',exact:true}).click();
+  const form=page.locator('.luna-source-flow');
+  await form.getByLabel('Dashboard workbooks').setInputFiles(inspections);
+  await form.getByText('Ready · Uploaded on this device',{exact:true}).waitFor();
+  await form.getByRole('button',{name:'Add to dashboard'}).click();
+  await views.getByLabel('Waste',{exact:true}).check();
+  await value('Waste kg','18');
+  await ask('Filter Line to P1');
+  await page.getByText(/Rework checks.xlsx.*no column matching “Line”/).first().waitFor();
+  await views.getByLabel('Full analysis',{exact:true}).check();
+  await value('Good units','106');
+  await value('Planned units','120');
+  await value('Minutes','35');
+  await value('rows','2');
+  await value('count of Planned units','2');
+  await value('Waste kg','18');
+  const ledger=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const a=await getStandingArtifact(id);
+    return {id:a.id,bindings:a.recipe.queries.length,filters:a.recipe.columnFilters ?? [],
+      production:Object.values(a.recipe.manual).find(f=>f.active.some(e=>e.name.startsWith('Production')))};
+  },id);
+  assert.equal(ledger.id,id);
+  assert.equal(ledger.bindings,3);
+  assert.deepEqual(ledger.filters,[]);
+  assert.equal(ledger.production.active.length,2);
+  assert.equal(ledger.production.retired.length,1);
+  console.log('PASS corrected production weeks, an unrelated inspection subject, filter refusal and full supporting counts on the original dashboard');
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

@@ -24,6 +24,24 @@ const report: ConvReport = {
 };
 
 describe('Luna standalone HTML', () => {
+  it('keeps supporting counts in Full analysis and promotes counts with their own target or count-only brief', async () => {
+    const mixed: DataResult = { ...result,
+      query: {measures:[{op:'count'},{op:'sum',column:'Planned units'},{op:'count',column:'Planned units'}]},
+      result:{...result.result,sheet:'Order releases',measures:['rows','sum of Planned units','count of Planned units'],totals:[4,165,4],groups:[],groupsTotal:0},
+    };
+    const render = async (r:DataResult, targets?:import('../dashboardTargets').DashboardTargets) =>
+      (await reportHtml({report,dashboard:true,targets,printed:'Today',results:new Map([[r.id,r]]),charts:new Map()}).text());
+    const card = (html:string,index:number) => html.match(new RegExp('<details class="metric-drill"[^>]*data-measure="'+index+'"[^>]*>'))?.[0];
+    const html=await render(mixed);
+    expect(html).toContain('id="view-analysis"');
+    expect(card(html,0)).toContain('data-secondary');
+    expect(card(html,1)).not.toContain('data-secondary');
+    expect(card(html,2)).toContain('data-secondary');
+    expect(card(await render(mixed,{'R1/0':{direction:'at-least',value:5}}),0)).not.toContain('data-secondary');
+    const countOnly={...mixed,query:{measures:[{op:'count'}]},result:{...mixed.result,measures:['rows'],totals:[4]}};
+    expect(card(await render(countOnly),0)).not.toContain('data-secondary');
+  });
+
   it('keeps negative values visible when refreshed data no longer fits a pie chart', async () => {
     const signed = {...result,result:{...result.result,groups:result.result.groups.map((g,i)=>i ? g : {...g,values:[-5]})}};
     const pie = {...chart,versions:[{...chart.versions[0],type:'pie' as const}]};

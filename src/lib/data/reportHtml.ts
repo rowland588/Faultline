@@ -12,7 +12,7 @@ import { dashboardStatuses, type DashboardTargets } from './dashboardTargets';
 import { dashboardViews, dashboardSectionResults } from './dashboardViews';
 import dashboardViewStyles from './dashboardViews.css?inline';
 import { operationsReview } from './operationsReview';
-import { dashboardMeasures, dashboardFinding, dashboardValue, lossContribution } from './dashboardAnalysis';
+import { dashboardCoverageKeys, dashboardMeasures, dashboardFinding, dashboardValue, lossContribution } from './dashboardAnalysis';
 import { chartSvg } from './chartSvg';
 import type { PhotoImage } from './reportPhotos';
 import { calcsHtml, extrasHtml, lookStyles, severityHtml } from './reportLookHtml';
@@ -151,11 +151,17 @@ function productionReviewHtml(sources:readonly DataResult[]):string {
 }
 
 /** Native disclosures remain usable by touch, keyboard and in a downloaded snapshot. */
-function metricExplorer(sources: readonly DataResult[], targets?: DashboardTargets, allResults = sources, topics:ReturnType<typeof dashboardViews> = []): string {
+function metricExplorer(sources: readonly DataResult[], targets: DashboardTargets | undefined, allResults: readonly DataResult[], topics: ReturnType<typeof dashboardViews>, coverage: ReadonlySet<string>): string {
   const statuses=dashboardStatuses(allResults,targets);
   // Show one measure per subject first, then fill spare places in report order.
-  const allKeys=dashboardMeasures(sources).map(m=>m.key);
-  const leads=new Set([...new Set([...topics.map(t=>[...t.metrics].find(key=>statuses.get(key)?.tone==='bad') ?? [...t.metrics][0]),...allKeys])].slice(0,4));
+  const isHeadline = (key: string) => !coverage.has(key) || statuses.has(key);
+  const allKeys = dashboardMeasures(sources).map(m => m.key).filter(isHeadline);
+  const representatives = topics.flatMap(topic => {
+    const keys = [...topic.metrics].filter(isHeadline);
+    const lead = keys.find(key => statuses.get(key)?.tone === 'bad') ?? keys[0];
+    return lead ? [lead] : [];
+  });
+  const leads = new Set([...new Set([...representatives, ...allKeys])].slice(0,4));
   const cards = sources.flatMap(result => dashboardMeasures([result]).map((metric, index) => {
     const q = result.result;
     const insight = dashboardFinding(result, index);
@@ -194,7 +200,8 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
     ? `${i.slice.caption ? `<p class="meta">${esc(i.slice.caption)}</p>` : ''}${i.slice.empty ? '<p class="check">No data in this range.</p>' : ''}`
     : '';
   const topics=i.dashboard ? dashboardViews(sources,i.pages) : [];
-  const multi=topics.length>1 || !!i.pages?.length;
+  const coverage = dashboardCoverageKeys(i.dashboard ? sources : []);
+  const multi=topics.length>1 || !!i.pages?.length || coverage.size>0;
   const choices=multi ? [{id:'overview',label:'Overview',key:'overview'},...topics,{id:'analysis',label:'Full analysis',key:'analysis'},{id:'sources',label:'Sources',key:'sources'}] : [];
   const viewControls=multi ? '<fieldset class="dashboard-views"><legend>Dashboard view</legend>'+choices.map((c,n)=>
     '<label><input type="radio" name="dashboard-view" id="view-'+c.id+'" data-view-key="'+esc(c.key)+'"'+(n===0?' checked':'')+(c.id.startsWith('topic-')?' class="topic-choice"':'')+'>'+esc(c.label)+'</label>').join('')+'</fieldset>' : '';
@@ -258,7 +265,7 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}
   .plan-gaps{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.plan-gaps figcaption{margin:0 0 .65rem;font-weight:700}.plan-gaps ul{list-style:none;padding:0;margin:0}.plan-gaps li{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr minmax(8rem,1fr);gap:.7rem;align-items:center;padding:.32rem 0;font-size:.89rem}.gap-axis{display:block;position:relative;height:.85rem;background:linear-gradient(to right,transparent 49.8%,#8a96a0 50%,transparent 50.2%)}.gap-axis i{position:absolute;height:100%;left:50%;border-radius:3px;background:#14734d}.plan-gaps [data-tone=bad] i{left:auto;right:50%;background:#b6323b}.plan-gaps b{text-align:right;font-variant-numeric:tabular-nums}.plan-gaps [data-tone=bad] b{color:#92212c}.plan-gaps [data-tone=good] b{color:#125e3d}@media(max-width:600px){.plan-gaps li{grid-template-columns:1fr auto;gap:.15rem .5rem}.gap-axis{grid-row:auto;grid-column:1/-1;order:3}.plan-gaps li{margin-bottom:.4rem}}
   .metric-drill[data-tone=good]{border-top:4px solid #14734d}.metric-drill[data-tone=bad]{border-top:4px solid #b6323b}.metric-drill[data-tone=warning]{border-top:4px solid #a96909}.kpi-signal[data-tone=warning]{background:#fff0d2;color:#714700}.kpi-signal{display:inline-flex;align-items:center;justify-self:start;gap:.38rem;border-radius:999px;padding:.16rem .58rem;font-size:.82rem;font-weight:700;line-height:1.45}.kpi-signal[data-tone=good]{background:#e0f5e9;color:#125e3d}.kpi-signal[data-tone=bad]{background:#ffebea;color:#92212c}.kpi-signal[data-tone=neutral]{background:#eef1f6;color:#465267}.kpi-signal i{width:.45rem;height:.45rem;border-radius:100%;background:currentColor}.kpi-basis{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
-  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}${viewCss}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${viewControls}${i.dashboard ? productionReviewHtml(sources) + focusHtml + metricExplorer(sources,i.targets,i.targets ? [...i.results.values()] : sources,topics) : ''}${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + pagePanels + '</div>' : sections}${sourceHtml}</main></body></html>`;
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dashboard *, .dashboard *::before, .dashboard *::after{animation:none!important;transition:none!important}}${viewCss}</style></head><body class="${i.dashboard ? 'dashboard' : i.report.form === 'presentation' ? 'presentation' : written ? 'document' : 'report'}${i.report.look ? ' look' : ''}"><main class="wrap"${written ? ' data-guide-layout="5"' : ''}><div class="top"><span>LUNA</span><span>${esc(i.dashboard ? 'Dashboard' : i.report.form === 'presentation' ? i.report.title : written ? 'Document' : 'Report')}</span></div><header class="hero" id="contents" tabindex="-1"><p class="eyebrow">Made ${esc(i.printed)}${i.by ? ` · ${esc(i.by)}` : ''}</p><h1>${esc(i.report.title)}</h1>${i.report.sourceNote ? '<p class="meta">' + esc(i.report.sourceNote) + '</p>' : ''}${sliceHtml}${i.report.look && i.report.cover ? '<p class="meta">' + esc(i.report.cover.meta.join(' · ')) + '</p>' + (i.report.cover.drawing ? '<figure class="lk-drawing">' + i.report.cover.drawing.svg + '</figure>' : '') : ''}${i.dashboard || written || i.report.look ? '' : '<p class="intro">Findings use the named results. Recommendations are views. “Check this” marks a figure the saved results do not support.</p>'}</header>${viewControls}${i.dashboard ? productionReviewHtml(sources) + focusHtml + metricExplorer(sources,i.targets,i.targets ? [...i.results.values()] : sources,topics,coverage) : ''}${lead ? guideFigureHtml(lead) : ''}<nav class="contents" aria-label="Sections">${contents}${sources.length ? '<a href="#sources"><span>↗</span>Sources and method</a>' : ''}</nav>${i.dashboard ? '<div class="dashboard-grid">' + sections + pagePanels + '</div>' : sections}${sourceHtml}</main></body></html>`;
   return html;
 }
 

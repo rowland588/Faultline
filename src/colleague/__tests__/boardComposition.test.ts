@@ -45,6 +45,7 @@ describe('A meeting edits one dashboard',()=>{
     expect(html).toContain('Agree the next observation');
     expect(html).toContain('/factory-science/e09.mp4');
     expect(html).toContain('>5<');
+    expect(html).toMatch(/<details class="metric-drill"[^>]*data-secondary[^>]*data-measure="1"/);
     expect(html).toContain("script-src 'none'");
   });
 });

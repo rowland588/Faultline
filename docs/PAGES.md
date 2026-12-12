@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+On workbook dashboards, Overview prioritises operating measures. Full analysis retains the row and field counts used to check those measures. A count can headline its own result or carry a target. The room demo’s weekly downtime board shows its number of weekly readings in Full analysis.
+
 Dashboard custom pages accept workbook figures, Factory Science films and process diagrams through conversation. Choose analysis, briefing or wallboard layout. Say “Undo the last page edit” to restore the previous layout against current data. Target ranges show a written status. Overview identifies the largest evidenced share of a recorded loss where the full result reconciles.
 
 During dashboard data setup, the top bar can open Account or navigation over the staged files. Closing the upper sheet returns to the picker. Open the visit and use Back to return to the staged files in the same workspace. Phone header menus open below their button row.
