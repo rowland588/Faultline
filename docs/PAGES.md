@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+A direct request to make a document needs no second confirmation to draft it. A clear acceptance of the current empty speed and waste brief opens one saved study from chat. Its worked example is fictional. Plotting in the preview is temporary. Use the workbook to keep readings or print the separate recording and plotting pages.
+
 In Talk, “Make a document for Unit Two” leaves the chat open. Luna asks what the team needs to do and keeps the place on the brief. A document can name a place before it exists in the app. On a phone the saved draft is available from chat without taking over the screen.
 
 After filling in a printed paired study, attach the pages together in chat and say “Here are our trial results.” Check the readings against the paper and correct any value before confirming. The confirmed answer includes the plot and the readings remain expandable.

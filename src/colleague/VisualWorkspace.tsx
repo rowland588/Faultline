@@ -1,3 +1,4 @@
+import { bindStudyPlot } from './speedPlots';
 import { PdfReadyHost } from '../ui/PdfReady';
 import speedWasteWorkbook from '../assets/speed-waste-study.xlsx?url';
 import { readObservationSheet, studyReference } from './observationSheet';
@@ -285,6 +286,8 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
     </div>
     {visible && artifact.format === 'observation-sheet' && <PdfReadyHost />}
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe allowFullScreen key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
+      if (artifact.format==='observation-sheet' && !preview.playable && event.currentTarget.contentDocument)
+        bindStudyPlot(event.currentTarget.contentDocument);
       if (!hasRecipe || preview.playable) return;
       const doc = event.currentTarget.contentDocument;
       if (!doc) return;

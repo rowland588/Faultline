@@ -36,6 +36,10 @@ const accept = /^(?:yes|yeah|yep|yes please|yeah please|go ahead|yes do it|do it
 const offer =
   /^(?:shall i|would you like me to|do you want me to) (?:make|create|write|draft|prepare) (?:you )?(?:the |that |this |a )?(?:document|sheet|form|briefing|report)(?: now| for you)?$/;
 
+export function onlyAsksToDraft(words: string) {
+  return offer.test(normalise(words));
+}
+
 function withPurpose(place: string | undefined, words: string) {
   if (
     !place ||
@@ -66,7 +70,7 @@ export function continuedBrief(words: string, history: readonly ColleagueTurn[])
   if (last.documentPlace) return withPurpose(last.documentPlace, words);
   if (
     !accept.test(normalise(words)) ||
-    !offer.test(normalise(last.text ?? '')) ||
+    !onlyAsksToDraft(last.text ?? '') ||
     last.used?.some(
       (u) => u.status === 'done' && ['build_report', 'write_document', 'make_report'].includes(u.name),
     )

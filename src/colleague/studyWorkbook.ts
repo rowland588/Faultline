@@ -20,6 +20,10 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
   for (const name of Object.keys(files)) {
     if (!/^xl\/(?:charts\/chart\d+|sharedStrings)\.xml$/.test(name)) continue;
     let content = strFromU8(files[name]);
+    if (study.massWaste && study.line) {
+      content = content.replace(/Line study {2}\| {2}(Speed and waste|Run observations)/g,
+        (_, label) => escapeXml(study.line) + '  |  ' + (study.shiftTrend && label === 'Speed and waste' ? 'Waste through the shift' : label));
+    }
     if (study.shiftTrend) {
       content = content
         .replace(/faster runs/g, 'later windows')

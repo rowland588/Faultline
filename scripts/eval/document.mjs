@@ -14,14 +14,21 @@ export async function documentExam(t) {
   await page.locator('.ai-box').fill(question);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   for (;;) {
-    const ended = await page.evaluate(async ({cid,question}) => {
-      const {getStudy} = await import('/src/db.ts');
-      const turns=(await getStudy(cid)).facts.turns;
-      const last=turns.at(-1);
-      return turns.at(-2)?.text===question && last?.kind==='reply' && (last.answering==='failed' || (!last.answering && !!last.text));
-    },{cid,question});
-    if(ended) break;
-    if(Date.now()-started>160000) throw Error('No completed reply to the document brief');
+    const ended = await page.evaluate(
+      async ({ cid, question }) => {
+        const { getStudy } = await import('/src/db.ts');
+        const turns = (await getStudy(cid)).facts.turns;
+        const last = turns.at(-1);
+        return (
+          turns.at(-2)?.text === question &&
+          last?.kind === 'reply' &&
+          (last.answering === 'failed' || (!last.answering && !!last.text))
+        );
+      },
+      { cid, question },
+    );
+    if (ended) break;
+    if (Date.now() - started > 160000) throw Error('No completed reply to the document brief');
     await page.waitForTimeout(250);
   }
   await page.reload();

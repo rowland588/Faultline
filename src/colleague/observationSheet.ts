@@ -1,3 +1,4 @@
+import { workedPage, workedPlots } from './speedPlots';
 import type { ConvReport } from '../lib/data/outputs';
 import { requestedRows } from './documentDesign';
 import { patchHtmlArtifact, saveHtmlArtifact, type StandingArtifact } from './htmlArtifacts';
@@ -161,7 +162,7 @@ export function observationHtml(s: ObservationSheet) {
     safe(encoded) +
     '"><header>LUNA · Floor study</header><h1>' +
     safe(title) +
-    '</h1><div class="fields">' +
+    '</h1>' + (s.massWaste && !s.shiftTrend ? workedPlots() : '') + '<div class="fields">' +
     fields(s)
       .map((f) => '<span>' + safe(f) + '</span>')
       .join('') +
@@ -255,6 +256,11 @@ export async function paperObservationPdf(sheet: ObservationSheet, reference?:st
     pdf.setFontSize(size);
     pdf.text(pdf.splitTextToSize(words, width), x, y);
   };
+  if (sheet.massWaste && !sheet.shiftTrend) {
+    workedPage(pdf);
+    pdf.addPage();
+    pdf.setLineWidth(.2);
+  }
   const total = sheet.rows ?? 8;
   for (let first = 0; first < total; first += 8) {
     if (first) pdf.addPage();

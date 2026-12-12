@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ColleagueTurn } from '../conversation';
-import { cardAnswer, continuedBrief, documentPlace, meetingOpener } from '../voiceBrief';
+import { cardAnswer, continuedBrief, documentPlace, meetingOpener, onlyAsksToDraft } from '../voiceBrief';
 import { authorBrief } from '../documentGrounding';
 
 const question: ColleagueTurn = {
@@ -57,6 +57,11 @@ describe('Voice document continuity', () => {
     expect(continuedBrief('not now', [question, purpose, offer])).toBeUndefined();
     expect(continuedBrief('Open projects', [question])).toBeUndefined();
     expect(continuedBrief('Cancel', [question])).toBeUndefined();
+  });
+  it('can skip redundant drafting questions without accepting a second action',()=>{
+    expect(onlyAsksToDraft('Shall I make the document?')).toBe(true);
+    expect(onlyAsksToDraft('Shall I make the document and email it?')).toBe(false);
+    expect(onlyAsksToDraft('Which product is the trial for?')).toBe(false);
   });
   it('reserves a conversational yes for one standalone draft', () => {
     for (const phrase of ['yeah', 'Yes please!', 'Yep']) {

@@ -45,7 +45,9 @@ export function unfinishedStudy(
       return;
     const sheet = requestedObservationSheet('Make a sheet to track ' + d.title);
     if (!sheet?.massWaste) return;
-    const fields = d.structure?.sections.flatMap((s) => s.fields.flatMap<{label:string}>((f) => f.columns ?? [f])) ?? [];
+    const fields =
+      d.structure?.sections.flatMap((s) => s.fields.flatMap<{ label: string }>((f) => f.columns ?? [f])) ??
+      [];
     const extra = [
       ...new Set(
         fields
