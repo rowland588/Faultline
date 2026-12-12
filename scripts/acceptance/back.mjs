@@ -4,7 +4,7 @@ import { scopePage } from '../lib/pageHeader.mjs';
  * back"). Driven in a real browser on the smoke seed:
  *
  *   1  a fresh start on the Lines tab: nothing to go back to — no Back shown
- *   2  the menu's Tools, then a tool's own page: Back shown; Back lands on Tools (not the Factory), Back again on the Lines tab
+ *   2  leave a legacy Lines link for Tools: Back from a tool returns to Tools, then Luna home
  *   3  a line, its Tools tab, a tool record on it: Back lands on the line's Tools tab, never on the factory's Tools
  *   4  a deep link opened afresh in a new tab with no trail: no Back (‹ Luna goes up to home); one step in, Back
  *   5  the phone: Back the arrow alone at a thumb's width, the up crumb giving way to it, nothing off the side at 375 px
@@ -33,7 +33,7 @@ ok(toolHash !== toolsHash && (await back().count()) === 1, `2 a tool's own page 
 await pressBack();
 ok((await hash()) === toolsHash, `2 Back lands on Tools, where you were — not the Factory (${await hash()})`);
 await pressBack();
-ok((await hash()) === '#/room', `2 Back again lands on the Lines tab (${await hash()})`);
+ok((await hash()) === '#/', `2 Back again lands on Luna home after leaving the legacy Lines page (${await hash()})`);
 
 /* ---- 3 · a line's Tools tab, a record on it, Back ---- */
 await page.goto(`${BASE}/#/lines/${sd.wsId}`); await page.waitForTimeout(2000);
@@ -70,23 +70,29 @@ await scopePage(page, 'Machines'); await page.waitForTimeout(1500);
 
 /* Page Back skips an actual list view change, while native Back still closes a sheet. */
 await page.setViewportSize({width:1360,height:900});
-await t.go('#/room');
-await scopePage(page,'Tools');
+await t.go('#/');
+async function openTools() {
+  const tools = page.locator('[data-luna-drawer]:visible').getByRole('button', { name: 'Tools', exact: true });
+  if (!await tools.isVisible()) await page.getByRole('button', { name: 'Notes and chats', exact: true }).click();
+  await tools.click();
+}
+await openTools();
 await page.getByRole('tab',{name:'Saved work',exact:true}).click();
 await page.waitForTimeout(500);
 await pressBack();
-ok((await hash())==='#/room','6 one header Back skips the saved-work view change and leaves Tools for Factory');
-await scopePage(page,'Tools');
+ok((await hash())==='#/','6 one header Back skips the saved-work view change and returns to Luna home');
+await openTools();
 await page.getByRole('tab',{name:'Saved work',exact:true}).click();
 const savedHash=await hash();
 await page.setViewportSize({width:375,height:800});
-await page.locator('.nv-bar button').filter({hasText:/^More$/}).click();
-await page.locator('.nv-sheet').waitFor();
+await page.getByRole('button', { name: /^Account —/ }).click();
+const account = page.getByRole('dialog', { name: 'Account', exact: true });
+await account.waitFor();
 await page.goBack();
-await page.locator('.nv-sheet').waitFor({state:'hidden'});
-ok((await hash())===savedHash,'6 native phone/browser Back closes More without leaving the page');
+await account.waitFor({state:'hidden'});
+ok((await hash())===savedHash,'6 native phone/browser Back closes Account without leaving the page');
 await pressBack();
-ok((await hash())==='#/room','6 closing the sheet leaves no extra page-Back stop');
+ok((await hash())==='#/','6 closing the sheet leaves no extra page-Back stop');
 await page.goForward();await page.waitForTimeout(500);
 ok((await hash()).startsWith('#/tools'),'6 browser Forward remains native after a page-level Back jump');
 
