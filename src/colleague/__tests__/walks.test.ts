@@ -39,6 +39,7 @@ describe('the walk command, read in code', () => {
   });
 
   it('hears a walk with no place, and a start', () => {
+    expect(readWalkIntent('Luna, continue my note')).toEqual({kind:'continue', place:'', note:true});
     expect(readWalkIntent('Luna, continue our walk')).toEqual({ kind: 'continue', place: '' });
     expect(readWalkIntent("Luna, go to notes, let's continue the walk")).toEqual({ kind: 'continue', place: '' });
     expect(readWalkIntent('Luna, start a walk on the filler')).toEqual({ kind: 'start', place: 'filler' });
@@ -78,6 +79,19 @@ describe('what the walk list holds', () => {
     const list = walksIn([walk('old', NOW - 3 * DAY, { line: 'Filler' }), walk('new', NOW - 60_000, { line: 'U3 Divider' }), empty, chat, gone]);
     expect(list.map(w => w.id)).toEqual(['new', 'old']);
     expect(walkOf(empty)).toBeUndefined();
+  });
+
+  it('continues an unlocated walk after a newer meeting and a written note', () => {
+    const unlocated = walk('original', NOW - DAY);
+    Object.assign(unlocated.facts, { noteOrigin: 'walk' });
+    const meeting = walk('meeting', NOW - 1);
+    Object.assign(meeting.facts, { room: ['Sam'] });
+    const typed = walk('typed', NOW);
+    const photoMeeting = newConversation({id: 'photos', at: NOW, name: 'Meeting', note: true});
+    Object.assign(photoMeeting.facts, {liveWalk:'listening', room: ['Sam'], turns: [{id: 'minutes', kind: 'photo', at: NOW}]});
+    const list = walksIn([meeting, typed, photoMeeting, unlocated]);
+    expect(list.map(w => w.id)).toEqual(['original']);
+    expect(planWalk({ kind: 'continue', place: '' }, list, NOW)).toMatchObject({ kind: 'resume', walk: { id: 'original' } });
   });
 
   it('says where and when on the Continue button', () => {

@@ -8,7 +8,7 @@ import { conversationTitle, factsOfConversation, isConversation, turnsOfConversa
 import { walkOf, whenSaid, placeSpoken } from './walks';
 
 export type RecallDay = { kind: 'yesterday' | 'today' | 'last' | 'morning' } | { kind: 'weekday'; day: number };
-export interface RecallIntent { day: RecallDay; walk: boolean }
+export interface RecallIntent { day: RecallDay; walk: boolean; only?: 'walk' | 'note' }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const clean = (s: string) => s.trim().replace(/[“”"]/g, '').replace(/[’‘]/g, "'").replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
@@ -30,7 +30,8 @@ export function recallIntent(text: string): RecallIntent | null {
   if (!/\b(?:work(?:ing|ed)? on|doing|walk|note|notes|conversation|chat|talking about|discuss|get to|leave (?:it|off)|left (?:it|off)|were we|did we|we were|i was|i were)\b/.test(s)) return null;
   const w = when[2] ? WEEKDAYS.indexOf(when[2]) : -1;
   const day: RecallDay = w >= 0 ? { kind: 'weekday', day: w } : when[1] === 'yesterday' ? { kind: 'yesterday' } : when[1] === 'last time' ? { kind: 'last' } : when[1] === 'this morning' ? { kind: 'morning' } : { kind: 'today' };
-  return { day, walk: !!notes || /\b(?:walk|note|notes)\b/.test(s) };
+  const only = /\bwalk\b/.test(s) ? 'walk' : /\bnotes?\b/.test(s) ? 'note' : undefined;
+  return { day, walk: !!notes || !!only, ...(only ? { only } : {}) };
 }
 
 const dayStart = (ms: number) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
@@ -68,10 +69,12 @@ function recalled(s: ToolStudy, at: number): Recalled {
 /** The newest conversation or walk worked in the span — a walk first when the words named notes or a walk. */
 export function pickRecall(all: readonly ToolStudy[], intent: RecallIntent, now: number, notId?: string): Recalled | undefined {
   const span = recallSpan(intent.day, now);
-  const hits = all.filter(s => !s.deletedAt && s.id !== notId && isConversation(s) && turnsOfConversation(factsOfConversation(s)).some(t => !t.struck))
+  const hits = all.filter(s => !s.deletedAt && s.id !== notId && isConversation(s) && !(s.facts as { archivedChat?: boolean }).archivedChat && turnsOfConversation(factsOfConversation(s)).some(t => !t.struck))
     .map(s => ({ s, at: workedAt(s) })).filter(x => x.at >= span.from && x.at < span.to).sort((a, b) => b.at - a.at);
   const walks = hits.filter(x => !!walkOf(x.s));
-  const hit = (intent.walk ? walks[0] : undefined) ?? hits[0];
+  const hit = intent.only === 'walk' ? walks[0] : intent.only === 'note'
+    ? hits.find(x => factsOfConversation(x.s).note)
+    : (intent.walk ? walks[0] : undefined) ?? hits[0];
   return hit ? recalled(hit.s, hit.at) : undefined;
 }
 

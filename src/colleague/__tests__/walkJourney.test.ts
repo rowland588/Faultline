@@ -102,6 +102,21 @@ describe('walk to report', () => {
     expect('why' in mail ? mail.why : mail.title).toBe(report.title);
   }, 30000);
 
+  it('opens a requested note or walk from the same day and never substitutes a meeting for a missing walk', () => {
+    const make = (id: string, at: number, startedWalk: boolean) => {
+      const s = newConversation({id, at, name:id, note:true, startedWalk});
+      Object.assign(s.facts, {turns:[{id, at, kind:'typed', text:id}]});
+      return s;
+    };
+    const walk = make('original-walk', yesterday, true);
+    const meeting = make('later-meeting', yesterday + HOUR, false);
+    const notes = recallIntent('open yesterday’s note')!;
+    const walks = recallIntent('open yesterday’s walk')!;
+    expect(pickRecall([walk,meeting], notes, now)?.id).toBe(meeting.id);
+    expect(pickRecall([walk,meeting], walks, now)?.id).toBe(walk.id);
+    expect(pickRecall([meeting], walks, now)).toBeUndefined();
+  });
+
   it('asks, and a no leaves the note as it was', async () => {
     await putStudy(newConversation({ id: 'walk-2', at: now, name: 'Walk', note: true }));
     await said('walk-2', now, 'Tray stacker is down');

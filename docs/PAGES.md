@@ -37,7 +37,7 @@ Actions (`#/actions`, and a project's or line's): the list comes first. The six 
 
 ## Walk notes, one voice pattern · 10 December 2026
 
-In the sidebar, **Notes → Start line walk** opens a voice walk. **New note** starts a typed note. Saved notes appear under those controls. A typed note has a Notes back button, a writing box and Note options for location and voice. Finish walk saves and returns to Notes. Text switches from voice into the same note.
+In the sidebar, **Notes → Start line walk** opens a voice walk. **New note** starts a typed note. Saved notes appear under those controls. A typed note has a Notes back button, a writing box and Note options for location and voice. Finish walk saves and returns to Notes. Text switches from voice into the same note. Continue walk reopens the most recent walk in this customer or project, including a walk without a line. Writing a separate meeting note leaves the walk available. A plain note or a meeting can be reopened directly in Notes.
 
 Luna → Walk notes (`#/ai/walks`, also from the Luna home and by saying "walk notes"). It's a framed page with the bottom bar and ‹ Luna. Start walk sits at the top, then every walk kept with Luna, newest first. Each row shows its name, its place and when, with **Continue** (opens it in voice, full screen) and **Open** (read it). With no walks it says "No walks yet." Luna's empty home leads with Start walk, Continue walk and Walk notes. A project's notes page and its More entry are now called **Meeting points**, so "Notes" no longer means two things.
 

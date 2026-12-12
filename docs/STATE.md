@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Picking up a walk after a meeting · 12 December 2026
+
+A newer typed note or meeting used to take the place of the last walk. New records keep how they started. Existing walks can also be recognised from their saved location, walk controls, photos or report. Older text-only notes without that evidence remain in Notes. Asking for a note and asking for a walk use distinct selections. Finishing a note save on desktop now respects a newer sidebar selection. See the [flow review](LUNA-FLOW-REVIEW.md).
+
 ## Note and walk exits · 12 December 2026
 
 The note editor keeps walk controls out of its empty state. The Notes back button keeps the pending line. Finish walk returns to the list, and Home starts the same kind of saved walk as the sidebar. A full-screen walk keeps its pending start through rendering and Text opens the editable note. [Customer flow review and test plan](LUNA-FLOW-REVIEW.md).

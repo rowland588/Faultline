@@ -14,13 +14,17 @@ import { customerOfChat, standingOfNamed } from './lunaFolder';
 import { continueLabel, walksIn, type WalkRef } from './walks';
 
 /** The walks in the customer in hand, the newest first. The same filter the drawer lists chats under. */
-export function useWalks(all: ToolStudy[] | null): WalkRef[] {
+export function useConversationsInHand(all: ToolStudy[] | null): ToolStudy[] {
   const cs = useClientScope();
   return useMemo(() => {
     const ac = { client: cs.filtering ? cs.client : '', archived: new Set(cs.archived.map(c => customerKey(c.name))), clients: cs.clients };
-    const mine = (all ?? []).filter(s => standingOfNamed(customerOfChat(s, cs.lineClient), ac, customerKey).in);
-    return walksIn(mine);
+    return (all ?? []).filter(s => standingOfNamed(customerOfChat(s, cs.lineClient), ac, customerKey).in);
   }, [all, cs.filtering, cs.client, cs.archived, cs.clients, cs.lineClient]);
+}
+
+export function useWalks(all: ToolStudy[] | null): WalkRef[] {
+  const mine = useConversationsInHand(all);
+  return useMemo(() => walksIn(mine), [mine]);
 }
 
 export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start walk', onFullScreen }: {
