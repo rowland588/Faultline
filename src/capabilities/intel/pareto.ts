@@ -122,7 +122,17 @@ const periodSaid = (p: SourcePareto): string => {
   const end = Math.min(p.to, Date.now());
   return `${dayWord(p.from)}–${dayWord(end - 1)}`;
 };
-const topOf = (p: SourcePareto, by: 'time' | 'count') => (by === 'time' ? p.byTime : p.byCount)?.[0];
+/** Equal shares of the same total have equal rank. Alphabetical order only arranges the table. */
+function leaders(rows: Ranked[] = []): Ranked[] {
+  return rows.filter(row => row.share === rows[0].share);
+}
+
+function tiedNames(rows: Ranked[]) {
+  const names = rows.map(row => row.category);
+  if (names.length > 3) return `${names.length} reasons`;
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /** The Pareto from every source there is. `previous` — the same line's measured stops in the window before, for movement. */
 export function paretoEvidence(sources: readonly Source[], opts: { where?: string; previous?: Source } = {}): ParetoEvidence {
@@ -145,7 +155,9 @@ export function paretoEvidence(sources: readonly Source[], opts: { where?: strin
   if (by === 'count') gaps.push('Only how often is known, not the minutes each cost — this ranks by count, and a frequent short stop can cost less time than a rare long one. Time the stops to rank by time lost.');
   if (by === 'time' && !L.byCount) gaps.push('The minutes lost are known but not how many stops made them — whether a reason is many short stops or a few long ones cannot be said.');
   if (by === 'time' && L.byCount) {
-    const tTop = L.byTime?.[0]?.category, cTop = L.byCount[0]?.category;
+    const time = leaders(L.byTime), count = leaders(L.byCount);
+    if (count.length > 1) gaps.push(`${tiedNames(count)} tie for most frequent at ${plural(count[0].events ?? 0, 'stop')} each.`);
+    const tTop = time.length === 1 && time[0].category, cTop = count.length === 1 && count[0].category;
     if (tTop && cTop && sameReason(tTop) !== sameReason(cTop)) gaps.push(`By time lost ${tTop} leads; by how often ${cTop} does — they are different questions, and the time lost is what costs the line.`);
   }
 
@@ -154,8 +166,10 @@ export function paretoEvidence(sources: readonly Source[], opts: { where?: strin
     if (p === L) continue;
     const pBy = p.byTime && L.byTime ? 'time' : p.byCount && L.byCount ? 'count' : undefined;
     if (!pBy) continue;
-    const a = topOf(L, pBy), b = topOf(p, pBy);
-    if (a && b && sameReason(a.category) !== sameReason(b.category)) conflicts.push(`What is ${L.label} puts ${a.category} first; what is ${p.label} puts ${b.category} first.`);
+    const a = leaders(pBy === 'time' ? L.byTime : L.byCount), b = leaders(pBy === 'time' ? p.byTime : p.byCount);
+    if (a.length && b.length && !a.some(left => b.some(right => sameReason(left.category) === sameReason(right.category)))) {
+      conflicts.push(`What is ${L.label} puts ${tiedNames(a)} first; what is ${p.label} puts ${tiedNames(b)} first.`);
+    }
     const mine = (pBy === 'time' ? L.byTime : L.byCount) ?? [];
     for (const r of (pBy === 'time' ? p.byTime : p.byCount) ?? []) {
       const m = mine.find(x => sameReason(x.category) === sameReason(r.category));
@@ -176,8 +190,10 @@ export function paretoEvidence(sources: readonly Source[], opts: { where?: strin
     const src = sources.find(s => s.basis === L.basis) as Source;
     for (const line of L.lines) {
       const one = paretoOfSource({ ...src, rows: src.rows.filter(r => r.line === line) });
-      const top = (by === 'time' ? one.byTime : one.byCount)?.[0];
-      if (top) byLine.push({ line, top: top.category, ...(top.mins !== undefined ? { mins: top.mins } : {}), ...(top.events !== undefined ? { events: top.events } : {}) });
+      const first = leaders(by === 'time' ? one.byTime : one.byCount);
+      const top = first[0];
+      if (first.length > 1) byLine.push({ line, top: tiedNames(first) + ' (tied)' });
+      else if (top) byLine.push({ line, top: top.category, ...(top.mins !== undefined ? { mins: top.mins } : {}), ...(top.events !== undefined ? { events: top.events } : {}) });
     }
   }
 
@@ -202,12 +218,15 @@ export function paretoEvidence(sources: readonly Source[], opts: { where?: strin
 
   /* the defensible statement */
   const rows = (by === 'time' ? L.byTime : L.byCount) ?? [];
-  const top = rows[0], second = rows[1];
+  const first = leaders(rows);
+  const top = rows[0], second = rows[first.length];
   const vital = rows.filter((_r, i) => i === 0 || (rows[i - 1]?.cum ?? 0) < 0.8).map(r => r.category);
   const period = periodSaid(L);
   const head = `${L.basis === 'measured' ? 'Timed' : L.basis === 'imported' ? 'From the file' : L.basis === 'counted' ? 'Counted' : 'As reported'}${where}${period ? `, ${period}` : ''}: `;
   const total = by === 'time' ? `${minsSaid(L.totalMins ?? 0)} lost${L.totalEvents ? ` in ${plural(L.totalEvents, 'stop')}` : ''}` : `${plural(L.totalEvents ?? 0, 'stop')}`;
-  const lead1 = top ? ` ${top.category} leads — ${by === 'time' ? `${minsSaid(top.mins ?? 0)}${top.events ? ` in ${plural(top.events, 'stop')}` : ''}, ${pct(top.share)} of the time lost${top.minPerEvent !== undefined ? `, ${top.minPerEvent} min a stop` : ''}` : `${plural(top.events ?? 0, 'stop')}, ${pct(top.share)} of them`}${moved}.` : '';
+  const lead1 = first.length > 1
+    ? ` ${tiedNames(first)} tie for ${by === 'time' ? 'most time lost' : 'most frequent'} at ${by === 'time' ? minsSaid(top.mins ?? 0) : plural(top.events ?? 0, 'stop')} each.`
+    : top ? ` ${top.category} leads — ${by === 'time' ? `${minsSaid(top.mins ?? 0)}${top.events ? ` in ${plural(top.events, 'stop')}` : ''}, ${pct(top.share)} of the time lost${top.minPerEvent !== undefined ? `, ${top.minPerEvent} min a stop` : ''}` : `${plural(top.events ?? 0, 'stop')}, ${pct(top.share)} of them`}${moved}.` : '';
   const lead2 = second ? ` Then ${second.category}, ${by === 'time' ? minsSaid(second.mins ?? 0) : plural(second.events ?? 0, 'stop')} (${pct(second.share)}).` : '';
   const vitalSaid = vital.length > 1 && vital.length < rows.length ? ` ${vital.length} of ${rows.length} reasons make ${pct(rows[vital.length - 1].cum)} of it.` : '';
   const sure = ` How sure: ${enough.says}${enough.more ? `; to rely on it: ${enough.more}` : ''}.`;

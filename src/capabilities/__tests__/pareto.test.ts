@@ -215,3 +215,24 @@ describe('assess_evidence, hand_over and handover_state', () => {
     if (gone.ok) expect(gone.says).toBe('Nothing is handed over on this subject.');
   }, 60_000);
 });
+
+
+describe('equal stop rankings', () => {
+  const rows = [
+    { category: 'Feed jam', mins: 240, events: 40 },
+    { category: 'Film splice', mins: 200, events: 40 },
+    { category: 'Label check', mins: 280, events: 40 },
+  ];
+  const read = (observations: typeof rows) => paretoEvidence([{ basis: 'imported', label: 'Stop log', rows: observations }]).says;
+  it('reports a frequency tie independently of the minutes lost', () => {
+    expect(read(rows)).toContain('Label check leads');
+    expect(read([...rows].reverse())).toContain('tie for most frequent at 40 stops each');
+    expect(read(rows)).not.toContain('by how often Feed jam does');
+    expect(read([{ ...rows[0], events: 41 }, ...rows.slice(1)])).toContain('by how often Feed jam does');
+  });
+  it('reports tied downtime without promoting one of the reasons', () => {
+    const text = read([{ ...rows[0], mins: 280 }, ...rows.slice(1)]);
+    expect(text).toContain('Feed jam and Label check tie for most time lost at 280 min each');
+    expect(text).not.toContain('Feed jam leads');
+  });
+});

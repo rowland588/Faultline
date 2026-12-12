@@ -452,7 +452,7 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
   const lossSheet = [...input.sheets].filter(s => at(s, picked, 'reason') && (at(s, picked, 'downtime') || (at(s, picked, 'start') && at(s, picked, 'end')))).sort((a, b) => b.rows.length - a.rows.length)[0];
   const outputSheet = [...input.sheets].filter(s => at(s, picked, 'planned') || at(s, picked, 'actual') || at(s, picked, 'good')).sort((a, b) => (at(b, picked, 'shiftLength') ? 1 : 0) - (at(a, picked, 'shiftLength') ? 1 : 0) || b.rows.length - a.rows.length)[0];
   if (!lossSheet && !outputSheet) {
-    const text = foundText(input.fileName, input.sheets);
+    const text = mapping ? `I read ${input.fileName}.` : foundText(input.fileName, input.sheets);
     const withMemory = guess.fromMemory.length ? `${text} ${memorySaid()}` : text;
     return mapping ? { text: `${withMemory} ${askSaid(mapping)}`, suggestions: mappingChips(mapping), analysable: false, mapping: askOf(mapping), ...(guess.fromMemory.length ? { usedMemory: true } : {}) } : { text: withMemory, suggestions: [], analysable: false, ...(guess.fromMemory.length ? { usedMemory: true } : {}) };
   }
@@ -603,7 +603,7 @@ function writeLossReport(input: ImmediateInput): ImmediateReport {
 
   const suggestions: string[] = [];
   if (money?.missing.length || !rate) suggestions.push('Set Line economics');
-  if (top[0]) suggestions.push(`Start a project on ${top[0].category}`);
+  if (top[0] && top[0].share !== top[1]?.share) suggestions.push(`Start a project on ${top[0].category}`);
   else suggestions.push('Start a project on the biggest loss');
   if (!hasPacks || !(sigma > 0)) suggestions.push('Add the output and the shift length');
   else suggestions.push('Show this as a Pareto');
