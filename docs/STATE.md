@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Sidebar walk notes · 12 December 2026
+
+Notes now offers Start line walk and New note directly above the saved notes. The latest walk can be continued from the same section, scoped to the open project when present.
+
 ## Weekly workbook history · 12 December 2026
 
 Adding a renamed copy of a superseded workbook through Add data could create a second source. The picker now checks previous editions of this dashboard before saving any source. A genuinely different inspection file can still be added in the same picker.

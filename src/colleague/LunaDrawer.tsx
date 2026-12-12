@@ -344,11 +344,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
         {onDashboards && <button type="button" className="luna-drawer-link" onClick={onDashboards}><Icon name="board" size={19}/>Dashboards</button>}
-        <WalkButtons last={walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
-        <details className="luna-drawer-more-acts" data-luna-more-acts>
-          <summary>More</summary>
-          <button type="button" className="ai-new luna-drawer-new" data-luna-new-note onClick={() => onNewNote()}><Icon name="plus" size={18} />New note (typed)</button>
-        </details>
       </div>
       <div className="ai-drawer-body">
         {open ? <div className="luna-drawer-project">
@@ -394,6 +389,16 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               </details>
             </section>
         )}
+        <section className="ai-drawer-sec luna-drawer-notes" data-luna-notes aria-label="Notes">
+          <div className="luna-chat-heading">
+            <h2 className="luna-drawer-label">Notes</h2>
+            <button type="button" className="luna-drawer-new" data-luna-new-note onClick={onNewNote}><Icon name="pencil" size={16} />New note</button>
+          </div>
+          <WalkButtons startLabel="Start line walk" last={open ? walks.find(w => projectChats.some(c => c.id === w.id)) : walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
+          {all === null ? <p className="sub ai-list-none">Loading notes…</p> : !visibleNotes.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching notes.' : 'No notes yet.'}</p> :
+            <ul className="ai-convs">{visibleNotes.map(chatRow)}</ul>}
+          {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
+        </section>
         {artifactSection}
         <section className="ai-drawer-sec" data-luna-library aria-label="Library">
           <details><DrawerSummary icon="document" label="Library" />
@@ -420,12 +425,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
               {projectChats.flatMap(c => outputsOfConversation(c).reports.map(r => <a key={c.id + r.id} className="ai-conv"
                 href={`#/ai?c=${encodeURIComponent(c.id)}&work=convreport:${encodeURIComponent(r.id)}`} onClick={() => onPick(c.id)}>{r.title}</a>))}
             </details>}
-        <section className="ai-drawer-sec luna-drawer-notes" data-luna-notes aria-label="Notes">
-          <h2 className="luna-drawer-label">Notes</h2>
-          {all === null ? <p className="sub ai-list-none">Loading notes…</p> : !visibleNotes.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching notes.' : 'No notes yet.'}</p> :
-            <ul className="ai-convs">{visibleNotes.map(chatRow)}</ul>}
-          {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
-        </section>
         <section className="ai-drawer-sec luna-drawer-recents" data-luna-chats aria-label="Chats">
           <div className="luna-chat-heading">
             <h2 className="luna-drawer-label">{open ? 'Project chats' : 'Recent chats'}</h2>

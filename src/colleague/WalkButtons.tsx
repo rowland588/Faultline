@@ -2,7 +2,7 @@
  * and continue from where I left off").
  *
  * Start walk is always there, on a brand-new customer with no lines too: it opens a note and Luna's voice, and asks where you
- * are. Continue walk names the place and when, and opens that note in voice. New chat is beside the chat search. A typed note is available under More. */
+ * are. Continue walk names the place and when, and opens that note in voice. New chat is beside the chat search. Typed notes and line walks start from Notes in the sidebar. */
 
 import './walkHome.css';
 import { useMemo } from 'react';
