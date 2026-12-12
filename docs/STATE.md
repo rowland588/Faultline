@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Paper observation sheets · 12 December 2026
+
+An explicit request to collect paired measurements produces an eight-run sheet, saved with the conversation and downloadable as an A4 landscape PDF. The speed–waste sheet declares the speed unit and uses discarded material as a percentage of input. Requests to analyse existing numbers continue through the analysis flow. The Tools chapter of the room demo downloads the example.
+
 ## Android speaker conversations and the phone chat · 12 December 2026
 
 A greeting opens on the messages and composer. Chat details holds the location of an unfiled conversation. Settings holds screen and headset diagnostics. Saved replies with the old three generic prompts also render quietly. A reply's menu still allows a finding to become an action.

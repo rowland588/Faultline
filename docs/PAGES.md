@@ -1,5 +1,8 @@
 # Faultline — page contracts
 
+From chat, ask Luna to make a paper recording sheet for a line. A speed and waste sheet collects actual speed, matched input mass and discarded mass. Open the saved artifact and choose **Download printable PDF**. For another paired measurement use “Make a recording sheet to compare temperature with seal strength on Line A”.
+
+
 An ordinary Luna chat shows the exchange and composer. Open the chat menu and choose **Chat details** to file the conversation. Screen and headset status are in **Settings**. Each plain reply has a small actions menu.
 
 

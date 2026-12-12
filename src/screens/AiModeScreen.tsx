@@ -21,6 +21,7 @@ import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
+import { requestedObservationSheet } from '../colleague/observationSheet';
 import { visibleFollowUps } from '../colleague/followUpSuggestions';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
@@ -1793,6 +1794,17 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
+    const floorSheet = (!takingDownRef.current || /^luna\b/i.test(text)) && requestedObservationSheet(text);
+    if (floorSheet) {
+      const source = await getStudy(cid);
+      const last = source && turnsOfConversation(factsOfConversation(source)).filter(t => !t.struck && t.kind !== 'reply').at(-1);
+      if (last) {
+        const { keepObservationSheet } = await import('../colleague/observationSheet');
+        const artifact = await keepObservationSheet(cid, last.id, floorSheet);
+        await saidByCode(cid, { words: 'Your eight-run observation sheet is in Artifacts. Open it for the printable PDF.', artifact }, spokenNow);
+        return true;
+      }
+    }
     if (handOverIntent(text)) {
       const handed = await handOverTurn(cid, text, Date.now());
       if (handed) { await saidByCode(cid, handed, spokenNow); return true; }

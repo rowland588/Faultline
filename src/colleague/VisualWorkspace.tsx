@@ -245,6 +245,11 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}
       <button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button>
+      {artifact.format === 'observation-sheet' && <button className="linkish" type="button" onClick={async () => {
+        const { readObservationSheet, paperObservationPdf } = await import('./observationSheet');
+        const sheet = readObservationSheet(artifact.html);
+        if (sheet) await deliverBlob(await paperObservationPdf(sheet), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });
+      }}>Download printable PDF</button>}
       {artifact.html.includes('data-photo-doc="1"') && <button className="linkish" type="button" onClick={() => void downloadBoardDocx(cid, artifact.id, artifact.title)}>Download Word</button>}
     </div>
     {tracker ? <KpiTracker metric={tracker.metric} readings={tracker.readings} onEdit={(metric,readings)=>setTrackerEdits({id:artifact.id,metric,readings})}/> : preview && <iframe allowFullScreen key={preview.playable ? 'film' : 'document'} title={artifact.title} sandbox={preview.playable ? 'allow-scripts' : 'allow-same-origin'} src={preview.url} onLoad={event => {
