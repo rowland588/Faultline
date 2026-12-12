@@ -310,6 +310,8 @@ export interface Step {
 export const JOB_WRITES_BATCH = 'job_writes_batch';
 
 export interface LoopDeps {
+  /** Detect a promise or completion claim without a usable result. The caller checks actual saved references. */
+  missingDocument?: (reply: string) => boolean;
   /** Asks the gateway; with `onText` (given when the screen shows words as they come) the round's words so far are handed on
    *  as they are written — a fake gateway may ignore it. */
   invoke: (body: ColleagueBody, onText?: (soFar: string) => void) => Promise<GatewayAnswer>;
@@ -453,6 +455,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     return { ok: true, reply: text(), suggestions: ['Carry on'], unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), rounds: total, ...o, ...(legs > 1 ? { legs } : {}), timing: timing(total) };
   };
   let looked = false;
+  let requestedDelivery = false;
   goes: for (let leg = 1; ; leg++) {
     /* this go's own record, for the next go if the app carries her on */
     const legWords: string[] = [], legSteps: string[] = [];
@@ -511,6 +514,21 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
           } else if (!text().trim()) {
             return { ok: false, why: 'Luna returned an empty answer. No steps ran.', rounds: total, timing: timing(total) };
           }
+        }
+        // One bounded continuation for a promised file. Never replay a write, a declined
+        // confirmation or a hypothetical discussion. The original request stays in scope.
+        if (!readOnlyReason && !deps.stopped?.() && deps.missingDocument?.(text())) {
+          if (requestedDelivery || closing || now()-t0>=JOB_MS || leg>=MAX_LEGS) {
+            return {ok:false,why:'I couldn’t save the document. Your brief is still in this chat. Retry to finish it.',rounds:total,timing:timing(total)};
+          }
+          requestedDelivery = true;
+          const at = new Date(now()).toISOString();
+          turns = [...turns, {role:'colleague',text:carriedText(legWords,legSteps),at},
+            {role:'person',text:'No document was saved. Finish the original brief now using build_report with the complete content. Reading a draft or looking up tools does not deliver a file. If essential information is missing, ask one specific question. Do not start setup or perform any other write.',at}];
+          pending = undefined;
+          words.length = 0;
+          deps.onWords?.('');
+          continue goes;
         }
         const c = await checkedEnd(text());
         /* THE SECOND LOOK: what the check found goes back to her, once — and what she says next is the answer */

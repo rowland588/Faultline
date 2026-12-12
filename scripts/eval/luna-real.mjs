@@ -156,7 +156,7 @@ for (let run = 1; run <= RUNS; run++) {
   await freshDevice();
   asks = [];
   const t0 = Date.now();
-  const fixture = SUITE === 'manufacturing' ? (await import('./manufacturing.mjs')).manufacturingExam : SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
+  const fixture = SUITE === 'document' ? (await import('./document.mjs')).documentExam : SUITE === 'manufacturing' ? (await import('./manufacturing.mjs')).manufacturingExam : SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
   const kept = fixture ? await fixture(t, SUITE).catch(error => {
     console.error(SUITE + ' fixture:', error.message);
     return null;
@@ -189,5 +189,5 @@ const file = path.join(OUT, `luna-real-${new Date().toISOString().replace(/[:.]/
 fs.writeFileSync(file, JSON.stringify(results, null, 2));
 console.log(`\nKept: ${file}`);
 await t.browser?.close?.();
-const failedManufacturing = SUITE === 'manufacturing' && results.some(r => r.turns.some(t => !t.pass));
-process.exit(results.some(r => r.incompleteReason) ? 2 : failedManufacturing ? 1 : 0);
+const failedExam = ['manufacturing', 'document'].includes(SUITE) && results.some(r => !r.turns.length || r.turns.some(t => !t.pass));
+process.exit(results.some(r => r.incompleteReason) ? 2 : failedExam ? 1 : 0);

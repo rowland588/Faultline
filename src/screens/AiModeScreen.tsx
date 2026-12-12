@@ -8,6 +8,8 @@ import { briefingRequest } from '../colleague/presentAsk';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
+import { unfinishedStudy } from '../colleague/studyDelivery';
+import { draftsOf } from '../capabilities/draftStore';
 import { cardAnswer, continuedBrief, documentPlace, meetingOpener } from '../colleague/voiceBrief';
 import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
@@ -1594,6 +1596,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const steps = new Map<string, Used>();
       /* the customer in hand goes with the request for the usage record only (cost by customer) */
       const [inHand, earlier] = await Promise.all([inHandOnce, earlierOnce]);
+      const delivered = () => [...steps.values()].some(step => step.status === 'done' &&
+        step.refs.some(r => r.kind === 'convreport' || (step.name === 'write_document' && r.kind === 'study')));
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
         ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
@@ -1618,6 +1622,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', documentDesign(request, writing.kind).prompt, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
+        missingDocument: writing && !revision ? reply => {
+          if (delivered() || /\?\s*$/.test(reply.trim()) || writingFromReply(reply,writing.subject)) return false;
+          return ![...steps.values()].some(s=>s.kind==='write' || s.status==='declined') &&
+            /\b(?:i['’]ll|i will|let me|going to|preparing|ready|saved|created|attached|made|here['’]s|here is|done|drafted|put it up|written)\b/i.test(reply);
+        } : undefined,
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
@@ -1715,14 +1724,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           const by = saidFor.current.get(step.call.id);
           await recordStep(cid, rid, steps, step, by);
         },
-        onWords: w => { if (!site || basis()) { setWords(w); vFeed(w, false); } },
+        onWords: w => { if (!writing && (!site || basis())) { setWords(w); vFeed(w, false); } },
         stopped: () => stopAsk.current || !aiModeOn(),
       });
       if (site && !basis() && end.ok && !end.stopped) { await needSource(); return; }
       if (end.ok) {
         /* A TREND IS A PICTURE (colleague/autoChart): the turn worked out a series over time, or a graph was asked for, and Luna drew
            nothing — the app draws it from that result through make_chart itself, shown on this turn; no second answer is asked for */
-        if (writing && !end.stopped && !stopAsk.current && ![...steps.values()].some(step => step.status === 'done' && step.refs.some(r => r.kind === 'convreport'))) {
+        if (writing && !end.stopped && !stopAsk.current && !delivered()) {
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);
@@ -1927,14 +1936,22 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       }
     }
-    const floorSheet = directed && requestedObservationSheet(text);
+    const resumed = directed && !waits.current.size && study && study.id===cid
+      ? unfinishedStudy(text,turns,draftsOf(study)) : undefined;
+    if (resumed==='choose') {
+      await saidByCode(cid,{words:'There are several drafts here. Which sheet should I make? Tell me its title.'},spokenNow);
+      return true;
+    }
+    const floorSheet = directed && (resumed || requestedObservationSheet(text));
     if (floorSheet) {
       const source = await getStudy(cid);
       const last = source && [...turnsOfConversation(factsOfConversation(source))].reverse().find(t => !t.struck && t.kind !== 'reply');
       if (last) {
-        const { keepObservationSheet } = await import('../colleague/observationSheet');
-        const artifact = await keepObservationSheet(cid, last.id, floorSheet);
-        await saidByCode(cid, { words: studyDescription(floorSheet), artifact }, spokenNow);
+        const { keepObservationSheet, sheetTitle } = await import('../colleague/observationSheet');
+        const prior = resumed && (await artifactsInHand({...ctx(),conversationId:cid},folderId)).find(a=>
+          a.conversationId===cid && a.format==='observation-sheet' && a.title===sheetTitle(floorSheet));
+        const artifact = prior || await keepObservationSheet(cid, last.id, floorSheet);
+        await saidByCode(cid, { words: (prior ? 'Here’s “' : 'I’ve made “')+artifact.title+'”. '+studyDescription(floorSheet), artifact }, spokenNow);
         return true;
       }
     }

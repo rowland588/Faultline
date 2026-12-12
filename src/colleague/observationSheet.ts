@@ -23,6 +23,12 @@ function cleanLabel(value: string) {
 
 /** A request to collect new observations. Questions about existing data go to the analyst. */
 export function requestedObservationSheet(text: string): ObservationSheet | undefined {
+  text = text.trim().replace(/^(?:(?:hey )?luna[, ]+)?(?:please )?(?:i (?:want(?:ed)?|need|would like)|i['’]d like) (?:you )?to (?=(?:make|build|create|design|print|prepare|write)\b)/i, '')
+    .replace(/^(?:i (?:want|need)|i['’]d like) (?:a |the )?(?=(?:speed|waste|document|sheet|form)\b)/i,'Make a ')
+    .replace(/\bspeed[-– ](?:and|&)[-– ]waste\b/ig,'speed and waste');
+  const pair = /\bspeed\b/i.test(text) && /\bwaste\b/i.test(text);
+  const pairedForm = pair && /\b(?:document|recording sheet|sheet|form|paper|worksheet|pdf)\b/i.test(text)
+    && !/\b(?:report|analyse|analyze|analysis|instructions?|sop|summari[sz]e|findings|results?|data from|figures|using|email|send|upload|export as html|powerpoint|guide)\b/i.test(text);
   const rows = requestedRows(text);
   if (rows !== undefined && (rows < 1 || rows > 100)) return;
   const trend =
@@ -37,24 +43,25 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
   )
     return;
   if (
-    !/^(?:[\s,]*(?:hey|luna|please|okay|ok|and|also|now|can you|could you|would you|i want you to|i need you to)\b[\s,]*)*(?:make|build|create|design|print|generate|prepare|draw up)\b/i.test(
+    !/^(?:[\s,]*(?:hey|luna|please|okay|ok|and|also|now|can you|could you|would you|i want you to|i need you to)\b[\s,]*)*(?:make|build|create|design|print|generate|prepare|draw up|write|give me)\b/i.test(
       text.trim(),
     ) ||
     /\b(?:don['’]?t|do not|should we|if we|if I)\b/i.test(text) ||
-    (!trend &&
+    (!trend && !pairedForm &&
       !/\b(?:sheet|form|paper|clipboard|recording tool|waste for line)\b/i.test(text) &&
       !/\b(?:document|documnet|documet)\s+(?:to|for)\s+(?:measure|measuring|study|studying|track|tracking|record|recording)\b/i.test(
         text,
       )) ||
     /\b(?:existing|uploaded|attached|yesterday['’]s|last week['’]s)\b/i.test(text) ||
-    (!trend && !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text))
+    (!trend && !pairedForm && !/\b(?:track|record|measure|study|compare|correlat\w*|against|versus|vs)\b/i.test(text))
   )
     return;
   const named = text.match(
-    /\bline\s+(?:["“]([^"”]+)["”]|([^,.;:?!\n]+?)(?=\s+(?:(?:i|we)\s+(?:want|need)|(?:want|need)\s+to|to\s+(?:compare|record|track|study|measure)|where|because)\b|[,.;:?!\n]|$))/iu,
+    /\bline\s+(?:["“]([^"”]+)["”]|([^,.;:?!\n]+?)(?=\s+(?:(?:i|we)\s+(?:want|need)|(?:want|need)\s+to|to\s+(?:compare|record|track|study|measure)|speed|waste|where|because)\b|[,.;:?!\n]|$))/iu,
   );
   const label = cleanLabel(named?.[1] ?? named?.[2] ?? '');
-  const line = label ? 'Line ' + label.replace(/^([a-z])$/, (x) => x.toUpperCase()) : '';
+  const unit = /\b(unit|cell|plant|area|station|site)\s+(\d+[A-Za-z]?|[a-z]|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(text);
+  const line = unit ? unit[0].replace(/^./,x=>x.toUpperCase()) : label ? 'Line ' + label.replace(/^([a-z])$/, (x) => x.toUpperCase()) : '';
   if (
     /\b(?:explain|training|presentation|lesson|yesterday|last shift|from (?:this|my|the) (?:file|workbook|data)|dashboard)\b/i.test(
       text,
