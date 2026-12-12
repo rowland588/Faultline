@@ -80,7 +80,7 @@ try {
   ok(await drawer.locator('[data-luna-project="Carton line recovery"]').evaluate(b=>b===document.activeElement),'Back restores keyboard focus to the project');
   await drawer.locator('[data-luna-projects] > details > summary').click();
   await drawer.locator('[data-luna-artifacts] > details > summary').click();
-  ok(await drawer.getByText('No reports yet.').isVisible(),'The Artifacts destination opens on demand');
+  ok(await drawer.getByText('No saved HTML yet.').isVisible(),'The Artifacts destination opens on demand');
   await drawer.locator('[data-luna-library] > details > summary').click();
   ok(await drawer.locator('[data-luna-media] > summary').isVisible() && !await drawer.getByRole('textbox',{name:'What to call this file'}).isVisible(),'Library keeps media and upload controls behind named destinations');
   await page.setViewportSize({width:390,height:844});

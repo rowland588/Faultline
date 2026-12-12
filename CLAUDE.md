@@ -834,6 +834,7 @@ node scripts/acceptance/luna-conversation-acts.mjs  # conversation acts (24 Nove
 node scripts/acceptance/luna-paused-home.mjs  # A saved device pause, generic home bookmarks, record links and explicit resumption.
 node scripts/acceptance/lunar-environment.mjs  # Luna home, chat and settings drawers, connections, a conversation on a line, named-record navigation and paused mode.
 node scripts/acceptance/luna-home-back.mjs  # Both home addresses, legacy history, reload and the usage screen on phone and desktop.
+node scripts/acceptance/customer-report-shelf.mjs # Two customers with same-title handovers, latest revision, archived and unfiled work, downloaded PDF and HTML.
 node scripts/acceptance/luna-drawer.mjs    # Desktop and phone drawer destinations, recent chat search, project focus and return.
 node scripts/acceptance/luna-named-records.mjs  # Named lines across two customers, keyboard record search and direct access to connections.
 node scripts/acceptance/luna-projects.mjs  # Luna Projects (24 November; conversational move 27 November): New workspace in the ☰ drawer; she files a chat into a named workspace from the intent, not a magic phrase; folder chats and library, isolated from other chats and folders; chat move carries its attachments, cross-customer move blocked; saved report opens from Artifacts and remains when its chat is removed; desk and phone

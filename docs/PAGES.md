@@ -35,7 +35,7 @@ In a fresh chat inside a project, ask Luna to finish its charter. She can show t
 
 ## Reports, Actions list first, Add problem · 10 December 2026
 
-Luna → Reports (`#/ai/reports`, also "All reports ›" under Artifacts in the Notes & chats drawer, or by saying "saved reports"). It's a framed page with ‹ Luna. Under **Reports**, every conversation or walk with a report, newest first, each with **Hand over** (a PDF, made by the same hand-over as the conversation's button, with its words said under the row), **Word** and **Open**. Under **Saved pages**, every saved artifact, each with Open and Download. With none it says "No reports yet."
+Luna → Reports (`#/ai/reports`, also "All reports ›" under Library in the Notes & chats drawer, or by saying "saved reports"). It's a framed page with ‹ Luna. Under **Reports**, conversations and walks for the selected customer, newest first, each with **Hand over** (a PDF, made by the same hand-over as the conversation's button, with its words said under the row), **Word** and **Open**. Under **Saved pages**, HTML artifacts for the same customer, each with Open and Download. All customers labels each paper and page with its owner, including Unfiled. Archived customers stay out of the handover list. With none it says "No reports yet."
 
 Actions (`#/actions`, and a project's or line's): the list comes first. The six tiles sit under it in a fold, **The numbers**, which is shut on a phone and open at a desk. The ＋ in the phone's bar is now **Add problem** ("Add a problem here"), and the Problems page's primary button is **Add problem**.
 
