@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Workbook clarification and tied stop rankings
+
+When a downtime calculation depends on choosing a time column, the chat asks for that column directly. The loss report distinguishes tied stop frequency from a unique time-loss leader. The recorded observations, dashboard calculations and source files keep their existing values.
+
 ## Installed update and offline walk recovery · 12 December 2026
 
 Opening a saved note offline after an update exposed missing JavaScript and styles. The installed app now keeps the walk screen and its build dependencies with the shell. A failed chunk download can trigger one online recovery reload per build. The installed-app regression now writes an actual note and reopens that same record offline after upgrading.

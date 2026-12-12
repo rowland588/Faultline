@@ -29,11 +29,16 @@ try {
   const question = page.locator('[data-workbook-receipt]').filter({hasText:'Which column should I use for downtime minutes'});
   await question.waitFor();
   ok((await question.innerText()).includes('“Duration” or “Lost time”?'), 'asks the actual question with both headings');
+  ok(!(await question.innerText()).includes('Nothing here'), 'the mapping question recognises usable evidence');
   ok(await question.getByRole('button').count() === 0, 'no buttons are needed to answer the column question');
   await say('The first one');
   const result = page.locator('[data-workbook-receipt]').filter({hasText:/20 min/}).last();
   await result.waitFor();
   ok(!/444 min/.test(await result.innerText()), 'recalculates with Duration, excluding the other time column');
+  ok((await result.innerText()).includes('Film break and Jam tie for most time lost at 10 min each'), 'equal loss durations are identified as a tie');
+  await page.reload();
+  await result.waitFor();
+  ok((await result.innerText()).includes('tie for most time lost'), 'the same ranking survives reopening the saved conversation');
   ok(asks === 0, 'upload, clarification and calculation were handled on the device');
   await t.finish('A conversation about an uploaded workbook');
 } finally { await t.browser.close(); }

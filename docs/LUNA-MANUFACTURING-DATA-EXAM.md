@@ -51,3 +51,7 @@ The offline replay of the original five files checked all 4,611 figures, appende
 A subsequent browser probe reproduced a different failure via Add data. Renaming and adding a superseded production week created a second source. The regression tries that route after a correction, then adds an unrelated inspection workbook through the same picker and verifies the dashboard's figures and saved source history.
 
 The separate file-link check used a simulated Microsoft private URL. On a phone-sized browser a refusal preserved the URL and offered sign-in. An authorised synthetic session opened the workbook in Luna and saved its private origin and three worksheets. The first attempt stopped at an obsolete browser-title assertion. The replay used the current LUNA title. The 79 file-link, refresh, Microsoft adapter and connection-health unit checks also passed.
+
+## 12 December · equally frequent stops
+
+The synthetic upload has 120 stop rows, with 40 each for Film splice, Feed jam and Label check. Duration sums to 300, and Lost time sums to 720. Label check accounts for 280 minutes. The previous release incorrectly named Feed jam as the most frequent. In the neighbouring workbook one Film splice becomes a Feed jam: the totals stay fixed and Feed jam leads with 41 occurrences. Both runs belong in the ledger. The capped model exam is a separate check.
