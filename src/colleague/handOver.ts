@@ -4,6 +4,7 @@
  * kept under Saved copies, and held in the bar at the foot (ui/PdfReady) with Open, to read it first, and Send, the phone's share sheet.
  * Nothing is asked of the AI and nothing in the file was not already in the report. */
 import { getStudy } from '../db';
+import type { ToolStudy } from '../lib/study';
 import { outputsOfConversation } from '../capabilities/data';
 import type { ConvReport } from '../lib/data/outputs';
 import type { PhotoImage } from '../lib/data/reportPhotos';
@@ -62,6 +63,13 @@ export async function handOverTurn(cid: string, text: string, now: number, deps:
   return asked ? handOver(cid, asked.format, now, deps) : undefined;
 }
 
+export function reportForHandover(study: ToolStudy, reports = outputsOfConversation(study).reports): ConvReport | undefined {
+  const state = (factsOfConversation(study) as { walkReport?: WalkReportState }).walkReport;
+  if (state) return reports.find(r => r.id === state.reportId);
+  return reports.reduce<ConvReport | undefined>((latest, report) =>
+    !latest || report.updated >= latest.updated ? report : latest, undefined);
+}
+
 export async function handOver(cid: string, format: HandFormat, now: number, deps: HandOverDeps = handLab.deps): Promise<WalkReportTurn | undefined> {
   let study = await getStudy(cid);
   if (!study) return undefined;
@@ -72,8 +80,7 @@ export async function handOver(cid: string, format: HandFormat, now: number, dep
     finished = !!(await finishWalkReport(cid, now));
     study = (await getStudy(cid)) ?? study;
   }
-  const reports = outputsOfConversation(study).reports;
-  const report = state ? reports.find(r => r.id === state.reportId) : reports[reports.length - 1];
+  const report = reportForHandover(study);
   if (!report) return note || state ? { words: NONE } : undefined;
   const artifact = (state?.artifactId ? { id: state.artifactId, title: report.title } : undefined);
   if (state && deps.investigation) {
@@ -92,7 +99,7 @@ export async function handOver(cid: string, format: HandFormat, now: number, dep
     const where = how === 'downloaded'
       ? 'It is downloaded to this device. Tap Open to read it first, then Send to share it from your phone or hand over the printout.'
       : 'It is ready below. Tap Open to read it first, then Send to share it.';
-    return { words: `${finished ? 'The report is finished. ' : ''}Your walk report “${report.title}” is made as a ${label(format)}${pics}. ${where}${missing}`, ...(artifact ? { artifact } : {}) };
+    return { words: `${finished ? 'The report is finished. ' : ''}Your ${note || state ? 'walk report' : 'report'} “${report.title}” is made as a ${label(format)}${pics}. ${where}${missing}`, ...(artifact ? { artifact } : {}) };
   } catch (e) {
     return { words: `I could not make the ${label(format)}: ${e instanceof Error ? e.message : 'something went wrong'}. The report is still in Artifacts.`, ...(artifact ? { artifact } : {}) };
   }

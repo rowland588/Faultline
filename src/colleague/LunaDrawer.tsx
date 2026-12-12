@@ -24,7 +24,6 @@ import { LibraryPlayer } from './LibraryPlayer';
 import { keepMedia, mediaLibrary, type KeptMedia } from './mediaLibrary';
 import { FACTORY_SCIENCE } from './filmLibrary';
 import { deliverBlob } from '../lib/savePdf';
-import { nav } from '../state/useRoute';
 import {
   chatsInFolder, customerOfChat, customerOfFolder, folderIdOf, folderSaid, folderTitle, newLunaFolder,
   standingOfNamed,
@@ -43,7 +42,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onDashboards, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onDashboards, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -55,6 +54,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   /** Start a walk: a note, with Luna's voice, asking where you are. */
   onStartWalk: () => void;
   onDashboards?: () => void;
+  onReports: () => void;
   /** Open a saved walk in voice, where it was left. */
   onResumeWalk: (w: WalkRef) => void;
   onArtifact: (conversationId: string, id: string) => void;
@@ -335,8 +335,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             <button type="button" role="menuitem" onClick={async () => { setMenu(null); void deliverBlob(await downloadableArtifact(a, a.conversationId), `${a.title.replace(/[^a-z0-9 -]+/gi, '').trim() || 'Luna artifact'}.html`, { keep: false }); }}>Download</button>
             <button type="button" role="menuitem" className="is-danger" onClick={() => void removeArtifact(a)}>Delete</button>
           </div>}</>}
-      </li>)}</ul> : <p className="sub ai-list-none">No reports yet.</p>}
-      <button type="button" className="ai-drawer-all" onClick={() => nav('/ai/reports')} data-luna-reports-link>All reports ›</button>
+      </li>)}</ul> : <p className="sub ai-list-none">No saved HTML yet.</p>}
     </details>
   </section>;
 
@@ -418,6 +417,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
                 </button>
               </li>)}</ul> : <p>No saved files for {customer}.</p>)}
           </details>}
+          <button type="button" className="ai-drawer-all" onClick={onReports} data-luna-reports-link>All reports ›</button>
           {shelfBlock}
           </details>
         </section>

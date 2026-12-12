@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BASE, openApp } from '../lib/tocBrowser.mjs';
 import { openSeedPage } from '../lib/seedPage.mjs';
 import { floorEvidenceAfterCorrection } from '../lib/floorEvidenceAfterCorrection.mjs';
+import { customerReportShelf } from '../lib/customerReportShelf.mjs';
 import { restoreFloorEvidence } from '../lib/restoreFloorEvidence.mjs';
 import { walkMeetingHandover } from '../lib/walkMeetingHandover.mjs';
 import { startFakeCloud } from '../fake-cloud.mjs';
@@ -80,7 +81,7 @@ try {
   ok(await drawer.locator('[data-luna-project="Carton line recovery"]').evaluate(b=>b===document.activeElement),'Back restores keyboard focus to the project');
   await drawer.locator('[data-luna-projects] > details > summary').click();
   await drawer.locator('[data-luna-artifacts] > details > summary').click();
-  ok(await drawer.getByText('No reports yet.').isVisible(),'The Artifacts destination opens on demand');
+  ok(await drawer.getByText('No saved HTML yet.').isVisible(),'The Artifacts destination opens on demand');
   await drawer.locator('[data-luna-library] > details > summary').click();
   ok(await drawer.locator('[data-luna-media] > summary').isVisible() && !await drawer.getByRole('textbox',{name:'What to call this file'}).isVisible(),'Library keeps media and upload controls behind named destinations');
   await page.setViewportSize({width:390,height:844});
@@ -187,6 +188,7 @@ try {
   const floor = await walkMeetingHandover(t);
   await floorEvidenceAfterCorrection(t, floor);
   await restoreFloorEvidence(t, floor.walkId, connect);
+  await customerReportShelf(t);
 
 } catch (e) { ok(false,e instanceof Error?e.stack:String(e));console.error((await page.locator('body').innerText()).slice(0,1200)); }
 // Finish the in-flight synthetic backup before the browser and its local server close.

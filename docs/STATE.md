@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Customer reports at handover · 12 December 2026
+
+Library → All reports follows the current customer for both papers and saved HTML. A report can inherit its customer from its project. In All customers the owner appears beside the title so two teams can use the same report name. The phone fixture compares two businesses, an archived customer and unfiled work, then reads the handed-over PDF. Opening All reports dismisses the drawer. Opening, handing over and exporting use the same report edition, including an older report revised after its neighbour. Artifacts identifies its empty state as saved HTML.
+
 ## Equipment registers and email confirmation · 12 December 2026
 
 A site draft can take an equipment register through **Add equipment register**. CSV entries are proposed for review against that customer’s existing lines and machines. General workbook attachments keep their ordinary analysis path. An email request naming a chart absent from the conversation now returns the missing-source explanation before a Send button can be offered. On a phone, the log checklist gives Edit and Take off their own touch targets. The 5S check can be removed without activating the neighbouring starter list.
