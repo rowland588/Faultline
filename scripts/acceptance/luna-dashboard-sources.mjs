@@ -54,7 +54,7 @@ try {
     await chats.getByRole('button',{name:'New chat',exact:true}).tap({trial:true});
     await chats.getByRole('button',{name:'Close',exact:true}).tap();
   }
-  await header.getByRole('button',{name:'Settings',exact:true}).tap();
+  await header.getByRole('button',{name:'More options',exact:true}).tap();
   await page.getByRole('menuitem',{name:/^Settings/}).tap();
   const settings=page.getByRole('dialog',{name:'Settings',exact:true});
   await settings.getByRole('button',{name:'Close',exact:true}).tap();

@@ -66,5 +66,5 @@ export function LunaHost({ route, on }: { route: Route; on: boolean }) {
     node.toggleAttribute('data-luna-shown', to !== parking);
   });
   if (!alive || !on) return null;
-  return createPortal(<Suspense fallback={null}><AiModeScreen route={aiRoute ?? route} shown={!!kind} slot={kind ?? 'page'} page={isEnvRoute(route, true) ? undefined : route} /></Suspense>, node);
+  return createPortal(<Suspense fallback={kind ? <p className="sub" role="status">Opening Luna…</p> : null}><AiModeScreen route={aiRoute ?? route} shown={!!kind} slot={kind ?? 'page'} page={isEnvRoute(route, true) ? undefined : route} /></Suspense>, node);
 }

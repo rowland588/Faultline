@@ -116,7 +116,7 @@ for (const [key, hash, title] of DEST) {
   const here = new URL(page.url()).hash || '#/';
   ok((await page.locator('[data-everything]').count()) === 0, `4 ${key}: Everything is not left covering the page`);
   ok(here === hash || here.startsWith(hash + '?') || (hash.includes('?') && here === hash), `4 ${key}: the address is the real page (${here})`);
-  ok((await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.nv-main [data-work]').count()) === 0 && (await page.locator('[data-work-frame]').count()) === 0,
+  ok((await page.locator('.nv-main > .luna-slot-page').count()) === 0 && (await page.locator('.nv-main [data-work]').count()) === 0 && (await page.locator('[data-work-frame]').count()) === 0,
     `4 ${key}: the selected workspace fills the main view`);
   ok(title.test(await pageTitle()), `4 ${key}: the page itself ("${(await pageTitle()).slice(0, 48)}")`);
 }
@@ -128,13 +128,13 @@ await page.locator('[data-everything-place="connections"]').click(); await page.
 ok(await page.locator('.nv-main [data-page="data-connections"]').isVisible(), '4b Data connections is the factory page');
 await page.locator('[data-ms-connect]').click(); await page.waitForTimeout(1200);
 const msHash = new URL(page.url()).hash || '#/';
-ok(msHash.startsWith('#/factory/data?ms=1') && (await page.locator('[data-ms-page] [data-ms-sheet]').count()) === 1 && (await page.locator('.sheet[aria-label="Connect to Microsoft"]').count()) === 0 && (await page.locator('.nv.is-env').count()) === 0,
+ok(msHash.startsWith('#/factory/data?ms=1') && (await page.locator('[data-ms-page] [data-ms-sheet]').count()) === 1 && (await page.locator('.sheet[aria-label="Connect to Microsoft"]').count()) === 0 && (await page.locator('.nv-main > .luna-slot-page').count()) === 0,
   `4b Microsoft is the factory page, not a sheet (${msHash})`);
 await page.locator('[data-page="data-connections"] .part-back').click(); await page.waitForTimeout(800);
 await page.locator('[data-link-card-open]').click();
 await page.locator('[data-link-page] [data-link-sheet]').waitFor({ state: 'visible', timeout: 15000 });
 const linkHash = new URL(page.url()).hash || '#/';
-ok(linkHash.startsWith('#/factory/data?link=1') && (await page.locator('[data-link-page] [data-link-sheet]').count()) === 1 && (await page.locator('.nv.is-env').count()) === 0 && (await page.locator('.sheet[aria-label="Connect"]').count()) === 0,
+ok(linkHash.startsWith('#/factory/data?link=1') && (await page.locator('[data-link-page] [data-link-sheet]').count()) === 1 && (await page.locator('.nv-main > .luna-slot-page').count()) === 0 && (await page.locator('.sheet[aria-label="Connect"]').count()) === 0,
   `4b a file by its link is the factory page, not a sheet over Luna (${linkHash})`);
 
 /* ---- 4c · Settings and ＋ are full columns, never bottom sheets over the empty orb (24 November) */

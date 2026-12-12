@@ -183,6 +183,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   // Destination screens render their own content. Keep the Luna menu and Back available there.
   const lunaNav = env || (aiOn && ['aiWalks','aiReports','aiContacts','tools','clients','visit','dataConnections'].includes(route.name));
   // The briefing shares Luna’s navigation but its main area contains the briefing, so replies need a panel.
+  const scrollablePage = lunaNav && (!env || route.name === 'aiDashboards');
   const lunaHere = aiOn && panel !== 'closed' && (!env || route.name === 'today');
   /* on a phone, going to another page while Luna fills the screen brings the page to the front, Luna a bar at the foot — the person
      went there to see it (the floor: one thing at a time) */
@@ -196,7 +197,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   return (
     <RecordReturnContext.Provider value={recordReturn}><div className={'nv' + (lunaNav ? ' is-env' : '') + (lunaHere ? ` has-luna is-luna-${panel}` : '') + (!env && scope.kind === 'line' ? ' has-place' : '')}>
       <ScopeFrame env={lunaNav} clientScope={naturalScope} workspace={toolWorkspace ? 'Tools' : route.name === 'allActions' ? 'Actions' : undefined} scope={scope} project={project} projects={projects} lines={lines} here={env ? 'luna' : here} toolName={toolName} toolTo={toolTo} toolId={tool?.id} wsId={route.wsId} reading={!!reading} area={areaCrumbs(route)} />
-      <main className="nv-main">{env && <CloudPanel />}{lunaHere && <CaseBar scope={scope} />}{lunaHere && <LunaChanged route={route} />}{children}</main>
+      <main className={scrollablePage ? 'nv-main nv-work-page' : 'nv-main'}>{env && <CloudPanel />}{lunaHere && <CaseBar scope={scope} />}{lunaHere && <LunaChanged route={route} />}{children}</main>
       {lunaHere && (
         <aside className={'luna-panel is-' + panel} aria-label="Luna" data-luna-panel={panel}>
           <LunaSlot kind="panel" className="luna-slot-panel" />

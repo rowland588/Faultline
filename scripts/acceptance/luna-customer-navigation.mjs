@@ -25,6 +25,11 @@ try {
   await drawer.getByRole('button', { name: 'Tools', exact: true }).click();
   await page.getByRole('heading', { name: 'Tools', exact: true }).waitFor();
   ok(!await drawer.isVisible() && await page.locator('[data-ai-chats]').isVisible(), 'Tools opens directly and keeps Luna navigation');
+  const main = page.locator('main.nv-main');
+  await main.hover({ position: { x: 120, y: 220 } });
+  await page.mouse.wheel(0, 720);
+  await page.waitForFunction(() => document.querySelector('main.nv-main').scrollTop > 100, null, { timeout: 4500 });
+  ok(await page.locator('[data-ai-chats]').isVisible(), 'A person can scroll the tool catalogue and keep the navigation within reach');
   await page.getByRole('button', { name: /Back —|Luna home/ }).first().click();
   await page.waitForURL(/#\/(ai(?:\?|$)|$)/);
   for (const company of ['Maple Canning', 'Cedar Film']) {

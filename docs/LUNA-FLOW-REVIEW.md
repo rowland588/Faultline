@@ -15,6 +15,8 @@ A consultant can be at the same site with the team for months. Choosing a custom
 | Actions and problems | Use the correct owner and line, including when no project or line has been selected | A problem at the current customer uses that customer's holding place. An open report at another customer supplies no default for a problem, conversation or photograph. The Problems register waits for customer selection to load before showing rows. |
 | Account and update | Reach account and update from the current work and return to the same work | Check the account overlay on the Luna shell, the staged-data interruption and the separate offline update and recovery journeys. |
 
+The browser review checks Home, Dashboards, Walk notes, Reports, Tools, Projects, a project, a line, Actions, Problems, Customers, a visit report, Data connections and Account at 320 × 650, 390 × 844, 844 × 390 and 1440 × 900. Run `scripts/acceptance/luna-navigation-layout.mjs` for the layout review. Run `scripts/acceptance/luna-customer-navigation.mjs` for the independent tool and photo journey, including real scrolling. A fixed-height chat layout had prevented ordinary scrolling in Tools. Work pages now scroll separately from the chat composer. On a cold start Luna announces that she is opening. The compact header menu has a visible ellipsis for Settings, Search records and Recent work.
+
 Regression evidence is recorded on [the delivery checkpoint](https://github.com/rowland588/Faultline/issues/221). A browser viewport check measures layout. The customer journeys also exercise the controls and inspect saved records and downloads. Physical Android microphone and installed-app behaviour require separate device evidence.
 
 
