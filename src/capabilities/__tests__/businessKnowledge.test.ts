@@ -126,7 +126,7 @@ describe('keep_business', () => {
     const { reg, customers, ac, ctx } = await seed();
     const unknown = await reg.runCall(ctx(), call('keep_business', { client: 'Nobody Ltd', what: 'A mill' }), { confirmed: true });
     expect(unknown.ok).toBe(false);
-    expect(!unknown.ok && unknown.why).toMatch(/Start the visit/);
+    expect(!unknown.ok && unknown.why).toMatch(/Add them from the customer menu/);
     await customers.archiveCustomer('North Bakery');
     const gone = await reg.runCall(ctx(), call('keep_business', { client: 'North Bakery', what: 'A bakery' }), { confirmed: true });
     expect(gone.ok).toBe(false);
@@ -134,7 +134,7 @@ describe('keep_business', () => {
     ac.setActiveClient('');
     const none = await reg.runCall(ctx(), call('keep_business', { what: 'A mill' }), { confirmed: true });
     expect(none.ok).toBe(false);
-    expect(!none.ok && none.why).toMatch(/No customer is in hand/);
+    expect(!none.ok && none.why).toBe('Which customer is this for?');
   });
 
   it('leaves an old factory quiet, asks a new one the first gap, and can anchor a line that has no story yet', async () => {

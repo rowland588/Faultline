@@ -83,10 +83,17 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   /* …followed when the PAGE changes, never when the client is changed on it (a client chosen there goes to its own Lines tab) */
   const placeKey = cs.ready ? `${at.kind}:${at.kind === 'line' ? at.wsId : at.kind === 'project' ? at.projectId : ''}` : '';
   useEffect(() => { if (follow) setActiveClient(follow); }, [placeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showLunaMenu = () => {
+    if (['home', 'ai', 'aiConversation'].includes(route.name)) return openChats();
+    const folder = route.query.get('folder');
+    const query = new URLSearchParams({ drawer: 'chats' });
+    if (folder) query.set('folder', folder);
+    nav('/ai?' + query.toString());
+  };
   if (env) return (
     <header className="nv-top is-env">
       {/* ☰ first — ChatGPT hamburger (24 November): left drawer of chats, Projects and Library; the same list is the page’s sidebar on a desk */}
-      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={() => ['home', 'ai', 'aiConversation'].includes(route.name) ? openChats() : nav('/ai?' + new URLSearchParams({ ...(route.query.get('folder') ? { folder: route.query.get('folder')! } : {}), drawer: 'chats' }))} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
+      {chatEnabled && <button type="button" className="nv-luna-chats" onClick={showLunaMenu} aria-label="Notes and chats" title="Notes and chats" data-ai-list-b data-ai-chats>
         <Icon name="menu" size={20} />
       </button>}
       <ClientSwitch always cs={cs} here={placeClients} />

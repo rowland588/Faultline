@@ -160,9 +160,9 @@ ok((await page.locator('[data-home-visit]').count()) === 1 && (await page.getByR
 await page.locator('[data-home-customer="Branston"] .lt-row').click(); await page.waitForTimeout(2500);
 ok(page.url().endsWith('#/ai') && (await t.words('.nv-client-l')) === 'Branston', `7 its row: Branston in Luna, the bar saying "${await t.words('.nv-client-l')}"`);
 await t.go('#/snags', 3000);
-await page.getByText('BRANSTON-ONLY sealer drift', { exact: true }).first().waitFor();
-const sb = await page.locator('.nv-main').innerText();
-ok(!sb.includes('VISIT-B') && sb.includes('BRANSTON-ONLY'), '7 Problems: Branston’s, nothing of Business B');
+const registerRows = page.locator('.qsl-what');
+await registerRows.filter({ hasText: 'BRANSTON-ONLY sealer drift' }).first().waitFor({ timeout: 20000 });
+ok(await registerRows.filter({ hasText: 'VISIT-B' }).count() === 0, '7 Problems shows the selected customer’s record and excludes Business B’s record');
 
 /* 8 — KEPT AFTER A RELOAD */
 await page.reload(); await page.waitForTimeout(2500);

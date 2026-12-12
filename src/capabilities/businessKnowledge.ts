@@ -24,6 +24,8 @@ const FIELDS = {
   replaceProcess: { kind: 'bool' as const, label: 'the process they just said replaces the one kept' },
 };
 
+const chooseCustomer = 'Which customer is this for?';
+
 async function customerIn(ctx: CapCtx, input: { client?: string; lineId?: string }): Promise<{ ok: true; customer: Customer; story?: ToolStudy; hand: string } | { ok: false; why: string }> {
   const [lines, studies] = await Promise.all([listWorkspaces(), listAllStudies()]);
   const all = customersOf(lines, studies).filter(c => !c.archived);
@@ -36,12 +38,12 @@ async function customerIn(ctx: CapCtx, input: { client?: string; lineId?: string
   const threadLine = threadStudy ? currentThread(factsOfConversation(threadStudy).threads ?? [])?.scope.lineId : undefined;
   const threadWorkspace = threadLine ? await getWorkspace(threadLine) : undefined;
   const name = named || lineName || threadWorkspace?.clientName?.trim() || hand;
-  if (!name) return { ok: false, why: 'Which customer is this for?' };
+  if (!name) return { ok: false, why: chooseCustomer };
   const customer = all.find(c => customerKey(c.name) === customerKey(name));
   if (!customer) {
     const gone = customersOf(lines, studies).find(c => c.archived && customerKey(c.name) === customerKey(name));
     if (gone) return { ok: false, why: `${gone.name} is archived. Nothing of it is kept until it is continued.` };
-    return { ok: false, why: `There is no customer called “${name}”. Start the visit with their name first.` };
+    return { ok: false, why: `There is no customer called “${name}”. Add them from the customer menu.` };
   }
   if (hand && customerKey(hand) !== customerKey(customer.name)) return { ok: false, why: `${customer.name} is not the customer in hand (${hand}). Switch to ${customer.name} before keeping anything of it.` };
   return { ok: true, customer, story: storyOfClient(studies, customer.name), hand };
@@ -88,7 +90,7 @@ export const readBusiness: Capability = {
     const c = await customerIn(ctx, input);
     /* a read with nobody named is an answer, as the notebook's is — a client may read it; a named other customer is still refused */
     if (!c.ok) {
-      if (!input.client?.trim() && !input.lineId && c.why.startsWith('No customer is in hand')) return { ok: true, says: c.why, refs: [], data: { client: '', lines: 0 } };
+      if (!input.client?.trim() && !input.lineId && c.why === chooseCustomer) return { ok: true, says: c.why, refs: [], data: { client: '', lines: 0 } };
       return c;
     }
     const ask = c.customer.lines === 0;
