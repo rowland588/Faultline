@@ -106,7 +106,7 @@ tr = await page.evaluate(async ([WS, name]) => { const L = await import('/src/li
 ok((await page.locator(`[data-la-row="${made.open}"] input[aria-label^="Who"]`).inputValue()) === 'Priya' && (await t.words('[data-la-says]')) === tr.says, `4 kept after a reload, the sentence moving with it: "${tr.says}"`);
 
 /* ---- 5 · add an action: one record ---- */
-await page.getByLabel('Add a problem').fill('Re-train nights on the film splice'); await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(900);
+await page.getByRole('textbox', { name: 'Add a problem', exact: true }).fill('Re-train nights on the film splice'); await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(900);
 const added = await page.evaluate(async WS => { const db = await import('/src/db.ts'); return (await db.listAllSnags()).filter(s => s.workspaceId === WS && s.problem === 'Re-train nights on the film splice').map(s => s.id); }, WS);
 ok(added.length === 1 && (await page.locator(`[data-la-row="${added[0]}"]`).count()) === 1, '5 Add a problem honestly creates one problem on the line, and it is a row at once');
 await page.locator(`[data-la-row="${made.late}"] .lat-what`).click(); await page.waitForTimeout(1000);
