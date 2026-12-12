@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Equipment registers and email confirmation · 12 December 2026
+
+A site draft can take an equipment register through **Add equipment register**. CSV entries are proposed for review against that customer’s existing lines and machines. General workbook attachments keep their ordinary analysis path. An email request naming a chart absent from the conversation now returns the missing-source explanation before a Send button can be offered.
+
 ## Workbook evidence in line diagnosis · 12 December 2026
 
 Picking an Excel plan with a CSV downtime export now opens both in the conversation. A request to compare the export with timed stops reads the workbook on demand. The ranking keeps the two evidence sources distinct, filters for the selected line and period, and identifies rejected readings. Two plausible duration columns are flagged for clarification. The compact reader directs large sheets to the full workbook query engine. The room demo can compare a sample workbook with timed stops. [Manufacturing examination](LUNA-MANUFACTURING-DATA-EXAM.md).

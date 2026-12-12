@@ -108,6 +108,17 @@ describe('find_person', () => {
 });
 
 describe('draft_email and send_email', () => {
+  it('offers no send confirmation for a chart missing from this conversation', async () => {
+    await seed();
+    const { reg, db } = await fresh();
+    const { prepareCall } = await import('../../colleague/turnRules');
+    const command = call('send_email', { to: 'person@example.test', chartId: 'wrong-chat' });
+    const expected = { ok: false, why: 'There is no chart wrong-chat in this conversation.' };
+    expect(await reg.previewCall(ctx(), command)).toMatchObject(expected);
+    expect(await prepareCall(ctx(), 'conv', command)).toMatchObject(expected);
+    expect(await db.listStandingJobs()).toEqual([]);
+  });
+
   it('drafts the latest chart’s own figures — never a number invented', async () => {
     const { reg } = await seed();
     const d = await reg.runCall(ctx(), call('draft_email', { to: 'john.smith@acme.test' }), { confirmed: false });

@@ -7,6 +7,14 @@ import { openLunaSection } from '../lib/lunaContext.mjs';
 const t = await openApp({ width: 1440, height: 900 });
 const { page, ok } = t;
 await t.seed();
+await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const { liveProductionLines } = await import('/src/lib/lines.ts');
+  const { setActiveClient } = await import('/src/lib/activeClient.ts');
+  for (const w of await liveProductionLines(await db.listWorkspaces())) await db.patchWorkspaceRecord(w.id, { clientName: 'Branston' });
+  setActiveClient('Branston');
+});
+
 
 const CORS = { 'access-control-allow-origin': '*' };
 const asks = [];
@@ -82,13 +90,6 @@ await page.waitForTimeout(400);
 ok((await page.locator('[data-card="send_email"][data-card-status="declined"]').count()) === 1, '4 Not now — nothing sent');
 ok(/not now|nothing was sent/i.test(await page.locator('.ai-turn.is-colleague').last().innerText()), '4 she says nothing was sent');
 
-await page.evaluate(async () => {
-  const db = await import('/src/db.ts');
-  const { liveProductionLines } = await import('/src/lib/lines.ts');
-  const { setActiveClient } = await import('/src/lib/activeClient.ts');
-  for (const w of await liveProductionLines(await db.listWorkspaces())) await db.patchWorkspaceRecord(w.id, { clientName: 'Branston' });
-  setActiveClient('Branston');
-});
 const beforeSched = asks.length;
 plan = [
   () => ({ ok: true, reply: "I'll keep that going for Jane.", calls: [{ id: 's1', name: 'send_email', input: { to: 'jane@acme.test', repeat: 'daily', time: '07:00', chartId: 'Cseed' } }], assistant: { v: 1, rounds: ['s1'] } }),

@@ -94,7 +94,7 @@ ok(chipH >= 36, `1 a chip a press of ${Math.round(chipH)} px at a desk`);
 await page.locator('.fac-area[data-place="Hull › Packing hall"] .fac-area-open').click(); await page.waitForTimeout(3000);
 const hash = await page.evaluate(() => location.hash);
 ok(/^#\/area\?/.test(hash) && /site=Hull/.test(hash) && /area=Packing\+hall|area=Packing%20hall/.test(hash), `2 Open the area › lands on ${hash}`);
-ok((await t.words('.nv-tabs .nv-tab.is-on')) === 'Overview' && (await page.locator('.nv-tabs .nv-tab').allInnerTexts()).map(norm).join(' · ') === 'Overview · Tools · Reports' && (await t.words('.nv-ctx span.nv-here')) === 'Site' && /Hull › Packing hall/.test(await t.words('.nv-ctx')), `2 its own tabs Overview · Tools · Reports, Overview lit (16 November, docs/NAV.md N2), the bar "${norm(await t.words('.nv-ctx'))}"`);
+ok((await t.words('.nv-tabs .nv-tab.is-on')) === 'Overview' && (await page.locator('.nv-tabs .nv-tab').allInnerTexts()).map(norm).join(' · ') === 'Overview · Tools · Reports' && norm(await t.words('.nv-ctx')) === 'Northfield Foods › Hull › Packing hall', `2 its own tabs Overview · Tools · Reports, Overview lit (16 November, docs/NAV.md N2), the bar "${norm(await t.words('.nv-ctx'))}"`);
 const cards = await page.locator('.ar-page .fac-card-name').allInnerTexts();
 ok(JSON.stringify([...cards].sort()) === JSON.stringify([...mp.lines].sort()) && cards.filter(n => n === 'Line 7 pair').length === 1 && !cards.includes('Line 2A — capacity') && !cards.includes('Line 9 — loose'), `2 only its lines, the dual line once: ${cards.join(', ')}`);
 /* 2t — its Tools and Reports tabs (16 November, docs/NAV.md N2): a heading a line with its tools, Start a tool here and All tools; the
