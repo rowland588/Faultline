@@ -33,6 +33,7 @@ function shift(id: string, date: string, goodPacks: number, jamMinutes: number):
 
 // Fictional shift records in the room only. A later reading enters this comparison on request.
 const before = shift('demo-carton-before', '2026-11-10', 14000, 40);
+const firstTrial = shift('demo-carton-first-trial', '2026-11-13', 13760, 52);
 const after = shift('demo-carton-after', '2026-11-14', 15040, 14);
 const plan = {
   metric: 'loss_rate' as const, lossReason: 'guide-jam', appliedOn,
@@ -42,8 +43,9 @@ const plan = {
 
 export function roomOutcome(includeFollowup: boolean) {
   const outcome = measureActionOutcome(action, plan, includeFollowup ? [before, after] : [before], line, plan.followupDate);
+  const trial = includeFollowup ? measureActionOutcome(action, { ...plan, followupId: firstTrial.id, followupDate: '2026-11-13' }, [before, firstTrial], line, plan.followupDate) : undefined;
   const readings = [
-    { stage: 'Baseline', reading: outcome.baseline }, { stage: 'Follow-up', reading: outcome.followup },
+    { stage: 'Baseline', reading: outcome.baseline }, { stage: 'First trial', reading: trial?.followup }, { stage: 'Follow-up', reading: outcome.followup },
   ].flatMap(({ stage, reading }) => reading ? [{
     label: stage + ' · ' + reading.date, source: reading.source, id: reading.id, value: reading.value,
     basis: [reading.product, reading.scheduledMinutes + ' scheduled minutes'].filter(Boolean).join(' · '),
@@ -72,9 +74,9 @@ export function roomOutcomeWords(followup: boolean) {
   const { action, readings, outcome } = roomOutcome(followup);
   if (!readings.length) return outcome.summary;
   if (followup && outcome.status !== 'compared') return [outcome.summary, ...outcome.limits].join(' ');
-  return followup && readings.length === 2
+  return followup && readings.length === 3
     ? 'Guide jams took ' + readings[0].value + ' minutes per scheduled hour before the change and ' +
-      readings[1].value + ' after it. We need more shifts to see whether it holds. Check what else changed before crediting the guide. Say “animate this” to brief the team from this chart.'
+      readings[2].value + ' after the revised trial. The first trial was worse at ' + readings[1].value + '. All three shifts are on the chart. We need more shifts to see whether it holds. Check what else changed before crediting the guide. Say “animate this” to brief the team from this chart.'
     : action.who + ' tried a fixed guide setting on the carton packer. The baseline was ' + readings[0].value +
       ' jam minutes per scheduled hour. Bring in the follow-up shift to check what changed.';
 }

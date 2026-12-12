@@ -2,7 +2,7 @@ import type { PaceLineRow, PaceTodoRow } from '../db/rows';
 import type { TestItem } from '../lib/testing';
 import type { ToolStudy } from '../lib/study';
 import { outcomeLine } from '../db/actionOutcome';
-import { measureActionOutcome, outcomeReadingText, outcomeScope, planFromNote } from '../lib/actionOutcome';
+import { earlierOutcomes, measureActionOutcome, outcomeReadingText, outcomeScope, planFromNote } from '../lib/actionOutcome';
 
 export function measuredActionRows(
   projectId: string,
@@ -41,6 +41,17 @@ export function measuredActionRows(
         if (read.followup) rows.push(['Follow-up', outcomeReadingText(read.followup, read.unit)]);
         rows.push(['Evidence limits', read.limits.join(' ')]);
       } else rows.push(['Comparison', 'No baseline and follow-up have been linked to this action.']);
-      return [{ kind: 'facts' as const, rows }];
+      const history = earlierOutcomes(action, items, studies, lineId).map(earlier => {
+        const facts: [string, string][] = [
+          ['Earlier measurement', action.what], ['Metric', earlier.metricLabel],
+          ['Comparison', earlier.summary],
+        ];
+        if (earlier.date) facts.push(['Follow-up date', earlier.date]);
+        if (earlier.baseline) facts.push(['Baseline', outcomeReadingText(earlier.baseline, earlier.unit)]);
+        if (earlier.followup) facts.push(['Follow-up', outcomeReadingText(earlier.followup, earlier.unit)]);
+        facts.push(['Evidence limits', earlier.limits.join(' ')]);
+        return {kind: 'facts' as const, rows: facts};
+      });
+      return [{ kind: 'facts' as const, rows }, ...history];
     });
 }

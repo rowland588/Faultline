@@ -65,6 +65,11 @@ describe('Continue: <last conversation> on a new chat', () => {
     expect(lastChatOf([walk, ...two], {})?.id).toBe('new');
     expect(lastChatOf(two, {}, 'new')?.id).toBe('old');
   });
+  it('skips archived discussions when offering to resume', () => {
+    const archived = { ...two[1], facts: { ...two[1].facts, archivedChat: true } };
+    expect(lastChatOf([two[0], archived], {})?.id).toBe('old');
+    expect(lastChatOf([archived], {})).toBeUndefined();
+  });
   it('is a button that says what it carries on', () => {
     const html = renderToStaticMarkup(createElement(ContinueChip, { chat: { id: 'new', title: 'Tray stacker downtime', onScreen: false }, onContinue: () => undefined }));
     expect(html).toContain('data-continue-chat="new"');

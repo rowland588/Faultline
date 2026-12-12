@@ -2,6 +2,7 @@ import { listPaceTodos, listTestItems, loadPaceLines } from '../db';
 import { outcomeLine, outcomeSources, saveOutcomePlan } from '../db/actionOutcome';
 import {
   measureActionOutcome,
+  earlierOutcomes,
   OUTCOME_METRICS,
   outcomeScope,
   planFromNote,
@@ -78,6 +79,7 @@ export const actionOutcomes: Capability = {
         line: r.lines.find((l) => l.workspaceId === lineId)?.name,
         appliedOn: plan?.appliedOn ?? null,
         comparison: readings ?? { status: 'missing', summary: 'No measurement links recorded.' },
+        earlierMeasurements: earlierOutcomes(a, r.notes, r.studies, lineId),
         candidates,
       };
     });

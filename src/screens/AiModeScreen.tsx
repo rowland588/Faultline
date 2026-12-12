@@ -108,7 +108,7 @@ import {
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
 import { WalkButtons, useConversationsInHand } from '../colleague/WalkButtons';
-import { whenSaid, walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
+import { walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
@@ -123,8 +123,8 @@ import { enterConversationMode } from '../colleague/lunaPanel';
 import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
-import { pickResume, resumeIntent } from '../colleague/resume';
-import { pickRecall, recallIntent, recallNone, recallSays, recallSpan } from '../colleague/recall';
+import { resumeIntent } from '../colleague/resume';
+import { pickRecall, recallIntent, recallNone, recallSays } from '../colleague/recall';
 import { finishWalkReport, walkReportTurn } from '../colleague/walkReport';
 import { handOverTurn } from '../colleague/handOver';
 import { handOverIntent } from '../colleague/handIntent';
@@ -157,7 +157,7 @@ import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from 
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow, clientScope, useStoredClient } from '../lib/activeClient';
+import { activeClientNow, chosenClient, clientScope, onActiveClient, useStoredClient } from '../lib/activeClient';
 import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
@@ -284,10 +284,9 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const walkList = useMemo(() => walksIn(localChats), [localChats]);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;
   /* "CONTINUE: <last conversation>" on a new, empty chat (10 December, colleague/ContinueChip) — the same pick as the words "continue" */
-  const hereLine = pageScope?.kind === 'line' ? pageScope.wsId : undefined;
-  const hereProject = pageScope?.kind === 'project' ? pageScope.projectId : undefined;
-  const lastChat = useMemo(() => lastChatOf(all, { lineId: hereLine, projectId: hereProject }), [all, hereLine, hereProject]);
-  const allRef = useRef(all); allRef.current = all;
+  const hereLine = pageScope?.kind === 'line' ? pageScope.wsId : lineQ || undefined;
+  const hereProject = pageScope?.kind === 'project' ? pageScope.projectId : projectQ || undefined;
+  const lastChat = useMemo(() => lastChatOf(localChats, { lineId: hereLine, projectId: hereProject }), [localChats, hereLine, hereProject]);
   const [walkAsk, setWalkAsk] = useState<{ kind: 'choose'; place: string; walks: WalkRef[] } | { kind: 'offer'; place: string } | null>(null);
   const walkAskRef = useRef(walkAsk); walkAskRef.current = walkAsk;
   /* a conversation asked for from a page (the case file's Continue with Luna, W4) — opened in the panel */
@@ -319,6 +318,23 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     if (placeQ && placeQ !== lastPlace.current) setOpen({ key: uid() });
     lastPlace.current = placeQ || lastPlace.current;
   }, [placeQ]);
+  // The Luna host stays mounted between customers. Start the next customer's work
+  // in a fresh conversation before a new attachment can inherit the previous owner.
+  useEffect(() => {
+    let previous = chosenClient();
+    return onActiveClient(() => {
+      const next = chosenClient();
+      if (next === previous) return;
+      previous = next;
+      setWalkAsk(null);
+      setOverviewId(undefined);
+      setViewFolder(undefined);
+      setOpen({ key: uid() });
+      const current = parseRoute(window.location.hash);
+      if (shownRef.current && slotRef.current === 'page' && current.name === 'ai' &&
+          (current.query.has('c') || current.query.has('folder'))) navReplace('/ai');
+    });
+  }, []);
   const panelLine = slot === 'panel' && pageScope?.kind === 'line' ? pageScope.wsId : '';
   const panelProject = slot === 'panel' && pageScope?.kind === 'project' ? pageScope.projectId : '';
   const start = useMemo((): { title: string; scope: ThreadScope } | undefined => {
@@ -398,7 +414,12 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       if (asked.kind === 'choose') {
         const c = readWalkChoice(text, asked.walks.length);
         if (c === 'cancel') { setWalkAsk(null); return { says: 'Okay.', leaves: false }; }
-        if (typeof c === 'number') { resumeWalk(asked.walks[c]); return { says: 'Opening it.', leaves: true }; }
+        if (typeof c === 'number') {
+          const selected = walkListRef.current.find(w => w.id === asked.walks[c].id);
+          if (selected) { resumeWalk(selected); return { says: 'Opening it.', leaves: true }; }
+          setWalkAsk(null);
+          return { says: 'That walk is no longer in this view.', leaves: false };
+        }
       }
     }
     /* WHAT WE WERE WORKING ON (10 December, colleague/recall): "go to notes, find what we were working on yesterday" — the newest walk or
@@ -406,19 +427,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const recall = recallIntent(text);
     if (recall) {
       const now = Date.now();
-      /* the customer in hand first; then every customer's — several walks that day elsewhere are asked about, never guessed */
-      const everything = allRef.current ?? [];
-      let hit = pickRecall(localChatsRef.current, recall, now);
-      if (!hit && !recall.only) {
-        const span = recallSpan(recall.day, now);
-        const elsewhere = walksIn(everything).filter(w => w.at >= span.from && w.at < span.to);
-        if (elsewhere.length > 1) {
-          const shown = elsewhere.slice(0, 4);
-          setWalkAsk({ kind: 'choose', place: '', walks: shown });
-          return { says: `I found ${elsewhere.length} walks then: ${shown.map((w, i) => `${['first', 'second', 'third', 'fourth'][i]}, ${w.place || w.title}, ${whenSaid(w.at, now)}`).join('; ')}. Which one?`, leaves: false };
-        }
-        hit = pickRecall(everything, recall, now);
-      }
+      const hit = pickRecall(localChatsRef.current, recall, now);
       if (!hit) return { says: recallNone(recall, pickRecall(localChatsRef.current, { ...recall, day: { kind: 'last' } }, now + 86_400_000), now), leaves: false };
       const says = recallSays(hit, now);
       if (hit.walk) goWalk({ id: hit.id, walk: { resume: true, ...(hit.place ? { place: hit.place } : {}), recap: says } });
@@ -433,12 +442,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       goChat(last.id);
       return { says: 'Here is your last note.', leaves: true };
     }
-    let plan = planWalk(intent, walkListRef.current);
-    /* NOT IN THIS CUSTOMER: every customer's walks are looked through before saying there is none — one found opens, several are asked */
-    if (plan.kind === 'offer' && intent.kind === 'continue' && intent.place) {
-      const wide = planWalk(intent, walksIn(allRef.current ?? []));
-      if (wide.kind === 'resume' || wide.kind === 'choose') plan = wide;
-    }
+    const plan = planWalk(intent, walkListRef.current);
     const full = !!fullAsk;
     switch (plan.kind) {
       case 'resume': goWalk({ id: plan.walk.id, walk: { resume: true, ...(plan.walk.place ? { place: plan.walk.place } : {}) }, full }); return { says: plan.says, leaves: true };
@@ -2368,8 +2372,7 @@ function Conversation({ id, start, onMade, onList, listOn = false, onNew, onEndN
       /* CARRY ON (10 December, colleague/resume): "continue", "where were we" said into a NEW conversation opens the last one about the
          line or project on the screen (else the last one), and her voice goes on in it — never inside a conversation, never a walk */
       if (text && !study && !takingDown && resumeIntent(text)) {
-        const here = { lineId: pageLineId ?? start?.scope.lineId, projectId: pageProjectId ?? start?.scope.projectId };
-        const target = pickResume((await listAllStudies()).filter(isConversation), here);
+        const target = lastChat;
         if (target) {
           if (!heard) setBox('');
           setSaid(null);

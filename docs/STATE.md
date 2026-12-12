@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Independent work, customer scope and trial history · 12 December 2026
+
+The [readiness journeys](LUNA-PRODUCTION-READINESS.md) cover independent entry and later linking. The main-branch full gate reproduced a linked workbook recorded under the previous customer. The repair starts a new context on customer switch and restricts generic recall to the current context. Project action comparisons retain previous trials in the action editor, saved readers and customer reports. The walk regression places a synthetic photograph through the phone file input and checks the report's reference after handover. Release and remaining acceptance evidence belong in [issue 221](https://github.com/rowland588/Faultline/issues/221).
+
 ## Workbook clarification and tied stop rankings
 
 When a downtime calculation depends on choosing a time column, the chat asks for that column directly. The loss report distinguishes tied stop frequency from a unique time-loss leader. The recorded observations, dashboard calculations and source files keep their existing values.
