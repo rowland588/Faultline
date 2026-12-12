@@ -79,7 +79,7 @@ export const roomLessons = [
     match: /tools?|capacity|bottleneck/i,
     example: 'Show me how to find the bottleneck',
     voice:
-      'You can open Tools and start measuring on its own, even before you have a project or connected data. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line.',
+      'You can open Tools and start measuring on its own, even before you have a project or connected data. Same pack on each machine: the bagger has the lowest theoretical rate. That is a candidate, not a proof. On the floor I would look for a queue in front of it, then test whether relieving it raises good output from the whole line. When the team works on paper, ask me to make a recording sheet. The example here compares running speed with waste.',
   },
   {
     id: 'training',
@@ -88,7 +88,7 @@ export const roomLessons = [
     match: /training|teach|lesson|theory of constraints/i,
     example: 'Make a presentation explaining the Theory of Constraints',
     voice:
-      'I teach when you ask. Here is the opening of a Theory of Constraints lesson. A general subject can start from the topic. Instructions for your own machine need your source.',
+      'I teach when you ask. Here is the opening of a Theory of Constraints lesson. A general subject can start from the topic. Instructions for your own machine need your source. With a written guide open, ask me to rewrite a section for the next shift.',
   },
   {
     id: 'followup',

@@ -216,6 +216,32 @@ try {
     assert.match(await frame.locator('body').innerText(), /relief lead/);
     await frame.getByRole('rowheader',{name:'Line clearance'}).waitFor();
     assert.ok(calls.some(c => JSON.stringify(c).includes('written operational document')));
+    const inspectBrief = () => page.evaluate(async id => {
+      const { getStudy } = await import('/src/db.ts');
+      const { outputsOfConversation } = await import('/src/capabilities/data.ts');
+      return outputsOfConversation(await getStudy(id)).reports;
+    }, cid);
+    const originals = await inspectBrief();
+    const handover = originals.find(report => report.title === title);
+    const previewId = await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview');
+    const revised = 'Ask the incoming lead to read back the product code and sign the handover.';
+    const priorCalls = calls.length;
+    scripted = [
+      {ok:true, calls:[{id:'edit-existing',name:'build_report',input:{op:'replace',sectionId:handover.sections[0].id,
+        section:{...sections[0],text:revised}}}],assistant:{v:1,rounds:['edit-existing']}},
+      {ok:true,reply:'The opening section has been updated.'},
+    ];
+    await ask('Rewrite the opening paragraph in this document for the incoming lead.');
+    await frame.getByText(revised,{exact:false}).first().waitFor();
+    const saved = await inspectBrief();
+    const changed = saved.find(report => report.id === handover.id);
+    assert.equal(saved.length,originals.length);
+    assert.equal(changed.sections[0].text,revised);
+    assert.deepEqual(changed.sections[1],handover.sections[1]);
+    assert.ok(changed.version > handover.version);
+    assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),previewId);
+    assert.ok(JSON.stringify(calls.slice(priorCalls)).includes(sections[0].text));
+    console.log('PASS open document content reached the request and the edit refreshed the same HTML artifact.');
     const control='Allergen label at handover';
     scripted=[{ok:true,calls:[{id:'brief',name:'build_report',input:{title:control,sections:[
       {kind:'text',heading:'Read the approved master',text:'Start with the approved label before releasing packs. Compare it with the case in front of you.\n\nAsk the learner to point to the revision and to explain who resolves a mismatch.'},

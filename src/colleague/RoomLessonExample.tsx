@@ -32,7 +32,13 @@ export function RoomLessonExample({
   if (lesson.id === 'evidence') return <ResultTable result={evidenceLog(demo.selected)} />;
   if (lesson.id === 'tools') {
     const view = capacityView();
-    return <ChartCard chart={view.chart} version={1} results={view.results} animated />;
+    return <><ChartCard chart={view.chart} version={1} results={view.results} animated />
+      <button type="button" className="btn" onClick={async () => {
+        const { paperObservationPdf } = await import('./observationSheet');
+        const { deliverBlob } = await import('../lib/savePdf');
+        const pdf = await paperObservationPdf({ line: 'Line X', factor: 'Actual running speed', response: 'Waste rate', massWaste: true });
+        await deliverBlob(pdf, 'Line X - Speed and waste.pdf', { keep: false });
+      }}>Download example floor sheet</button></>;
   }
   if (lesson.id === 'training') return <LessonSlide ask={lesson.example} />;
   if (lesson.id === 'handover') {

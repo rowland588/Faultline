@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## Open document revisions · 12 December 2026
+
+With an authored text report or its current HTML edition open in its original chat, ask “Rewrite the opening paragraph in this document for the incoming lead.” Luna gives the model the current section IDs and a bounded excerpt. The editor targets the same report, preserves untouched sections and re-exports an open HTML edition into the same Artifact. The scripted browser exercise checks the request, saved identity, changed paragraph, untouched table and refreshed preview. This path covers authored text documents. Standalone paper forms, workbooks and unrelated Artifacts have separate editing behaviour.
+
+## Paper observation sheets · 12 December 2026
+
+Speed and waste studies include aligned speed and waste time plots and a paired scatter plot. The writable PDF and plotting workbook share the collection method. The workbook uses observation timestamps and matched material windows, preserving collection lag.
+
+An explicit request to collect paired measurements produces an eight-run sheet, saved with the conversation and downloadable as an A4 landscape PDF. The speed–waste sheet declares the speed unit and uses discarded material as a percentage of input. Requests to analyse existing numbers continue through the analysis flow. The Tools chapter of the room demo downloads the example.
+
+Document requests without an exact library match use the general authoring path. Floor forms get writable fields and units. Letters and briefs get prose for their audience. A simple line capacity study with a stated asset count has one row per asset, common units, loss categories and a line-exit check. Custom fields, named assets and parallel-line requests pass the entire brief to the writer. Authored drafts are saved reports in the conversation; their HTML copies are independent Artifacts.
+
 ## Android speaker conversations and the phone chat · 12 December 2026
 
 A greeting opens on the messages and composer. Chat details holds the location of an unfiled conversation. Settings holds screen and headset diagnostics. Saved replies with the old three generic prompts also render quietly. A reply's menu still allows a finding to become an action.

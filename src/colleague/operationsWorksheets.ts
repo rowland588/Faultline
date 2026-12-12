@@ -33,3 +33,18 @@ export function operationsWorksheet(subject: string): DocumentDraft | undefined 
     { kind: 'text', heading: 'Before you finish', text: sheet.check },
   ] };
 }
+
+// Match only a plain request. A more detailed brief belongs with the open-ended writer.
+export function capacityFieldStudy(topic: string): DocumentDraft | undefined {
+  const match = /^(?:to (?:go and )?(?:study|measure|observe) |(?:a )?(?:study of )?)line capacity (?:across|on|for) (?:a |the )?line (?:that has|with) (\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:assets?|stations?|machines?)$/.exec(topic);
+  if (!match) return;
+  const count = Number(match[1]) || 'zero one two three four five six seven eight nine ten'.split(' ').indexOf(match[1]);
+  if (count < 1 || count > 20) return;
+  const rows = Array.from({ length: count }, (_, i) => '| ' + (i + 1) + ' ______ | ______ | ______ | ______ | ______ | ______ |');
+  return { title: 'Line capacity study · ' + count + ' assets', sections: [
+    { kind: 'text', heading: 'Set up one observation window', text: 'Line ______   Product / pack ______   Date / shift ______   Observer ______\nStart ______   End ______   Common finished-unit equivalent ______\nSketch the flow and mark parallel paths, buffers and unit conversions. Repeat the sheet for a different product or window.' },
+    { kind: 'text', heading: 'Record assets in flow order', text: ['| Asset | Running min | Own stop min | Starved min | Blocked min | Good units |', '|---|---|---|---|---|---|', ...rows].join('\n') },
+    { kind: 'text', heading: 'Check what limited output', text: 'Record good units in the common unit. Use mutually exclusive times for each asset. Flag any uncovered minutes. Compare good units / running minutes with good units / (running minutes + own-stop minutes). Leave a rate blank when its denominator is zero. Starved means waiting for input. Blocked means unable to pass work downstream.' },
+    { kind: 'text', heading: 'Verify at the line exit', text: 'Finished good units ______   Elapsed min ______   Actual good units/min ______\nQueue or buffer change ______   Candidate constraint and evidence ______\nGroup parallel assets before comparing serial stages. Check whether the suspected constraint had work available and space downstream. Agree a trial and see whether finished output rises on a comparable run.' },
+  ] };
+}
