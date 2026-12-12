@@ -27,19 +27,19 @@ try {
   await page.getByRole('button',{name:'Sign in and open file'}).waitFor();
   assert.equal(await box.inputValue(),own);
   assert.equal(await t.wide(),0);
-  assert.equal(await page.title(),'Luna');
+  assert.equal(await page.title(),'LUNA');
   await page.evaluate(()=>localStorage.setItem('faultline.ms.session.fileLink',JSON.stringify({access:'demo-token',expiresAt:Date.now()+600000})));
   await page.reload();
   await box.fill(own);
   await page.locator('[data-ms-page] [data-link-read]').click();
   await page.waitForURL(/#\/ai/);
-  await page.waitForFunction(()=>document.title==='Luna');
+  await page.waitForFunction(()=>document.title==='LUNA');
   await page.waitForFunction(async()=> (await (await import('/src/capabilities/data.ts')).allSources()).some(s=>s.facts.fileName==='October.xlsx' && s.facts.origin?.privateMicrosoft && s.facts.sheets?.length===3),undefined,{timeout:90000});
   assert.deepEqual(requests,[false,false,true]);
   await page.setViewportSize({width:1536,height:880});
   await t.go('#/factory/data?link=1',0);
   await page.locator('[data-link-page] [data-link-url]').waitFor();
-  assert.equal(await page.title(),'Luna');
+  assert.equal(await page.title(),'LUNA');
   assert.equal(await t.wide(),0);
   console.log('PASS private URL sign-in handoff on phone, workbook in Luna with three worksheets and private origin, desktop link page and return title');
 } finally { await t.browser.close(); }
