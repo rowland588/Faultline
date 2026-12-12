@@ -2,6 +2,17 @@
 
 A consultant may spend months with a team and begin with only a phone. Projects supply the chosen method and phase sequence. A walk, tool, conversation, source or dashboard can begin independently. Give evidence a traceable origin and preserve it when someone links existing work.
 
+## What completion means
+
+Rowland works alongside the same teams through successive shifts, trials and corrections over months. He can start with a conversation, a floor observation, a manual tool, an existing project or a signal in connected data. He can stop after any one of those has answered the question. When he brings them together, retain the source, customer, line, date and original record identity. Only a chosen project method supplies a phase sequence.
+
+| Work | What must survive the next shift |
+| --- | --- |
+| Walks and studies | The original observation, photograph or measurement, including repeated uses of the same tool at different machines. A location or project can be attached later. |
+| Sources and dashboards | One dashboard can use several workbooks. Record each source’s coverage, refresh status and last successful check. Keep a weekly replacement, a corrected week and an unrelated new subject distinct. A dashboard filter scopes every applicable number and explains any missing coverage. |
+| Diagnosis and follow-up | Distinguish an operator’s account, a timed event and a booked loss. Preserve the uncertainty about cause. A confirmed action names its owner. Keep its baseline, unsuccessful trials and subsequent outcomes available in the customer report. |
+| Library, Artifacts and reports | Reopen a source document in the Library, a working HTML dashboard in Artifacts and an issued customer paper in its saved version. A later correction can refresh the board while the paper already handed over remains reproducible. |
+
 ## Release evidence
 
 Record the starting release, exact fixture, normal entry point, saved IDs and values, export checks, defects, repair and published retest in [issue 221](https://github.com/rowland588/Faultline/issues/221). Keep customer data out of these exercises. Count a failure on the release where it occurred. Mark simulated speech, provider tools, file transport, physical devices and live provider results individually.

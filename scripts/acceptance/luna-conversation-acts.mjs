@@ -59,7 +59,9 @@ ok(/what should the report cover/i.test(await page.locator('.ai-turn.is-colleagu
 
 await page.evaluate(async () => {
   const d = await import('/src/db.ts');
-  const s = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const id = new URLSearchParams(location.hash.split('?')[1]).get('c');
+  const s = id && await d.getStudy(id);
+  if (!s?.facts?.colleague) throw Error('The opened conversation must own the source chart');
   const result = {
     id: 'Rseed', title: 'Downtime by category', at: Date.now(),
     source: { kind: 'dataset', id: 'stops:w', name: 'Line 2 — stops' }, query: {},
@@ -96,7 +98,7 @@ plan = [
   b => ({ ok: true, reply: b.pending?.results?.some(r => r.id === 's1' && r.declined) ? 'You said not now — no schedule was added.' : 'Scheduled.' }),
 ];
 await send('Could you email jane@acme.test that downtime chart every morning?');
-await page.waitForSelector('[data-card="send_email"][data-card-status="waiting"]', { timeout: 12000 }).catch(() => undefined);
+await page.locator('[data-card="send_email"][data-card-status="waiting"]').last().waitFor({ timeout: 45000 });
 const sched = page.locator('[data-card="send_email"]').last();
 ok(asks.length > beforeSched, '5 schedule — Luna was asked, not a keyword router');
 ok((await sched.getAttribute('data-card-status')) === 'waiting', '5 a confirm card for the schedule');
