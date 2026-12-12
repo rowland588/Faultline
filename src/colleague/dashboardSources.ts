@@ -61,14 +61,17 @@ export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput
   const known = await allSources();
   const bound = new Map(artifact?.recipe?.queries.filter(q=>q.source.kind==='workbook').map(q=>[q.source.sourceId ?? q.source.id,q.source.name]));
   const hashes = new Set<string>();
+  const supersededHashes = new Set<string>();
   const remote = new Set<string>();
   for (const id of bound.keys()) {
     const source = await resolveId(id,ctx);
     if ('why' in source || source.kind !== 'workbook') throw new Error('An existing dashboard source is unavailable.');
     if (source.source?.facts.origin) remote.add(originKey(source.source.facts.origin));
-    const editions = artifact?.recipe?.manual?.[id]?.active;
-    if (editions) editions.forEach(e=>{ if (e.hash) hashes.add(e.hash); });
-    else {
+    const history = artifact?.recipe?.manual?.[id];
+    if (history) {
+      for (const edition of history.active) if (edition.hash) hashes.add(edition.hash);
+      for (const edition of history.retired ?? []) if (edition.hash) supersededHashes.add(edition.hash);
+    } else {
       const hash = (await profileHere(source.fileId,source.name)).contentDigest;
       if (hash) hashes.add(hash);
     }
@@ -76,6 +79,7 @@ export async function buildFromDashboardInputs(ctx:CapCtx, inputs:DashboardInput
   for (const input of inputs) {
     const hash = input.profile.contentDigest ?? await workbookDigest(fromBlob(input.file));
     if (hashes.has(hash) || (input.origin && remote.has(originKey(input.origin)))) throw new Error(input.file.name + ' is already included. Open Data sources and use Update files for a new week or correction.');
+    if (supersededHashes.has(hash)) throw new Error(input.file.name + ' is a superseded edition. The dashboard already uses its replacement.');
     hashes.add(hash);
     if (input.origin) remote.add(originKey(input.origin));
     if (bound.size && !input.origin && [...bound].some(([id,name])=>[name,known.find(s=>s.id===id)?.facts.fileName].includes(input.file.name))) throw new Error('This filename already belongs to a dashboard source. Open Data sources and use Update files for another edition.');

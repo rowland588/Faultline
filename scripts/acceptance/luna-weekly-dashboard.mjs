@@ -154,6 +154,12 @@ try {
   ]);
   await page.getByRole('button',{name:'Add data',exact:true}).click();
   const form=page.locator('.luna-source-flow');
+  const older={...week2[0],name:'Review export.xlsx'};
+  await form.getByLabel('Dashboard workbooks').setInputFiles(older);
+  await form.getByText('Ready · Uploaded on this device',{exact:true}).waitFor();
+  await form.getByRole('button',{name:'Add to dashboard'}).click();
+  await form.getByRole('alert').filter({hasText:'superseded'}).waitFor();
+  await form.getByRole('button',{name:'Remove Review export.xlsx'}).click();
   await form.getByLabel('Dashboard workbooks').setInputFiles(inspections);
   await form.getByText('Ready · Uploaded on this device',{exact:true}).waitFor();
   await form.getByRole('button',{name:'Add to dashboard'}).click();
