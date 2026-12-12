@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 // Exercise the operator's whole walk, interruption and report using isolated synthetic records.
 export async function walkMeetingHandover(t) {
   const {page, ok} = t;
@@ -84,7 +86,12 @@ export async function walkMeetingHandover(t) {
   await sendNote('Yes');
   const handover = page.getByRole('button',{name:'Hand over report'});
   await handover.waitFor();
-  const paper = await t.pdfText(()=>handover.click(),'resumed-walk');
+  const [download, paper] = await Promise.all([
+    page.waitForEvent('download'),
+    t.pdfText(() => handover.click(), 'resumed-walk'),
+  ]);
+  const images = execFileSync('pdfimages', ['-list', await download.path()], { encoding: 'utf8' });
+  ok(/^\s*\d+\s+\d+\s+image\s+80\s+48\b/m.test(images), 'The customer PDF embeds the 80 by 48 walk photograph');
   ok(paper.includes('damaged roll') && paper.includes('Sam') && !paper.includes('delivery roster'), 'The handed-over PDF carries the walk finding and named follow-up and omits the separate meeting');
   const evidence = await page.evaluate(async id => {
     const db = await import('/src/db.ts');
@@ -95,7 +102,7 @@ export async function walkMeetingHandover(t) {
     const blob = reference && await db.getBlob(reference.blobKey);
     return { bytes: blob?.size, project: walk.projectId || walk.facts.projectId || walk.facts.folderId };
   }, originalWalk);
-  ok(evidence.bytes > 0 && !evidence.project && /1 photo/i.test(paper), 'An independent walk retains the uploaded photograph and its report points to the same saved image');
+  ok(evidence.bytes > 0 && !evidence.project, 'An independent walk retains the uploaded photograph and its report points to the same saved image');
   const saved = await page.evaluate(async id => {
     const [{getStudy},{storedVisit}] = await Promise.all([import('/src/db.ts'),import('/src/lib/visits.ts')]);
     const f = (await getStudy(id)).facts;
