@@ -1,5 +1,8 @@
 # Faultline — page contracts
 
+An ordinary Luna chat shows the exchange and composer. Open the chat menu and choose **Chat details** to file the conversation. Screen and headset status are in **Settings**. Each plain reply has a small actions menu.
+
+
 A dashboard with an unavailable workbook labels its figures as last saved and shows its last successful check. While a sheet is open the floating Talk button gives way to its controls, including Start the visit. In a capability study the Good and Failed buttons retain their 72-pixel touch targets on phones.
 
 In Luna, generic Continue and recall use the customer and project being viewed. Switching customer starts a fresh working context. The project's action measurement editor shows earlier trials alongside the current comparison. See [production readiness](LUNA-PRODUCTION-READINESS.md).

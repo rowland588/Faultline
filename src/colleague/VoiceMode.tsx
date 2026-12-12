@@ -229,6 +229,7 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
         <span className="vm-set-k">Where you hear Luna</span>
         <span className="sub" data-voice-route>{route.headset ? `Through ${route.name ?? 'your headset'} — the phone sends Luna’s voice to it.` : route.known ? 'Through the phone — connect a Bluetooth headset and the phone sends Luna’s voice to it.' : 'Through whatever the phone is playing to — a Bluetooth headset when one is connected.'} A web page cannot pick the speaker; the phone decides, as it does for music.</span>
       </div>
+      {/Android/i.test(navigator.userAgent) && prefs.talkOver === 'on' && <p className="sub">On speaker, say “Luna, stop” to interrupt. When she finishes, speak normally.</p>}
       <p className="sub vm-set-limit">Luna listens only while this screen is on and in front. Nothing of your voice is recorded or kept — only the words, in the conversation.</p>
     </div>
   );

@@ -19735,3 +19735,14 @@ body:has(.sheet-scrim) .luna-talk { display: none; }
     position: absolute; inset: 100% 8px auto; width: auto;
   }
 }
+
+/* Keep optional actions available without making a workflow out of every reply. */
+.ai-turn-b:has(.ai-message-options) { position: relative; }
+.ai-turn-b:has(.ai-message-options) > .ai-meta { padding-inline-end: 44px; }
+.ai-message-options > summary { position: absolute; inset-inline-end: 2px; top: 0; list-style: none; min-width: 44px; min-height: 36px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.ai-message-options > summary::-webkit-details-marker { display: none; }
+.ai-message-options[open] { margin-block-start: 12px; }
+@media (max-width: 719px) {
+  .nv.is-env .nv-main, .nv.is-env .luna-slot-page, .ai[data-ai-slot="page"], .ai[data-ai-slot="page"] .ai-main { min-width: 0; max-width: 100%; }
+  .ai-compose, .ai-compose > *, .ai-type, .ai-tools { min-width: 0; box-sizing: border-box; }
+}

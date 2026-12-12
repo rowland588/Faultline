@@ -200,6 +200,28 @@ describe('the ear', () => {
     expect(ear.cut().words).toBe('Show me the costs.');
   });
 
+  it('ignores late playback finals on either side of reopening the Android microphone', () => {
+    const ear = make(true);
+    ear.start();
+    const playback = last();
+    ear.finishPlayback(600);
+    playback.say('a false instruction');
+    vi.advanceTimersByTime(600);
+    playback.say('another false instruction');
+    last().say('show my line');
+    expect(words).toEqual(['Show my line.|']);
+    expect(ear.cut().words).toBe('Show my line.');
+  });
+
+  it('does not rearm a playback listener after mute', () => {
+    const ear = make(true);
+    ear.start();
+    ear.finishPlayback(600);
+    ear.abort();
+    vi.advanceTimersByTime(600);
+    expect(FakeRec.made).toHaveLength(1);
+  });
+
   it('a session ended with words still forming keeps them', () => {
     const ear = make();
     ear.start();

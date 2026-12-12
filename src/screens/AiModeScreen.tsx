@@ -21,6 +21,7 @@ import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
+import { visibleFollowUps } from '../colleague/followUpSuggestions';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
 import {isAreaPlace} from '../lib/areaPlace';
@@ -787,6 +788,8 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const route = useAudioRoute();
   const routeRef = useRef(route);
   routeRef.current = route;
+  const protectSpeaker = () => /Android/i.test(navigator.userAgent)
+    && !(vPrefsRef.current.talkOver === 'headset' && routeRef.current.headset);
   const [heardTick, setHeardTick] = useState(0);
   const [vNote, setVNote] = useState('');
   const [saying, setSaying] = useState('');
@@ -834,6 +837,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   useEffect(() => { try { sessionStorage.removeItem('faultline.ai-compose-open'); } catch { /* fine */ } }, []);
   const [said, setSaid] = useState<Said>(null);
   const ear = useRef<Ear | null>(null);
+  const playbackEar = useRef<Ear | null>(null);
   const [listening, setListening] = useState(false);
   /** The note's room control is on. Phrases land in the note. The sound is not kept. */
   const roomDown = useRef(false);
@@ -864,6 +868,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     if (!e) return typingRef.current;
     ear.current = null; setListening(false); stopQuiet();
     if (voiceRef.current.soundOn) earcon('stop');
+    if (playbackEar.current === e) {
+      playbackEar.current = null;
+      e.abort();
+      return typingRef.current;
+    }
     const c = await e.stop();
     const text = joinWords(base.current, c.words);
     setBox(text);
@@ -892,6 +901,20 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     const e: Ear = new Ear(Rec, {
       onWords: h => {
         const heardWords = joinWords(h.final, h.interim);
+        // Android Web Speech does not identify the speaker. While the loudspeaker
+        // owns the floor, this session can interrupt playback but cannot create a turn.
+        if (playbackEar.current === e) {
+          e.discardPlayback();
+          if (ear.current === e && voiceRef.current.talkOn && listenWhileSpeaking(vPrefsRef.current, routeRef.current)
+            && voiceCommand(heardWords) === 'stop' && !isEcho(heardWords, saidLately())) {
+            clearTurn();
+            stopQuiet();
+            cutSpeech();
+            takeFloor.current();
+            if (voiceOn.current) vMove({ type: 'stop-command' });
+          }
+          return;
+        }
         const windowOpen = inEchoWindow();
         const recentEcho = echoSeen.current;
         const lateEcho = recentEcho && Date.now() - recentEcho.at < ECHO_LATE_MS && isEcho(heardWords, recentEcho.text);
@@ -966,6 +989,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     }, 'en-GB', /Android/i.test(navigator.userAgent), () => document.visibilityState === 'hidden');
     e.local = vPrefsRef.current.onDevice;
     ear.current = e;
+    if (o.keepSpeaking && protectSpeaker()) playbackEar.current = e;
     if (!o.keepSpeaking && voiceRef.current.soundOn) earcon('start');
     setListening(true);
     e.start();
@@ -985,14 +1009,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     void stopListening();
     floorKit.current.k?.suspend();
     floorKit.current.b?.suspend();
-    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Paused — LUNA went out of sight or you left Luna. Tap Talk to carry on.'); }
+    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Listening paused. Tap Talk to resume.'); }
   };
   useEffect(() => {
     const seen = () => {
       if (document.visibilityState === 'hidden') {
         const wasListening = !!ear.current;
         pauseVoiceHardware.current();
-        if (wasListening) setSaid({ text: 'Listening stopped when LUNA went out of sight — what you said is in the box. Tap the microphone to carry on.' });
+        if (wasListening) setSaid({ text: 'Listening paused. Use the microphone to resume.' });
         return;
       }
       if (document.visibilityState !== 'visible') return;
@@ -1024,7 +1048,16 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const [speaking, setSpeaking] = useState(false);
   useEffect(() => onSpeaking(on => {
     setSpeaking(on);
-    if (on) cancelReopen();
+    if (!on && playbackEar.current) {
+      const outgoing = playbackEar.current;
+      playbackEar.current = null;
+      if (ear.current === outgoing) outgoing.finishPlayback(REOPEN_AFTER_MS);
+    }
+    if (on) {
+      cancelReopen();
+      // A paired device alone does not prove that playback uses its earpiece.
+      if (protectSpeaker()) playbackEar.current = ear.current;
+    }
     if (!on || !voiceRef.current.talkOn || !shown || document.visibilityState !== 'visible') return;
     if (voiceOn.current) vMove({ type: 'speak-start' });
     /* Keep listening on the selected audio route during conversation playback. */
@@ -2853,12 +2886,10 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     { label: 'Take a photo', run: takePhoto },
     { label: 'Where I am', hint: (facts as WalkFacts | undefined)?.position ? placeSaid((facts as WalkFacts).position) : 'say or type the line or place', run: () => setPlaceOpen(o => !o) },
   ];
-  const hintText = listening ? 'Listening — your words come up in the box. Put anything right, then Send.'
-    : waitingCard ? `Luna is waiting for your answer on the card above — Do it or Not now.${talkOn ? ' Or say “yes, do it” or “not now”.' : ''}`
-    : asking ? (stopping ? 'Stopping — she finishes the step in hand and says where she got to.' : 'Luna is working on it… Stop is where Send was.')
-    : talkOn ? `Conversation is on: after each reply is spoken the microphone opens again.${button === 'ready' ? ' Press your headset’s button to talk, again to send.' : ''} ${FLOOR_LIMIT}`
-    : 'Nothing is changed until you tap Do it on a card.';
-  const showHint = !takingDown && !envCalmEmpty && (listening || waitingCard || !!asking || talkOn);
+  const filedSubject = !!cur && (cur.id !== 'start' || !!cur.scope.lineId || !!cur.scope.projectId);
+  const chatLocation = <LocationControl unfiledText={study ? 'Saved in Unfiled work' : 'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session && !asking && (!projectHere || access.edit) && (!requestedThread || resumedThread.current === `${study?.id}:${requestedThread}`)} onPick={async workspaceId => { const cid = await ensure(); await placeLunaSubject(cid, cur?.id === 'start' ? undefined : cur?.id, workspaceId); }} />;
+  const hintText = stopping ? 'Stopping…' : talkOn ? 'Say “yes, do it” or “not now”.' : 'Review the request above.';
+  const showHint = !takingDown && !envCalmEmpty && (stopping || waitingCard);
   const hallWaiting = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i--) {
       const t = turns[i];
@@ -2980,6 +3011,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   /* 24 November — at most four items, never the voice essay. Account and Sign out stay on the avatar. */
   const slimMenuItems: MoreItem[] = [
     { label: 'Settings', hint: 'voice, how you work, how AI Mode is used', run: () => setSettingsSheet(true) },
+    ...(!takingDown && !envCalmEmpty ? [{ label: 'Chat details', run: () => setCtxSheet(true) }] : []),
     { label: 'Search records', hint: 'find a line, machine or saved result', run: openSearch },
     { label: 'Recent work', hint: 'lines and places you opened lately', run: () => setRecentSheet(true) },
   ];
@@ -3052,16 +3084,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
             <MoreMenu label="Settings" named="Settings" cls="nv-luna-b" items={slimMenuItems} />
           </span>, barSlot)}
-        {!envCalmEmpty && !takingDown && cur && title !== cur.title && <p className="sub">Current subject · {cur.title}</p>}
-        {!envCalmEmpty && !takingDown && (
-          <LocationControl unfiledText={study ? 'Saved in Unfiled work' : 'No location chosen'} workspaceId={cur?.scope.lineId} may={!!session && !asking && (!projectHere || access.edit) && (!requestedThread || resumedThread.current === `${study?.id}:${requestedThread}`)} onPick={async workspaceId => { const cid = await ensure(); await placeLunaSubject(cid, cur?.id === 'start' ? undefined : cur?.id, workspaceId); }} />
-        )}
-        {!envCalmEmpty && !takingDown && talkOn && (
-          <p className="ai-floor" data-ai-floor aria-live="polite">
-            {keepSaid(keep) && <span className={'ai-floor-i' + (keep === 'held' || keep === 'away' ? '' : ' is-a')} data-keep={keep}><Icon name={keepOk ? 'check' : 'warning'} size={13} />{keepSaid(keep)}</span>}
-            {buttonSaid(button) && <span className={'ai-floor-i' + (button === 'ready' ? '' : ' is-a')} data-button={button}><Icon name={buttonOk ? 'check' : 'warning'} size={13} />{buttonSaid(button)}</span>}
-          </p>
-        )}
+        {!envCalmEmpty && !takingDown && filedSubject && chatLocation}
         {/* WHAT CHANGED WHILE YOU WERE AWAY (21 November, docs/LUNA-AGENT.md G2): she looks at her linked files by herself when she is
             opened, and says the ones that have changed — never asked */}
         <KeepUpNews onRead={(f, o, c) => pickDoc(f, o, c)} onShow={s => void showChanged(s)} />
@@ -3082,10 +3105,10 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           <p key={t.id} className="ai-rung" role="alert" data-timer-ended>The timer for “{t.label}” has ended. <button type="button" className="linkish" onClick={() => timers.dismiss(t.id)}>Dismiss</button></p>
         ))}
         {/* THE PHONE'S STRIP: what it is on now, and what is parked — the context panel in a sheet */}
-        {!envCalmEmpty && !takingDown && (
+        {!envCalmEmpty && !takingDown && (filedSubject || parked.length > 0 || agreed.length > 0 || drafts.length > 0 || sources.length > 0) && (
           <button type="button" className="ai-strip" onClick={() => setCtxSheet(true)} aria-label="What this conversation is on, and what is parked">
             <span className="ai-strip-l">Now on</span>
-            <b className="ai-strip-t">{cur?.title ?? 'Nothing yet'}</b>
+            <b className="ai-strip-t">{cur?.title ?? 'Conversation details'}</b>
             {parked.length > 0 && <span className="ai-strip-p">{parked.length} parked</span>}
             <Icon name="chevronDown" size={14} />
           </button>
@@ -3244,12 +3267,16 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       <Sheet open={reviewing} onClose={() => setReviewing(false)} title={measure ? `${measure.label} — what has been captured` : 'What has been captured'}>
         {measure && <MeasureReview m={measure} onUndo={id => void undoEvent(id)} />}
       </Sheet>
-      <Sheet open={ctxSheet} onClose={() => setCtxSheet(false)} title="What this is on">{workCtx}{panel}</Sheet>
+      <Sheet open={ctxSheet} onClose={() => setCtxSheet(false)} title="Chat details">{!takingDown && !filedSubject && study && chatLocation}{workCtx}{panel}</Sheet>
       <Sheet open={recentSheet} onClose={() => setRecentSheet(false)} title="Recent work">
         <EnvStart plain onAsk={x => { setRecentSheet(false); setBox(x); window.setTimeout(() => box.current?.focus(), 0); }} onOpen={(href, label) => { setRecentSheet(false); showWork({ kind: 'page', id: href, label, href }); }} />
       </Sheet>
       {prefsSheet && <PreferencesSheet open={prefsSheet} onClose={() => setPrefsSheet(false)} />}
       <Sheet open={settingsSheet} onClose={() => setSettingsSheet(false)} title="Settings">
+        {talkOn && (<p className="ai-floor" data-ai-floor aria-live="polite">
+            {keepSaid(keep) && <span className={'ai-floor-i' + (keep === 'held' || keep === 'away' ? '' : ' is-a')} data-keep={keep}><Icon name={keepOk ? 'check' : 'warning'} size={13} />{keepSaid(keep)}</span>}
+            {buttonSaid(button) && <span className={'ai-floor-i' + (button === 'ready' ? '' : ' is-a')} data-button={button}><Icon name={buttonOk ? 'check' : 'warning'} size={13} />{buttonSaid(button)}</span>}
+          </p>)}
         <SheetRow label="How I work" hint="what Luna always knows about how you work" onClick={() => { setSettingsSheet(false); setPrefsSheet(true); }} />
         <SheetRow label="Contacts" hint="people you email a report to — not app users" onClick={() => { setSettingsSheet(false); nav('/ai/contacts'); }} />
         {canSpeak() && <SheetRow label="Speak replies" value={speakOn ? 'On' : 'Off'} onClick={() => { if (speakOn) stopSpeaking(); setSpeakOn(!speakOn); }} />}
@@ -3448,6 +3475,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
     </li>
   );
   const used = t.used ?? [];
+  const suggestions = visibleFollowUps(t.suggestions ?? [], used.length > 0);
   const threadArtifacts = hallThread && !t.answering ? artifactRefs(used.flatMap(u => u.refs)) : [];
   /* what this turn made — a chart as the version it made, a report as its newest (docs/CONVERSATIONAL-DATA.md) */
   const made = used.flatMap(u => u.refs).filter(r => r.kind === 'chart' || r.kind === 'convreport' || r.kind === 'result').filter((r, i, all) => all.findIndex(x => x.kind === r.kind && x.id === r.id) === i);
@@ -3514,7 +3542,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           const latestHere = (Number(v) || rep?.version) === rep?.version && lastRef?.id === r.id;
           return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
         })}
-        {!t.answering && (t.text || made.length > 0) && conversationId && <details className="ai-working" data-reply-faultline><summary>Use in LUNA</summary><CreateAction sources={[
+        {!t.answering && (t.text || made.length > 0) && conversationId && <details className={used.length ? "ai-working" : "ai-message-options"} data-reply-faultline><summary aria-label="Actions for this reply">{used.length ? "Action and evidence" : "⋯"}</summary><CreateAction sources={[
           {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
           ...made.flatMap((r): ActionSource[] => r.id ? [{kind:r.kind === 'convreport' ? 'report' : r.kind === 'chart' ? 'chart' : 'result',id:r.id,href:r.href || `/ai?c=${encodeURIComponent(conversationId)}&work=${encodeURIComponent(`${r.kind}:${r.id}`)}`,label:r.label + (r.id.includes('@') ? ` · version ${r.id.split('@')[1]}` : ''),how:r.kind === 'convreport' ? 'ai' : 'record'}] : []),
         ]} context={{...actionContext, workspaceId:(outs && findingLine(made, outs)) || actionContext?.workspaceId}} /><ActionsFromSource source={{kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai'}} /></details>}
@@ -3537,9 +3565,9 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
             {t.checked === undefined && <span className="sub"> — not in what Luna holds or what you said.</span>}
           </p>
         )}
-        {!t.answering && !!t.suggestions?.length && (
+        {!t.answering && suggestions.length > 0 && (
           <div className="ai-sugs" role="group" aria-label="Say next">
-            {t.suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(t.suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
+            {suggestions.slice(0, t.lossChoices?.length ? t.lossChoices.length : presentOffered(suggestions) ? PRESENT_CHIPS.length : 3).map(x => <button key={x} type="button" className="chip ai-sug" onClick={() => onSuggest(x)}>{x}</button>)}
           </div>
         )}
       </div>

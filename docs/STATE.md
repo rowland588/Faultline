@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Android speaker conversations and the phone chat · 12 December 2026
+
+A greeting opens on the messages and composer. Chat details holds the location of an unfiled conversation. Settings holds screen and headset diagnostics. Saved replies with the old three generic prompts also render quietly. A reply's menu still allows a finding to become an action.
+
+On the default Android speaker route, recognition during playback accepts a spoken stop. Luna discards other playback transcripts and retires that recognition session before taking the next question. The synthetic mobile checks exercise garbled echo, delayed recognition, a deliberate interruption and the next request. Acoustic performance on physical handsets needs separate verification.
+
 ## Customer reports at handover · 12 December 2026
 
 Library → All reports follows the current customer for both papers and saved HTML. A report can inherit its customer from its project. In All customers the owner appears beside the title so two teams can use the same report name. The phone fixture compares two businesses, an archived customer and unfiled work, then reads the handed-over PDF. Opening All reports dismisses the drawer. Opening, handing over and exporting use the same report edition, including an older report revised after its neighbour. Artifacts identifies its empty state as saved HTML.
