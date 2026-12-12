@@ -223,9 +223,11 @@ export async function examineDeliveries(t,files,base,editionsDir) {
   const domains=['production','plan'];
 
   async function verifyFigures(addition) {
+    const frame=page.frameLocator('[data-artifact-preview]');
+    await frame.getByRole('group',{name:'Dashboard view'}).getByLabel('Full analysis',{exact:true}).check();
     for(const [i,domain] of domains.entries()){
       const expected=base.rows[domain]+(addition?.rows[domain]??0);
-      const card=page.frameLocator('[data-artifact-preview]').locator('.metric-drill[data-result="'+files.bindings[i].id+'"][data-measure="0"]');
+      const card=frame.locator('.metric-drill[data-result="'+files.bindings[i].id+'"][data-measure="0"]');
       await card.locator('summary strong').filter({hasText:new RegExp('^'+expected.toLocaleString('en-GB')+'$')}).waitFor({timeout:60000});
     }
     assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),files.id);

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Excel operations review · 12 December 2026
+
+The weekly browser scenario starts in conversation, appends and corrects an edition, then adds an inspection workbook as its own subject. It checks the saved source families and a filter that misses one source. Dashboard overview keeps supporting counts available through Full analysis. The dense examiner opens that view before auditing every source. [Cumulative examination](LUNA-MANUFACTURING-DATA-EXAM.md).
+
 ## Navigation during dashboard setup · 11 December 2026
 
 Account and navigation sheets opened from the header share the workbook picker’s layer. Escape closes the upper sheet and retains the picker. Mobile header menus are anchored below the sticky header. Opening the active visit hides the setup screen. Back restores the pending files in the same customer workspace.

@@ -16,6 +16,27 @@ export function dashboardMeasures(results: readonly DataResult[]) {
   }));
 }
 
+/** Coverage checks stay available in the detail view. A count-only result is a KPI in its own right. */
+export function dashboardCoverageKeys(results: readonly DataResult[]): Set<string> {
+  const keys = new Set<string>();
+  for (const r of results) {
+    const measures = r.query.measures;
+    if (!Array.isArray(measures)) continue;
+    const quantityColumns = new Set<string>();
+    for (const m of measures) {
+      if (m?.column && m.op !== 'count' && m.op !== 'distinct') quantityColumns.add(m.column);
+    }
+    if (!quantityColumns.size && !r.result.derived?.length) continue;
+    measures.forEach((m, index) => {
+      if (m?.op !== 'count' && m?.op !== 'distinct') return;
+      if (!m.column || quantityColumns.has(m.column) || /(?:^|[ _-])(?:id|identifier|order|ticket)(?:$|[ _-](?:id|number|no)$)/i.test(m.column)) {
+        keys.add(r.id + '/' + index);
+      }
+    });
+  }
+  return keys;
+}
+
 // Compare only actual groups of one measure in one result. Different workbooks can
 // describe the same shift at different grains, so never add or correlate their totals here.
 export function dashboardFinding(r: DataResult, index: number): string | undefined {
