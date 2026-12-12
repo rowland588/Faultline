@@ -32,4 +32,12 @@ for (const width of [390, 320]) {
 }
 await reply.getByLabel('Actions for this reply').click();
 ok(await reply.getByRole('button',{ name:'Create action', exact:true }).isVisible(), 'reply actions are available on demand');
+const menu = page.locator('.nv-top [data-luna-menu] .part-menu-b');
+await menu.click();
+await page.getByRole('menuitem', { name: /Chat details/ }).click();
+ok(await page.getByRole('dialog').getByRole('button', { name:'Set location', exact:true }).isVisible(), 'an unfiled chat can still be placed from Chat details');
+await page.keyboard.press('Escape');
+await menu.click();
+await page.getByRole('menuitem', { name: /^Settings/ }).click();
+ok(await page.getByRole('dialog').locator('[data-ai-floor]').isVisible(), 'hardware status remains available in Settings');
 await t.finish('Ordinary phone conversation stays focused');

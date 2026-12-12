@@ -1009,7 +1009,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
     void stopListening();
     floorKit.current.k?.suspend();
     floorKit.current.b?.suspend();
-    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Listening paused. Tap Talk to resume.'); }
+    if (voiceOn.current) { vMove({ type: 'mute' }); setVNote('Luna went out of sight. Tap Talk to resume.'); }
   };
   useEffect(() => {
     const seen = () => {
