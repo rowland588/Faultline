@@ -43,7 +43,7 @@ it('keeps a single independent child per revision, without inheriting a send or 
   const { report, reports } = result;
   expect(report.title).toBe('Packing — team briefing');
   expect(report.sections[0].text).toBe(original.sections[0].text);
-  expect(report.sections.at(-1)?.text).toMatch(/show the check/);
+  expect(report.sections[report.sections.length - 1]?.text).toMatch(/show the check/);
   expect(report.sent).toBeUndefined();
   expect(report.savedOperations).toBeUndefined();
   expect(report.derivedFrom).toMatchObject({ id: 'Da', version: 3 });
