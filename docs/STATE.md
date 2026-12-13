@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Personal associate home · 13 December 2026
+
+My daily briefing reuses openingBrief and dashboardsInHand. Read it on demand from the selected customer’s saved work. Changing customer dismisses the open briefing. This is independent of scheduled background analysis. Test luna-associate, luna-dashboard-sources and lunar-environment. Verify the live revision before reporting rollout.
+
 ## Conversation work brief · 13 December 2026
 
 The screen now hands one prepared request to local delivery and model-assisted creation. See LUNA-CREATION.md for the stored scope, file checks and recovery boundaries. The phone fixture in scripts/lib/workRecovery.mjs runs through luna-observation-sheet.mjs. It uses an isolated scripted gateway and simulates losing an acknowledgement after the document was saved. Compare the complete stored report, operation, reply reference and gateway count across reload. The first test expected version 1 but the section already made it version 2. The assertion now uses the version actually committed before the interruption.

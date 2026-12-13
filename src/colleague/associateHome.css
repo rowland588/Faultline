@@ -1,0 +1,22 @@
+.associate-home{width:min(100%,34rem);position:relative;color:var(--ink);text-align:center;overflow-wrap:anywhere}
+.associate-id{font-size:.73rem;letter-spacing:.085em;font-weight:750;text-transform:uppercase;color:var(--accent)}
+.associate-home h1{font-size:clamp(1.75rem,4vw,2.7rem);font-weight:650;letter-spacing:-.045em;line-height:1.15;margin:.45rem 0;color:var(--ink)}
+.associate-date{font-size:.93rem;line-height:1.4;color:var(--dim)}
+.associate-open,.associate-sheet button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;font:inherit;width:100%;min-height:48px;color:var(--ink);border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:16px 20px;cursor:pointer}
+.associate-open{margin-top:1.5rem;box-shadow:0 8px 24px #14436b0c}
+.associate-open small{display:block;font-size:.86rem;margin-top:3px;color:var(--dim)}
+.associate-open span:last-child{color:var(--accent);font-size:1.45rem}
+.associate-sheet{width:min(92vw,540px);max-height:86dvh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;margin:auto;text-align:left;color:var(--ink);font:1rem/1.5 system-ui}
+.associate-sheet::backdrop{background:#0c273caa}
+.associate-sheet h2{font-size:1.5rem;line-height:1.15;letter-spacing:-.025em;margin:.65rem 0}
+.associate-sheet button{display:block;margin-top:12px;padding:12px 14px;overflow-wrap:anywhere}
+.associate-sheet button b{display:block;color:var(--accent)}
+.associate-sheet button.associate-close{background:var(--accent);color:var(--on-accent,white);text-align:center}
+html[data-luna-product] .nv.is-env .ai-empty:has(.associate-home) .ai-empty-av.ai-orb.is-big.is-hero{height:190px;width:190px;margin:0 0 8px}
+html[data-luna-product] .ai-empty:has(.associate-home) .luna-home-lenses{margin-top:10px}
+html[data-luna-product] .ai-empty:has(.associate-home) .luna-home-lenses :is(button.luna-dashboard-entry,[data-walk-start]){border-radius:15px}
+@media(max-width:719px),(max-height:720px){
+ html[data-luna-product] .nv.is-env .ai-empty:has(.associate-home) .ai-empty-av.ai-orb.is-big.is-hero{width:138px;height:138px}
+ .associate-id{letter-spacing:.045em;font-size:.68rem}
+ .associate-open{margin-top:1.25rem;padding:13px 16px}
+}
