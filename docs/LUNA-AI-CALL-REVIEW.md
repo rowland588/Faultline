@@ -17,3 +17,7 @@ Rowland expects OpenAI for Luna. Changing the selected model in an exam never sw
 Test real short and long spoken exchanges with a speaker and headset, cancellation while waiting and during playback, returning from the background, the six form types, and a network interruption after save. Confirm first audible response, spoken content and the resulting saved records. Track repeated calls and cost against the provider bill. Test simultaneous requests near limits and network recovery without duplicate writes. Use synthetic data and existing allowances. Do not infer general intelligence, accuracy or readiness from one passing document.
 
 Run the adapter and audio regressions, type-check both Edge Functions, then run the full release gate. Verify public version, function deployment, configuration probe and published synthetic flows separately. Roll back a defective component without restoring an unapproved provider.
+
+## Stream recovery
+
+Three cases failed before the repair. A reset after the complete final event could trigger another model request. A split CRLF separator could lose a valid answer. A stalled typed request could wait forever. Keep the first complete response, ignore heartbeats and let Stop and the silence timer end a typed turn too. The 66 conversation and stream checks passed after the change. Before any final event arrives the existing single recovery attempt can still incur another charge. A lost response alone cannot prove the provider did no work.
