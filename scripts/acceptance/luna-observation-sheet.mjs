@@ -1,3 +1,4 @@
+import { workRecovery } from '../lib/workRecovery.mjs';
 import { creationJourney } from '../lib/creationJourney.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 const t = await openApp({ width: 390, height: 844, mobile: true, args: ['--disable-gpu'] });
@@ -154,4 +155,5 @@ await workbook.waitFor();
 ok(!await pdfButton.isVisible() && (await boundStudy()).includes('Trim waste (kg)') && calls === 0, 'the format and stream choices survive reopening without model calls');
 await page.getByRole('button',{name:'Close the work'}).click();
 await creationJourney(t);
+await workRecovery(t);
 await t.finish('The printable recording sheet survives reopening.');

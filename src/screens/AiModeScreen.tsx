@@ -1,5 +1,6 @@
 import { selectEdition } from '../lib/data/mediaEdition';
-import { creationPlan, conversionSource } from '../colleague/creationPlan';
+import { availableBooks, captureWork, pendingRequest, prepareWork, recoveredDocument, retryWords, sameFiles, workChanged, workRef, type PreparedWork } from '../colleague/workBrief';
+import { conversionSource } from '../colleague/creationPlan';
 import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
@@ -13,7 +14,7 @@ import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
 import { unfinishedStudy } from '../colleague/studyDelivery';
 import { draftsOf } from '../capabilities/draftStore';
-import { cardAnswer, continuedBrief, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
+import { cardAnswer, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
 import { chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
@@ -847,7 +848,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
      only the piece being said was cut; the pieces still to come — the next round's words, the rest handed over when the answer was
      finished — were said after the interruption (the voice story's own check, made frequent once an answer's ending took longer). */
   const speechCut = useRef(false);
-  const voiceRequest = useRef<AbortController | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
   const takeFloor = useRef(() => {});
   const cutSpeech = () => { clearDemoAdvance(); speechCut.current = true; stopSpeaking(); };
 
@@ -1449,21 +1450,30 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     if (artifact && shownNow.current) showWork(artifactRef(artifact.id, artifact.title), { made: true });
     return words;
   };
-  const ask = async (cid: string) => {
+  const ask = async (cid: string, prepared?: PreparedWork) => {
     visualDismissed.current = false;
     if (asking || !aiModeOn()) return;
-    const replyId = uid(), at = Date.now();
-    const factsBeforeAsk = factsOfConversation((await getStudy(cid)) as ToolStudy);
+    const replyId = uid();
+    const chatBeforeAsk = await getStudy(cid);
+    if (!chatBeforeAsk || sid.current !== cid) return;
+    const factsBeforeAsk = factsOfConversation(chatBeforeAsk);
     const conversationRoom = factsBeforeAsk.room;
     const before = turnsOfConversation(factsBeforeAsk);
-    if (!unansweredTurns(before).length && !before.some(t => t.kind === 'reply' && t.answering)) return;
-    /* the moment the newest words were said — a measured event is stamped then, not when the answer comes */
-    saidAt.current = unansweredTurns(before).reduce<number | undefined>((m, t) => (m === undefined || t.at > m ? t.at : m), undefined);
-    /* a reply not given before is asked again in its place */
-    const was = [...before].reverse().find(t => t.kind === 'reply' && !!t.answering && !t.struck);
+    const fresh = unansweredTurns(before);
+    if (!fresh.length) return;
+    const at = Math.max(Date.now(), fresh[fresh.length - 1].at + 1);
+    const originalRequest = pendingRequest(before);
+    const brief = originalRequest?.workBrief;
+    const input = fresh.filter(t => t.kind === 'typed' || t.kind === 'said');
+    const newest = input[input.length - 1];
+    const retry = !!newest && retryWords(newest.text ?? newest.heard ?? '');
+    const waiting = [...before].reverse().find(t => t.kind === 'reply' && !!t.answering && !t.struck);
+    const was = waiting && (!waiting.inReplyTo || waiting.inReplyTo === originalRequest?.id) ? waiting : undefined;
+    saidAt.current = fresh.reduce((m, t) => Math.max(m, t.at), 0);
     const rid = was?.id ?? replyId;
-    if (was) await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'waiting', at, why: undefined, used: [] }));
-    else await appendTurn(patchStudy, cid, { id: rid, at, who: WHO, kind: 'reply', answering: 'waiting', used: [] });
+    // Don't assign an older failed reply (or its writes) to a new instruction.
+    if (was) await changeTurn(patchStudy, cid, rid, t => ({ ...t, answering: 'waiting', at, why: undefined, inReplyTo: originalRequest?.id }));
+    else await appendTurn(patchStudy, cid, { id: rid, at, who: WHO, kind: 'reply', answering: 'waiting', used: [], inReplyTo: originalRequest?.id });
     setAsking(rid); setWords(''); spokenSoFar.current = '';
     stopAsk.current = false; setStopping(false);
     speechCut.current = false;
@@ -1471,8 +1481,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
        still being worked out; when all of it is said the microphone opens again (reopen). `vUpTo` is how far into the reply's
        spoken words the voice has been handed. */
     const spokenNow = voiceOn.current;
-    const controller = spokenNow ? new AbortController() : null;
-    voiceRequest.current = controller;
+    const controller = new AbortController();
+    activeRequest.current = controller;
     let vUpTo = 0;
     const vDone = (finished: boolean) => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); };
     const vFeed = (w: string, done: boolean) => {
@@ -1489,14 +1499,38 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     const interruptedMessage = (why: string) => savedReportNames.size
       ? 'Saved: ' + [...savedReportNames].join(', ') + '. Luna could not finish the reply.' : why;
     try {
-      const asked = before.filter(t => t.id !== rid);
-      const latestWords = unansweredTurns(before).filter(t => t.kind === 'typed' || t.kind === 'said').map(t => t.text ?? t.heard ?? '').join(' ');
-      // A spoken retry can arrive as a new user turn after the report itself was saved.
-      const originalRequest = [...before].reverse().find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said') &&
-        !/^(?:luna[, ]+)?(?:please\s+)?(?:retry|(?:try|ask|send) (?:it |that )?again)(?:[, ]+please)?[.!?]*$/i.test((t.text ?? t.heard ?? '').trim()));
+      const asked = before.filter(t => t.id !== rid && !(retry && input.includes(t) && retryWords(t.text ?? t.heard ?? '')));
+      const history = originalRequest ? asked.slice(0, asked.indexOf(originalRequest)) : asked;
+      const wordsOf = (t: ColleagueTurn) => t.text ?? t.heard ?? '';
+      const single = originalRequest && (input.length === 1 || retry);
+      const latestWords = single ? wordsOf(originalRequest) : input.map(wordsOf).join(' ');
+      const reports = outputsOfConversation(chatBeforeAsk).reports;
+      const artifacts = brief?.focus?.kind === 'artifact'
+        ? await artifactsInHand({...ctx(),conversationId:cid},folderId) : outs.artifacts;
+      const pause = async (text: string, recovered?: CapRef) => {
+        await changeTurn(patchStudy, cid, rid, t => {
+          const steps = t.used ?? [];
+          const used: Used[] = recovered && !steps.some(s => s.status === 'done' && s.refs.some(r => r.kind === recovered.kind && r.id === recovered.id))
+            ? [...steps, {name:'build_report',callId:rid,at,kind:'local',status:'done',title:'Saved document',says:text,refs:[recovered]}] : steps;
+          return {...t, answering:undefined, byCode:true, text, used};
+        });
+        if (hall) setHallGlass(text);
+        if (spokenNow && voiceOn.current && !speechCut.current) { vMove({type:'reply-words'}); setSaying(text); speak(text,vDone); }
+      };
+      if (brief && originalRequest) {
+        const changed = workChanged(brief,cid,originalRequest.id,factsBeforeAsk,history,{reports,artifacts});
+        if (changed) return await pause(changed);
+        if (was && was.inReplyTo === originalRequest.id && !currentThread(factsBeforeAsk.threads ?? [])?.job) {
+          const saved = recoveredDocument(brief,reports);
+          if (saved) return await pause('I found the saved document “'+saved.label+'”. Here’s the current version.',saved);
+        }
+      }
+      if ((was || retry) && !originalRequest && input.length)
+        return await pause('What would you like me to try again?');
+      const target = brief ? workRef(brief.focus) : (workOpen || fromDashboardShelf ? work : null);
+      const selection = brief ? (brief.focus?.kind === 'artifact' ? brief.focus.selection : undefined) : drilled.current;
       let reportNumber = 0;
       let assignmentNumber = 0;
-      const fresh = unansweredTurns(asked);
       const photos = fresh.filter(t => t.kind === 'photo' && t.media);
       const previous = [...asked].reverse().find(t => !t.struck && t.kind === 'reply' && !t.answering);
       if (trialRequest(latestWords) && (photos.length || previous?.artifactId)) {
@@ -1539,14 +1573,16 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           return await respond(reading.words,reading.trial);
         }
       }
-      const continuation = continuedBrief(latestWords, asked);
-      const plan = creationPlan(continuation ?? latestWords, asked, currentThread(factsBeforeAsk.threads ?? [])?.scope.lineId ?? manualLineId);
+      const {continuation,plan} = (single && !retry && prepared) ||
+        prepareWork(latestWords, single ? history : asked, currentThread(factsBeforeAsk.threads ?? [])?.scope.lineId ?? manualLineId, !brief || !!brief.continuation);
+      if (single && brief && (brief.output !== plan.output || !!brief.continuation !== !!continuation))
+        return await pause('The original request has changed. What would you like me to make now?');
       const {request, writing, site, note, digital} = plan;
       const instrument = plan.design?.design;
-      const modelTurns = continuation ? asked.map((turn,i) => i === asked.length-1
+      const modelTurns = continuation ? asked.map(turn => turn.id === originalRequest?.id
         ? {...turn,text:request,heard:request} : turn) : asked;
-      const revision = !site && !writing && workOpen && sid.current === cid
-        ? openDocumentRevision(request, work, outs.reports, outs.artifacts) : undefined;
+      const revision = !site && !writing && sid.current === cid
+        ? openDocumentRevision(request, target, reports, artifacts) : undefined;
       const turnContext = () => ({...ctx(), readingWords: latestWords});
       const workingPreferences = () => [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
@@ -1569,10 +1605,10 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           const current = study && outputsOfConversation(study).reports.find(r => r.id === revision.report.id);
           return current ? revisionContext(current) + '\n' + base : base;
         }
-        if ((!workOpen && !fromDashboardShelf) || work?.kind !== 'artifact') return base;
+        if (target?.kind !== 'artifact') return base;
         const allowed = await artifactsInHand({...ctx(), conversationId: cid}, folderId);
-        const current = allowed.find(artifact => artifact.id === work.id);
-        return [base, current && openDashboardContext(current, drilled.current)].filter(Boolean).join('\n');
+        const current = allowed.find(artifact => artifact.id === target.id);
+        return [base, current && openDashboardContext(current, selection)].filter(Boolean).join('\n');
       };
       let focusOnce = site || fastStart ? undefined : focusedConversation();
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
@@ -1591,8 +1627,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       };
       const selectedFiles = async (): Promise<AuthorSource[]> => {
         if (!site) return [];
-        const files: AuthorSource[] = wbList.filter(w => w.status === 'ready' || w.status === 'partial').map(w=>({kind:'workbook',id:w.id,name:w.name}));
-        files.push(...await chatDocumentSources(actions));
+        const files: AuthorSource[] = availableBooks(factsBeforeAsk).map(w=>({kind:'workbook',id:w.id,name:w.name}));
+        files.push(...await chatDocumentSources(factsBeforeAsk.actions ?? []));
         const attached = pickAuthorSources(request, files);
         if (attached.length && allFilesSelected(request,attached)) return attached;
         if (!namesFile(request) && !/[“"].+[”"]/i.test(request)) return attached;
@@ -1604,6 +1640,12 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       };
       const selected = await selectedFiles();
       if (site) {
+        if (brief?.files && !sameFiles(brief.files,selected))
+          return await pause('The source documents changed before I could finish. Which should I use now?');
+        if (brief && originalRequest && !brief.files && selected.length) {
+          const files = selected.map(({id,kind}) => ({id,kind}));
+          await changeTurn(patchStudy,cid,originalRequest.id,t => ({...t,workBrief:{...brief,files}}));
+        }
         if (!selected.length && (site.subject==='document' || /\b(?:uploaded|attached) (?:document|manual|file|workbook)\b/i.test(request))) { await needSource(); return; }
         if (!allFilesSelected(request,selected)) {
           await needSource('I couldn’t find every file named in your request.');
@@ -1903,23 +1945,23 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       waits.current.clear();
       draftCard.current = null;
       hearFor.current = null;
-      voiceRequest.current = null;
+      activeRequest.current = null;
       setAsking(null); setWords(''); setStopping(false);
     }
   };
-  /** Stop pressed while she works: she stops at the next step; a card waiting is answered "not now" — stopping writes nothing. */
+  /** Cancel the active request immediately, including text chat. Decline outstanding cards. */
   const stopNow = () => {
     if (!asking || stopAsk.current) return;
     stopAsk.current = true; setStopping(true);
+    activeRequest.current?.abort();
     for (const [, res] of waits.current) res(false);
     waits.current.clear(); draftCard.current = null; hearFor.current = null;
-    stopSpeaking();
+    cutSpeech();
     setWaitTick(n => n + 1);
   };
   takeFloor.current = () => {
-    if (!voiceRequest.current || voiceRequest.current.signal.aborted) return;
+    if (!activeRequest.current || activeRequest.current.signal.aborted) return;
     stopNow();
-    voiceRequest.current.abort();
   };
   /** A card answered — by a tap, or by the words said back (`said`, shown on the card as "Said: …"). */
   const answerCard = (callId: string, yes: boolean, said?: string) => {
@@ -1955,7 +1997,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       speak(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
     }
   };
-  const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
+  const answeredInCode = async (cid: string, text: string, prepared: PreparedWork, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
     const started = performance.now();
@@ -1970,8 +2012,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         await saidByCode(cid, {words:'What should the document help the team at '+place+' do?',documentPlace:place},spokenNow,started);
         return true;
       }
-      const continuation = continuedBrief(text, turns);
-      if (continuation) text = continuation;
+      text = prepared.text;
     }
     if (directed && turns.some(t=>t.trial)) {
       const source=await getStudy(cid);
@@ -1998,7 +2039,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         }
       }
     }
-    const creation = creationPlan(text, turns, cur?.scope.lineId ?? manualLineId);
+    const creation = prepared.plan;
     const resumed = directed && !waits.current.size && study && study.id===cid
       ? unfinishedStudy(text,turns,draftsOf(study)) : undefined;
     if (resumed==='choose') {
@@ -2728,19 +2769,36 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), kind: 'reply', text: checkIn, byCode: true });
         setReturningRoom([]);
       }
+      let prepared: PreparedWork | undefined;
       if (text) {
         if (hall) setHallGlass('');
         const selectedReply = sourceTurn ? turns.find(t => t.id === sourceTurn) : [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
         const reportRequested = conversationAct(text, todayISO())?.kind === 'report' || formatSelection(text) === 'A report';
         const resultIds = reportRequested || formatSelection(text) || graphAsked(text, true)
           ? offeredResults(selectedReply, turns, reportRequested) : undefined;
-        await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
+        const operation = uid();
+        // A different instruction ends a failed exchange. Otherwise the next
+        // prompt would concatenate it with the failed work and replay both.
+        const previous = turns[turns.length - 1];
+        if (previous?.kind === 'reply' && previous.answering && !previous.struck && !askingRef.current && !retryWords(text)) {
+          await changeTurn(patchStudy,cid,previous.id,t => t.answering
+            ? {...t,answering:undefined,byCode:true,text:t.text || 'I couldn’t finish that request.'} : t);
+        }
+        const active = study?.id === cid ? study : await getStudy(cid);
+        if (!active || sid.current !== cid) return;
+        const context = factsOfConversation(active);
+        prepared = prepareWork(text, turns, currentThread(context.threads ?? [])?.scope.lineId ?? manualLineId,
+          !waits.current.size && (!takingDownRef.current || /^luna\b/i.test(text)));
+        const workBrief = captureWork({conversation:cid,operation,prepared,facts:context,history:turns,sourceTurn,
+          open:workOpen || fromDashboardShelf ? work : null,outputs:outs,selection:drilled.current});
+        await appendTurn(patchStudy, cid, { id: operation, workBrief, at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
         if (!heard) setBox('');
         setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
-        if (await answeredInCode(cid, text, wasSpoken, sourceTurn, resultIds)) return;
+        const resuming = previous?.kind === 'reply' && previous.answering && retryWords(text);
+        if (!resuming && await answeredInCode(cid, text, prepared, wasSpoken, workBrief.sourceTurn, resultIds)) return;
       }
-      await ask(cid);
+      await ask(cid, prepared);
     })().finally(() => {
       sending.current = false;
       /* words said from another page while this was being answered are waiting — offered again now it is done */

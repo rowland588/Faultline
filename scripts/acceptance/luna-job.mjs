@@ -130,22 +130,25 @@ ok((await page.locator('.ai-turn.is-colleague:last-of-type [data-ai-job-kept] su
 
 /* ---- 4 · A SECOND JOB, STOPPED ---- */
 const before = bodies.length;
-const thinking = gate();
+const thinking = gate(), blocked = gate();
 plan = [
   () => calls('Right — last week now.', ['p2', 'plan_job', { goal: 'The same for the week before', steps: ['Find the week before', 'Compare the two weeks', 'Add it to the report'] }], ['w1', 'job_step', { step: 1, status: 'doing' }]),
   () => calls('', ['w1d', 'job_step', { step: 1, status: 'done', note: 'no stops timed that week' }]),
   /* she is thinking when Stop is pressed: what she then asks for is not run */
-  async () => { await thinking.p; return calls('Comparing them.', ['never', 'query_data', { source: `stops:${L}`, title: 'NEVER RUN', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] }]); },
+  async () => { blocked.open(); await thinking.p; return calls('Comparing them.', ['never', 'query_data', { source: `stops:${L}`, title: 'NEVER RUN', groupBy: ['category'], measures: [{ op: 'sum', column: 'minutes' }] }]); },
   () => ({ ok: true, reply: 'THIS IS NEVER ASKED FOR.' }),
 ];
 await send('Now the same for the week before.');
 await page.waitForFunction(() => document.querySelectorAll('.ai-turn.is-colleague:last-of-type [data-ai-job] [data-job-step][data-job-status="done"]').length === 1, null, { timeout: 20000 }).catch(() => undefined);
-await page.locator('[data-ai-stop]').click(); await page.waitForTimeout(300);
-ok((await page.locator('[data-ai-stop]').isDisabled()) && /Stopping/.test(await page.locator('.ai-hint').innerText()), '4 Stop pressed while she is thinking: it says Stopping, and cannot be pressed twice');
-thinking.open();
+await Promise.race([blocked.p, page.waitForTimeout(10000).then(() => {throw Error('Expected the held third request');})]);
+await page.locator('[data-ai-stop]').click();
+try {
+  await page.getByRole('button',{name:'Send',exact:true}).waitFor({timeout:3000});
+  ok((await page.locator('[data-ai-stop]').count()) === 0, '4 Stop releases the composer before any response and cannot be pressed twice');
+} finally { thinking.open(); }
 await finished(2);
 const stopped = (await page.locator('.ai-turn.is-colleague:last-of-type .ai-words').innerText()).trim();
-ok(stopped === `Right — last week now.\n\nComparing them.\n\n${consts.STOPPED}`, `4 the answer says Stopped, with what she had said: “${stopped.replace(/\n+/g, ' / ')}”`);
+ok(stopped === `Right — last week now.\n\n${consts.STOPPED}`, `4 the answer says Stopped, with what she had said: “${stopped.replace(/\n+/g, ' / ')}”`);
 ok(bodies.length === before + 3 && plan.length === 1, `4 nothing more was asked of the gateway after Stop (${bodies.length - before} asks, one answer never asked for)`);
 const kept2 = await page.evaluate(async () => { const d = await import('/src/db.ts'); const s = (await d.listAllStudies()).filter(x => x.tool === 'talk' && x.facts?.colleague).sort((a, b) => b.updatedAt - a.updatedAt)[0]; const turn = [...s.facts.turns].reverse().find(x => x.kind === 'reply'); return { used: (turn.used ?? []).map(u => `${u.name}:${u.status}`), results: (s.facts.results ?? []).map(r => r.title), job: turn.job?.steps.map(x => x.status) }; });
 ok(!kept2.used.some(u => u.startsWith('query_data')) && !kept2.results.includes('NEVER RUN'), '4 what she asked for after Stop was not run');
