@@ -123,6 +123,7 @@ describe('the loss-report card', () => {
       read: async () => { throw new Error('not used'); },
       stop() {},
       profile: async () => ({ name: 'week.csv', sheets: [] }) as never,
+      recordedDays: async () => { throw new Error('not used'); },
       query: async () => { throw new Error('not used'); },
       rows: async () => { throw new Error('not used'); },
       grid: async () => ({ sheet: 'Output', matched: 0, capped: false, columns: [], rows: [] }),

@@ -1,3 +1,4 @@
+import { reportingDate } from '../lib/workbook/recordedDays';
 import type { WorkbookProfile } from '../lib/workbook/read';
 
 export interface WorkbookEdition { sourceId: string; name: string; hash?: string; from?: string; to?: string }
@@ -8,9 +9,8 @@ export function editionDates(profile: WorkbookProfile, names: readonly string[])
   let from = '', to = '';
   for (const name of names) {
     const sheet = profile.sheets.find(s => s.name === name);
-    const dates = sheet?.columns.filter(c => c.type === 'date');
-    const date = dates?.length === 1 ? dates[0] : undefined;
-    if (!sheet || !date || date.min == null || date.max == null || date.counts.date !== sheet.rows) return {};
+    const date = sheet && reportingDate(sheet);
+    if (!sheet || !date || date.min == null || date.max == null) return {};
     const start = new Date(date.min).toISOString().slice(0,10);
     const end = new Date(date.max).toISOString().slice(0,10);
     if (!from || start < from) from = start;
@@ -37,4 +37,35 @@ export function applyEdition(source: ManualSource, incoming: WorkbookEdition, mo
   }
   return {active:[...source.active.filter(e => !retire.includes(e)), incoming].sort((a,b) => (a.from ?? '').localeCompare(b.from ?? '')),
     retired:[...source.retired,...retire]};
+}
+
+// Check the specific sheets being replaced, independent of dashboard filters.
+// An event-free Sunday is fine. Removing a day that previously held data is not.
+export async function checkReplacementDays(
+  retired: WorkbookEdition[], incoming: WorkbookProfile, names: string[],
+  profileFor: (edition: WorkbookEdition) => Promise<WorkbookProfile>,
+  daysFor: (fileId: string, sheet: string) => Promise<number[]>,
+) {
+  const checked = new Map<string, Set<number>>();
+  for (const edition of retired) {
+    const previous = await profileFor(edition);
+    for (const name of names) {
+      const sheet = previous.sheets.find(s => s.name === name);
+      if (!sheet || !sheet.read || (edition.from && !reportingDate(sheet))) {
+        throw new Error('I could not verify the original dates in ' + edition.name + '. The dashboard is unchanged.');
+      }
+      if (!reportingDate(sheet)) continue; // An undated source can still be explicitly replaced.
+      const next = incoming.sheets.find(s => s.name === name);
+      if (!next || !reportingDate(next)) {
+        throw new Error('I need one complete date column on “' + name + '” in ' + incoming.name + '. The dashboard is unchanged.');
+      }
+      const supplied = checked.get(name) ?? new Set(await daysFor(incoming.id, name));
+      checked.set(name, supplied);
+      const missing = (await daysFor(previous.id, name)).find(day => !supplied.has(day));
+      if (missing !== undefined) {
+        const date = new Date(missing).toISOString().slice(0, 10);
+        throw new Error(incoming.name + ' is missing ' + date + ' on “' + name + '”. Include that day and try again. The dashboard is unchanged.');
+      }
+    }
+  }
 }

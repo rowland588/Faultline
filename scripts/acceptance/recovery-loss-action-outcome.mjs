@@ -1,4 +1,4 @@
-/* An explicitly dated pair of fictional shifts on one carton line. The action is
+/* Five dated fictional shifts from August to December on one carton line. The action is
  * raised from the imported loss. Its measured outcome must survive re-opening
  * and the recovery customer's primary download. No calls to hosted services. */
 import assert from 'node:assert/strict';
@@ -16,6 +16,8 @@ const files = {
   before: 'carton-cell-day-before.csv',
   after: 'carton-cell-day-follow-up.csv',
   failed: 'carton-guide-first-trial.csv',
+  second: 'carton-oct-night.csv',
+  third: 'carton-nov-day.csv',
   peer: 'carton-peer-project-private.csv',
 };
 const csv = (packs, jamMinutes) => [
@@ -117,6 +119,8 @@ try {
 
   await openRecovery(jobs.job);
   await importShift(files.failed, 13760, 52);
+  await importShift(files.second, 14400, 30);
+  await importShift(files.third, 14800, 20);
   await importShift(files.after, 15040, 14);
   assert.equal(await page.locator('[data-le-oee]').innerText(), '0.9400000');
   await page.getByRole('button', { name: 'Open Actions' }).click();
@@ -129,21 +133,32 @@ try {
   const reasonLabel = await reasons.locator('option[value="guide-jam"]').innerText();
   assert.match(reasonLabel, /Carton guide jams/);
   await reasons.selectOption('guide-jam');
-  await measurement.getByLabel('Baseline date', { exact: true }).fill('2026-11-10');
-  await measurement.getByLabel('Applied on', { exact: true }).fill('2026-11-12');
-  await measurement.getByLabel('Follow-up date', { exact: true }).fill('2026-11-14');
+  await measurement.getByLabel('Baseline date', { exact: true }).fill('2026-08-10');
+  await measurement.getByLabel('Applied on', { exact: true }).fill('2026-08-12');
+  await measurement.getByLabel('Follow-up date', { exact: true }).fill('2026-09-14');
   await measurement.getByLabel('Baseline product mix', { exact: true }).fill('Standard carton');
   const product = measurement.getByLabel('Follow-up product mix', { exact: true });
   await product.fill('Standard carton');
   await measurement.getByRole('button', { name: 'Save measurement links' }).click();
   await measurement.getByText('Measurement links saved.').waitFor();
   assert.ok((await measurement.innerText()).includes('7.80 min/scheduled h'));
+  // 30 and 20 lost minutes on 400-minute shifts. Re-enter the product
+  // mix for each new shift so the app can decide whether it is comparable.
+  for (const [name, date, v] of [[files.second, '2026-10-05', '4.50'], [files.third, '2026-11-08', '3.00']]) {
+    await chooseShift(measurement.getByLabel(/^Follow-up shift/), name);
+    await measurement.getByLabel('Follow-up date', { exact: true }).fill(date);
+    await product.fill('Standard carton');
+    await measurement.getByRole('button', { name: 'Save measurement links' }).click();
+    await measurement.getByText('Measurement links saved.').waitFor();
+    assert.ok((await measurement.innerText()).includes(v+' min/scheduled h'));
+  }
+  console.log('Saved months',JSON.stringify({jobs,source}));
   await chooseShift(measurement.getByLabel(/^Follow-up shift/), files.after);
   await measurement.getByLabel('Follow-up date', { exact: true }).fill('2026-12-01');
   await product.fill('Large carton');
   await measurement.getByRole('button', { name: 'Save measurement links' }).click();
   await measurement.getByText('Measurement links saved.').waitFor();
-  await measurement.getByText('The shift readings are not comparable.', { exact: true }).waitFor();
+  await measurement.locator('b').filter({hasText:'The shift readings are not comparable.'}).waitFor();
   assert.ok(!(await measurement.innerText()).includes('fell by'), 'Mismatched products do not establish a measured improvement');
   await product.fill('Standard carton');
   await measurement.getByRole('button', { name: 'Save measurement links' }).click();
@@ -153,7 +168,7 @@ try {
   measurement = await openMeasurement();
   await measurement.getByText(/fell by 3.90/).waitFor();
   checkResult(await measurement.innerText());
-  const earlier = measurement.locator('details').filter({ has: page.locator('summary', {hasText:'Earlier measurements (1)'}) });
+  const earlier = measurement.locator('details').filter({ has: page.locator('summary', {hasText:'Earlier measurements (3)'}) });
   await earlier.locator('summary').click();
   assert.ok((await earlier.innerText()).includes(files.failed));
   assert.ok((await earlier.innerText()).includes('7.80 min/scheduled h'));
@@ -178,7 +193,7 @@ try {
     const start = paper.toLowerCase().indexOf('measured action outcomes');
     assert.ok(start >= 0, name + ' PDF contains a distinct measured-outcomes section');
     const section = paper.slice(start);
-    for (const expected of [action, files.before, files.after, files.failed, '7.80 min/scheduled h']) assert.ok(section.includes(expected), 'Missing from ' + name + ' comparison: ' + expected);
+    for (const expected of [action, files.before, files.after, files.failed, files.second, files.third, '3.00 min/scheduled h', '4.50 min/scheduled h', '7.80 min/scheduled h']) assert.ok(section.includes(expected), 'Missing from ' + name + ' comparison: ' + expected);
     assert.ok(paper.includes(owner), 'Missing action owner: ' + name);
     checkResult(section);
     assert.ok(!paper.includes(files.peer), 'Private same-line peer shift excluded: ' + name);
@@ -234,9 +249,11 @@ try {
   assert.equal(own[0].comparison.followup.source, files.after);
   assert.equal(own[0].comparison.followup.value, 2.1);
   assert.equal(own[0].comparison.delta, -3.9);
-  assert.equal(own[0].earlierMeasurements.length, 1);
-  assert.equal(own[0].earlierMeasurements[0].followup.value, 7.8);
-  assert.equal(own[0].earlierMeasurements[0].followup.source, files.failed);
+  assert.equal(own[0].earlierMeasurements.length, 3);
+  assert.equal(own[0].earlierMeasurements[2].followup.value, 7.8);
+  assert.equal(own[0].earlierMeasurements[2].followup.source, files.failed);
+  assert.deepEqual(own[0].earlierMeasurements.map(r=>[r.date,r.followup.value]),[['2026-11-08',3],['2026-10-05',4.5],['2026-09-14',7.8]]);
+  console.log('PASS Aug-Dec history saved and recalled',own[0].earlierMeasurements.map(r=>[r.date,r.followup.value]));
   assert.match(own[0].comparison.limits.join(' '), /cannot establish cause or a sustained improvement/);
   assert.ok(!JSON.stringify(turns).includes(files.peer), 'The other project’s source must not reach either model round');
   console.log('PASS  Dictated project question calls the live reader and passes the two source shifts, result and limit into the next mocked model round');

@@ -279,12 +279,42 @@ describe('the client loop', () => {
      "carry on"; when a go got something done it now starts another itself, handing on what the go said and what its steps found. */
   const calling = (i: number, reply = ''): GatewayAnswer => ({ ok: true, reply, calls: [{ id: `c${i}`, name: 'list_problems', input: { n: i } }], assistant: { round: i } });
 
+  it('keeps progress while working and closes a dashboard with the answer alone', async () => {
+    const goal = 'Make and save an interactive customer HTML dashboard for this review.';
+    const answer = 'Saved **Customer review** in Artifacts.\n\n- Output comes from postings.\n- Time comes from the event log.';
+    const progress = 'I’ll check the workbook rules, then save the dashboard.';
+    const r = rig([
+      { ok: true, reply: progress, calls: [{ id: 'finish', name: 'job_step', input: {} }], assistant: {} },
+      { ok: true, reply: answer },
+    ]);
+    const shown: string[] = [];
+    r.deps.onWords = text => { shown.push(text); };
+    r.deps.describe = name => name === 'job_step' ? { kind: 'local', title: 'Finish' } : KINDS[name];
+    r.deps.jobInHand = () => ({ goal, startedAt: 1, endedAt: 2, steps: [{ what: 'Save', status: 'done' }] });
+    const end = await colleagueLoop({ ...ask, turns: [{ role: 'person', text: goal, at: 'now' }] }, r.deps);
+    expect(shown).toContain(progress);
+    expect(end).toMatchObject({ ok: true, reply: answer });
+    expect(shown[shown.length - 1]).toBe(answer);
+  });
+
+  it('an earlier finished job cannot rewrite or clip a later standalone answer', async () => {
+    const answer = 'Start with the guard checks.\n\n' + 'Check the seal after every product change. '.repeat(26) + 'Record each result.';
+    const r = rig([{ ok: true, reply: answer }]);
+    r.deps.jobInHand = () => ({ goal: 'Build the review', startedAt: 1, endedAt: 2, steps: [{ what: 'Save', status: 'done' }] });
+    const end = await colleagueLoop(ask, r.deps);
+    expect(end).toMatchObject({ ok: true, reply: answer });
+  });
+
   it('a finished job closing answer is capped at 160 words for the job exam', async () => {
     const ended: ColleagueJob = { goal: 'Report', startedAt: 1, endedAt: 2, steps: [{ what: 'Build', status: 'done', note: 'R1' }] };
     const pad = 'Another sentence naming the report and what was found. '.repeat(20);
     const long = `October against plan — the report is made. Line 3 carried most of the gap. ${pad}`;
     expect(wordCount(long)).toBeGreaterThan(JOB_CLOSE_WORDS);
-    const r = rig([{ ok: true, reply: long }]);
+    const r = rig([
+      { ok: true, reply: '', calls: [{ id: 'finish', name: 'job_step', input: {} }], assistant: {} },
+      { ok: true, reply: long },
+    ]);
+    r.deps.describe = name => name === 'job_step' ? { kind: 'local', title: 'Finish' } : KINDS[name];
     r.deps.jobInHand = async () => ended;
     const end = await colleagueLoop(ask, r.deps);
     expect(end).toMatchObject({ ok: true });

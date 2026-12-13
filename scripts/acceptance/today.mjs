@@ -79,6 +79,18 @@ ok((await page.evaluate(() => location.hash)).includes(encodeURIComponent(sd.wsI
 
 /* ---- 5 · Luna's box ---- */
 await t.go('#/today', 2500);
+await page.evaluate(() => {
+  let seen = false;
+  window.answerVanished = false;
+  const observer = new MutationObserver(() => {
+    const visible = [...document.querySelectorAll('[data-luna-panel] .ai-turn.is-colleague')]
+      .some(el => el.innerText.includes('Two actions are late'));
+    if (seen && !visible) window.answerVanished = true;
+    seen ||= visible;
+  });
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  window.stopAnswerCheck = () => observer.disconnect();
+});
 await page.locator('[data-today-ask]').fill('What is late today?');
 await Promise.all([page.waitForResponse(r => r.url().includes('/functions/v1/assist'), { timeout: 60000 }), page.locator('[data-today-send]').click()]);
 await page.locator('[data-luna-panel="open"] [data-ai]').waitFor({ timeout: 60000 });
@@ -106,6 +118,8 @@ ok(!!sugg5 && asks.length > n5 && asks.at(-1).turns.some(x => (x.text ?? '') ===
    moment she has finished it goes by itself, in the same conversation. */
 await page.locator('[data-ai-stop]').waitFor({ state: 'detached', timeout: 60000 });
 await page.waitForTimeout(600);
+ok(await page.evaluate(() => { window.stopAnswerCheck(); return !window.answerVanished; }),
+  '5 the reply stays visible as streaming gives way to the saved turn');
 held.on = true;
 const n5b = asks.length;
 await page.locator('[data-today-ask]').fill('What moved on Line 7 this week?');

@@ -34,7 +34,16 @@ async function createRecovery(name) {
 async function saveStatement(value) {
   await statement.fill(value);
   await define.getByRole('button', { name: 'Save statement' }).click();
-  await define.getByText(value, { exact: true }).waitFor();
+  // The textarea also matches getByText while the write is pending. Reload
+  // only once the saved view and the underlying charter agree.
+  await define.locator('p.recovery-saved-statement').and(define.getByText(value, { exact: true })).waitFor();
+  const stored = await page.evaluate(async projectId => {
+    const { listTestItems } = await import('/src/db.ts');
+    const { answerScope, methodAnswerItems } = await import('/src/lib/methodSheet.ts');
+    const items = methodAnswerItems(await listTestItems(projectId), projectId, 'dmaic');
+    return items.get(answerScope('dmaic', 'problem'))?.what;
+  }, page.url().split('/project/')[1].split('/')[0]);
+  ok(stored === value, 'the saved recovery statement matches its DMAIC record');
 }
 
 async function recordWalk(project) {

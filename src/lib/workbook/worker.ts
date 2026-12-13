@@ -1,5 +1,6 @@
 /* THE WORKBOOK'S OWN THREAD (docs/WORKBOOKS.md): a workbook is read, and asked of, in a background worker so the conversation never waits
  * on it — the file read a slice at a time straight from the disk, the cells kept in the browser's private file storage on this device. */
+import { recordedDays } from './recordedDays';
 import { querySeries } from './series';
 import { fromBlob } from './zip';
 import { readWorkbook, type WorkbookProfile } from './read';
@@ -10,6 +11,7 @@ import { amendProfile, type Amend } from './amend';
 export type WorkerIn =
   | { t: 'read'; job: number; id: string; name: string; file: File }
   | { t: 'stop'; id: string }
+  | { t: 'days'; job: number; id: string; sheet: string }
   | { t: 'profile'; job: number; id: string }
   | { t: 'query'; job: number; id: string; q: Query; sides?: LookupSides; weeks?: string[] }
   | { t: 'rows'; job: number; id: string; q: { sheet: string; filters?: Filter[]; columns?: string[]; limit?: number } }
@@ -56,6 +58,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
       signals.delete(m.id);
       post({ t: 'done', job: m.job, value: p });
     } else if (m.t === 'profile') post({ t: 'done', job: m.job, value: await profileOf(m.id) });
+    else if (m.t === 'days') post({ t: 'done', job: m.job, value: await recordedDays(st(m.id), await profileOf(m.id), m.sheet) });
     else if (m.t === 'query') {
       const value = m.weeks?.length
         ? await querySeries(await Promise.all([m.id,...m.weeks].map(async id => ({profile:await profileOf(id), store:st(id)}))), m.q, m.sides)

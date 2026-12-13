@@ -11,7 +11,7 @@ import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, k
 import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 import { applyDashboardEdits, type DashboardEdit } from './dashboardDesignEdit';
-import { applyEdition, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
+import { applyEdition, checkReplacementDays, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
 import { validDashboardTarget, type DashboardTarget, type DashboardTargets } from '../lib/data/dashboardTargets';
 
 import { workbookColumnFilter, type DashboardColumnFilter } from './dashboardColumnFilter';
@@ -453,7 +453,7 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   const {noteWorkbook, withWorkbookRead} = await import('../capabilities/workbook');
   const {workbookDigest} = await import('../lib/workbook/contentDigest');
   const {fromBlob} = await import('../lib/workbook/zip');
-  let changed = false;
+  const staged: Parameters<typeof noteWorkbook>[1][] = [];
   for (const {binding,file,mode} of updates) {
     const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
     if (!bound.length) throw new Error('That workbook is no longer on the dashboard.');
@@ -475,11 +475,14 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     if (profile.status !== 'ready' || names.some(name => !profile.sheets.some(s => s.read && s.name === name))) throw new Error(file.name + ' does not supply every sheet used by this dashboard source.');
     const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names)};
     const family = applyEdition(previous,edition,mode);
-    await noteWorkbook(askCtx,{id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
+    await checkReplacementDays(family.retired.slice(previous.retired.length), profile, names,
+      e => profileHere(e.sourceId === binding ? original.fileId : e.sourceId, e.name),
+      (id, sheet) => workbooks().recordedDays(id, sheet));
+    staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
-    changed = true;
   }
-  if (!changed) return {artifact:saved,changed:false};
+  if (!staged.length) return {artifact:saved,changed:false};
+  for (const w of staged) await noteWorkbook(askCtx,w);
   return {artifact:await publishDashboardEdition(saved,recipe,askCtx),changed:true};
 }
 

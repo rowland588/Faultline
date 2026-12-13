@@ -60,3 +60,19 @@ The synthetic upload has 120 stop rows, with 40 each for Film splice, Feed jam a
 ## Line diagnosis with mixed workbooks · 12 December
 
 The phone and desktop Pareto workflow selects a separate Excel production plan and a CSV containing two lines, an invalid duration and dated stops. The independent expected values for Line 3 are 71 minutes and 16 stops. Another line contributes 900 minutes and 400 stops and must be excluded. Requesting the last day excludes the previous week's import. The original timed observations retain their identity. A deterministic model fixture exercises the app's normal conversation and tools. Record release status in [issue 221](https://github.com/rowland588/Faultline/issues/221).
+
+## 13 December · a missing middle delivery
+
+Both the source checkout and published bundles of e586ab9f accepted an incomplete cumulative workbook. This is one reproducible failed workflow, observed twice. In a phone-sized browser the user asks to turn the open visuals into an HTML dashboard, appends and corrects production, filters the period, asks a spoken question and adds inspection data. On desktop the proposed history has 90/100 on 1 June and 30/40 on 15 June. It loses the saved 16/20 on 8 June. Bounds alone allowed that file through.
+
+The repaired local replay refuses that history, identifies 8 June, and retains 106/120. A second file splits 8 June into 6/8 and 10/12. It saves 136/160 (85%), 35 minutes and 18 kg in the same dashboard. Production has one active edition and three retired editions. A correction with identical endpoints and the same gap must also be refused. The browser reload checks the dashboard identity and design. The independent column test scans 500,000 timestamps over 1,600 days. A separate two-sheet case detects a missing waste date even when output has that date.
+
+These are deterministic regressions with synthetic local Excel files, scripted model transport and simulated speech. The large column is a reader test. Neither rows nor dates count as independent customer journeys. [Release evidence](https://github.com/rowland588/Faultline/issues/221).
+
+## 13 December · a new billing contract and a customer dashboard
+
+[OpenAI exam](https://github.com/rowland588/Faultline/actions/runs/49059484131) on e586ab9f, fresh seed 202612130302. The [independent key](https://github.com/rowland588/Faultline/actions/runs/49059484131/artifacts/16653221287) totals 499,886 rows. [Three scored turns](https://github.com/rowland588/Faultline/actions/runs/49059484131/artifacts/16653600480) passed. The answer distinguished contractual billing from the recorded charged total and asked for the clause. After clarification it gave 355,296 minutes from Event detail. The saved HTML check matched 69,732,076 good units, 71,716,489 planned units and 355,296 minutes with the respective sources. The exam evaluated the saved HTML in the browser. Its artifact preserved the combined check but omitted the extracted cards. Subsequent exams retain them.
+
+The three replies took 38.0, 14.9 and 62.4 seconds. There were 18 streamed provider requests. One workbook_profile failed before a successful lookup. Its reason was missing from the artifact. The closing reply echoed the request and obsolete progress. Record the judgement pass separately from response quality and speed. Do not repeat this paid delivery.
+
+[Fresh dense Excel regression](https://github.com/rowland588/Faultline/actions/runs/49059047380) on de7e0c76 passed 4,611 correlated numerical checks, duplicate, correction, and missing-key protection. [Separate connector](https://github.com/rowland588/Faultline/actions/runs/49059611894) verified Microsoft’s public workbook and the normal SharePoint sign-in boundary.
