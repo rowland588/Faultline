@@ -77,7 +77,14 @@ export const chartNow = (c: Chart): ChartSpec => c.versions[c.versions.length - 
 
 export type SectionKind = 'summary' | 'finding' | 'chart' | 'table' | 'recommendation' | 'text' | 'process';
 export const SECTION_WORD: Record<SectionKind, string> = { summary: 'Summary', finding: 'Finding', chart: 'Chart', table: 'Table', recommendation: 'Recommendation', text: 'Text', process: 'Process' };
-export const processSteps = (text = '') => text.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
+// Numbered renderers own the ordinal. Keep stored words and page references intact.
+// Only remove an unambiguous complete series. A quantity such as 1.5 kg is content.
+export function processSteps(text = '') {
+  const rows = text.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
+  const numbered = rows.length > 1 && rows.every((step, i) =>
+    step.startsWith((i + 1) + '. ') || step.startsWith((i + 1) + ') '));
+  return numbered ? rows.map(step => step.replace(/^\d+[.)]\s+/, '')) : rows;
+}
 export interface ReportSection extends ReportSectionExtras {
   id: string;
   kind: SectionKind;
@@ -144,7 +151,14 @@ export interface ReportSent { to: string; name?: string; at: number; subject: st
 /** A report's look: 'investigation' is the trusted investigation report's LUNA cover and cards (lib/data/investigation). */
 /** A report's cover: the kicker over the title, meta pills, a drawing, and up to three key numbers to fill the page's lower half. */
 export interface ReportCover { kicker: string; meta: string[]; drawing?: ReportDrawing; figures?: ReportCalc[] }
-export interface ConvReport { look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
+export interface ConvReport { look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training' | 'instruction' | 'sop'; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
+export function documentLabel(report: ConvReport) {
+  if (report.form === 'presentation') return 'Presentation';
+  if (report.purpose === 'instruction') return 'Draft work instruction';
+  if (report.purpose === 'sop') return 'Draft SOP';
+  if (report.purpose === 'training') return 'Training';
+  return 'Report';
+}
 export const textDocument = (report: ConvReport) => report.form === 'report' && report.sections.length > 0 && report.sections.every(s => ['text', 'process', 'summary', 'recommendation'].includes(s.kind) && !s.evidence?.length && !s.chartId && !s.resultId);
 
 

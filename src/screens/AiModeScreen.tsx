@@ -504,7 +504,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -528,7 +528,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -589,7 +589,7 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
+function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   canLeave: { current: () => boolean };
   /** Stop the note and show Notes. The lines already kept stay there. */
@@ -619,6 +619,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   hall?: boolean;
   onHallExit?: () => void;
   /** The page beside Luna, when the person says “this line” or “this project” and names neither. */
+  manualLineId?: string;
   pageLineId?: string;
   pageProjectId?: string;
 }) {
@@ -1538,7 +1539,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       }
       const continuation = continuedBrief(latestWords, asked);
-      const plan = creationPlan(continuation ?? latestWords, asked);
+      const plan = creationPlan(continuation ?? latestWords, asked, currentThread(factsBeforeAsk.threads ?? [])?.scope.lineId ?? manualLineId);
       const {request, writing, site, note, digital} = plan;
       const instrument = plan.design?.design;
       const modelTurns = continuation ? asked.map((turn,i) => i === asked.length-1
@@ -1647,7 +1648,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         },
         today: longDay(),
         conversationId: cid,
-        preferences: digital ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         savedDocument: writing && !writing.html && !revision && !site && !currentThread(factsBeforeAsk.threads??[])?.job &&
@@ -1994,7 +1995,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       }
     }
-    const creation = creationPlan(text, turns);
+    const creation = creationPlan(text, turns, cur?.scope.lineId ?? manualLineId);
     const resumed = directed && !waits.current.size && study && study.id===cid
       ? unfinishedStudy(text,turns,draftsOf(study)) : undefined;
     if (resumed==='choose') {

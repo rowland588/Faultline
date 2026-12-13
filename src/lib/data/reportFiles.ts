@@ -10,7 +10,7 @@ import { learningMapSvg, lessonReading } from './learningMap';
 import { comparisonTable, guideAside, guideFigure, guideSectionFigure, type GuideFigure } from './guideFigures';
 import { stationSvg } from './presentationMedia';
 import { chartSvg, svgToPng } from './chartSvg';
-import { chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
+import { documentLabel, chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
 import { INK, INK2, LINE, MUTED, WARN, BRAND } from '../reportKit';
 
 export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string; /** The pictures of a report's photos; read from this device when not given (lib/data/reportPhotos). */ images?: ReadonlyMap<string, import('./reportPhotos').PhotoImage> }
@@ -92,7 +92,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       const { PRODUCT } = await import('../product');
       out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, note: i.report.sourceNote, target: i.report.sections.find(s => s.stage === 'Primary target')?.heading, art: drawn.get(art), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, h: PH, top: M } }));
     }
-  } else out.push(lean.leanBand(bandPage('REPORT · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
+  } else out.push(lean.leanBand(bandPage(documentLabel(i.report).toUpperCase() + ' · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
   if (i.report.sourceNote && !look) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
   const addGuideFigure = async (guide: GuideFigure) => {
     out.push(heading(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined, { size: 14 }));

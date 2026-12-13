@@ -127,6 +127,34 @@ describe('Luna and a machine’s manual', { timeout: 30_000 }, () => {
     const w = await reg.runCall(ctx({ isSuper: false, level: 'client' }), call('make_procedure', { documentId: 'd1', procedure: '2', as: 'sop' }), { confirmed: true });
     expect(w.ok).toBe(false);
   });
+  it('keeps long procedures, qualifications and warnings and does not turn a page of facts into an SOP', async () => {
+    const { db, reg } = await seed();
+    const { newConversation } = await import('../../colleague/conversation');
+    await db.putStudy(newConversation({ id: 'review', at: 12, name: 'Review' }));
+    const steps = Array.from({length: 11}, (_, i) => `${i+1}. Check the printed label against sample ${i+1}.`);
+    steps[4] += ' Compare the full date code and the whole ingredient list with the approved sample for the current product before recording the outcome.';
+    const page = ['5 Checking the packaging', 'Warning: Keep rejected packs separate.', ...steps].join('\n');
+    for (const [id, text] of [['checks',page],['facts','The weekly total was 920 good units.']]) {
+      await db.putStudy({ id, tool: 'doc', name: id + '.pdf — factory source',
+        facts: { docValues: { file: id + '.pdf', text } } as never,
+        uses: [], startedAt: 9, createdAt: 9, updatedAt: 9 });
+    }
+    const run = (sourceId: string) => reg.runCall(ctx({ conversationId: 'review' }),
+      call('make_procedure_from_source', { sourceId, as: 'instruction' }), { confirmed: false });
+    const ready = await run('checks');
+    expect(ready.ok && ready.says).toContain('1 procedure');
+    const refused = await run('facts');
+    expect(!refused.ok && refused.why).toContain('order of the steps');
+    const { outputsOfConversation } = await import('../data');
+    const chat = await db.getStudy('review');
+    if (!chat) throw Error('Missing conversation');
+    const { reports } = outputsOfConversation(chat);
+    expect(reports).toHaveLength(1);
+    expect(reports?.[0].purpose).toBe('instruction');
+    const body = reports?.[0].sections.map(s=>s.text).join(' ');
+    for (const line of steps) expect(body).toContain(line+' (p.1)');
+    expect(body).toContain('Warning: Keep rejected packs separate.');
+  });
   it('a file attached in chat becomes an SOP in the conversation — no machine, each step the file’s words with its page', async () => {
     const { db, reg } = await seed();
     const { newConversation } = await import('../../colleague/conversation');

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { checkSection, type ChartSpec, type Series } from '../outputs';
+import { processSteps, checkSection, type ChartSpec, type Series } from '../outputs';
 import { chartMedia, processMedia, stationSvg } from '../presentationMedia';
 
 const spec: ChartSpec = { title: 'Output', resultId: 'r', type: 'line', measure: 0 };
 const series: Series = { labels: ['A', 'B', 'C'], values: [2, null, -1], notes: [], unit: 'kg', total: 1, measure: 'Output', finding: 'Lower at C', mark: 0 };
 
 describe('illustrated presentations', () => {
+  it('numbers each source step once while retaining measurements and source references', () => {
+    expect(processSteps('1. Check sample (p.1)\n2. Record result (p.2)')).toEqual(['Check sample (p.1)', 'Record result (p.2)']);
+    expect(processSteps('1.5 kg first\n2.5 kg second')).toEqual(['1.5 kg first','2.5 kg second']);
+    expect(processSteps('3. Check sample\n4. Record result')).toEqual(['3. Check sample','4. Record result']);
+  });
   it('plots separate trend segments across missing readings and labels the endpoints exactly', () => {
     const media = chartMedia(spec, series);
     expect(media).toMatch(/class="lm-trace" d="M[^"]+M[^"]+"/);

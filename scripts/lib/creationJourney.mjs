@@ -63,11 +63,37 @@ export async function creationJourney(t) {
       buffer: Buffer.from(pdf.output('arraybuffer')),
     });
   await page.locator('[data-document-look]').last().waitFor();
-  await send('Turn this uploaded document into a work instruction');
+  await send('Turn this uploaded document into a work instruction and save as HTML');
   const instruction = await waitFor((data) => data.reports.some((r) => r.title.includes('work instruction')));
   assert.match(JSON.stringify(instruction.reports.at(-1)), /amber log/);
   assert.match(JSON.stringify(instruction.reports.at(-1)), /Packing-check.pdf/);
-  console.log('PASS source document used for work instruction despite two other reports');
+  const work = instruction.reports.at(-1);
+  assert.equal(work.purpose, 'instruction');
+  const artifact = () => page.evaluate(async (reportId) => {
+    const { standingArtifacts } = await import('/src/colleague/htmlArtifacts.ts');
+    return (await standingArtifacts()).filter(a => a.reportId === reportId);
+  }, work.id);
+  const preview = page.locator('[data-artifact-preview]');
+  await preview.waitFor({state:'attached'});
+  if (!await preview.isVisible()) {
+    await page.locator('.luna-file-receipt').filter({hasText:'Packing-check'}).last().click();
+  }
+  await preview.waitFor();
+  await page.frameLocator('[data-artifact-preview]').getByText(/Record the result in the amber log/).first().waitFor();
+  const web = await artifact();
+  assert.equal(web.length, 1);
+  assert.match(web[0].html, /Draft work instruction/);
+  assert.match(web[0].html, /amber log/);
+  assert.doesNotMatch(web[0].html, /Lesson ·|1\. Compare the label|coating thickness|Meeting process confirmation/);
+  await page.getByRole('button', { name: 'Close the work' }).click();
+  await page.locator('.ai-work.is-open').waitFor({ state: 'hidden' });
+  const card = page.locator('[data-report="' + work.id + '"]').first();
+  await card.locator('.ai-report-download summary').click();
+  const printed = await t.pdfText(() => card.locator('[data-report-pdf]').click(), 'instruction');
+  assert.match(printed, /DRAFT WORK INSTRUCTION/);
+  assert.match(printed, /amber log/);
+  assert.doesNotMatch(printed, /1\s+1\. Compare/);
+  console.log('PASS the uploaded PDF produced a single numbered draft, printable and saved as HTML');
   assert.equal(calls.length, 0);
   const sourceId = await page.evaluate(async (id) => {
     const { getStudy } = await import('/src/db.ts');
@@ -158,5 +184,6 @@ export async function creationJourney(t) {
   const reopened = await saved();
   assert.equal(reopened.drafts[0].id, online.drafts[0].id);
   assert.deepEqual(reopened.reports, online.reports);
+  assert.deepEqual((await artifact()).map(a => a.id), [web[0].id]);
   console.log('PASS same four reports and one editable draft after reload');
 }
