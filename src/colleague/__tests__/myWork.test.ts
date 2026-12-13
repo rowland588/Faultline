@@ -25,3 +25,23 @@ describe('personal workload',()=>{
     expect(approved([row],new Set(['1']))).toEqual([{title:'Yield',status:'Active',next:'',actions:[],outcome:'',situation:'',branches:[]}]);
   });
 });
+
+import {separate} from '../work/tracker';
+import {belongsTo} from '../work/CustomerFiles';
+import {pageFor} from '../work/Sheet';
+
+it('keeps business steps out of commitments and protects an assigned legacy task',()=>{
+  const conditions=[{id:'c',text:'Reliable process'}];
+  const first={id:'a',condition:'c',what:'Set the standard',who:'',due:'',done:false};
+  const assigned={...first,id:'b',what:'Personal follow up',who:'Me'};
+  const p=separate({...emptyPlan(),steps:undefined,conditions,actions:[first,assigned]});
+  expect(p.actions).toEqual([assigned]);
+  expect(p.steps).toEqual([{id:'a',condition:'c',what:first.what}]);
+  expect(separate(p)).toEqual(p);
+  expect(pageFor('Test',p).branches[0].steps).toEqual([first.what]);
+});
+it('does not surface ambiguous or unassigned files in the selected customer',()=>{
+  expect(belongsTo('Site A','site a','Site A')).toBe(true);
+  expect(belongsTo('Site A','Site A','Site B')).toBe(false);
+  expect(belongsTo('Site A',undefined,'')).toBe(false);
+});

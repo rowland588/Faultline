@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Client workspace.** Home opens Lever Trees, Data & analysis, Site work and My work for the selected customer. A3 landscape previews and client presentations use the same SVG. Conditions carry business steps. Only deliberately created commitments belong to the private tracker. Data and site lists open the original tools, conversations and outputs. Existing PDF exports are unchanged.
+
 **13 December · My Work.** On the personal home select a customer and open My Work. Start a workstream, switch between Action tracker and Lever Tree and save. Client review shows only approved sections in a separate tab. A named meeting agreement saves an action and can link to a shown condition. Progress without an owner saves to history. This is a screen experience with no PDF change.
 
 **13 December · Luna home.** The personal greeting uses the configured name and local time. My daily briefing shows priority types before opening, then the active customer’s existing action and problem evidence and latest matching dashboard. Opening a row goes to its original page. The prior single alert remains in conversations. Returning to the unscoped home keeps line walk, dashboards, voice and chat. No export or PDF changes.

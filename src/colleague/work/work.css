@@ -46,3 +46,17 @@
 .mw fieldset:has(.mw-plan){max-width:none}
 .mw,.mw header{background:color-mix(in srgb,var(--surface) 95%,Canvas)}
 .mw header{top:0;margin-bottom:6px;box-shadow:0 5px 0 color-mix(in srgb,var(--surface) 95%,Canvas)}
+.mw:has(.mw-nav),.mw:has(.mw-sheet){width:min(96vw,1280px);max-height:96dvh}
+.mw .mw-nav{margin:0 0 12px;border-bottom:1px solid var(--line);gap:16px}
+.mw .mw-nav button{border-radius:0;padding:8px 2px;background:transparent;border-bottom:3px solid transparent}
+.mw .mw-nav [aria-pressed=true]{border-color:var(--accent);color:var(--ink)}
+.mw-plan-page{margin:12px auto 28px}
+.mw-sheet{margin:12px auto;background:#faf8f4;overflow:auto;border:1px solid var(--line)}
+.mw-sheet svg{display:block;width:100%;max-height:max(410px,calc(96dvh - 300px))}
+.mw .mw-file{display:grid;grid-template-columns:100px 1fr auto;gap:12px;width:100%;align-items:center;margin-top:8px;text-align:left;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .mw-sheet svg{min-width:920px;max-height:none}
+ .mw .mw-nav{gap:10px}.mw .mw-nav button{font-size:13px}
+ .mw .mw-file{grid-template-columns:1fr}.mw-open{padding:12px;flex-wrap:wrap}
+ .mw-open span:first-child{font-size:16px}.mw-open span+span{font-size:12px}
+}

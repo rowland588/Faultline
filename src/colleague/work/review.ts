@@ -1,3 +1,4 @@
+import {drawSheet} from './Sheet';
 import {Ear,joinWords,recognitionOf,troubleSaid} from '../../tools/talk/hearing';
 import type {Stream} from './tracker';
 
@@ -11,8 +12,9 @@ export function approved(rows:Stream[],picked:Set<string>){
     return {
       title:s.title,status:p.status,next:picked.has(s.id+'-next')?p.next:'',
       situation:outcome && picked.has(s.id+'-now')?p.situation||'':'',outcome,
-      branches:conditions.map(c=>({condition:c.text,steps:shown.filter(a=>a.condition===c.id).map(label)})),
-      actions:shown.filter(a=>!conditions.some(c=>c.id===a.condition)).map(label)
+      ...(outcome && p.layout ? {layout:p.layout} : {}),
+      branches:conditions.map(c=>({condition:c.text,steps:(p.steps||[]).filter(a=>a.condition===c.id).map(a=>a.what)})),
+      actions:shown.map(label)
     };
   });
 }
@@ -36,7 +38,17 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     article{padding:24px;margin:20px 0;background:white;border-radius:18px;border-left:5px solid #11868b}
     p{margin:.5em 0}button{padding:14px 20px;border:none;border-radius:12px;color:white;background:#16405b;font:inherit;cursor:pointer}
   `,d.head);
-  add('header','WORKSTREAM REVIEW');add('h1',client);
+  if(!items.some(i=>i.outcome)){add('header','WORKSTREAM REVIEW');add('h1',client);}
+  else add('style',`
+    body{max-width:none;padding:0;margin:0;background:#faf8f4}
+    article{padding:0;margin:0;background:#faf8f4;border:0}
+    article>svg{display:block;width:100%;height:calc(100dvh - 64px)}
+    article>details,article>p,article>h2,article>small{max-width:940px;margin:auto;padding:8px 20px}
+    article>details:not([open]){padding:0 155px 0 16px}
+    body>button{position:fixed;bottom:6px;right:10px;font-size:14px}
+    @media(max-width:700px){article{overflow-x:auto}article>svg{min-width:1040px;height:auto}}
+    @media print{@page{size:A3 landscape;margin:0}details,button{display:none}article>svg{height:100vh}}
+  `,d.head);
   add('style',`
     details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding:8px 0;color:#086875;font-weight:600}
     input,textarea{display:block;font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:8px 0;border:1px solid #bad0d9;border-radius:10px}
@@ -49,23 +61,10 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
   view.addEventListener('pagehide',stop,{once:true});
   for(const item of items){
     const card=add('article','');
-    add('small',item.status,card);add('h2',item.title,card);
-    const branches:HTMLElement[]=[];
     if(item.outcome){
+      card.append(drawSheet(d,client,item));
       if(item.situation)add('p','Where we are now · '+item.situation,card);
-      const root=add('h3',item.outcome,card);
-      root.style.cssText='background:#114759;color:white;padding:18px;text-align:center;border-radius:12px';
-      if(item.branches.length)add('small','WHAT NEEDS TO BE TRUE',card);
-      const grid=add('div','',card);
-      grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;border-top:2px solid #13818a;margin:12px 0';
-      for(const branch of item.branches){
-        const column=add('section','',grid);
-        column.style.cssText='padding:14px;border-top:5px solid #13818a;background:#edf7f8;border-radius:0 0 12px 12px';
-        add('b',branch.condition,column);
-        for(const step of branch.steps)add('p',step,column);
-        branches.push(column);
-      }
-    }
+    }else{add('small',item.status,card);add('h2',item.title,card);}
     if(item.next) add('p','Next step · '+item.next,card);
     for(const action of item.actions) add('p',action,card);
     if(item.status==='Complete')continue;
@@ -79,7 +78,7 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     const who=input('Owner · leave blank for a progress update');
     const due=input('Due date','date');
     const select=d.createElement('select');
-    if(branches.length){
+    if(item.branches.length){
       add('label','Link action to a condition',box).append(select);
       select.style.cssText='display:block;width:100%;padding:12px;font:inherit;margin-bottom:10px';
       for(const label of ['Independent action',...item.branches.map(b=>b.condition)])add('option',label,select);
@@ -124,8 +123,7 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
         await save(item.title,words,owner,day,branch);
         if(finished)return;
         const line=[words,owner,day,owner?'Open':'Update'].filter(Boolean).join(' · ');
-        if(branches[branch])add('p',line,branches[branch]);
-        else card.insertBefore(add('p',line,card),box);
+        card.insertBefore(add('p',branch>=0?item.branches[branch].condition+' · '+line:line,card),box);
         clear();info.textContent='Saved in My Work.';box.removeAttribute('open');
       }catch{info.textContent='Save not confirmed. Reopen My Work to check before retrying.';}
       finally{lock(false);}

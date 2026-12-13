@@ -16,13 +16,13 @@ async function readDay():Promise<Brief>{
   const scope=await activeClientNow();
   const client=scope.client;
   if(!client) return {client:'',items:[]};
-  const [items, shelf]=await Promise.all([openingBrief(Date.now(),client),dashboardsInHand().catch(()=>({items:[]}))]);
+  const [items, shelf]=await Promise.all([openingBrief(Date.now(),client).catch(()=>[]),dashboardsInHand().catch(()=>({items:[]}))]);
   const latest=shelf.items.find(({artifact})=>(artifact.client || artifact.recipe?.client)===client);
   const dashboard=latest && {title:latest.artifact.title,href:dashboardWorkHref(latest.artifact)};
   return {client,items,dashboard};
 }
 
-export function AssociateHome({email,preferred,owner}:{owner:string;email?:string;preferred:string}){
+export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)=>void;owner:string;email?:string;preferred:string}){
   const [now,setNow]=useState(()=>new Date());
   const [day,setDay]=useState<Brief>();
   const [failed,setFailed]=useState(false);
@@ -56,19 +56,19 @@ export function AssociateHome({email,preferred,owner}:{owner:string;email?:strin
     <div className="associate-id">Luna <span>·</span> Your manufacturing associate</div>
     <h1>{intro}{name?', '+name:''}</h1>
     <div className="associate-date">{date}{day?.client && <> · <strong>{day.client}</strong></>}</div>
-    {day && <MyWork key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
+    {day && <MyWork onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
     <button type="button" className="associate-open" onClick={()=>ref.current?.showModal()} aria-haspopup="dialog">
-      <span><b>My daily briefing</b><small>{failed?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Review today’s actions':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
+      <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Review today’s actions':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
       <span aria-hidden="true">→</span>
     </button>
     <dialog ref={ref} aria-label="My daily briefing" className="associate-sheet" onKeyDown={e=>e.stopPropagation()}>
       <div className="associate-id">For you · {date}</div>
       <h2>{day?.client || 'My daily briefing'}</h2>
-      {failed?<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry briefing</button>:!day?<p>Checking saved work…</p>:!day.client?
+      {failed || (day?.client && !day.items.length)?<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry briefing</button>:!day?<p>Checking saved work…</p>:!day.client?
         <><p>Choose a customer at the top of Luna to see their priorities. You can also start a walk or ask me to prepare a study without a customer.</p>
         <p>Try “Help me plan a study to separate batch variation from divider variation.”</p></>:
         <>
-          <p>From recorded actions and problems</p>
+          <p>Operational actions and problems · private work is in My work</p>
           {day.items.map(item=><button key={item.key} type="button" onClick={()=>go(item.to)}>
             <b>{item.key==='clear'?'Review actions':item.word}</b>
             {item.key==='clear'?'No overdue or upcoming actions or newly raised problems found in this review.':item.says}

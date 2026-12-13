@@ -30,7 +30,7 @@ export function RoomLessonExample({
   const lesson = lessonAt(demo.lesson);
   if (lesson.id === 'partner') return (
     <><ol className="room-demo-partner">
-      <li><b>My Work</b><span>Start a Dough weights workstream. In Lever Tree add a condition and a step. Assign that same step in Action tracker. Save, then choose the details for Client review. My daily briefing still opens existing operational actions.</span></li>
+      <li><b>My Work</b><span>Open Client workspace. Add a purpose, condition and business step to a Lever Tree. Preview the plan for the client. In My work, create a separate private workstream and link it to that step. Browse saved results in Data & analysis.</span></li>
       <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
       <li><b>The HTML</b><span>If an update leaves out a day, line or shift I can identify, I keep the dashboard and flag the date and missing group.</span></li>
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>

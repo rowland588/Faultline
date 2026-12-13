@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
-import {newTask,type Plan,type Task} from './tracker';
+import {type Plan} from './tracker';
 
 type Proposal={condition:string;steps:string[]};
 export function proposal(reply:string):Proposal[]{
@@ -13,8 +13,9 @@ export function proposal(reply:string):Proposal[]{
     return data.map(p=>({condition:p.condition,steps:p.steps}));
   }catch{return [];}
 }
-export function LeverPlan({plan,patch,task}:{plan:Plan;patch:(changes:Partial<Plan>)=>void;task:(id:string,changes:Partial<Task>)=>void}){
+export function LeverPlan({plan,patch}:{plan:Plan;patch:(changes:Partial<Plan>)=>void}){
   const branches=plan.conditions||[];
+  const all=plan.steps||[];
   const [suggestions,setSuggestions]=useState<Proposal[]>([]);
   const [waiting,setWaiting]=useState(false);
   const [error,setError]=useState('');
@@ -36,7 +37,7 @@ export function LeverPlan({plan,patch,task}:{plan:Plan;patch:(changes:Partial<Pl
   };
   const add=(text='',steps:string[]=[])=>{
     const id=crypto.randomUUID();
-    patch({conditions:[...branches,{id,text}],actions:[...plan.actions,...steps.map(what=>({...newTask(),condition:id,what}))]});
+    patch({conditions:[...branches,{id,text}],steps:[...all,...steps.map(what=>({id:crypto.randomUUID(),condition:id,what}))]});
   };
   const change=(fields:Partial<Plan>)=>{setSuggestions([]);setError('');patch(fields);};
   return <div className="mw-plan">
@@ -50,23 +51,17 @@ export function LeverPlan({plan,patch,task}:{plan:Plan;patch:(changes:Partial<Pl
       <ul>{s.steps.map((step,j)=><li key={j}>{step}</li>)}</ul>
       <button type="button" onClick={()=>{add(s.condition,s.steps);setSuggestions(suggestions.filter(v=>v!==s));}}>Add this branch</button></section>)}
     <h3>What needs to be true</h3>
-    <p>Each step is an action in the tracker. Set owners and due dates there.</p>
+    <p>Describe what the business needs to do. These steps stay on the plan and do not add to your workload.</p>
     <div className="mw-branches">{branches.map((c,i)=>{
-      const steps=plan.actions.filter(a=>a.condition===c.id);
+      const steps=all.filter(a=>a.condition===c.id);
       return <section key={c.id}>
         <label>Condition {i+1}<textarea required value={c.text} onChange={e=>patch({conditions:branches.map(b=>b===c?{...b,text:e.target.value}:b)})}/></label>
-        <small>Tangible steps · {steps.filter(s=>s.done).length} of {steps.length} done</small>
-        {steps.map((a,j)=><label key={a.id}>Step {j+1}<textarea required value={a.what} onChange={e=>task(a.id,{what:e.target.value})}/><small>{[a.who||'Unassigned',a.due,a.done?'Done':'Open'].filter(Boolean).join(' · ')}</small></label>)}
-        <button type="button" onClick={()=>patch({actions:[...plan.actions,{...newTask(),condition:c.id}]})}>+ Add step</button>
+        <small>Tangible steps</small>
+        {steps.map((a,j)=><label key={a.id}>Step {j+1}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/><button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button></label>)}
+        <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
         {!steps.length && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;
     })}</div>
     <button type="button" onClick={()=>add()}>+ Add condition</button>
   </div>;
-}
-
-export type BranchView={condition:string;steps:string[]};
-export function TreeView({situation,outcome,branches}:{situation:string;outcome:string;branches:BranchView[]}){
-  return <>{situation && <p>Now · {situation}</p>}<div className="mw-root">{outcome}</div>
-    <div className="mw-branches">{branches.map((b,i)=><section key={i}><b>{b.condition}</b>{b.steps.map((a,j)=><p key={j}>{a}</p>)}</section>)}</div></>;
 }
