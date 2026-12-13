@@ -60,7 +60,7 @@ export function LeverPlan({plan,patch}:{plan:Plan;patch:(changes:Partial<Plan>)=
         <small>Tangible steps</small>
         {steps.map(({node:a,path,children})=><label key={a.id}>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}</label>)}
         <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
-        {!steps.length && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
+        {!steps.length && !plan.actions.some(a=>a.condition===c.id) && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;
     })}</div>
     <button type="button" onClick={()=>add()}>+ Add condition</button>

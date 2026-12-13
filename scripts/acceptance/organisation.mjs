@@ -23,7 +23,17 @@ import { openApp } from '../lib/tocBrowser.mjs';
 const t = await openApp({ width: 1360, height: 900 });
 const { page, ok } = t;
 const originalGo = t.go;
-t.go = async (...args) => { await originalGo(...args); if (args[0] === '#/factory') { const fold = page.locator('[data-fold="setup-business"]'); if (await fold.count() && !await fold.evaluate(e => e.classList.contains('is-open'))) await fold.locator(':scope > .fold-h > .fold-toggle').click(); } };
+t.go = async (...args) => {
+  await originalGo(...args);
+  if (args[0] !== '#/factory') return;
+  // On a cold route the fold may mount after the shell. A one-off count
+  // skipped opening it and left both administrator and viewer checks empty.
+  const fold = page.locator('[data-fold="setup-business"]');
+  await fold.waitFor({state:'visible',timeout:30000});
+  if (!await fold.evaluate(e => e.classList.contains('is-open')))
+    await fold.locator(':scope > .fold-h > .fold-toggle').click();
+  await fold.locator('[data-business-name]').waitFor({state:'visible',timeout:30000});
+};
 
 const sd = await t.seed();
 const settle = ms => page.waitForTimeout(ms);

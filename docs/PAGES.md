@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Luna · Client workspace · 13 December 2026
+
+Lever Trees → Meeting actions lists each agreement, its condition, owner and due date. Mark it complete or reopen it here. Wait for the saved confirmation. A conflict offers Reload workspace. Proposals stay on the landscape sheet. My work → New workstream can privately reference a proposal. Only explicitly approved material goes into a presentation. Site work and Data & analysis exclude ambiguous ownership, including other threads of the same conversation.
+
 **13 December · Client workspace.** Home opens Lever Trees, Data & analysis, Site work and My work for the selected customer. A3 landscape previews and client presentations use the same SVG. Conditions carry business steps. Only deliberately created commitments belong to the private tracker. Data and site lists open the original tools, conversations and outputs. Existing PDF exports are unchanged.
 
 **13 December · My Work.** On the personal home select a customer and open My Work. Start a workstream, switch between Action tracker and Lever Tree and save. Client review shows only approved sections in a separate tab. A named meeting agreement saves an action and can link to a shown condition. Progress without an owner saves to history. This is a screen experience with no PDF change.

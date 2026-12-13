@@ -5,7 +5,7 @@ import {customerKey} from '../../lib/customers';
 import {nav} from '../../state/useRoute';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
-import {attention,emptyPlan,loadWork,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
+import {attention,changeAgreement,emptyPlan,loadWork,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
 import {approved,present} from './review';
 import {Sheet,pageFor} from './Sheet';
 import {CustomerFiles} from './CustomerFiles';
@@ -23,6 +23,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   const [links,setLinks]=useState<Link[]>([]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState<{stream:string;text:string}>();
   const [page,setPage]=useState<'list'|'edit'|'select'|'preview'>('list');
   const [current,setCurrent]=useState<Stream>();
   const [plan,setPlan]=useState(emptyPlan);
@@ -37,7 +38,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   const generation=useRef(0);
   const reload=()=>{
     const n=++generation.current;
-    setError('');setReady(false);
+    setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
     void loadWork(owner,client).then(list=>{
       if(n===generation.current){setRows(list);setReady(true);}
@@ -82,6 +83,23 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
     }catch(e){if(n===generation.current)setError(message(e));}
     finally{setBusy(false);}
   };
+  const agreement=async(stream:Stream,id:string,done:boolean)=>{
+    if(busy)return;
+    const n=generation.current;
+    setBusy(true);setError('');setNotice({stream:stream.id,text:'Saving…'});
+    try{
+      const updated=changeAgreement(stream.plan,id,done);
+      const saved=await saveWork(owner,client,stream.title,updated,stream);
+      if(n!==generation.current)return;
+      if(saved.id!==stream.id || saved.revision!==stream.revision+1 ||
+          !saved.plan.actions.some(a=>a.id===id && a.done===done))
+        throw Error('Save not confirmed. Reload the workspace to check.');
+      setRows(list=>list.map(row=>row.id===saved.id?saved:row));
+      setNotice({stream:stream.id,text:done?'Action completed.':'Action reopened.'});
+    }catch(e){
+      if(n===generation.current){setNotice(undefined);setError(message(e));}
+    }finally{setBusy(false);}
+  };
   const choice=(id:string,text:string)=><label className="mw-check" key={id}><input type="checkbox" checked={picked.has(id)} onChange={()=>{
     const next=new Set(picked);if(next.has(id))next.delete(id);else next.add(id);setPicked(next);
   }}/>{text}</label>;
@@ -109,6 +127,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
       <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'My Work'}</h2></div>
       <button disabled={busy} onClick={()=>{if(page==='list')dialog.current?.close();else {setError('');setPage(page==='preview'?'select':'list');}}}>{page==='list'?'Close':page==='edit'?'Cancel':'Back'}</button></header>
       {!client || !owner?<p>{!owner?'Sign in to manage your work.':'Choose or add a customer at the top of Luna, then open My Work.'}</p>:page==='list'?<>
+        <div ref={el=>{if(el)el.inert=busy;}}>
         <nav className="mw-tabs mw-nav" aria-label="Customer workspace">
           <button aria-pressed={tab==='plans'} onClick={()=>setTab('plans')}>Lever Trees</button>
           <button aria-pressed={tab==='files'} onClick={()=>setTab('files')}>Data &amp; analysis</button>
@@ -127,12 +146,22 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
               setPage('preview');
             }}>Preview for client</button></div>
-            {s.plan.kind==='tree' && s.plan.actions.length>0 && <details><summary>Meeting actions ({s.plan.actions.length})</summary>
-              {s.plan.actions.map(a=><p key={a.id}>{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</p>)}</details>}
+            {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
+              <summary>Meeting actions · {s.plan.actions.filter(a=>!a.done).length} open of {s.plan.actions.length}</summary>
+              {s.plan.actions.map(a=>{
+                const condition=s.plan.conditions?.find(c=>c.id===a.condition);
+                return <label className="mw-check" key={a.id}>
+                  <input type="checkbox" checked={a.done} disabled={busy}
+                    onChange={e=>void agreement(s,a.id,e.target.checked)}/>
+                  <span>{a.what}<small>{[a.done?'Complete':'Open',a.who,a.due&&date(a.due),condition?.text].filter(Boolean).join(' · ')}</small></span>
+                </label>;
+              })}
+              {notice?.stream===s.id && <p role="status">{notice.text}</p>}
+            </details>}
           </div>)}
         </>:<>
           <div className="mw-tools"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button>
-          {!!rows.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
+          {!!personal.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           <div className="mw-tabs">{['Open','Due','Waiting','Complete'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} {f==='Open'?active.length:f==='Due'?active.filter(r=>attention(r.plan)).length:personal.filter(r=>r.plan.status===f).length}</button>)}</div>
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
           <div className="mw-list">{visible.map(s=><button className="mw-row" key={s.id} onClick={()=>edit(s)}>
@@ -144,6 +173,8 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
           <p>“Create a workstream called Dough weights”</p><p>“Update the Dough weights tracker to Engineering visited today”</p>
           <p>“On the Dough weights tracker, ask Sam to check the batch records”</p><p>“Set my next step for Dough weights to review the readings”</p></details>
         </>}
+        </div>
+        {error && ready && tab==='plans' && <button disabled={busy} onClick={reload}>Reload workspace</button>}
       </>:page==='edit'?<form onSubmit={e=>{e.preventDefault();void save();}}>
         <fieldset disabled={busy}>
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>

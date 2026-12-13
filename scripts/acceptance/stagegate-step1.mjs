@@ -83,6 +83,8 @@ const truth = () => page.evaluate(async pid => {
 /* ---- 1 · the pace says when ---- */
 let tr = await truth();
 await go(J);
+// The loading message can disappear before the project card mounts.
+await page.locator('.ot-pace').first().waitFor({state:'visible',timeout:30000});
 ok(tr.pace?.kind === 'unplanned' && await words('.ot-pace') === `${tr.pace.text} ${tr.pace.working}`, `1 pace, the seed: "${await words('.ot-pace')}"`);
 await page.evaluate(async pid => {
   const t = await import('/src/db/testing.ts'); const { addDays, todayISO } = await import('/src/lib/weeks.ts');

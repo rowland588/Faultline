@@ -1,5 +1,9 @@
 # Rowland and Luna · implementation brief for Codex
 
+## Customer plan acceptance · 13 December 2026
+
+Use a five-condition A3 plan. Present one selected branch, record an agreement against it, return later, complete it, reload and reopen it. Preserve its ID and attribution. Reject an older edit if the revision changed. My work starts empty and a new private link never copies notes to the presentation. Exercise luna-visual-tree, luna-my-work and luna-customer-workspace in scripts/acceptance. Browser fixtures simulate storage and speech. Real tenant and microphone checks remain separate.
+
 Rowland Glew is the principal manufacturing consultant. Luna is his AI manufacturing associate. The client supplies authorised information and receives reviewed work. Rowland directs the engagement, exercises judgement, owns the relationship and approves commitments. Luna prepares, investigates, challenges privately and follows through on the evidence.
 
 Use this brief with [product direction](DIRECTION.md), [release evidence](STATE.md) and [the active delivery checkpoint](https://github.com/rowland588/Faultline/issues/221). Check current main and open PRs first. Keep one active delivery path. Each release must save Rowland time, improve a decision or demonstrate value to a client. Show that with a real task and its saved result. Do not infer production readiness from a proposal below.

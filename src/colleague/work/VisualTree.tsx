@@ -132,7 +132,7 @@ export function VisualTree({privateWork,client,title,setTitle,plan,patch,busy,sa
                   <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
-                    <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
+                    !plan.actions.some(a=>a.condition===c.id) && <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
                 </div>
                 {nodes(c.id,String(i+1))}
               </li>;

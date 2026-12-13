@@ -30,7 +30,7 @@ export function RoomLessonExample({
   const lesson = lessonAt(demo.lesson);
   if (lesson.id === 'partner') return (
     <><ol className="room-demo-partner">
-      <li><b>My Work</b><span>Open Client workspace and choose Open visual tree. Type the purpose and press Enter to add a condition, then Enter again to add a business step. Select a step, open Ask Luna and ask what is missing. Request a change, review it and say “apply changes”. Save the tree. Preview the plan for the client. In My work, create a separate private workstream and link it to that step. Browse saved results in Data & analysis.</span></li>
+      <li><b>Client workspace</b><span>Open a visual tree. Press Enter after the purpose to add a condition, then again for a step. Select it and ask Luna what’s missing. Review the suggestion, say “apply changes” and save. Preview the plan for the client. Record the agreed owner and tick off the action under Meeting actions. Link a private follow-up in My work. Reopen results in Data & analysis.</span></li>
       <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
       <li><b>The HTML</b><span>If an update leaves out a day, line or shift I can identify, I keep the dashboard and flag the date and missing group.</span></li>
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
