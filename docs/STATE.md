@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Keep the reply on screen · 13 December 2026
+
+The first release gate and a local replay lost the answer briefly beside the daily briefing. The chat now displays the committed conversation before clearing streamed words. Older reads cannot overwrite a newer result. The existing Today acceptance script observes the whole transition and queues a follow-up while the first answer is pending. The same screen handles document requests. Repeat the document and job journeys with the final head.
+
 ## Conversation after a completed job · 13 December 2026
 
 The [blind OpenAI run](https://github.com/rowland588/Faultline/actions/runs/49059484131) passed the three numerical and saved-result tasks. Its closing turn exposed a separate defect. The app put the original request and progress announcements in front of the final answer, collapsed lists and applied a past job’s limit to subsequent answers. Two deterministic regressions reproduced those issues. A successful plan update in the current turn now scopes the closing limit. Keep the plan, working steps and checks, then show the final answer. When progress is dropped the playback position accounts for any answer already queued. Exercise `node scripts/acceptance/luna-job.mjs`, the colleagueAsk, speech and job tests, and the existing room demo.

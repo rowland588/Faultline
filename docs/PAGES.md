@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Side panel replies.** The current answer stays visible through the transition from streamed text to the saved conversation. A question asked during that answer waits its turn. This changes no issued paper.
+
 **13 December · Completed work in chat and Talk.** While Luna works the current step can show above the plan. When a job finishes, the reply gives the result. Open the folded plan for the request and step history. An old plan cannot shorten later answers. The generated files and PDFs are unchanged.
 
 **13 December · Updating Excel history.** In an open dashboard choose Data sources and correct a period or replace its history. If the file leaves out a previously recorded date on a checked worksheet, the message names the file, worksheet and first missing date. The last dashboard remains open. The room example explains this protection. A previously issued PDF stays unchanged.

@@ -632,7 +632,18 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   const { projects } = useProjects();
   const [study, setStudy] = useState<ToolStudy | null | undefined>(id ? undefined : null);
   const sid = useRef<string | undefined>(id);
-  const reload = useCallback(async () => { if (sid.current) setStudy((await getStudy(sid.current)) ?? null); }, []);
+  const reads = useRef({ requested: 0, applied: 0 });
+  const reload = useCallback(async () => {
+    const target = sid.current;
+    if (!target) return;
+    const request = ++reads.current.requested;
+    const record = await getStudy(target);
+    if (target === sid.current && request > reads.current.applied) {
+      reads.current.applied = request;
+      setStudy(record ?? null);
+    }
+    return record;
+  }, []);
   useEffect(() => { void reload(); return onDataChange(() => void reload()); }, [reload]);
 
   const facts = study ? factsOfConversation(study) : undefined;
@@ -1801,6 +1812,9 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             : end.suggestions;
           return { ...rest, ...(dashboardRef ? {artifactId:dashboardRef.id} : {}), ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };
         });
+        // Commit the stored turn to this view before finally clears the live
+        // words. A background data-change notification can arrive later.
+        const storedReplyStudy = sid.current === cid ? await reload() : undefined;
         let dashboardSaid = '';
         if (revision?.html && [...steps.values()].some(step => step.status === 'done' && step.refs.some(ref =>
           ref.kind === 'convreport' && ref.id.split('@')[0] === revision.report.id))) {
@@ -1832,7 +1846,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: dashboardSaid, byCode: true });
           }
         } else if (!end.stopped && shownNow.current && !stopAsk.current && !visualDismissed.current) {
-          const record = await getStudy(cid);
+          const record = storedReplyStudy;
           const finished = record && turnsOfConversation(factsOfConversation(record)).find(t => t.id === rid);
           if (record && finished) {
             const o = outputsOfConversation(record);
