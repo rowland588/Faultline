@@ -22,7 +22,7 @@ export interface CapCtx {
   actionOperation?: string;
   reportOperation?: string;
   documentBasis?: string;
-  documentPurpose?: 'training';
+  documentPurpose?: 'training' | 'instruction' | 'sop';
   callId?: string;
   email?: string;
   /** The person's name on the actions (lib/forYou myName). */

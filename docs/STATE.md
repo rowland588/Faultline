@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Source drafts that keep their purpose · 13 December 2026
+
+The synthetic phone upload exposed repeated numbering in print, lesson headings on a work instruction and an eight-step diagram limit. The saved purpose now carries into the chat card, HTML and PDF. Render a long procedure as complete text. Refuse an overlarge extract or unknown step order before saving. Replay the manuals and presentationMedia tests plus luna-observation-sheet. See [221](https://github.com/rowland588/Faultline/issues/221) for release status.
+
 ## One brief for manufacturing outputs · 13 December 2026
 
 The shared [creation plan](LUNA-CREATION.md) uses the current conversation for both local and model-assisted delivery. The Unit 2 acceptance case exercises separate weights, measured speed, a real two-page PDF and five Excel charts. The authored-form path checks fields before saving. Work instructions from an uploaded document require a content read. Ordinary meeting capture stays in Notes. Home and Notes each use a single Start line walk action. Resume belongs to the saved walk.

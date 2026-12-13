@@ -314,20 +314,30 @@ function draftFromPages(d: DocPages, as: FromAs, want?: string, name?: string): 
     text: `Taken from “${d.name}”. Every step is the file’s own words with its page. Nothing was added that the file does not say. It is a draft — not an agreed site procedure.`,
   }];
   if (!list.length) {
-    const pages = d.pages.map((p, i) => p.trim() ? `p.${i + 1}: ${p.trim().slice(0, 1400)}` : '').filter(Boolean);
+    const pages = d.pages.map((p, i) => p.trim() ? `p.${i + 1}: ${p.trim()}` : '').filter(Boolean);
     if (!pages.length) return { why: `“${d.name}” has no words the app can read.` };
-    sections.push({ kind: 'text', heading: 'What the file says', text: `“${d.name}” gives no procedure as numbered steps the app can read. Below is what it says, by page — never steps invented from it.\n\n${pages.slice(0, 6).join('\n\n')}` });
+    if (as === 'instruction' || as === 'sop')
+      return { why: `I can read “${d.name}”, but I can’t confirm the order of the steps. Which section describes the task in order?` };
+    if (pages.join('\n\n').length > 5800)
+      return { why: `Which pages of “${d.name}” should I use? There is too much for a single extract.` };
+    sections.push({ kind: 'text', heading: 'What the file says', text: pages.join('\n\n') });
     return { title, sections };
   }
-  const room = Math.max(1, REPORT_SECTIONS_MAX - sections.length - 1);
-  for (const proc of list.slice(0, room)) {
-    sections.push({ kind: 'process', heading: proc.title, text: proc.steps.map(st => `${st.n}. ${st.text} (p.${st.page})`).join('\n') });
+  const narrow = { why: `There is too much for one draft without losing detail. Which procedure in “${d.name}” should I use?` };
+  if (list.length + sections.length + Number(list.some(p => p.warnings.length)) > REPORT_SECTIONS_MAX) return narrow;
+  for (const proc of list) {
+    const lines = proc.steps.map(st => `${st.n}. ${st.text} (p.${st.page})`);
+    if (lines.join('\n').length > 6000) return narrow;
+    // Compact diagrams have a short-label budget. Switch the presentation,
+    // never discard the rest of the procedure to make the diagram fit.
+    const compact = lines.length <= 8 && lines.every(line => line.length <= 120);
+    sections.push({ kind: compact ? 'process' : 'text', heading: proc.title, text: lines.join(compact ? '\n' : '\n\n') });
   }
   const warns = list.flatMap(p => p.warnings);
   if (warns.length && sections.length < REPORT_SECTIONS_MAX) {
     sections.push({ kind: 'text', heading: 'Warnings in the file', text: warns.map(w => `From “${d.name}”, p.${w.page}: ${w.text}`).join('\n') });
   }
-  if (list.length > room && sections[0].text) sections[0].text += ` ${list.length - room} further procedure${list.length - room === 1 ? '' : 's'} in the file were not copied — name one to draft that.`;
+  if (sections.some(section => (section.text?.length ?? 0) > 6000)) return narrow;
   return { title, sections };
 }
 
@@ -349,11 +359,11 @@ export const makeProcedureFromSourceCap: Capability = {
     const draft = draftFromPages(d, input.as, input.procedure, input.name);
     if ('why' in draft) return { ok: false, why: draft.why };
     const basis = `Based on “${d.name}”. Each step cites the page it was read from.`;
-    const r = await buildReport.run({ ...ctx, documentBasis: basis, ...(input.as === 'training' ? { documentPurpose: 'training' as const } : {}) }, {
+    const r = await buildReport.run({ ...ctx, documentBasis: basis, ...(input.as === 'presentation' ? {} : { documentPurpose: input.as }) }, {
       title: draft.title, form: input.as === 'presentation' ? 'presentation' : 'report', sections: draft.sections,
     });
     if (!r.ok) return r;
-    const n = draft.sections.filter(s => s.kind === 'process').length;
+    const n = input.procedure ? 1 : proceduresOf(d.pages).length;
     const word = FROM_WORD[input.as];
     return { ...r, refs: [...r.refs, refOf(d)], data: { ...(typeof r.data === 'object' && r.data ? r.data : {}), sourceId: d.id, procedures: n },
       says: `${r.says} ${n ? `${n} procedure${n === 1 ? '' : 's'} as a ${word} from “${d.name}”, each step the file’s own words with its page.` : `“${d.name}” gave no numbered steps — the ${word} is the file’s own words by page, nothing added.`} It is a draft in this chat, not on a machine.` };

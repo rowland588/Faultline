@@ -28,3 +28,7 @@ The checks above are release criteria. Individual adapters still own their rende
 ## Repeatable phone proof
 
 `scripts/acceptance/luna-observation-sheet.mjs` also runs `scripts/lib/creationJourney.mjs`. It creates a meeting form and an unrelated SPC sheet, uploads a synthetic PDF through the ordinary file control, converts it to a work instruction, rejects a missing filename, reuses the same file in a briefing and checks the source note. An incomplete digital tool call must fail without a write. The corrected call saves one editable draft. Reload must preserve four separate reports and that same draft. File handling, document tools and storage are real. The provider responses are scripted. Keep the original filename from the registered source even when the Library label differs.
+
+## Reading a procedure
+
+The phone replay asks for a work instruction and HTML together. The download must contain a draft label, one step number per row, the source and the same packaging check as the saved HTML. Reload must retain the artifact ID and the unrelated reports. A procedure longer than eight steps or with long qualifications uses numbered text. Keep the warnings. When the source does not establish a sequence, ask where to find one. Never issue a clipped extract as an instruction.
