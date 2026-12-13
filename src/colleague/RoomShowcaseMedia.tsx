@@ -1,3 +1,4 @@
+import { wasteBrief, wasteColumns } from './wasteStudy';
 import { briefingQuestion } from '../lib/data/mediaEdition';
 import { useEffect, useState, useRef } from 'react';
 import {
@@ -43,6 +44,22 @@ export function DemoFilm({ paused, onEnded }: { paused: boolean; onEnded: () => 
     </video>
   );
 }
+function SampleStudy() {
+  const [corrected, setCorrected] = useState(false);
+  const brief = 'Start at 1000. Record bread and dough waste in lb. Sample every 15 minutes.';
+  const change = ' Actually use 1200 instead.';
+  const study = wasteBrief(brief + (corrected ? change : ''));
+  if (!study) return null;
+  return <details>
+    <summary>Try a trial sheet</summary>
+    <p>{brief}{corrected && change}</p>
+    <button type="button" className="linkish" onClick={() => setCorrected(!corrected)}>
+      {corrected ? 'Undo correction' : 'Change starting speed to 1200'}
+    </button>
+    <p aria-live="polite">Set speed {study.start} · Every {study.intervalMinutes} min · {wasteColumns(study).slice(5).join(' · ')}</p>
+  </details>;
+}
+
 export function DemoSop({ session }: { session: string }) {
   const [output, setOutput] = useState<Awaited<ReturnType<typeof makeShowcaseSop>>>();
   const [error, setError] = useState(false);
@@ -86,6 +103,7 @@ export function DemoSop({ session }: { session: string }) {
               <summary>Team briefing</summary>
               <p>{briefingQuestion}</p>
             </details>
+            <SampleStudy />
           </>
         ) : (
           <p>{error ? 'The sample could not be opened.' : 'Preparing the steps…'}</p>

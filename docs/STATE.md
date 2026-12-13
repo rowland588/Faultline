@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Job checks and handover · 13 December 2026
+
+The Unit 2 replay exposed discarded corrections, lb becoming kg and an Excel-only request producing paper. The two-stream job now carries constraints into its stored specification, PDF, workbook, conversation and subsequent photo review. A new sheet is read back by ID before acknowledgement. A title alone cannot justify reusing an old study. Conflicting formats or units outside the supported recipe need the author path. The live demo has an optional sample correction.
+
+A one-line placeholder was previously accepted for capacity, work instructions, shift briefings and investigations. New report drafts now receive the same job requirements in their prompt and pre-save check. This provides a minimum structure check only. The voice opener stays local, named confirmations check the preceding brief, and simple action-status paraphrases use the same request tier. File and sheet lookups keep the analysis tools. Existing provider, permissions and budgets remain unchanged.
+
+Run the observation-sheet and conversation-mode browser checks and the full release workflow. Retain actual device audio, unseen model quality, multi-device recovery and credentialed tests as separate open gates in the production checklist and issue 221. Local timing covers dispatch to reply construction only.
+
 ## Independent briefings and presentations · 13 December 2026
 
 The synthetic mobile replay reproduced “Slides” overwriting a saved work instruction. A separate briefing or deck now records the source ID and version. Repeating the request reuses the linked output. An explicit replacement retains the original ID. No new permissions, provider or table. Use the [creation guide](LUNA-CREATION.md) and [221](https://github.com/rowland588/Faultline/issues/221) for verification. Replay luna-observation-sheet for the phone upload, PDF, PowerPoint and reopen checks, luna-conversation-mode for the demonstration and conversational-data for explicit replacement.

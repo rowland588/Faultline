@@ -193,3 +193,17 @@ describe('Claude request cost and capability routing', () => {
     expect(lunaDailyAllowance(name => name.endsWith('_USD') ? '0.25' : undefined).micros).toBe(250_000);
   });
 });
+
+it('keeps spreadsheet tools available for natural status questions and uses one tier for simple action lookups', () => {
+  const config = lunaModelSettings(() => undefined, 'low', 'openai');
+  function request(text: string) {
+    const r = lunaClaudeRequest({...input(text),spoken:true},CAPABILITY_SCHEMAS,config);
+    return { tier:r.tier, tools:listedTools(openaiRequest(r.params,r.model)) };
+  }
+  const list = request('List open actions on Line 2');
+  expect(list.tier).toBe('read');
+  expect(request('Which actions are open on Line 2?')).toEqual(list);
+  for (const words of ['How is Line 2 running according to the file?', 'How is Line 2 running according to the sheet?', 'How is Line 2 running according to my workbook?', 'Who has the latest trial results in the spreadsheet?', 'Which actions are open on Line 2? Use my Excel file.']) {
+    expect(request(words).tools).toEqual(expect.arrayContaining(['query_workbook','workbook_profile']));
+  }
+});

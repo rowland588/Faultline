@@ -271,7 +271,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
       {canRegen && <DashboardFileUpdate artifact={artifact} cid={cid} context={context} />}
       {canRegen && <button type="button" className="linkish" onClick={() => refresh.current?.()}>Refresh now</button>}
       <button className="linkish" type="button" onClick={() => void deliverBlob(tracker ? new Blob([trackerHtml(tracker.metric,false,tracker.readings)],{type:'text/html'}) : dashboardDownload(preview ? {...artifact,html:preview.html} : artifact, cid), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.html', { keep: false })}>{live ? 'Download live HTML' : 'Download HTML'}</button>
-      {artifact.format === 'observation-sheet' && <button className="linkish" type="button" onClick={async () => {
+      {artifact.format === 'observation-sheet' && readObservationSheet(artifact.html)?.output !== 'excel' && <button className="linkish" type="button" onClick={async () => {
         const { paperObservationPdf } = await import('./observationSheet');
         const sheet = readObservationSheet(artifact.html);
         if (sheet) await deliverBlob(await paperObservationPdf(sheet, studyReference(artifact)), artifact.title.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', { keep: false });

@@ -120,5 +120,38 @@ await t.go('#/ai?c=' + encodeURIComponent(saved[0].cid));
 await page.reload();
 await split.waitFor({ timeout: 60000 });
 ok(calls === 0, 'the split kg study is saved and reopened without model calls');
+async function studyRequest(words) {
+  await page.goto('about:blank');
+  await t.go('#/ai?new=1');
+  await chat.locator('.ai-box').fill(words);
+  await chat.getByRole('button', { name:'Send', exact:true }).click();
+  const result = chat.locator('.luna-file-receipt').filter({hasText:words.includes('Unit 4') ? 'Unit 4' : 'Unit 2'}).last();
+  await result.waitFor();
+  if (!await page.locator('[data-study-open]').isVisible()) await result.click();
+  await workbook.waitFor();
+}
+async function boundStudy() {
+  const archive = unzipSync(Uint8Array.from(await workbook.evaluate(async a =>
+    Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer())))));
+  return Object.entries(archive).filter(([path]) => /^xl\/(charts|worksheets|sharedStrings)/.test(path))
+    .map(([,bytes]) => strFromU8(bytes)).join('\n');
+}
+await studyRequest('Make a sheet for Unit 2 to compare speed and waste. Start at one thousand. Include bread and dough waste in lb. Actually use 1,200 instead. Use 15-minute sampling intervals.');
+const lbs = await t.pdfText(() => pdfButton.click(), 'pounds');
+const xml = await boundStudy();
+ok([lbs,xml].every(body => body.includes('1200') && body.includes('Sample every 15 min') &&
+    body.includes('Bread waste (lb)') && body.includes('Dough waste (lb)') && !/\bkg\b/.test(body)) &&
+    !/\b1000\b/.test(lbs) && /r="D5"[^>]*><v>1200<\/v>/.test(xml),
+    'the corrected speed, sampling interval and pounds survive both downloads');
+await studyRequest('Make a sheet for Unit 4 to compare speed and waste. Initial setpoint 975. Waste types are crumb and trim, both in kg. We need the output in Excel only.');
+const excel = await boundStudy();
+ok(!await pdfButton.isVisible() && excel.includes('Crumb waste (kg)') && excel.includes('Trim waste (kg)') && /r="D5"[^>]*><v>975<\/v>/.test(excel),
+   'Excel only offers the requested plotting workbook with the right two streams');
+await page.reload();
+await chat.locator('.luna-file-receipt').last().waitFor();
+if (!await page.locator('[data-study-open]').isVisible()) await chat.locator('.luna-file-receipt').last().click();
+await workbook.waitFor();
+ok(!await pdfButton.isVisible() && (await boundStudy()).includes('Trim waste (kg)') && calls === 0, 'the format and stream choices survive reopening without model calls');
+await page.getByRole('button',{name:'Close the work'}).click();
 await creationJourney(t);
 await t.finish('The printable recording sheet survives reopening.');

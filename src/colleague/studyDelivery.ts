@@ -54,7 +54,11 @@ export function unfinishedStudy(
     const title = 'Make a sheet to track ' + d.title;
     const labels = fields.filter((f) => /\bwaste\b/i.test(f.label)).map((f) => f.label);
     const draft = requestedObservationSheet([title, ...labels].join(', '));
-    const sheet = brief?.wasteStudy && draft && brief.line === draft.line ? brief : draft;
+    // A generic draft title cannot override a more precise request or a different location.
+    if (brief && draft && brief.line && draft.line && brief.line !== draft.line) return 'choose';
+    if (original && pair(original.text || original.heard || '') && !brief &&
+        /\b(?:start|initial|instead|types?|streams?|kg|lb|intervals?|excel)\b/i.test(original.text || original.heard || '')) return;
+    const sheet = brief?.wasteStudy && draft ? {...brief, line: brief.line || draft.line} : draft;
     if (!sheet?.massWaste && !sheet?.wasteStudy) return;
     const extra = [
       ...new Set(

@@ -1,5 +1,11 @@
 # Creating work with Luna
 
+## Checking the brief against the output
+
+Preserve requested measurements and units through the existing saved study. A setpoint is an instruction. Only measured values go on the scatter plot. An interval between samples is independent of the length of each observation. Printed readings in pounds or grams stay in those units through review. Unknown or contradictory requests must leave the two-stream shortcut. Excel-only delivery still uses a saved Luna study for reopening and editing.
+
+For authored documents, use deliverableRequirements for both prompting and rejection before saving. A blank grid, an instruction with an acceptance check and a briefing for the incoming shift serve different jobs. The checks can reject missing elements, but only an independent review of the source and completed work can establish correctness.
+
 The same conversation can collect observations, design an experiment, turn a procedure into an instruction or teach from an approved result. Each can start independently. The media centre is a shared service behind those actions. The user can keep working without opening another menu.
 
 ## Decision and delivery

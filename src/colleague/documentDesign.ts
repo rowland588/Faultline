@@ -1,3 +1,4 @@
+import { deliverableGap, deliverableRequirements } from './deliverableQuality';
 import { manufacturingDesign, instrumentGap } from './manufacturingDesign';
 import type { ReportSection } from '../lib/data/outputs';
 
@@ -40,7 +41,9 @@ export function documentDesign(words: string, kind: string) {
     design.capture ||
     /\b(?:recording sheet|capture sheet|observation sheet|tally sheet|data collection form)\b/i.test(words) ||
     (rows !== undefined && /\b(?:blank|room for|space for|record|writable)\b/i.test(words));
+  const requirements = deliverableRequirements(words, kind);
   const prompt = [
+    requirements.length ? 'Required for this job: ' + requirements.map(([,name]) => name).join(', ') + '.' : '',
     method[purpose],
     design.method,
     capture
@@ -50,7 +53,7 @@ export function documentDesign(words: string, kind: string) {
   ]
     .filter(Boolean)
     .join(' ');
-  return { purpose, rows, capture, prompt, design };
+  return { purpose, rows, capture, prompt, design, requirements };
 }
 
 /** Validate and size the actual recorded document before the normal report tool saves it. */
@@ -60,7 +63,8 @@ export function fitDocumentSections(
   sections: readonly Partial<ReportSection>[],
 ) {
   const design = documentDesign(words, kind);
-  if (!design.capture) return { sections, gap: '' };
+  const quality = deliverableGap(design.requirements, sections);
+  if (quality || !design.capture) return { sections, gap: quality };
   const rows = design.rows ?? 8;
   if (rows < 1 || rows > 100)
     return {
