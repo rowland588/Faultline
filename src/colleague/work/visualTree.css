@@ -35,3 +35,20 @@ dialog.mw .vt .vt-box textarea{background-color:transparent!important;width:100%
  .vt .vt-step{width:300px}
  .vt footer{font-size:12px}
 }
+.vt-body{display:flex;flex:1;min-height:0}
+.vt-body .vt-area{min-width:0}
+.vt .vt-talk{width:min(370px,42vw);display:flex;flex-direction:column;gap:9px;padding:14px;overflow:auto;border-left:1px solid var(--line);background:var(--surface)}
+.vt .vt-talk>div{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.vt .vt-talk .vt-log{display:block;overflow:auto;flex:1;min-height:82px}
+.vt .vt-talk p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.45;padding:10px;background:var(--bg);margin:0 0 10px;border-radius:10px}
+.vt .vt-talk textarea{width:100%;min-height:50px;margin:0}
+.vt .vt-talk small{overflow-wrap:anywhere;max-height:62px;overflow:auto;flex-shrink:0}
+.vt .vt-talk button{padding:6px 10px;font-size:14px}
+@media(max-width:750px){
+ .vt-body{flex-direction:column}
+ .vt .vt-talk{width:100%;height:60%;padding:6px 10px;gap:4px;border-top:1px solid var(--line)}
+ .vt .vt-talk>b,.vt:has(.vt-talk) footer{display:none}
+ .vt:has(.vt-talk) .vt-tools{display:none}
+ .vt:has(.vt-talk) header button{font-size:12px;padding:3px 6px}
+ .vt:has(.vt-talk) header button:nth-of-type(3){display:none}
+}

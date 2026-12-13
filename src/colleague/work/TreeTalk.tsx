@@ -1,0 +1,114 @@
+import {useEffect,useRef,useState} from 'react';
+import {Ear,recognitionOf,joinWords,troubleSaid} from '../../tools/talk/hearing';
+import {todayISO} from '../../lib/weeks';
+import {invokeColleague} from '../colleagueAsk';
+import {outline,prompt,proposalFor} from './treeAdvice';
+import type {Plan} from './tracker';
+
+type Suggestion=ReturnType<typeof proposalFor>&{base:Plan;title:string};
+export function TreeTalk({plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  plan:Plan;title:string;selected:string;apply:(next:Plan,id:string)=>void;
+  privateWork:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
+}){
+  const [input,setInput]=useState('');
+  const latest=useRef(plan);latest.current=plan;
+  const [pending,setPending]=useState<Suggestion>();
+  const [busy,setBusy]=useState(false);
+  const [listening,setListening]=useState(false);
+  const [info,setInfo]=useState('');
+  const [voice,setVoice]=useState(false);
+  const ear=useRef<Ear>();
+  const request=useRef<AbortController>();
+  const log=useRef<HTMLDivElement>(null);
+  const current=outline(plan).find(n=>n.id===selected);
+  useEffect(()=>()=>{ear.current?.abort();ear.current=undefined;request.current?.abort();window.speechSynthesis?.cancel();},[]);
+  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[history,pending]);
+  const say=(text:string)=>{
+    if(!window.speechSynthesis)return;
+    window.speechSynthesis.cancel();
+    const speech=new SpeechSynthesisUtterance(text);
+    speech.lang='en-GB';
+    window.speechSynthesis.speak(speech);
+  };
+  const stale=pending&&(pending.base!==plan||pending.title!==title);
+  const accept=async()=>{
+    if(!pending||stale||busy||latest.current!==plan)return;
+    if(pending.personal){
+      setBusy(true);
+      try{await privateWork(pending.personal.id,pending.personal.text);}
+      catch(e){setInfo(e instanceof Error?e.message:'Could not create follow-up.');return;}
+      finally{setBusy(false);}
+    }else apply(pending.next,pending.focus);
+    setHistory(h=>[...h,pending.personal?'Saved in My work.':'Applied to draft. Save tree to keep it.']);
+    setPending(undefined);setInfo('');
+  };
+  const send=async(value:string,read=voice)=>{
+    const question=value.trim();
+    if(!question||busy||latest.current!==plan)return;
+    setInfo('');
+    const command=question.toLowerCase().replace(/[.!?]+$/,'').replace(/^luna,? +/,'');
+    if(pending&&!pending.personal&&!stale&&/^(apply changes|apply the changes|apply it)$/.test(command)){
+      setInput('');await accept();return;
+    }
+    if(command==='undo'&&undo){setInput('');setPending(undefined);undo();setInfo('Last draft change undone.');return;}
+    if(pending&&/^(discard|discard changes|cancel)$/.test(command)){setInput('');setPending(undefined);setInfo('Discarded.');return;}
+    const controller=new AbortController();request.current=controller;
+    setBusy(true);setPending(undefined);
+    try{
+      const text=prompt(plan,title,selected,history,question);
+      if(text.length>220000){setInfo('This tree is too large to discuss in one request.');return;}
+      const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
+      const result=await invokeColleague({task:'colleague',today:todayISO(),turns},undefined,controller.signal);
+      if(controller.signal.aborted)return;
+      if(latest.current!==plan){setInfo('The tree changed while Luna was answering. Ask again.');return;}
+      if(!result.ok||result.calls?.length){setInfo('Luna could not answer. Try again. No changes made.');return;}
+      let answer;
+      try{answer=proposalFor(plan,result.reply);}
+      catch{
+        if(!result.reply.trim()||/^[`{[]/.test(result.reply.trim())){setInfo('Please clarify which branch and change you mean. Nothing applied.');return;}
+        answer=proposalFor(plan,JSON.stringify({reply:result.reply.slice(0,1200)}));
+      }
+      const response=[answer.reply,...answer.notes].join('\n');
+      setHistory(h=>[...h,'You · '+question,'Luna · '+response]);
+      setInput('');
+      if(answer.notes.length)setPending({...answer,base:plan,title});
+      if(read)say(response);
+    }catch{if(!controller.signal.aborted)setInfo('Could not reach Luna. Nothing changed.');}
+    finally{if(request.current===controller){request.current=undefined;setBusy(false);}}
+  };
+  const talk=async()=>{
+    if(ear.current){
+      const e=ear.current;
+      const heard=await e.stop();
+      if(ear.current!==e)return;
+      ear.current=undefined;setListening(false);
+      if(heard.trouble||!heard.words.trim()){setInfo(heard.trouble?troubleSaid(heard.trouble):'Nothing heard. Try again or type.');return;}
+      setInput(heard.words);await send(heard.words,true);return;
+    }
+    const Rec=recognitionOf(window);
+    if(!Rec){setInfo('Use the microphone on your keyboard or type here.');return;}
+    window.speechSynthesis?.cancel();setInfo('');setVoice(true);
+    const e:Ear=new Ear(Rec,{
+      onWords:h=>{if(ear.current===e)setInput(joinWords(h.final,h.interim));},
+      onTrouble:t=>{if(ear.current===e){ear.current=undefined;e.abort();setListening(false);setInfo(troubleSaid(t));}}
+    });
+    ear.current=e;setListening(true);e.start();
+  };
+  return <section className="vt-talk" aria-label="Discuss tree">
+    <b>Discuss with Luna</b>
+    <small>{current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
+    <div className="vt-log" role="log" ref={log}>
+      {!history.length&&<p>What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.</p>}
+      {history.map((s,i)=><p key={i}>{s}</p>)}
+    </div>
+    {pending&&<div>{stale?<small>Tree changed. Ask again.</small>:<button className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
+      <button disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
+    {info&&<small role="status">{info}</small>}
+    <textarea aria-label="Ask about this tree" rows={2} value={input} readOnly={busy||listening} placeholder="Ask about a branch…" onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <div>
+      <button disabled={busy||(!listening&&!!input.trim())} onClick={()=>void talk()}>{listening?'Stop & send':'Talk'}</button>
+      <button onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history.at(-1)||'');setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
+      {busy?<button disabled={!request.current} onClick={()=>request.current?.abort()}>Working… Stop</button>:<button className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
+    </div>
+  </section>;
+}
