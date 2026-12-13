@@ -1,3 +1,14 @@
+import { ConsultantRoom } from './ConsultantRoom';
+
+// Synthetic meeting rehearsal uses the same preparation and approval controls as a saved review.
+const sampleReview = `<section data-operations-review><div class="slide-body">
+<p><strong>325 of 370 units produced (87.84% of plan).</strong></p>
+<details><table><tbody>
+<tr><td>Line A</td><td>90</td><td>120</td><td>-30</td><td>20</td></tr>
+<tr><td>Line B</td><td>180</td><td>200</td><td>-20</td><td>35</td></tr>
+<tr><td>Line C</td><td>55</td><td>50</td><td>5</td><td>No event recorded</td></tr>
+</tbody></table></details></div></section>`;
+
 import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
 import { ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
@@ -18,12 +29,13 @@ export function RoomLessonExample({
 }) {
   const lesson = lessonAt(demo.lesson);
   if (lesson.id === 'partner') return (
-    <ol className="room-demo-partner">
+    <><ol className="room-demo-partner">
       <li><b>The conversation</b><span>You ask. I answer from the evidence in front of us.</span></li>
       <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
       <li><b>The HTML</b><span>If an update leaves out a day, line or shift I can identify, I keep the dashboard and flag the date and missing group.</span></li>
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
     </ol>
+    <ConsultantRoom customer="Sample packing site" period="7 December 2026" html={sampleReview} at={Date.UTC(2026,11,7,18)} blocked={demo.playing}/></>
   );
   if (lesson.id === 'sop') return <DemoSop session={demo.session} />;
   if (lesson.id === 'tracker') return <DemoTracker demo={demo} onEdit={onEdit} />;

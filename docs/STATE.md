@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Conversation work brief · 13 December 2026
+
+The screen now hands one prepared request to local delivery and model-assisted creation. See LUNA-CREATION.md for the stored scope, file checks and recovery boundaries. The phone fixture in scripts/lib/workRecovery.mjs runs through luna-observation-sheet.mjs. It uses an isolated scripted gateway and simulates losing an acknowledgement after the document was saved. Compare the complete stored report, operation, reply reference and gateway count across reload. The first test expected version 1 but the section already made it version 2. The assertion now uses the version actually committed before the interruption.
+
+The phone test held a response open. Stop stayed on Stopping and failed the three-second return-to-Send deadline. Both voice and typed turns now abort the request. The job test checks the previous steps remain and the held reply cannot add text or start work.
+
+This is internal recovery, with no new demo feature, page or provider setting. Physical voice, live-provider performance, cross-device conflict recovery and external source revision identity require separate evidence.
+
 ## Job checks and handover · 13 December 2026
 
 The Unit 2 replay exposed discarded corrections, lb becoming kg and an Excel-only request producing paper. The two-stream job now carries constraints into its stored specification, PDF, workbook, conversation and subsequent photo review. A new sheet is read back by ID before acknowledgement. A title alone cannot justify reusing an old study. Conflicting formats or units outside the supported recipe need the author path. The live demo has an optional sample correction.
@@ -10,7 +18,7 @@ Run the observation-sheet and conversation-mode browser checks and the full rele
 
 ## Consultant evidence checks · 13 December 2026
 
-The [consultant delivery brief](CONSULTANT-DELIVERY.md) sets out the private review and client preview work still to build. The comparison and study fixes are separate. Replay luna-operations-review and luna-scope, including withdrawal of permission. Test transposed line dates and corrected records in operationsReview.test.ts. Check the release revision before claiming deployment.
+The [consultant delivery brief](CONSULTANT-DELIVERY.md) covers the wider programme. Prepare meeting now uses one displayed production review. It provides a temporary reminder, a private challenge and an explicit summary or line-level approval. The presentation is a local snapshot. End the review before returning to private work. The sample on the paused partner chapter exercises the same controls. Test with luna-operations-review. No persistent confidential notes, controlled online sharing, live customer Q&A or full voice isolation are claimed. Test these separately before using a shared device. The comparison and study fixes are separate. Replay luna-operations-review and luna-scope, including withdrawal of permission. Test transposed line dates and corrected records in operationsReview.test.ts. Check the release revision before claiming deployment.
 
 ## Independent briefings and presentations · 13 December 2026
 
