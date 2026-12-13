@@ -59,7 +59,7 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
   };
   const collapse=(id:string)=>setFold(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  return <div className="vt" inert={busy} data-visual-tree>
+  return <div className="vt" ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
       <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
       <button onClick={back} disabled={busy}>Back to editor</button>
