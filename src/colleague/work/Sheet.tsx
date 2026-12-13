@@ -1,11 +1,12 @@
+import {branchLabels} from './branches';
 import {useLayoutEffect,useRef} from 'react';
 import type {Plan} from './tracker';
 
 export type Layout={subtitle:string;foot:string;date:string;breaks?:number[][]};
 export type Page={title:string;outcome:string;branches:{condition:string;steps:string[]}[];layout?:Layout};
 export function pageFor(title:string,p:Plan):Page {
-  return {title,outcome:p.outcome||'',layout:p.layout,branches:(p.conditions||[]).map(c=>({
-    condition:c.text,steps:(p.steps||[]).filter(a=>a.condition===c.id).map(a=>a.what)
+  return {title,outcome:p.outcome||'',layout:p.layout,branches:(p.conditions||[]).map((c,i)=>({
+    condition:c.text,steps:branchLabels(p.steps||[],c.id,i)
   }))};
 }
 
@@ -78,8 +79,9 @@ export function drawSheet(d:Document,client:string,page:Page){
     labels.forEach((s,k)=>text(319.96,y-17.61+k*gap-(27.9-gap),s,gap*.8,ink,true,288));
     const stride=Math.min(29.764,91/Math.max(1,b.steps.length));
     b.steps.forEach((s,j)=>{
-      const numbered=/^\d+\.\d+\s/.test(s)?s.replace(/^(\d+\.\d+)\s+/,'$1  '):(i+1)+'.'+(j+1)+'  '+s;
-      text(660.38,y+5.95+(j-(b.steps.length-1)/2)*stride,numbered,stride*.625,ink,false,497);
+      const numbered=/^\d+(?:\.\d+)+\s/.test(s)?s.replace(/^(\d+(?:\.\d+)+)\s+/,'$1  '):(i+1)+'.'+(j+1)+'  '+s;
+      const indent=Math.min(120,Math.max(0,(numbered.split(' ')[0].split('.').length-2)*18));
+      text(660.38+indent,y+5.95+(j-(b.steps.length-1)/2)*stride,numbered,stride*.625,ink,false,497-indent);
     });
   });
   line(37.2,h-45,1153.35,h-45,2);

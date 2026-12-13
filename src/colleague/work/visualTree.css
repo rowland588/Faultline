@@ -21,9 +21,9 @@ dialog.mw .vt .vt-box textarea{background-color:transparent!important;width:100%
 .vt .vt-purpose textarea{font-size:21px;color:white;margin:12px 0 22px}
 .vt .vt-purpose small,.vt .vt-purpose textarea::placeholder{color:#c8e9eb}
 .vt .vt-condition{border-left:6px solid #a52d48}
-.vt .vt-step{width:500px;display:flex;align-items:center;gap:10px;padding:4px 12px}
+.vt .vt-step{width:560px;display:flex;align-items:center;gap:3px;padding:4px 12px}
 .vt .vt-step textarea{font-size:17px;font-weight:400;margin:0}
-.vt .vt-step button{flex:none;color:#526275;background:transparent;font-size:18px}
+.vt .vt-step button{flex:none;padding:4px;min-width:33px;color:#526275;background:transparent;font-size:18px}
 .vt .mw-sheet{min-height:0;flex:1;width:100%;margin:0}
 .vt .mw-sheet svg{height:100%;max-height:none}
 .vt footer{padding:9px 14px;text-align:center;font-size:13px;color:var(--dim)}

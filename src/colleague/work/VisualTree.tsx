@@ -54,11 +54,29 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
     const id=crypto.randomUUID();focus(id);
     change({conditions:[...conditions,{id,text:''}]});
   };
-  const addStep=(condition:string)=>{
-    const id=crypto.randomUUID();focus(id);setFold(f=>f.filter(x=>x!==condition));
-    change({steps:[...steps,{id,condition,what:''}]});
+  const addStep=(condition:string,parent?:string)=>{
+    const id=crypto.randomUUID();focus(id);setFold(f=>f.filter(x=>x!==condition&&x!==parent));
+    change({steps:[...steps,{id,condition,parent,what:''}]});
   };
   const collapse=(id:string)=>setFold(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
+  const nodes=(condition:string,prefix:string,parent?:string):React.ReactNode=>{
+    const list=steps.filter(a=>a.condition===condition&&a.parent===parent);
+    if(!list.length||fold.includes(parent||condition))return null;
+    return <ul className="lt-kids">{list.map((a,j)=>{
+      const number=prefix+'.'+(j+1);
+      const children=steps.some(t=>t.parent===a.id);
+      return <li key={a.id} className="lt-node">{arms}
+        <div className="vt-box vt-step" data-vt-node={a.id}>
+          <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
+          <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
+          <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
+          {children?<button aria-label={'Toggle branch '+number} onClick={()=>collapse(a.id)}>{fold.includes(a.id)?'▸':'▾'}</button>:
+            <button aria-label={'Remove step '+number} onClick={()=>change({steps:steps.filter(t=>t.id!==a.id)})}>×</button>}
+        </div>
+        {nodes(condition,number,a.id)}
+      </li>;
+    })}</ul>;
+  };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
   return <div className="vt" ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
@@ -101,23 +119,17 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
-                  <div><button onClick={()=>addStep(c.id)}>+ Add step</button>
+                  <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
                     <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
                 </div>
-                {kids.length>0 && !fold.includes(c.id) && <ul className="lt-kids">{kids.map((a,j)=>{
-                  const number=(i+1)+'.'+(j+1);
-                  return <li key={a.id} className="lt-node">{arms}<div className="vt-box vt-step" data-vt-node={a.id}>
-                    <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(c.id)}/>
-                    <button aria-label={'Remove step '+number} onClick={()=>change({steps:steps.filter(t=>t.id!==a.id)})}>×</button>
-                  </div></li>;
-                })}</ul>}
+                {nodes(c.id,String(i+1))}
               </li>;
             })}</ul>}
           </li>
         </ul>
       </div>
     </div>}
-    {error?<p role="alert">{error}</p>:<footer>Enter adds the next node · Drag the canvas to move · Save to keep changes</footer>}
+    {error?<p role="alert">{error}</p>:<footer>+↓ adds at this level · +→ branches right · Drag the canvas to move · Save to keep changes</footer>}
   </div>;
 }
