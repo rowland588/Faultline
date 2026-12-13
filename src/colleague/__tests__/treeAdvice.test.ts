@@ -14,13 +14,13 @@ describe('Lever Tree discussion',()=>{
   });
   it('moves children as a group and keeps IDs, private commitments and the old draft',()=>{
     const {next}=propose({op:'move',at:'1.1',to:'2'},{op:'rename',at:'1.1.1',text:'Measure'});
-    expect(outline(next).at(-1)).toEqual({key:'2.1.1',id:'t',text:'Measure'});
+    expect(outline(next).slice(-1)[0]).toEqual({key:'2.1.1',id:'t',text:'Measure'});
     expect(next.actions).toBe(p.actions);
     expect(p.steps[1].what).toBe('Record');
   });
   it('adds a branch and removes one leaf',()=>{
     const {next}=propose({op:'add',at:'root',text:'New condition',children:['Verify']},{op:'remove',at:'1.1.1'});
-    expect(outline(next).at(-1)?.key).toBe('3.1');
+    expect(outline(next).slice(-1)[0]?.key).toBe('3.1');
     expect(outline(next).some(n=>n.id==='t')).toBe(false);
   });
   it('rejects missing targets, parent deletion, cycles and unrecognised commands',()=>{

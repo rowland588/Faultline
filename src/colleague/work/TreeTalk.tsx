@@ -107,7 +107,7 @@ export function TreeTalk({plan,title,selected,apply,privateWork,undo,history,set
     <textarea aria-label="Ask about this tree" rows={2} value={input} readOnly={busy||listening} placeholder="Ask about a branch…" onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button disabled={busy||(!listening&&!!input.trim())} onClick={()=>void talk()}>{listening?'Stop & send':'Talk'}</button>
-      <button onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history.at(-1)||'');setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
+      <button onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
       {busy?<button disabled={!request.current} onClick={()=>request.current?.abort()}>Working… Stop</button>:<button className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
     </div>
   </section>;
