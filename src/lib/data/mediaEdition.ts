@@ -18,10 +18,11 @@ export function editionRequest(words: string): EditionRequest | undefined {
   const to = new RegExp('^(?:turn|convert|make|put|transform) ' + input + ' (?:(?:into|to|as|in) )?' + output + '$', 'i').exec(s);
   const from = new RegExp('^(?:make|create|write|build|prepare|draft) (?:me )?' + output + ' (?:from|using|based on|of) ' + input + '$', 'i').exec(s);
   const short = /^(?:and )?(?:as )?(?:a )?(slides|pptx|slide deck|presentation|(?:team |shift )briefing)$/i.exec(s);
-  if (!to && !from && !short) return;
+  const destination = to?.[2] ?? from?.[1] ?? short?.[1];
+  if (!destination) return;
   const source = (to?.[1] || from?.[2] || '').toLowerCase();
   return {
-    kind: format(to?.[2] ?? from?.[1] ?? short![1]),
+    kind: format(destination),
     from: source === 'work instruction' ? 'instruction' : source === 'sop' ? 'sop' :
       source === 'training guide' ? 'training' : !source || /^(document|report)$/.test(source) ? undefined : format(source),
   };
@@ -47,7 +48,9 @@ export function selectEdition(reports: ConvReport[], request: EditionRequest, se
   }
   const source = choices[choices.length - 1];
   const ref = { id: source.id, version: source.version };
-  return request.kind === 'rename' ? { ...ref, kind: 'rename', title: request.title! } : { ...ref, kind: request.kind };
+  if (request.kind !== 'rename') return { ...ref, kind: request.kind };
+  if (!request.title) return { why: 'What title should I use?' };
+  return { ...ref, kind: 'rename', title: request.title };
 }
 
 export const briefingQuestion = 'Ask someone to show the check, explain what would make them stop and identify where they would record an exception.';
