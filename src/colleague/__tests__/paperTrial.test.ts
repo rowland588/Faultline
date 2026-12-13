@@ -132,3 +132,18 @@ it('checks individual weights and uses measured speed for both confirmed plots, 
     read({ title: sheet.title, rows: [[1, '', '', '1000', '', '0', '1', '']] }, [sheet]).trial?.check?.column,
   ).toBe(4);
 });
+
+it('carries the printed unit to the photograph review and rejects conflicting units', () => {
+  const plan = requestedObservationSheet('Make a sheet for Unit 2 to compare speed and waste. Record bread and dough waste in lb.');
+  if (!plan) throw new Error('No paired study');
+  const sheet = {...file,title:sheetTitle(plan),html:observationHtml(plan)};
+  const draft = read({title:sheet.title,rows:[[1,'','','900','900','1','3',''],[2,'','','900','910','?','2',''],[3,'','','900','920','3','1','']]},[sheet]);
+  if (!draft.trial) throw new Error(draft.words);
+  const wrong = followTrial('Run 2 bread was 2 kg',draft.trial,[sheet],turns);
+  expect(wrong?.trial?.rows[1].cells[4]).not.toBe('2');
+  const fixed = followTrial('Run 2 bread was 2 lb',draft.trial,[sheet],turns);
+  if (!fixed?.trial) throw new Error('Missing pending trial');
+  const final = followTrial('yes',fixed.trial,[sheet],turns);
+  expect(final?.words).toContain('Bread waste totalled 6 lb');
+  expect(final?.words).not.toMatch(/\bkg\b/);
+});

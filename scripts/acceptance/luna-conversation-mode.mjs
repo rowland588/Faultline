@@ -199,6 +199,13 @@ ok(await demo.locator('.room-demo-transform li').count()===3,'sample document be
 await demo.locator('.room-demo-transform summary').filter({ hasText: 'Team briefing' }).click();
 await demo.locator('.room-demo-transform details p').filter({ hasText: 'show the check' }).waitFor();
 ok(await demo.locator('.room-demo-transform li').count() === 3, 'team discussion keeps the original procedure intact');
+await demo.locator('.room-demo-transform summary').filter({ hasText: 'Team briefing' }).click();
+await demo.getByText('Try a trial sheet', {exact:true}).click();
+await demo.getByRole('button',{name:'Change starting speed to 1200'}).click();
+await demo.getByText('Set speed 1200 · Every 15 min · Bread waste (lb) · Dough waste (lb)').waitFor();
+await demo.getByRole('button',{name:'Undo correction'}).click();
+await demo.getByText('Set speed 1000 · Every 15 min · Bread waste (lb) · Dough waste (lb)').waitFor();
+await demo.getByText('Try a trial sheet', {exact:true}).click();
 const speakInDemo = async (question, reply) => {
   await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
     document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});

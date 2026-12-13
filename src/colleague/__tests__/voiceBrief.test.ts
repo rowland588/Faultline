@@ -73,3 +73,16 @@ describe('Voice document continuity', () => {
     expect(cardAnswer('Yes, do it', false)?.answer).toBe('yes');
   });
 });
+
+it('handles meeting greetings without losing a task, and keeps named offers tied to the matching brief', () => {
+  expect(meetingOpener('Good morning, ready to get going?')).toBe(true);
+  expect(meetingOpener('I have a few things to work through with you.')).toBe(true);
+  expect(meetingOpener('Good morning, ready to get going? Open my workbook.')).toBe(false);
+  const named = {...offer,text:'Shall I make the speed-and-waste sheet?'};
+  const job = {...purpose,heard:'Compare speed and waste. Start at 1000.'};
+  expect(continuedBrief('Yes',[question,job,named])).toContain('Unit Two');
+  expect(continuedBrief('Yes',[question,purpose,named])).toBeUndefined();
+  expect(continuedBrief('Yes',[question,job,{...offer,text:'Would you like me to make that for Unit Two now?'}])).toContain('1000');
+  expect(continuedBrief('Yes',[question,job,{...offer,text:'Would you like me to make that for Unit Three now?'}])).toBeUndefined();
+  expect(continuedBrief('Yes',[question,job,{...named,artifactId:'already-done'}])).toBeUndefined();
+});

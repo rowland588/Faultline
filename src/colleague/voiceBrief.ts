@@ -4,7 +4,8 @@ import { normalise, spokenAnswer } from './floor';
 
 // Match the whole opening. A following task, line walk or question must still reach its handler.
 export function meetingOpener(words: string) {
-  return /^(?:(?:hello|hi|hey|good (?:morning|evening|afternoon))(?: luna)? )?(?:ive got|i have|weve got|we have) (?:some|a few|a couple of) things (?:i |we )?(?:want to |to |would like to )?(?:walk|run|talk|go) through(?: with you)?(?: (?:tonight|today|this (?:morning|evening|afternoon)))?(?: (?:lets get )?(?:lets get (?:going|started)|lets start))?$/.test(
+  if (/^(?:hello|hi|hey|good (?:morning|afternoon|evening))(?: luna)? (?:are you )?ready to get (?:started|going)$/.test(normalise(words))) return true;
+  return /^(?:(?:hello|hi|hey|good (?:morning|evening|afternoon))(?: luna)? )?(?:ive got|i have|weve got|we have) (?:some|a few|a couple of) things (?:i |we )?(?:want to |to |would like to )?(?:walk|run|talk|go|work) through(?: with you)?(?: (?:tonight|today|this (?:morning|evening|afternoon)))?(?: (?:lets get )?(?:lets get (?:going|started)|lets start))?$/.test(
     normalise(words),
   );
 }
@@ -37,7 +38,8 @@ const offer =
   /^(?:shall i|would you like me to|do you want me to) (?:make|create|write|draft|prepare) (?:you )?(?:the |that |this |a )?(?:document|sheet|form|briefing|report)(?: now| for you)?$/;
 
 export function onlyAsksToDraft(words: string) {
-  return offer.test(normalise(words));
+  const text = normalise(words);
+  return offer.test(text) || /^(?:shall i|would you like me to|do you want me to) (?:make|create|write|draft|prepare) (?:the |that |this |a )?(?:speed and waste (?:sheet|document|form)|that for (?:unit|line|cell|area) (?:[a-z]|[0-9]+|one|two|three|four|five|six|seven|eight|nine|ten))(?: now| for you)?$/.test(text);
 }
 
 function withPurpose(place: string | undefined, words: string) {
@@ -69,6 +71,7 @@ export function continuedBrief(words: string, history: readonly ColleagueTurn[])
   if (!last || last.kind !== 'reply' || last.answering) return;
   if (last.documentPlace) return withPurpose(last.documentPlace, words);
   if (
+    last.artifactId || last.used?.some(u => u.status === 'done' && u.refs?.some(r => r.kind === 'convreport')) ||
     !accept.test(normalise(words)) ||
     !onlyAsksToDraft(last.text ?? '') ||
     last.used?.some(
@@ -80,6 +83,10 @@ export function continuedBrief(words: string, history: readonly ColleagueTurn[])
   if (!prior || (prior.kind !== 'typed' && prior.kind !== 'said')) return;
   const original = prior.text || prior.heard || '';
   const brief = withPurpose(turns[i - 2]?.documentPlace, original) ?? original;
+  const offered = normalise(last.text ?? '');
+  if (offered.includes('speed and waste') && !(/\bspeed\b/.test(normalise(brief)) && /\bwaste\b/.test(normalise(brief)))) return;
+  const location = /\bthat for ((?:unit|line|area|cell) \w+)/.exec(offered);
+  if (location && !(' ' + normalise(brief) + ' ').includes(' ' + location[1] + ' ')) return;
   if (!writingRequest(brief) || documentPlace(brief)) return;
   return brief;
 }

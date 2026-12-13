@@ -23,6 +23,11 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
   for (const name of Object.keys(files)) {
     if (!/^xl\/(?:charts\/chart\d+|sharedStrings)\.xml$/.test(name)) continue;
     let content = strFromU8(files[name]);
+    if (study.wasteStudy) {
+      content = content.replace(/\bkg\b/g, study.wasteStudy.unit ?? 'kg');
+      if (study.wasteStudy.intervalMinutes)
+        content = content.replace('Use equal windows for the same product.', 'Sample every ' + study.wasteStudy.intervalMinutes + ' min. Use equal windows.');
+    }
     if (study.massWaste && study.line) {
       content = content.replace(
         /Line study {2}\| {2}(Speed and waste|Run observations)/g,
@@ -58,6 +63,7 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
       /(<c r="D5"[^>]*)\/>/,
       (_, cell) => cell + '><v>' + start + '</v></c>',
     );
+    if (content === strFromU8(files[path])) throw new Error('The first speed setting could not be saved.');
     files[path] = strToU8(content);
   }
   if (study.massWaste && study.extra?.length) {
@@ -79,6 +85,7 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
       .replace(/<row r="4"[^>]*>.*?<\/row>/, (row) =>
         row.replace('spans="1:18"', 'spans="1:' + last + '"').replace('</row>', () => headers + '</row>'),
       );
+    if (content === strFromU8(files[path])) throw new Error('The first speed setting could not be saved.');
     files[path] = strToU8(content);
   }
   return zipSync(files);

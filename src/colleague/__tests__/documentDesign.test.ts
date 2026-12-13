@@ -40,3 +40,21 @@ it('prevents a prose-only recording form, sizes the actual table and preserves u
   expect(result.sections[1].text?.split('\n')).toHaveLength(14);
   expect(result.sections[0].text).toBe(text);
 });
+
+it.each([
+  ['Make me a document to study line capacity across a line that has five assets.', 'document', 'asset'],
+  ['Write a work instruction for a product changeover.', 'work instruction', 'steps'],
+  ['Write a shift briefing for tonight.', 'briefing', 'priority'],
+  ['Write a document to investigate a production bottleneck.', 'document', 'evidence'],
+])('rejects a placeholder and guides its repair for %s', (words,kind,missing) => {
+  expect(fitDocumentSections(words, kind, [{text:'Discuss this with the team.'}]).gap).toContain(missing);
+  expect(documentDesign(words,kind).prompt).toContain(missing);
+});
+
+it('retains a useful concise draft and spots an instruction without a failure response', () => {
+  const steps = '1. Match the product label against the approved job card.\n2. Check the printed code is identical.';
+  const fit = (text:string) => fitDocumentSections('Write a changeover work instruction','work instruction',[{ text }]).gap;
+  expect(fit(steps)).toContain('fails');
+  expect(fit(steps + ' If different, hold the pack for review.')).toBe('');
+  expect(fitDocumentSections('Write a shift briefing','briefing',[{text:'Priority for the shift is the coding change. Lead to check the first pack.'}]).gap).toBe('');
+});

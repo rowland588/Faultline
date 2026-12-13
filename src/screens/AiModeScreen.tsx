@@ -1944,8 +1944,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean) => {
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+  const saidByCode = async (cid: string, wr: { words: string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
+    const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {
@@ -1957,15 +1958,16 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   const answeredInCode = async (cid: string, text: string, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
+    const started = performance.now();
     const directed = !takingDownRef.current || /^luna\b/i.test(text);
     if (directed && !waits.current.size) {
       if (meetingOpener(text)) {
-        await saidByCode(cid, { words: 'I’m ready. What’s first?' }, spokenNow);
+        await saidByCode(cid, { words: 'I’m ready. What’s first?' }, spokenNow, started);
         return true;
       }
       const place = documentPlace(text);
       if (place) {
-        await saidByCode(cid, {words:'What should the document help the team at '+place+' do?',documentPlace:place},spokenNow);
+        await saidByCode(cid, {words:'What should the document help the team at '+place+' do?',documentPlace:place},spokenNow,started);
         return true;
       }
       const continuation = continuedBrief(text, turns);
@@ -1977,7 +1979,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       const prior=history?.slice().reverse().find(t=>!t.struck && t.kind==='reply' && !t.answering);
       if(history && prior?.trial && !unansweredTurns(history).some(t=>t.kind==='photo')){
         const next=followTrial(text,prior.trial,await artifactsInHand({...ctx(),conversationId:cid},folderId),history);
-        if(next){await saidByCode(cid,next,spokenNow);return true;}
+        if(next){await saidByCode(cid,next,spokenNow,started);return true;}
       }
     }
     const change = directed && studyChange(text);
@@ -1991,7 +1993,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         const allowed = await artifactsInHand({...ctx(),conversationId:cid},folderId);
         const sheet = allowed.find(a => a.id === target && a.conversationId === cid && a.format === 'observation-sheet');
         if (sheet) {
-          await saidByCode(cid, await reviseObservationSheet(sheet,change,last.id), spokenNow);
+          await saidByCode(cid, await reviseObservationSheet(sheet,change,last.id), spokenNow, started);
           return true;
         }
       }
@@ -2000,7 +2002,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     const resumed = directed && !waits.current.size && study && study.id===cid
       ? unfinishedStudy(text,turns,draftsOf(study)) : undefined;
     if (resumed==='choose') {
-      await saidByCode(cid,{words:'There are several drafts here. Which sheet should I make? Tell me its title.'},spokenNow);
+      await saidByCode(cid,{words:'There are several drafts here. Which sheet should I make? Tell me its title.'},spokenNow,started);
       return true;
     }
     const floorSheet = directed && (resumed || creation.study);
@@ -2008,17 +2010,22 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       const source = await getStudy(cid);
       const last = source && [...turnsOfConversation(factsOfConversation(source))].reverse().find(t => !t.struck && t.kind !== 'reply');
       if (last) {
-        const { keepObservationSheet, sheetTitle } = await import('../colleague/observationSheet');
+        const { keepObservationSheet, sheetTitle, observationHtml } = await import('../colleague/observationSheet');
         const prior = resumed && (await artifactsInHand({...ctx(),conversationId:cid},folderId)).find(a=>
-          a.conversationId===cid && a.format==='observation-sheet' && a.title===sheetTitle(floorSheet));
-        const artifact = prior || await keepObservationSheet(cid, last.id, floorSheet);
-        await saidByCode(cid, { words: (prior ? 'Here’s “' : 'I’ve made “')+artifact.title+'”. '+studyDescription(floorSheet), artifact }, spokenNow);
+          a.conversationId===cid && a.format==='observation-sheet' && a.title===sheetTitle(floorSheet) &&
+          a.html === observationHtml(floorSheet));
+        const artifact = prior || await keepObservationSheet(cid, last.id, floorSheet).catch(() => undefined);
+        if (!artifact) {
+          await saidByCode(cid, {words:'I couldn’t verify that the sheet was saved. Check Artifacts before trying again.'}, spokenNow, started);
+          return true;
+        }
+        await saidByCode(cid, { words: (prior ? 'Here’s “' : 'I’ve made “')+artifact.title+'”. '+studyDescription(floorSheet), artifact }, spokenNow, started);
         return true;
       }
     }
     if (handOverIntent(text)) {
       const handed = await handOverTurn(cid, text, Date.now());
-      if (handed) { await saidByCode(cid, handed, spokenNow); return true; }
+      if (handed) { await saidByCode(cid, handed, spokenNow, started); return true; }
     }
     /* A note keeps the line. She works only when addressed, or when the line asks for a document. */
     const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
@@ -2027,7 +2034,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       /* THE WALK BUILT INTO A REPORT (10 December, colleague/walkReport): asked, confirmed, built as the walk goes, finished at its end */
       if (isNote(noted) || takingDownRef.current) {
         const wr = await walkReportTurn(cid, text, Date.now());
-        if (wr) { await saidByCode(cid, wr, spokenNow); return true; }
+        if (wr) { await saidByCode(cid, wr, spokenNow, started); return true; }
       }
       if ((isNote(noted) || takingDownRef.current) && await finishWalkRef.current(cid, text)) {
         if (recordsRoom(text)) beginRoomRef.current();
@@ -2220,7 +2227,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
     const immediate = attendance?.words ?? hello;
     if (immediate) {
-      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: 0, completeMs: 0, rounds: 0 } } as ColleagueTurn);
+      const ms = Math.max(0,Math.round(performance.now()-started));
+      await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: ms, completeMs: ms, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);
       if (spokenNow && voiceOn.current) {
         vMove({ type: 'reply-words' }); setSaying(immediate);

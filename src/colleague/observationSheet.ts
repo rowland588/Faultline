@@ -2,9 +2,13 @@ import { drawWasteStudy, wasteBrief, validWasteStudy, wasteColumns, type WasteSt
 import { workedPage, workedPlots } from './speedPlots';
 import type { ConvReport } from '../lib/data/outputs';
 import { requestedRows } from './documentDesign';
-import { patchHtmlArtifact, saveHtmlArtifact, type StandingArtifact } from './htmlArtifacts';
+import { getStudy } from '../db';
+import { standingArtifacts, patchHtmlArtifact, saveHtmlArtifact, type StandingArtifact } from './htmlArtifacts';
+
+import { speedEdit } from './studyRequirements';
 
 export interface ObservationSheet {
+  output?: 'excel';
   line: string;
   factor: string;
   response: string;
@@ -35,10 +39,16 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
     .replace(/^(?:i (?:want|need)|i['’]d like) (?:a |the )?(?=(?:speed|waste|document|sheet|form)\b)/i,'Make a ')
     .replace(/\bspeed[-– ](?:and|&)[-– ]waste\b/ig,'speed and waste');
   if (/\b(?:online|digital|interactive|meeting|process confirmation|fillable|checklist|procedure|sop|training)\b/i.test(text)) return;
+  if (/^on (?:unit|line) \w+ we need to measure\b/i.test(text) && /\bcan you draw up the paperwork\??$/i.test(text))
+    text = 'Make a sheet ' + text;
   const pair = /\bspeed\b/i.test(text) && /\bwaste\b/i.test(text);
   const pairedForm = pair && /\b(?:document|recording sheet|sheet|form|paper|worksheet|pdf)\b/i.test(text)
     && !/\b(?:report|analyse|analyze|analysis|instructions?|sop|summari[sz]e|findings|results?|data from|figures|using|email|send|upload|export as html|powerpoint|guide)\b/i.test(text);
   const streams = pairedForm ? wasteBrief(text) : undefined;
+  if (streams) text = text.replace(/\binclud(?:e|ing) (?=[a-z-]+(?: waste)? (?:and|&) [a-z-]+ waste\b)/i, 'record ');
+  if (!streams && /\bwaste\b/i.test(text) && /\b(?:ounces?|oz|lbs?|pounds?|g|grams?|tonnes?|mg|tons?|ml)\b/i.test(text)) return;
+  const excelOnly = /\b(?:excel only|only (?:in |as )?excel|xlsx only)\b/i.test(text);
+  if (/\b(?:word document|docx|csv|powerpoint)\b/i.test(text) || (excelOnly && !streams)) return;
   const rows = requestedRows(text);
   if (rows !== undefined && (rows < 1 || rows > 100)) return;
   const trend =
@@ -100,9 +110,10 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
   {
     if (streams) return {
       line: unit && /\bproduction line\b/i.test(text) ? line + ' production line' : line,
-      rows: rows ?? 12, factor: 'Actual running speed', response: 'Waste (kg)', massWaste: false, wasteStudy: streams,
+      rows: rows ?? 12, factor: 'Actual running speed', response: 'Waste (' + (streams.unit ?? 'kg') + ')', massWaste: false, wasteStudy: streams,
+      ...(excelOnly ? {output: 'excel' as const} : {}),
     };
-    if (/\bwaste (?:types?|streams?)\b|\b(?:bread|dough) waste\b/i.test(text)) return;
+    if (/\b(?:start|starting|initial|setpoint|pounds?|lbs?|grams?|minutes?|intervals?)\b|\bwaste (?:types?|streams?)\b|\b(?:bread|dough) waste\b/i.test(text)) return;
     return { line, ...count, factor: 'Actual running speed', response: 'Waste rate', massWaste: true };
   }
   if (/\b(?:spc|control chart|statistical process control)\b/i.test(text)) return;
@@ -237,6 +248,7 @@ export function readObservationSheet(html: string): ObservationSheet | undefined
       (s.shiftTrend === undefined || (s.shiftTrend === true && s.massWaste))
     )
       return {
+        ...(s.output === 'excel' && s.wasteStudy ? {output: 'excel' as const} : {}),
         line: s.line,
         factor: s.factor,
         response: s.response,
@@ -263,7 +275,13 @@ export async function keepObservationSheet(cid: string, turnId: string, sheet: O
     at: now,
     updated: now,
   };
-  return saveHtmlArtifact(cid, report, observationHtml(sheet), undefined, undefined, 'observation-sheet');
+  const html = observationHtml(sheet);
+  const saved = await saveHtmlArtifact(cid, report, html, undefined, undefined, 'observation-sheet');
+  const stored = await getStudy(saved.id);
+  const readBack = stored && (await standingArtifacts([stored])).find(a => a.id === saved.id);
+  if (!readBack || readBack.conversationId !== cid || readBack.html !== html || !readObservationSheet(readBack.html))
+    throw new Error('I could not verify the saved study. Check Artifacts before trying again.');
+  return saved;
 }
 
 export function studyReference(file: {id:string; reportVersion:number}) {
@@ -384,6 +402,8 @@ export async function paperObservationPdf(sheet: ObservationSheet, reference?:st
 
 export function studyChange(words: string) {
   const instruction = words.trim().replace(/^(?:luna[, ]+)?(?:please )?(?:(?:can|could|would) you )?/i, '');
+  const setpoint = speedEdit(instruction);
+  if (setpoint) return { setpoint, rows: undefined, field: undefined, remove: false, separate: false };
   if (
     !/^(?:add|include|record|move|put|change|allow|give|make|remove|drop|use|increase|reduce|expand|leave)\b/i.test(
       instruction,
@@ -429,6 +449,13 @@ export async function reviseObservationSheet(
       words = 'How many rows would you like on paper, from 1 to 100?';
       return current;
     }
+    if (change.setpoint) {
+      if (!sheet.wasteStudy || (change.setpoint.implicit && sheet.wasteStudy.start === undefined)) {
+        words = 'Which setting do you want to change?';
+        return current;
+      }
+      sheet.wasteStudy.start = change.setpoint.value;
+    }
     const field = change.field;
     const extra = sheet.extra ?? [];
     if (field) {
@@ -462,7 +489,9 @@ export function studyDescription(sheet: ObservationSheet) {
     const {streams:[a,b],start} = sheet.wasteStudy;
     return (start !== undefined ? 'The first speed setting is ' + start + '. ' : '') +
       'Record actual speed, ' + a.toLowerCase() + ' waste and ' + b.toLowerCase() +
-      ' waste in separate columns. Both weights are in kg. Page 2 has three run charts and two scatter plots.' + detail;
+      ' waste in separate columns. Both weights are in ' + (sheet.wasteStudy.unit ?? 'kg') + '. ' +
+      (sheet.wasteStudy.intervalMinutes ? 'Sample every ' + sheet.wasteStudy.intervalMinutes + ' min. ' : '') +
+      (sheet.output === 'excel' ? 'Download the Excel workbook with three run charts and two scatter plots.' : 'Page 2 has three run charts and two scatter plots.') + detail;
   }
   const method = sheet.shiftTrend
     ? 'Compare waste as a percentage of input at equal intervals from shift start. Mark breaks and restarts so you can see whether they explain a rise.'

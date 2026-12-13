@@ -18,6 +18,7 @@ const JOB_IN_FOCUS = /\bJOB IN HAND\b/i;
 /** Investigation, writes, reports, analysis, jobs — never the read tier. */
 const OPUS_SIGNAL = new RegExp(
   [
+    String.raw`\b(xlsx|sheets?|datasets?|uploaded|files?|attachments?|linked data|connected data|contacts?|trial results?)\b`,
     String.raw`\b(why|root cause|diagnos|investigat|analys|analyz|compare|trend|recover|missed target|shortfall|lost time|night shift)`,
     String.raw`\bwhere(?:'s| is| does)? the loss`,
     String.raw`\b(report|pack|slides?|pptx|pdf|briefing|handover|dashboard)`,
@@ -38,6 +39,7 @@ const OPUS_SIGNAL = new RegExp(
 /** Simple read-only asks — status, lists, who owes — one pass over existing records. */
 const READ_SIGNAL = new RegExp(
   [
+    String.raw`^(?:which|what) (?:actions|problems) are (?:still )?(?:open|overdue)(?: on (?:line|unit|cell) [a-z0-9-]+)?[?.!]*$`,
     String.raw`^(what(\s+is|\s*'s)\s+open|what problems|list (the )?(open )?problems|how many (open )?problems)`,
     String.raw`^(who (has|owes)|overdue|what('s| is) (late|overdue))`,
     String.raw`^(what('s| is) the (state|status)|status of|how is line\b|how('s| is) line\b)`,

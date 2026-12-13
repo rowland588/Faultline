@@ -157,7 +157,7 @@ function correlation(points: { x: number; y: number }[]) {
 
 // The printed setpoint is never evidence of the actual speed. Keep both weights
 // attached to the same checked run, including a measured zero.
-function reviewStreams(trial: TrialReading, first: string, confirm: boolean): TrialAnswer {
+function reviewStreams(trial: TrialReading, first: string, confirm: boolean, unit: string): TrialAnswer {
   const rows = trial.rows.filter((r) => !r.excluded);
   if (!rows.length) return { trial, words: first + 'No usable runs remain.' };
   for (const row of rows) {
@@ -194,12 +194,12 @@ function reviewStreams(trial: TrialReading, first: string, confirm: boolean): Tr
   }));
   const summary = plots.map(({ points, yLabel }) => {
     const r = correlation(points);
-    const kg = points.reduce((sum, p) => sum + p.y, 0);
+    const weight = points.reduce((sum, p) => sum + p.y, 0);
     return (
-      yLabel.replace(' (kg)', '') +
+      yLabel.replace(' (' + unit + ')', '') +
       ' totalled ' +
-      fmt(kg) +
-      ' kg. ' +
+      fmt(weight) +
+      ' ' + unit + '. ' +
       (r === undefined
         ? 'I need at least three runs with variation in speed and weight to assess this relationship.'
         : 'Pearson r = ' + r.toFixed(3) + '.')
@@ -223,7 +223,7 @@ function review(trial: TrialReading, plan: ObservationSheet, confirm = false): T
   const answer = (words: string): TrialAnswer => ({ words, trial });
   const pairs: { x: number; y: number; input: number; waste: number; run: number }[] = [];
   const first = trial.title + (trial.ref ? ' · ' + trial.ref : ' · matched by title only') + '. ';
-  if (plan.wasteStudy) return reviewStreams(trial, first, confirm);
+  if (plan.wasteStudy) return reviewStreams(trial, first, confirm, plan.wasteStudy.unit ?? 'kg');
   for (const row of trial.rows) {
     if (row.excluded) continue;
     const [, , x, a, b] = row.cells.map(number);
@@ -360,10 +360,10 @@ export function followTrial(
     );
   const skip = /^(?:skip|exclude|ignore) (?:run|row) (\d+)$/i.exec(s);
   const edit =
-    /^(?:(?:change|correct) )?(?:run|row) (\d+)[,:]? (.+?) (?:is|was|to|should be) ([-+]?\d+(?:\.\d+)?)(?: kg)?$/i.exec(
+    /^(?:(?:change|correct) )?(?:run|row) (\d+)[,:]? (.+?) (?:is|was|to|should be) ([-+]?\d+(?:\.\d+)?)(?: (?:kg|lb|g))?$/i.exec(
       s,
     );
-  const single = /^([-+]?\d+(?:\.\d+)?)(?: kg)?$/i.exec(s);
+  const single = /^([-+]?\d+(?:\.\d+)?)(?: (?:kg|lb|g))?$/i.exec(s);
   const check = prior.check;
   if (!confirm && !skip && !edit && !(single && check)) return;
 
@@ -395,9 +395,10 @@ export function followTrial(
   if (skip) row.excluded = true;
   else {
     const field = norm(edit?.[2] ?? (check ? trial.columns[check.column] : ''));
+    const unit = plan.wasteStudy?.unit ?? 'kg';
     const stream =
       plan.wasteStudy?.streams.findIndex((name) =>
-        ['', 'waste', 'kg', 'wastekg'].some((suffix) => norm(name) + suffix === field),
+        ['', 'waste', unit, 'waste' + unit].some((suffix) => norm(name) + suffix === field),
       ) ?? -1;
     const index =
       single && check
@@ -419,7 +420,8 @@ export function followTrial(
       (plan.massWaste && index === 6) ||
       index === trial.columns.length - 1 ||
       number(value) === undefined ||
-      (/ kg$/i.test(s) &&
+      (/ (kg|lb|g)$/i.test(s) && !s.toLowerCase().endsWith(' ' + unit)) ||
+      (/ (kg|lb|g)$/i.test(s) &&
         (plan.wasteStudy ? ![5, 6].includes(index) : !plan.massWaste || ![4, 5].includes(index)))
     )
       return {

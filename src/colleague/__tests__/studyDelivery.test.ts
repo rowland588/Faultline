@@ -68,3 +68,10 @@ describe('delivery of an actual floor study', () => {
     ).toBe(true);
   });
 });
+
+it('never uses a generic draft as permission to drop a previously supplied detail or change site', () => {
+  const last:ColleagueTurn = { id:'prior', at:0, kind:'typed', text:'Make a sheet for Unit 2 to compare speed and waste. Record bread waste and dough waste in lb. Initial setpoint 1000.' };
+  expect(unfinishedStudy('yes',[last,offer],[draft])).toMatchObject({wasteStudy:{unit:'lb', start:1000}});
+  expect(unfinishedStudy('yes',[last,offer],[{...draft,title:'Unit 3 speed and waste'}])).toBe('choose');
+  expect(unfinishedStudy('yes',[{...last,text:last.text+' Record trim waste in kg.'},offer],[draft])).toBeUndefined();
+});
