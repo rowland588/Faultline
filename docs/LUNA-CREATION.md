@@ -1,0 +1,26 @@
+# Creating work with Luna
+
+The same conversation can collect observations, design an experiment, turn a procedure into an instruction or teach from an approved result. Each can start independently. The media centre is a shared service behind those actions. The user can keep working without opening another menu.
+
+## Decision and delivery
+
+1. Identify the job before choosing a medium. An explicit request to take notes or record a meeting uses the existing room and note controls. A request for a form about a meeting stays in authoring. A spoken place used as a title never authorises site setup.
+2. Pass the current request and conversation into `creationPlan`. Resolve continuation, subject, requested medium, selected source requirement, study and design together for local delivery and for the model. Reuse the document, study, dashboard and film builders. Do not keep a second copy of source files.
+3. Apply source rules before creation. General method knowledge can teach. An uploaded procedure needs the selected readable file, including its qualifications and revision. No guessed specifications, identities, results or approvals. Ask for the missing evidence if it would change the work.
+4. Choose what the recipient must actually do. `manufacturingDesign` supplies the constraints for an open brief. `fitDocumentSections` checks the saved structure. The app, rather than generated prose, draws tables and plot grids. Existing authoring supports different fields, languages, audiences and methods. Use a concise local example only for a complete match.
+5. Keep the original identity. A digital capture form uses the editable sheet draft. A paper study keeps its conversation and revision. The Library holds source files and playable media. Artifacts holds created HTML. A converted work instruction retains its report and basis. A presentation should still present. An HTML animation is not a rendered video.
+6. Check the result at use. Inspect the saved record, actual file and rendering, revise, close and reopen. A successful tool request alone cannot certify an instruction or diagram. A measurement, a target and a setting have different meanings. Pair readings by run. Check ambiguous handwriting before analysing it.
+
+## Qualification
+
+| Request | Evidence to check |
+| --- | --- |
+| Record a meeting | Existing capture starts only on a direct command. Stop and resume the same note. |
+| Confirm a meeting process | Agreed checks, what happened, decisions, owner, due date and verification. No attendance invented. |
+| Confirm work at a station | Expected standard, actual condition, gap, response and recheck. Separate observations from assumptions. |
+| Turn a document into an instruction | Resolve the source, refuse a failed read, verify traceability, acceptance criteria and exception handling. |
+| Design a study | Use the measured unit and observation order. For paired measures show both trends and the paired scatter. For an SPC sheet choose the measurement and sampling basis first. No fabricated limits. |
+| Create a digital form | Inspect editable fields and units, verify draft persistence and preserve the confirmation boundary. |
+| Reuse findings for HTML, slides or film | Keep the evidence and date, render the requested medium, exercise interaction or playback, and check the saved version. |
+
+The checks above are release criteria. Individual adapters still own their renderers and storage. Custom video production, real-device audio and actual handwriting recognition require their own evidence. Do not infer coverage from local rendering or from a model response.

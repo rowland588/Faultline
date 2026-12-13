@@ -21,7 +21,8 @@ describe('the Notes drawer on a customer with nothing yet', () => {
     const notes = html.match(/data-luna-notes[^>]*>([\s\S]*?)<\/section>/)?.[1];
     expect(notes).toContain('Start line walk');
     expect(notes).toContain('data-luna-new-note');
-    expect(notes).toContain('No notes yet.');
+    expect(notes).not.toContain('No notes yet.');
+    expect(notes).not.toContain('Talk with Luna as you go');
     expect(notes).not.toContain('<details');
     expect(html.match(/data-walk-start/g)).toHaveLength(1);
     expect(html).not.toContain('data-walk-continue-last');
@@ -39,7 +40,8 @@ describe('the Notes drawer on a customer with nothing yet', () => {
     const html = renderToStaticMarkup(createElement(LunaDrawer, {
       all: [{ ...note, updatedAt: at }], folders: [], onOverview: none, onReports: none, onTools: none, onPick: none, onNewNote: none, onStartWalk: none, onResumeWalk: none, onArtifact: none, onOpenFolder: none, onGone: none,
     }));
-    expect(html).toContain('data-walk-continue-last');
+    expect(html.match(/data-walk-continue-last/g)).toHaveLength(1);
+    expect(html).toContain('data-walk-resume="w1"');
     expect(html).toContain('Continue walk – U3 Divider, today');
     scope.ready = false;
     const pending = renderToStaticMarkup(createElement(LunaDrawer, {

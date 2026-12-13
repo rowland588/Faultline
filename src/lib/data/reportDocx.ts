@@ -1,3 +1,4 @@
+import { comparisonTable } from './guideFigures';
 import { comparisonProfile, comparisonScale } from './comparisonProfile';
 import { coverArt } from './investigation/drawings';
 /* A REPORT AS A WORD FILE (10 December — "export as Word"): the report's own sections, in order — a heading and the words of each, a list as
@@ -220,7 +221,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
         blocks.push(tableF([760, W - 760], items.map((it, k) => ({ cells: [{ w: 760, fill: k === 0 ? K.target : K.accent, xml: paraF(runF(String(k + 1), { bold: true, size: 30, colour: K.white }), { jc: 'center', after: 0 }) }, { w: W - 760, fill: k === 0 ? K.ink : k % 2 ? K.white : K.canvas, box: K.line, xml: paraF(runF(it, { size: 21, colour: k === 0 ? K.white : K.ink }), { after: 0 }) }] }))));
         return;
       }
-      const table = look ? pipeTable(said) : undefined;
+      const table = look ? pipeTable(said) : comparisonTable(said);
       if (table) { blocks.push(table.headings[0] === 'Measure' && table.rows.every(r => r.every(c => c.length < 240)) ? comparisonCardsWord(table) : themedTable(table)); return; }
       for (const line of said.split('\n')) {
         const item = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line);

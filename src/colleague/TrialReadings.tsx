@@ -53,6 +53,7 @@ export function TrialReadings({ trial }: { trial: TrialReading }) {
   return (
     <>
       {trial.confirmed && trial.plot && trial.plot.points.length > 1 && <TrialPlot plot={trial.plot} />}
+      {trial.confirmed && trial.otherPlot && trial.otherPlot.points.length > 1 && <TrialPlot plot={trial.otherPlot} />}
       <details className="paper-readings" open={!trial.confirmed}>
         <summary>
           {trial.confirmed ? 'Checked readings' : 'Check the handwriting'} · {trial.rows.length}{' '}

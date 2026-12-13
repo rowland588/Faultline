@@ -32,7 +32,7 @@ export function addressesLuna(text: string): boolean {
 
 /** The whole line asks to record the room. The same control as the button. The sound is not kept. */
 export function recordsRoom(text: string): boolean {
-  return /^(?:(?:can|could|would) you )?(?:record(?: (?:the|this))? (?:room|meeting)|start recording(?: the (?:room|meeting))?)$/i.test(bare(text));
+  return /^(?:(?:can|could|would) you )?(?:record(?: (?:the|this|a))? (?:room|meeting)|start recording(?: the (?:room|meeting))?)$/i.test(bare(text));
 }
 
 /** The whole line asks to stop the room. She does not answer it. */
@@ -42,7 +42,7 @@ export function stopsRoom(text: string): boolean {
 
 /** The whole line asks to start taking things down. She does not answer it. */
 export function startsNote(text: string): boolean {
-  return recordsRoom(text) || /^(?:take (?:this|it) down|start (?:a )?note|take notes|just write)$/i.test(bare(text));
+  return recordsRoom(text) || /^(?:take (?:this|it) down|start (?:a )?(?:meeting )?note|take notes|(?:take|start|capture) (?:some )?(?:meeting notes|notes (?:for|in|during|at) (?:this|the|a) meeting)|just write)$/i.test(bare(text));
 }
 
 /** The whole line asks for a document from what is already written. Not a chart report. */

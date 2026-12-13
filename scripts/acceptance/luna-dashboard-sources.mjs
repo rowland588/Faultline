@@ -27,7 +27,7 @@ try {
   await page.route('**/functions/v1/link',r=>r.fulfill({headers:{'content-type':'application/octet-stream','x-link-name':'Waste.xlsx','x-link-resource':'b'.repeat(64),'x-link-etag':encodeURIComponent('"week1"'),'access-control-expose-headers':'x-link-name,x-link-resource,x-link-etag'},body:waste.buffer}));
   await t.go('#/ai');
   const home=page.locator('[data-home-walk]');
-  await home.getByRole('button',{name:/Start walk/i}).waitFor();
+  await home.getByRole('button',{name:/Start line walk/i}).waitFor();
   await home.getByRole('button',{name:/Dashboards/}).tap();
   const shelf=page.locator('[data-dashboard-shelf]');
   await shelf.getByText('Bring your Excel files together', {exact:false}).waitFor();

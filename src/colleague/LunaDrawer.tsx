@@ -29,8 +29,8 @@ import {
   standingOfNamed,
 } from './lunaFolder';
 import { applyMoveIntoWorkspace } from './moveIntoWorkspace';
-import { WalkButtons, useWalks } from './WalkButtons';
-import type { WalkRef } from './walks';
+import { useWalks } from './WalkButtons';
+import { continueLabel, type WalkRef } from './walks';
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const fileWhere = (s: InHand): string => {
@@ -152,7 +152,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   }) : recent;
   const notes = matching.filter(c => isNote(factsOfConversation(c)));
   const talkChats = matching.filter(c => !isNote(factsOfConversation(c)));
+  // Offer the microphone on the actual saved row. A meeting never takes over
+  // the latest walk, and a search or project never offers an out-of-scope walk.
+  const walkById = new Map(walks.map(w => [w.id, w]));
+  const latestWalk = notes.find(note => walkById.has(note.id));
   const visibleNotes = search || allNotes ? notes : notes.slice(0, 8);
+  if (latestWalk && !visibleNotes.includes(latestWalk)) visibleNotes[7] = latestWalk;
   const visibleChats = search || allChats ? talkChats : talkChats.slice(0, 8);
   useEffect(() => {
     setQuery(''); setAllChats(false); setAllNotes(false); setMenu(null); setNaming(null); setNotice('');
@@ -230,6 +235,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   const chatRow = (s: ToolStudy) => {
     const f = factsOfConversation(s);
     const title = conversationTitle(f, s.name);
+    const walk = walkById.get(s.id);
     const chatProject = !open && moveTargets.find(p => p.id === folderIdOf(s));
     if (naming?.id === s.id) {
       return (
@@ -249,6 +255,9 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
           {isNote(f) && <span className="luna-chat-project">{[captureLabel(f), noteSpan(f.turns)].filter(Boolean).join(' · ')}</span>}
           {chatProject && <span className="luna-chat-project">{folderTitle(chatProject)}</span>}
         </button>
+        {walk && <button type="button" className="note-resume" data-walk-resume={s.id}
+          data-walk-continue-last={s.id === latestWalk?.id ? '' : undefined}
+          aria-label={'Resume · '+continueLabel(walk)} onClick={() => onResumeWalk(walk)}>Resume</button>}
         <button type="button" className="ai-conv-more" aria-label={`Options for “${title}”`} aria-haspopup="menu" aria-expanded={menu === s.id} data-conv-more={s.id} onClick={() => setMenu(m => (m === s.id ? null : s.id))}>⋯</button>
         {menu === s.id && (
           <div className="ai-conv-menu" role="menu" aria-label={`Options for “${title}”`} onKeyDown={e => { if (e.key === 'Escape') setMenu(null); }}>
@@ -394,13 +403,14 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
             </section>
         )}
         <section className="ai-drawer-sec luna-drawer-notes" data-luna-notes aria-label="Notes">
-          <div className="luna-chat-heading">
-            <h2 className="luna-drawer-label">Notes</h2>
-            <button type="button" className="luna-drawer-new" data-luna-new-note onClick={onNewNote}><Icon name="pencil" size={16} />New note</button>
+          <div className="luna-note-actions">
+            <button type="button" className="luna-drawer-link" data-walk-start onClick={onStartWalk}><Icon name="wave" size={19} />Start line walk</button>
+            <button type="button" className="luna-drawer-link" data-luna-new-note onClick={onNewNote}><Icon name="pencil" size={19} />New note</button>
           </div>
-          <WalkButtons startLabel="Start line walk" last={open ? walks.find(w => projectChats.some(c => c.id === w.id)) : walks[0]} onStart={onStartWalk} onContinue={onResumeWalk} />
-          {all === null ? <p className="sub ai-list-none">Loading notes…</p> : !visibleNotes.length ? <p className="sub ai-list-none" role="status">{search ? 'No matching notes.' : 'No notes yet.'}</p> :
-            <ul className="ai-convs">{visibleNotes.map(chatRow)}</ul>}
+          {all === null ? <p className="sub ai-list-none">Loading notes…</p> : visibleNotes.length > 0 ? <>
+            <h2 className="luna-drawer-label">Notes</h2>
+            <ul className="ai-convs">{visibleNotes.map(chatRow)}</ul>
+          </> : search ? <p className="sub ai-list-none" role="status">No matching notes.</p> : null}
           {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
         </section>
         {artifactSection}

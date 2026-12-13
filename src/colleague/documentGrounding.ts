@@ -31,6 +31,7 @@ export function siteSubject(words: string) {
   const subjectWords = words.replace(/\b(?:for|to|teach|train)\s+(?:my|our|this|that)\s+(?:(?:production|factory|shift|maintenance|packing)\s+)?(?:teams?|operators?|staff|supervisors?)\b/gi, ' ');
   const m = object.exec(subjectWords);
   if (m) return m[1].toLowerCase();
+  if (/\b(?:turn|convert|transform) (?:this |the |my |our )?(?:uploaded |attached )?(?:document|file|manual|procedure|pdf) (?:into|to)\b|\b(?:from|using|based on) (?:this|the|my|our) (?:document|file|manual|pdf)\b/i.test(words)) return 'document';
   if (namesFile(words) && /\b(?:using|use|based on|from|about)\b/i.test(words)) return 'named file';
   if (/\b(?:in|from|using|based on|shown in) (?:the |my |our )?(?:attached|uploaded|pictured|photographed)\b|\b(?:workbench|workstation|machine|line) (?:in|from) (?:the|my|our) (?:photo|file|picture)\b/i.test(words)) return 'subject in the source';
 }
@@ -81,7 +82,7 @@ export function pickAuthorSources(words: string, sources: AuthorSource[]) {
   const byId = named.filter(s => phrase.includes(' ' + fold(s.id) + ' '));
   if (byId.length) return byId;
   if (named.length) return named.some(s => named.filter(t => fold(t.name) === fold(s.name)).length > 1) ? [] : named;
-  return /\b(?:attached|uploaded) (?:workbook|file|manual|document)\b/i.test(words) && unique(sources).length === 1 ? unique(sources) : [];
+  return /\b(?:this|attached|uploaded) (?:workbook|file|manual|document)\b/i.test(words) && unique(sources).length === 1 ? unique(sources) : [];
 }
 
 export function selectPhotoTurns(turns: readonly ColleagueTurn[], request: string, subject: string, labels: Map<string,string>) {

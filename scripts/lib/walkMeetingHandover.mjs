@@ -40,7 +40,8 @@ export async function walkMeetingHandover(t) {
   await page.getByRole('textbox',{name:'Write a line'}).fill(meetingLine);
   await page.getByRole('button',{name:'Back to Notes'}).click();
   const resume = notes.locator('[data-walk-continue-last]');
-  const offeredWalk = await resume.innerText();
+  const offeredWalk = await resume.getAttribute('aria-label') ?? '';
+  ok(await resume.getAttribute('data-walk-resume')===originalWalk && await resume.locator('..').locator('[data-conv="'+originalWalk+'"]').count()===1, 'Resume belongs to the saved walk row');
   ok(offeredWalk.includes(fullScreenLine.slice(0,28)),'A newer meeting note leaves Continue walk pointing to the original unlocated walk');
   await resume.click();
   await page.locator('[data-voice-chat]:visible').click();

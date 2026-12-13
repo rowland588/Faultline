@@ -146,14 +146,16 @@ try {
   ok(await previousChat.isVisible(), 'The previous project chat is still available');
 
   const notes = drawer.getByRole('region',{name:'Notes',exact:true});
-  await notes.getByText('No notes yet.',{exact:true}).waitFor();
+  await notes.locator('[data-luna-new-note]').waitFor();
+  const starts = await notes.locator('[data-luna-new-note],[data-walk-start]').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect()));
+  ok(starts.length===2 && starts.every(r=>r.height>=44 && r.width>=44) && starts[0].top===starts[1].top && !await notes.locator('[data-conv]').count(),'Blank Notes shows one row with two full touch targets');
   await touch(notes.getByRole('button',{name:'New note'}));
   await page.getByRole('button',{name:'Back to Notes'}).click();
-  await notes.getByText('No notes yet.',{exact:true}).waitFor();
+  await notes.locator('[data-luna-new-note]').waitFor();
   ok(await notes.locator('[data-conv]').count()===0,'Leaving a blank note creates no saved record');
   await touch(notes.getByRole('button',{name:'New note'}));
   const noteScreen=page.locator('.ai-main:visible');
-  ok(await noteScreen.getByRole('button',{name:/Start walk|Walk full screen|^Stop$|^Continue$/}).count()===0 &&
+  ok(await noteScreen.getByRole('button',{name:/Start (line )?walk|Walk full screen|^Stop$|^Continue$/}).count()===0 &&
     !await noteScreen.getByLabel('Where I am',{exact:true}).isVisible(),'A new typed note has no idle walk controls or location form');
   await noteScreen.getByRole('button',{name:'Note options'}).click();
   await page.getByRole('menuitem',{name:/Where I am/}).click();

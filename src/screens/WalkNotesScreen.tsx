@@ -27,11 +27,10 @@ export function WalkNotesScreen() {
       <PageHeader
         eyebrow="LUNA"
         title="Walk notes"
-        says="Every line walk you have kept with Luna, the newest first. Continue one in voice, or open it to read what was said."
         back={{ label: 'Luna', to: '/ai' }}
       />
       <button type="button" className="btn btn-primary wn-start" data-walk-notes-start onClick={() => walk()}>
-        <Icon name="wave" size="1.2em" /><span>Start walk</span>
+        <Icon name="wave" size="1.2em" /><span>Start line walk</span>
       </button>
       {all === null ? <p className="sub">Loading your walks…</p>
         : walks.length === 0 ? <p className="sub" data-walk-notes-none>No walks yet. Start one and Luna keeps what you say and photograph as you go.</p>
@@ -39,14 +38,11 @@ export function WalkNotesScreen() {
           <ul className="wn-list" aria-label="Your walks">
             {walks.map(w => (
               <li key={w.id} className="wn-row" data-walk-note={w.id}>
-                <div className="wn-w">
+                <button type="button" className="wn-w" data-walk-note-open aria-label={`Open ${w.title}`} onClick={() => nav(`/ai?c=${encodeURIComponent(w.id)}`)}>
                   <b>{w.title}</b>
                   <span className="sub">{[w.place, whenSaid(w.at)].filter(Boolean).join(' · ')}</span>
-                </div>
-                <span className="wn-acts">
-                  <button type="button" className="btn" onClick={() => walk(w)} aria-label={`Continue ${w.title}`} data-walk-note-continue>Continue</button>
-                  <button type="button" className="btn wn-open" onClick={() => nav(`/ai?c=${encodeURIComponent(w.id)}`)} aria-label={`Open ${w.title}`} data-walk-note-open>Open</button>
-                </span>
+                </button>
+                <button type="button" className="note-resume" onClick={() => walk(w)} aria-label={`Resume ${w.title}`} data-walk-note-continue>Resume</button>
               </li>
             ))}
           </ul>

@@ -18,7 +18,15 @@
 .luna-drawer .luna-drawer-chevron { margin-left: auto; opacity: .55; }
 .luna-drawer details[open] > .luna-drawer-link .luna-drawer-chevron { transform: rotate(90deg); }
 .luna-drawer button:not(:disabled):hover, .luna-drawer summary:hover { background: var(--drawer-tint); }
-.luna-drawer .luna-drawer-notes { margin: 14px 0 0; }
+.luna-drawer .luna-drawer-notes { margin: 0; }
+.luna-drawer .luna-note-actions { display: flex; align-items: stretch; gap: 4px; margin: 0 4px 6px; }
+.luna-drawer .luna-note-actions .luna-drawer-link {
+  justify-content: center; width: auto; flex: 1 1 auto; min-width: 0; padding: 6px;
+  font-size: .84rem; gap: 6px; border: 1px solid var(--line); text-align: center;
+}
+.luna-note-actions svg { flex: none; }
+.luna-drawer .luna-drawer-notes .luna-drawer-label { margin-top: 12px; }
+.note-resume { min-height:44px; min-width:44px; padding:0 8px; border:0; border-radius:8px; background:none; color:var(--drawer-accent, var(--brand)); font:inherit; font-size:.86rem; font-weight:600; cursor:pointer; }
 .luna-drawer .luna-drawer-recents { margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
 .luna-drawer .luna-drawer-label {
   color: var(--muted); margin: 0 10px 6px; font-size: .78rem; font-weight: 650; letter-spacing: .01em;

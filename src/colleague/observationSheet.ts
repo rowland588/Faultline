@@ -1,3 +1,4 @@
+import { drawWasteStudy, wasteBrief, validWasteStudy, wasteColumns, type WasteStudy } from './wasteStudy';
 import { workedPage, workedPlots } from './speedPlots';
 import type { ConvReport } from '../lib/data/outputs';
 import { requestedRows } from './documentDesign';
@@ -8,6 +9,7 @@ export interface ObservationSheet {
   factor: string;
   response: string;
   massWaste: boolean;
+  wasteStudy?: WasteStudy;
   shiftTrend?: boolean;
   rows?: number;
   extra?: string[];
@@ -24,12 +26,19 @@ function cleanLabel(value: string) {
 
 /** A request to collect new observations. Questions about existing data go to the analyst. */
 export function requestedObservationSheet(text: string): ObservationSheet | undefined {
-  text = text.trim().replace(/^(?:(?:hey )?luna[, ]+)?(?:please )?(?:i (?:want(?:ed)?|need|would like)|i['’]d like) (?:you )?to (?=(?:make|build|create|design|print|prepare|write)\b)/i, '')
+  text = text.trim()
+    .replace(/\bdocu(?:mnet|met)\b/gi,'document')
+    .replace(/\blune (?=s[op]eed\b)/gi,'line ')
+    .replace(/\bsoeed\b/gi,'speed')
+    .replace(/\bunits (?=\d+ production line\b)/gi,'unit ')
+    .replace(/^(?:(?:hey )?luna[, ]+)?(?:please )?(?:i (?:want(?:ed)?|need|would like)|i['’]d like) (?:you )?to (?=(?:make|build|create|design|print|prepare|write)\b)/i, '')
     .replace(/^(?:i (?:want|need)|i['’]d like) (?:a |the )?(?=(?:speed|waste|document|sheet|form)\b)/i,'Make a ')
     .replace(/\bspeed[-– ](?:and|&)[-– ]waste\b/ig,'speed and waste');
+  if (/\b(?:online|digital|interactive|meeting|process confirmation|fillable|checklist|procedure|sop|training)\b/i.test(text)) return;
   const pair = /\bspeed\b/i.test(text) && /\bwaste\b/i.test(text);
   const pairedForm = pair && /\b(?:document|recording sheet|sheet|form|paper|worksheet|pdf)\b/i.test(text)
     && !/\b(?:report|analyse|analyze|analysis|instructions?|sop|summari[sz]e|findings|results?|data from|figures|using|email|send|upload|export as html|powerpoint|guide)\b/i.test(text);
+  const streams = pairedForm ? wasteBrief(text) : undefined;
   const rows = requestedRows(text);
   if (rows !== undefined && (rows < 1 || rows > 100)) return;
   const trend =
@@ -88,7 +97,15 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
     /\bwaste\b/i.test(text) &&
     !/\b(?:cost|energy|downtime|water|money|litres?|meters?|metres?)\b/i.test(text)
   )
+  {
+    if (streams) return {
+      line: unit && /\bproduction line\b/i.test(text) ? line + ' production line' : line,
+      rows: rows ?? 12, factor: 'Actual running speed', response: 'Waste (kg)', massWaste: false, wasteStudy: streams,
+    };
+    if (/\bwaste (?:types?|streams?)\b|\b(?:bread|dough) waste\b/i.test(text)) return;
     return { line, ...count, factor: 'Actual running speed', response: 'Waste rate', massWaste: true };
+  }
+  if (/\b(?:spc|control chart|statistical process control)\b/i.test(text)) return;
   const names = text.match(
     /\b(?:compare|comparison of|correlation between)\s+(.+?)\s+(?:with|and|versus|against)\s+(.+?)(?=\s+(?:on|for|at)\s+(?:the\s+)?line\b|[?.!;]|$)/i,
   );
@@ -109,6 +126,7 @@ const safe = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   );
 export function sheetTitle(s: ObservationSheet) {
+  if (s.wasteStudy) return (s.line ? s.line + ' · ' : '') + 'Speed and waste by type';
   return (
     (s.line ? s.line + ' · ' : '') +
     (s.shiftTrend
@@ -119,6 +137,7 @@ export function sheetTitle(s: ObservationSheet) {
   );
 }
 export function sheetColumns(s: ObservationSheet) {
+  if (s.wasteStudy) return [...wasteColumns(s.wasteStudy), ...(s.extra ?? []), 'Notes'];
   return [
     'Run',
     ...(s.massWaste ? ['From – to', 'Waste seen at'] : ['First reading at', 'Second reading at']),
@@ -152,6 +171,7 @@ const guidance = (s: ObservationSheet) =>
       ];
 
 export function observationHtml(s: ObservationSheet) {
+  if (s.wasteStudy) return drawWasteStudy(s, sheetTitle(s));
   const cols = sheetColumns(s),
     title = sheetTitle(s);
   const encoded = encodeURIComponent(JSON.stringify(s));
@@ -205,6 +225,7 @@ export function readObservationSheet(html: string): ObservationSheet | undefined
     if (
       s &&
       typeof s.massWaste === 'boolean' &&
+      (s.wasteStudy === undefined || (!s.massWaste && validWasteStudy(s.wasteStudy))) &&
       [s.line, s.factor, s.response].every((x) => typeof x === 'string' && x.length <= 60) &&
       s.factor &&
       s.response &&
@@ -220,6 +241,7 @@ export function readObservationSheet(html: string): ObservationSheet | undefined
         factor: s.factor,
         response: s.response,
         massWaste: s.massWaste,
+        ...(s.wasteStudy ? {wasteStudy:s.wasteStudy} : {}),
         ...(s.rows ? { rows: s.rows } : {}),
         ...(s.shiftTrend ? { shiftTrend: true } : {}),
         ...(s.extra?.length ? { extra: s.extra } : {}),
@@ -250,6 +272,11 @@ export function studyReference(file: {id:string; reportVersion:number}) {
 
 export async function paperObservationPdf(sheet: ObservationSheet, reference?:string): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
+  if (sheet.wasteStudy) {
+    const copy = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    drawWasteStudy(sheet,sheetTitle(sheet),copy,reference);
+    return copy.output('blob');
+  }
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const cell = (words: string, x: number, y: number, size: number, bold = false, width = 275) => {
     pdf.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -431,6 +458,12 @@ export async function reviseObservationSheet(
 
 export function studyDescription(sheet: ObservationSheet) {
   const detail = sheet.extra?.length ? ' Extra fields: ' + sheet.extra.join(', ') + '.' : '';
+  if (sheet.wasteStudy) {
+    const {streams:[a,b],start} = sheet.wasteStudy;
+    return (start !== undefined ? 'The first speed setting is ' + start + '. ' : '') +
+      'Record actual speed, ' + a.toLowerCase() + ' waste and ' + b.toLowerCase() +
+      ' waste in separate columns. Both weights are in kg. Page 2 has three run charts and two scatter plots.' + detail;
+  }
   const method = sheet.shiftTrend
     ? 'Compare waste as a percentage of input at equal intervals from shift start. Mark breaks and restarts so you can see whether they explain a rise.'
     : sheet.massWaste
