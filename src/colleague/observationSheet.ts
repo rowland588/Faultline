@@ -1,4 +1,4 @@
-import { drawWasteStudy, wasteBrief, validWasteStudy, wasteColumns, type WasteStudy } from './wasteStudy';
+import { drawWasteStudy, wasteStreams, wasteBrief, validWasteStudy, wasteColumns, type WasteStudy } from './wasteStudy';
 import { workedPage, workedPlots } from './speedPlots';
 import type { ConvReport } from '../lib/data/outputs';
 import { requestedRows } from './documentDesign';
@@ -113,7 +113,7 @@ export function requestedObservationSheet(text: string): ObservationSheet | unde
       rows: rows ?? 12, factor: 'Actual running speed', response: 'Waste (' + (streams.unit ?? 'kg') + ')', massWaste: false, wasteStudy: streams,
       ...(excelOnly ? {output: 'excel' as const} : {}),
     };
-    if (/\b(?:start|starting|initial|setpoint|pounds?|lbs?|grams?|minutes?|intervals?)\b|\bwaste (?:types?|streams?)\b|\b(?:bread|dough) waste\b/i.test(text)) return;
+    if (wasteStreams(text).length || /\b(?:start|starting|initial|setpoint|pounds?|lbs?|grams?|minutes?|intervals?)\b|\bwaste (?:types?|streams?)\b|\b(?:bread|dough) waste\b/i.test(text)) return;
     return { line, ...count, factor: 'Actual running speed', response: 'Waste rate', massWaste: true };
   }
   if (/\b(?:spc|control chart|statistical process control)\b/i.test(text)) return;

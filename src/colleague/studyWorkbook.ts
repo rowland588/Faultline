@@ -25,6 +25,7 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
     let content = strFromU8(files[name]);
     if (study.wasteStudy) {
       content = content.replace(/\bkg\b/g, study.wasteStudy.unit ?? 'kg');
+      if (study.wasteStudy.speedUnit) content = content.replace('Speed unit', 'Speed unit (rpm)');
       if (study.wasteStudy.intervalMinutes)
         content = content.replace('Use equal windows for the same product.', 'Sample every ' + study.wasteStudy.intervalMinutes + ' min. Use equal windows.');
     }

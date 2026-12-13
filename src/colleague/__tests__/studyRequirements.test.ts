@@ -33,3 +33,23 @@ it('distinguishes instructions, readings and separate edits', () => {
 it.each(['Start at 1,5','Start at -5','Start at 1000 or 1200','Start at 1000 to 1100','Start at 10:30','Start at 2000. Initial setpoint 1000','Weigh in kg and lb','Measure in oz','Sample every two hours','Do not make it yet'])('avoids an inaccurate automatic study for %s', text=>{
   expect(creationPlan(brief + 'Record bread waste and dough waste. ' + text).study).toBeUndefined();
 });
+
+it.each([
+  ['Set the speed to 1,000 rpm.',1000],
+  ['First setting 1000.',1000],
+  ['Start at 1000. Sorry, I meant 1200.',1200],
+  ['Start at 1 000.',1000],
+  ['Start at one thousand and twenty five.',1025],
+  ['Start at one thousand five hundred and thirty-six.',1536],
+  ['Starting speed of 1000. No, 1200.',1200],
+])('keeps the complete numerical setting in %s',(text,value)=>{
+  expect(studyRequirements(text)?.start).toBe(value);
+});
+it('keeps Line G distinct from the weight unit',()=>{
+  expect(studyRequirements('Line G. Start at 1000 rpm.')).toEqual({start:1000,speedUnit:'rpm'});
+  expect(studyRequirements('Line G. Weigh in g.')).toEqual({unit:'g'});
+});
+
+it('avoids silently collapsing an unfamiliar three-stream study into one waste rate',()=>{
+  expect(creationPlan(brief + 'Record rind waste, peel waste and pulp waste in kg.').study).toBeUndefined();
+});

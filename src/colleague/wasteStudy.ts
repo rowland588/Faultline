@@ -11,28 +11,32 @@ export function validWasteStudy(v: WasteStudy) {
     v.streams.length === 2 &&
     v.streams.every((s) => typeof s === 'string' && /^[A-Za-z][A-Za-z -]{0,17}$/.test(s)) &&
     v.streams[0].toLowerCase() !== v.streams[1].toLowerCase() &&
+    (v.speedUnit === undefined || v.speedUnit === 'rpm') &&
     (v.unit === undefined || v.unit === 'lb' || v.unit === 'g') &&
     (v.intervalMinutes === undefined || (Number.isInteger(v.intervalMinutes) && v.intervalMinutes > 0 && v.intervalMinutes <= 1440)) &&
     (v.start === undefined || (Number.isFinite(v.start) && v.start >= 0 && v.start < 1e8))
   );
 }
 
-export function wasteBrief(text: string): WasteStudy | undefined {
+export function wasteStreams(text: string) {
   text = text.replace(/\bwaste (?:types|streams) (?:are|of) ([a-z-]+) (?:and|&) ([a-z-]+)(?=[.,;!?]| in |$)/i, '$1 waste and $2 waste');
-  const requirements = studyRequirements(text);
-  if (!requirements) return;
   const labels = [...text.matchAll(/\b([a-z][a-z-]{1,17})\s+waste\b/gi)]
     .map((m) => m[1])
     .filter(
       (w) =>
-        !/^(?:and|or|with|for|to|the|of|vs|versus|each|on|link|in|by|separate|total|record|measure|from|against|actual|track|how|much|kg|speed|is|line|at|include|both|weigh|type|two|any|different)$/i.test(
+        !/^(?:and|or|with|for|to|the|of|vs|versus|each|on|link|in|by|separate|total|record|measure|from|against|actual|track|how|much|kg|speed|is|line|at|include|both|weigh|type|two|any|different|our|my|your|their|this|all|the|we|no|see|log|for|through|process)$/i.test(
           w,
         ),
     );
   const shared = /\b([a-z-]+)\s+(?:and|&)\s+([a-z-]+)\s+waste\b/i.exec(text);
   if (shared && !/^(speed|waste)$/i.test(shared[1])) labels.unshift(shared[1]);
-  const names = [...new Set(labels.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))];
-  if (names.length !== 2) return;
+  return [...new Set(labels.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))];
+}
+
+export function wasteBrief(text: string): WasteStudy | undefined {
+  const names = wasteStreams(text);
+  const requirements = studyRequirements(text);
+  if (!requirements || names.length !== 2) return;
   const value: WasteStudy = { streams: [names[0], names[1]], ...requirements };
   return validWasteStudy(value) ? value : undefined;
 }
@@ -138,7 +142,7 @@ export function drawWasteStudy(sheet: ObservationSheet, title: string, pdf?: jsP
     text(ref, 200, 21, 8, muted, false, 'right');
     line(10, 281, 200, 281);
     text(
-      'Unit of speed as shown on the line   /   Net waste in ' + unit + '   /   One run ID across both pages',
+      (spec.speedUnit ? 'Speed in rpm' : 'Unit of speed as shown on the line') + '   /   Net waste in ' + unit + '   /   One run ID across both pages',
       10,
       287,
       8,
@@ -164,7 +168,7 @@ export function drawWasteStudy(sheet: ObservationSheet, title: string, pdf?: jsP
     field('Date / shift', 10, 33, 53);
     field('Product / SKU', 58, 33, 135);
     field('Observer', 140, 33, 200);
-    field('Speed unit', 10, 49, 53);
+    field(spec.speedUnit ? 'Speed unit (rpm)' : 'Speed unit', 10, 49, 53);
     field('Minutes per run', 58, 49, 100);
     field('Travel delay (min)', 105, 49, 147);
     field('Scale / tare check', 152, 49, 200);
