@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · My Work.** On the personal home select a customer and open My Work. Start a workstream, switch between Action tracker and Lever Tree and save. Client review shows only approved sections in a separate tab. A named meeting agreement saves an action and can link to a shown condition. Progress without an owner saves to history. This is a screen experience with no PDF change.
+
 **13 December · Luna home.** The personal greeting uses the configured name and local time. My daily briefing shows priority types before opening, then the active customer’s existing action and problem evidence and latest matching dashboard. Opening a row goes to its original page. The prior single alert remains in conversations. Returning to the unscoped home keeps line walk, dashboards, voice and chat. No export or PDF changes.
 
 **13 December · Recovering interrupted work.** In conversation, Ask again or “Luna, try that again please” can recover a saved shift briefing after the final reply is lost. Its existing card opens the current saved edition. If the attached workbook changed, Luna asks which file to use before another call. Starting a different question ends the failed exchange. Stop returns control without waiting for the server. The exports remain those of the saved document.

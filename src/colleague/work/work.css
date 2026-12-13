@@ -1,0 +1,48 @@
+.mw-open,.mw button{font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 15px;min-height:44px;cursor:pointer}
+.mw-open,.mw .mw-main{background:#086875;color:white;border-color:transparent}
+.mw-open{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:18px 0 0;padding:16px 18px;border-radius:16px;box-shadow:0 8px 20px #12536d1f}
+.mw-open span:first-child{font-size:18px;font-weight:700}
+.mw-open span+span{font-size:14px;font-weight:500}
+.associate-home .mw-open+.associate-open{margin-top:9px}
+.mw{box-sizing:border-box;width:min(950px,96vw);max-width:96vw;max-height:90dvh;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:22px;margin:auto;padding:0 26px 26px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;text-align:left;font:16px/1.45 system-ui}
+.mw::backdrop{background:#082437a6;backdrop-filter:blur(7px)}
+.mw *{box-sizing:border-box;min-width:0}
+.mw header,.mw-tools,.mw-tabs{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mw header{position:sticky;top:0;background:var(--surface);padding:20px 0 12px;z-index:1}
+.mw header div{flex:1}
+.mw h2,.mw h3{margin:4px 0;line-height:1.2;letter-spacing:-.025em}
+.mw small{display:block;color:var(--accent);font-weight:650;letter-spacing:.025em}
+.mw strong,.mw [role=alert]{color:#b14a25}
+.mw [role=alert]{position:sticky;bottom:0;padding:12px;background:var(--surface);border:1px solid currentColor;border-radius:12px}
+.mw-tabs{justify-content:start;margin:14px 0}
+.mw-tabs button{border:0;color:var(--dim);padding:8px}
+.mw-tabs [aria-pressed=true],.mw-row:hover,.mw section{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.mw .mw-row{display:grid;grid-template-columns:1fr 1.3fr .8fr;gap:16px;width:100%;align-items:center;text-align:left;margin:8px 0;padding:16px;font-weight:400}
+.mw-row b{display:block;font-size:18px}
+.mw section{padding:14px;border-radius:14px;margin:12px 0}
+.mw fieldset{border:0;padding:0;margin:0 auto;max-width:680px}
+.mw label{display:block;font-size:14px;font-weight:600;margin:10px 0}
+.mw input,.mw select,.mw textarea{display:block;width:100%;border-radius:10px;font:400 16px/1.4 system-ui;color:var(--ink);border:1px solid var(--line);background:var(--surface);padding:10px;margin:4px 0;min-height:46px}
+.mw .mw-check{display:flex;gap:12px;align-items:center;min-height:38px}
+.mw input[type=checkbox]{flex:none;width:21px;height:21px;min-height:0;accent-color:#086875}
+.mw-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mw details,.mw fieldset h3{margin-top:20px}
+.mw summary{color:var(--accent);cursor:pointer}
+.mw button:disabled{opacity:.6;cursor:default}
+@media(max-width:640px){
+ .mw{padding:0 14px 18px}.mw .mw-row{grid-template-columns:1fr;gap:7px}
+ .mw-row span:last-child{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}
+ .mw-tabs{gap:2px}.mw-tabs button,.mw-tools button{font-size:14px;padding:8px}
+ .mw-pair{grid-template-columns:1fr;gap:0}
+ html[data-luna-product] .nv.is-env .ai-empty:has(.mw-open) .ai-empty-av.ai-orb.is-big.is-hero{width:106px;height:106px}
+}
+.mw-root{border-radius:12px;padding:18px;background:#114759;color:white;font-weight:650;text-align:center}
+.mw-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;margin:16px 0;border-top:2px solid var(--accent)}
+.mw-branches section{position:relative;margin:14px 0 0}
+.mw-branches section::before{content:'';position:absolute;top:-16px;left:50%;height:16px;border-left:2px solid var(--accent)}
+.mw-branches section p{background:var(--surface);padding:12px;border-radius:10px}
+.mw .mw-plan textarea{min-height:80px;resize:vertical}
+.mw .mw-plan p{font-size:14px}
+.mw fieldset:has(.mw-plan){max-width:none}
+.mw,.mw header{background:color-mix(in srgb,var(--surface) 95%,Canvas)}
+.mw header{top:0;margin-bottom:6px;box-shadow:0 5px 0 color-mix(in srgb,var(--surface) 95%,Canvas)}

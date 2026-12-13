@@ -105,6 +105,7 @@ import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
 import { helloSaid } from '../colleague/hello';
+import { runWork } from '../colleague/work/tracker';
 import { AssociateHome } from '../colleague/AssociateHome';
 import { accountName, greetName } from '../lib/greetName';
 import { usedOf } from '../colleague/turnRules';
@@ -2700,7 +2701,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       if (text) {
         const place = askPlace.current && takingDownRef.current && readWalkCue(text).kind === 'none' ? placeAnswer(text) : undefined;
         if (askPlace.current && takingDownRef.current) askPlace.current = false;
-        const said = place ? undefined : onWalkWords?.(text);
+        const workReply = !place && !takingDownRef.current && !sourceTurn && !folderId && !roomDemo
+          ? await runWork(text,session?.user.id||'') : undefined;
+        const said = workReply ? {says:workReply,leaves:false} : place ? undefined : onWalkWords?.(text);
         if (place || said) {
           setBox(''); setSaid(null);
           if (place) keepPlace(place, false);
@@ -3451,7 +3454,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
-              {lunaProductEmpty && !folderId && <AssociateHome key={dashboardCustomer} email={email} preferred={chosenName}/>}
+              {lunaProductEmpty && !folderId && <AssociateHome owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
