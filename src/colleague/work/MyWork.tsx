@@ -46,7 +46,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{generation.current++;dialog.current?.close();end();};
+    const close=()=>{generation.current++;setVisual(false);dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
@@ -113,7 +113,17 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   return <>
     <button className="mw-open" type="button" onClick={open} aria-haspopup="dialog"><span>Client workspace</span><span>Plans · Data · My work →</span></button>
     {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{if(busy || page==='edit')e.preventDefault();}}>
-      {visual && page==='edit'?<VisualTree client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
+      {visual && page==='edit'?<VisualTree privateWork={async(id,text)=>{
+        if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
+        const supports=current.id+'/'+id;
+        if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
+        const n=generation.current;
+        setBusy(true);
+        try{
+          const saved=await saveWork(owner,client,text.slice(0,120),{...emptyPlan(),supports,actions:[{...newTask(),what:text}]});
+          if(n===generation.current)setRows(r=>[saved,...r]);
+        }finally{setBusy(false);}
+      }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'My Work'}</h2></div>
       <button disabled={busy} onClick={()=>{if(page==='list')dialog.current?.close();else {setError('');setPage(page==='preview'?'select':'list');}}}>{page==='list'?'Close':page==='edit'?'Cancel':'Back'}</button></header>
       {!client || !owner?<p>{!owner?'Sign in to manage your work.':'Choose or add a customer at the top of Luna, then open My Work.'}</p>:page==='list'?<>
