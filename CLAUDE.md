@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**13 December · Customer workspace supersedes the earlier My Work model.** One customer workspace, owned by the consultant. Business steps are proposals, never personal tasks by default. Keep the original landscape A3 layout for Lever Trees. Explicit personal links to business steps stay private. Never guess missing or conflicting customer ownership.
+
 **13 December · My Work.** Rowland’s personal assignment tracker and Lever Tree work without a method, team project or line. Keep plans private to their owner. No automatic publishing or messaging. Exercise scripts/acceptance/luna-my-work.mjs after changing this path.
 
 Follow [the current product direction and demo release rule](docs/DIRECTION.md). When a new capability can be shown, include its working example and acceptance check in that release.

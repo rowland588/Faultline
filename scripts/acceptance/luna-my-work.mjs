@@ -31,14 +31,14 @@ try {
     return r.fulfill({json:{ok:true,reply:JSON.stringify([{condition:'Variation is measured by batch',steps:['Weigh ten pieces per batch']}])}});
   });
   await t.go('#/ai');
-  const panel=page.getByRole('dialog',{name:'My Work',exact:true});
+  const panel=page.getByRole('dialog',{name:'Client workspace',exact:true});
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
   const open=async()=>{await page.locator('.associate-date').getByText('Sample Bakery').waitFor();await page.locator('.mw-open').click();await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
   const say=async words=>{
     await page.locator('textarea[placeholder^="Ask Luna"]:visible').first().fill(words,{timeout:8000});
     await page.locator('button.ai-send:visible').first().click();
   };
-  await open();await click('+ New workstream');
+  await open();await click('My work');await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Dough weights');
   await panel.getByLabel('My next step').fill('Compare batches');
   await panel.getByLabel('Review date').fill('2026-12-14');
@@ -59,10 +59,11 @@ try {
   await panel.locator('.mw-branches section').last().getByText('+ Add step').click();
   await panel.getByLabel('Step 1').last().fill('Confirm the signed standard');
   await click('Action tracker');
-  assert.equal(await panel.getByLabel('Action',{exact:true}).nth(1).inputValue(),'Weigh ten pieces per batch');
-  await panel.getByLabel('Owner',{exact:true}).nth(1).fill('Quality');
+  assert.equal(await panel.getByLabel('Action',{exact:true}).count(),1);
   await click('Save workstream');
   await panel.getByText('Overdue').waitFor({timeout:12000});
+  assert.equal(rows[0].plan.steps.length,2);
+  assert.equal(rows[0].plan.actions.length,1);
   assert.equal(rows[0].customer,'sample bakery');
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth),true);
   await click('Close');
@@ -71,16 +72,16 @@ try {
   assert.equal(rows[0].plan.history[0].text,'Engineering visited today');
   await say('On the Dough weights tracker, ask Sam to check batch records');
   await page.getByText(/Action recorded in My Work/).first().waitFor({timeout:10000});
-  assert.equal(rows[0].plan.actions[3].who,'Sam');
+  assert.equal(rows[0].plan.actions[1].who,'Sam');
   await page.reload();await page.setViewportSize({width:1360,height:900});await open();
   await click('Client review');await panel.getByLabel('Dough weights · Active').check();
   await panel.getByLabel(/Lever Tree · Consistent/).check();
-  await panel.getByLabel('Variation is measured by batch').check();
-  await panel.getByLabel(/Weigh ten pieces/).check();
+  await panel.getByLabel(/Variation is measured by batch/).check();
+
   await panel.getByLabel(/check batch records/).check();await click('Preview selection');
   const popup=page.waitForEvent('popup');await click('Approve and present');const view=await popup;
   await view.getByText(/check batch records/).waitFor();
-  await view.locator('section').getByText(/Weigh ten pieces/).waitFor();
+  await view.locator('svg').getByText(/Weigh ten pieces/).waitFor();
   assert.doesNotMatch(await view.content(),/Weights vary between runs|Confirm the signed standard|agreed standard/);
   assert.equal(await view.evaluate(()=>window.opener===null),true);
   assert.doesNotMatch(await view.content(),/PRIVATE-2026|Engineering visited|Compare batches|Review sample/);
@@ -97,11 +98,11 @@ try {
   await view.getByText('Stop dictation').click();
   await view.getByLabel(/Owner/).fill('Sam');
   await view.locator('select').selectOption({index:1});
-  assert.equal(rows[0].plan.actions.length,4);
+  assert.equal(rows[0].plan.actions.length,2);
   await view.getByText('Save and show').click();
   await view.getByText(/Bring the batch log[.]? · Sam/).waitFor({timeout:8000});
-  assert.equal(rows[0].plan.actions[4].condition,rows[0].plan.conditions[0].id);
-  assert.match(rows[0].plan.actions[4].what,/^Bring the batch log[.]?$/);
+  assert.equal(rows[0].plan.actions[2].condition,rows[0].plan.conditions[0].id);
+  assert.match(rows[0].plan.actions[2].what,/^Bring the batch log[.]?$/);
   await view.getByText('Record an agreement').click();
   await view.getByLabel('Agreed action or update').fill('Samples received');
   await view.getByText('Save and show').click();
@@ -109,7 +110,7 @@ try {
   assert.equal(rows[0].plan.history[0].text,'Meeting update — Samples received');
   assert.doesNotMatch(await view.content(),/PRIVATE-2026|Engineering visited|Compare batches|Review sample/);
   await view.getByText('End review').click();assert.doesNotMatch(await view.content(),/Dough weights/);await view.close();
-  await click('Back');await click('Back');await panel.locator('.mw-row').first().click();
+  await click('Back');await click('Back');await click('My work');await panel.locator('.mw-row').first().click();
   await panel.getByText('Engineering visited today').waitFor();
   rows[0].revision++;
   await panel.getByLabel('My next step').fill('Outdated edit');await click('Save workstream');
@@ -118,7 +119,7 @@ try {
   await click('Cancel');await click('Close');
   await page.evaluate(async()=> (await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.locator('.associate-date').getByText('Sample Produce').waitFor();
-  await page.locator('.mw-open').click();await panel.getByText(/Start with one piece/).waitFor();
+  await page.locator('.mw-open').click();await click('My work');await panel.getByText(/Start with one piece/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
   console.log('PASS personal tracker, typed voice commands, reload, client preview, conflict, two customers');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}

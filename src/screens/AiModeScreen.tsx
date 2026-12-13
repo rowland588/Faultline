@@ -3454,7 +3454,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
-              {lunaProductEmpty && !folderId && <AssociateHome owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
+              {lunaProductEmpty && !folderId && <AssociateHome onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Consultant-owned customer workspace · 13 December 2026
+
+A client is a scope for Rowland’s work, not a login. New business steps live in plan.steps, separately from plan.actions. Older unassigned undated unfinished branch text is separated on read. A saved private workstream can reference a plan step. Client review excludes private links and notes. Data & analysis and Site work group explicitly scoped saved items in place. Unattributed work is not reassigned. Test myWork.test.ts and scripts/acceptance/luna-{my-work,customer-workspace}.mjs. Browser tests use local fixtures. Verify deployment and customer state separately.
+
 ## My Work and Lever Tree · 13 December 2026
 
 Owner-scoped consultant_workstreams holds plans independently of formal projects. Workstream names are unique per owner and normalised customer name. Requires a connection. Client renames do not migrate plans. The project tracker and daily briefing remain separate. Review dates and action due dates drive the Due filter. No notifications. SQL in supabase/consultant_workstreams.sql. Test myWork.test.ts and scripts/acceptance/luna-my-work.mjs with an isolated REST fixture, scripted plan and simulated recognition. Verify deployment separately. Physical dictation, real provider draft quality and cross-device usage need field evidence.
