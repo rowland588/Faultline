@@ -1,3 +1,4 @@
+import {TreeTalk} from './TreeTalk';
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {Plan} from './tracker';
 import {Sheet,pageFor} from './Sheet';
@@ -18,12 +19,16 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
   busy:boolean;save:()=>void;back:()=>void;error:string;
 }){
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
+  const [history,setHistory]=useState<string[]>([]);
+  const [chat,setChat]=useState(false);
+  const [selected,select]=useState('');
   const [zoom,setZoom]=useState(1);
   const [paper,setPaper]=useState(false);
   const [fold,setFold]=useState<string[]>([]);
@@ -38,7 +43,7 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
     if(!el||!tree)return;
     setZoom(clamp(Math.min((el.clientWidth-36)/tree.offsetWidth,(el.clientHeight-52)/tree.offsetHeight,1.1)));
   };
-  useLayoutEffect(()=>{if(!paper && window.innerWidth>=800)fit();},[paper]);
+  useLayoutEffect(()=>{if(!paper && window.innerWidth>=800)fit();},[paper,chat]);
   useLayoutEffect(()=>{
     if(!pending.current)return;
     const id=pending.current;
@@ -78,11 +83,13 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
     })}</ul>;
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  return <div className="vt" ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
+  const revert=()=>{patch(undo[undo.length-1]);setUndo(undo.slice(0,-1));setFold([]);};
+  return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
       <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
+      <button className="mw-main" onClick={()=>{setPaper(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
       <button onClick={back} disabled={busy}>Back to editor</button>
-      <button onClick={()=>setPaper(v=>!v)}>{paper?'Visual tree':'A3 preview'}</button>
+      <button onClick={()=>{setChat(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
     {!paper && <div className="vt-tools">
@@ -91,14 +98,18 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
       <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
       <button onClick={fit}>Fit tree</button>
       <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
-      <button disabled={!undo.length || busy} onClick={()=>{patch(undo[undo.length-1]);setUndo(undo.slice(0,-1));setFold([]);}}>Undo</button>
+      <button disabled={!undo.length || busy} onClick={revert}>Undo</button>
       <button onClick={addCondition} disabled={busy}>+ Condition</button>
       <span>{conditions.length} conditions · {steps.length} business steps</span>
     </div>}
+    <div className="vt-body">
     {paper?<Sheet client={client} page={pageFor(title,plan)}/>:<div className="vt-area" ref={area}
+      onFocusCapture={e=>{const id=e.target.closest<HTMLElement>('[data-vt-node]')?.dataset.vtNode;if(id)select(id);}}
       onTouchStart={e=>{if(e.touches.length===2)scale.current=zoom/Math.max(1,distance(e.touches));}}
       onTouchMove={e=>{if(e.touches.length===2)setZoom(clamp(scale.current*distance(e.touches)));}}
       onPointerDown={e=>{
+        const node=(e.target as HTMLElement).closest<HTMLElement>('[data-vt-node]');
+        if(node?.dataset.vtNode)select(node.dataset.vtNode);
         if(e.pointerType!=='mouse'||e.button!==0||(e.target as HTMLElement).closest('button,input,textarea'))return;
         const t=e.currentTarget;t.setPointerCapture(e.pointerId);
         drag.current={x:e.clientX,y:e.clientY,left:t.scrollLeft,top:t.scrollTop};
@@ -130,6 +141,10 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
         </ul>
       </div>
     </div>}
+    {chat&&<TreeTalk plan={plan} title={title} selected={selected} privateWork={privateWork}
+      undo={undo.length?revert:undefined} history={history} setHistory={setHistory}
+      apply={(next,id)=>{setFold([]);select(id);if(id)focus(id);change(next);}}/>}
+    </div>
     {error?<p role="alert">{error}</p>:<footer>+↓ adds at this level · +→ branches right · Drag the canvas to move · Save to keep changes</footer>}
   </div>;
 }
