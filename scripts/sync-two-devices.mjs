@@ -450,8 +450,13 @@ async function pickFromPhone(page, name, mimeType, buffer) {
 /** Film through the app's own recorder: Video → shutter → wait → stop → Done. */
 async function filmClip(page, seconds) {
   await closeSheets(page);
-  await openEvidence(page);
-  const video = page.getByRole('button', { name: 'Video', exact: true }).first();
+  // The page heading can precede the loaded test. Wait for the actual
+  // evidence section rather than scanning all the Edit buttons on a loading page.
+  const day = page.locator('.tc-block').filter({ has: page.locator('.tc-n').filter({ hasText: /^2$/ }) });
+  const edit = day.locator('button.tc-edit').first();
+  await edit.waitFor({ state: 'visible', timeout: 15_000 });
+  if (await edit.getAttribute('aria-expanded') !== 'true') await edit.click();
+  const video = day.getByRole('button', { name: 'Video', exact: true }).first();
   await video.waitFor({ state: 'visible', timeout: 15_000 });
   await video.click();
   const live = await waitFor(() => page.evaluate(() => {
@@ -1013,19 +1018,27 @@ await run(8, 'a file over the 50 MB limit', async () => {
      read as final, not as a blip to retry. 1 kB, so ANY clip is over it — it
      was 200 kB, and a three-second clip recorded on a busy machine came out
      smaller than that, went up, and the scenario failed with no 413 at all. */
-  cloud.maxObjectBytes = 1_000;
-  await go(p, `/project/${pid}/testing/${tid}`);
-  await filmClip(p, 3);
-  const small = (await testRow(p, tid)).media.at(-1);
-  await waitFor(() => cloud.uploadsRefused.tooLarge >= 1, 20_000);
-  await settle(phone, { timeout: 20_000 });
-  const a1 = cloud.log.filter(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST').length;
-  await syncViaUI(phone); await syncViaUI(phone);
-  const a2 = cloud.log.filter(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST').length;
-  const st2 = await status(p);
-  const sent = cloud.log.find(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST');
-  check(cloud.uploadsRefused.tooLarge >= 1 && a1 === 1 && a2 === 1, 'a 413 from the server is final: one attempt, not one a pass', `413s=${cloud.uploadsRefused.tooLarge}, attempts ${a1} then ${a2}, result ${sent?.result} ${sent?.bytes ?? ''}`);
-  check(st2.tooBig?.some(x => x.key === small.blobKey) && !st2.pendingUp, 'and it is named too big, not “still to back up”', JSON.stringify({ tooBig: st2.tooBig?.length, pendingUp: st2.pendingUp }));
+  const previousLimit = cloud.maxObjectBytes;
+  let small;
+  try {
+    cloud.maxObjectBytes = 1_000;
+    await go(p, `/project/${pid}/testing/${tid}`);
+    await filmClip(p, 3);
+    small = (await testRow(p, tid)).media.at(-1);
+    await waitFor(() => cloud.uploadsRefused.tooLarge >= 1, 20_000);
+    await settle(phone, { timeout: 20_000 });
+    const a1 = cloud.log.filter(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST').length;
+    await syncViaUI(phone); await syncViaUI(phone);
+    const a2 = cloud.log.filter(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST').length;
+    const st2 = await status(p);
+    const sent = cloud.log.find(e => e.path.endsWith(`/${small.blobKey}`) && e.method === 'POST');
+    check(cloud.uploadsRefused.tooLarge >= 1 && a1 === 1 && a2 === 1, 'a 413 from the server is final: one attempt, not one a pass', `413s=${cloud.uploadsRefused.tooLarge}, attempts ${a1} then ${a2}, result ${sent?.result} ${sent?.bytes ?? ''}`);
+    check(st2.tooBig?.some(x => x.key === small.blobKey) && !st2.pendingUp, 'and it is named too big, not “still to back up”', JSON.stringify({ tooBig: st2.tooBig?.length, pendingUp: st2.pendingUp }));
+  } finally {
+    // A recorder or navigation failure must not turn the following photo
+    // and film tests into further 1 kB refusal tests.
+    cloud.maxObjectBytes = previousLimit;
+  }
   /* Before Repair (which re-sends everything on purpose): no file has gone up
      twice — not from two passes racing, not from the laptop sending back a
      film it had only downloaded. */
@@ -1039,7 +1052,6 @@ await run(8, 'a file over the 50 MB limit', async () => {
   check(both.length === 0, 'the laptop never sent back up a file the phone took (it only downloaded them)', both.map(k => k.split('/').pop()).join(', '));
   scn = 8;
   /* The limit raised, Repair sync: it goes. */
-  cloud.maxObjectBytes = 50 * 1024 * 1024;
   await openSyncSettings(p);
   await p.getByText('Repair sync', { exact: true }).first().click();
   const went = await waitFor(() => cloud.objects.has(`media/${small.blobKey}`), 30_000);
