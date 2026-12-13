@@ -4,7 +4,11 @@ Rowland Glew is the principal manufacturing consultant. Luna is his AI manufactu
 
 Use this brief with [product direction](DIRECTION.md), [release evidence](STATE.md) and [the active delivery checkpoint](https://github.com/rowland588/Faultline/issues/221). Check current main and open PRs first. Keep one active delivery path. Each release must save Rowland time, improve a decision or demonstrate value to a client. Show that with a real task and its saved result. Do not infer production readiness from a proposal below.
 
-## Start here after the comparison and study fixes
+## First delivery and remaining work
+
+The first increment supports a local, temporary preparation session for one operations review and a separate approved presentation tab. It deliberately discards reminders. It does not persist private material, change permissions or offer a customer login. The approval covers the displayed snapshot only. Close or refresh the tab to discard it. For the next increment verify the owner-only path and scoped voice, recovery, access revocation and issued versions below.
+
+## Target behaviour
 
 Implement a private preparation view and a separate, allowlisted client preview for one existing operations review. First trace the current dashboard, conversation, artifact, export, sharing, local persistence and server permissions. Write a failing isolation test before changing the display. Reuse the review and source IDs. Avoid a second copy of the calculations.
 

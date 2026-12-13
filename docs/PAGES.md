@@ -4,6 +4,8 @@
 
 **13 December · Conversation and study preview.** An Excel-only split waste study offers the plotting workbook without a PDF button. Ask to change the starting speed on the selected study. The visible sheet and subsequent workbook use the correction. In the SOP demo, “Try a trial sheet” shows how a correction changes the setting while retaining two units and sampling cadence.
 
+**13 December · Prepare meeting.** An eligible operations review offers private preparation. A temporary reminder is discarded on presentation or close. Client preview defaults to the total. The presenter opts into rows and approves before a separate tab opens. Print review uses that selection. The original dashboard, exported PDFs and project records stay intact. Share only the review tab. End review clears it to a neutral screen.
+
 **13 December · Operations review and project conversation.** Mismatched line periods with the same file dates retain the production summary and explain why stop minutes were excluded. The HTML preview and its print view share this note. No separate PDF calculation changes. Study additions stay in the project permission flow. Explicit board document edits still use photo documents.
 
 **13 December · Separate documents in one chat.** Say “Make a team briefing from the work instruction”, “Turn this briefing into slides”, then “Rename this presentation to Packing review”. The original stays available. “Make it a presentation instead” deliberately changes its format. A briefing includes a question for the team to discuss. The room demonstration shows it alongside the sample procedure.

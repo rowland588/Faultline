@@ -1,0 +1,16 @@
+dialog.consult-room{box-sizing:border-box;width:min(92vw,600px);max-height:88dvh;margin:auto;padding:clamp(18px,4vw,32px);border:0;border-radius:20px;color:#183240;background:#fafcfb;box-shadow:0 20px 80px #06152244;font:16px/1.5 system-ui;overflow:auto;overflow-wrap:anywhere;text-align:left}
+dialog.consult-room::backdrop{background:#132c39}
+.consult-room small{color:#006b5f;font-weight:750;letter-spacing:.1em}
+.consult-room h2{font-size:26px;line-height:1.15;letter-spacing:-.03em;color:#15354a;margin:10px 0}
+.consult-room p,.consult-room label{display:block;margin:14px 0;color:#345164}
+.consult-room .consult-advice{padding:14px;background:#e4f4ed;color:#134738;border-left:4px solid #167362}
+.consult-room textarea{width:100%;box-sizing:border-box;background:white;color:#132c39;border:1px solid #91adaf;border-radius:10px;font:inherit;padding:10px;margin-top:8px}
+.consult-room button.btn{min-height:44px;margin:5px 8px 5px 0;background:#fff;border:1px solid #759099;color:#15354a}
+.consult-room button.btn-primary{background:#006858;color:#fff}
+@media print{dialog.consult-room{display:none!important}}
+@media(max-width:540px){
+  dialog.consult-room{max-height:94dvh;padding:16px;font-size:15px;line-height:1.4}
+  .consult-room h2{font-size:23px}
+  .consult-room p,.consult-room label{margin:11px 0}
+  .consult-room textarea{font-size:16px}
+}

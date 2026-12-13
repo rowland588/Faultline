@@ -18,7 +18,7 @@ Run the observation-sheet and conversation-mode browser checks and the full rele
 
 ## Consultant evidence checks · 13 December 2026
 
-The [consultant delivery brief](CONSULTANT-DELIVERY.md) sets out the private review and client preview work still to build. The comparison and study fixes are separate. Replay luna-operations-review and luna-scope, including withdrawal of permission. Test transposed line dates and corrected records in operationsReview.test.ts. Check the release revision before claiming deployment.
+The [consultant delivery brief](CONSULTANT-DELIVERY.md) covers the wider programme. Prepare meeting now uses one displayed production review. It provides a temporary reminder, a private challenge and an explicit summary or line-level approval. The presentation is a local snapshot. End the review before returning to private work. The sample on the paused partner chapter exercises the same controls. Test with luna-operations-review. No persistent confidential notes, controlled online sharing, live customer Q&A or full voice isolation are claimed. Test these separately before using a shared device. The comparison and study fixes are separate. Replay luna-operations-review and luna-scope, including withdrawal of permission. Test transposed line dates and corrected records in operationsReview.test.ts. Check the release revision before claiming deployment.
 
 ## Independent briefings and presentations · 13 December 2026
 
