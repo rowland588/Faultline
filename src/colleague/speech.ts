@@ -62,6 +62,13 @@ export function speechChunks(text: string, max = MAX_PIECE): string[] {
   return phrases(words).flatMap(p => (p.length > max ? splitLong(p, max) : [p]));
 }
 
+/** A final answer can replace progress that has already gone to the speaker.
+ * Keep only the part of the answer itself that was queued during streaming. */
+export function afterProgress(progress: string, said: number): number {
+  const prefix = forSpeech(progress);
+  return prefix ? Math.max(0, said - prefix.length - 1) : said;
+}
+
 /** A reply still being written: the finished sentences not yet handed to the voice (`said` characters of forSpeech so far),
  *  and how far that now reaches. The last sentence waits until it is finished — or until the reply is done.
  *  Nothing past the ear cap is handed on. Once the cap is reached, `upTo` moves to the end of the cleaned reply so the rest stays on screen. */

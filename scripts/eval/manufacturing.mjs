@@ -190,15 +190,16 @@ export async function manufacturingExam(t) {
         const {getStudy}=await import('/src/db.ts');
         const turns=(await getStudy(cid))?.facts?.turns??[];const last=turns.at(-1);
         if(last?.kind!=='reply'|| turns.at(-2)?.text!==say || (last.answering!=='failed' && (last.answering || !last.text))) return null;
-        return {reply:last.text || last.why || 'Request failed',failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status}))};
+        return {reply:last.text || last.why || 'Request failed',failed:last.answering==='failed',steps:(last.used??[]).map(s=>({name:s.name,status:s.status,...(s.status==='failed'?{reason:s.says?.slice(0,400)}:{})}))};
       },{cid:files.chat,say});
       if(record) break;
       await t.page.waitForTimeout(300);
     }
     const reply=record?.reply??'No completed reply';
     const marks=gradeExcelAnswer(id,record,grade,turns.at(-1));
+    let saved;
     if(id==='dashboard'){
-      const saved=await t.page.evaluate(async ({cid})=>{
+      saved=await t.page.evaluate(async ({cid})=>{
         const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
         return (await standingArtifacts()).filter(a=>a.conversationId===cid&&a.recipe).map(a=>{
           const doc=new DOMParser().parseFromString(a.html,'text/html');
@@ -207,7 +208,7 @@ export async function manufacturingExam(t) {
       },{cid:files.chat});
       marks.push({what:'One saved dynamic dashboard contains the three independently verified KPIs',pass:saved.some(a=>a.bound>=3&&[[basis.siteActual,'Production postings'],[basis.sitePlan,'Order releases'],[basis.chargedMinutes,'Event detail']].every(([value,source])=>a.cards.some(c=>c.source.includes(source)&&containsNumber(c.value,value))))});
     }
-    turns.push({id,say,reply,marks,steps:record?.steps??[],ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
+    turns.push({id,say,reply,marks,steps:record?.steps??[],...(saved?{saved}:{}),ms:Date.now()-started,pass:!!record&&!record.failed&&marks.every(m=>m.pass)});
     if(!record||record.failed) break;
   }
   const incompleteReason=turns.length!==prompts.length ? 'The conversation ended before all manufacturing tasks finished.' : null;

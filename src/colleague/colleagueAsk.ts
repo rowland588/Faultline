@@ -29,7 +29,7 @@ import { asksWhichLoss } from './presentAsk';
 import { discussionOnly } from './acts';
 import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
-import { briefJobClose, jobOpen, jobStands } from './job';
+import { briefJobClose, JOB_CLOSE_WORDS, jobOpen, jobStands, wordCount } from './job';
 import { followUpSuggestions } from './followUpSuggestions';
 import { JOB_BATCH_TITLE, jobBatchPreview, jobWriteMayBatch } from './jobWrites';
 import { LOOK_AGAIN, checkFigures, type FigureSource } from './figureCheck';
@@ -338,7 +338,7 @@ export interface LoopDeps {
   /** Told as each step starts and finishes, to draw it under the turn. */
   onStep: (step: Step) => void | Promise<void>;
   /** The words the colleague has said so far this turn — growing as each round is written, when the gateway streams. */
-  onWords?: (text: string) => void;
+  onWords?: (text: string, removedProgress?: string) => void;
   /** The clock, for the turn's timing (tests give their own). */
   now?: () => number;
   /** The person pressed Stop: looked at before every round and every step — she stops there, and what she had done is kept. */
@@ -452,8 +452,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     const c = await checkedEnd(k.reply);
     /* the same step, by its id: the record that said "this is the answer she gave after that" is put right */
     await deps.onStep({ call: { id: k.id, name: LOOK_AGAIN, input: {} }, title: 'Checked her answer', kind: 'local', status: 'failed', says: lookNotFinishedSaid(k.found), refs: [] });
-    let reply = why ? `${k.reply}\n\n${why}` : k.reply;
-    if (!readOnlyReason) reply = await closeJobReply(reply, deps);
+    const reply = why ? `${k.reply}\n\n${why}` : k.reply;
     words.splice(0, words.length, reply);
     deps.onWords?.(reply);
     const sug = why ? ['Carry on', ...k.suggestions.filter(x => !/^carry on$/i.test(x))].slice(0, 3) : mergeSug(k.suggestions);
@@ -468,6 +467,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   };
   let looked = false;
   let requestedDelivery = false;
+  let advancedJob = false;
   goes: for (let leg = 1; ; leg++) {
     /* this go's own record, for the next go if the app carries her on */
     const legWords: string[] = [], legSteps: string[] = [];
@@ -513,7 +513,24 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         return { ...a, rounds: total, ...(words.length ? { reply: text() } : {}), timing: timing(total) };
       }
       if (a.model) model = a.model;
-      if (a.reply.trim()) { if (firstAt === undefined) firstAt = now(); words.push(a.reply.trim()); legWords.push(a.reply.trim()); deps.onWords?.(text()); }
+      if (a.reply.trim()) {
+        if (firstAt === undefined) firstAt = now();
+        let answer = a.reply.trim();
+        let removedProgress: string | undefined;
+        // The plan already carries the goal. Show progress while working, then
+        // keep the actual result. A past plan must never rewrite a new answer.
+        if (advancedJob && !a.calls?.length && !stopping && !readOnlyReason) {
+          const job = await readJob(deps);
+          if (job && !jobOpen(job)) {
+            removedProgress = text();
+            words.length = 0;
+            if (wordCount(answer) > JOB_CLOSE_WORDS) answer = briefJobClose(answer);
+          }
+        }
+        words.push(answer);
+        legWords.push(answer);
+        deps.onWords?.(text(), removedProgress);
+      }
       else if (growing) deps.onWords?.(text());
       if (stopping || (a.calls?.length && deps.stopped?.())) { return halted(STOPPED, { stopped: true }, jobLegs()); }
       if (!a.calls?.length) {
@@ -560,8 +577,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
           deps.onWords?.('');
           continue goes;
         }
-        const reply = readOnlyReason ? text() : await closeJobReply(text(), deps);
-        if (reply !== text()) { words.splice(0, words.length, reply); deps.onWords?.(reply); }
+        const reply = text();
         return { ok: true, reply, suggestions: mergeSug(a.suggestions ?? []), unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), ...(a.room ? { room: a.room } : {}), rounds: total, ...(jobLegs() > 1 ? { legs: jobLegs() } : {}), ...(looked ? { looked: true } : {}), timing: timing(total) };
       }
       /* A close ask only speaks. Steps asked for after the last go would run with no round left to use what they found. */
@@ -575,6 +591,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
         const call = a.calls.find(c => c.id === r.id);
+        if (r.ok && (call?.name === 'plan_job' || call?.name === 'job_step')) advancedJob = true;
         if (call && r.ok && FOCUS_AGAIN.has(call.name)) heldFocus = undefined;
         if (call) { ran.add(call.name); legSteps.push(`[${deps.describe(call.name)?.title ?? call.name}: ${r.ok ? '' : r.declined ? 'declined — ' : 'failed — '}${r.says.slice(0, 900)}]`); }
       }
@@ -582,6 +599,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         results.every(r=>r.ok) && a.calls.length===1 && a.calls[0].name==='build_report' &&
         !ran.has('plan_job') && deps.savedDocument?.();
       if (receipt) {
+        if (text() !== receipt) deps.onWords?.(receipt, text());
         return {ok:true,reply:receipt,suggestions:[],unsure:[],checked:0,rounds:total,timing:timing(total),...(model?{model}:{})};
       }
       pending = { assistant: a.assistant ?? null, results };
@@ -612,18 +630,6 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
 type ReadyWrite = { call: CapCall; title: string; preview: string; input: Record<string, unknown> };
 
 const readJob = async (deps: LoopDeps) => Promise.resolve(deps.jobInHand?.()).then(j => j ?? undefined);
-
-/** A finished job's closing answer, capped for the job exam — only when the job has ended. */
-async function closeJobReply(reply: string, deps: LoopDeps): Promise<string> {
-  const j = await readJob(deps);
-  if (!j || jobOpen(j)) return reply;
-  const trimmed = reply.trim();
-  const goal = j.goal.trim();
-  const body = goal && !trimmed.toLowerCase().includes(goal.toLowerCase().slice(0, Math.min(24, goal.length)))
-    ? briefJobClose(`${goal} — ${trimmed}`)
-    : briefJobClose(trimmed);
-  return body;
-}
 
 export async function flushJobWriteBatch(batch: ReadyWrite[], deps: LoopDeps, results: CallResult[]): Promise<void> {
   if (!batch.length) return;

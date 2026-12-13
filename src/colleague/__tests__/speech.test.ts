@@ -3,7 +3,7 @@
  * fake speech synthesis: pieces said in order, one Stop cutting every one. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { wordCount } from '../job';
-import { forSpeech, isEcho, nextChunks, speechChunks, SPOKEN_WORD_CAP, turnEnd, turnWait, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
+import { afterProgress, forSpeech, isEcho, nextChunks, speechChunks, SPOKEN_WORD_CAP, turnEnd, turnWait, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
 
 describe('forSpeech — the words a person hears, nothing of how the app works inside', () => {
   it('takes out markdown, ids, links, JSON, the Suggestions line and thread tags; a list item a sentence', () => {
@@ -155,5 +155,19 @@ describe('the voice’s queue', () => {
     expect(done).toEqual([true, false]);
     expect(said).toEqual(['First sentence.', 'Second sentence.', 'Third.']);
     expect(v.queueActive()).toBe(false);
+  });
+});
+
+describe('a spoken result replaces progress', () => {
+  const progress = 'I’ll check **both sheets**. Then I’ll save the dashboard.';
+  const answer = 'Your dashboard is in Artifacts. Open it to view the figures.';
+  it('starts a short answer from its first word even after a longer progress message', () => {
+    const offset = afterProgress(progress, forSpeech(progress).length);
+    expect(nextChunks('Saved in Artifacts.', offset, true).chunks).toEqual(['Saved in Artifacts.']);
+  });
+  it('does not repeat the first sentence if it was already streamed', () => {
+    const streamed = nextChunks(progress + '\n\n' + answer, 0, false);
+    const offset = afterProgress(progress, streamed.upTo);
+    expect(nextChunks(answer, offset, true).chunks).toEqual(['Open it to view the figures.']);
   });
 });

@@ -129,7 +129,7 @@ import { ConversationMode } from '../colleague/ConversationMode';
 import { ConversationArtifactCard } from '../colleague/ConversationArtifact';
 import { artifactRefs } from '../colleague/conversationArtifact';
 import { enterConversationMode } from '../colleague/lunaPanel';
-import { forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { afterProgress, forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { resumeIntent } from '../colleague/resume';
@@ -1749,7 +1749,12 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           const by = saidFor.current.get(step.call.id);
           await recordStep(cid, rid, steps, step, by);
         },
-        onWords: w => { if (!writing && (!site || basis())) { setWords(w); vFeed(w, false); } },
+        onWords: (w, removedProgress) => {
+          if (writing || (site && !basis())) return;
+          if (spokenNow && removedProgress) vUpTo = afterProgress(removedProgress, vUpTo);
+          setWords(w);
+          vFeed(w, false);
+        },
         stopped: () => stopAsk.current || !aiModeOn(),
       });
       if (site && !basis() && end.ok && !end.stopped) { await needSource(); return; }

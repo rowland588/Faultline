@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Conversation after a completed job · 13 December 2026
+
+The [blind OpenAI run](https://github.com/rowland588/Faultline/actions/runs/49059484131) passed the three numerical and saved-result tasks. Its closing turn exposed a separate defect. The app put the original request and progress announcements in front of the final answer, collapsed lists and applied a past job’s limit to subsequent answers. Two deterministic regressions reproduced those issues. A successful plan update in the current turn now scopes the closing limit. Keep the plan, working steps and checks, then show the final answer. When progress is dropped the playback position accounts for any answer already queued. Exercise `node scripts/acceptance/luna-job.mjs`, the colleagueAsk, speech and job tests, and the existing room demo.
+
+The synthetic manufacturing exam now keeps the extracted dashboard values and failed-step reason with its verdict. Inspect [the ledger](LUNA-MANUFACTURING-DATA-EXAM.md) and [issue 221](https://github.com/rowland588/Faultline/issues/221) before any further paid exercise. Physical phone audio and real-model response time remain open.
+
 ## Excel history and the missing middle week · 13 December 2026
 
 The [Excel ledger](LUNA-MANUFACTURING-DATA-EXAM.md) records the failure on e586ab9f and the repair. A replacement spanning both endpoints could silently omit an intervening delivery. Manual dashboard corrections and replacements now check the actual recorded dates per bound sheet with a single complete date column. The worker reads that column in chunks. The conversation receives new workbook entries after every file passes the edition checks. Existing HTML and issued papers survive a rejected delivery.
