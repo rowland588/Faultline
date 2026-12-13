@@ -29,6 +29,16 @@ export function separate(plan:Plan):Plan {
   });
   return {...plan,steps,actions};
 }
+// A proposal is never a task. Only an agreement already on this plan
+// can be closed or reopened. Retain its original ID, owner and condition.
+export function changeAgreement(plan:Plan,id:string,done:boolean):Plan {
+  const found=plan.actions.filter(a=>a.id===id);
+  if(plan.kind!=='tree' || found.length!==1)throw Error('Reopen the plan to check this action.');
+  const action=found[0];
+  if(action.done===done)return plan;
+  const actions=plan.actions.map(a=>a===action?{...a,done}:a);
+  return record({...plan,actions},(done?'Completed':'Reopened')+' meeting action · '+action.what+' · '+action.who);
+}
 export async function loadWork(owner:string,client:string):Promise<Stream[]> {
   const db=await guard(owner,client);
   const {data,error}=await db.from(table).select('*').eq('owner_id',owner).eq('customer',customerKey(client)).order('updated_at',{ascending:false});

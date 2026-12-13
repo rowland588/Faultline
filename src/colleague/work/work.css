@@ -23,7 +23,10 @@
 .mw fieldset{border:0;padding:0;margin:0 auto;max-width:680px}
 .mw label{display:block;font-size:14px;font-weight:600;margin:10px 0}
 .mw input,.mw select,.mw textarea{display:block;width:100%;border-radius:10px;font:400 16px/1.4 system-ui;color:var(--ink);border:1px solid var(--line);background:var(--surface);padding:10px;margin:4px 0;min-height:46px}
-.mw .mw-check{display:flex;gap:12px;align-items:center;min-height:38px}
+.mw .mw-check{display:flex;gap:12px;align-items:center;min-height:44px}
+.mw .mw-agreements summary{padding:12px 0}
+.mw .mw-agreements label{padding:5px 0;margin:0}
+.mw .mw-agreements [role=status]{color:var(--accent);font-weight:600}
 .mw input[type=checkbox]{flex:none;width:21px;height:21px;min-height:0;accent-color:#086875}
 .mw-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mw details,.mw fieldset h3{margin-top:20px}
@@ -34,7 +37,7 @@
  .mw-row span:last-child{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}
  .mw-tabs{gap:2px}.mw-tabs button,.mw-tools button{font-size:14px;padding:8px}
  .mw-pair{grid-template-columns:1fr;gap:0}
- html[data-luna-product] .nv.is-env .ai-empty:has(.mw-open) .ai-empty-av.ai-orb.is-big.is-hero{width:106px;height:106px}
+ html[data-luna-product] .nv.is-env .ai-empty:has(.mw-open) .ai-empty-av.ai-orb.is-big.is-hero{width:clamp(120px,16dvh,138px);height:clamp(120px,16dvh,138px)}
 }
 .mw-root{border-radius:12px;padding:18px;background:#114759;color:white;font-weight:650;text-align:center}
 .mw-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;margin:16px 0;border-top:2px solid var(--accent)}

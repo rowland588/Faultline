@@ -8,7 +8,7 @@ import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {outputsOfConversation,sourcesInHand} from '../../capabilities/data';
 import {isConversation,conversationTitle,factsOfConversation} from '../conversation';
-import {customerOfChat,customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFacts} from '../lunaFolder';
+import {customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFacts} from '../lunaFolder';
 import {standingArtifacts} from '../htmlArtifacts';
 import {dashboardWorkHref} from '../dashboardNavigation';
 
@@ -21,8 +21,10 @@ export async function customerFiles(client:string){
   const [studies,lines,files,scope,projects]=await Promise.all([listAllStudies(),listWorkspaces(),sourcesInHand(),handScope(),allProjects()]);
   if(customerKey(scope.client)!==customerKey(client))return [];
   const live=studies.filter(s=>!s.deletedAt && s.facts && !(s.facts as {archivedChat?:boolean}).archivedChat);
-  const line=(id?:string)=>lines.find(w=>w.id===id && !w.archived)?.clientName||'';
-  const folders=new Map(live.filter(s=>isLunaFolder(s) && !(s.facts as LunaFolderFacts).projectArchivedAt).map(s=>[s.id,customerOfFolder(s)]));
+  // A folder can have a separate method project. Keep all its attributions
+  // together, including when checking the children of that folder.
+  const folders=new Map(live.filter(s=>isLunaFolder(s) && !(s.facts as LunaFolderFacts).projectArchivedAt)
+    .map(s=>[s.id,[customerOfFolder(s),...scope.projectClients((s.facts as LunaFolderFacts).faultlineProjectId)]]));
   const chats=new Map(live.filter(isConversation).map(c=>[c.id,c]));
   const items:Item[]=[];
   const projectNames=(id?:string)=>scope.projectClients(id);
@@ -33,9 +35,10 @@ export async function customerFiles(client:string){
       items.push({kind:'Line',name:w.name,href:'/lines/'+encodeURIComponent(w.id),at:w.updatedAt});
   }
   for(const s of live){
-    if(folders.has(s.id)){
+    const folderOwners=folders.get(s.id);
+    if(folderOwners){
       const method=(s.facts as LunaFolderFacts).faultlineProjectId;
-      if(!belongsTo(client,folders.get(s.id),...projectNames(method)))continue;
+      if(!belongsTo(client,...folderOwners))continue;
       if(method)projectIds.add(method);
       items.push({kind:'Project',name:folderTitle(s),at:s.updatedAt,href:'/ai?'+new URLSearchParams({folder:s.id,projectView:'overview'})});
       continue;
@@ -56,12 +59,21 @@ export async function customerFiles(client:string){
     if(cid && !chat && studies.some(s=>s.id===cid))return false;
     const home=chat?folderIdOf(chat):undefined;
     if((home && !folders.has(home)) || (fid && !folders.has(fid)))return false;
-    return belongsTo(client,...owners,chat?customerOfChat(chat,line):'',home?folders.get(home):'',fid?folders.get(fid):'');
+    // Opening the conversation reveals parked threads as well as the active
+    // one. An explicit customer label must never mask a conflicting line.
+    if(chat){
+      const facts=factsOfConversation(chat);
+      owners.push(typeof facts.client==='string'?facts.client:undefined,scope.lineClient(chat.workspaceId),...projectNames(chat.projectId));
+      for(const thread of facts.threads??[]){
+        owners.push(scope.lineClient(thread.scope?.lineId),...projectNames(thread.scope?.projectId));
+      }
+    }
+    return belongsTo(client,...owners,...(home?folders.get(home)??[]:[]),...(fid?folders.get(fid)??[]:[]));
   };
   const path=(id:string,work?:string)=>'/ai?'+new URLSearchParams({c:id,...(work?{work}:{})});
   for(const f of files){
     const a=f.facts;
-    if(!allowed(a.conversationId,a.folderId,a.client,line(f.lineId)))continue;
+    if(!allowed(a.conversationId,a.folderId,a.client,scope.lineClient(f.lineId)))continue;
     items.push({kind:'Source',name:a.name||a.fileName,at:f.at,href:a.conversationId && chats.has(a.conversationId)?path(a.conversationId):''});
   }
   for(const c of chats.values()){

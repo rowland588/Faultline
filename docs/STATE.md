@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Customer agreements and file attribution · 13 December 2026
+
+Meeting actions can be closed or reopened on the original Lever Tree, with a saved revision check and reload on conflict. Steps remain proposals. Independently created My work can link back privately. A conversation with conflicting customer, line, method or folder attribution is omitted from the customer index along with its derived cards. Original records remain available separately. This index is a display filter. Owner access still depends on database policy. See issue #221 for deployment evidence.
+
 ## Consultant-owned customer workspace · 13 December 2026
 
 A client is a scope for Rowland’s work, not a login. New business steps live in plan.steps, separately from plan.actions. Older unassigned undated unfinished branch text is separated on read. A saved private workstream can reference a plan step. Client review excludes private links and notes. Data & analysis and Site work group explicitly scoped saved items in place. Unattributed work is not reassigned. Test myWork.test.ts and scripts/acceptance/luna-{my-work,customer-workspace}.mjs. Browser tests use local fixtures. Verify deployment and customer state separately.

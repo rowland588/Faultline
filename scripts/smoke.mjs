@@ -295,7 +295,12 @@ for (const [name, hash] of ROUTES) {
        "job" meaning a piece of work — the ILO's rest "on every job", a
        station's "next job", "its job arrives by", and "do their job". */
     let said = text.replace(/packaging snag|film snags?|seeded snag|on every job|next job reaches|job arrives by|do their job|TWI job instruction|job instruction|action tracker/gi, '');   // "action tracker": Rowland's own name for a line's actions (7 November), not the old workbook   // TWI Job Instruction: a method's own name (Every tool)
-    // Luna's drawer names its work folders Workspaces (docs/LUNA-PRODUCT.md).
+    // Client workspace is the consultant's customer switchboard. Allow only
+    // that visible control. A production line called a workspace still fails.
+    const workspace = document.querySelector('button.mw-open > span:first-child');
+    if (workspace?.checkVisibility() && workspace.innerText === 'Client workspace')
+      said = said.replace(/^Client workspace$/m, '');
+    // Luna's drawer names its work folders Projects.
     // Remove one rendered line per matching control. Another use on the page still fails.
     if (['#/', '#/ai'].includes(location.hash.split('?')[0])) {
       const drawer = document.querySelector('[data-luna-drawer] [data-luna-projects]');
@@ -339,6 +344,7 @@ if (bad.length) {
   for (const r of bad) {
     console.log(`\n${r.name}  ${r.hash}`);
     if (r.crash) console.log('   rendered the error boundary');
+    if (r.old?.length) console.log('   old words: '+r.old.join(', '));
     if (r.chars < 60) console.log(`   rendered almost nothing (${r.chars} characters)`);
     r.errs.forEach(e => console.log('   ' + e));
   }

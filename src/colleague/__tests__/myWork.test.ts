@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parseWork,emptyPlan,attention} from '../work/tracker';
+import {parseWork,emptyPlan,attention,changeAgreement} from '../work/tracker';
 import {approved} from '../work/review';
 
 describe('personal workload',()=>{
@@ -44,4 +44,20 @@ it('does not surface ambiguous or unassigned files in the selected customer',()=
   expect(belongsTo('Site A','site a','Site A')).toBe(true);
   expect(belongsTo('Site A','Site A','Site B')).toBe(false);
   expect(belongsTo('Site A',undefined,'')).toBe(false);
+});
+
+it('changes one agreed action and never promotes a proposal or edits private work',()=>{
+  const agreed={id:'agreed',condition:'c',what:'Verify output',who:'Sam',due:'2026-12-15',done:false};
+  const plan={...emptyPlan(),kind:'tree' as const,conditions:[{id:'c',text:'Steady output'}],
+    actions:[agreed,{...agreed,id:'other'}],steps:[{id:'idea',condition:'c',what:'Review output'}]};
+  const done=changeAgreement(plan,'agreed',true);
+  expect(done.actions).toEqual([{...agreed,done:true},plan.actions[1]]);
+  expect(done.steps).toEqual(plan.steps);
+  expect(changeAgreement(done,'agreed',true)).toBe(done);
+  const reopened=changeAgreement(done,'agreed',false);
+  expect(reopened.actions).toEqual(plan.actions);
+  expect(reopened.history.map(h=>h.text)).toEqual(['Reopened meeting action · Verify output · Sam','Completed meeting action · Verify output · Sam']);
+  expect(()=>changeAgreement(plan,'idea',true)).toThrow();
+  expect(()=>changeAgreement({...plan,actions:[agreed,agreed]},'agreed',true)).toThrow();
+  expect(()=>changeAgreement({...plan,kind:'work'},'agreed',true)).toThrow();
 });
