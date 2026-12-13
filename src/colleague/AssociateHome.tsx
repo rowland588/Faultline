@@ -1,0 +1,79 @@
+import {useEffect, useRef, useState} from 'react';
+import {onDataChange} from '../db';
+import {activeClientNow, onActiveClient} from '../lib/activeClient';
+import {greetName} from '../lib/greetName';
+import {nav} from '../state/useRoute';
+import {openingBrief} from './picture';
+import type {BriefItem} from '../lib/today';
+import {dashboardsInHand} from '../capabilities/data';
+import {dashboardWorkHref} from './dashboardNavigation';
+import './associateHome.css';
+
+type Brief = {client:string; items:BriefItem[]; dashboard?:{title:string; href:string}};
+
+async function readDay():Promise<Brief>{
+  const scope=await activeClientNow();
+  const client=scope.client;
+  if(!client) return {client:'',items:[]};
+  const [items, shelf]=await Promise.all([openingBrief(Date.now(),client),dashboardsInHand()]);
+  const latest=shelf.items.find(({artifact})=>(artifact.client || artifact.recipe?.client)===client);
+  const dashboard=latest && {title:latest.artifact.title,href:dashboardWorkHref(latest.artifact)};
+  return {client,items,dashboard};
+}
+
+export function AssociateHome({email,preferred}:{email?:string;preferred:string}){
+  const [now,setNow]=useState(()=>new Date());
+  const [day,setDay]=useState<Brief>();
+  const [failed,setFailed]=useState(false);
+  const [retry,setRetry]=useState(0);
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    let version=0;
+    const load=()=>{
+      const request=++version;
+      setFailed(false);
+      void readDay().then(next=>{if(version===request)setDay(next);}).catch(()=>{
+        if(version===request){setFailed(true);setDay(undefined);}
+      });
+    };
+    const change=()=>{ref.current?.close();setDay(undefined);load();};
+    const tick=()=>{setNow(new Date());load();};
+    const timer=window.setInterval(tick,60000);
+    const off=onActiveClient(change);
+    const unlisten=onDataChange(load);
+    window.addEventListener('focus',tick);
+    load();
+    return ()=>{version++;off();unlisten();clearInterval(timer);window.removeEventListener('focus',tick);};
+  },[retry]);
+  const dashboard=day?.dashboard;
+  const name=greetName(email,preferred).split(' ')[0];
+  const hour=now.getHours();
+  const intro=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+  const date=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const go=(href:string)=>{ref.current?.close();nav(href);};
+  return <div className="associate-home" data-associate-home>
+    <div className="associate-id">Luna <span>·</span> Your manufacturing associate</div>
+    <h1>{intro}{name?', '+name:''}</h1>
+    <div className="associate-date">{date}{day?.client && <> · <strong>{day.client}</strong></>}</div>
+    <button type="button" className="associate-open" onClick={()=>ref.current?.showModal()} aria-haspopup="dialog">
+      <span><b>My daily briefing</b><small>{failed?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Review today’s actions':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
+    <dialog ref={ref} aria-label="My daily briefing" className="associate-sheet" onKeyDown={e=>e.stopPropagation()}>
+      <div className="associate-id">For you · {date}</div>
+      <h2>{day?.client || 'My daily briefing'}</h2>
+      {failed?<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry briefing</button>:!day?<p>Checking saved work…</p>:!day.client?
+        <><p>Choose a customer at the top of Luna to see their priorities. You can also start a walk or ask me to prepare a study without a customer.</p>
+        <p>Try “Help me plan a study to separate batch variation from divider variation.”</p></>:
+        <>
+          <p>From recorded actions and problems</p>
+          {day.items.map(item=><button key={item.key} type="button" onClick={()=>go(item.to)}>
+            <b>{item.key==='clear'?'Review actions':item.word}</b>
+            {item.key==='clear'?'No overdue or upcoming actions or newly raised problems found in this review.':item.says}
+          </button>)}
+          {dashboard && <button type="button" onClick={()=>go(dashboard.href)}><b>Latest dashboard</b>{dashboard.title}</button>}
+        </>}
+      <button type="button" className="associate-close" onClick={()=>ref.current?.close()}>Back to Luna</button>
+    </dialog>
+  </div>;
+}

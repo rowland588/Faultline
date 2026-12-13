@@ -105,6 +105,7 @@ import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
 import { helloSaid } from '../colleague/hello';
+import { AssociateHome } from '../colleague/AssociateHome';
 import { accountName, greetName } from '../lib/greetName';
 import { usedOf } from '../colleague/turnRules';
 import { evidenceFor, nextStep, routeOfTask, type TaskStep } from '../capabilities/task';
@@ -3418,7 +3419,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         {/* WHAT CHANGED WHILE YOU WERE AWAY (21 November, docs/LUNA-AGENT.md G2): she looks at her linked files by herself when she is
             opened, and says the ones that have changed — never asked */}
         <KeepUpNews onRead={(f, o, c) => pickDoc(f, o, c)} onShow={s => void showChanged(s)} />
-        <StandsNews onShow={item => void showStands(item)} />
+        {(!lunaProductEmpty || folderId) && <StandsNews onShow={item => void showStands(item)} />}
         {reminders.due.map(r => (
           <p key={r.id} className="ai-rung" role="alert" data-luna-reminder-due>Reminder — {r.what}. <button type="button" className="linkish" onClick={() => reminders.dismiss(r.id)}>OK</button></p>
         ))}
@@ -3450,6 +3451,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
+              {lunaProductEmpty && !folderId && <AssociateHome key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
