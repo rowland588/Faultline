@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Updating Excel history.** In an open dashboard choose Data sources and correct a period or replace its history. If the file leaves out a previously recorded date on a checked worksheet, the message names the file, worksheet and first missing date. The last dashboard remains open. The room example explains this protection. A previously issued PDF stays unchanged.
+
 A direct request to make a document needs no second confirmation to draft it. A clear acceptance of the current empty speed and waste brief opens one saved study from chat. Its worked example is fictional. Plotting in the preview is temporary. Use the workbook to keep readings or print the separate recording and plotting pages.
 
 In Talk, “Make a document for Unit Two” leaves the chat open. Luna asks what the team needs to do and keeps the place on the brief. A document can name a place before it exists in the app. On a phone the saved draft is available from chat without taking over the screen.

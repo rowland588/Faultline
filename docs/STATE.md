@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Excel history and the missing middle week · 13 December 2026
+
+The [Excel ledger](LUNA-MANUFACTURING-DATA-EXAM.md) records the failure on e586ab9f and the repair. A replacement spanning both endpoints could silently omit an intervening delivery. Manual dashboard corrections and replacements now check the actual recorded dates per bound sheet with a single complete date column. The worker reads that column in chunks. The conversation receives new workbook entries after every file passes the edition checks. Existing HTML and issued papers survive a rejected delivery.
+
+Replay with `node scripts/acceptance/luna-weekly-dashboard.mjs` and the recordedDays tests. [Issue 221](https://github.com/rowland588/Faultline/issues/221) records the exact release and deployment evidence. An intact set of dates alone cannot establish that every event, product or line is present. Source-specific reconciliation and external readiness gates still apply.
+
 ## Provider and delivery review · 13 December 2026
 
 The four parked worker regressions now pass in simulation, including a concurrent scheduler and phone, cancellation, the work limit and a stale claim. The phone replay checks that repeating an acknowledgement leaves one saved answer. Stream recovery covers an interrupted connection after a complete final event and a stalled typed request.

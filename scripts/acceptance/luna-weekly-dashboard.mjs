@@ -186,6 +186,46 @@ try {
   assert.equal(ledger.production.active.length,2);
   assert.equal(ledger.production.retired.length,1);
   console.log('PASS corrected production weeks, an unrelated inspection subject, filter refusal and full supporting counts on the original dashboard');
+  // A cumulative export can have both endpoints and still lose a saved shift.
+  const rollup = middle => fixtures('Production history.xlsx', [
+    ['Day','Line','Good units','Planned units'],
+    [day(1),'P1',90,100], ...middle, [day(15),'P1',30,40],
+  ]);
+  const replace = async (file, mode = 'replace') => {
+    const field = update.locator('fieldset').filter({has:page.locator('legend').getByText('Production',{exact:false})});
+    await field.locator('input').setInputFiles(file);
+    await field.locator('select').selectOption(mode);
+    await update.getByRole('button',{name:'Update dashboard'}).tap();
+    const status = update.getByRole('status');
+    await status.filter({hasText:/updated|missing|does not cover/i}).waitFor({timeout:20000});
+    return status.innerText();
+  };
+  if (!await update.locator('form').isVisible()) await update.locator('summary').tap();
+  const before = await check();
+  const rejected = await replace(rollup([]));
+  assert.match(rejected,/2026-06-08/, 'Missing the middle week must leave the corrected dashboard intact. Received '+rejected);
+  assert.deepEqual(await check(),before);
+  await value('Good units','106');
+  await value('Minutes','35');
+  const accepted = await replace(rollup([[day(8),'P1',6,8],[day(8),'P1',10,12]]));
+  assert.match(accepted,/Dashboard updated/);
+  await value('Good units','136');
+  await value('Planned units','160');
+  await value('Attainment','85.*%');
+  await value('Minutes','35');
+  await value('Waste kg','18');
+  const complete = await check();
+  assert.match(await replace(rollup([]),'correct'),/2026-06-08/);
+  assert.deepEqual(await check(),complete);
+  await value('Good units','136');
+  const history=await page.evaluate(async id=>{
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const a=await getStandingArtifact(id);
+    return Object.values(a.recipe.manual).find(f=>f.active.some(e=>e.name==='Production history.xlsx'));
+  },id);
+  assert.equal(history.active.length,1);
+  assert.equal(history.retired.length,3);
+  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with 18 kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

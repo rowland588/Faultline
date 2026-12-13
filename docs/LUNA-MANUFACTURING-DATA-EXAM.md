@@ -60,3 +60,11 @@ The synthetic upload has 120 stop rows, with 40 each for Film splice, Feed jam a
 ## Line diagnosis with mixed workbooks · 12 December
 
 The phone and desktop Pareto workflow selects a separate Excel production plan and a CSV containing two lines, an invalid duration and dated stops. The independent expected values for Line 3 are 71 minutes and 16 stops. Another line contributes 900 minutes and 400 stops and must be excluded. Requesting the last day excludes the previous week's import. The original timed observations retain their identity. A deterministic model fixture exercises the app's normal conversation and tools. Record release status in [issue 221](https://github.com/rowland588/Faultline/issues/221).
+
+## 13 December · a missing middle delivery
+
+Both the source checkout and published bundles of e586ab9f accepted an incomplete cumulative workbook. This is one reproducible failed workflow, observed twice. In a phone-sized browser the user asks to turn the open visuals into an HTML dashboard, appends and corrects production, filters the period, asks a spoken question and adds inspection data. On desktop the proposed history has 90/100 on 1 June and 30/40 on 15 June. It loses the saved 16/20 on 8 June. Bounds alone allowed that file through.
+
+The repaired local replay refuses that history, identifies 8 June, and retains 106/120. A second file splits 8 June into 6/8 and 10/12. It saves 136/160 (85%), 35 minutes and 18 kg in the same dashboard. Production has one active edition and three retired editions. A correction with identical endpoints and the same gap must also be refused. The browser reload checks the dashboard identity and design. The independent column test scans 500,000 timestamps over 1,600 days. A separate two-sheet case detects a missing waste date even when output has that date.
+
+These are deterministic regressions with synthetic local Excel files, scripted model transport and simulated speech. The large column is a reader test. Neither rows nor dates count as independent customer journeys. [Release evidence](https://github.com/rowland588/Faultline/issues/221).

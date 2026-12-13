@@ -29,6 +29,8 @@ Record the starting release, exact fixture, normal entry point, saved IDs and va
 
 Use the existing [flow review](LUNA-FLOW-REVIEW.md) and [Excel examination](LUNA-MANUFACTURING-DATA-EXAM.md) for individual cases. For a repair reproduce the original and a neighbouring case, run the required checks, verify production version and behaviour, then record the link. Readiness requires no unresolved material data loss, misfiling, incorrect figure or blocked core task. Freshness and continuous ingestion claims require evidence for the specific source and operating conditions.
 
+[Cumulative workbook rehearsal](LUNA-MANUFACTURING-DATA-EXAM.md#13-december--a-missing-middle-delivery) covers loss of a previously recorded day. It leaves same-day event completeness and physical-device checks open.
+
 ## Before inviting a customer
 
 Use a named release candidate and an isolated organisation with fictional accounts, workbooks, photographs and actions. Record the revision and environment beside each result in issue 221. The production smoke check confirms what was published. The acceptance decision comes from rehearsals before opening access.
