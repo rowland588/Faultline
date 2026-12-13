@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Independent briefings and presentations · 13 December 2026
+
+The synthetic mobile replay reproduced “Slides” overwriting a saved work instruction. A separate briefing or deck now records the source ID and version. Repeating the request reuses the linked output. An explicit replacement retains the original ID. No new permissions, provider or table. Use the [creation guide](LUNA-CREATION.md) and [221](https://github.com/rowland588/Faultline/issues/221) for verification. Replay luna-observation-sheet for the phone upload, PDF, PowerPoint and reopen checks, luna-conversation-mode for the demonstration and conversational-data for explicit replacement.
+
 ## Source drafts that keep their purpose · 13 December 2026
 
 The broader test reproduced a machine manual request being routed to chat attachments. A request for an SOP from the current line’s manual keeps the scoped procedure reader and confirmation card. A named or uploaded file retains its own source check. Replay machine-manual together with the chat upload.

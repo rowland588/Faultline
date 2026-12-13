@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Separate documents in one chat.** Say “Make a team briefing from the work instruction”, “Turn this briefing into slides”, then “Rename this presentation to Packing review”. The original stays available. “Make it a presentation instead” deliberately changes its format. A briefing includes a question for the team to discuss. The room demonstration shows it alongside the sample procedure.
+
 **13 December · Source drafts.** The chat card, HTML and PDF identify a draft work instruction or SOP. Training keeps its lesson labels. Source procedures too long for the diagram use numbered text with the original page references. A file with no identifiable steps prompts a question before issuing a procedure.
 
 **13 December · Manufacturing work.** Home opens a walk in one step. In Notes the saved walk holds Resume. A plain note stays separate. A request to record a meeting invokes the existing room control. Asking for a meeting confirmation produces a working form. Printed studies use labelled grids, and a two-stream waste study keeps actual speed with each weight on the same run in the printable PDF and plotting workbook.

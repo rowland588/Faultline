@@ -196,6 +196,9 @@ await demo.getByLabel('Choose tutorial chapter').selectOption('5');
 await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
 await demo.locator('.room-demo-transform li').first().waitFor();
 ok(await demo.locator('.room-demo-transform li').count()===3,'sample document becomes three source-backed SOP steps');
+await demo.locator('.room-demo-transform summary').filter({ hasText: 'Team briefing' }).click();
+await demo.locator('.room-demo-transform details p').filter({ hasText: 'show the check' }).waitFor();
+ok(await demo.locator('.room-demo-transform li').count() === 3, 'team discussion keeps the original procedure intact');
 const speakInDemo = async (question, reply) => {
   await page.waitForFunction(()=>!window.speechSynthesis.speaking && window.__ear?.running &&
     document.querySelector('.lc')?.dataset.voiceState==='listening', null, {timeout:20000});

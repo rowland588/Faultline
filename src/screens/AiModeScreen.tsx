@@ -1,3 +1,4 @@
+import { selectEdition } from '../lib/data/mediaEdition';
 import { creationPlan, conversionSource } from '../colleague/creationPlan';
 import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
@@ -2227,7 +2228,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       } else if (voiceRef.current.speakOn) speak(immediate, reopen);
       return true;
     }
-    if (docIntent) {
+    const edition = directed && !waits.current.size ? creation.edition : undefined;
+    if (docIntent || edition) {
       const speakDoc = (words: string) => {
         if (hall) setHallGlass(words);
         if (spokenNow && voiceOn.current) {
@@ -2239,6 +2241,35 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: words, byCode: true, ...extra } as ColleagueTurn);
         speakDoc(words);
       };
+      let selectedReport: string | undefined;
+      const replaceFormat = docIntent?.kind === 'follow-up' && creation.convertedFormat === 'presentation' && /\binstead\b/i.test(text);
+      if (edition || replaceFormat) {
+        const current = await getStudy(cid);
+        const reports = current ? outputsOfConversation(current).reports : [];
+        const activeHtml = !sourceTurn && workOpen && work?.kind === 'artifact'
+          ? (await artifactsInHand({ ...ctx(), conversationId: cid }, folderId))
+            .find(a => a.id === work.id && a.conversationId === cid) : undefined;
+        const selected = sourceTurn
+          ? turns.find(t => !t.struck && t.id === sourceTurn)?.used?.filter(u => u.status === 'done')
+            .flatMap(u => u.refs.filter(ref => ref.kind === 'convreport').map(ref => ref.id)) ?? []
+          : workOpen && work?.kind === 'convreport' ? [work.id]
+          : workOpen && work?.kind === 'artifact' ? (activeHtml ? [activeHtml.reportId + '@' + activeHtml.reportVersion] : [])
+          : undefined;
+        const target = selectEdition(reports, edition ?? { kind: 'presentation' }, selected);
+        if (target && 'why' in target) { await replyDoc(target.why); return true; }
+        if (target && replaceFormat) selectedReport = target.id;
+        else if (target) {
+          const call = { id: uid(), name: 'build_report', input: { reportId: target.id } } as CapCall;
+          const r = await runCall({ ...ctx(), conversationId: cid, reportEdition: target }, call, { confirmed: false });
+          if (!r.ok) { await replyDoc(r.why); return true; }
+          await replyDoc(r.says, {
+            used: [usedOf({ call, title: 'Prepare the document', kind: 'local', status: 'done', says: r.says, refs: r.refs, input: call.input as Record<string, unknown> })],
+          });
+          if (r.show && shownNow.current && deskWide()) showWork(r.show, { made: true });
+          return true;
+        }
+      }
+      if (!docIntent) return false;
       if (docIntent.kind === 'follow-up' && docIntent.export === 'html') {
         speakDoc(await exportDocument(cid, { turnId: sourceTurn }));
         return true;
@@ -2257,7 +2288,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         const src = await conversionSource(text,factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
         const cap = capabilityByName('make_procedure_from_source');
         const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
-        const last = reports[reports.length - 1];
+        const last = selectedReport ? reports.find(r => r.id === selectedReport) : reports[reports.length - 1];
+        if (selectedReport && !last) { await replyDoc('I can’t find the selected report.'); return true; }
         if (src && cap?.kind === 'local' && (docIntent.kind === 'from-upload' || !last)) {
           const call = { id: uid(), name: 'make_procedure_from_source', input: { sourceId: src.id, as, name: formatTitle(as, src.name) } } as CapCall;
           const r = await runCall({ ...ctx(), conversationId: cid }, call, { confirmed: false });
