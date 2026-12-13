@@ -156,13 +156,23 @@ export async function readColleagueStream(body: ReadableStream<Uint8Array> | nul
     const e = o && typeof o === 'object' ? o as Record<string, unknown> : {};
     if (typeof e.delta === 'string') { soFar += e.delta; texted = true; onText(soFar); }
     else if (e.restart === true) { soFar = ''; onText(''); }
-    else final = o;
+    else if (typeof e.ok === 'boolean' || e.off === true) final = o;
   };
   for (;;) {
     const { value, done } = await reader.read();
     if (value) buf += dec.decode(value, { stream: true });
-    let at: number;
-    while ((at = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, at)); buf = buf.slice(at + 2); }
+    // A complete gateway answer is authoritative even if the connection then
+    // resets or never closes. Do not pay to regenerate that turn.
+    for (;;) {
+      const boundary = /\r?\n\r?\n/.exec(buf);
+      if (!boundary) break;
+      take(buf.slice(0, boundary.index));
+      buf = buf.slice(boundary.index + boundary[0].length);
+      if (final !== null) {
+        void reader.cancel().catch(() => {});
+        return { final, texted };
+      }
+    }
     if (done) break;
   }
   buf += dec.decode();
@@ -176,9 +186,9 @@ export async function invokeColleague(body: ColleagueBody, onText?: (soFar: stri
   if (!supabase) return { ok: false, off: true, why: NO_CLOUD };
   if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true, why: NO_SIGNAL };
   if (signal?.aborted) return { ok: false, why: STOPPED };
-  if (!body.spoken) return requestRound(body, onText, signal);
+  if (!body.spoken) silenceMs = Math.max(120000, silenceMs);
 
-  // Bound the silence of one voice request, including its fallback. Waiting for a human
+  // Bound the silence of one request, including its fallback. Waiting for a human
   // decision between requests is unlimited. Ignore late packets even if a transport ignores abort.
   const active = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

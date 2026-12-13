@@ -72,6 +72,23 @@ ok((await page.locator('[data-server-job]').count()) === 0, 'Read it clears the 
 await page.waitForFunction(() => (document.querySelector('.ai-turn.is-colleague .ai-words')?.textContent ?? '').includes('Jam took 15'), null, { timeout: 15000 });
 ok((await page.locator('.ai-turn.is-colleague .ai-words').last().innerText()).includes('Jam took 15'), 'her answer is in the conversation');
 
+// Simulate a completed local write whose server acknowledgement was lost.
+const duplicate = await seedJob('mock-ack-lost');
+await page.evaluate(async ({id,reply}) => {
+  const db = await import('/src/db.ts');
+  await db.patchStudy(id, cur => ({facts:{...cur.facts,turns:[
+    ...cur.facts.turns,{id:'server-job-mock-ack-lost',at:Date.now(),who:'Luna',kind:'reply',text:reply},
+  ]}}));
+}, {id:duplicate,reply:REPLY});
+await t.go(`#/ai?c=${duplicate}`, 2500);
+await page.locator('[data-server-job-read]').click();
+await page.waitForFunction(() => !document.querySelector('[data-server-job]'), null, {timeout:15000});
+const replies = await page.evaluate(async id=>{
+  const db=await import('/src/db.ts');
+  return (await db.getStudy(id)).facts.turns.filter(t=>t.kind==='reply').map(t=>t.text);
+},duplicate);
+ok(replies.length===1 && replies[0]===REPLY, 'Acknowledging the same job again leaves one saved answer');
+
 const farId = await seedJob('mock-job-far', { status: 'stopped', reply: FAR, last_error: 'Time for this job ran out.' });
 await t.go(`#/ai?c=${farId}`, 2500);
 await page.waitForSelector('[data-server-job-status="stopped"]', { timeout: 15000 });

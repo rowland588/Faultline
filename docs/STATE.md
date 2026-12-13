@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Provider and delivery review · 13 December 2026
+
+The four parked worker regressions now pass in simulation, including a concurrent scheduler and phone, cancellation, the work limit and a stale claim. The phone replay checks that repeating an acknowledgement leaves one saved answer. Stream recovery covers an interrupted connection after a complete final event and a stalled typed request.
+
+[The document release](https://github.com/rowland588/Faultline/pull/254) reached production at a453e6e7. Scripted published phone replays verified the read-only promise, single Unit 2 artifact, charts, PDF, Excel, handover and microphone reopening. The first Excel test server served its own HTML for a download. The public bytes matched the template exactly and the replay passed using those bytes. Personalise the standard workbook as well as custom ones. The sign-off test crossed midnight, now check the day the dialog opens and use an explicit day for subsequent signatures.
+
+[The OpenAI handover](https://github.com/rowland588/Faultline/actions/runs/49048114315) returned gpt-6-luna for the configured synthetic greeting. The missing provider table was created with RLS and a server-only OpenAI setting. See [the call review](LUNA-AI-CALL-REVIEW.md). Verify the new audio routes after both deployments. Keep real playback and recognition separate from fixtures.
+
 ## Deliver the requested document · 12 December 2026
 
 A read-only lookup and a promise can leave a draft empty. Luna now checks for delivery, with one bounded retry on a clear instruction. Talk can finish a direct authoring request without asking again. The Unit 2 regression checks one saved study after reload, three plots, a working calculation and both downloads. Its speech and gateway are simulated. See [the completion plan](LUNA-COMPLETION-PLAN.md).

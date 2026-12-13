@@ -22,6 +22,9 @@ import { CAPABILITY_SCHEMAS } from "./schemas.ts";
 const LUNA = lunaModelSettings(modelSetting, "high", configuredProvider);
 const COLLEAGUE_LIMIT = lunaDailyAllowance(name => Deno.env.get(name));
 const SERVER_JOB_ROUNDS = 6;
+export const CLAIM_MS = 6 * 60_000;
+const limitMessage = "I reached the job limit before finishing. The work so far is saved.";
+const expired = "Time for this job ran out.";
 
 type Snap = Record<string, unknown>;
 type JobStep = { what: string; status: string; note?: string; at?: number };
@@ -37,6 +40,7 @@ type JobRow = {
   legs: number;
   max_legs: number;
   deadline_at: string;
+  updated_at: string;
 };
 
 const jobOpen = (j: Job | undefined): boolean =>
@@ -139,7 +143,8 @@ function afterLeg(snap: Snap, leg: Record<string, unknown>, legsSoFar: number, m
     ...(Array.isArray(leg.unsure) && leg.unsure.length ? { unsure: leg.unsure } : {}),
   };
   const done = job ? !jobOpen(job) : !!reply;
-  if (done || legsSoFar + 1 >= maxLegs) return { snapshot: next, status: "done", legs: legsSoFar + 1 };
+  if (done) return { snapshot: next, status: "done", legs: legsSoFar + 1 };
+  if (legsSoFar + 1 >= maxLegs) return { snapshot: next, status: "stopped", legs: legsSoFar + 1, error: limitMessage };
   return { snapshot: next, status: "running", legs: legsSoFar + 1, continueRound: true };
 }
 
@@ -225,61 +230,57 @@ export async function runServerJobLeg(
 ): Promise<Response> {
   const { data: row, error } = await admin.from("luna_server_jobs").select("*").eq("id", jobId).maybeSingle();
   if (error || !row) return new Response(JSON.stringify({ ok: false, why: "No such job." }), { status: 404, headers: { "Content-Type": "application/json" } });
-  let job = row as JobRow;
-  if (job.status === "waiting_device") return new Response(JSON.stringify({ ok: true, skipped: "waiting_device" }), { headers: { "Content-Type": "application/json" } });
-  if (job.status !== "queued" && job.status !== "running") return new Response(JSON.stringify({ ok: true, skipped: job.status }), { headers: { "Content-Type": "application/json" } });
-  if (new Date(job.deadline_at).getTime() <= Date.now()) {
-    await admin.from("luna_server_jobs").update({ status: "stopped", last_error: "Time for this job ran out.", finished_at: new Date().toISOString() }).eq("id", jobId);
-    return new Response(JSON.stringify({ ok: true, stopped: "deadline" }), { headers: { "Content-Type": "application/json" } });
-  }
-  if (job.legs >= job.max_legs) {
-    await admin.from("luna_server_jobs").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", jobId);
-    return new Response(JSON.stringify({ ok: true, stopped: "max_legs" }), { headers: { "Content-Type": "application/json" } });
-  }
+  const job = row as JobRow;
+  const respond = (value: Record<string, unknown>, status = 200) => Response.json(value, { status });
+  const conflict = () => respond({ ok: true, skipped: "changed" });
+  const unavailable = () => respond({ ok: false, why: "Could not save job progress." }, 503);
+  if (job.status !== "queued" && job.status !== "running") return respond({ ok:true, skipped:job.status });
+  const deadline = Date.parse(job.deadline_at);
+  if (job.status === "running" && Date.parse(job.updated_at) > Date.now() - CLAIM_MS && deadline > Date.now())
+    return respond({ok:true,skipped:"active"});
 
+  // The phone and scheduler can start together. Only the owner of the current
+  // row version may buy a turn or replace its result. Stop changes the status.
+  let expected = job.status;
+  let version = job.updated_at;
+  const save = async (changes: Record<string, unknown>) => {
+    const stamp = new Date(Math.max(Date.now(), Date.parse(version) + 1)).toISOString();
+    const { data, error } = await admin.from("luna_server_jobs")
+      .update({ ...changes, updated_at:stamp }).eq("id",jobId).eq("owner_id",job.owner_id)
+      .eq("status",expected).eq("updated_at",version).select("updated_at").maybeSingle();
+    if (error) return unavailable();
+    if (!data) return conflict();
+    version = data.updated_at;
+    expected = String(changes.status);
+  };
+  const stop = async (why:string) => (await save({status:"stopped",last_error:why,finished_at:new Date().toISOString()}))
+    ?? respond({ok:true,status:"stopped",why});
+  if (deadline <= Date.now()) return stop(expired);
+  if (job.legs >= job.max_legs) return stop(limitMessage);
+  const blocked = await save({status:"running"});
+  if (blocked) return blocked;
   let snap = job.snapshot;
-  let status = job.status;
   let legs = job.legs;
-  let lastError: string | undefined;
-  await admin.from("luna_server_jobs").update({ status: "running" }).eq("id", jobId);
-
   for (let round = 0; round < SERVER_JOB_ROUNDS; round++) {
-    if (new Date(job.deadline_at).getTime() <= Date.now()) {
-      status = "stopped"; lastError = "Time for this job ran out."; break;
-    }
-    if (legs >= job.max_legs) { status = "done"; break; }
+    if (Date.now() >= deadline) return stop(expired);
     const read = askFromSnap(job, snap);
-    if (!read.ok) {
-      status = "failed"; lastError = read.why;
-      break;
-    }
+    if (!read.ok) return (await save({status:"failed",last_error:read.why,finished_at:new Date().toISOString()}))
+      ?? respond({ok:true,status:"failed",legs});
     const leg = await oneColleagueAnswer(client, admin, job.owner_id, read.ask);
+    if (Date.now() >= deadline) return stop(expired);
     const next = afterLeg(snap, leg, legs, job.max_legs, Date.now());
     snap = next.snapshot;
-    status = next.status;
     legs = next.legs;
-    lastError = next.error;
-    const finished = status === "done" || status === "failed" || status === "stopped" || status === "waiting_device";
-    await admin.from("luna_server_jobs").update({
-      snapshot: snap,
-      status,
-      legs,
-      ...(next.error ? { last_error: next.error } : {}),
-      ...(finished && status !== "waiting_device" ? { finished_at: new Date().toISOString() } : {}),
-      updated_at: new Date().toISOString(),
-    }).eq("id", jobId);
-    if (!next.continueRound || finished) break;
+    const exhausted = next.status !== "done" && next.status !== "failed" && legs >= job.max_legs;
+    const status = exhausted ? "stopped" :
+      next.status === "running" && round === SERVER_JOB_ROUNDS - 1 ? "queued" : next.status;
+    const finished = status === "done" || status === "failed" || status === "stopped";
+    const rejected = await save({
+      snapshot: snap, status, legs, last_error:exhausted ? limitMessage : next.error ?? null,
+      ...(finished ? {finished_at:new Date().toISOString()} : {}),
+    });
+    if (rejected) return rejected;
+    if (status !== "running" || !next.continueRound) return respond({ok:true,status,legs});
   }
-
-  const finished = status === "done" || status === "failed" || status === "stopped";
-  if (finished || status === "waiting_device") {
-    await admin.from("luna_server_jobs").update({
-      snapshot: snap, status, legs,
-      ...(lastError ? { last_error: lastError } : {}),
-      ...(finished ? { finished_at: new Date().toISOString() } : {}),
-      updated_at: new Date().toISOString(),
-    }).eq("id", jobId);
-  }
-
-  return new Response(JSON.stringify({ ok: true, status, legs }), { headers: { "Content-Type": "application/json" } });
+  return respond({ok:true,status:"queued",legs});
 }

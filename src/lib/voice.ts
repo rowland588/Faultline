@@ -66,12 +66,8 @@ function bytesToBase64(b: Uint8Array): string {
 
 export class VoiceError extends Error {}
 
-/* TRYING AGAIN BY ITSELF. Rowland: "add automatic retry". The free Gemini
-   tier is often busy; the server already walks down its Flash models inside
-   one request, and when every one of them is busy it says `retry`. The phone
-   then waits and asks again — twice more, a few seconds apart — before it
-   says so. Signed out, a bad recording or a missing key are not retried:
-   asking again would get the same answer. */
+// Only retry a transient response or a lost connection. A missing key, a denied
+// recording or a full allowance needs a clear answer, without repeated calls.
 export const RETRY_WAITS_MS = [3000, 7000];
 
 export async function askVoice(form: VoiceForm, audio: string, context: VoiceContext,

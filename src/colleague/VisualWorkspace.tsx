@@ -1,6 +1,5 @@
 import { bindStudyPlot } from './speedPlots';
 import { PdfReadyHost } from '../ui/PdfReady';
-import speedWasteWorkbook from '../assets/speed-waste-study.xlsx?url';
 import { readObservationSheet, studyReference } from './observationSheet';
 import type { DashboardColumnFilter } from './dashboardColumnFilter';
 import { DashboardTargets } from './DashboardTargets';
@@ -46,10 +45,6 @@ function StudyDownload({artifact}:{artifact:HtmlArtifact}) {
     const html = artifact.html;
     const sheet = readObservationSheet(html);
     if (!sheet) return;
-    if (sheet.massWaste && !sheet.shiftTrend && !sheet.extra?.length) {
-      setLink({html,url:speedWasteWorkbook});
-      return;
-    }
     let closed = false;
     let url = '';
     void import('./studyWorkbook').then(module => module.studyWorkbook(sheet)).then(blob => {

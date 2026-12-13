@@ -7,7 +7,7 @@ import { CHATGPT_KEY_MISSING, keyForProvider, liveProvider, modelClient } from "
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { runServerJobLeg } from "../assist/colleague/serverJobLeg.ts";
+import { CLAIM_MS, runServerJobLeg } from "../assist/colleague/serverJobLeg.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -78,9 +78,8 @@ async function handleJob(req: Request): Promise<Response> {
   if (!("cron" in gate)) return new Response("no", { status: 401 });
 
   const { data: rows, error } = await db.from("luna_server_jobs")
-    .select("id, owner_id, status, snapshot, legs, max_legs, deadline_at")
-    .in("status", ["queued", "running"])
-    .gt("deadline_at", new Date().toISOString())
+    .select("id")
+    .or(`status.eq.queued,and(status.eq.running,updated_at.lt.${new Date(Date.now()-CLAIM_MS).toISOString()})`)
     .order("created_at", { ascending: true })
     .limit(MOST);
   if (error) return new Response(error.message, { status: 500 });
@@ -88,7 +87,6 @@ async function handleJob(req: Request): Promise<Response> {
   let ran = 0;
   const done: string[] = [];
   for (const row of rows ?? []) {
-    if (row.legs >= row.max_legs) continue;
     const res = await runServerJobLeg(client, db, row.id);
     ran += 1;
     const j = await res.json().catch(() => ({}));

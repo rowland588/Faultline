@@ -11,19 +11,21 @@ import { openAITextDelta, openaiMessage, openaiRequest } from '../openaiProtocol
 import { lunaModelSettings } from '../../tools/colleague/colleagueRequest';
 
 describe('who speaks', () => {
-  it('stays on Grok unless a saved row or the env names another provider', () => {
-    expect(DEFAULT_PROVIDER).toBe('grok');
-    expect(selectProvider(undefined, null)).toEqual({ provider: 'grok', source: 'default' });
-    expect(selectProvider('', undefined)).toEqual({ provider: 'grok', source: 'default' });
+  it('stays on OpenAI unless a saved row or the env names another provider', () => {
+    expect(DEFAULT_PROVIDER).toBe('openai');
+    expect(selectProvider(undefined, null)).toEqual({ provider: 'openai', source: 'default' });
+    expect(selectProvider('', undefined)).toEqual({ provider: 'openai', source: 'default' });
     expect(selectProvider('grok', null)).toEqual({ provider: 'grok', source: 'env' });
     expect(selectProvider('claude', null).provider).toBe('claude');
     expect(selectProvider('openai', null)).toEqual({ provider: 'openai', source: 'env' });
     expect(selectProvider('grok', 'openai')).toEqual({ provider: 'openai', source: 'saved' });
     expect(parseProvider('gemini')).toBeNull();
-    expect(selectProvider('gemini', null).provider).toBe('grok');
+    expect(selectProvider('gemini', null).provider).toBe('openai');
   });
 
   it('allows a task override and ignores a bad one', () => {
+    expect(providerForTask('talk', 'openai', 'talk=grok')).toBe('openai');
+    expect(providerForTask('colleague', 'openai', 'colleague=claude')).toBe('openai');
     expect(providerForTask('talk', 'grok', undefined)).toBe('grok');
     expect(providerForTask('talk', 'grok', 'talk=openai,story=claude')).toBe('openai');
     expect(providerForTask('colleague', 'grok', 'talk=openai')).toBe('grok');
@@ -69,7 +71,7 @@ describe('who speaks', () => {
     const figure = labourPenceForMinutes(1500, 90);
     expect(figure).toBe(2250);
     for (const env of [undefined, 'grok', 'claude', 'openai'] as const) {
-      expect(selectProvider(env, null).provider).toBe(env === 'claude' || env === 'openai' ? env : 'grok');
+      expect(selectProvider(env, null).provider).toBe(env ?? 'openai');
       expect(labourPenceForMinutes(1500, 90)).toBe(figure);
     }
     expect(selectProvider('grok', 'openai').provider).toBe('openai');
@@ -190,5 +192,28 @@ describe('the gateway copies', () => {
       expect(copy.split('\n')[0]).toBe('// COPIED FROM src/lib by scripts/sync-assist.mjs — edit the source, then run it.');
       expect(copy.split('\n').slice(1).join('\n')).toBe(src);
     }
+  });
+});
+
+describe('OpenAI tool call integrity', () => {
+  const call = { type:'function_call', name:'build_report', call_id:'write-1', arguments:'{}' };
+  const reply = { model:'gpt-6-luna', status:'completed', usage:{ input_tokens:10, output_tokens:5 } };
+  it.each(['{','null','[]','false',''])('rejects malformed arguments %s before any write',args=>{
+    expect(()=>openaiMessage({...reply,output:[{...call,arguments:args}]})).toThrow();
+  });
+  it('rejects a repeated operation id before tools run',()=>{
+    expect(()=>openaiMessage({...reply,output:[call,call]})).toThrow();
+  });
+  it('does not expose a write alongside a refusal, in either order',()=>{
+    const refusal={type:'message',content:[{type:'refusal'}]};
+    for (const output of [[call,refusal],[refusal,call]]) {
+      const result=openaiMessage({...reply,output});
+      expect(result.stop_reason).toBe('refusal');
+      expect(result.content.some(x=>x.type==='tool_use')).toBe(false);
+    }
+  });
+  it('retains independent calls with distinct ids',()=>{
+    const result=openaiMessage({...reply,output:[call,{...call,call_id:'write-2'}]});
+    expect(result.content).toHaveLength(2);
   });
 });

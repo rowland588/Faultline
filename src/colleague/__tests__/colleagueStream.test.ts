@@ -67,6 +67,36 @@ describe('invokeColleague, as a stream', () => {
   beforeEach(() => { invoke.mockReset(); vi.stubGlobal('navigator', { onLine: true }); });
   const body = { task: 'colleague' as const, turns: [{ role: 'person' as const, text: 'What is open?', at: 'now' }], today: 'today' };
 
+  it('accepts a completed turn once even when the connection breaks after its final event', async () => {
+    invoke.mockResolvedValueOnce({data:new Response(streamOf([ev(FINAL)],true)),error:null});
+    const result = await invokeColleague(body, vi.fn());
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ok:true,reply:FINAL.reply});
+  });
+
+  it('reads CRLF events split mid-delimiter and ignores a heartbeat', async () => {
+    const seen:string[] = [];
+    const packet = [ev({delta:'Working'}),ev({ping:true}),ev(FINAL)].join('').replace(/\n/g,'\r\n');
+    const r = await readColleagueStream(streamOf([...packet]), t=>seen.push(t));
+    expect(r.final).toEqual(FINAL);
+    expect(seen).toEqual(['Working']);
+  });
+
+  it('can stop and time out typed work even when the connection never settles', async () => {
+    vi.useFakeTimers();
+    try {
+      invoke.mockImplementation(()=>new Promise(()=>{}));
+      const stop = new AbortController();
+      const result = invokeColleague(body,vi.fn(),stop.signal);
+      stop.abort();
+      const timeout = invokeColleague(body,vi.fn());
+      await vi.advanceTimersByTimeAsync(120001);
+      expect(invoke.mock.calls[1][1].signal?.aborted).toBe(true);
+      expect(await timeout).toMatchObject({ok:false,why:expect.stringContaining('Retry')});
+      expect(await result).toMatchObject({ok:false});
+    } finally { vi.useRealTimers(); }
+  });
+
   it('ends a stalled voice round once, even if the transport ignores abort', async () => {
     vi.useFakeTimers();
     try {

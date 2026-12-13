@@ -1,4 +1,4 @@
-/* Play one sentence in Luna's own voice (api/luna-speak → xAI voice id "luna").
+/* Play one sentence in Luna's own voice (api/luna-speak → OpenAI speech via assist).
  * The key stays on the server. If the door is shut, or this sentence fails,
  * voice.ts falls back to the phone's own text-to-speech.
  *

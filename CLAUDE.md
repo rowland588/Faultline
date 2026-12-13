@@ -1934,3 +1934,7 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 **Talk through a document · 12 December 2026.** Run `node scripts/acceptance/luna-voice-brief.mjs` on the fixture server. The scripted phone exchange checks the greeting, place, purpose, unwanted setup, spoken acceptance, saved report and microphone recovery.
 
 **Document delivery · 12 December 2026.** Run `node scripts/acceptance/luna-document-delivery.mjs` on the fixture server for the empty draft and promise regressions. The separate `node scripts/eval/luna-real.mjs --suite document` check uses the capped colleague-check gateway and a synthetic sleeve-change brief only. Never count simulated playback as a physical device pass.
+
+**13 December · OpenAI.** Keep the owner selection and LUNA_PROVIDER on openai. See docs/LUNA-AI-CALL-REVIEW.md for the live handover evidence and remaining audio proof. Run the OpenAI audio and provider tests, sync the gateway copies and type-check assist and colleague-job. Keep speech and voice forms within assist.
+
+**Parked jobs · 13 December.** Use `deno test --allow-env supabase/functions/assist/colleague/serverJobLeg_test.ts` with its in-memory transport and `node scripts/acceptance/luna-g6-job.mjs` to check phone recovery and repeated acknowledgement.

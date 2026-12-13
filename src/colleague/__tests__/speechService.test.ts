@@ -1,15 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { POST } from '../../../api/luna-speak';
+import { GET, POST } from '../../../api/luna-speak';
 
 const request = () => new Request('https://fixture.invalid/api/luna-speak', {
   method: 'POST', headers: { authorization: 'Bearer test' }, body: JSON.stringify({ text: 'Test phrase' }),
 });
 
 function upstream(reply: Response) {
-  vi.stubEnv('XAI_API_KEY', 'test');
   vi.stubEnv('VITE_SUPABASE_URL', 'https://auth.invalid');
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test');
-  const fetch = vi.fn().mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(reply);
+  const fetch = vi.fn().mockResolvedValueOnce(reply);
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -34,7 +33,20 @@ describe('speech service responses', () => {
     const response = await POST(new Request(request(), { signal: controller.signal }));
     expect(response.status).toBe(200);
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(frame);
+    expect(fetch.mock.calls[0][0]).toBe('https://auth.invalid/functions/v1/assist');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ task: 'luna-speech', text: 'Test phrase' });
     controller.abort();
-    expect(fetch.mock.calls[1][1].signal.aborted).toBe(true);
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
   });
+});
+
+it('checks gateway readiness without speaking or exposing a key',async()=>{
+  const fetch=upstream(Response.json({ready:false}));
+  expect((await GET()).status).toBe(503);
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({task:'luna-speech-ready'});
+});
+it('rejects a signed-out request before forwarding text',async()=>{
+  const fetch=upstream(Response.json({}));
+  expect((await POST(new Request('https://fixture.invalid/api/luna-speak',{method:'POST'}))).status).toBe(401);
+  expect(fetch).not.toHaveBeenCalled();
 });

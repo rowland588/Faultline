@@ -1,3 +1,4 @@
+import { audioPlan, openaiAudio } from "./openaiAudio.ts";
 /* ASSIST — the gateway between Faultline and Claude. Its tasks:
  *
  *   video-label  the camera's AI: the video study's "Name the work from the
@@ -159,7 +160,7 @@ const FACTORY_READ_LIMIT = {
   calls: Number(Deno.env.get("ASSIST_FACTORY_READ_DAILY_CALLS") ?? 20) || 20,
   micros: Math.round((Number(Deno.env.get("ASSIST_FACTORY_READ_DAILY_USD") ?? 3) || 3) * 1_000_000),
 };
-const TASKS = ["video-label", "talk", "story", "colleague", ...BRIEF_TASKS, "factory-read"];
+const TASKS = ["luna-speech", "voice-form", "video-label", "talk", "story", "colleague", ...BRIEF_TASKS, "factory-read"];
 const url = Deno.env.get("SUPABASE_URL")!;
 const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
 const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -506,18 +507,18 @@ Deno.serve(async (req) => {
       const asked = body.checkProvider === undefined ? undefined : parseProvider(body.checkProvider);
       if (body.checkProvider !== undefined && !asked)
         return json({ ok: false, why: "Unknown exam provider." }, 400);
-      const selected = asked;
+      const selected = asked ?? await liveProvider(admin);
       const month = await monthLeft(admin);
       if (!month.ok) return json({ ok: false, code: month.spent === undefined ? "budget_unavailable" : "monthly_budget", why: month.why });
       const since = new Date(Date.now() - 86_400_000).toISOString();
       const { data: rows, error: noUsage } = await admin.from("assist_usage").select("at, cost_micros, model").eq("user_id", who).eq("task", "colleague-check").gte("at", since);
       if (noUsage) return json({ ok: false, code: "budget_unavailable", why: "Luna could not check the exam allowance. Try again later." }, 503);
-      const left = examAllowance(rows ?? [], Date.now(), CHECK_LIMIT, selected ?? configuredProvider);
+      const left = examAllowance(rows ?? [], Date.now(), CHECK_LIMIT, selected);
       if (!left.ok) return json({ ok: false, code: "check_allowance", why: left.why });
       /* the check asks as the app does — streamed when the app's ask is */
-      const key = selected ? keyForProvider(selected) : KEY;
+      const key = keyForProvider(selected);
       if (!key) return json({ off: true, why: selected === "openai" ? CHATGPT_KEY_MISSING : "No API key is configured for the requested exam provider." });
-      const settings = selected ? lunaModelSettings(name => modelSetting(name, selected), "low", selected) : LUNA;
+      const settings = lunaModelSettings(name => modelSetting(name, selected), "low", selected);
       const examClient = modelClient(key, 0, selected);
       if (body.stream === true) return streamColleague(examClient, admin, who, read.ask, "colleague-check", settings);
       return answerColleague(examClient, admin, who, read.ask, "colleague-check", settings);
@@ -535,6 +536,7 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = (await req.json()) ?? {}; } catch { /* no body */ }
   const task = String(body.task ?? "");
+  if (task === "luna-speech-ready") return json({ ready: !!keyForProvider("openai") });
   const providerAdminTask = task === "provider-status" || task === "provider-switch" || task === "chatgpt-test";
   /* each task says it is off in its own words — the work named by hand, or the talk kept unanswered.
      ChatGPT with no key says so and does not fall back to Grok or Claude. The owner can still open the setting and run the test. */
@@ -584,6 +586,29 @@ Deno.serve(async (req) => {
   const { data: rows, error: noTable } = await admin.from("assist_usage").select("at, cost_micros").eq("user_id", user.id).in("task", BRIEF_TASKS.includes(task) ? BRIEF_TASKS : task === "colleague" ? ["colleague", "colleague-server"] : [task]).gte("at", since);
   /* no allowance to keep, no assistant: it never runs without its cost control (supabase/ASSIST_USAGE.sql) */
   if (noTable) return json({ off: true, why: task === "colleague" ? COLLEAGUE_OFF : BRIEF_TASKS.includes(task) ? BRIEF_OFF : task === "factory-read" ? FACTORY_READ_OFF : task === "talk" ? "Line Talk's allowance is not set up yet, so it cannot answer — everything you say, type and photograph is kept." : "The allowance for naming the work is not set up yet — name it as you review until it is." });
+  // Both compatibility routes authenticate here before any audio leaves Luna.
+  // Reserve the estimated cost first. An interruption cannot erase work already sent.
+  if (task === "luna-speech" || task === "voice-form") {
+    const key = keyForProvider("openai");
+    if (!key) return json({ ok: false, why: CHATGPT_KEY_MISSING }, 503);
+    const plan = audioPlan(body);
+    if (!plan) return json({ ok: false, why: "Check the text or recording and try again." }, 400);
+    const limit = task === "voice-form" ? TALK_LIMIT : COLLEAGUE_LIMIT;
+    const left = allowance(rows ?? [], Date.now(), limit, COLLEAGUE_ALLOWANCE_WORDS);
+    if (!left.ok || month.spent + plan.micros > MONTHLY_MICROS || left.used.micros + plan.micros > limit.micros)
+      return json({ ok: false, why: "Voice has reached its allowance." }, 429);
+    const {data: saved, error} = await admin.from("assist_usage").insert({
+      user_id: user.id, task, model: plan.model, input_tokens: 0, output_tokens: 0, cost_micros: plan.micros, ok: false,
+    }).select("id").single();
+    if (error || !saved) return json({ ok: false, why: "Voice usage could not be recorded." }, 503);
+    try {
+      const result = await openaiAudio(plan, key, AbortSignal.any([req.signal, AbortSignal.timeout(task === "voice-form" ? 45000 : 6500)]));
+      await admin.from("assist_usage").update({ok:true}).eq("id", saved.id);
+      return result;
+    } catch {
+      return json({ok:false, why: "Voice could not finish. Try again or type instead."}, 502);
+    }
+  }
   const selected = providerForTask(task, await liveProvider(admin), Deno.env.get("LUNA_TASK_PROVIDERS") ?? undefined);
   const taskKey = keyForProvider(selected);
   if (!taskKey) return json({ off: true, why: selected === "openai" ? CHATGPT_KEY_MISSING : selected === "grok" ? "The Grok key isn't set." : "The Claude key isn't set." });
