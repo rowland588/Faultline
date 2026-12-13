@@ -1,5 +1,15 @@
 # Creating work with Luna
 
+## One request across voice, chat and the open work
+
+A typed or spoken instruction has one stable operation ID. The local handler and AI author share the prepared plan. The stored turn keeps a versioned brief with references to its source reply, current customer and subject, workbook IDs and upload stamps, the open document edition or dashboard and selected measure, when available. A selected reply takes precedence over the pane. The brief stores no duplicate transcript, HTML, image or workbook contents. Source-based writing records which file IDs were resolved. The reply points back to the operation. Existing chats can still be read.
+
+On retry, reconstruct the request from the original unstruck turns. Check current access through the normal readers. Stop for clarification when the original context has changed. A stored reference supplies no permission. A previous save can recover a single document receipt from a matching operation and nonempty saved sections. A title, an intention or a successful HTTP response cannot establish delivery. Multi-step jobs still have to finish each part. A new instruction closes the old failed exchange. PDF and Excel keep using the existing saved edition.
+
+Stop cancels the active request for both input modes, cuts playback and declines pending cards. Keep committed steps and ignore text and tools arriving after cancellation. Stopping the client does not guarantee that the provider stops billing an already dispatched request.
+
+This covers the conversation dispatch boundary. Independent tool pages, scheduled jobs and background refreshes retain their own execution state. Workbook upload stamps and document IDs do not identify every external file revision. Idempotent recovery of independent outbound actions requires their own verified receipts. Never infer success from the presence of a brief.
+
 ## Checking the brief against the output
 
 Preserve requested measurements and units through the existing saved study. A setpoint is an instruction. Only measured values go on the scatter plot. An interval between samples is independent of the length of each observation. Printed readings in pounds or grams stay in those units through review. Unknown or contradictory requests must leave the two-stream shortcut. Excel-only delivery still uses a saved Luna study for reopening and editing.

@@ -41,10 +41,15 @@ export function findingLine(refs: readonly CapRef[], outputs: VisualOutputs): st
 export function requestByReply(turns: readonly ColleagueTurn[]) {
   const requests = new Map<string, string>();
   let words = '';
+  const operations = new Map<string, string>();
   for (const turn of turns) {
     if (turn.struck) continue;
     if (turn.kind === 'typed' || turn.kind === 'said') words = turn.text ?? turn.heard ?? '';
-    if (turn.kind === 'reply') { requests.set(turn.id, words); words = ''; }
+    if (turn.kind === 'typed' || turn.kind === 'said') operations.set(turn.id, words);
+    if (turn.kind === 'reply') {
+      requests.set(turn.id, turn.inReplyTo ? operations.get(turn.inReplyTo) ?? '' : words);
+      words = '';
+    }
   }
   return requests;
 }
