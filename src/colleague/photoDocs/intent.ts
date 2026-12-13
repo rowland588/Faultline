@@ -46,7 +46,17 @@ export function photoDocIntent(text: string, ctx: IntentContext = {}): PhotoInte
   if (/^what documents can you make$/i.test(s) || /^what can you make from (?:a |the )?(?:board|photo|this)$/i.test(s)) return { kind: 'list' };
   if (/^(?:read|transcribe) (?:this |the |that )?(?:board|whiteboard|flip ?chart|tier board|photo|photos|picture|pictures)$/i.test(s)) return { kind: 'read' };
   const add = /^add (.+?) to (?:the |this )?(.+)$/i.exec(s);
-  if (add) return { kind: 'add', text: add[1].trim(), to: add[2].trim() };
+  if (add) {
+    // A study or project can have a document name in its title. Only an explicit
+    // document destination belongs here, even after an earlier board reading.
+    const to = add[2].trim();
+    const template = templateByWords(to);
+    const named = template && [template.title, ...template.also].some(name => name.toLowerCase() === to.toLowerCase());
+    if (named || (ctx.hasReading && /^(?:document|board|reading|notes)$/i.test(to))) {
+      return { kind: 'add', text: add[1].trim(), to };
+    }
+    return undefined;
+  }
   if (ctx.pending?.kind === 'outline' && /^build this outline$/i.test(s)) return { kind: 'outline-yes' };
   if (ctx.pending?.kind === 'document' && /^save this document$/i.test(s)) return { kind: 'confirm-document' };
   if (ctx.pending && /^(?:not now|leave it)$/i.test(s)) return { kind: 'decline' };
