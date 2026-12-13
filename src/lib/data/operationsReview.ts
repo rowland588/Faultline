@@ -34,6 +34,7 @@ function lineReading(r:DataResult, indices:number[]) {
     || q.top || q.only || q.groups.length !== q.groupsTotal || q.notes.some(note=>/rest were not counted/i.test(note))
     || q.skipped.some(s=>s.count && indices.some(i=>q.measures[i]===s.measure))) return;
   const lines = new Map<string, number[]>(), periods = new Set<string>();
+  const linePeriods = new Set<string>();
   for (const group of q.groups) {
     const name = group.key[line]?.trim();
     const location = site >= 0 ? group.key[site]?.trim() : undefined;
@@ -51,9 +52,11 @@ function lineReading(r:DataResult, indices:number[]) {
       const period=group.key[date];
       if (!period || period==='(blank)') return;
       periods.add(period);
+      linePeriods.add(JSON.stringify([key,period]));
     }
   }
-  return {lines,labels,periods,bySite:site >= 0};
+  const grain = date < 0 ? undefined : q.groupBy[date].split(' ').pop()?.toLowerCase();
+  return {lines,labels,periods,linePeriods,grain,bySite:site >= 0};
 }
 
 function matchingScope(a: DataResult, p: DataResult) {
@@ -103,12 +106,19 @@ export function operationsReview(results:readonly DataResult[]) {
   const lead = fmt(actual)+' of '+fmt(plan)+' '+output.unit+'s produced ('+fmt(actual/plan*100)+'% of plan).';
   const net=plan-actual;
   const balance = net===0 ? 'Output met plan overall.' : 'Output was '+fmt(Math.abs(net))+' '+output.unit+'s '+(net>0?'below':'above')+' plan overall.';
+  let mismatchedStops = false;
   const stops = results.flatMap(s=>{
     if (s===r || !reading.periods.size || JSON.stringify(s.query.filters ?? [])!==JSON.stringify(r.query.filters ?? [])) return [];
     const indices=s.result.measures.flatMap((m,i)=> /^sum of (?:stop|lost|downtime) minutes$/i.test(m) || (/^sum of minutes$/i.test(m) && /\b(?:stops?|downtime)\b/i.test(s.source.name+' '+s.result.sheet)) ? [i] : []);
     if (indices.length!==1) return [];
     const found=lineReading(s,indices);
     if (!found || found.bySite!==reading.bySite || [...found.lines.keys()].some(key=>!reading.lines.has(key)) || found.periods.size!==reading.periods.size || [...found.periods].some(p=>!reading.periods.has(p))) return [];
+    // Missing events are unknown. Every recorded event must belong to a production
+    // period on that specific site and line, even when the file dates agree overall.
+    if (found.grain !== reading.grain || [...found.linePeriods].some(key=>!reading.linePeriods.has(key))) {
+      mismatchedStops = true;
+      return [];
+    }
     return [{s,lines:found.lines,labels:found.labels}];
   });
   const stop = stops.length===1 ? stops[0] : undefined;
@@ -119,6 +129,7 @@ export function operationsReview(results:readonly DataResult[]) {
     const first=missed.filter(row=>row.gap===missed[0].gap).map(row=>row.line).join(', ');
     investigation.push('Start with '+first+' for the largest output shortfall ('+fmt(missed[0].gap)+' '+output.unit+'s).');
   }
+  if (!stop && mismatchedStops) investigation.push('Stop minutes excluded. Check that the reporting periods match production on each line.');
   if (stop) {
     const max=[...stop.lines.values()].reduce((highest,[n])=>Math.max(highest,n),0);
     const leaders=[...stop.lines].filter(([,v])=>v[0]===max).map(([k])=>stop.labels.get(k) ?? k);

@@ -51,7 +51,7 @@ ok(agreed.includes(ids.project), '1 agreed on Do it — the project kept as agre
 /* ---- 2 · captured with no card ---- */
 plan = [() => ({ ok: true, reply: '', calls: [{ id: 'r1', name: 'add_readings', input: { studyId: ids.study, values: [181.2, 180.9, 181.4] } }], assistant: { v: 2 }, model: 'test' }), () => ({ ok: true, reply: 'Three readings added.', model: 'test' })];
 await send('Jaw 2: 181.2, 180.9, 181.4');
-await settle();
+await page.locator(`${P} [data-receipt="add_readings"]`).waitFor();
 ok((await page.locator(`${P} [data-card="add_readings"]`).count()) === 0, '2 no card for readings inside the agreed investigation');
 ok((await page.locator(`${P} [data-receipt="add_readings"]`).count()) === 1, `2 a receipt instead: "${(await t.words(`${P} [data-receipt="add_readings"]`)).slice(0, 90)}"`);
 const n2 = await page.evaluate(async id => ((await (await import('/src/db.ts')).getStudy(id))?.facts.readings ?? []).length, ids.study);
@@ -70,13 +70,17 @@ await page.waitForSelector(`${P} [data-card="raise_problem"][data-card-status="w
 ok((await page.locator(`${P} [data-card="raise_problem"][data-card-status="waiting"]`).count()) === 1, '4 raising a problem in the agreed project still asks');
 await page.locator(`${P} [data-card="raise_problem"]`).getByRole('button', { name: /Not now/ }).click();
 await settle();
+ok(!!ids.other, '4 a second project exists for the scope check');
 if (ids.other) {
+  const otherCount = () => page.evaluate(async id => (await (await import('/src/db.ts')).getStudy(id)).facts.readings.length, ids.other);
+  const before = await otherCount();
   plan = [() => ({ ok: true, reply: '', calls: [{ id: 'r2', name: 'add_readings', input: { studyId: ids.other, values: [1, 2] } }], assistant: { v: 4 }, model: 'test' })];
   await send('Add these to the other study');
   await page.waitForSelector(`${P} [data-card="add_readings"][data-card-status="waiting"]`, { timeout: 10000 }).catch(() => undefined);
   ok((await page.locator(`${P} [data-card="add_readings"][data-card-status="waiting"]`).count()) === 1, '4 a study of another project still asks');
   await page.locator(`${P} [data-card="add_readings"]`).getByRole('button', { name: /Not now/ }).click();
   await settle();
+  ok(await otherCount() === before, '4 declining leaves the other study unchanged');
 }
 
 /* ---- 5 · Stop ---- */

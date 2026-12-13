@@ -16,6 +16,20 @@ describe('production plan review',()=>{
     for (const columns of [['Good units'],['Good units','Plan packs'],['Good units','Actual units','Plan units'],['Good units per hour','Planned units']])
       expect(productionPair(columns)).toBeUndefined();
   });
+  it('keeps production but withholds stop rankings when line dates are swapped',()=>{
+    const r=production(), stop=reading('Stops.xlsx',['Minutes'],[[90],[5]]);
+    r.result.groups[1].key[1]='2026-12-08';
+    stop.result.groups[0].key[1]='2026-12-08';
+    const review=operationsReview([r,stop]);
+    expect(review?.hasStops).toBe(false);
+    expect(review?.rows.map(row=>row.minutes)).toEqual([undefined,undefined]);
+    expect(review?.investigation.join(' ')).toContain('Stop minutes excluded');
+    stop.result.groups.reverse();
+    stop.result.groups.forEach(g=>{g.key[1]=g.key[0]==='Line 1'?'2026-12-07':'2026-12-08';});
+    expect(operationsReview([r,stop])?.rows.map(row=>row.minutes)).toEqual([90,5]);
+    stop.result.groupBy[1]='Date by week';
+    expect(operationsReview([r,stop])?.hasStops).toBe(false);
+  });
   it('distinguishes the net outcome and the line shortfall',()=>{
     const review=operationsReview([production()]);
     expect(review?.balance).toBe('Output met plan overall.');

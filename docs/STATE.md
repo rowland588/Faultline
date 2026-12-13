@@ -8,6 +8,10 @@ A one-line placeholder was previously accepted for capacity, work instructions, 
 
 Run the observation-sheet and conversation-mode browser checks and the full release workflow. Retain actual device audio, unseen model quality, multi-device recovery and credentialed tests as separate open gates in the production checklist and issue 221. Local timing covers dispatch to reply construction only.
 
+## Consultant evidence checks · 13 December 2026
+
+The [consultant delivery brief](CONSULTANT-DELIVERY.md) sets out the private review and client preview work still to build. The comparison and study fixes are separate. Replay luna-operations-review and luna-scope, including withdrawal of permission. Test transposed line dates and corrected records in operationsReview.test.ts. Check the release revision before claiming deployment.
+
 ## Independent briefings and presentations · 13 December 2026
 
 The synthetic mobile replay reproduced “Slides” overwriting a saved work instruction. A separate briefing or deck now records the source ID and version. Repeating the request reuses the linked output. An explicit replacement retains the original ID. No new permissions, provider or table. Use the [creation guide](LUNA-CREATION.md) and [221](https://github.com/rowland588/Faultline/issues/221) for verification. Replay luna-observation-sheet for the phone upload, PDF, PowerPoint and reopen checks, luna-conversation-mode for the demonstration and conversational-data for explicit replacement.
