@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**13 December · My Work.** Rowland’s personal assignment tracker and Lever Tree work without a method, team project or line. Keep plans private to their owner. No automatic publishing or messaging. Exercise scripts/acceptance/luna-my-work.mjs after changing this path.
+
 Follow [the current product direction and demo release rule](docs/DIRECTION.md). When a new capability can be shown, include its working example and acceptance check in that release.
 
 **25 November 2026 · Owner archive access.** For an explicit owner request, Luna can read a named customer's archived file across chats and use it for analysis, charts, or reports. The server-verified Faultline owner may look up a named archived customer's contacts. This supersedes older blanket archive exclusions below for those foreground actions. Default discovery and unattended schedules remain customer-scoped.

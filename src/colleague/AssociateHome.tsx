@@ -8,6 +8,7 @@ import type {BriefItem} from '../lib/today';
 import {dashboardsInHand} from '../capabilities/data';
 import {dashboardWorkHref} from './dashboardNavigation';
 import './associateHome.css';
+import {MyWork} from './work/MyWork';
 
 type Brief = {client:string; items:BriefItem[]; dashboard?:{title:string; href:string}};
 
@@ -15,13 +16,13 @@ async function readDay():Promise<Brief>{
   const scope=await activeClientNow();
   const client=scope.client;
   if(!client) return {client:'',items:[]};
-  const [items, shelf]=await Promise.all([openingBrief(Date.now(),client),dashboardsInHand()]);
+  const [items, shelf]=await Promise.all([openingBrief(Date.now(),client),dashboardsInHand().catch(()=>({items:[]}))]);
   const latest=shelf.items.find(({artifact})=>(artifact.client || artifact.recipe?.client)===client);
   const dashboard=latest && {title:latest.artifact.title,href:dashboardWorkHref(latest.artifact)};
   return {client,items,dashboard};
 }
 
-export function AssociateHome({email,preferred}:{email?:string;preferred:string}){
+export function AssociateHome({email,preferred,owner}:{owner:string;email?:string;preferred:string}){
   const [now,setNow]=useState(()=>new Date());
   const [day,setDay]=useState<Brief>();
   const [failed,setFailed]=useState(false);
@@ -55,6 +56,7 @@ export function AssociateHome({email,preferred}:{email?:string;preferred:string}
     <div className="associate-id">Luna <span>·</span> Your manufacturing associate</div>
     <h1>{intro}{name?', '+name:''}</h1>
     <div className="associate-date">{date}{day?.client && <> · <strong>{day.client}</strong></>}</div>
+    {day && <MyWork key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
     <button type="button" className="associate-open" onClick={()=>ref.current?.showModal()} aria-haspopup="dialog">
       <span><b>My daily briefing</b><small>{failed?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Review today’s actions':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
       <span aria-hidden="true">→</span>

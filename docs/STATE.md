@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## My Work and Lever Tree · 13 December 2026
+
+Owner-scoped consultant_workstreams holds plans independently of formal projects. Workstream names are unique per owner and normalised customer name. Requires a connection. Client renames do not migrate plans. The project tracker and daily briefing remain separate. Review dates and action due dates drive the Due filter. No notifications. SQL in supabase/consultant_workstreams.sql. Test myWork.test.ts and scripts/acceptance/luna-my-work.mjs with an isolated REST fixture, scripted plan and simulated recognition. Verify deployment separately. Physical dictation, real provider draft quality and cross-device usage need field evidence.
+
 ## Personal associate home · 13 December 2026
 
 My daily briefing reuses openingBrief and dashboardsInHand. Read it on demand from the selected customer’s saved work. Changing customer dismisses the open briefing. This is independent of scheduled background analysis. Test luna-associate, luna-dashboard-sources and lunar-environment. Verify the live revision before reporting rollout.
