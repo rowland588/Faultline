@@ -19,7 +19,7 @@ import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocume
 
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
-import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
+import { ASK_SOURCE_ONCE, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, lastAttachedSource } from '../colleague/conversationalDocs';
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
@@ -2209,7 +2209,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       return true;
     }
     const actFirst = conversationAct(text, todayISO());
-    const docIntent = actFirst ? undefined : conversationalDoc(text);
+    const docIntent = actFirst ? undefined : creation.conversion;
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
@@ -2248,7 +2248,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         await replyDoc(FORMAT_ASK, { suggestions: [...FORMAT_CHIPS_UPLOAD] });
         return true;
       }
-      const as = formatWanted(docIntent);
+      const as = creation.convertedFormat;
       if (docIntent.kind === 'follow-up' && docIntent.export === 'pdf' && !as) {
         await replyDoc('The PDF is on the document card — Download PDF.');
         return true;
@@ -2267,7 +2267,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             used: [usedOf({ call, title: cap.title, kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } as ColleagueTurn);
           if (r.show && shownNow.current && deskWide()) showWork(r.show, { made: true });
           speakDoc(r.says);
-          if (docIntent.kind === 'from-upload' && docIntent.export === 'html') speakDoc(await exportDocument(cid, {}));
+          if (docIntent.kind === 'from-upload' && docIntent.export === 'html') {
+            const reportId = r.refs.find(ref=>ref.kind==='convreport')?.id;
+            if(reportId) speakDoc(await exportDocument(cid, { reportId }));
+            else await replyDoc('I could not verify the new document, so I left the HTML unchanged.');
+          }
           return true;
         }
         if (last && docIntent.kind !== 'from-upload') {

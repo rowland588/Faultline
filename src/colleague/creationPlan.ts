@@ -1,3 +1,4 @@
+import {conversationalDoc, formatWanted} from './conversationalDocs';
 import type { ColleagueTurn } from './conversation';
 import { authorBrief, siteSubject } from './documentGrounding';
 import { documentDesign } from './documentDesign';
@@ -16,6 +17,8 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
   const source = site?.subject ?? siteSubject(request);
   const digital = !source && design?.design.digital;
   const dashboard = dashboardAsked(request);
+  const conversion = conversationalDoc(request);
+  const convertedFormat = conversion && formatWanted(conversion);
   const film = filmRequest(request);
   const exportHtml = htmlDocumentRequest(request);
   const study =
@@ -23,7 +26,9 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
       ? requestedObservationSheet(request)
       : undefined;
   const writing = digital ? undefined : brief.writing;
-  const output = dashboard
+  const output = conversion && 'export' in conversion && conversion.export === 'html' ? 'html' :
+    convertedFormat === 'presentation' ? 'presentation' :
+    convertedFormat ? 'document' : dashboard
     ? 'dashboard'
     : film
       ? 'video'
@@ -56,6 +61,8 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
     .join(' ');
   return {
     ...brief,
+    conversion,
+    convertedFormat,
     writing,
     design,
     source,

@@ -35,6 +35,9 @@ it('distinguishes recording, the work of a meeting and the work on the line', ()
 it('keeps evidence, format and permissions independent', () => {
   const wi = creationPlan('Turn this uploaded document into a work instruction');
   expect(wi.site).toBeTruthy();
+  expect(wi.conversion).toMatchObject({kind:'from-upload',format:'instruction'});
+  expect(creationPlan('Turn this into a work instruction').convertedFormat).toBe('instruction');
+  expect(creationPlan('Record the meeting').output).toBeUndefined();
   expect(wi.writing?.kind).toMatch(/work instruction/i);
   expect(wi.instructions).toMatch(/selected source/);
   expect(wi.study).toBeUndefined();

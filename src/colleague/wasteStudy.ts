@@ -32,7 +32,7 @@ export function wasteBrief(text: string): WasteStudy | undefined {
     );
   const value: WasteStudy = {
     streams: [names[0], names[1]],
-    ...(number ? { start: Number(number[1].replaceAll(',', '')) } : {}),
+    ...(number ? { start: Number(number[1].replace(/,/g, '')) } : {}),
   };
   return validWasteStudy(value) ? value : undefined;
 }
@@ -55,7 +55,7 @@ const ink = '#112f47',
   amber = '#9e480c',
   rule = '#90a7b7';
 const escape = (s: string) =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // One layout for the saved HTML and vector PDF. A4 coordinates in mm.
 export function drawWasteStudy(sheet: ObservationSheet, title: string, pdf?: jsPDF, ref = '') {
