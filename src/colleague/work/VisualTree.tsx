@@ -31,6 +31,7 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
   const pending=useRef<string>('');
   const drag=useRef<{x:number;y:number;left:number;top:number}|undefined>(undefined);
   const scale=useRef(1);
+  useLayoutEffect(()=>{inner.current?.style.setProperty("zoom",String(zoom));},[zoom,paper]);
   const focus=(id:string)=>{pending.current=id;if(zoom<.75)setZoom(1);};
   const fit=()=>{
     const el=area.current,tree=inner.current;
@@ -87,7 +88,7 @@ export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,erro
       onLostPointerCapture={()=>{drag.current=undefined;}}
       onPointerMove={e=>{const a=drag.current;if(a && e.currentTarget.hasPointerCapture(e.pointerId)){e.currentTarget.scrollTo(a.left+a.x-e.clientX,a.top+a.y-e.clientY);}}}>
       <div className="vt-stage">
-        <ul ref={inner} className="lt-root" style={{zoom}}>
+        <ul ref={inner} className="lt-root">
           <li className="lt-node">
             <div className="vt-box vt-purpose" data-vt-node="purpose">
               <small>Purpose</small>
