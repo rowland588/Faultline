@@ -16,41 +16,55 @@ export function ServerJobNews({ conversationId, ctx, run, onMerged }: {
   conversationId?: string;
   ctx: () => CapCtx;
   run: (call: { id: string; name: string; input: unknown }) => Promise<{ id: string; ok: boolean; says: string; data?: unknown; declined?: boolean }>;
-  onMerged: (row: ServerJobRow) => void;
+  onMerged: (row: ServerJobRow) => Promise<void>;
 }) {
   const [rows, setRows] = useState<ServerJobRow[]>([]);
   const [busy, setBusy] = useState('');
 
-  const reload = async () => {
-    const all = await fetchOpenServerJobs();
-    setRows(all.filter(r => !conversationId || r.conversation_id === conversationId));
-  };
-
-  useEffect(() => { void reload(); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps -- reload closes over fetch only
-
+  const [problem,setProblem] = useState('');
+  const [attempt,retry] = useState(0);
   useEffect(() => {
-    void (async () => {
-      for (const row of rows.filter(r => r.status === 'waiting_device')) {
-        await runDeviceLeg(row, ctx(), call => run(call));
-        await reload();
+    let active = true;
+    const read = async () => {
+      setProblem('');
+      const scoped = async () => (await fetchOpenServerJobs()).filter(r=> !conversationId || r.conversation_id === conversationId);
+      const current = await scoped();
+      if (!active) return;
+      setRows(current);
+      // Never run a different chat's pending calls in an unfiled or newly opened chat.
+      const waiting = current.filter(r=>r.status === 'waiting_device' && r.conversation_id === conversationId);
+      for (const row of waiting) {
+        if (!active) return;
+        await runDeviceLeg(row,ctx(),call=>run(call));
       }
-    })();
-  }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+      if (active && waiting.length) {
+        const updated = await scoped();
+        if (active) setRows(updated);
+      }
+    };
+    void read().catch(()=>{if (active) setProblem('I couldn’t resume the saved job.');});
+    return () => { active = false; };
+  }, [conversationId,attempt]); // eslint-disable-line react-hooks/exhaustive-deps -- resume only on entering the chat or an explicit retry
 
   const merge = async (row: ServerJobRow) => {
     setBusy(row.id);
-    onMerged(row);
-    await finishServerJob(row);
-    setRows(all => all.filter(x => x.id !== row.id));
-    setBusy('');
+    setProblem('');
+    try {
+      await onMerged(row);
+      await finishServerJob(row);
+      setRows(all => all.filter(x => x.id !== row.id));
+    } catch {
+      setProblem('I couldn’t confirm the result in its original chat. The job is still available.');
+    } finally { setBusy(''); }
   };
 
-  const shown = rows.filter(r => r.status !== 'queued' && !r.merged_at);
-  if (!shown.length) return null;
+  const shown = rows.filter(r => (!conversationId || r.conversation_id === conversationId) && r.status !== 'queued' && !r.merged_at);
+  if (!shown.length && !problem) return null;
 
   return (
     <section className="ai-news" aria-label="A job Luna carried on while you were away" data-server-job>
       <p className="ai-news-h"><Icon name="spark" size={14} /><b>Luna carried on while you were away</b></p>
+      {problem && <p role="alert">{problem} <button type="button" className="linkish" onClick={()=>retry(n=>n+1)}>Refresh</button></p>}
       <ul className="ai-news-l">
         {shown.map(row => (
           <li key={row.id} className="ai-news-row" data-server-job-row={row.thread_id} data-server-job-status={row.status}>

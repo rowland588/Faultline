@@ -219,7 +219,10 @@ export function afterGatewayLeg(
     ...(leg.unsure?.length ? { unsure: leg.unsure } : {}),
   };
   const done = job ? !jobOpen(job) : !!reply;
-  if (done || legsSoFar + 1 >= SERVER_JOB_MAX_LEGS) {
+  if (!done && legsSoFar + 1 >= SERVER_JOB_MAX_LEGS) {
+    return {snapshot:next,status:'stopped',legs:legsSoFar + 1,error:'I reached the job limit before finishing. The work so far is saved.'};
+  }
+  if (done) {
     return { snapshot: next, status: 'done', legs: legsSoFar + 1 };
   }
   return { snapshot: next, status: 'running', legs: legsSoFar + 1, continueRound: true };

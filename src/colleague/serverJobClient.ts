@@ -107,7 +107,8 @@ export async function runDeviceLeg(
   run: (call: { id: string; name: string; input: unknown }) => Promise<{ id: string; ok: boolean; says: string; data?: unknown; declined?: boolean }>,
 ): Promise<void> {
   const calls = row.snapshot.proposedCalls ?? [];
-  if (!calls.length || row.status !== 'waiting_device') return;
+  if (row.status !== 'waiting_device') return;
+  if (!calls.length) throw new Error('No pending request.');
   const results: ServerJobCallResult[] = [];
   for (const c of calls) {
     const cap = capabilityByName(c.name);
@@ -124,8 +125,11 @@ export async function runDeviceLeg(
     if (i >= 0) window.__faultlineServerJobs[i] = { ...row, snapshot, status: 'queued', legs: row.legs };
     return;
   }
-  if (!supabase) return;
-  await supabase.from(TABLE).update({ snapshot, status: 'queued', legs: row.legs }).eq('id', row.id);
+  if (!supabase) throw new Error('No connection.');
+  const {data,error} = await supabase.from(TABLE).update({ snapshot, status: 'queued', legs: row.legs,updated_at:new Date().toISOString() })
+    .eq('id',row.id).eq('legs',row.legs).eq('status','waiting_device').select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) return;
   void kickServerJob(row.id);
 }
 
@@ -143,6 +147,8 @@ export async function finishServerJob(row: ServerJobRow): Promise<void> {
     window.__faultlineServerJobs = window.__faultlineServerJobs.filter(x => x.id !== row.id);
     return;
   }
-  if (!supabase) return;
-  await supabase.from(TABLE).update({ merged_at: new Date().toISOString() }).eq('id', row.id);
+  if (!supabase) throw new Error('No connection.');
+  const {data,error} = await supabase.from(TABLE).update({ merged_at: new Date().toISOString() })
+    .eq('id',row.id).eq('status',row.status).select('id').maybeSingle();
+  if (error || !data) throw new Error('Job acknowledgement failed.');
 }

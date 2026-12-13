@@ -76,7 +76,7 @@ describe('invokeColleague, as a stream', () => {
 
   it('reads CRLF events split mid-delimiter and ignores a heartbeat', async () => {
     const seen:string[] = [];
-    const packet = [ev({delta:'Working'}),ev({ping:true}),ev(FINAL)].join('').replaceAll('\n','\r\n');
+    const packet = [ev({delta:'Working'}),ev({ping:true}),ev(FINAL)].join('').replace(/\n/g,'\r\n');
     const r = await readColleagueStream(streamOf([...packet]), t=>seen.push(t));
     expect(r.final).toEqual(FINAL);
     expect(seen).toEqual(['Working']);

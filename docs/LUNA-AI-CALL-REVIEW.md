@@ -21,3 +21,9 @@ Run the adapter and audio regressions, type-check both Edge Functions, then run 
 ## Stream recovery
 
 Three cases failed before the repair. A reset after the complete final event could trigger another model request. A split CRLF separator could lose a valid answer. A stalled typed request could wait forever. Keep the first complete response, ignore heartbeats and let Stop and the silence timer end a typed turn too. The 66 conversation and stream checks passed after the change. Before any final event arrives the existing single recovery attempt can still incur another charge. A lost response alone cannot prove the provider did no work.
+
+## Parked jobs
+
+The four original worker cases failed against the old implementation. The same row could be picked twice, a late answer could replace Stop, hitting the limit could look like completion, and a fresh running job could be picked immediately. The worker now claims a specific row version and checks that version and status again to commit the result. A stale claim can recover after six minutes. If a provider has already received a request, cancellation cannot undo its charge. Independent jobs are still separate operations.
+
+Use the real Supabase SDK with the in-memory transport in serverJobLeg_test.ts. Exercise the phone via scripts/acceptance/luna-g6-job.mjs. A dropped acknowledgement must leave one saved answer, with a stable job ID and the original thread scope. Confirm a saved reply before acknowledging. Never run a different chat's pending tools on a new chat. These tests do not measure real database contention or real provider latency.

@@ -1389,12 +1389,21 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
   }, [places, nameOf]);
   const mergeServerJob = async (row: ServerJobRow) => {
     const cid = row.conversation_id;
-    await appendTurn(patchStudy, cid, {
-      id: uid(), at: Date.now(), who: WHO, kind: 'reply',
-      text: serverJobSaid(row),
-      ...(row.snapshot.job ? { job: row.snapshot.job } : {}),
-    } as ColleagueTurn);
-    if (row.snapshot.job) await changeThreads(patchStudy, cid, list => list.map(t => (t.id === row.thread_id ? { ...t, job: row.snapshot.job, handToServer: undefined } : t)));
+    const turnId = 'server-job-' + row.id;
+    // A job can be offered twice if the acknowledgement was lost. Persist the
+    // answer against its original thread once, then verify it before clearing.
+    await patchStudy(cid, cur => {
+      const f = factsOfConversation(cur);
+      if (f.turns?.some(t => t.id === turnId)) return {};
+      const thread = f.threads?.find(t => t.id === row.thread_id);
+      const turn = { id: turnId, at: Date.now(), who: WHO, kind: 'reply', text: serverJobSaid(row),
+        actionScope: {...(thread?.scope ?? {})}, ...(row.snapshot.job ? { job: row.snapshot.job } : {}) } as ColleagueTurn;
+      const threads = f.threads?.map(t => t.id === row.thread_id ? { ...t, job: row.snapshot.job ?? t.job, handToServer: undefined } : t);
+      return {facts:{...f, turns:[...(f.turns ?? []),turn], threads} as typeof cur.facts};
+    });
+    const saved = await getStudy(cid);
+    if (!saved || saved.deletedAt || !factsOfConversation(saved).turns?.some(t=>t.id===turnId))
+      throw new Error('The original conversation is unavailable.');
     await reload();
   };
   /* STOP (21 November, docs/LUNA-AGENT.md): now that a job is carried on by the app for several goes, the person can stop her at any
@@ -3282,7 +3291,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         <ServerJobNews conversationId={sid.current ?? id ?? study?.id} ctx={ctx} run={async call => {
           const r = await runCall(ctx(), call, { confirmed: false });
           return r.ok ? { id: call.id, ok: true, says: r.says, ...(r.data !== undefined ? { data: r.data } : {}) } : { id: call.id, ok: false, says: r.why };
-        }} onMerged={row => void mergeServerJob(row)} />
+        }} onMerged={mergeServerJob} />
         <StandingDigestNews onShow={t => void showDigest(t)} />
         {measure && <MeasureStrip m={measure} onUndo={() => void undoEvent()} onReview={() => setReviewing(true)} onEnd={() => void endMeasure()} onShow={() => setWorkOpen(true)} />}
         {timers.ended.map(t => (
