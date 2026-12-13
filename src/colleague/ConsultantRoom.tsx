@@ -66,7 +66,7 @@ export function ConsultantRoom({html,customer,period,at,blocked}:Props){
   const [lines,setLines]=useState(false);
   const [error,setError]=useState('');
   const memo=useRef('');
-  const scope=[customer || 'Customer unspecified', period || 'Period unspecified', 'Snapshot '+new Date(at).toLocaleString('en-GB')].join(' · ');
+  const scope=[customer || '', period || 'Period unspecified', 'Snapshot '+new Date(at).toLocaleString('en-GB')].filter(Boolean).join(' · ');
   useEffect(()=>{
     const d=dialog.current;
     const clear=()=>{room.current?.end();memo.current='';d?.close();};
@@ -90,7 +90,7 @@ export function ConsultantRoom({html,customer,period,at,blocked}:Props){
         <button type="button" className="btn" onClick={()=>dialog.current?.close()}>End review and return privately</button>
       </> : mode!=='idle' && <>
         <small>{mode==='prep'?'PRIVATE PREPARATION':'CLIENT PREVIEW'}</small>
-        <h2 id="consult-title">{mode==='prep'?'What to check before the meeting':'Performance against plan'}</h2>
+        <h2 id="consult-title">{mode==='prep'?'Before the meeting':'Performance against plan'}</h2>
         <p>{scope}</p><strong>{review.lead}</strong>
         {mode==='prep' ? <>
           <p className="consult-advice">{challengeFor(review)}</p>
@@ -99,7 +99,7 @@ export function ConsultantRoom({html,customer,period,at,blocked}:Props){
             <textarea autoComplete="off" spellCheck={false} rows={3} defaultValue={memo.current}
               onChange={e=>{memo.current=e.target.value;}} placeholder="What do I want to challenge?"/>
           </label>
-          <p>Temporary on this device. Keep the main tab off the shared screen.</p>
+          <p>Share only the separate review tab.</p>
           <button className="btn btn-primary" type="button" onClick={()=>setMode('preview')}>Preview client figures</button>
         </> : <>
           <label><input type="checkbox" checked={lines} onChange={e=>setLines(e.target.checked)}/> Include line names and figures</label>

@@ -8,3 +8,9 @@ dialog.consult-room::backdrop{background:#132c39}
 .consult-room button.btn{min-height:44px;margin:5px 8px 5px 0;background:#fff;border:1px solid #759099;color:#15354a}
 .consult-room button.btn-primary{background:#006858;color:#fff}
 @media print{dialog.consult-room{display:none!important}}
+@media(max-width:540px){
+  dialog.consult-room{max-height:94dvh;padding:16px;font-size:15px;line-height:1.4}
+  .consult-room h2{font-size:23px}
+  .consult-room p,.consult-room label{margin:11px 0}
+  .consult-room textarea{font-size:16px}
+}
