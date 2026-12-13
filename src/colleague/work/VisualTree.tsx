@@ -1,0 +1,122 @@
+import {useLayoutEffect,useRef,useState} from 'react';
+import type {Plan} from './tracker';
+import {Sheet,pageFor} from './Sheet';
+import './visualTree.css';
+
+type NodeProps={label:string;value:string;placeholder:string;change:(v:string)=>void;another:()=>void};
+function Words({label,value,placeholder,change,another}:NodeProps){
+  const ref=useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(()=>{
+    const t=ref.current;
+    if(t){t.style.height='0px';t.style.height=Math.ceil(t.scrollHeight+3)+'px';}
+  },[value]);
+  return <textarea ref={ref} aria-label={label} value={value} rows={1} placeholder={placeholder}
+    onChange={e=>change(e.target.value)} onKeyDown={e=>{
+      if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();another();}
+    }}/>;
+}
+
+const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
+const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
+export function VisualTree({client,title,setTitle,plan,patch,busy,save,back,error}:{
+  client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
+  busy:boolean;save:()=>void;back:()=>void;error:string;
+}){
+  const conditions=plan.conditions||[],steps=plan.steps||[];
+  const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
+  const [zoom,setZoom]=useState(1);
+  const [paper,setPaper]=useState(false);
+  const [fold,setFold]=useState<string[]>([]);
+  const [undo,setUndo]=useState<Plan[]>([]);
+  const pending=useRef<string>('');
+  const drag=useRef<{x:number;y:number;left:number;top:number}|undefined>(undefined);
+  const scale=useRef(1);
+  const focus=(id:string)=>{pending.current=id;if(zoom<.75)setZoom(1);};
+  const fit=()=>{
+    const el=area.current,tree=inner.current;
+    if(!el||!tree)return;
+    setZoom(clamp(Math.min((el.clientWidth-36)/tree.offsetWidth,(el.clientHeight-52)/tree.offsetHeight,1.1)));
+  };
+  useLayoutEffect(()=>{if(!paper && window.innerWidth>=800)fit();},[paper]);
+  useLayoutEffect(()=>{
+    if(!pending.current)return;
+    const id=pending.current;
+    const target=Array.from(inner.current?.querySelectorAll<HTMLElement>('[data-vt-node]')||[]).find(t=>t.dataset.vtNode===id);
+    pending.current='';
+    target?.querySelector('textarea')?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'center',inline:'center'});
+  });
+  const change=(p:Partial<Plan>)=>{
+    setUndo(list=>[...list.slice(-39),plan]);patch(p);
+  };
+  const addCondition=()=>{
+    const id=crypto.randomUUID();focus(id);
+    change({conditions:[...conditions,{id,text:''}]});
+  };
+  const addStep=(condition:string)=>{
+    const id=crypto.randomUUID();focus(id);setFold(f=>f.filter(x=>x!==condition));
+    change({steps:[...steps,{id,condition,what:''}]});
+  };
+  const collapse=(id:string)=>setFold(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
+  const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  return <div className="vt" inert={busy} data-visual-tree>
+    <header>
+      <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
+      <button onClick={back} disabled={busy}>Back to editor</button>
+      <button onClick={()=>setPaper(v=>!v)}>{paper?'Visual tree':'A3 preview'}</button>
+      <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
+    </header>
+    {!paper && <div className="vt-tools">
+      <button aria-label="Zoom out" onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
+      <button onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
+      <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
+      <button onClick={fit}>Fit tree</button>
+      <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
+      <button disabled={!undo.length || busy} onClick={()=>{patch(undo[undo.length-1]);setUndo(undo.slice(0,-1));setFold([]);}}>Undo</button>
+      <button onClick={addCondition} disabled={busy}>+ Condition</button>
+      <span>{conditions.length} conditions · {steps.length} business steps</span>
+    </div>}
+    {paper?<Sheet client={client} page={pageFor(title,plan)}/>:<div className="vt-area" ref={area}
+      onTouchStart={e=>{if(e.touches.length===2)scale.current=zoom/Math.max(1,distance(e.touches));}}
+      onTouchMove={e=>{if(e.touches.length===2)setZoom(clamp(scale.current*distance(e.touches)));}}
+      onPointerDown={e=>{
+        if(e.pointerType!=='mouse'||e.button!==0||(e.target as HTMLElement).closest('button,input,textarea'))return;
+        const t=e.currentTarget;t.setPointerCapture(e.pointerId);
+        drag.current={x:e.clientX,y:e.clientY,left:t.scrollLeft,top:t.scrollTop};
+      }}
+      onLostPointerCapture={()=>{drag.current=undefined;}}
+      onPointerMove={e=>{const a=drag.current;if(a && e.currentTarget.hasPointerCapture(e.pointerId)){e.currentTarget.scrollTo(a.left+a.x-e.clientX,a.top+a.y-e.clientY);}}}>
+      <div className="vt-stage">
+        <ul ref={inner} className="lt-root" style={{zoom}}>
+          <li className="lt-node">
+            <div className="vt-box vt-purpose" data-vt-node="purpose">
+              <small>Purpose</small>
+              <Words label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
+              <button onClick={addCondition}>+ Add condition</button>
+            </div>
+            {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
+              const kids=steps.filter(s=>s.condition===c.id);
+              return <li className="lt-node" key={c.id}>{arms}
+                <div className="vt-box vt-condition" data-vt-node={c.id}>
+                  <small>{i+1} · What needs to be true</small>
+                  <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
+                  <div><button onClick={()=>addStep(c.id)}>+ Add step</button>
+                  {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
+                    <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
+                </div>
+                {kids.length>0 && !fold.includes(c.id) && <ul className="lt-kids">{kids.map((a,j)=>{
+                  const number=(i+1)+'.'+(j+1);
+                  return <li key={a.id} className="lt-node">{arms}<div className="vt-box vt-step" data-vt-node={a.id}>
+                    <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(c.id)}/>
+                    <button aria-label={'Remove step '+number} onClick={()=>change({steps:steps.filter(t=>t.id!==a.id)})}>×</button>
+                  </div></li>;
+                })}</ul>}
+              </li>;
+            })}</ul>}
+          </li>
+        </ul>
+      </div>
+    </div>}
+    {error?<p role="alert">{error}</p>:<footer>Enter adds the next node · Drag the canvas to move · Save to keep changes</footer>}
+  </div>;
+}

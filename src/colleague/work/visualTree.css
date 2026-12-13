@@ -1,0 +1,37 @@
+dialog.mw:has(.vt){width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;overflow:hidden;border:none;border-radius:0;background:var(--surface)}
+.vt{display:flex;flex-direction:column;width:100%;height:100%;background:var(--surface)}
+.vt header{position:static;padding:12px 20px;margin:0;box-shadow:none;border-bottom:1px solid var(--line)}
+.vt header input{font-size:21px;font-weight:700;border:0;background:transparent;width:100%;margin:0;min-height:30px;padding:0}
+.vt .vt-tools{display:flex;align-items:center;gap:6px;padding:6px 20px;overflow-x:auto;flex:none;white-space:nowrap;border-bottom:1px solid var(--line)}
+.vt-tools button{font-size:14px;white-space:nowrap;flex:none}
+.vt-tools span{margin-left:auto;color:var(--dim);font-size:14px}
+.vt .vt-area{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;cursor:grab;background-color:#f7f6f2;background-image:radial-gradient(#dadbd9 .85px,transparent .9px);background-size:20px 20px;background-attachment:local}
+.vt .vt-stage{display:grid;place-items:center;width:max-content;min-width:100%;min-height:100%;padding:14px;--line-2:#aa3650}
+.vt .lt-root{width:max-content}
+.vt .vt-box{width:310px;flex:none;background:white;border:1px solid #dbdedd;border-radius:7px;padding:12px;box-shadow:0 4px 10px #182d4010;cursor:default}
+.vt .vt-box small{font-size:13px;color:#a52d48;text-transform:uppercase;letter-spacing:.05em}
+dialog.mw .vt .vt-box textarea{background-color:transparent!important;width:100%}
+.vt .vt-box textarea{font:600 18px/1.28 Arial,sans-serif;background:transparent;color:#233b53;padding:0;border:0;resize:none;min-height:0;display:block;margin:7px 0;overflow:hidden}
+.vt .vt-box:focus-within{outline:3px solid #13818a;outline-offset:3px}
+.vt .vt-box textarea:focus{outline:none}
+.vt .vt-box button{background:#f2f5f7;border:0;color:#254058;padding:5px 10px;font-size:14px;min-height:34px;border-radius:7px}
+.vt .vt-box button:hover{background:#dfebef}
+.vt .vt-box>div{display:flex;justify-content:space-between}
+.vt .vt-purpose{background:#233b53;padding:22px;width:276px}
+.vt .vt-purpose textarea{font-size:21px;color:white;margin:12px 0 22px}
+.vt .vt-purpose small,.vt .vt-purpose textarea::placeholder{color:#c8e9eb}
+.vt .vt-condition{border-left:6px solid #a52d48}
+.vt .vt-step{width:500px;display:flex;align-items:center;gap:10px;padding:4px 12px}
+.vt .vt-step textarea{font-size:17px;font-weight:400;margin:0}
+.vt .vt-step button{flex:none;color:#526275;background:transparent;font-size:18px}
+.vt .mw-sheet{min-height:0;flex:1;width:100%;margin:0}
+.vt .mw-sheet svg{height:100%;max-height:none}
+.vt footer{padding:9px 14px;text-align:center;font-size:13px;color:var(--dim)}
+.vt [role=alert]{margin:0}
+@media(max-width:750px){
+ .vt header{padding:8px;gap:6px}.vt header>div{flex:1 1 100%}.vt header input{font-size:18px}
+ .vt header button,.vt .vt-tools button{font-size:13px;padding:6px 9px}
+ .vt .vt-tools{padding:4px 8px}
+ .vt .vt-step{width:300px}
+ .vt footer{font-size:12px}
+}
