@@ -1,3 +1,4 @@
+import {branchRows} from './branches';
 import {useEffect,useRef,useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
@@ -53,11 +54,11 @@ export function LeverPlan({plan,patch}:{plan:Plan;patch:(changes:Partial<Plan>)=
     <h3>What needs to be true</h3>
     <p>Describe what the business needs to do. These steps stay on the plan and do not add to your workload.</p>
     <div className="mw-branches">{branches.map((c,i)=>{
-      const steps=all.filter(a=>a.condition===c.id);
+      const steps=branchRows(all,c.id);
       return <section key={c.id}>
         <label>Condition {i+1}<textarea required value={c.text} onChange={e=>patch({conditions:branches.map(b=>b===c?{...b,text:e.target.value}:b)})}/></label>
         <small>Tangible steps</small>
-        {steps.map((a,j)=><label key={a.id}>Step {j+1}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/><button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button></label>)}
+        {steps.map(({node:a,path,children})=><label key={a.id}>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}</label>)}
         <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
         {!steps.length && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;

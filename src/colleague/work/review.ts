@@ -1,3 +1,4 @@
+import {branchLabels} from './branches';
 import {drawSheet} from './Sheet';
 import {Ear,joinWords,recognitionOf,troubleSaid} from '../../tools/talk/hearing';
 import type {Stream} from './tracker';
@@ -13,7 +14,7 @@ export function approved(rows:Stream[],picked:Set<string>){
       title:s.title,status:p.status,next:picked.has(s.id+'-next')?p.next:'',
       situation:outcome && picked.has(s.id+'-now')?p.situation||'':'',outcome,
       ...(outcome && p.layout ? {layout:p.layout} : {}),
-      branches:conditions.map(c=>({condition:c.text,steps:(p.steps||[]).filter(a=>a.condition===c.id).map(a=>a.what)})),
+      branches:conditions.map((c,i)=>({condition:c.text,steps:branchLabels(p.steps||[],c.id,i)})),
       actions:shown.map(label)
     };
   });
