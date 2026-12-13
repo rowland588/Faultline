@@ -1,7 +1,7 @@
 /* VOICE, AS DATA. What a voice note heard becomes changes a person sees
  * before any is made — asserted here, and the server's own tidying with it. */
 import { describe, it, expect } from 'vitest';
-import { flashModels, pickModel, schemaFor, tidy, tidyFor, promptFor } from '../../../api/voice';
+import { schemaFor, tidy, tidyFor, promptFor } from '../voiceForm';
 import { changesFor, contextFor, machineNamed, problemFill, proposalFrom, wav, whysFill } from '../voice';
 import type { Asset, Test } from '../testing';
 
@@ -9,26 +9,6 @@ const TODAY = '2026-09-30';
 const denester: Asset = { id: 'a1', projectId: 'p', name: 'Denester', oem: 'Brillopak', state: 'onSite', sort: 1, updatedAt: 1 };
 const packer: Asset = { id: 'a2', projectId: 'p', name: 'Pick and place', oem: 'Brillopak', state: 'onSite', sort: 2, updatedAt: 1 };
 const rec = (o: Partial<Test>): Test => ({ id: 't1', projectId: 'p', title: 'x', outcome: 'planned', sort: 1, createdAt: 1, updatedAt: 1, ...o });
-
-describe('which model', () => {
-  /* The key's real list, the day this went live — 2.5 Flash listed, but
-     "no longer available to new users". */
-  const real = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-preview-tts', 'gemini-flash-latest', 'gemini-flash-lite-latest',
-    'gemini-2.5-flash-lite', 'gemini-2.5-flash-image', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash',
-    'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.8-flash-tts'].map(n => `models/${n}`);
-  it('takes the newest Flash on the key’s own list', () => {
-    expect(pickModel(real)).toBe('gemini-3.8-flash');
-  });
-  it('has the older Flash next, then Flash-Lite as the last resort — never TTS, image or preview', () => {
-    /* Every Flash "experiencing high demand" at once turned a fix said on the
-       live app into no answer; a lighter model that answers is better. */
-    expect(flashModels(real)).toEqual(['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash',
-      'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite']);
-  });
-  it('says nothing rather than guess when there is no Flash at all', () => {
-    expect(pickModel(['models/gemini-3-pro'])).toBeUndefined();
-  });
-});
 
 describe('what comes back from the model', () => {
   it('keeps only the form’s own fields, trimmed, with bad dates and blanks dropped', () => {

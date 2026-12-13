@@ -55,7 +55,7 @@ load_check_key
 
 if [ "$WHICH" = "handover-openai" ]; then
   supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=openai
-  echo "LUNA_PROVIDER=openai. Restore with handover-grok. The key itself was not set by this script."
+  echo "LUNA_PROVIDER=openai. The owner selection must agree. No credentials were changed."
 elif [ "$WHICH" = "handover-grok" ]; then
   echo "Catalogue check before the switch:"
   CATALOGUE=$(ask '{"task":"grok-model-access"}')
@@ -96,8 +96,8 @@ if printf '%s' "$PROOF" | grep -Eq '"code":"(check_allowance|monthly_budget|budg
   exit 0
 fi
 if [ "$WHICH" = "handover-openai" ]; then
-  echo "::error::The proof reply was not served by ChatGPT. Restoring LUNA_PROVIDER=grok."
-  supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=grok
+  echo "::error::OpenAI could not be verified. Check owner selection, key and model access. No alternate provider was selected."
+  exit 1
 else
   echo "::error::The proof reply was not served by Grok. Restoring LUNA_PROVIDER=claude."
   supabase secrets set --project-ref "$PROJECT_REF" --yes LUNA_PROVIDER=claude

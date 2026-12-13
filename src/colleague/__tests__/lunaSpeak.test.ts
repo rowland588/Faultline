@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lunaSpeechBody } from '../../../api/luna-speak';
+import { lunaSpeechBody } from '../../lib/openaiAudio';
 import { prefersLunaVoice, setLunaSpeaker, speak, stopSpeaking } from '../voice';
 
 describe('Luna’s own voice', () => {
   afterEach(() => { setLunaSpeaker(null); stopSpeaking(); });
 
-  it('asks the speech API for the luna voice and nothing else', () => {
+  it('asks the speech API for the OpenAI voice and nothing else', () => {
     const body = lunaSpeechBody('Line 10 is where the money sits.', 0.5);
-    expect(body.voice_id).toBe('luna');
-    expect(body.language).toBe('en');
-    expect(body.text).toBe('Line 10 is where the money sits.');
+    expect(body.voice).toBe('coral');
+    expect(body.model).toBe('gpt-4o-mini-tts');
+    expect(body.input).toBe('Line 10 is where the money sits.');
     expect(body.speed).toBe(0.7);
-    expect(body.output_format.codec).toBe('mp3');
+    expect(body.response_format).toBe('mp3');
     expect(JSON.stringify(body)).not.toMatch(/api[_-]?key/i);
   });
 

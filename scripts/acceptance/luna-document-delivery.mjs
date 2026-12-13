@@ -126,6 +126,7 @@ try {
   await page.getByRole('link', { name: 'Download plotting workbook' }).click();
   const files = unzipSync(await readFile(await (await grab).path()));
   assert.equal(Object.keys(files).filter((f) => /^xl\/charts\/chart\d+\.xml$/.test(f)).length, 3);
+  assert.match(new TextDecoder().decode(files['xl/sharedStrings.xml']), /Unit 2  \|  Speed and waste/);
   assert.equal(calls.length, 4);
   const saved = await page.evaluate(async (id) => {
     const { standingArtifacts } = await import('/src/colleague/htmlArtifacts.ts');

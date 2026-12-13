@@ -1,10 +1,10 @@
-/* Luna's chat provider. One setting: grok, claude or openai. The live default is grok.
+/* Luna's chat provider. One setting: grok, claude or openai. The live default is OpenAI.
  * A figure is never worked here. This only chooses who speaks. */
 
 export const CHATGPT_KEY_MISSING = "ChatGPT key isn't set yet";
 
 export type LunaProvider = 'grok' | 'claude' | 'openai';
-export const DEFAULT_PROVIDER: LunaProvider = 'grok';
+export const DEFAULT_PROVIDER: LunaProvider = 'openai';
 export const PROVIDERS: readonly LunaProvider[] = ['grok', 'claude', 'openai'];
 
 export const PROVIDER_LABEL: Record<LunaProvider, string> = {
@@ -34,7 +34,7 @@ export function parseProvider(value: unknown): LunaProvider | null {
   return null;
 }
 
-/** Saved row wins, then the env, then grok. An unknown word is not a provider. */
+/** Saved row wins, then the env, then OpenAI. An unknown word is not a provider. */
 export function selectProvider(env: string | undefined, saved: string | null | undefined): { provider: LunaProvider; source: 'saved' | 'env' | 'default' } {
   const fromSaved = parseProvider(saved ?? undefined);
   if (fromSaved) return { provider: fromSaved, source: 'saved' };
@@ -45,7 +45,8 @@ export function selectProvider(env: string | undefined, saved: string | null | u
 
 /** Optional per-task override. `talk=openai,story=claude`. A task not named keeps the base provider. A bad value is ignored. */
 export function providerForTask(task: string, base: LunaProvider, raw: string | undefined): LunaProvider {
-  if (!raw?.trim()) return base;
+  // A legacy task override must never downgrade the owner's OpenAI selection.
+  if (base === 'openai' || !raw?.trim()) return base;
   const want = task.trim().toLowerCase();
   for (const part of raw.split(',')) {
     const eq = part.indexOf('=');

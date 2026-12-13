@@ -35,7 +35,7 @@ export const INGEST_SHARED = [['src/lib/production', 'ingestCore', 'supabase/fun
 /* [folder in src, file, the copy's path] — the link function (a file fetched by its link, 21 November): its own rules, and the ingest
    core's address rules (what may never be fetched from the cloud) */
 export const LINK_SHARED = [['src/lib/fileLink', 'linkCore', 'supabase/functions/link/core.ts'], ['src/lib/production', 'ingestCore', 'supabase/functions/link/address.ts']];
-export const PROVIDER_SHARED = ['lunaProvider', 'openaiProtocol'];
+export const PROVIDER_SHARED = ['lunaProvider', 'openaiProtocol', 'voiceForm', 'openaiAudio'];
 export const forDeno = (src, from = 'src/tools/video') => `// COPIED FROM ${from} by scripts/sync-assist.mjs — edit the source, then run it.\n${src.replace(/from '\.\/([A-Za-z]+)'/g, "from './$1.ts'")}`;
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

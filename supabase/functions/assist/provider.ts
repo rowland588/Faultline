@@ -17,12 +17,7 @@ export const modelSetting = (name: string, selected = provider) => (selected ===
 const grokModel = () => Deno.env.get("LUNA_GROK_MODEL") || "grok-4.7";
 const envGet = (name: string) => Deno.env.get(name) ?? undefined;
 
-type ProviderDb = {
-  from: (table: string) => {
-    select: (cols: string) => { eq: (col: string, id: number) => { maybeSingle: () => Promise<{ data: { provider?: string } | null; error: { message?: string } | null }> } };
-    upsert: (row: { id: number; provider: string; updated_at: string }) => Promise<{ error: { message?: string } | null }>;
-  };
-};
+import type { SupabaseClient as ProviderDb } from "npm:@supabase/supabase-js@2";
 
 let providerCache: { at: number; absent: boolean; saved: string | null } | null = null;
 

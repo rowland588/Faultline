@@ -88,8 +88,8 @@ const download = async (label, file, within = page.locator('body')) => {
 await page.goto(`${BASE}/#/room`); await page.waitForTimeout(3000);
 const sd = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedForSmokeTest());
 const PID = sd.projectId, NAME = 'PR-07 Baking Potatoes 2 kg', PROGRAMS = `#/project/${PID}/programs`;
-const today = await page.evaluate(async () => (await import('/src/lib/weeks.ts')).todayISO());
-const nice = await page.evaluate(async d => (await import('/src/lib/weeks.ts')).niceDay(d), today);
+// The run may cross midnight between seeding and sign-off.
+const dayNow = () => page.evaluate(async () => (await import('/src/lib/weeks.ts')).todayISO());
 const record = () => page.evaluate(async ([pid, name]) => (await (await import('/src/db.ts')).listPrograms(pid)).find(p => p.what === name), [PID, NAME]);
 const row = () => page.locator('li.pgr', { has: page.locator('.pgr-name', { hasText: NAME }) }).first();
 const pill = async () => flat(await row().locator('.pgr-top .status-pill').first().innerText());
@@ -197,9 +197,13 @@ ok(page.url().includes(`/capability/${rec.criteria[0].id}`), `3c a criterion ope
 await goPrograms();
 
 /* ---- 4 signed off by two names on a day ---- */
+const beforeSignOff = await dayNow();
 await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
 await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew, J. Smith');
-ok(await row().locator('input[aria-label="The day it is signed off"]').inputValue() === today, `4 Sign off asks who and the day — today by default (${today})`);
+const signOffDay = () => row().locator('input[aria-label="The day it is signed off"]');
+const today = await signOffDay().inputValue();
+ok(today === beforeSignOff || today === await dayNow(), `4 Sign off defaults to the day the form opens (${today})`);
+const nice = await page.evaluate(async d => (await import('/src/lib/weeks.ts')).niceDay(d), today);
 await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2500);
 rec = await record();
 ok(rec.signedOff && JSON.stringify(rec.signedOff.by) === JSON.stringify(['R. Glew', 'J. Smith']) && rec.signedOff.on === today && rec.provedOn === today && rec.state === 'proved',
@@ -249,7 +253,7 @@ rec = await record();
 ok(!rec.signedOff && !rec.provedOn && rec.criteria?.length === 2 && /ready to sign off/i.test(await pill()), `6 the sign-off taken back: "${await pill()}", nothing proved, both criteria kept`);
 await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
 await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew');
-await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
+await signOffDay().fill(today); await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
 ok((await record()).signedOff?.by?.join() === 'R. Glew' && (await pill()).startsWith('signed off — passed'), '6b signed again, by one name');
 
 /* ---- 8 the tools the 30 October audit added: SMED and a line balance, each with its own verdict ---- */
@@ -379,7 +383,7 @@ ok((await record()).signedOff?.by?.join() === 'R. Glew' && (await pill()).starts
   /* signed off with the new tools among its criteria: the sign-off line, the report */
   await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
   await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew, J. Smith');
-  await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2500);
+  await signOffDay().fill(today); await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2500);
   const line8 = await page.evaluate(async ([pid, name]) => {
     const db = await import('/src/db.ts'); const C = await import('/src/lib/programCriteria.ts');
     const p = (await db.listPrograms(pid)).find(x => x.what === name);
@@ -416,7 +420,7 @@ ok((await record()).signedOff?.by?.join() === 'R. Glew' && (await pill()).starts
   await goPrograms(); await openProve();
   await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
   await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew');
-  await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
+  await signOffDay().fill(today); await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
   ok((await pill()).startsWith('signed off — passed'), '8z signed again, with the new tools among its criteria');
 }
 
@@ -568,7 +572,7 @@ ok((await record()).signedOff?.by?.join() === 'R. Glew' && (await pill()).starts
   ok(/ready to sign off/i.test(await pill()), `9aa every criterion passed: "${await pill()}"`);
   await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
   await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew, J. Smith');
-  await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2500);
+  await signOffDay().fill(today); await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2500);
   const line9 = await page.evaluate(async ([pid, name]) => {
     const d = await import('/src/db.ts'); const C = await import('/src/lib/programCriteria.ts');
     const p = (await d.listPrograms(pid)).find(x => x.what === name);
@@ -607,7 +611,7 @@ ok((await record()).signedOff?.by?.join() === 'R. Glew' && (await pill()).starts
   await goPrograms(); await openProve();
   await row().getByRole('button', { name: 'Sign off', exact: true }).click(); await page.waitForTimeout(300);
   await row().locator('input[aria-label="Who is signing it off"]').fill('R. Glew');
-  await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
+  await signOffDay().fill(today); await row().getByRole('button', { name: 'Signed off — passed', exact: true }).click(); await page.waitForTimeout(2000);
   ok((await pill()).startsWith('signed off — passed'), '9ii signed again, with every new tool among its criteria');
 }
 

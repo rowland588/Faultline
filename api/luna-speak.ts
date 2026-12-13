@@ -1,42 +1,11 @@
-/* LUNA'S OWN VOICE — xAI text-to-speech, voice id "luna", server side only.
- *
- * The phone asks for a sentence it is about to say. This calls
- * https://api.x.ai/v1/tts with XAI_API_KEY and returns the audio.
- * The key never leaves the server. The voice id is fixed: this door
- * does not speak as any other voice. A missing key is a calm 503 so
- * the phone keeps its own text-to-speech.
- *
- * Self-contained on purpose, same as api/voice.ts: a Vercel function,
- * no imports the bundler would have to rewrite.
- */
-
-export const LUNA_VOICE_ID = 'luna';
-
-/** Body for one unary TTS call. Speed is clamped to what the API accepts. */
-export function lunaSpeechBody(text: string, speed = 1): { text: string; voice_id: string; language: string; speed: number; output_format: { codec: string; sample_rate: number; bit_rate: number } } {
-  const clipped = text.trim().slice(0, 4000);
-  const s = Math.round(Math.min(1.5, Math.max(0.7, Number.isFinite(speed) ? speed : 1)) * 100) / 100;
-  return {
-    text: clipped,
-    voice_id: LUNA_VOICE_ID,
-    language: 'en',
-    speed: s,
-    output_format: { codec: 'mp3', sample_rate: 24000, bit_rate: 64000 },
-  };
-}
+// Speech is generated in the authenticated, metered assist gateway.
+// This compatibility route accepts text and speed only.
+export const LUNA_VOICE_ID = 'coral';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-async function signedIn(auth: string | null, signal: AbortSignal): Promise<boolean> {
-  const url = process.env.VITE_SUPABASE_URL, anon = process.env.VITE_SUPABASE_ANON_KEY;
-  const token = auth?.replace(/^Bearer\s+/i, '');
-  if (!url || !anon || !token) return false;
-  const r = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, { signal, headers: { apikey: anon, authorization: `Bearer ${token}` } });
-  return r.ok;
-}
-
-// xAI is asked for MPEG layer III. Accept a valid frame header, including after an ID3 tag.
+// OpenAI is asked for MPEG layer III. Accept a valid frame header, including after an ID3 tag.
 function isMp3(audio: ArrayBuffer): boolean {
   const bytes = new Uint8Array(audio);
   let start = 0;
@@ -51,24 +20,29 @@ function isMp3(audio: ArrayBuffer): boolean {
     && (rate & 0xf0) !== 0xf0 && (rate & 0x0c) !== 0x0c;
 }
 
-/** GET — is her voice switched on? Says whether the key is there. Never says the key. */
+/** This is a configuration check. Only a successful POST proves playback. */
 export async function GET(): Promise<Response> {
-  const key = process.env.XAI_API_KEY;
-  if (!key) return json({ ok: false, key: false, voice: LUNA_VOICE_ID }, 503);
-  return json({ ok: true, key: true, voice: LUNA_VOICE_ID });
+  const anon = process.env.VITE_SUPABASE_ANON_KEY;
+  const base = process.env.VITE_SUPABASE_URL;
+  if (anon && base) {
+    try {
+      const res = await fetch(base.replace(/\/$/, '') + '/functions/v1/assist', {
+        method: 'POST', headers: { apikey: anon, authorization: 'Bearer ' + anon, 'content-type': 'application/json' },
+        body: JSON.stringify({ task: 'luna-speech-ready' }), signal: AbortSignal.timeout(3200),
+      });
+      if (res.ok && (await res.json()).ready === true) return json({ ok:true, voice:LUNA_VOICE_ID });
+    } catch { /* Use the phone when the gateway is offline. */ }
+  }
+  return json({ ok:false }, 503);
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const key = process.env.XAI_API_KEY;
-  if (!key) return json({ error: 'Luna’s own voice is not switched on — the speech key is missing on the server. She will use this phone’s voice.' }, 503);
+  const key = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!key || !process.env.VITE_SUPABASE_URL) return json({ error: 'Luna’s own voice is not switched on — the speech key is missing on the server. She will use this phone’s voice.' }, 503);
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(7000)]);
-  try {
-    if (!(await signedIn(request.headers.get('authorization'), signal))) {
-      return json({ error: 'Sign in to hear Luna’s own voice.' }, 401);
-    }
-  } catch {
-    return json({ error: 'Voice sign-in could not be checked in time.' }, 503);
-  }
+  // The gateway validates this JWT before looking up the allowance or calling OpenAI.
+  const auth = request.headers.get('authorization');
+  if (!auth || !/^Bearer \S+$/i.test(auth)) return json({error:'Sign in to hear Luna.'},401);
   let body: { text?: unknown; speed?: unknown };
   try {
     body = await request.json();
@@ -78,11 +52,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!text) return json({ error: 'Nothing to say.' }, 400);
   if (text.length > 4000) return json({ error: 'That line is too long to say in one breath.' }, 413);
   const speed = typeof body.speed === 'number' ? body.speed : 1;
-  const payload = lunaSpeechBody(text, speed);
+  const payload = { task: 'luna-speech', text, speed };
   try {
-    const res = await fetch('https://api.x.ai/v1/tts', {
+    const res = await fetch(process.env.VITE_SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/assist', {
       method: 'POST', signal,
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      headers: { apikey: key, authorization: auth, 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {

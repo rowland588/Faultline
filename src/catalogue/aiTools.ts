@@ -69,7 +69,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   {
     id: 'voice-note', name: 'Voice note in a form', tools: [],
     does: 'Say a fix, what was found or how a test went, and it is read into the boxes of the form you are on — shown beside what it would change for you to put in or not.',
-    sends: 'The recording of what you said, to Google’s Gemini through Luna’s server.',
+    sends: 'The recording of what you said, to OpenAI through Luna’s server.',
     never: 'Writes anything by itself — nothing is saved until you put it in.',
     where: 'The microphone on a problem, a fishbone cause and the forms that offer it.',
   },
