@@ -1,3 +1,5 @@
+import { creationPlan, conversionSource } from '../colleague/creationPlan';
+import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
 import { TrialReadings } from '../colleague/TrialReadings';
@@ -11,13 +13,13 @@ import type { ReportSection } from '../lib/data/outputs';
 import { unfinishedStudy } from '../colleague/studyDelivery';
 import { draftsOf } from '../capabilities/draftStore';
 import { cardAnswer, continuedBrief, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
-import { allFilesSelected, authorBrief, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
+import { chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
-import { presentationKind, documentPurpose, exportWrittenDocument, htmlDocumentRequest, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
-import { filmRequest } from '../colleague/lessonFilm';
+import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
+
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
-import { ASK_SOURCE_ONCE, conversationalDoc, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, formatWanted, lastAttachedSource } from '../colleague/conversationalDocs';
+import { ASK_SOURCE_ONCE, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle } from '../colleague/conversationalDocs';
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
@@ -28,7 +30,7 @@ import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest
 import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
-import { requestedObservationSheet, studyChange, reviseObservationSheet, studyDescription } from '../colleague/observationSheet';
+import { studyChange, reviseObservationSheet, studyDescription } from '../colleague/observationSheet';
 import { visibleFollowUps } from '../colleague/followUpSuggestions';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
@@ -1536,7 +1538,9 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       }
       const continuation = continuedBrief(latestWords, asked);
-      const {request, writing, site, note} = authorBrief(continuation ?? latestWords, asked);
+      const plan = creationPlan(continuation ?? latestWords, asked);
+      const {request, writing, site, note, digital} = plan;
+      const instrument = plan.design?.design;
       const modelTurns = continuation ? asked.map((turn,i) => i === asked.length-1
         ? {...turn,text:request,heard:request} : turn) : asked;
       const revision = !site && !writing && workOpen && sid.current === cid
@@ -1586,9 +1590,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const selectedFiles = async (): Promise<AuthorSource[]> => {
         if (!site) return [];
         const files: AuthorSource[] = wbList.filter(w => w.status === 'ready' || w.status === 'partial').map(w=>({kind:'workbook',id:w.id,name:w.name}));
-        for (const a of actions.filter(a => a.status === 'done' && ['factory_source','machine_document'].includes(a.name))) {
-          for (const r of a.refs) if (r.kind === 'study') files.push({kind:a.name==='machine_document'?'manual':'record',id:r.id,name:r.label.replace(/\s+— factory source$/i,'')});
-        }
+        files.push(...await chatDocumentSources(actions));
         const attached = pickAuthorSources(request, files);
         if (attached.length && allFilesSelected(request,attached)) return attached;
         if (!namesFile(request) && !/[“"].+[”"]/i.test(request)) return attached;
@@ -1600,6 +1602,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       };
       const selected = await selectedFiles();
       if (site) {
+        if (!selected.length && (site.subject==='document' || /\b(?:uploaded|attached) (?:document|manual|file|workbook)\b/i.test(request))) { await needSource(); return; }
         if (!allFilesSelected(request,selected)) {
           await needSource('I couldn’t find every file named in your request.');
           return;
@@ -1609,7 +1612,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           await needSource('I couldn’t read ' + missingPhotos.join(', ') + '.');
           return;
         }
-        if (namesFile(request)) for (const file of selected) requiredFiles.add(file.id);
+        if (namesFile(request) || site.subject==='document' || /\b(?:uploaded|attached) (?:document|manual|file|workbook)\b/i.test(request)) for (const file of selected) requiredFiles.add(file.id);
         if (!basis() && !selected.length) { await needSource(); return; }
       }
       const briefOutputs = new Set<string>();
@@ -1644,7 +1647,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         },
         today: longDay(),
         conversationId: cid,
-        preferences: dashboardAsked(request) ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', documentDesign(request, writing.kind).prompt, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: digital ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         savedDocument: writing && !writing.html && !revision && !site && !currentThread(factsBeforeAsk.threads??[])?.job &&
@@ -1659,6 +1662,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal, writing ? 120000 : 45000),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if (digital && instrument) {
+            if (['build_report','open_page','start_draft','make_record','add_to_factory_draft'].includes(call.name))
+              return {ok:false,why:'Use create_sheet for this editable draft. Stay here.'};
+            if (call.name==='create_sheet') {
+              const gap = instrumentGap(instrument, draftLabels(call.input));
+              if (gap) return {ok:false,why:gap};
+            }
+          }
           if ((writing || revision) && ['open_page','show_work','add_to_factory_draft','start_draft'].includes(call.name))
             return {ok:false,why:'Stay in the conversation and draft the document here with build_report. No setup is required.'};
           if (revision && (call.name === 'build_report' || call.name === 'patch_report')) {
@@ -1676,6 +1687,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           if (site && call.name === 'build_report' && !basis()) return {ok:false,why:sourceQuestion(site.subject)};
           if (writing && call.name === 'build_report') {
             const data = call.input as {reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
+            if (data?.reportId && documentDesign(request,writing.kind).capture) return {ok:false,why:'Build the requested new form with its headings and blank grid.'};
             if (!data?.reportId) {
               const sections = data?.sections ?? (data?.section ? [data.section] : []);
               if (!Array.isArray(sections)) return {ok:false,why:'Supply the sections as a list.'};
@@ -1777,7 +1789,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);
           if (draft && fitted && !fitted.gap && !trainingDraftGap(request,draft.sections)) {
-            draft.sections = fitted.sections.map((section,i) => ({...draft.sections[i],text:section.text}));
+            draft.sections = fitted.sections.map((section,i) => ({...draft.sections[i],heading:section.heading ?? draft.sections[i].heading,text:section.text}));
             const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:documentPurpose(writing.kind), documentBasis:basis() || 'General operational guidance.' }, draft);
             await recordStep(cid, rid, steps, written.step);
             if (!writing.html && shownNow.current && deskWide() && !visualDismissed.current) showWork(written.ref, { made: true });
@@ -1982,13 +1994,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         }
       }
     }
+    const creation = creationPlan(text, turns);
     const resumed = directed && !waits.current.size && study && study.id===cid
       ? unfinishedStudy(text,turns,draftsOf(study)) : undefined;
     if (resumed==='choose') {
       await saidByCode(cid,{words:'There are several drafts here. Which sheet should I make? Tell me its title.'},spokenNow);
       return true;
     }
-    const floorSheet = directed && (resumed || requestedObservationSheet(text));
+    const floorSheet = directed && (resumed || creation.study);
     if (floorSheet) {
       const source = await getStudy(cid);
       const last = source && [...turnsOfConversation(factsOfConversation(source))].reverse().find(t => !t.struck && t.kind !== 'reply');
@@ -2140,7 +2153,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         return true;
       }
     }
-    const film = filmRequest(text);
+    const film = creation.film;
     const selectedWork = workOpen ? work : returnedChart.current?.cid === cid ? returnedChart.current.work : undefined;
     returnedChart.current = undefined;
     if (film) {
@@ -2194,7 +2207,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       return true;
     }
     const actFirst = conversationAct(text, todayISO());
-    const docIntent = actFirst ? undefined : conversationalDoc(text);
+    const docIntent = actFirst ? undefined : creation.conversion;
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
@@ -2233,14 +2246,14 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         await replyDoc(FORMAT_ASK, { suggestions: [...FORMAT_CHIPS_UPLOAD] });
         return true;
       }
-      const as = formatWanted(docIntent);
+      const as = creation.convertedFormat;
       if (docIntent.kind === 'follow-up' && docIntent.export === 'pdf' && !as) {
         await replyDoc('The PDF is on the document card — Download PDF.');
         return true;
       }
       if (as) {
         const latest = (await getStudy(cid)) as ToolStudy | undefined;
-        const src = lastAttachedSource(factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
+        const src = await conversionSource(text,factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
         const cap = capabilityByName('make_procedure_from_source');
         const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
         const last = reports[reports.length - 1];
@@ -2252,7 +2265,11 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
             used: [usedOf({ call, title: cap.title, kind: 'local', status: 'done', says: r.says, refs: r.refs ?? [], input: call.input as Record<string, unknown> })] } as ColleagueTurn);
           if (r.show && shownNow.current && deskWide()) showWork(r.show, { made: true });
           speakDoc(r.says);
-          if (docIntent.kind === 'from-upload' && docIntent.export === 'html') speakDoc(await exportDocument(cid, {}));
+          if (docIntent.kind === 'from-upload' && docIntent.export === 'html') {
+            const reportId = r.refs.find(ref=>ref.kind==='convreport')?.id;
+            if(reportId) speakDoc(await exportDocument(cid, { reportId }));
+            else await replyDoc('I could not verify the new document, so I left the HTML unchanged.');
+          }
           return true;
         }
         if (last && docIntent.kind !== 'from-upload') {
@@ -2271,7 +2288,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
         return true;
       }
     }
-    let file: Parameters<typeof exportWrittenDocument>[1] = htmlDocumentRequest(text);
+    let file: Parameters<typeof exportWrittenDocument>[1] = creation.exportHtml;
     if (!file && visualRevision(text)) {
       const last = [...turns].reverse().find(t => !t.struck && t.kind === 'reply');
       const saved = last?.artifactId && outs.artifacts.find(a => a.id === last.artifactId);
@@ -2279,7 +2296,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const id = saved ? saved.reportId : refs.find(r => r.kind === 'convreport')?.id.split('@')[0];
       if (id && outs.reports.some(r => r.id === id && textDocument(r))) file = { reportId:id };
     }
-    const brief = authorBrief(text, turns);
+    const brief = creation;
     if (!file && brief.site) return false;
     const writing = !file && brief.writing;
     const draft = writing ? libraryDocument(writing) : undefined;
@@ -3335,10 +3352,10 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
-                    <Icon name="board" size={22}/><span><b>Dashboards</b><small>Explore your figures with Luna</small></span>
+                    <Icon name="board" size={22}/><span><b>Dashboards</b></span>
                   </button>
-                  <WalkButtons last={walks.find(w => w.id !== sid.current)} onStart={() => onWalkWords?.('start a walk')} onContinue={w => onResumeWalk?.(w)} />
-                  <button type="button" className="linkish luna-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}>Walk notes{walks.length ? ` · ${walks.length}` : ''}</button>
+                  <WalkButtons startLabel="Start line walk" last={walks.find(w => w.id !== sid.current)} onStart={() => onWalkWords?.('start a walk')} onContinue={w => onResumeWalk?.(w)} />
+                  {walks.length > 1 && <button type="button" className="linkish luna-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}>All walks ({walks.length})</button>}
                 </div>
               )}
               {lastChat && !study && lastChat.id !== sid.current && !(lunaProductEmpty && lastChat.id === walks[0]?.id) && <ContinueChip chat={lastChat} onContinue={() => resumeConversation(lastChat.id, voiceOn.current)} />}

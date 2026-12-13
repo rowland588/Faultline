@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Manufacturing work.** Home opens a walk in one step. In Notes the saved walk holds Resume. A plain note stays separate. A request to record a meeting invokes the existing room control. Asking for a meeting confirmation produces a working form. Printed studies use labelled grids, and a two-stream waste study keeps actual speed with each weight on the same run in the printable PDF and plotting workbook.
+
 **13 December · Missing Excel production groups.** In Dashboard → Data sources, corrections and full replacements flag the first missing combination of recorded day and complete Site, Line and Shift fields. The existing dashboard stays visible with its saved figures. Check the source export filters and upload the complete workbook. The room introduction describes this check. Issued PDFs stay unchanged.
 
 **13 December · Side panel replies.** The current answer stays visible through the transition from streamed text to the saved conversation. A question asked during that answer waits its turn. This changes no issued paper.

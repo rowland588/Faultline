@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import streams from '../assets/waste-streams.xlsx?url';
 import paired from '../assets/paired-study.xlsx?url';
 import waste from '../assets/speed-waste-study.xlsx?url';
 import { sheetTitle, type ObservationSheet } from './observationSheet';
@@ -10,6 +11,8 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
   const files = unzipSync(template);
   const labels: Record<string, string> = {
     FIELD_TITLE: sheetTitle(study),
+    FIELD_STREAM_A: study.wasteStudy?.streams[0] ?? '',
+    FIELD_STREAM_B: study.wasteStudy?.streams[1] ?? '',
     FIELD_FACTOR: study.factor,
     FIELD_RESPONSE: study.response,
     FIELD_RELATION: study.response + ' vs ' + study.factor,
@@ -21,8 +24,13 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
     if (!/^xl\/(?:charts\/chart\d+|sharedStrings)\.xml$/.test(name)) continue;
     let content = strFromU8(files[name]);
     if (study.massWaste && study.line) {
-      content = content.replace(/Line study {2}\| {2}(Speed and waste|Run observations)/g,
-        (_, label) => escapeXml(study.line) + '  |  ' + (study.shiftTrend && label === 'Speed and waste' ? 'Waste through the shift' : label));
+      content = content.replace(
+        /Line study {2}\| {2}(Speed and waste|Run observations)/g,
+        (_, label) =>
+          escapeXml(study.line) +
+          '  |  ' +
+          (study.shiftTrend && label === 'Speed and waste' ? 'Waste through the shift' : label),
+      );
     }
     if (study.shiftTrend) {
       content = content
@@ -38,10 +46,19 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
         .replace(/speed/gi, 'elapsed minutes');
     }
     files[name] = strToU8(
-      content.replace(/FIELD_(?:TITLE|FACTOR|RESPONSE|RELATION|METHOD|EXTRA[0-2])/g, (key) =>
+      content.replace(/FIELD_(?:TITLE|FACTOR|RESPONSE|RELATION|METHOD|STREAM_[AB]|EXTRA[0-2])/g, (key) =>
         escapeXml(labels[key]),
       ),
     );
+  }
+  const start = study.wasteStudy?.start;
+  if (start !== undefined) {
+    const path = 'xl/worksheets/sheet1.xml';
+    const content = strFromU8(files[path]).replace(
+      /(<c r="D5"[^>]*)\/>/,
+      (_, cell) => cell + '><v>' + start + '</v></c>',
+    );
+    files[path] = strToU8(content);
   }
   if (study.massWaste && study.extra?.length) {
     const path = 'xl/worksheets/sheet2.xml';
@@ -49,7 +66,11 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
     const headers = study.extra
       .map(
         (field, i) =>
-          '<c r="' + String.fromCharCode(83 + i) + '4" t="inlineStr"><is><t>' + escapeXml(field) + '</t></is></c>',
+          '<c r="' +
+          String.fromCharCode(83 + i) +
+          '4" t="inlineStr"><is><t>' +
+          escapeXml(field) +
+          '</t></is></c>',
       )
       .join('');
     const content = strFromU8(files[path])
@@ -64,7 +85,7 @@ export function bindStudyWorkbook(template: Uint8Array, study: ObservationSheet)
 }
 
 export async function studyWorkbook(study: ObservationSheet) {
-  const response = await fetch(study.massWaste ? waste : paired);
+  const response = await fetch(study.wasteStudy ? streams : study.massWaste ? waste : paired);
   if (!response.ok) throw new Error('The workbook could not be loaded. Reconnect and try again.');
   const bytes = bindStudyWorkbook(new Uint8Array(await response.arrayBuffer()), study);
   return new Blob([new Uint8Array(bytes)], {

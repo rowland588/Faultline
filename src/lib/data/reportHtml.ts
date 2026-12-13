@@ -1,3 +1,4 @@
+import { paperPlots, paperPlotsHtml } from './paperPlots';
 import { FACTORY_SCIENCE } from '../../colleague/filmLibrary';
 import type { BoardPage } from '../../colleague/dashboardComposition';
 import { coverArt } from './investigation/drawings';
@@ -79,7 +80,7 @@ function sectionHtml(s: ReportSection, i: HtmlReportInputs, n: number, hasSource
   const comparison = s.kind === 'text' ? comparisonTable(s.text) : undefined;
   const reading=!i.dashboard && textDocument(i.report) ? lessonReading(i.report,s) : undefined;
   const graphic=illustration ? guideFigureHtml(illustration) : '';
-  const body = comparison && illustration?.map ? '' : comparison ? comparisonHtml(comparison) : s.kind === 'text' && s.text && !i.dashboard && textDocument(i.report) ? documentProse(s.text) : s.kind === 'process' ? processMedia(s.text ?? '') : s.text ? prose(s.text) : '';
+  const body = comparison && illustration?.map ? '' : comparison ? comparisonHtml(comparison)+paperPlotsHtml(paperPlots(s.heading,comparison),esc) : s.kind === 'text' && s.text && !i.dashboard && textDocument(i.report) ? documentProse(s.text) : s.kind === 'process' ? processMedia(s.text ?? '') : s.text ? prose(s.text) : '';
   const shots=s.photos?.length ? photosHtml(s.photos, i.images) : '';
   const lesson=shots ? shots : reading ? documentProse(reading.lead)+graphic+'<details class="lg-reading"><summary>Detail and examples</summary>'+documentProse(reading.detail)+'</details>' : graphic+body;
   const check = s.unbacked?.length ? `<p class="check">Check this: ${esc(s.unbacked.join(', '))} — not in the results this section rests on.</p>` : '';

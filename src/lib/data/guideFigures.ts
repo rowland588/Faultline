@@ -125,7 +125,7 @@ export function comparisonTable(text?: string): { headings: string[]; rows: stri
   const lines = text.trim().split(/\r?\n/).map(l => l.trim());
   if (lines.length < 3 || !lines.every(l => l.startsWith('|') && l.endsWith('|'))) return;
   const [headings, rule, ...rows] = lines.map(l => l.slice(1,-1).split('|').map(c => c.trim()));
-  if (headings.length < 2 || headings.length > 5 || !headings.every(Boolean) || rule.length !== headings.length || !rule.every(c => /^:?-{3,}:?$/.test(c)) || !rows.every(r => r.length === headings.length)) return;
+  if (headings.length < 2 || (headings.length > 5 && (headings.length > 10 || !rows.every(row=>row.some(cell=>/_{3,}/.test(cell))))) || !headings.every(Boolean) || rule.length !== headings.length || !rule.every(c => /^:?-{3,}:?$/.test(c)) || !rows.every(r => r.length === headings.length)) return;
   return { headings, rows };
 }
 

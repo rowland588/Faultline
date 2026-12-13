@@ -1,3 +1,4 @@
+import { manufacturingDesign, instrumentGap } from './manufacturingDesign';
 import type { ReportSection } from '../lib/data/outputs';
 
 type Purpose = 'compare' | 'observe' | 'investigate' | 'decide' | 'instruct' | 'communicate' | 'custom';
@@ -34,31 +35,43 @@ export function documentDesign(words: string, kind: string) {
     purpose = 'observe';
 
   const rows = requestedRows(words);
+  const design = manufacturingDesign(words, kind);
   const capture =
+    design.capture ||
     /\b(?:recording sheet|capture sheet|observation sheet|tally sheet|data collection form)\b/i.test(words) ||
     (rows !== undefined && /\b(?:blank|room for|space for|record|writable)\b/i.test(words));
   const prompt = [
     method[purpose],
+    design.method,
     capture
-      ? 'For the writable grid supply a dedicated text section containing a Markdown pipe table with labelled columns, separator and one blank row using underscores. Luna expands that row for the requested count. Add brief instructions for interpreting the readings in another section.'
+      ? 'For the writable grid supply a dedicated text section containing a Markdown pipe table with two to ten labelled columns, separator and one blank row using underscores. Luna expands that row for the requested count. Add brief instructions for interpreting the readings in another section.'
       : '',
     'Review the finished document against the requested job. Reuse the user’s words for named fields. Treat gaps in site evidence as unknowns.',
   ]
     .filter(Boolean)
     .join(' ');
-  return { purpose, rows, capture, prompt };
+  return { purpose, rows, capture, prompt, design };
 }
 
 /** Validate and size the actual recorded document before the normal report tool saves it. */
-export function fitDocumentSections(words: string, kind: string, sections: readonly Partial<ReportSection>[]) {
+export function fitDocumentSections(
+  words: string,
+  kind: string,
+  sections: readonly Partial<ReportSection>[],
+) {
   const design = documentDesign(words, kind);
   if (!design.capture) return { sections, gap: '' };
   const rows = design.rows ?? 8;
   if (rows < 1 || rows > 100)
-    return { sections, gap: 'Use a workbook for more than 100 rows, or confirm a printable count from 1 to 100.' };
+    return {
+      sections,
+      gap: 'Use a workbook for more than 100 rows, or confirm a printable count from 1 to 100.',
+    };
   let fitted = false;
+  let gap = '';
   const result = sections.map((section) => {
-    if (fitted || typeof section?.text !== 'string') return section;
+    if (fitted || (section?.kind && section.kind !== 'text') || typeof section?.text !== 'string')
+      return section;
     const lines = section.text.trim().split(/\r?\n/);
     const cells = (line: string) =>
       line
@@ -77,16 +90,27 @@ export function fitDocumentSections(words: string, kind: string, sections: reado
         .every((line) => cells(line).length === labels.length && cells(line).every((c) => /^[_\s]*$/.test(c)))
     )
       return section;
+    if (labels.length > 10 || labels.some((label) => label.length > 55)) {
+      gap = 'Keep the grid to ten short headings and put supporting fields in another section.';
+      return section;
+    }
+    gap = instrumentGap(design.design, labels);
+    if (gap) return section;
     const row = '| ' + labels.map(() => '_____').join(' | ') + ' |';
-    const text = [...lines.slice(0, 2), ...Array<string>(rows).fill(row)].join('\n');
+    const text = [
+      '| ' + labels.join(' | ') + ' |',
+      '| ' + labels.map(() => '---').join(' | ') + ' |',
+      ...Array<string>(rows).fill(row),
+    ].join('\n');
     if (text.length > 6000) return section;
     fitted = true;
-    return { ...section, text };
+    return { ...section, text, ...(design.design.plot ? { heading: 'Plot · ' + design.design.plot } : {}) };
   });
   return {
     sections: result,
     gap: fitted
       ? ''
-      : 'The requested form needs writable rows. Provide a separate text section containing only a Markdown table with headings, a separator and one empty row. Keep instructions in another section.',
+      : gap ||
+        'The requested form needs writable rows. Provide a separate text section containing only a Markdown table with headings, a separator and one empty row. Keep instructions in another section.',
   };
 }

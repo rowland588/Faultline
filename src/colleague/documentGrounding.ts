@@ -1,3 +1,6 @@
+import type { CapRef } from '../capabilities/types';
+import { sourceOf } from '../lib/data/sources';
+import { getStudy } from '../db';
 import type { CapCall, CapResult } from '../capabilities/types';
 import type { ColleagueTurn } from './conversation';
 import { writingRequest } from './knowledgeDocuments';
@@ -31,6 +34,7 @@ export function siteSubject(words: string) {
   const subjectWords = words.replace(/\b(?:for|to|teach|train)\s+(?:my|our|this|that)\s+(?:(?:production|factory|shift|maintenance|packing)\s+)?(?:teams?|operators?|staff|supervisors?)\b/gi, ' ');
   const m = object.exec(subjectWords);
   if (m) return m[1].toLowerCase();
+  if (/\b(?:turn|convert|transform) (?:this |the |my |our )?(?:uploaded |attached )?(?:document|file|manual|procedure|pdf) (?:into|to)\b|\b(?:from|using|based on) (?:this|the|my|our) (?:document|file|manual|pdf)\b/i.test(words)) return 'document';
   if (namesFile(words) && /\b(?:using|use|based on|from|about)\b/i.test(words)) return 'named file';
   if (/\b(?:in|from|using|based on|shown in) (?:the |my |our )?(?:attached|uploaded|pictured|photographed)\b|\b(?:workbench|workstation|machine|line) (?:in|from) (?:the|my|our) (?:photo|file|picture)\b/i.test(words)) return 'subject in the source';
 }
@@ -81,7 +85,7 @@ export function pickAuthorSources(words: string, sources: AuthorSource[]) {
   const byId = named.filter(s => phrase.includes(' ' + fold(s.id) + ' '));
   if (byId.length) return byId;
   if (named.length) return named.some(s => named.filter(t => fold(t.name) === fold(s.name)).length > 1) ? [] : named;
-  return /\b(?:attached|uploaded) (?:workbook|file|manual|document)\b/i.test(words) && unique(sources).length === 1 ? unique(sources) : [];
+  return /\b(?:this|attached|uploaded) (?:workbook|file|manual|document)\b/i.test(words) && unique(sources).length === 1 ? unique(sources) : [];
 }
 
 export function selectPhotoTurns(turns: readonly ColleagueTurn[], request: string, subject: string, labels: Map<string,string>) {
@@ -127,4 +131,28 @@ export function scopedOutput(call: CapCall, outputs: ReadonlySet<string>) {
   const parts = [...(Array.isArray(input.sections) ? input.sections : []), ...(input.section ? [input.section] : [])];
   return parts.every(s => s && typeof s === 'object' && (!s.chartId || allowed(s.chartId)) && (!s.resultId || allowed(s.resultId)) &&
     (!s.evidence || (Array.isArray(s.evidence) && s.evidence.every(allowed))));
+}
+
+
+// The upload card uses a display label. Resolve the actual filename from the
+// live, conversation-bound source. Content still requires a scoped read.
+export async function chatDocumentSources(actions: readonly {
+  status:string;name:string;refs:readonly CapRef[];
+}[]):Promise<AuthorSource[]>{
+  const files:AuthorSource[]=[];
+  const seen=new Set<string>();
+  for(const action of actions){
+    if(action.status!=='done'|| !['document_look','factory_source','machine_document'].includes(action.name)) continue;
+    for(const ref of action.refs){
+      if(ref.kind!=='study'|| seen.has(ref.id))continue;
+      seen.add(ref.id);
+      if(action.name==='document_look'){
+        const study=await getStudy(ref.id);
+        const source=study && !study.deletedAt && sourceOf(study);
+        if(!source || source.facts.kind!=='document'|| !['ready','partial'].includes(source.facts.status))continue;
+        files.push({kind:'manual',id:ref.id,name:source.facts.fileName||source.facts.name});
+      }else files.push({kind:action.name==='machine_document'?'manual':'record',id:ref.id,name:ref.label.replace(/\s+— factory source$/i,'')});
+    }
+  }
+  return files;
 }

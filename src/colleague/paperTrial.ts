@@ -19,6 +19,7 @@ export interface TrialReading {
   rows: { run: number; photoId: string; photo: string; cells: string[]; excluded?: boolean }[];
   confirmed?: boolean;
   check?: { run: number; column: number };
+  otherPlot?: TrialReading['plot'];
   plot?: { xLabel: string; yLabel: string; points: { run: number; x: number; y: number }[] };
 }
 
@@ -137,10 +138,92 @@ export function readTrial(
 }
 
 const fmt = (x: number) => new Intl.NumberFormat('en-GB', { maximumFractionDigits: 3 }).format(x);
+function correlation(points: { x: number; y: number }[]) {
+  if (points.length < 3) return;
+  const mean = (k: 'x' | 'y') => points.reduce((s, p) => s + p[k], 0) / points.length;
+  const x = mean('x'),
+    y = mean('y');
+  let xx = 0,
+    yy = 0,
+    xy = 0;
+  for (const p of points) {
+    xx += (p.x - x) ** 2;
+    yy += (p.y - y) ** 2;
+    xy += (p.x - x) * (p.y - y);
+  }
+  if (xx && yy && points.some((p) => p.x !== points[0].x) && points.some((p) => p.y !== points[0].y))
+    return xy / Math.sqrt(xx * yy);
+}
+
+// The printed setpoint is never evidence of the actual speed. Keep both weights
+// attached to the same checked run, including a measured zero.
+function reviewStreams(trial: TrialReading, first: string, confirm: boolean): TrialAnswer {
+  const rows = trial.rows.filter((r) => !r.excluded);
+  if (!rows.length) return { trial, words: first + 'No usable runs remain.' };
+  for (const row of rows) {
+    for (const column of [4, 5, 6]) {
+      const value = number(row.cells[column - 1]);
+      if (value === undefined || value < 0) {
+        trial.check = { run: row.run, column };
+        return {
+          trial,
+          words:
+            first +
+            'What was the ' +
+            trial.columns[column].toLowerCase() +
+            ' for run ' +
+            row.run +
+            '? You can also say “Exclude run ' +
+            row.run +
+            '”.',
+        };
+      }
+    }
+  }
+  if (!confirm)
+    return {
+      trial,
+      words:
+        first +
+        'Are the actual speeds and both weights matched to the right runs? Say “Yes” or tell me which reading to change.',
+    };
+  const plots = [5, 6].map((column) => ({
+    xLabel: trial.columns[4],
+    yLabel: trial.columns[column],
+    points: rows.map((row) => ({ run: row.run, x: Number(row.cells[3]), y: Number(row.cells[column - 1]) })),
+  }));
+  const summary = plots.map(({ points, yLabel }) => {
+    const r = correlation(points);
+    const kg = points.reduce((sum, p) => sum + p.y, 0);
+    return (
+      yLabel.replace(' (kg)', '') +
+      ' totalled ' +
+      fmt(kg) +
+      ' kg. ' +
+      (r === undefined
+        ? 'I need at least three runs with variation in speed and weight to assess this relationship.'
+        : 'Pearson r = ' + r.toFixed(3) + '.')
+    );
+  });
+  return {
+    trial: { ...trial, confirmed: true, plot: plots[0], otherPlot: plots[1] },
+    words:
+      first +
+      'Using ' +
+      rows.length +
+      ' of ' +
+      trial.rows.length +
+      ' runs. ' +
+      summary.join(' ') +
+      ' Compare equal windows of the same product. This does not establish cause.',
+  };
+}
+
 function review(trial: TrialReading, plan: ObservationSheet, confirm = false): TrialAnswer {
   const answer = (words: string): TrialAnswer => ({ words, trial });
   const pairs: { x: number; y: number; input: number; waste: number; run: number }[] = [];
   const first = trial.title + (trial.ref ? ' · ' + trial.ref : ' · matched by title only') + '. ';
+  if (plan.wasteStudy) return reviewStreams(trial, first, confirm);
   for (const row of trial.rows) {
     if (row.excluded) continue;
     const [, , x, a, b] = row.cells.map(number);
@@ -203,17 +286,7 @@ function review(trial: TrialReading, plan: ObservationSheet, confirm = false): T
     );
   }
   const n = pairs.length;
-  const avg = (key: 'x' | 'y') => pairs.reduce((s, p) => s + p[key], 0) / n;
-  const mx = avg('x'),
-    my = avg('y');
-  let xx = 0,
-    yy = 0,
-    xy = 0;
-  for (const p of pairs) {
-    xx += (p.x - mx) ** 2;
-    yy += (p.y - my) ** 2;
-    xy += (p.x - mx) * (p.y - my);
-  }
+  const r = correlation(pairs);
   const total = (key: 'input' | 'waste') => pairs.reduce((s, p) => s + p[key], 0);
   const high = pairs.reduce((a, b) => (a.y > b.y ? a : b));
   const tally = plan.massWaste
@@ -237,9 +310,8 @@ function review(trial: TrialReading, plan: ObservationSheet, confirm = false): T
     ' (' +
     plan.factor +
     '). ';
-  const r = xy / Math.sqrt(xx * yy);
   const pattern =
-    n < 3 || !xx || !yy
+    r === undefined
       ? 'I need at least three pairs with variation in both measures to assess the relationship.'
       : 'Pearson r = ' +
         r.toFixed(3) +
@@ -307,6 +379,7 @@ export function followTrial(
   const trial = {
     ...prior,
     plot: undefined,
+    otherPlot: undefined,
     check: undefined,
     confirmed: false,
     rows: prior.rows.map((r) => ({ ...r, cells: r.cells.slice() })),
@@ -322,23 +395,32 @@ export function followTrial(
   if (skip) row.excluded = true;
   else {
     const field = norm(edit?.[2] ?? (check ? trial.columns[check.column] : ''));
+    const stream =
+      plan.wasteStudy?.streams.findIndex((name) =>
+        ['', 'waste', 'kg', 'wastekg'].some((suffix) => norm(name) + suffix === field),
+      ) ?? -1;
     const index =
       single && check
         ? check.column
-        : plan.massWaste && /^(waste|discardedwaste|wastekg)$/.test(field)
-          ? 5
-          : plan.massWaste && /^(input|inputkg|materialinput)$/.test(field)
+        : stream >= 0
+          ? 5 + stream
+          : plan.wasteStudy && field === 'speed'
             ? 4
-            : plan.massWaste && !plan.shiftTrend && field === 'speed'
-              ? 3
-              : trial.columns.findIndex((c) => norm(c) === field);
+            : plan.massWaste && /^(waste|discardedwaste|wastekg)$/.test(field)
+              ? 5
+              : plan.massWaste && /^(input|inputkg|materialinput)$/.test(field)
+                ? 4
+                : plan.massWaste && !plan.shiftTrend && field === 'speed'
+                  ? 3
+                  : trial.columns.findIndex((c) => norm(c) === field);
     const value = edit?.[3] ?? single?.[1] ?? '';
     if (
       index < 3 ||
       (plan.massWaste && index === 6) ||
       index === trial.columns.length - 1 ||
       number(value) === undefined ||
-      (/ kg$/i.test(s) && (!plan.massWaste || ![4, 5].includes(index)))
+      (/ kg$/i.test(s) &&
+        (plan.wasteStudy ? ![5, 6].includes(index) : !plan.massWaste || ![4, 5].includes(index)))
     )
       return {
         trial,

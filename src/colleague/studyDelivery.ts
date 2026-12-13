@@ -43,11 +43,19 @@ export function unfinishedStudy(
       /\b(?:cost|litres?|water|energy|downtime)\b/i.test(d.title)
     )
       return;
-    const sheet = requestedObservationSheet('Make a sheet to track ' + d.title);
-    if (!sheet?.massWaste) return;
     const fields =
       d.structure?.sections.flatMap((s) => s.fields.flatMap<{ label: string }>((f) => f.columns ?? [f])) ??
       [];
+    const original = last && prior[prior.lastIndexOf(last) - 1];
+    const brief =
+      original && ['said', 'typed'].includes(original.kind)
+        ? requestedObservationSheet(original.text || original.heard || '')
+        : undefined;
+    const title = 'Make a sheet to track ' + d.title;
+    const labels = fields.filter((f) => /\bwaste\b/i.test(f.label)).map((f) => f.label);
+    const draft = requestedObservationSheet([title, ...labels].join(', '));
+    const sheet = brief?.wasteStudy && draft && brief.line === draft.line ? brief : draft;
+    if (!sheet?.massWaste && !sheet?.wasteStudy) return;
     const extra = [
       ...new Set(
         fields

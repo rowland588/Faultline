@@ -38,12 +38,12 @@ export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start wal
 }) {
   return (
     <div className="walk-home" role="group" aria-label="Walk">
-      <button type="button" className="btn btn-primary walk-home-start" data-walk-start onClick={onStart}>
-        <Icon name="wave" size="1.4em" /><span><b>{startLabel}</b><small>Talk with Luna as you go</small></span>
+      <button type="button" className="walk-home-start" data-walk-start onClick={onStart}>
+        <Icon name="wave" size="1.4em" /><span><b>{startLabel}</b></span>
       </button>
       {last && (
-        <button type="button" className="btn walk-home-continue" data-walk-continue-last onClick={() => onContinue(last)}>
-          <Icon name="spark" size="1.2em" /><span>{continueLabel(last)}</span>
+        <button type="button" className="walk-home-continue" data-walk-continue-last onClick={() => onContinue(last)}>
+          <Icon name="wave" size="1.2em" /><span>{continueLabel(last)}</span>
         </button>
       )}
       {onFullScreen && (

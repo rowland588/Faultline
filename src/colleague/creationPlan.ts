@@ -1,0 +1,101 @@
+import { conversationalDoc, formatWanted, lastAttachedSource } from './conversationalDocs';
+import type { ColleagueTurn } from './conversation';
+import {
+  allFilesSelected,
+  authorBrief,
+  chatDocumentSources,
+  namesFile,
+  pickAuthorSources,
+  siteSubject,
+} from './documentGrounding';
+import { documentDesign } from './documentDesign';
+import { htmlDocumentRequest, presentationKind } from './knowledgeDocuments';
+import { filmRequest } from './lessonFilm';
+import { requestedObservationSheet } from './observationSheet';
+import { dashboardAsked } from './autoChart';
+
+// One brief for local delivery and model-assisted authoring. It grants no
+// access. File identity, scope and a successful content read still have to
+// be proved by the current conversation before any site document can be saved.
+export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []) {
+  const brief = authorBrief(words, turns);
+  const { request, site } = brief;
+  const design = brief.writing ? documentDesign(request, brief.writing.kind) : undefined;
+  const source = site?.subject ?? siteSubject(request);
+  const digital = !source && design?.design.digital;
+  const dashboard = dashboardAsked(request);
+  const conversion = conversationalDoc(request);
+  const convertedFormat = conversion && formatWanted(conversion);
+  const film = filmRequest(request);
+  const exportHtml = htmlDocumentRequest(request);
+  const study =
+    !source && !digital && !dashboard && !film && !exportHtml && !brief.writing?.html
+      ? requestedObservationSheet(request)
+      : undefined;
+  const writing = digital ? undefined : brief.writing;
+  const output =
+    conversion && 'export' in conversion && conversion.export === 'html'
+      ? 'html'
+      : convertedFormat === 'presentation'
+        ? 'presentation'
+        : convertedFormat
+          ? 'document'
+          : dashboard
+            ? 'dashboard'
+            : film
+              ? 'video'
+              : exportHtml
+                ? 'html'
+                : digital
+                  ? 'form'
+                  : study
+                    ? 'study'
+                    : writing?.html
+                      ? 'html'
+                      : writing && presentationKind(writing.kind)
+                        ? 'presentation'
+                        : writing
+                          ? 'document'
+                          : undefined;
+  const instructions = [
+    design?.prompt,
+    source
+      ? 'Read the selected source first. Preserve its units, limits and qualifications. Flag missing approval or ambiguous steps. Never infer site practice from a title.'
+      : '',
+    digital
+      ? 'Use create_sheet for an editable draft with typed repeatable fields. Stay here. Do not approve or file a record.'
+      : '',
+    writing?.html
+      ? 'Design content for an HTML artifact. Keep the source document and its evidence intact.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    ...brief,
+    conversion,
+    convertedFormat,
+    writing,
+    design,
+    source,
+    digital,
+    dashboard,
+    film,
+    exportHtml,
+    study,
+    output,
+    instructions,
+  };
+}
+
+// A follow-up can use the most recent attachment. A named source never
+// falls through to another file, even if that file was uploaded later.
+export async function conversionSource(words: string, actions: Parameters<typeof lastAttachedSource>[0]) {
+  const files = await chatDocumentSources(actions);
+  if (namesFile(words)) {
+    const named = pickAuthorSources(words, files);
+    return named.length === 1 && allFilesSelected(words, named) ? named[0] : undefined;
+  }
+  const latest = lastAttachedSource(actions);
+  return files.find((f) => f.id === latest?.id);
+}

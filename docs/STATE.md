@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## One brief for manufacturing outputs · 13 December 2026
+
+The shared [creation plan](LUNA-CREATION.md) uses the current conversation for both local and model-assisted delivery. The Unit 2 acceptance case exercises separate weights, measured speed, a real two-page PDF and five Excel charts. The authored-form path checks fields before saving. Work instructions from an uploaded document require a content read. Ordinary meeting capture stays in Notes. Home and Notes each use a single Start line walk action. Resume belongs to the saved walk.
+
+Replay with the creationPlan, documentDesign, note and paperTrial tests and the drawer, observation-sheet, adaptive-documents, paper-trial, knowledge-documents and film browser journeys. Synthetic transcription does not certify photo recognition. Follow [221](https://github.com/rowland588/Faultline/issues/221) for release evidence and open work.
+
 ## A filtered production export can keep every total · 13 December 2026
 
 Production c276c800 silently accepted a correction with the same dates and totals but a missing line. The [weekly phone journey](../scripts/acceptance/luna-weekly-dashboard.mjs) now requires a refusal naming P2 and 8 June. The workbook worker compares site, line and shift labels for each recorded day on each affected sheet. The browser also accepts multiple postings for one shift. Check [the ledger](LUNA-MANUFACTURING-DATA-EXAM.md) and [issue 221](https://github.com/rowland588/Faultline/issues/221) for release evidence before dispatching another exam. No document, PDF or provider settings changed.

@@ -33,7 +33,7 @@ export function RoomLessonExample({
   if (lesson.id === 'tools') {
     const view = capacityView();
     return <><ChartCard chart={view.chart} version={1} results={view.results} animated />
-      <p>The example study plots speed, waste and their relationship. Print the blank pages for your own trial.</p>
+      <p>The example study plots speed, waste and their relationship. For two separate plots, ask for bread waste and dough waste in kg against actual speed.</p>
       <button type="button" className="btn" onClick={async () => {
         const { paperObservationPdf, requestedObservationSheet } = await import('./observationSheet');
         const { deliverBlob } = await import('../lib/savePdf');

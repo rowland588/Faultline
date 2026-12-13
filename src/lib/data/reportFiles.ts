@@ -1,3 +1,4 @@
+import { paperPlots, limitsNote } from './paperPlots';
 import { comparisonScale } from './comparisonProfile';
 import { learningMapSvg, lessonReading } from './learningMap';
 /* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Luna paper is poured
@@ -205,14 +206,35 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
     const comparison = s.kind === 'text' && comparisonTable(s.text);
     if (comparison) {
       const width = CW / comparison.headings.length;
+      const writable = comparison.rows.every(cells=>cells.some(c=>/_{3,}/.test(c)));
+
       const row = (cells: string[], header: boolean) => ({
-        h: (f: import('../report/flow').Frame) => 11 + Math.max(...cells.map(c => wrap(f.doc,c,width-12,9,header?'bold':'normal').length))*12,
+        h: (f: import('../report/flow').Frame) => Math.max(writable ? 32 : 0, 11 + Math.max(...cells.map(c => wrap(f.doc,c,width-12,9,header?'bold':'normal').length))*12),
         draw: (f: import('../report/flow').Frame, y: number) => cells.forEach((c, index) => {
+          if(writable) {
+            const height = Math.max(32,11+Math.max(...cells.map(c=>wrap(f.doc,c,width-12,9,header?'bold':'normal').length))*12);
+            f.doc.setDrawColor(LINE); f.doc.rect(f.x+index*width,y,width,height);
+            if(/^_+$/.test(c)) return;
+          }
           font(f.doc,9,header?'bold':'normal',header?BRAND:INK);
           f.doc.text(wrap(f.doc,c,width-12,9,header?'bold':'normal'), f.x+index*width+3,y+11);
         }),
       });
       out.push(rows({ header:row(comparison.headings,true), rows:comparison.rows.map(r=>row(r,false)), after:'s' }));
+      const plots=paperPlots(s.heading,comparison);
+      for(const plot of plots) {
+        const block=box(()=>202,(f,y)=>{
+        const x=f.x+36, w=f.w-40;
+        font(f.doc,10,'bold',BRAND); f.doc.text(plot.y,f.x,y+11);
+        if(plot.control) {font(f.doc,8,'normal',MUTED);f.doc.text(limitsNote,f.x,y+23);}
+        f.doc.setDrawColor(LINE);
+        for(let k=0;k<=16;k++) f.doc.line(x+w*k/16,y+31,x+w*k/16,y+175);
+        for(let k=0;k<=8;k++) f.doc.line(x,y+31+k*18,x+w,y+31+k*18);
+        font(f.doc,9,'bold',INK); f.doc.text(plot.x,x+w/2,y+191,{align:'center'});
+        });
+        if(plot===plots[0]) block.keep=()=>plots.length*202;
+        out.push(block);
+      }
     } else if (s.kind === 'process') {
       for (const [index, step] of processSteps(s.text).entries()) {
         const image = stations.get(stationSvg(step));

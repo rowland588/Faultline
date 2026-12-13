@@ -98,3 +98,37 @@ it('treats a different study as a different pair of variables', () => {
   expect(answer?.words).toContain('Pearson r = -1.000');
   expect(answer?.words).not.toContain('waste');
 });
+
+it('checks individual weights and uses measured speed for both confirmed plots, never the setpoint', () => {
+  const plan = requestedObservationSheet(
+    'Make a sheet to compare line speed and waste on Unit 2, bread and dough waste in kg, starting speed 1,000',
+  )!;
+  expect(plan.wasteStudy).toEqual({ streams: ['Bread', 'Dough'], start: 1000 });
+  const sheet = { ...file, title: sheetTitle(plan), html: observationHtml(plan) };
+  const result = read(
+    {
+      title: sheet.title,
+      rows: [
+        [1, '08:00-08:10', '', '1000', '998', '0', '3', ''],
+        [2, '08:10-08:20', '', '1000', '999', '?', '2', ''],
+        [3, '08:20-08:30', '', '1000', '1000', '2', '1', ''],
+      ],
+    },
+    [sheet],
+  );
+  expect(result.trial?.check).toEqual({ run: 2, column: 5 });
+  expect(result.words).toContain('bread waste');
+  const corrected = followTrial('Run 2 bread waste was 1 kg', result.trial!, [sheet], turns);
+  expect(corrected?.trial?.confirmed).toBeFalsy();
+  const final = followTrial('yes', corrected!.trial!, [sheet], turns)!;
+  expect(final.words).toContain('Bread waste totalled 3 kg. Pearson r = 1.000');
+  expect(final.words).toContain('Dough waste totalled 6 kg. Pearson r = -1.000');
+  expect(final.trial?.plot?.points[0]).toEqual({ run: 1, x: 998, y: 0 });
+  expect(final.trial?.otherPlot?.points[0]).toEqual({ run: 1, x: 998, y: 3 });
+  const changed = followTrial('Run 1 dough was 2 kg', final.trial!, [sheet], turns);
+  expect(changed?.trial?.otherPlot).toBeUndefined();
+  expect(changed?.trial?.rows[0].cells.slice(4, 6)).toEqual(['0', '2']);
+  expect(
+    read({ title: sheet.title, rows: [[1, '', '', '1000', '', '0', '1', '']] }, [sheet]).trial?.check?.column,
+  ).toBe(4);
+});

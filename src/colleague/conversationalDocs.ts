@@ -51,7 +51,7 @@ const CHIP: Record<string, ConversationalDoc> = {
   'html': { kind: 'follow-up', export: 'html' },
 };
 
-const FROM_UPLOAD = /^(?:turn|convert|make|write|draft|put)\s+(?:me\s+)?(?:(?:the|this|that|it|my|our|last|latest)\b[\s\S]*?)\s+(?:into|to|as|in)\s+/i;
+const FROM_UPLOAD = /^(?:turn|convert|transform|make|write|draft|put)\s+(?:me\s+)?(?:(?:the|this|that|it|my|our|last|latest)\b[\s\S]*?)\s+(?:into|to|as|in)\s+/i;
 const BARE_TURN = /^(?:turn|convert)\s+(?:(?:the|this|that|it)\b.*)$/i;
 
 /** Well-formed conversational document intent — or undefined, so Luna answers as before. */
@@ -76,7 +76,7 @@ export function conversationalDoc(words: string): ConversationalDoc | undefined 
   const fromFile = /\b(?:from|using|based on|of)\s+(?:the\s+)?(?:(?:attached|uploaded)\s+)?(?:file|document|pdf|upload|one i (?:just )?uploaded)\b/i.test(input)
     || /\b(?:document|file|pdf|one)\s+i\s+just\s+uploaded\b/i.test(input)
     || LAST_UPLOAD.test(input) && FROM_UPLOAD.test(input);
-  if (writing && !fromFile) return undefined;
+  if (writing && !fromFile && !/^(?:turn|convert|transform) (?:this|that|it) (?:into|to) (?:an? )?(?:sop|work instructions?|training (?:guide|pack|document)|presentation)\b/i.test(input)) return undefined;
   const format = formatOf(input);
   const exported = exportOf(input);
   if ((fromFile && (fileCommand || writing)) || FROM_UPLOAD.test(input) || BARE_TURN.test(input)) {
