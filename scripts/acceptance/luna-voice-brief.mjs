@@ -172,13 +172,11 @@ try {
     () => ({ ok: true, reply: 'The handover is ready.' }),
   ];
   await speak('Help the shift leads hand over label revisions and exceptions.');
-  await heard('Shall I make');
-  assert.ok(page.url().includes('#/ai'));
-  await speak('Yeah.');
-  await heard('handover is ready');
-  assert.equal(asks.length, 4);
+  await heard('Unit Two handover');
+  assert.equal(asks.length, 3);
+  assert.ok(await page.evaluate(()=>window.__spoken.every(w=>!w.includes('Shall I make'))));
   for (const i of [0, 2]) {
-    const person = asks[i].turns.filter((turn) => turn.role === 'person').pop().text;
+    const person = asks[i].turns.filter((turn) => turn.role === 'person').map(t=>t.text).join(' ');
     assert.match(person, /Unit Two/i);
     assert.match(person, /label revisions/i);
   }

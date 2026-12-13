@@ -1,4 +1,11 @@
 # Luna — current state, 2 December 2026
+
+## Deliver the requested document · 12 December 2026
+
+A read-only lookup and a promise can leave a draft empty. Luna now checks for delivery, with one bounded retry on a clear instruction. Talk can finish a direct authoring request without asking again. The Unit 2 regression checks one saved study after reload, three plots, a working calculation and both downloads. Its speech and gateway are simulated. See [the completion plan](LUNA-COMPLETION-PLAN.md).
+
+Separate real-provider trials on fec547eb each passed five checks on one synthetic Cell 8 sleeve-change document after reload. [Grok](https://github.com/rowland588/Faultline/actions/runs/49040719805) took 88 seconds and [OpenAI](https://github.com/rowland588/Faultline/actions/runs/49041089612) took 25.8 seconds. The first harness attempt reloaded before any request. The subsequent narration and timeout changes still need independent provider timing. No switch in production. Physical speaker echo and interruption remain unverified.
+
 ## Staying in Talk during a document brief · 12 December 2026
 
 The mobile replay uses a simulated recogniser and scripted gateway. An extended meeting greeting and a document request naming only Unit Two get local answers. The next turn supplies the purpose. The case exercises an attempted setup page and factory draft, a spoken “yeah” to the immediate offer to write, one saved handover and the returning microphone. Other changes and sending still require their existing checks. A stalled voice request times out after 45 seconds without progress, with the words retained. A rejected storage upload remains pending with a bounded retry delay. No physical audio measurement or attribution of the reported freeze to a particular endpoint.

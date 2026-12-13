@@ -172,7 +172,7 @@ export async function readColleagueStream(body: ReadableStream<Uint8Array> | nul
 
 /** THE GATEWAY ASKED — its answer read, every failure said in words. With `onText`, asked as a stream and the round's words
  *  handed on as they are written; a stream that fails (cut off, unreadable, no final answer) is asked once more whole. */
-export async function invokeColleague(body: ColleagueBody, onText?: (soFar: string) => void, signal?: AbortSignal): Promise<GatewayAnswer> {
+export async function invokeColleague(body: ColleagueBody, onText?: (soFar: string) => void, signal?: AbortSignal, silenceMs = 45000): Promise<GatewayAnswer> {
   if (!supabase) return { ok: false, off: true, why: NO_CLOUD };
   if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true, why: NO_SIGNAL };
   if (signal?.aborted) return { ok: false, why: STOPPED };
@@ -191,7 +191,7 @@ export async function invokeColleague(body: ColleagueBody, onText?: (soFar: stri
       timer = setTimeout(() => {
         interrupt({ok:false,why:'Luna stopped waiting for a reply. Your words are saved. Retry from this chat.'});
         active.abort();
-      },45000);
+      },silenceMs);
     };
   reset();
   try {
@@ -310,6 +310,10 @@ export interface Step {
 export const JOB_WRITES_BATCH = 'job_writes_batch';
 
 export interface LoopDeps {
+  /** Detect a promise or completion claim without a usable result. The caller checks actual saved references. */
+  missingDocument?: (reply: string) => boolean;
+  /** A simple spoken brief can be handed back as soon as its saved document is verified. */
+  savedDocument?: () => string | undefined;
   /** Asks the gateway; with `onText` (given when the screen shows words as they come) the round's words so far are handed on
    *  as they are written — a fake gateway may ignore it. */
   invoke: (body: ColleagueBody, onText?: (soFar: string) => void) => Promise<GatewayAnswer>;
@@ -453,6 +457,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     return { ok: true, reply: text(), suggestions: ['Carry on'], unsure: c.unsure, checked: c.checked, ...(model ? { model } : {}), rounds: total, ...o, ...(legs > 1 ? { legs } : {}), timing: timing(total) };
   };
   let looked = false;
+  let requestedDelivery = false;
   goes: for (let leg = 1; ; leg++) {
     /* this go's own record, for the next go if the app carries her on */
     const legWords: string[] = [], legSteps: string[] = [];
@@ -512,6 +517,21 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
             return { ok: false, why: 'Luna returned an empty answer. No steps ran.', rounds: total, timing: timing(total) };
           }
         }
+        // One bounded continuation for a promised file. Never replay a write, a declined
+        // confirmation or a hypothetical discussion. The original request stays in scope.
+        if (!readOnlyReason && !deps.stopped?.() && deps.missingDocument?.(text())) {
+          if (requestedDelivery || closing || now()-t0>=JOB_MS || leg>=MAX_LEGS) {
+            return {ok:false,why:'I couldn’t save the document. Your brief is still in this chat. Retry to finish it.',rounds:total,timing:timing(total)};
+          }
+          requestedDelivery = true;
+          const at = new Date(now()).toISOString();
+          turns = [...turns, {role:'colleague',text:carriedText(legWords,legSteps),at},
+            {role:'person',text:'No document was saved. Finish the original brief now using build_report with the complete content. Reading a draft or looking up tools does not deliver a file. If essential information is missing, ask one specific question. Do not start setup or perform any other write.',at}];
+          pending = undefined;
+          words.length = 0;
+          deps.onWords?.('');
+          continue goes;
+        }
         const c = await checkedEnd(text());
         /* THE SECOND LOOK: what the check found goes back to her, once — and what she says next is the answer */
         /* an answer that ends by asking the person something is waiting on them, not unfinished */
@@ -547,6 +567,12 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         const call = a.calls.find(c => c.id === r.id);
         if (call && r.ok && FOCUS_AGAIN.has(call.name)) heldFocus = undefined;
         if (call) { ran.add(call.name); legSteps.push(`[${deps.describe(call.name)?.title ?? call.name}: ${r.ok ? '' : r.declined ? 'declined — ' : 'failed — '}${r.says.slice(0, 900)}]`); }
+      }
+      const receipt = ask.spoken && !deps.stopped?.() && !readOnlyReason &&
+        results.every(r=>r.ok) && a.calls.length===1 && a.calls[0].name==='build_report' &&
+        !ran.has('plan_job') && deps.savedDocument?.();
+      if (receipt) {
+        return {ok:true,reply:receipt,suggestions:[],unsure:[],checked:0,rounds:total,timing:timing(total),...(model?{model}:{})};
       }
       pending = { assistant: a.assistant ?? null, results };
       if (round === MAX_ROUNDS) {
