@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { strFromU8, unzipSync } from 'fflate';
 import { jsPDF } from 'jspdf';
 import assert from 'node:assert/strict';
 export async function creationJourney(t) {
@@ -186,4 +188,52 @@ export async function creationJourney(t) {
   assert.deepEqual(reopened.reports, online.reports);
   assert.deepEqual((await artifact()).map(a => a.id), [web[0].id]);
   console.log('PASS same four reports and one editable draft after reload');
+
+  const beforeCopies = calls.length;
+  await send('Make a team briefing from the work instruction');
+  const brief = (await waitFor(data => data.reports.some(r => r.purpose === 'briefing'))).reports.at(-1);
+  assert.equal(brief.derivedFrom.id, work.id);
+  assert.equal(brief.derivedFrom.version, work.version);
+  const handout = page.locator('[data-report="' + brief.id + '"]').last();
+  await handout.locator('.ai-report-download summary').click();
+  const briefing = await t.pdfText(() => handout.locator('[data-report-pdf]').click(), 'briefing');
+  assert.match(briefing, /amber log/);
+  assert.match(briefing, /Check understanding/);
+  console.log('PASS team briefing from an earlier instruction and rendered PDF');
+  await send('Turn this briefing into slides');
+  const deck = (await waitFor(data => data.reports.some(r => r.form === 'presentation'))).reports.at(-1);
+  assert.equal(deck.derivedFrom.id, brief.id);
+  await send('Rename this presentation to Packing review');
+  const revised = await waitFor(data => data.reports.some(r => r.title === 'Packing review'));
+  assert.equal(revised.reports.at(-1).id, deck.id);
+  assert.equal(revised.reports.at(-1).version, deck.version + 1);
+  assert.deepEqual(revised.reports.slice(0, -1), [...reopened.reports, brief]);
+  assert.deepEqual(revised.reports.at(-1).sections, deck.sections);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-report="' + deck.id + '"]').last().locator('[data-report-pptx]').click(),
+  ]);
+  const zip = unzipSync(await readFile(await download.path()));
+  const slides = Object.keys(zip).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).map(k => strFromU8(zip[k])).join(' ');
+  assert.match(slides, /Packing review/);
+  assert.match(slides, /amber log/);
+  assert.match(slides, /Check understanding/);
+  await page.reload();
+  await page.locator('.ai-box:visible').waitFor();
+  assert.deepEqual((await saved()).reports, revised.reports);
+  assert.deepEqual(await artifact(), web);
+  assert.equal(calls.length, beforeCopies);
+  console.log('PASS PowerPoint content and independent rename, original reports and HTML intact after reload');
+  const earlierSlides = page.locator('.ai-turn').filter({ has: page.locator('[data-report="' + work.id + '"]') })
+    .getByRole('button', { name: 'Slides', exact: true });
+  await earlierSlides.click();
+  const separate = await waitFor(data => data.reports.length === revised.reports.length + 1);
+  assert.deepEqual(separate.reports.slice(0, -1), revised.reports);
+  const fromInstruction = separate.reports.at(-1);
+  assert.equal(fromInstruction.derivedFrom.id, work.id);
+  assert.equal(fromInstruction.derivedFrom.version, work.version);
+  assert.equal(fromInstruction.form, 'presentation');
+  assert.equal(fromInstruction.sections.length, work.sections.length);
+  assert.equal(calls.length, beforeCopies);
+  console.log('PASS Slides on an earlier reply uses that instruction even with a newer briefing and deck');
 }

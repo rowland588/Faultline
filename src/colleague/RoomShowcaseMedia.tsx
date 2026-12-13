@@ -1,3 +1,4 @@
+import { briefingQuestion } from '../lib/data/mediaEdition';
 import { useEffect, useState, useRef } from 'react';
 import {
   handoverBoard,
@@ -73,13 +74,19 @@ export function DemoSop({ session }: { session: string }) {
       <article aria-live="polite">
         <b>Standard operating procedure · draft</b>
         {output ? (
-          <ol>
-            {output.procedure.steps.map((s) => (
-              <li key={s.n}>
-                {s.text} <small>p. {s.page}</small>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol>
+              {output.procedure.steps.map((s) => (
+                <li key={s.n}>
+                  {s.text} <small>p. {s.page}</small>
+                </li>
+              ))}
+            </ol>
+            <details>
+              <summary>Team briefing</summary>
+              <p>{briefingQuestion}</p>
+            </details>
+          </>
         ) : (
           <p>{error ? 'The sample could not be opened.' : 'Preparing the steps…'}</p>
         )}

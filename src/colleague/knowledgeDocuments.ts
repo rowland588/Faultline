@@ -244,7 +244,8 @@ export async function exportWrittenDocument(cid: string, opts: { name?: string; 
   const study = await getStudy(cid);
   if (!study || study.deletedAt) throw new Error('This conversation is unavailable.');
   const outputs = outputsOfConversation(study);
-  let reports = outputs.reports.filter(textDocument);
+  let reports = outputs.reports.filter(r => textDocument(r) ||
+    (r.derivedFrom?.kind === 'presentation' && textDocument({ ...r, form: 'report' })));
   let report: ConvReport | undefined;
   if (opts.name) {
     const query = normal(opts.name).split(' ').filter(w => !['document','report','guide','training','manual','handout','the','called'].includes(w));

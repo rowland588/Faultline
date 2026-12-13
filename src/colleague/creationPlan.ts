@@ -1,3 +1,4 @@
+import { editionRequest } from '../lib/data/mediaEdition';
 import { conversationalDoc, formatWanted, lastAttachedSource } from './conversationalDocs';
 import type { ColleagueTurn } from './conversation';
 import {
@@ -28,7 +29,7 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
       !namesFile(request) && !/\b(?:upload(?:ed)?|attached|photo|workbook|file|html)\b|[“"]/i.test(request)) {
     return {
       request, site: undefined, note: undefined, writing: undefined, source: 'machine manual',
-      output: 'procedure' as const, design: undefined, digital: false, dashboard: false,
+      edition: undefined, output: 'procedure' as const, design: undefined, digital: false, dashboard: false,
       film: undefined, exportHtml: undefined, study: undefined, conversion: undefined, convertedFormat: undefined,
       instructions: 'Use the manual registered on the current line. Identify the matching document and read its procedure with list_procedures. Keep page references and warnings. If the manual or procedure is unclear, ask which one. Use make_procedure only with confirmation.',
     };
@@ -38,6 +39,8 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
   const digital = !source && design?.design.digital;
   const dashboard = dashboardAsked(request);
   const conversion = conversationalDoc(request);
+  const edition = editionRequest(words) ?? (conversion?.kind === 'follow-up' && formatWanted(conversion) === 'presentation' &&
+    !/\binstead\b/i.test(words) ? { kind: 'presentation' as const } : undefined);
   const convertedFormat = conversion && formatWanted(conversion);
   const film = filmRequest(request);
   const exportHtml = htmlDocumentRequest(request);
@@ -96,7 +99,8 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
     film,
     exportHtml,
     study,
-    output,
+    edition,
+    output: edition ? edition.kind === 'presentation' ? 'presentation' : 'document' : output,
     instructions,
   };
 }

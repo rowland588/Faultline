@@ -1,3 +1,4 @@
+import { makeEdition } from '../lib/data/mediaEdition';
 /* CONVERSATIONAL DATA — one layer for every source (10 November, docs/CONVERSATIONAL-DATA.md — Rowland: "I should be able to talk to Luna
  * about a factory, a production problem, a test, an experiment or a set of figures … ask questions, explore the information, challenge
  * the results, request graphs, build reports and change direction naturally").
@@ -855,6 +856,20 @@ export const buildReport: Capability = {
   async run(ctx, input: ReportIn): Promise<CapResult> {
     const c = await conversation(ctx);
     if (!c.ok) return c;
+    const target = ctx.reportEdition;
+    if (target) {
+      let result: ReturnType<typeof makeEdition> | undefined;
+      await writeOutputs(c.s.id, current => {
+        result = makeEdition(current.reports, target, ctx.now, uid);
+        return 'reports' in result && result.reports ? { reports: result.reports } : {};
+      });
+      if (!result) return { ok: false, why: 'The conversation is unavailable.' };
+      if ('why' in result) return { ok: false, why: result.why };
+      const receipt = savedReportReceipt(result.report);
+      if (!result.reports || !receipt.ok) return receipt;
+      return { ...receipt, says: target.kind === 'rename' ? 'Renamed it “' + result.report.title + '”.'
+        : 'I saved “' + result.report.title + '” separately. The original is unchanged.' };
+    }
     const o = outputsOf(c.s);
     const res = resultMap(o), ch = chartMap(o);
     const operation = ctx.reportOperation;

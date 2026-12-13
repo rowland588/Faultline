@@ -11,6 +11,14 @@ The same conversation can collect observations, design an experiment, turn a pro
 5. Keep the original identity. A digital capture form uses the editable sheet draft. A paper study keeps its conversation and revision. The Library holds source files and playable media. Artifacts holds created HTML. A converted work instruction retains its report and basis. A presentation should still present. An HTML animation is not a rendered video.
 6. Check the result at use. Inspect the saved record, actual file and rendering, revise, close and reopen. A successful tool request alone cannot certify an instruction or diagram. A measurement, a target and a setting have different meanings. Pair readings by run. Check ambiguous handwriting before analysing it.
 
+## Working from a saved document
+
+The source can be a selected reply, the open report or a report-backed HTML artifact in this chat. A request for a particular kind of work must match a single source. For a simple follow-up such as “Slides”, use the latest report when there is no selection. A stale or ambiguous selection stops the conversion. Open the intended document to resolve it.
+
+The application checks the parent version again while saving. Each new briefing or deck owns its sections and points to its parent revision. Sending history stays with the original. Repeating the same conversion reuses the output, including any edits. Revising the source permits a new edition. Reports retain references to charts and results. An edition does not freeze external data or recreate missing evidence.
+
+For an instruction, retain the steps and page references and close the briefing with a practical demonstration. For analysis, ask who will verify the finding and when. The team discussion is separate from site instructions. A deck has its own PowerPoint and presentation controls. An explicit “instead” keeps the existing in-place format change.
+
 ## Qualification
 
 | Request | Evidence to check |
