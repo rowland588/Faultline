@@ -2,6 +2,8 @@
 
 ## Source drafts that keep their purpose · 13 December 2026
 
+The broader test reproduced a machine manual request being routed to chat attachments. A request for an SOP from the current line’s manual keeps the scoped procedure reader and confirmation card. A named or uploaded file retains its own source check. Replay machine-manual together with the chat upload.
+
 The synthetic phone upload exposed repeated numbering in print, lesson headings on a work instruction and an eight-step diagram limit. The saved purpose now carries into the chat card, HTML and PDF. Render a long procedure as complete text. Refuse an overlarge extract or unknown step order before saving. Replay the manuals and presentationMedia tests plus luna-observation-sheet. See [221](https://github.com/rowland588/Faultline/issues/221) for release status.
 
 ## One brief for manufacturing outputs · 13 December 2026

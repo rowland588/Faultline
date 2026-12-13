@@ -104,3 +104,15 @@ it('selects the sampling method rather than a specific product', () => {
     creationPlan('Create a recording sheet for SPC correlation of pressure and mass').design?.design.plot,
   ).toBe('Matched observations');
 });
+
+it('keeps a line manual on its procedure and confirmation path without stealing a named chat source', () => {
+  const words = 'Make me an SOP for changing the film reel from the manual.';
+  const onLine = creationPlan(words, [], 'packing-4');
+  expect(onLine.output).toBe('procedure');
+  expect(onLine.writing).toBeUndefined();
+  expect(onLine.instructions).toContain('list_procedures');
+  expect(creationPlan(words).site?.subject).toBe('document');
+  expect(creationPlan('Make a work instruction from the manual', [], 'packing-4').output).toBe('procedure');
+  expect(creationPlan('Make a work instruction from the manual Packing-check.pdf', [], 'packing-4').site).toBeTruthy();
+  expect(creationPlan('Turn this uploaded document into a work instruction', [], 'packing-4').output).toBe('document');
+});

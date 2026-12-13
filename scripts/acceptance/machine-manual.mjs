@@ -147,12 +147,14 @@ ok(m1?.ok && /Hours a task takes are not set — the manual gives none/.test(m1.
 
 /* ---- 5 · WHERE IT SHOWS ---- */
 await t.go(`#/lines/${line}/machine/${encodeURIComponent('Bagger')}`, 2500);
+await page.locator('[data-machine-docs]').filter({ hasText: 'VFB-240 operating manual' }).first().waitFor();
 let row = await t.words('[data-machine-docs]');
 if (!row) { const href = await page.evaluate(() => [...document.querySelectorAll('a[href*="machine"]')].map(a => a.getAttribute('href'))[0] ?? ''); console.log('   (machine page address tried; links seen:', href, ')'); }
 ok(/Its documents 1/.test(row) && /VFB-240 operating manual/.test(row) && /Manual · 4 pages · 8 maintenance tasks with an interval read in it/.test(row), `5 the machine's page lists the manual and what was read in it: "${row.slice(0, 150)}"`);
 const href = await page.evaluate(async id => { const s = await (await import('/src/db.ts')).getStudy(id); return (await import('/src/lib/studyLinks.ts')).studyHref(s); }, log.id).catch(() => null);
 if (href) {
   await t.go(`#${href}`, 2500);
+  await page.getByText(/Lubricate the jaw carriage linear bearings/).first().waitFor();
   const body = t.norm(await page.locator('body').innerText());
   ok(/Bagger - PM from the manual/.test(body) && /Lubricate the jaw carriage linear bearings/.test(body), '5 the list opens on its own Planned maintenance page with its tasks');
 } else ok(false, '5 the list’s own page could not be addressed');

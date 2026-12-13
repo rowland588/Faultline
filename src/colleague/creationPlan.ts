@@ -17,9 +17,22 @@ import { dashboardAsked } from './autoChart';
 // One brief for local delivery and model-assisted authoring. It grants no
 // access. File identity, scope and a successful content read still have to
 // be proved by the current conversation before any site document can be saved.
-export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []) {
+export function creationPlan(words: string, turns: readonly ColleagueTurn[] = [], lineId?: string) {
   const brief = authorBrief(words, turns);
   const { request, site } = brief;
+  // The line's manual already has a scoped procedure reader and confirmation
+  // card. An explicitly uploaded or named file must stay on its own path.
+  if (lineId && (!site || site.subject === 'document') && brief.writing &&
+      /^(?:sop|standard operating procedure|work instruction|task instruction)s?$/i.test(brief.writing.kind) &&
+      /\b(?:from|using|based on) the (?:(?:machine|equipment|oem) )?manual\b/i.test(request) &&
+      !namesFile(request) && !/\b(?:upload(?:ed)?|attached|photo|workbook|file|html)\b|[“"]/i.test(request)) {
+    return {
+      request, site: undefined, note: undefined, writing: undefined, source: 'machine manual',
+      output: 'procedure' as const, design: undefined, digital: false, dashboard: false,
+      film: undefined, exportHtml: undefined, study: undefined, conversion: undefined, convertedFormat: undefined,
+      instructions: 'Use the manual registered on the current line. Identify the matching document and read its procedure with list_procedures. Keep page references and warnings. If the manual or procedure is unclear, ask which one. Use make_procedure only with confirmation.',
+    };
+  }
   const design = brief.writing ? documentDesign(request, brief.writing.kind) : undefined;
   const source = site?.subject ?? siteSubject(request);
   const digital = !source && design?.design.digital;
