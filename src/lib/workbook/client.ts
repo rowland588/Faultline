@@ -1,5 +1,6 @@
 /* THE WORKBOOK, ASKED FROM THE APP (docs/WORKBOOKS.md): one background worker a tab reads and answers; in the tests (no workers) the same
  * code runs here on a store in memory. The capabilities and AI Mode call only this. */
+import type { DayCoverage } from './recordedDays';
 import type { WorkbookProfile } from './read';
 import type { Query, QueryResult, Filter, LookupSides } from './query';
 import type { WorkerIn, WorkerOut } from './worker';
@@ -16,7 +17,7 @@ export interface WorkbookBackend {
   stop(id: string): void;
   forget?(id: string): Promise<void>;
   profile(id: string): Promise<WorkbookProfile>;
-  recordedDays(id: string, sheet: string): Promise<number[]>;
+  recordedDays(id: string, sheet: string, fields: string[]): Promise<DayCoverage>;
   query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult>;
   rows(id: string, q: RowsQuery): Promise<RowsResult>;
   grid(id: string, q: GridQuery): Promise<GridResult>;
@@ -78,7 +79,7 @@ class WorkerBackend implements WorkbookBackend {
   read(id: string, name: string, file: File, onProgress?: (p: Progress) => void): Promise<WorkbookProfile> { return this.ask({ t: 'read', id, name, file }, onProgress); }
   stop(id: string): void { this.w?.postMessage({ t: 'stop', id } satisfies WorkerIn); }
   async forget(id: string): Promise<void> { await this.ask({ t: 'forget', id }); }
-  recordedDays(id: string, sheet: string): Promise<number[]> { return this.ask({ t: 'days', id, sheet }); }
+  recordedDays(id: string, sheet: string, fields: string[]): Promise<DayCoverage> { return this.ask({ t: 'days', id, sheet, fields }); }
   profile(id: string): Promise<WorkbookProfile> { return this.ask({ t: 'profile', id }); }
   query(id: string, q: Query, sides?: LookupSides, weeks?: string[]): Promise<QueryResult> { return this.ask({ t: 'query', id, q, sides, weeks }); }
   rows(id: string, q: RowsQuery): Promise<RowsResult> { return this.ask({ t: 'rows', id, q }); }
@@ -112,10 +113,10 @@ export async function directBackend(): Promise<WorkbookBackend> {
     stop(id) { const s = signals.get(id); if (s) s.stopped = true; },
     async forget(id) { await stores.get(id)?.remove(); stores.delete(id); signals.delete(id); },
     profile: prof,
-    async recordedDays(id, sheet) {
+    async recordedDays(id, sheet, fields) {
       const { recordedDays } = await import('./recordedDays');
       const p = await prof(id);
-      return recordedDays(stores.get(id) as InstanceType<typeof MemoryStore>, p, sheet);
+      return recordedDays(stores.get(id) as InstanceType<typeof MemoryStore>, p, sheet, fields);
     },
     async query(id, q, sides, weeks) {
       if (weeks?.length) {

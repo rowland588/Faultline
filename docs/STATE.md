@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## A filtered production export can keep every total · 13 December 2026
+
+Production c276c800 silently accepted a correction with the same dates and totals but a missing line. The [weekly phone journey](../scripts/acceptance/luna-weekly-dashboard.mjs) now requires a refusal naming P2 and 8 June. The workbook worker compares site, line and shift labels for each recorded day on each affected sheet. The browser also accepts multiple postings for one shift. Check [the ledger](LUNA-MANUFACTURING-DATA-EXAM.md) and [issue 221](https://github.com/rowland588/Faultline/issues/221) for release evidence before dispatching another exam. No document, PDF or provider settings changed.
+
 ## Keep the reply on screen · 13 December 2026
 
 The first release gate and a local replay lost the answer briefly beside the daily briefing. The chat now displays the committed conversation before clearing streamed words. Older reads cannot overwrite a newer result. The existing Today acceptance script observes the whole transition and queues a follow-up while the first answer is pending. The same screen handles document requests. Repeat the document and job journeys with the final head.

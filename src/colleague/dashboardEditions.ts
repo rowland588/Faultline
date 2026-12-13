@@ -1,4 +1,4 @@
-import { reportingDate } from '../lib/workbook/recordedDays';
+import { coverageFields, reportingDate, type DayCoverage } from '../lib/workbook/recordedDays';
 import type { WorkbookProfile } from '../lib/workbook/read';
 
 export interface WorkbookEdition { sourceId: string; name: string; hash?: string; from?: string; to?: string }
@@ -44,9 +44,9 @@ export function applyEdition(source: ManualSource, incoming: WorkbookEdition, mo
 export async function checkReplacementDays(
   retired: WorkbookEdition[], incoming: WorkbookProfile, names: string[],
   profileFor: (edition: WorkbookEdition) => Promise<WorkbookProfile>,
-  daysFor: (fileId: string, sheet: string) => Promise<number[]>,
+  daysFor: (fileId: string, sheet: string, fields: string[]) => Promise<DayCoverage>,
 ) {
-  const checked = new Map<string, Set<number>>();
+  const checked = new Map<string, DayCoverage>();
   for (const edition of retired) {
     const previous = await profileFor(edition);
     for (const name of names) {
@@ -59,12 +59,23 @@ export async function checkReplacementDays(
       if (!next || !reportingDate(next)) {
         throw new Error('I need one complete date column on “' + name + '” in ' + incoming.name + '. The dashboard is unchanged.');
       }
-      const supplied = checked.get(name) ?? new Set(await daysFor(incoming.id, name));
-      checked.set(name, supplied);
-      const missing = (await daysFor(previous.id, name)).find(day => !supplied.has(day));
-      if (missing !== undefined) {
-        const date = new Date(missing).toISOString().slice(0, 10);
-        throw new Error(incoming.name + ' is missing ' + date + ' on “' + name + '”. Include that day and try again. The dashboard is unchanged.');
+      const fields = coverageFields(sheet);
+      const available = coverageFields(next);
+      const lost = fields.find(field => !available.includes(field));
+      if (lost) throw new Error(incoming.name + ' is missing a complete ' + lost + ' column on “' + name + '”. The dashboard is unchanged.');
+      const key = JSON.stringify([name, ...fields]);
+      const supplied = checked.get(key) ?? await daysFor(incoming.id, name, fields);
+      checked.set(key, supplied);
+      const previousDays = await daysFor(previous.id, name, fields);
+      for (const [day, groups] of previousDays) {
+        const present = supplied.get(day);
+        if (present && !groups.size) continue;
+        const absent = present && [...groups].find(group => !present.has(group));
+        if (present && !absent) continue;
+        const date = new Date(day).toISOString().slice(0, 10);
+        const labels: string[] = absent ? JSON.parse(absent) : [];
+        const detail = labels.length ? labels.map((label, i) => fields[i] + ' ' + label).join(', ') + ' on ' : '';
+        throw new Error(incoming.name + ' is missing ' + detail + date + ' on “' + name + '”. Check the export filters and try again. The dashboard is unchanged.');
       }
     }
   }

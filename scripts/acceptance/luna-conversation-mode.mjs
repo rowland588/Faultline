@@ -189,7 +189,7 @@ await say('Luna, I am in a room full of people who want to know what you can do.
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
 await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
-await demo.locator('.room-demo-partner li').filter({hasText:'flag the date'}).waitFor();
+await demo.locator('.room-demo-partner li').filter({hasText:'flag the date and missing group'}).waitFor();
 ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
 await demo.getByRole('button',{name:'Pause demo'}).click();
 await demo.getByLabel('Choose tutorial chapter').selectOption('5');
