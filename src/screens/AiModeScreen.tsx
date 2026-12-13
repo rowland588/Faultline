@@ -2742,7 +2742,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
 
   const chooseSuggestion = (turn: ColleagueTurn, label: string) => {
     const loss = turn.lossChoices?.find(choice => choice.label === label);
-    if (loss || (presentOffered(turn.suggestions) && (formatSelection(label) || label === GRAPH_OFFER))) {
+    const savedDocument = (label === 'Slides' || label === 'HTML') &&
+      turn.used?.some(step => step.status === 'done' && step.refs.some(ref => ref.kind === 'convreport'));
+    if (savedDocument || loss || (presentOffered(turn.suggestions) && (formatSelection(label) || label === GRAPH_OFFER))) {
       void send(loss?.prompt ?? label, turn.id);
       return;
     }

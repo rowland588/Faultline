@@ -224,4 +224,16 @@ export async function creationJourney(t) {
   assert.deepEqual(await artifact(), web);
   assert.equal(calls.length, beforeCopies);
   console.log('PASS PowerPoint content and independent rename, original reports and HTML intact after reload');
+  const earlierSlides = page.locator('.ai-turn').filter({ has: page.locator('[data-report="' + work.id + '"]') })
+    .getByRole('button', { name: 'Slides', exact: true });
+  await earlierSlides.click();
+  const separate = await waitFor(data => data.reports.length === revised.reports.length + 1);
+  assert.deepEqual(separate.reports.slice(0, -1), revised.reports);
+  const fromInstruction = separate.reports.at(-1);
+  assert.equal(fromInstruction.derivedFrom.id, work.id);
+  assert.equal(fromInstruction.derivedFrom.version, work.version);
+  assert.equal(fromInstruction.form, 'presentation');
+  assert.equal(fromInstruction.sections.length, work.sections.length);
+  assert.equal(calls.length, beforeCopies);
+  console.log('PASS Slides on an earlier reply uses that instruction even with a newer briefing and deck');
 }
