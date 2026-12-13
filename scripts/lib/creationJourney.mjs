@@ -1,0 +1,162 @@
+import { jsPDF } from 'jspdf';
+import assert from 'node:assert/strict';
+export async function creationJourney(t) {
+  const { page } = t;
+  const cid = 'media-lifecycle-test';
+  await page.evaluate(async (id) => {
+    const { putStudy } = await import('/src/db.ts');
+    const { newConversation } = await import('/src/colleague/conversation.ts');
+    await putStudy(newConversation({ id, at: Date.now(), name: 'Fixture handover' }));
+  }, cid);
+
+  const queue = [],
+    calls = [];
+  await page.route('**/functions/v1/assist', (route) => {
+    calls.push(route.request().postDataJSON());
+    return queue.length ? route.fulfill({ json: queue.shift() }) : route.abort();
+  });
+  await t.go('#/ai?c=' + cid);
+  page.setDefaultTimeout(45000);
+  const send = async (text) => {
+    await page.locator('.ai-box:visible').fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+  const saved = () =>
+    page.evaluate(async (id) => {
+      const { getStudy } = await import('/src/db.ts');
+      const { outputsOfConversation } = await import('/src/capabilities/data.ts');
+      const { draftsOf } = await import('/src/capabilities/draftStore.ts');
+      const chat = await getStudy(id);
+      const { reports, artifacts } = outputsOfConversation(chat);
+      return { reports, artifacts, drafts: draftsOf(chat) };
+    }, cid);
+  const waitFor = async (condition) => {
+    for (let i = 0; i < 80; i++) {
+      const data = await saved();
+      if (condition(data)) return data;
+      await page.waitForTimeout(350);
+    }
+    throw Error('Condition failed: ' + condition);
+  };
+  await send('Make a process confirmation document for a meeting');
+  const meeting = await waitFor((data) =>
+    data.reports.some((a) => a.title === 'Meeting process confirmation'),
+  );
+  assert.match(meeting.reports[0].sections[1].text, /Due date/);
+  console.log('PASS saved six-column meeting confirmation');
+  await send('Make an SPC sheet for coating thickness in mm');
+  const coating = await waitFor((data) => data.reports.some((r) => r.title.includes('coating thickness')));
+  assert.match(coating.reports.at(-1).sections[1].heading, /moving range/);
+  console.log('PASS independent thickness chart and separate meeting report');
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
+  [
+    '5 Checking packaging labels',
+    '1. Compare the label to the approved sample.',
+    '2. Check all six lines of the date code.',
+    '3. Record the result in the amber log.',
+  ].forEach((line, i) => pdf.text(line, 42, 62 + i * 23));
+  await page
+    .locator('input[type=file][aria-label="Choose a factory document"]')
+    .setInputFiles({
+      name: 'Packing-check.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(pdf.output('arraybuffer')),
+    });
+  await page.locator('[data-document-look]').last().waitFor();
+  await send('Turn this uploaded document into a work instruction');
+  const instruction = await waitFor((data) => data.reports.some((r) => r.title.includes('work instruction')));
+  assert.match(JSON.stringify(instruction.reports.at(-1)), /amber log/);
+  assert.match(JSON.stringify(instruction.reports.at(-1)), /Packing-check.pdf/);
+  console.log('PASS source document used for work instruction despite two other reports');
+  assert.equal(calls.length, 0);
+  const sourceId = await page.evaluate(async (id) => {
+    const { getStudy } = await import('/src/db.ts');
+    return (await getStudy(id)).facts.actions.find((a) => a.name === 'document_look').refs[0].id;
+  }, cid);
+  await send('Write a briefing using Missing-check.pdf');
+  await page
+    .getByText(/couldn’t find every file named/)
+    .last()
+    .waitFor();
+  assert.equal(calls.length, 0);
+  assert.equal((await saved()).reports.length, 3);
+  console.log('PASS wrong filename cannot use the previous upload');
+  queue.push(
+    {
+      ok: true,
+      assistant: { v: 1, rounds: ['evidence'] },
+      calls: [{ id: 'evidence', name: 'find_in_document', input: { documentId: sourceId, words: 'amber' } }],
+    },
+    {
+      ok: true,
+      assistant: { v: 1, rounds: ['create'] },
+      calls: [
+        {
+          id: 'create',
+          name: 'build_report',
+          input: {
+            title: 'Packaging review',
+            sections: [{ heading: 'Before handover', kind: 'text', text: 'Check the amber log.' }],
+          },
+        },
+      ],
+    },
+    { ok: true, reply: 'Review saved.' },
+  );
+  await send('Write a briefing using Packing-check.pdf');
+  const evidence = await waitFor((data) => data.reports.some((r) => r.title === 'Packaging review'));
+  assert.match(evidence.reports.at(-1).sourceNote, /Packing-check.pdf/);
+  assert.ok(calls.slice(1).some((call) => JSON.stringify(call).includes('amber log')));
+  console.log('PASS source file was read, cited and reused for a different output');
+  await page.getByRole('button', { name: 'Close the work' }).click();
+  await page.locator('.ai-work.is-open').waitFor({ state: 'hidden' });
+  calls.length = 0;
+  const tool = (id, labels) => ({
+    ok: true,
+    assistant: { v: 1, rounds: [id] },
+    calls: [
+      {
+        id,
+        name: 'create_sheet',
+        input: {
+          title: 'Editable confirmation',
+          purpose: 'Check the tier meeting',
+          sections: [
+            {
+              title: 'Checks',
+              fields: [
+                {
+                  name: 'checks',
+                  type: 'list',
+                  label: 'Checks',
+                  columns: labels.map((label, i) => ({ name: 'value' + i, type: 'text', label })),
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  queue.push(
+    tool('bad', ['Routine', 'Notes']),
+    tool('corrected', ['Standard', 'Observed', 'Decision', 'Owner', 'Due date', 'Recheck']),
+    { ok: true, reply: 'The editable draft is ready.' },
+  );
+  await send('Create an online process confirmation form for a meeting');
+  const online = await waitFor((data) => data.drafts.length > 0);
+  assert.equal(online.drafts.length, 1);
+  assert.equal(online.drafts[0].status, 'draft');
+  assert.equal(online.drafts[0].structure.sections[0].fields[0].columns.length, 6);
+  assert.match(JSON.stringify(calls[1]), /an owner/);
+  assert.equal(online.reports.length, 4);
+  console.log(
+    'PASS incomplete form rejected before save, corrected editable draft saved once, no record approved',
+  );
+  await page.reload();
+  await page.locator('.ai-box:visible').waitFor();
+  const reopened = await saved();
+  assert.equal(reopened.drafts[0].id, online.drafts[0].id);
+  assert.deepEqual(reopened.reports, online.reports);
+  console.log('PASS same four reports and one editable draft after reload');
+}

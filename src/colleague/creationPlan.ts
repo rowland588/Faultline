@@ -1,6 +1,13 @@
-import {conversationalDoc, formatWanted} from './conversationalDocs';
+import { conversationalDoc, formatWanted, lastAttachedSource } from './conversationalDocs';
 import type { ColleagueTurn } from './conversation';
-import { authorBrief, siteSubject } from './documentGrounding';
+import {
+  allFilesSelected,
+  authorBrief,
+  chatDocumentSources,
+  namesFile,
+  pickAuthorSources,
+  siteSubject,
+} from './documentGrounding';
 import { documentDesign } from './documentDesign';
 import { htmlDocumentRequest, presentationKind } from './knowledgeDocuments';
 import { filmRequest } from './lessonFilm';
@@ -26,25 +33,30 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
       ? requestedObservationSheet(request)
       : undefined;
   const writing = digital ? undefined : brief.writing;
-  const output = conversion && 'export' in conversion && conversion.export === 'html' ? 'html' :
-    convertedFormat === 'presentation' ? 'presentation' :
-    convertedFormat ? 'document' : dashboard
-    ? 'dashboard'
-    : film
-      ? 'video'
-      : exportHtml
-        ? 'html'
-        : digital
-          ? 'form'
-          : study
-            ? 'study'
-            : writing?.html
-              ? 'html'
-              : writing && presentationKind(writing.kind)
-                ? 'presentation'
-                : writing
-                  ? 'document'
-                  : undefined;
+  const output =
+    conversion && 'export' in conversion && conversion.export === 'html'
+      ? 'html'
+      : convertedFormat === 'presentation'
+        ? 'presentation'
+        : convertedFormat
+          ? 'document'
+          : dashboard
+            ? 'dashboard'
+            : film
+              ? 'video'
+              : exportHtml
+                ? 'html'
+                : digital
+                  ? 'form'
+                  : study
+                    ? 'study'
+                    : writing?.html
+                      ? 'html'
+                      : writing && presentationKind(writing.kind)
+                        ? 'presentation'
+                        : writing
+                          ? 'document'
+                          : undefined;
   const instructions = [
     design?.prompt,
     source
@@ -74,4 +86,16 @@ export function creationPlan(words: string, turns: readonly ColleagueTurn[] = []
     output,
     instructions,
   };
+}
+
+// A follow-up can use the most recent attachment. A named source never
+// falls through to another file, even if that file was uploaded later.
+export async function conversionSource(words: string, actions: Parameters<typeof lastAttachedSource>[0]) {
+  const files = await chatDocumentSources(actions);
+  if (namesFile(words)) {
+    const named = pickAuthorSources(words, files);
+    return named.length === 1 && allFilesSelected(words, named) ? named[0] : undefined;
+  }
+  const latest = lastAttachedSource(actions);
+  return files.find((f) => f.id === latest?.id);
 }

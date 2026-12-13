@@ -79,6 +79,6 @@
 .luna-home-lenses [data-walk-start] {grid-column:2;grid-row:1;background:var(--surface);color:var(--ink)}
 .luna-home-lenses :is(.luna-dashboard-entry,[data-walk-start]) span {display:grid;gap:.2rem}
 .luna-home-lenses :is(.luna-dashboard-entry,[data-walk-start]) {justify-content:center;min-height:52px;text-align:center}
-.luna-home-lenses [data-walk-continue-last] {display:flex;align-items:center;gap:.65rem;grid-column:1/-1;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.luna-home-lenses [data-walk-continue-last] {display:flex;align-items:center;gap:.65rem;grid-column:1/-1;min-height:44px;padding:8px 12px;border:0;border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .luna-home-lenses .luna-home-walknotes {grid-column:1/-1;min-height:44px;justify-self:center}
 @media(max-width:719px){.luna-home-lenses :is(.luna-dashboard-entry,[data-walk-start]){padding:.65rem;gap:.4rem}.luna-home-lenses svg{flex:none;width:1.05rem}}

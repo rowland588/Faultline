@@ -1,3 +1,6 @@
+import type { CapRef } from '../capabilities/types';
+import { sourceOf } from '../lib/data/sources';
+import { getStudy } from '../db';
 import type { CapCall, CapResult } from '../capabilities/types';
 import type { ColleagueTurn } from './conversation';
 import { writingRequest } from './knowledgeDocuments';
@@ -128,4 +131,28 @@ export function scopedOutput(call: CapCall, outputs: ReadonlySet<string>) {
   const parts = [...(Array.isArray(input.sections) ? input.sections : []), ...(input.section ? [input.section] : [])];
   return parts.every(s => s && typeof s === 'object' && (!s.chartId || allowed(s.chartId)) && (!s.resultId || allowed(s.resultId)) &&
     (!s.evidence || (Array.isArray(s.evidence) && s.evidence.every(allowed))));
+}
+
+
+// The upload card uses a display label. Resolve the actual filename from the
+// live, conversation-bound source. Content still requires a scoped read.
+export async function chatDocumentSources(actions: readonly {
+  status:string;name:string;refs:readonly CapRef[];
+}[]):Promise<AuthorSource[]>{
+  const files:AuthorSource[]=[];
+  const seen=new Set<string>();
+  for(const action of actions){
+    if(action.status!=='done'|| !['document_look','factory_source','machine_document'].includes(action.name)) continue;
+    for(const ref of action.refs){
+      if(ref.kind!=='study'|| seen.has(ref.id))continue;
+      seen.add(ref.id);
+      if(action.name==='document_look'){
+        const study=await getStudy(ref.id);
+        const source=study && !study.deletedAt && sourceOf(study);
+        if(!source || source.facts.kind!=='document'|| !['ready','partial'].includes(source.facts.status))continue;
+        files.push({kind:'manual',id:ref.id,name:source.facts.fileName||source.facts.name});
+      }else files.push({kind:action.name==='machine_document'?'manual':'record',id:ref.id,name:ref.label.replace(/\s+— factory source$/i,'')});
+    }
+  }
+  return files;
 }

@@ -1,4 +1,4 @@
-import { creationPlan } from '../colleague/creationPlan';
+import { creationPlan, conversionSource } from '../colleague/creationPlan';
 import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
@@ -13,13 +13,13 @@ import type { ReportSection } from '../lib/data/outputs';
 import { unfinishedStudy } from '../colleague/studyDelivery';
 import { draftsOf } from '../capabilities/draftStore';
 import { cardAnswer, continuedBrief, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
-import { allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
+import { chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
-import { ASK_SOURCE_ONCE, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle, lastAttachedSource } from '../colleague/conversationalDocs';
+import { ASK_SOURCE_ONCE, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle } from '../colleague/conversationalDocs';
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
@@ -1590,9 +1590,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       const selectedFiles = async (): Promise<AuthorSource[]> => {
         if (!site) return [];
         const files: AuthorSource[] = wbList.filter(w => w.status === 'ready' || w.status === 'partial').map(w=>({kind:'workbook',id:w.id,name:w.name}));
-        for (const a of actions.filter(a => a.status === 'done' && ['factory_source','machine_document'].includes(a.name))) {
-          for (const r of a.refs) if (r.kind === 'study') files.push({kind:a.name==='machine_document'?'manual':'record',id:r.id,name:r.label.replace(/\s+— factory source$/i,'')});
-        }
+        files.push(...await chatDocumentSources(actions));
         const attached = pickAuthorSources(request, files);
         if (attached.length && allFilesSelected(request,attached)) return attached;
         if (!namesFile(request) && !/[“"].+[”"]/i.test(request)) return attached;
@@ -2255,7 +2253,7 @@ function Conversation({ canLeave, id, start, onMade, onList, listOn = false, onN
       }
       if (as) {
         const latest = (await getStudy(cid)) as ToolStudy | undefined;
-        const src = lastAttachedSource(factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
+        const src = await conversionSource(text,factsOfConversation(latest ?? { facts: {} } as ToolStudy).actions ?? []);
         const cap = capabilityByName('make_procedure_from_source');
         const reports = latest ? outputsOfConversation(latest).reports.filter(r => r.sections.length) : [];
         const last = reports[reports.length - 1];

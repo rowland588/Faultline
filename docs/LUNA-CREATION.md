@@ -24,3 +24,7 @@ The same conversation can collect observations, design an experiment, turn a pro
 | Reuse findings for HTML, slides or film | Keep the evidence and date, render the requested medium, exercise interaction or playback, and check the saved version. |
 
 The checks above are release criteria. Individual adapters still own their renderers and storage. Custom video production, real-device audio and actual handwriting recognition require their own evidence. Do not infer coverage from local rendering or from a model response.
+
+## Repeatable phone proof
+
+`scripts/acceptance/luna-observation-sheet.mjs` also runs `scripts/lib/creationJourney.mjs`. It creates a meeting form and an unrelated SPC sheet, uploads a synthetic PDF through the ordinary file control, converts it to a work instruction, rejects a missing filename, reuses the same file in a briefing and checks the source note. An incomplete digital tool call must fail without a write. The corrected call saves one editable draft. Reload must preserve four separate reports and that same draft. File handling, document tools and storage are real. The provider responses are scripted. Keep the original filename from the registered source even when the Library label differs.

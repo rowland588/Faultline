@@ -1,3 +1,4 @@
+import { creationJourney } from '../lib/creationJourney.mjs';
 import { openApp } from '../lib/tocBrowser.mjs';
 const t = await openApp({ width: 390, height: 844, mobile: true, args: ['--disable-gpu'] });
 const { page, ok } = t;
@@ -110,11 +111,14 @@ ok(
 );
 const saved = await page.evaluate(async () => {
   const { standingArtifacts } = await import('/src/colleague/htmlArtifacts.ts');
-  return (await standingArtifacts()).filter(a=>a.format==='observation-sheet' && a.title.startsWith('Unit 2')).map(a=>({cid:a.conversationId,plots:a.html.includes('Does waste change with actual speed')}));
+  return (await standingArtifacts())
+    .filter((a) => a.format === 'observation-sheet' && a.title.startsWith('Unit 2'))
+    .map((a) => ({ cid: a.conversationId, plots: a.html.includes('Does waste change with actual speed') }));
 });
-ok(saved.length===1 && saved[0].cid && saved[0].plots, 'the second study has its own saved plotting pages');
-await t.go('#/ai?c='+encodeURIComponent(saved[0].cid));
+ok(saved.length === 1 && saved[0].cid && saved[0].plots, 'the second study has its own saved plotting pages');
+await t.go('#/ai?c=' + encodeURIComponent(saved[0].cid));
 await page.reload();
-await split.waitFor({timeout:60000});
+await split.waitFor({ timeout: 60000 });
 ok(calls === 0, 'the split kg study is saved and reopened without model calls');
+await creationJourney(t);
 await t.finish('The printable recording sheet survives reopening.');
