@@ -477,7 +477,7 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     const family = applyEdition(previous,edition,mode);
     await checkReplacementDays(family.retired.slice(previous.retired.length), profile, names,
       e => profileHere(e.sourceId === binding ? original.fileId : e.sourceId, e.name),
-      (id, sheet) => workbooks().recordedDays(id, sheet));
+      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields));
     staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
   }

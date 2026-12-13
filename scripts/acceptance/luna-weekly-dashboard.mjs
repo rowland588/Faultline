@@ -207,7 +207,7 @@ try {
   assert.deepEqual(await check(),before);
   await value('Good units','106');
   await value('Minutes','35');
-  const accepted = await replace(rollup([[day(8),'P1',6,8],[day(8),'P1',10,12]]));
+  const accepted = await replace(rollup([[day(8),'P1',2,3],[day(8),'P1',4,5],[day(8),'P2',10,12]]));
   assert.match(accepted,/Dashboard updated/);
   await value('Good units','136');
   await value('Planned units','160');
@@ -218,6 +218,13 @@ try {
   assert.match(await replace(rollup([]),'correct'),/2026-06-08/);
   assert.deepEqual(await check(),complete);
   await value('Good units','136');
+  // A corrected download from a filtered view can omit a line even when every day remains.
+  const singleLine = rollup([[day(8),'P1',16,20]]);
+  const lostLine = await replace(singleLine,'correct');
+  assert.match(lostLine,/missing.*P2.*2026-06-08/i,'Same totals, but one line has disappeared. Received '+lostLine);
+  assert.deepEqual(await check(),complete);
+  await value('Good units','136');
+  console.log('PASS same dates and totals cannot conceal the loss of P2 on 8 June');
   const history=await page.evaluate(async id=>{
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const a=await getStandingArtifact(id);

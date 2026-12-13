@@ -21,7 +21,7 @@ export function RoomLessonExample({
     <ol className="room-demo-partner">
       <li><b>The conversation</b><span>You ask. I answer from the evidence in front of us.</span></li>
       <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
-      <li><b>The HTML</b><span>If a replacement skips a recorded day, I keep the dashboard and flag the date.</span></li>
+      <li><b>The HTML</b><span>If an update leaves out a day, line or shift I can identify, I keep the dashboard and flag the date and missing group.</span></li>
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
     </ol>
   );

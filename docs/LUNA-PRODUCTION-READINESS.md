@@ -29,7 +29,7 @@ Record the starting release, exact fixture, normal entry point, saved IDs and va
 
 Use the existing [flow review](LUNA-FLOW-REVIEW.md) and [Excel examination](LUNA-MANUFACTURING-DATA-EXAM.md) for individual cases. For a repair reproduce the original and a neighbouring case, run the required checks, verify production version and behaviour, then record the link. Readiness requires no unresolved material data loss, misfiling, incorrect figure or blocked core task. Freshness and continuous ingestion claims require evidence for the specific source and operating conditions.
 
-[Cumulative workbook rehearsal](LUNA-MANUFACTURING-DATA-EXAM.md#13-december--a-missing-middle-delivery) covers loss of a previously recorded day. It leaves same-day event completeness and physical-device checks open.
+[Cumulative workbook rehearsal](LUNA-MANUFACTURING-DATA-EXAM.md#13-december--a-missing-middle-delivery) covers loss of a previously recorded day. The [filtered export rehearsal](LUNA-MANUFACTURING-DATA-EXAM.md#13-december--a-filtered-production-export) checks combinations within a day. Individual event completeness, ambiguous fields and physical-device checks remain open.
 
 The [five-shift exercise](../scripts/acceptance/recovery-loss-action-outcome.mjs) follows one action from August through December. The first follow-up is worse. Compare all readings in the action, the three report downloads and the evidence passed to Luna. Dates and inputs are synthetic. The [two-project check](../scripts/acceptance/recovery-customer-journey.mjs) must wait for the stored DMAIC answer before reload. Text in the pending editor cannot prove a save.
 

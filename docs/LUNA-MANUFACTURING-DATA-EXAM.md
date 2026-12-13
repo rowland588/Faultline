@@ -76,3 +76,17 @@ These are deterministic regressions with synthetic local Excel files, scripted m
 The three replies took 38.0, 14.9 and 62.4 seconds. There were 18 streamed provider requests. One workbook_profile failed before a successful lookup. Its reason was missing from the artifact. The closing reply echoed the request and obsolete progress. Record the judgement pass separately from response quality and speed. Do not repeat this paid delivery.
 
 [Fresh dense Excel regression](https://github.com/rowland588/Faultline/actions/runs/49059047380) on de7e0c76 passed 4,611 correlated numerical checks, duplicate, correction, and missing-key protection. [Separate connector](https://github.com/rowland588/Faultline/actions/runs/49059611894) verified Microsoft’s public workbook and the normal SharePoint sign-in boundary.
+
+## 13 December · a filtered production export
+
+On published c276c800 the weekly phone replay accepted a correction that assigned all 16 good and 20 planned units on 8 June to P1. P2 previously accounted for 10 good and 12 planned. The date range, date set and overall 136/160 were identical. Count this as one failed synthetic workflow on that revision.
+
+The revised browser replay allows P1 to split its 6/8 into 2/3 and 4/5 while P2 keeps 10/12. It refuses the loss of P2, names the missing day and line, checks the saved recipe and values, and reopens the original dashboard. Another regression switches shifts between two sites with the same numeric line ID. Workbook string indexes can differ between deliveries.
+
+This check covers manual correction and replacement of dated dashboard sheets with one complete date and any complete, unique Site, Line or Shift columns. It compares combinations independent of the visible chart filter. It does not detect a dropped posting within an existing group, interpret arbitrary aliases or infer why a group disappeared. The tests use synthetic Excel and scripted replies. [Release evidence](https://github.com/rowland588/Faultline/issues/221).
+
+## 13 December · posted output against released plan
+
+[OpenAI run 49088937810](https://github.com/rowland588/Faultline/actions/runs/49088937810) on c276c800, seed 202612130847, one question in a new delivery. [Saved reply](https://github.com/rowland588/Faultline/actions/runs/49088937810/artifacts/16665398043) and [independent key](https://github.com/rowland588/Faultline/actions/runs/49088937810/artifacts/16665118264). One scored turn passed. Posted output was 69,713,112 against 71,664,204 planned. The largest gap was Alder Line 01. The automated score checks both totals, site and line and use of a data tool. Both workbook profile requests succeeded. The earlier profile failure remains unexplained.
+
+The reply still took 27.322 seconds. Six streamed OpenAI requests had a 4.010 second median and 5.237 second maximum. The 13 tool steps included four data queries, a join, a calculation and a chart. The model time dominates. Request-level first words are not a measurement of time to a useful answer. No dashboard save or speech was requested in this turn. Do not repeat this paid delivery.

@@ -1,5 +1,7 @@
 # Faultline — page contracts
 
+**13 December · Missing Excel production groups.** In Dashboard → Data sources, corrections and full replacements flag the first missing combination of recorded day and complete Site, Line and Shift fields. The existing dashboard stays visible with its saved figures. Check the source export filters and upload the complete workbook. The room introduction describes this check. Issued PDFs stay unchanged.
+
 **13 December · Side panel replies.** The current answer stays visible through the transition from streamed text to the saved conversation. A question asked during that answer waits its turn. This changes no issued paper.
 
 **13 December · Completed work in chat and Talk.** While Luna works the current step can show above the plan. When a job finishes, the reply gives the result. Open the folded plan for the request and step history. An old plan cannot shorten later answers. The generated files and PDFs are unchanged.
