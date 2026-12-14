@@ -20,3 +20,27 @@ html[data-luna-product] .ai-empty:has(.associate-home) .luna-home-lenses :is(but
  .associate-id{letter-spacing:.045em;font-size:.68rem}
  .associate-open{margin-top:1.25rem;padding:13px 16px}
 }
+.associate-sheet:has(.day-panel){width:min(94vw,740px);background:Canvas;color:CanvasText}
+.day-panel{overflow-wrap:anywhere}
+.day-panel h3{margin:24px 0 6px;font-size:1.06rem}
+.day-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.day-stats span{padding:10px;border-radius:12px;font-size:14px;background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.day-stats b{display:block;font-size:24px;color:var(--accent)}
+.day-panel button span{display:block;font-size:14px;margin-top:6px}
+.day-panel .day-talk{background:var(--accent);color:var(--on-accent,white);font-weight:600;text-align:center}
+.day-panel .day-plan{display:flex;gap:8px}
+.day-panel .day-plan button:last-child:not(:first-child){width:30%;padding:9px}
+.day-panel .mw-discuss button{width:auto;display:inline-block;margin-top:4px}
+.day-panel .mw-discuss textarea{display:block;width:100%;box-sizing:border-box;font:inherit;border-radius:8px;padding:10px}
+.day-panel small{display:block;color:var(--accent)}
+.day-focus{border-left:4px solid var(--accent);padding:6px 14px}
+.day-focus b{display:block;color:var(--accent)}
+.associate-sheet .day-panel>p{margin:12px 0}
+.associate-sheet .day-ops{font-size:1.06rem;margin:24px 0 6px}
+.day-focus span{display:block}
+@media(max-width:520px){
+ .associate-sheet:has(.day-panel){padding:16px}
+ .day-panel .day-plan{display:block}
+ .day-panel .day-plan button:last-child:not(:first-child){width:100%;text-align:center}
+ .day-stats span{font-size:13px;padding:7px}
+}

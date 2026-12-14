@@ -1,3 +1,4 @@
+import {requestDay} from './briefing';
 import {supabase} from '../../cloud/client';
 import {activeClientNow} from '../../lib/activeClient';
 import {customerKey} from '../../lib/customers';
@@ -74,6 +75,7 @@ export function parseWork(words:string):Command|undefined {
   if(assign) return {kind:'assign',title:assign[1],who:assign[2],text:assign[3]};
 }
 export async function runWork(words:string,owner:string):Promise<string|undefined>{
+  const day=requestDay(words);if(day)return day;
   const cmd=parseWork(words);
   if(!cmd) return;
   try{
@@ -83,10 +85,9 @@ export async function runWork(words:string,owner:string):Promise<string|undefine
       await saveWork(owner,client,cmd.title,record(emptyPlan(),'Workstream created'));
       return 'Workstream created in My Work.';
     }
-    const matches=(await loadWork(owner,client)).filter(row=>customerKey(row.title)===customerKey(cmd.title));
+    const matches=(await loadWork(owner,client)).filter(row=>row.plan.kind!=='tree'&&customerKey(row.title)===customerKey(cmd.title));
     if(matches.length!==1) return 'I couldn’t match that name. Check My Work for the exact title. Nothing saved.';
     const row=matches[0];
-    if(row.plan.kind==='tree' && cmd.kind!=='update')return 'This is a business plan. Choose a personal workstream for that commitment.';
     if(row.plan.status==='Complete') return 'Reopen this workstream in My Work first. Nothing saved.';
     let plan=row.plan;
     let entry=cmd.text;

@@ -1,3 +1,6 @@
+import {belongsTo} from './work/CustomerFiles';
+import {DayPanel} from './work/DayPanel';
+import type {Destination} from './work/briefing';
 import {useEffect, useRef, useState} from 'react';
 import {onDataChange} from '../db';
 import {activeClientNow, onActiveClient} from '../lib/activeClient';
@@ -17,7 +20,7 @@ async function readDay():Promise<Brief>{
   const client=scope.client;
   if(!client) return {client:'',items:[]};
   const [items, shelf]=await Promise.all([openingBrief(Date.now(),client).catch(()=>[]),dashboardsInHand().catch(()=>({items:[]}))]);
-  const latest=shelf.items.find(({artifact})=>(artifact.client || artifact.recipe?.client)===client);
+  const latest=shelf.items.find(({artifact})=>belongsTo(client,artifact.client,artifact.recipe?.client));
   const dashboard=latest && {title:latest.artifact.title,href:dashboardWorkHref(latest.artifact)};
   return {client,items,dashboard};
 }
@@ -27,6 +30,8 @@ export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)
   const [day,setDay]=useState<Brief>();
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
+  const [opened,show]=useState(false);
+  const launch=useRef<(target:Destination)=>void>(null);
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     let version=0;
@@ -37,14 +42,19 @@ export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)
         if(version===request){setFailed(true);setDay(undefined);}
       });
     };
-    const change=()=>{ref.current?.close();setDay(undefined);load();};
+    const ask=(e:Event)=>{
+      if(!ref.current||document.querySelector('dialog[open]'))return;
+      e.preventDefault();load();show(true);ref.current.showModal();
+    };
+    window.addEventListener('luna-open-day',ask);
+    const change=()=>{show(false);ref.current?.close();setDay(undefined);load();};
     const tick=()=>{setNow(new Date());load();};
     const timer=window.setInterval(tick,60000);
     const off=onActiveClient(change);
     const unlisten=onDataChange(load);
     window.addEventListener('focus',tick);
     load();
-    return ()=>{version++;off();unlisten();clearInterval(timer);window.removeEventListener('focus',tick);};
+    return ()=>{window.removeEventListener('luna-open-day',ask);version++;off();unlisten();clearInterval(timer);window.removeEventListener('focus',tick);};
   },[retry]);
   const dashboard=day?.dashboard;
   const name=greetName(email,preferred).split(' ')[0];
@@ -56,19 +66,21 @@ export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)
     <div className="associate-id">Luna <span>·</span> Your manufacturing associate</div>
     <h1>{intro}{name?', '+name:''}</h1>
     <div className="associate-date">{date}{day?.client && <> · <strong>{day.client}</strong></>}</div>
-    {day && <MyWork onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
-    <button type="button" className="associate-open" onClick={()=>ref.current?.showModal()} aria-haspopup="dialog">
-      <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Review today’s actions':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
+    {day && <MyWork launch={launch} onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
+    <button type="button" className="associate-open" onClick={()=>{show(true);ref.current?.showModal();}} aria-haspopup="dialog">
+      <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Plans, priorities and recent work':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
       <span aria-hidden="true">→</span>
     </button>
-    <dialog ref={ref} aria-label="My daily briefing" className="associate-sheet" onKeyDown={e=>e.stopPropagation()}>
+    <dialog ref={ref} aria-label="My daily briefing" className="associate-sheet" onClose={()=>show(false)} onKeyDown={e=>e.stopPropagation()}>
       <div className="associate-id">For you · {date}</div>
       <h2>{day?.client || 'My daily briefing'}</h2>
+      {opened&&day?.client&&<DayPanel key={JSON.stringify([owner,day.client])} client={day.client} owner={owner} operations={day.items} go={go}
+        open={target=>{ref.current?.close();launch.current?.(target);}}/>}
       {failed || (day?.client && !day.items.length)?<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry briefing</button>:!day?<p>Checking saved work…</p>:!day.client?
         <><p>Choose a customer at the top of Luna to see their priorities. You can also start a walk or ask me to prepare a study without a customer.</p>
         <p>Try “Help me plan a study to separate batch variation from divider variation.”</p></>:
         <>
-          <p>Operational actions and problems · private work is in My work</p>
+          <h3 className="day-ops">Operational actions and problems</h3>
           {day.items.map(item=><button key={item.key} type="button" onClick={()=>go(item.to)}>
             <b>{item.key==='clear'?'Review actions':item.word}</b>
             {item.key==='clear'?'No overdue or upcoming actions or newly raised problems found in this review.':item.says}
