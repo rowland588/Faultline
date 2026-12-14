@@ -1,3 +1,4 @@
+import {dayPrompt} from './briefing';
 import {workPrompt,workProposal} from './workAdvice';
 import {useEffect,useRef,useState} from 'react';
 import {Ear,recognitionOf,joinWords,troubleSaid} from '../../tools/talk/hearing';
@@ -7,8 +8,8 @@ import {outline,prompt,proposalFor} from './treeAdvice';
 import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
-export function TreeTalk({work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -58,13 +59,20 @@ export function TreeTalk({work,plan,title,selected,apply,privateWork,undo,histor
     const controller=new AbortController();request.current=controller;
     setBusy(true);setPending(undefined);
     try{
-      const text=work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question);
+      const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
       const result=await invokeColleague({task:'colleague',today:todayISO(),turns},undefined,controller.signal);
       if(controller.signal.aborted)return;
       if(latest.current!==plan){setInfo('The draft changed while Luna was answering. Ask again.');return;}
       if(!result.ok||result.calls?.length){setInfo('Luna could not answer. Try again. No changes made.');return;}
+      if(brief){
+        const reply=result.reply.trim();
+        if(!reply){setInfo('No answer received. Please retry.');return;}
+        setHistory(h=>[...h,'You · '+question,'Luna · '+reply]);setInput('');
+        if(read)say(reply);
+        return;
+      }
       let answer;
       try{answer=work?workProposal(plan,title,work.entry,result.reply):proposalFor(plan,result.reply);}
       catch{
@@ -97,18 +105,18 @@ export function TreeTalk({work,plan,title,selected,apply,privateWork,undo,histor
     });
     ear.current=e;setListening(true);e.start();
   };
-  return <section className="vt-talk" aria-label={work?'Discuss workstream':'Discuss tree'}>
+  return <section className="vt-talk" aria-label={brief?'Discuss my day':work?'Discuss workstream':'Discuss tree'}>
     <b>Discuss with Luna</b>
-    <small>{work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
+    <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
     <div className="vt-log" role="log" ref={log}>
-      {!history.length&&<p>{work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
+      {!history.length&&<p>{brief?'Ask what needs attention. Luna sees this customer’s plans, active work, recent updates, actions and file titles. No edits are made here.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
     </div>
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea aria-label={brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={busy||(!listening&&!!input.trim())} onClick={()=>void talk()}>{listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>

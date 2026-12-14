@@ -1,16 +1,16 @@
+import type {Destination} from './briefing';
 import {TreeTalk} from './TreeTalk';
 import {Materials} from './Materials';
-import {useEffect,useRef,useState} from 'react';
+import {useImperativeHandle,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
-import {customerKey} from '../../lib/customers';
 import {nav} from '../../state/useRoute';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
 import {attention,changeAgreement,emptyPlan,loadWork,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
 import {approved,present} from './review';
 import {Sheet,pageFor} from './Sheet';
-import {CustomerFiles} from './CustomerFiles';
+import {CustomerFiles,belongsTo} from './CustomerFiles';
 import {LeverPlan} from './LeverPlan';
 import './work.css';
 import {VisualTree} from './VisualTree';
@@ -18,7 +18,7 @@ import {VisualTree} from './VisualTree';
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
-export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:string;client:string}){
+export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [rows,setRows]=useState<Stream[]>([]);
@@ -41,12 +41,26 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
   const generation=useRef(0);
-  const reload=()=>{
+  const reload=(target?:Destination)=>{
     const n=++generation.current;
     setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
     void loadWork(owner,client).then(list=>{
-      if(n===generation.current){setRows(list);setReady(true);}
+      if(n!==generation.current)return;
+      setRows(list);setReady(true);
+      if(!target)return;
+      if(target.kind==='new'){edit(undefined,false,true);return;}
+      const row=list.find(r=>r.id===target.id);
+      if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
+      if(target.kind==='preview'){
+        setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
+        setPage('preview');
+      }else if(target.kind==='plans'){
+        setRows([row,...list.filter(s=>s.id!==row.id)]);
+        requestAnimationFrame(()=>{if(n===generation.current){const details=dialog.current?.querySelector<HTMLDetailsElement>('.mw-plan-page .mw-agreements');if(details){details.open=true;details.scrollIntoView({block:'center'});}}});
+      }else{
+        edit(row,target.kind==='tree');setVisual(target.kind==='tree');
+      }
     }).catch(e=>{if(n===generation.current)setError(message(e));});
   };
   useEffect(()=>{
@@ -57,15 +71,16 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
   },[]);
   useEffect(()=>{dialog.current?.scrollTo(0,0);},[page]);
-  const open=()=>{
-    setTab('plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
-    dialog.current?.showModal();reload();
+  const open=(target?:Destination)=>{
+    setTab(target?.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
-      if(n===generation.current)setLinks(shelf.items.filter(({artifact:a})=>customerKey(a.client||a.recipe?.client)===customerKey(client))
+      if(n===generation.current)setLinks(shelf.items.filter(({artifact:a})=>belongsTo(client,a.client,a.recipe?.client))
         .map(({artifact:a})=>({id:a.id,title:a.title,href:dashboardWorkHref(a)})));
     }).catch(()=>{ /* A dashboard is optional. */ });
   };
+  useImperativeHandle(launch,()=>open);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
     setDiscuss(talk);setHistory([]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
@@ -117,7 +132,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   return <>
-    <button className="mw-open" type="button" onClick={open} aria-haspopup="dialog"><span>Client workspace</span><span>Plans · Data · My work →</span></button>
+    <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Plans · Data · My work →</span></button>
     {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{if(busy || page==='edit')e.preventDefault();}}>
       {visual && page==='edit'?<VisualTree privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
@@ -140,7 +155,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
           <button aria-pressed={tab==='site'} onClick={()=>setTab('site')}>Site work</button>
           <button aria-pressed={tab==='work'} onClick={()=>setTab('work')}>My work</button>
         </nav>
-        {tab==='files'||tab==='site'?<CustomerFiles site={tab==='site'} client={client} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={reload}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
+        {tab==='files'||tab==='site'?<CustomerFiles site={tab==='site'} client={client} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
           <div className="mw-tools"><button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
@@ -179,7 +194,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
           <p>Open a workstream and choose Ask Luna to discuss it, update actions or create materials.</p>
         </>}
         </div>
-        {error && ready && tab==='plans' && <button disabled={busy} onClick={reload}>Reload workspace</button>}
+        {error && ready && tab==='plans' && <button disabled={busy} onClick={()=>reload()}>Reload workspace</button>}
       </>:page==='edit'?<form onSubmit={e=>{e.preventDefault();void save();}}>
         <fieldset disabled={busy}>
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>
