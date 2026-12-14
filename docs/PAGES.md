@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Text after voice · 14 December 2026
+
+Choosing Text from the voice conversation returns focus to the message box without moving the page. Ending the call and finishing a walk are separate controls. Long pasted handovers can supply a passage that uses related language, such as “stopped” when asked about downtime. The saved original, the report evidence and the export format are unchanged. Scrolling up during an answer keeps the earlier text in view through new words and Stop. Return to the bottom or send a new message to follow again. The home screen keeps the globe and daily briefing reachable above the fixed message box even on a short phone with a notice.
+
 ## Actions · changed shift evidence · 14 December 2026
 
 Open Measured outcome. “As recorded” identifies the value reviewed before a source change. Review updated shifts shows the new comparison for checking. Save measurement links accepts this edition and retains the prior one under Earlier measurements. A retry leaves one edition. Customer, DMAIC and overview PDFs distinguish changed readings from accepted comparisons. Removing access to a source also withholds its reading.

@@ -288,4 +288,20 @@ ok(errs.length === 0, `no page errors (${errs.slice(0, 2).join(' | ')})`);
   ok(f.bottom <= f.vh && f.scroll <= f.vh + 1, `her box stays on the screen under a notice: the box ends at ${f.bottom} of ${f.vh}, the page ${f.scroll} tall`);
 }
 
+// A short phone with a notice must allow both ends of the welcome screen to be reached.
+await page.setViewportSize({width:320,height:640});
+await page.locator('.associate-open:visible').first().waitFor();
+const compact = await page.evaluate(() => {
+  const list = document.querySelector('.ai-turns:has(.associate-home)');
+  const frame = list.getBoundingClientRect();
+  list.scrollTo({top:0,behavior:'instant'});
+  const globe = list.querySelector('.ai-empty-av').getBoundingClientRect();
+  list.scrollTo({top:list.scrollHeight,behavior:'instant'});
+  const briefing = list.querySelector('.associate-open').getBoundingClientRect();
+  return globe.top >= frame.top - 1 && globe.bottom <= frame.bottom + 1 &&
+    briefing.top >= frame.top - 1 && briefing.bottom <= frame.bottom + 1 &&
+    document.querySelector('.ai-compose').getBoundingClientRect().bottom <= innerHeight + 1;
+});
+ok(compact && (await t.wide()) <= 1,'On a short phone the globe and briefing are both reachable above the message box');
+
 await t.finish('The Faultline environment — Luna at the centre, the application behind her, Everything one tap away.');

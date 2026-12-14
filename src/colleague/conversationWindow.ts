@@ -20,12 +20,12 @@ export function asksForChatRecall(text: string): boolean {
   return recall && !nextRequest && followUps.every(part => /^(?:was|were|is|are|did|had)\b/.test(part));
 }
 
-function excerpt(turn: GatewayTurn, query?: ReadonlySet<string>): GatewayTurn {
+function excerpt(turn: GatewayTurn, query: ReadonlySet<string>, related: ReadonlySet<string>): GatewayTurn {
   if (turn.text.length <= turnChars) return turn;
   const text = turn.text;
   const tail = 4_000;
   const head = turnChars - tail - omission.length;
-  if (query?.size) {
+  if (query.size) {
     // A handover may be pasted as one long message. Reserve some of its existing allowance for a matching passage.
     const passage = 2_000;
     const headWithPassage = head - passage - omission.length;
@@ -34,16 +34,20 @@ function excerpt(turn: GatewayTurn, query?: ReadonlySet<string>): GatewayTurn {
     for (let at = headWithPassage; at < end; at += passage / 2) {
       const chunk = text.slice(at, Math.min(at + passage, end));
       const hits = new Set<string>();
+      let relevance = 0;
       let first = -1, last = 0;
       for (const match of chunk.matchAll(/[\p{L}\p{N}]+/gu)) {
         const word = match[0].toLowerCase();
-        if (!query.has(word)) continue;
+        if (!query.has(word) && !related.has(word)) continue;
+        // Use the same evidence terms before clipping and during ranking.
+        // Repeated words are not additional evidence. Exact matches win.
+        if (!hits.has(word)) relevance += query.has(word) ? 1 : 0.18;
         hits.add(word);
         if (first < 0) first = match.index;
         last = match.index + match[0].length;
       }
-      if (hits.size <= score) continue;
-      score = hits.size;
+      if (relevance <= score) continue;
+      score = relevance;
       // Centre the matching words so a reference immediately following a label survives a window boundary.
       best = Math.max(headWithPassage, Math.min(end - passage, at + Math.floor((first + last - passage) / 2)));
     }
@@ -61,7 +65,11 @@ function terms(text: string): Set<string> {
 /** Select actual turns from this chat in their original order. The caller keeps the complete saved record. */
 export function conversationWindow(history: GatewayTurn[], questionIndex = history.length - 1, photos: readonly string[] = []) {
   const query = terms(history[questionIndex]?.text ?? '');
-  const turns = history.map((turn, i) => excerpt(turn, i === questionIndex ? undefined : query));
+  const related = relatedTerms(query);
+  const empty = new Set<string>();
+  const turns = history.map((turn, i) => i === questionIndex
+    ? excerpt(turn, empty, empty)
+    : excerpt(turn, query, related));
   const clipped = turns.some((t, i) => t !== history[i]);
   if (turns.length <= recentTurns && turns.reduce((size, t) => size + t.text.length, 0) <= recentChars)
     return { turns: clipped ? turns : history, excerpted: clipped };
@@ -83,7 +91,6 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
   const previous = turns[questionIndex - 1];
   const context = query.size <= 4 && previous?.role === 'colleague' && previous.text.length <= 500
     ? terms(previous.text) : new Set<string>();
-  const related=relatedTerms(query);
   const frequency = new Map<string, number>();
   const candidates: { index: number; matches: string[] }[] = [];
   for (let i = 0; i < start; i++) {

@@ -93,3 +93,26 @@ it('retrieves relevant earlier records even when the question uses different man
   const rows=[person('The sealer stopped after a roll change','0'),luna('Check the splice','1'),...Array.from({length:50},(_,i)=>person('Routine checks complete',String(i+2))),person('Any downtime?','60')];
   expect(conversationWindow(rows).turns).toContain(rows[0]);
 });
+
+describe('finding a paraphrased passage before clipping a pasted handover', () => {
+  for (const [question, fact, correction] of [
+    ['What did we say about downtime?', 'Wrapper stopped for 18 minutes.', 'Correction, it was 12 minutes.'],
+    ['What about waiting?', 'The anodising queue was 47 racks.', 'Actually, 37 racks.'],
+    ['What did we agree about staffing?', 'The headcount was seven.', 'Actually, six.'],
+  ]) it(question, () => {
+    const pasted = person('Signatures collected. '.repeat(950)+fact+' Checks completed.'.repeat(900),'past');
+    const history = [pasted,luna('Understood.','reply'),person(correction,'edit'),
+      ...Array.from({length:85},(_,i)=>person('End of shift.',String(i))),person(question,'now')];
+    const {turns} = conversationWindow(history);
+    expect(turns[0].text).toContain(fact);
+    expect(turns[0].text.length).toBeLessThanOrEqual(12000);
+    expect(turns[2].text).toBe(correction);
+    expect(readColleagueAsk({turns}).ok).toBe(true);
+    expect(pasted.text.length).toBeGreaterThan(30000);
+  });
+  it('keeps an exact label ahead of repeated related vocabulary', () => {
+    const pasted = person('A '.repeat(5500)+'Stopped '.repeat(450)+'B '.repeat(3700)+'Downtime register Z90.'+' C'.repeat(4000),'past');
+    const {turns} = conversationWindow([pasted,person('Which downtime register?', 'now')]);
+    expect(turns[0].text).toContain('Downtime register Z90.');
+  });
+});

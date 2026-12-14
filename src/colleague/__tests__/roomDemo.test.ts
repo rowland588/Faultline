@@ -22,6 +22,8 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');
     expect(state?.analysis?.rows[1].value).toBe('Sorry, Line B.');
     expect(state?.analysis?.rows[2].value).toBe('Final correction: Line C.');
+    expect(state?.analysis?.rows[4].value).toBe('Monarch stopped for 12 minutes.');
+    expect(state?.words).toMatch(/downtime.*stopped for 12 minutes.*Line C/);
   });
   it('opens for an invitation without taking ordinary customer requests', () => {
     expect(demoStart('Luna, show them.')).toBe(true);
