@@ -217,6 +217,9 @@ ok(await review.getByText(/demo-carton-2026-11-10.csv/).isVisible() &&
 await speakInDemo('Add the follow-up shift', /2\.1 after the revised trial/);
 ok(await review.getByText(/demo-carton-2026-11-14.csv · 2.1 min/).isVisible(),
   'phone adds the follow-up and recalculates the observed jam rate');
+await review.getByText('What if this shift is corrected?', {exact:true}).click();
+ok(await review.getByText(/As recorded · 2\.10 min.*Updated shift · 3\.30 min/).isVisible(),
+  'the demo distinguishes a reviewed reading from an amended posting');
 await speakInDemo('Animate this', /film is in Artifacts/);
 const film = demo.frameLocator('iframe[title^="Demo film"]');
 await film.getByRole('button', { name: 'Play', exact: true }).waitFor();

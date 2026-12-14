@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Late shift corrections · 14 December 2026
+
+Replaying the synthetic five-shift action on 61be7633 changed the September trial from 7.80 to 1.20 min/scheduled h when the source posting changed. Action outcomes now use the original metric inputs saved at linking, only while the corresponding source remains in scope. A changed posting suspends the comparison. Re-reviewing the same pair retains the prior edition in the action, reports and action_outcomes. Existing notes use the same stored signatures. New links also keep the reviewed source name. See recovery-loss-action-outcome.mjs and the measured action example in the room demo.
+
 ## Walk corrections and handover · 14 December 2026
 
 The synthetic phone journey exposed a lost spoken observation on a fast switch to text and two conflicting measurements in an issued PDF. Text now saves an eligible final observation first. Walk summaries, investigations, titles and local recall read the correction while the transcript stays intact. A matching approved assignment with a local receipt appears once. Check scripts/acceptance/luna-drawer.mjs for the resumed walk, report, later workbook change and simulated recovery. Physical microphone and real restore remain separate checks.

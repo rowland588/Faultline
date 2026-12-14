@@ -84,6 +84,8 @@ export async function saveOutcomePlan(
     }
     const reviewed = {
       ...plan,
+      baselineFile: before?.facts.recoveryLoss?.fileName,
+      followupFile: after?.facts.recoveryLoss?.fileName,
       baselineSignature: outcomeSignature(before, plan),
       followupSignature: outcomeSignature(after, plan),
     };
@@ -108,7 +110,21 @@ export async function saveOutcomePlan(
       const priorId = outcomeReviewId(actionId, prior);
       if (!(await items.getKey(priorId))) await items.put({ ...previous, id: priorId, updatedAt: at });
     }
-    if (reviewed.followupId) await items.put({ ...stored, id: outcomeReviewId(actionId, reviewed) });
+    if (reviewed.followupId) {
+      const reviewId = outcomeReviewId(actionId, reviewed);
+      const replaced = (await items.get(reviewId)) ??
+        (prior && outcomeReviewId(actionId, prior) === reviewId ? previous : undefined);
+      if (replaced && (replaced.projectId !== projectId || replaced.testId !== stored.testId))
+        throw new Error('This measurement belongs to different work.');
+      const old = planFromNote(replaced);
+      // A changed source is a new edition. Metadata-only edits and retries
+      // still update one reading. Preserve the earlier inputs atomically.
+      if (replaced && old && ((old.baselineSignature && old.baselineSignature !== reviewed.baselineSignature) ||
+          (old.followupSignature && old.followupSignature !== reviewed.followupSignature))) {
+        await items.add({ ...replaced, id: reviewId + ':prior:' + crypto.randomUUID(), updatedAt: at });
+      }
+      await items.put({ ...stored, id: reviewId });
+    }
     await items.put(stored);
     await tx.done;
     signalWrite();

@@ -18,7 +18,7 @@ import { DemoSop, DemoTracker, type TrackerEdit } from './RoomShowcaseMedia';
 import { ranked, type RoomDemo } from './roomDemo';
 import { lessonAt } from './roomTutorial';
 import { capacityView, evidenceLog, handoverView, lossView, projectView, stopLog } from './demoLive';
-import { roomOutcome } from './roomOutcome';
+import { roomOutcome, roomShiftAmendment } from './roomOutcome';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
 import { ChartCard, ReportPresentBody, ResultTable } from './AiOutputs';
 import type { ConvReport } from '../lib/data/outputs';
@@ -70,11 +70,16 @@ export function RoomLessonExample({
     return <ReportPresentBody report={projectView(demo.selected)} results={losses.results} charts={new Map()} />;
   }
   const review = roomOutcome(!!demo.outcomeFollowup);
+  const amendment = demo.outcomeFollowup && roomShiftAmendment();
   return <section className="room-demo-project" aria-label="Measured action outcome">
     <h2>{review.action.what}</h2>
     <p>{review.action.who} · applied {review.action.doneOn}</p>
     {review.readings.length > 0 && <ChartCard chart={review.chart} version={1} results={review.results} animated />}
     <ul>{review.readings.map(r => <li key={r.id}>{r.source} · {r.value} min/scheduled hour · {r.basis}</li>)}</ul>
+    {amendment && <details>
+      <summary>What if this shift is corrected?</summary>
+      <p>As recorded · {amendment.recorded?.toFixed(2)} min/scheduled hour. Updated shift · {amendment.updated?.toFixed(2)} min/scheduled hour. Review the change before using it. The earlier reading stays in the action history.</p>
+    </details>}
     {demo.outcomeFollowup
       ? <button type="button" onClick={() => respond('Animate this')}>Animate this chart</button>
       : <button type="button" onClick={() => respond('Add the follow-up shift')}>Add the follow-up shift</button>}

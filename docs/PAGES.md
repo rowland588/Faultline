@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Actions · changed shift evidence · 14 December 2026
+
+Open Measured outcome. “As recorded” identifies the value reviewed before a source change. Review updated shifts shows the new comparison for checking. Save measurement links accepts this edition and retains the prior one under Earlier measurements. A retry leaves one edition. Customer, DMAIC and overview PDFs distinguish changed readings from accepted comparisons. Removing access to a source also withholds its reading.
+
 ## Changing a reading on a walk
 
 Say “The sealer stopped for 18 minutes” then “Correction, 12 minutes, not 18.” The printed report uses the original time. The walk keeps both phrases. Switch to Text to write another observation. Commands and mixed drafts still need review.

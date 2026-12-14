@@ -77,21 +77,25 @@ try {
     const { addLineToFactory } = await import('/src/lib/lines.ts');
     const line = await addLineToFactory('North training carton line');
     await db.updateWorkspace({
-      ...line,
+      ...line, clientName:'Sample Cartons',
       crew: 4, labourRatePerHour: 20, labourBurden: 1,
       packsPerMin: 40, marginPerPack: 0.1, materialsPerPack: 0.3,
       lossEngineEconomics: { version: 1, savedAt: Date.now(), crew: 4, labourRatePerHour: 20, labourBurden: 1,
         packsPerMin: 40, marginPerPack: 0.1, scrapPerReject: 0.3, labourPerHourPence: 8000 },
     });
+    const {setActiveClient} = await import('/src/lib/activeClient.ts');
+    const other = await addLineToFactory('North training carton line');
+    await db.updateWorkspace({...other,clientName:'Other Produce'});
+    setActiveClient('Sample Cartons');
     const create = name => db.createProject(name, '#2b6984', 'Sam Field', undefined, 'board', 'dmaic', 'line-recovery', { lineIds: [line.id] });
     const peer = await create('North training label recovery');
     const { newLunaFolder } = await import('/src/colleague/lunaFolder.ts');
-    const folder = newLunaFolder({ id: crypto.randomUUID(), at: Date.now(), name: 'North training carton recovery' });
+    const folder = newLunaFolder({ id: crypto.randomUUID(), at: Date.now(), name: 'North training carton recovery', client: 'Sample Cartons' });
     await db.putStudy(folder);
     const job = await db.createProject(folder.name, '#2b6984', 'Sam Field', undefined, 'board', 'dmaic', 'line-recovery', {
       engagementId: folder.id, lineIds: [line.id],
     });
-    return { peer: peer.id, job: job.id };
+    return { peer: peer.id, job: job.id, folder: folder.id };
   });
 
   await openRecovery(jobs.peer);
@@ -163,6 +167,17 @@ try {
   await product.fill('Standard carton');
   await measurement.getByRole('button', { name: 'Save measurement links' }).click();
   await measurement.getByText('Measurement links saved.').waitFor();
+  // Late correction from the shift clerk. The September trial was reviewed at
+  // 52/400 * 60 = 7.80. Rebooking 8 min cannot silently replace it with 1.20.
+  const trialId = await page.evaluate(async ({id, name}) => {
+    const db = await import('/src/db.ts');
+    const failed = (await db.listStudies(id)).find(s => s.facts.recoveryLoss?.fileName === name);
+    const item = failed.facts.recoveryLoss.input.ledger.find(x => x.reasonCode === 'guide-jam');
+    item.minutes = 8;
+    await db.patchStudy(failed.id,{facts:failed.facts});
+    return failed.id;
+  }, {id:jobs.job,name:files.failed});
+  // check rebooking
   await page.reload({ waitUntil: 'commit' });
   if (!await page.getByRole('dialog').count()) await page.getByRole('button').filter({ hasText: action }).first().click();
   measurement = await openMeasurement();
@@ -171,7 +186,10 @@ try {
   const earlier = measurement.locator('details').filter({ has: page.locator('summary', {hasText:'Earlier measurements (3)'}) });
   await earlier.locator('summary').click();
   assert.ok((await earlier.innerText()).includes(files.failed));
-  assert.ok((await earlier.innerText()).includes('7.80 min/scheduled h'));
+  assert.match(await earlier.innerText(), /As recorded/);
+  assert.match(await earlier.innerText(), /7\.80 min\/scheduled h/);
+  assert.doesNotMatch(await earlier.innerText(), /1\.20 min\/scheduled h/);
+  assert.match(await earlier.innerText(), /changed since linking/);
   console.log('PASS  Revised trial preserved the unsuccessful shift, baseline and original action');
   assert.ok(await t.wide() <= 1, 'Outcome editor fits a 390px phone');
   console.log('PASS  Incompatible products withhold the change; matching shifts reopen at 6.00 and 2.10 min/scheduled h');
@@ -194,6 +212,8 @@ try {
     assert.ok(start >= 0, name + ' PDF contains a distinct measured-outcomes section');
     const section = paper.slice(start);
     for (const expected of [action, files.before, files.after, files.failed, files.second, files.third, '3.00 min/scheduled h', '4.50 min/scheduled h', '7.80 min/scheduled h']) assert.ok(section.includes(expected), 'Missing from ' + name + ' comparison: ' + expected);
+    assert.match(section, /changed since linking/);
+    assert.ok(!section.includes('1.20 min/scheduled h'));
     assert.ok(paper.includes(owner), 'Missing action owner: ' + name);
     checkResult(section);
     assert.ok(!paper.includes(files.peer), 'Private same-line peer shift excluded: ' + name);
@@ -250,13 +270,77 @@ try {
   assert.equal(own[0].comparison.followup.value, 2.1);
   assert.equal(own[0].comparison.delta, -3.9);
   assert.equal(own[0].earlierMeasurements.length, 3);
-  assert.equal(own[0].earlierMeasurements[2].followup.value, 7.8);
+  const superseded = own[0].earlierMeasurements[2];
+  assert.equal(superseded.followup.value, 7.8);
+  assert.equal(superseded.followup.id, trialId);
+  assert.equal(superseded.status, 'limited');
+  assert.equal(superseded.delta, undefined);
+  assert.match(superseded.limits.join(' '), /changed since linking/);
   assert.equal(own[0].earlierMeasurements[2].followup.source, files.failed);
   assert.deepEqual(own[0].earlierMeasurements.map(r=>[r.date,r.followup.value]),[['2026-11-08',3],['2026-10-05',4.5],['2026-09-14',7.8]]);
   console.log('PASS Aug-Dec history saved and recalled',own[0].earlierMeasurements.map(r=>[r.date,r.followup.value]));
   assert.match(own[0].comparison.limits.join(' '), /cannot establish cause or a sustained improvement/);
   assert.ok(!JSON.stringify(turns).includes(files.peer), 'The other project’s source must not reach either model round');
   console.log('PASS  Dictated project question calls the live reader and passes the two source shifts, result and limit into the next mocked model round');
+  const separation = await page.evaluate(async ({folder,taskId}) => {
+    const db = await import('/src/db.ts');
+    const {setActiveClient} = await import('/src/lib/activeClient.ts');
+    const {actionOutcomes} = await import('/src/capabilities/actionOutcomes.ts');
+    const {chatsInFolder} = await import('/src/colleague/lunaFolder.ts');
+    const [chat] = chatsInFolder(await db.listAllStudies(),folder);
+    const ctx = {conversationId:chat.id,now:Date.now()};
+    setActiveClient('Other Produce');
+    const denied = await actionOutcomes.run(ctx,{actionId:taskId});
+    setActiveClient('Sample Cartons');
+    const allowed = await actionOutcomes.run(ctx,{actionId:taskId});
+    return {denied,allowed};
+  },{folder:jobs.folder,taskId:source.taskId});
+  assert.equal(separation.denied.ok,false);
+  assert.ok(!JSON.stringify(separation.denied).includes(files.failed));
+  assert.equal(separation.allowed.data.actions[0].id,source.taskId);
+  console.log('PASS  A same-name line at another customer cannot recall this trial');
+
+  // A subsequent amendment to the current shift must leave the accepted
+  // December reading traceable after a review, a retry and a reload.
+  await page.evaluate(async ({id,name})=>{
+    const db = await import('/src/db.ts');
+    const last = (await db.listStudies(id)).find(s=>s.facts.recoveryLoss?.fileName===name);
+    last.facts.recoveryLoss.input.ledger.find(x=>x.reasonCode==='guide-jam').minutes=22;
+    await db.patchStudy(last.id,{facts:last.facts});
+  },{id:jobs.job,name:files.after});
+  async function reopen() {
+    await openRecovery(jobs.job);
+    await page.getByRole('button',{name:'Open Actions'}).click();
+    await page.getByRole('button').filter({hasText:action}).first().click();
+    return openMeasurement();
+  }
+  measurement = await reopen();
+  const review = measurement.getByRole('button',{name:'Review updated shifts'});
+  await review.waitFor();
+  const save = measurement.getByRole('button',{name:'Save measurement links'});
+  assert.ok(await save.isDisabled());
+  assert.match(await measurement.innerText(), /As recorded · 2\.10 min/);
+  await review.click();
+  assert.match(await measurement.innerText(), /3\.30 min/);
+  for(let i=0;i<2;i++){
+    await save.click();
+    await measurement.getByText('Measurement links saved.').waitFor();
+    await save.waitFor();
+  }
+  await page.reload({waitUntil:'commit'});
+  measurement = await reopen();
+  await measurement.locator('summary').filter({hasText:'Earlier measurements (4)'}).click();
+  assert.match(await measurement.innerText(), /Superseded reading/);
+  assert.match(await measurement.innerText(), /As recorded · 2\.10 min/);
+  assert.match(await measurement.innerText(), /fell by 2\.70/);
+  const kept = await page.evaluate(async ({id,taskId})=>{
+    const db = await import('/src/db.ts');
+    const notes = await db.listTestItems(id,{includeOutcomeLinks:true});
+    return {tasks:(await db.listPaceTodos(id)).map(t=>t.id),
+      archived:notes.filter(n=>n.id.includes(':prior:') && n.testId.endsWith(taskId)).map(n=>JSON.parse(n.note).followupSignature)};
+  },{id:jobs.job,taskId:source.taskId});
+  assert.deepEqual(kept,{tasks:[source.taskId],archived:['[400,[14]]']});
+  console.log('PASS  A reviewed correction and retry kept one task, the original reading and one amendment');
 } catch (error) {
   console.error(page.url(), '\n', (await page.locator('body').innerText().catch(() => '')).slice(-3500));
   await t.browser.close();
