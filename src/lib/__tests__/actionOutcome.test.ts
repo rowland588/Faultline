@@ -1,3 +1,4 @@
+import {effectText} from '../../colleague/walkEffect';
 import { describe, expect, it } from 'vitest';
 import { measureActionOutcome, outcomeSignature, type OutcomePlan } from '../actionOutcome';
 import type { ToolStudy } from '../study';
@@ -134,4 +135,12 @@ describe('keeping the reviewed shift when a source changes', () => {
       expect(read({followupSignature:signature}).followup).toBeUndefined();
     }
   });
+});
+
+it('walk readback gives both readings and withholds an unsupported difference',()=>{
+  const text=effectText(read());
+  expect(text).toContain('6.00');
+  expect(text).toContain('2.10');
+  expect(text).toContain('cannot establish cause');
+  expect(effectText(read({},[baseline]))).not.toContain('fell by');
 });

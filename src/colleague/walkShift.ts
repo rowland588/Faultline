@@ -7,6 +7,8 @@ import {walkReadings} from './walkReadings';
 
 export function shiftRequest(text:string){
   const s=text.toLowerCase().trim().replace(/[’]/g,"'").replace(/^(?:hey )?luna[, ]+/,'').replace(/^(?:please |can you |could you )+/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ');
+  if(/^(?:did (?:(?:the |our |those )?(?:completed )?actions?) (?:work|make a difference|improve performance)|what (?:was the impact|changed after the actions)|show me (?:the )?action outcomes)(?: (?:from|on) this walk)?$/.test(s))return 'effect';
+  if(/^(?:which (?:completed )?actions (?:still )?(?:need (?:checking|evidence|a comparison|verifying)|have no evidence)|what still needs measuring)$/.test(s))return 'unmeasured';
   if(/^(?:(?:give me|prepare|read out|summarise) (?:a |the |my )?shift handover|what (?:should|do) (?:i|we) (?:tell|hand over to) (?:the )?next shift|shift handover)$/.test(s))return 'shift';
   if(/^(?:who (?:owns what|is doing what)|(?:read back|list|show me|what are) (?:the |our )?(?:walk )?actions)(?: (?:from|for|on) this walk)?$/.test(s))return 'actions';
   if(/^(?:which actions (?:still )?(?:need|are missing|have no) (?:an? )?(?:owners?|deadlines?|due dates?)(?: (?:or|and) (?:an? )?(?:owners?|deadlines?|due dates?))?|what(?:'s| is) missing from (?:the |our )?actions)$/.test(s))return /owner/.test(s)&&!/deadline|date/.test(s)?'owners':!/owner/.test(s)&&/deadline|date/.test(s)?'dates':'gaps';
@@ -15,7 +17,7 @@ export function shiftRequest(text:string){
 type Request=NonNullable<ReturnType<typeof shiftRequest>>;
 type Action=Pick<PaceTodoRow,'state'|'who'|'what'|'due'|'sources'|'workspaceId'|'projectId'>;
 type Scope={id:string;line?:string;project?:string};
-export function linkedActions(rows:readonly Action[],scope:Scope){
+export function linkedActions<T extends Action>(rows:readonly T[],scope:Scope){
   return rows.filter(a=>scope.line&&a.workspaceId===scope.line&&a.projectId===scope.project&&
     a.sources?.some(s=>s.kind==='conversation'&&s.id===scope.id));
 }
@@ -56,7 +58,9 @@ export async function walkShift(request:Request,study:ToolStudy,history:Colleagu
     if(!ws||ws.archived||(project&&(!p||p.archivedAt||p.deletedAt))||
       (before.client&&ws.clientName!==before.client)||(!before.client&&before.several))return answer();
     const rows=linkedActions(await listAllPaceTodos(),{id:study.id,line,project});
+    const effect=request==='effect'||request==='unmeasured'
+      ? await (await import('./walkEffect')).walkEffect(rows,project,line,request==='unmeasured'):undefined;
     if((await activeClientNow()).client!==before.client)return 'The customer changed. Reopen this walk before continuing.';
-    return answer(rows);
+    return effect??answer(rows);
   }catch{return answer();}
 }

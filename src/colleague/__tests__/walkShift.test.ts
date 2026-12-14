@@ -47,4 +47,9 @@ it('re-reads ownership and completion from a saved walk instead of repeating an 
   expect(await read()).toContain('Helen');
   await patchPaceTodo('tin-1',{state:'done'});
   expect(await read()).toContain('No open actions');
+  for(const q of ['Luna, did the actions work?', 'Luna, which actions still need evidence?']){
+    const answer=(await walkReportTurn(chat.id,q,40))?.words;
+    expect(answer).toContain('Helen');
+    expect(answer).toContain('No linked comparison');
+  }
 });

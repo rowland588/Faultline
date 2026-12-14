@@ -49,6 +49,9 @@ try{
   await input.fill('Give me a shift handover');
   await page.locator('button[aria-label="Send"]:visible').click();
   await page.locator('.ai-turns:visible').getByText(/Latest walk observations.*Doubles at the prover/s).first().waitFor();
+  await input.fill('Did the actions work?');
+  await page.locator('button[aria-label="Send"]:visible').click();
+  await page.locator('.ai-turns:visible').getByText(/couldn’t verify the linked actions|No completed actions are linked/).last().waitFor();
   assert.equal(seen.length,2,'grounded checks and their source need no further model request');
   console.log('PASS typed opening, quiet mic, follow-up in voice, transcript and return to chat');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-900));throw e;}
