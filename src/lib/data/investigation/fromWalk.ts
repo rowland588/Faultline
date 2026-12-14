@@ -1,3 +1,4 @@
+import {estimatedFigure,walkChecks} from './walkChecks';
 /* A WALK, FILED AS FINDINGS (lib/data/investigation/model). What was said and photographed on a walk, in order, put into the model by code:
  * the stage it was said at (the last stage named — "now in mixing", "floor 4, the prover"), the line, the TIMWOODS waste its words
  * describe, each figure said with a unit as a measurement STATED on the walk (a figure Luna read from a photo as MEASURED, from that
@@ -13,7 +14,10 @@ const STAGES: readonly { id: string; name: string; icon: StageIcon; says: RegExp
   { id: 'intake', name: 'Sack tip / intake', icon: 'sack', says: /\b(?:sack tip|intake|goods in|silos?|book(?:ed|ing)? in)\b/ },
   { id: 'weigh', name: 'Weigh-off', icon: 'scale', says: /\bweigh[- ]?off\b/ },
   { id: 'mixing', name: 'Mixing', icon: 'mixer', says: /\bmix(?:ing|er|ers|es)\b/ },
-  { id: 'divider', name: 'Divider', icon: 'divider', says: /\b(?:divider|dividing|accurist|moulder|rounder)\b/ },
+  { id: 'divider', name: 'Divider', icon: 'divider', says: /\b(?:divider|dividing|checkweigher|accurist|moulder|rounder)\b/ },
+  { id: 'diverter', name: 'Diverter', icon: 'generic', says: /\bdiverter\b/ },
+  { id: 'press', name: 'Press', icon: 'generic', says: /\b(?:dough press|press settings|presses|baker perkins)\b/ },
+  { id: 'filling', name: 'Tin filling', icon: 'generic', says: /\b(?:tin filling|tin filler|deposit into tins)\b/ },
   { id: 'prover', name: 'Prover', icon: 'prover', says: /\bprov(?:er|ers|ing)\b/ },
   { id: 'oven', name: 'Oven', icon: 'oven', says: /\b(?:oven|ovens|baking)\b/ },
   { id: 'cooling', name: 'Cooling', icon: 'generic', says: /\bcool(?:er|ing)\b/ },
@@ -100,7 +104,7 @@ export function investigationFromWalk(lines: readonly WalkLine[], meta: WalkMeta
       const b = bucket(st); b.photos.push(id);
       for (const fig of figuresIn(l.read ?? '')) {
         const mid = 'm' + (measurements.length + 1);
-        measurements.push({ id: mid, label: fig.said, value: fig.value, unit: fig.unit, source: 'measured', from: 'Read from photo ' + photos.length + ' — check against the photo', stage: st.id });
+        measurements.push({ id: mid, label: fig.said, value: fig.value, unit: fig.unit, source: estimatedFigure(l.read??'',fig.said)?'estimated':l.read?.startsWith('Visual review ·')?'stated':'measured', from: 'Read from photo ' + photos.length + ' — check against the photo', stage: st.id });
         b.measures.push(mid);
       }
       continue;
@@ -115,12 +119,13 @@ export function investigationFromWalk(lines: readonly WalkLine[], meta: WalkMeta
     for (const fig of figuresIn(text)) {
       const mid = 'm' + (measurements.length + 1);
       const line = lineIn(text);
-      measurements.push({ id: mid, label: fig.said, value: fig.value, unit: fig.unit, source: 'stated', from: 'Said at ' + clock(l.at), stage: st.id, ...(line ? { line } : {}) });
+      measurements.push({ id: mid, label: fig.said, value: fig.value, unit: fig.unit, source: estimatedFigure(text,fig.said)?'estimated':'stated', from: 'Said at ' + clock(l.at), stage: st.id, ...(line ? { line } : {}) });
       b.measures.push(mid);
     }
     if (ACTION.test(text)) actions.push({ id: 'a' + (actions.length + 1), text: sentence(text, 160), stage: st.id });
     if (OPEN.test(text)) { b.open.push(sentence(text, 160)); openItems.push(st.name + ': ' + sentence(text, 160)); }
   }
+  openItems.push(...walkChecks(lines.map(l=>[l.text,l.read].filter(Boolean).join(' '))));
   const findings: Finding[] = stages.flatMap((st): Finding[] => {
     const b = byStage.get(st.id);
     if (!b || (!b.said.length && !b.photos.length)) return [];

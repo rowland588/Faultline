@@ -1,3 +1,4 @@
+import {walkChecks} from '../lib/data/investigation/walkChecks';
 import { walkReadings } from './walkReadings';
 /* A WALK BUILT INTO A REPORT AS IT HAPPENS (10 December — Rowland: "build this note into a report, it will be a report we're sending
  * out … when the walk ends, a finished report to hand to someone").
@@ -34,16 +35,16 @@ const bare = (s: string) => clean(s).replace(/^(?:(?:hey|ok(?:ay)?|right|so)[,\s
 /** "build this note into a report, it will be a report we're sending out", "make a walk report from this", "turn the walk into a report". */
 export function walkReportAsk(text: string): { audience?: Audience } | null {
   const s = bare(text).toLowerCase();
-  const into = /^(?:build|turn|make|write|put|convert|change)(?: up)? (?:this|the|our|my|today'?s)(?: (?:note|notes|walk|line walk))?(?: up)? (?:in ?to|as) (?:a |an |the )?(?:walk |line walk |gemba |visit |investigation )?report\b/.test(s);
-  const from = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk |line walk |gemba |visit )?report (?:from|of|on|out of) (?:this|the|our|my) (?:note|notes|walk|line walk)\b/.test(s);
-  const walkReport = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:walk|line walk|gemba walk|gemba|visit|investigation) report\b/.test(s);
+  const into = /^(?:build|turn|make|write|put|convert|change)(?: up)? (?:this|the|our|my|today'?s)(?: (?:note|notes|walk|line walk))?(?: up)? (?:in ?to|as) (?:a |an |the )?(?:waste walk |walk |line walk |gemba |visit |investigation )?report\b/.test(s);
+  const from = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:waste walk |walk |line walk |gemba |visit )?report (?:from|of|on|out of) (?:this|the|our|my) (?:note|notes|walk|line walk)\b/.test(s);
+  const walkReport = /^(?:make|build|write|start|create|draft)(?: me| us)? (?:a |an |the )?(?:waste walk|walk|line walk|gemba walk|gemba|visit|investigation) report\b/.test(s);
   if (!into && !from && !walkReport) return null;
   const out = /\b(?:send(?:ing)?(?: it)? out|send(?:ing)? (?:it )?to|for (?:the )?(?:customer|client|site|them)|external|share|hand (?:it )?to|going out)\b/.test(s);
   const us = /\b(?:internal|just for (?:us|me)|for us|for me|our own)\b/.test(s);
   return out ? { audience: 'out' } : us ? { audience: 'us' } : {};
 }
 /** "finish the report", "end the walk", "that's the walk done", "done for now". */
-export const walkReportFinish = (text: string): boolean => /^(?:finish|complete|wrap up|close|end|finali[sz]e|finish off)(?: off)?(?: the| my| our| this)? (?:report|walk(?: report)?|walk and (?:the )?report)(?: now| off)?$|^(?:that'?s|that is) (?:the end of )?(?:the |our |my )?walk(?: done| finished| over)?$|^(?:we'?re|i'?m|we are|i am) (?:all )?done(?: for now| here| with the walk)?$|^done for now$|^walk (?:done|over|finished)$/i.test(bare(text));
+export const walkReportFinish = (text: string): boolean => /^(?:finish|complete|wrap up|close|end|finali[sz]e|finish off)(?: off)?(?: the| my| our| this)? (?:waste walk report|report|walk(?: report)?|walk and (?:the )?report)(?: now| off)?$|^(?:that'?s|that is) (?:the end of )?(?:the |our |my )?walk(?: done| finished| over)?$|^(?:we'?re|i'?m|we are|i am) (?:all )?done(?: for now| here| with the walk)?$|^done for now$|^walk (?:done|over|finished)$/i.test(bare(text));
 /** "how's the report looking", "show me the report so far". */
 export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (?:the |my |our )?report(?: looking| going| coming on)?$|^(?:show|open)(?: me)? (?:the |my |our )?(?:walk )?report(?: so far)?$|^(?:the )?report so far$/i.test(bare(text));
 
@@ -85,6 +86,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
     if (ACTION.test(words)) actions.push(words);
     if (OPEN.test(words)) open.push(words);
   });
+  const checks=walkChecks([...said,...photos]);
   const reading = f.photoDocs?.confirmed;
   const times = turns.map(t => t.at);
   const first = times.length ? Math.min(...times) : now;
@@ -97,6 +99,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
       state.audience === 'out' ? 'Prepared to be sent out.' : 'Prepared for our own use.',
       `${said.length} observation${said.length === 1 ? '' : 's'}, ${photos.length} photo${photos.length === 1 ? '' : 's'}, ${actions.length} action${actions.length === 1 ? '' : 's'}.`,
     ].join(' ') },
+    ...(checks.length?[{id:state.reportId+'-checks',kind:'text' as const,heading:'Suggested checks before drawing conclusions',text:list(checks,'')}]:[]),
     { id: `${state.reportId}-seen`, kind: 'text', heading: 'What we saw and said', text: list(said, 'Nothing was said on the walk yet.') },
     ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, ''), photos: pictures }] : []),
     ...(reading ? [{ id: `${state.reportId}-board`, kind: 'text' as const, heading: `From the board: ${reading.title}`, text: list(reading.lines.map(l => l.text), '') }] : []),
@@ -151,6 +154,15 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
     if (state?.status === 'building') void saveWalkReport(cid, now).catch(e => console.warn('the walk report draft could not be saved', e));
     return { words: `Noted as a house rule for your reports: ${rule.text} It is used in this report and every one after.` };
   }
+  const completeWaste=walkReportFinish(text)&&/\bwaste walk report\b/i.test(text);
+  if(completeWaste&&state?.status==='done')return {words:'This walk report is already finished. Open it in Artifacts.'};
+  if(completeWaste&&!state){
+    const evidence=turnsOfConversation(factsOfConversation(study)).some(t=>!t.struck&&(t.kind==='photo'||(t.kind!=='reply'&&!!(t.text||t.heard)?.trim()&&!isControl(t.text||t.heard||''))));
+    if(!evidence)return {words:'I need an observation or a photo before I can make a report.'};
+    await setState({status:'building',audience:'us',reportId:uid(),askedAt:now,startedAt:now});
+    return finishWalkReport(cid,now);
+  }
+  if(completeWaste&&state?.status==='asked')return {words:'Shall I use the report audience we discussed? Say yes to start or no to cancel.'};
   const ask = walkReportAsk(text);
   if (ask && state?.status !== 'building') {
     const audience: Audience = ask.audience ?? 'out';

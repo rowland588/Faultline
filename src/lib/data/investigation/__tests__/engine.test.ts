@@ -26,7 +26,8 @@ describe('a walk filed into the model', () => {
   });
   it('files figures said as stated and figures read from a photo as measured, from that photo', () => {
     const stated = inv.measurements.filter(m => m.source === 'stated').map(m => m.value + ' ' + m.unit);
-    expect(stated).toEqual(expect.arrayContaining(['50 times', '1 minute'.replace('minute', 'min'), '37 °C']));
+    expect(stated).toEqual(expect.arrayContaining(['50 times', '37 °C']));
+    expect(inv.measurements.filter(m=>m.source==='estimated').map(m=>m.value+' '+m.unit)).toContain('1 min');
     const read = inv.measurements.filter(m => m.source === 'measured');
     expect(read.map(m => m.value)).toEqual([890, 892.1]);
     expect(read[0].from).toMatch(/photo 1/);

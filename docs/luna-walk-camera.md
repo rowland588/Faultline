@@ -9,3 +9,9 @@ Review photo sends the selected image and up to two recent spoken or typed obser
 ## Exercise
 
 Run scripts/acceptance/luna-walk-camera.mjs with the standard synthetic Vite session, then repeat with HALL=1. The browser simulates the microphone, file picker and gateway including a failed review and retry. The walkJourney tests check that only approved readings follow their own photo into both report builders. Physical device capture, background suspension and real visual accuracy still require device testing.
+
+## Waste walk findings
+
+Say “Luna, complete the waste walk report” in a note with evidence. With no existing draft this builds a private report directly. It never sends anything. A building report keeps its agreed audience. An already finished report stays unchanged.
+
+Exercise a diverter build-up, a double at the prover, a visually estimated container weight and a second sighting of the same unweighed container. Check the suggested verification steps, the separate process stages and the estimate label in the investigation. No weight, hourly rate or action is generated from the check prompts. Figures a reviewer accepts from Luna’s visual suggestions remain reported readings unless independently measured. The prompts use recognised wording and cannot identify duplicate objects from images alone.
