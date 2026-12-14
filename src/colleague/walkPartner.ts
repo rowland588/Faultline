@@ -1,3 +1,4 @@
+import {checkIntent} from './walkFollowUp';
 import {activeClientNow} from '../lib/activeClient';
 import {getStudy} from '../db';
 import {pictureForAssistant} from '../tools/talk/talkPictures';
@@ -111,7 +112,7 @@ export async function partnerTurn(cid:string,text:string,rows:ColleagueTurn[],co
 }
 export function discussWalk(rows:ColleagueTurn[],text:string,note:Parameters<typeof captureLabel>[0]){
   if(captureLabel(note)!=='Walk')return false;
-  if(/^luna[, ]/i.test(text.trim())&&partnerQuestion(text))return true;
+  if(/^luna[, ]/i.test(text.trim())&&(partnerQuestion(text)||checkIntent(text)))return true;
   if(!partnerOn(rows))return false;
   if(partnerQuestion(text))return true;
   if(/^(?:please )?(?:add|make|create|draft|write|assign|send|open|go to|show|start|finish|end|stop|save|record|update|change|delete|set|export|hand over|build|give me|remind|take me)\b/.test(clean(text)))return false;

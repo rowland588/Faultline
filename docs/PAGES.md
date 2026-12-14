@@ -751,3 +751,4 @@ Read it saves the background result to its original chat before clearing the not
 
 Walk discussion and room example · Ask “Read the display in the first photo” to revisit an earlier setting. A missing position prompts for a photo. Report approval is unchanged.
 Walk follow-ups · The last photo reading anchors a detail question or a request for the next image.
+Walk discussion · Ask what to check next, why that one, or for the next check. The original observation stays in the report. Suggested checks do not become assignments.

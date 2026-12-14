@@ -39,3 +39,15 @@ it('separates instructions from evidence',()=>{
   expect(compareRequest('Luna compare photos two and five')).toEqual([2,5]);
   expect(story(said('Luna compare photos two and five')).evidence).toEqual([]);
 });
+
+import {followUpCheck} from '../walkFollowUp';
+it('uses corrected evidence and withholds checks from missing, withdrawn or unapproved material',()=>{
+  const question='What should I check next?';
+  const empty=[said('No doubles at the prover'),{...said('Skip left without weighing'),struck:true},{...pic('draft'),walkReview:'Overweight mass 45 kg'}];
+  expect(followUpCheck(question,empty,isControl)).toContain('specific observation');
+  const rows=[said('Overweight mass 45 kg'),said('Correction, 42 kg not 45')];
+  const reply:ColleagueTurn={id:'a',at:22,kind:'reply',byCode:true,walkAdvice:true,text:followUpCheck(question,rows,isControl)};
+  expect(reply.text).toContain('excess above target');
+  expect(followUpCheck('Why that one?',[...rows,reply],isControl)).toContain('42 kg');
+  expect(followUpCheck('Why that one?',[reply],isControl)).toContain('evidence has changed');
+});

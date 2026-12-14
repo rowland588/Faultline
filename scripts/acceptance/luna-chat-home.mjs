@@ -38,8 +38,15 @@ try{
   assert.match(seen[1],/Doubles at the prover/);
   assert.match(seen[1],/Trace the first double/);
   await page.getByRole('button',{name:'Photo',exact:true}).waitFor();
+  await page.waitForFunction(()=>window.__ear?.running);
+  await page.evaluate(()=>window.__say('What should I check next?'));
+  await thread.getByText(/Trace where the first double appears/).waitFor();
   await page.locator('[data-voice-chat]:visible').click();
   await page.locator('.ai-turns:visible').getByText('Match the same tin at prover exit.').waitFor();
+  await input.fill('Why that one?');
+  await page.locator('button[aria-label="Send"]:visible').click();
+  await page.locator('.ai-turns:visible').getByText(/Walk note — “Doubles at the prover”/).first().waitFor();
+  assert.equal(seen.length,2,'grounded checks and their source need no further model request');
   console.log('PASS typed opening, quiet mic, follow-up in voice, transcript and return to chat');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-900));throw e;}
 finally{await t.browser.close();}

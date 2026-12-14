@@ -1,3 +1,4 @@
+import {checkIntent} from './walkFollowUp';
 import {partnerQuestion} from './walkPartner';
 import {walkStory} from './walkStory';
 import { walkReadings } from './walkReadings';
@@ -28,7 +29,7 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
     }
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
-    if (!words || skipWalkEvidence(words)||(turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
+    if (!words || skipWalkEvidence(words)||(turns[i+1]?.walkAdvice&&(partnerQuestion(words)||checkIntent(words)))) return;
     out.push({ at: t.at, kind: 'said', text: words });
   });
   return out;
