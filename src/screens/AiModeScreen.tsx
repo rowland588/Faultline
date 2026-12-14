@@ -908,9 +908,12 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       e.abort();
       return typingRef.current;
     }
+    const draft=typingRef.current;
+    const prefix=base.current;
     const c = await e.stop();
-    const text = joinWords(base.current, c.words);
-    setBox(text);
+    const text = joinWords(prefix, c.words);
+    // Voice teardown can finish after the first keystroke back in chat.
+    if(typingRef.current===draft&&!ear.current)setBox(text);
     return text;
   };
   const onTrouble = useRef<(t: Trouble, e: Ear) => void>(() => undefined);
@@ -3141,6 +3144,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     clearTurn();
     stopSpeaking();
     voiceOn.current = false;
+    const wasDictating=spoken.current;
     const capture = keepObservation && takingDownRef.current && !sending.current;
     const fromRoom = roomDown.current;
     try {
@@ -3149,7 +3153,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       // A tap on Text can beat voice endpointing. Keep the last observation
       // in the original walk before making the composer available for typing.
       // A command, confirmation or mixed manual draft stays editable.
-      if (capture && !fromRoom && pending && spoken.current && !base.current.trim()
+      if (capture && !fromRoom && pending && wasDictating && !base.current.trim()
         && noteKeeps(pending, todayISO()) && !walkControl(pending) && !voiceCommand(pending)) {
         const cid = await ensure();
         await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),kind:'said',heard:pending,...(me ? {who:me} : {})});

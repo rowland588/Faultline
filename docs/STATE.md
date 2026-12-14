@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Shift handover and action questions
+
+In a conversational walk, ask for a shift handover, owners, missing deadlines, overdue actions or work due today. Only current-line, current-project actions linked to this conversation are read. Unavailable records are distinct from an empty list. Handover shows the latest three observations, up to three open actions sorted by due date and the last two action notes. No assignments, sends or PDF changes.
+
+## Return to a walk · 14 December 2026
+
+Ask what to check next, why that one, or for the next check. Suggestions follow the recorded order in the current walk, using the existing report rules. No actions are assigned or marked complete. Corrections, quiet mode, missing evidence and yesterday’s saved walk are covered in walkStory and walkJourney. The voice-to-text switch preserves a new draft when the previous microphone finishes stopping. The room example and luna-chat-home exercise the spoken and typed flow.
+
 ## Walk photo follow-ups
 
 Visual follow-ups use the stable photo ID on the last answer. Missing references require clarification. The spoken reply identifies its photo, including when deliberately retained as a suggestion.

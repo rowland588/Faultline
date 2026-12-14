@@ -191,3 +191,25 @@ it('only approves a spoken review when the photo is unambiguous',async()=>{
   expect(lines[0].read).toBeUndefined();
   expect(lines[1].read).toContain('green');
 });
+
+it('resumes checks from the saved walk with evidence, without assuming completion',async()=>{
+  const cid='resume-checks';
+  await putStudy(newConversation({id:cid,at:yesterday,name:'Walk',note:true,startedWalk:true}));
+  await said(cid,yesterday,'Luna, work with me');
+  await said(cid,yesterday+1,'Doubles at the prover');
+  await said(cid,yesterday+2,'Skip left without weighing');
+  let at=now;
+  async function ask(text:string){
+    await said(cid,++at,text);
+    const answer=await walkReportTurn(cid,text,++at);
+    if(answer)await appendTurn(patchStudy,cid,{id:'answer'+at,at,kind:'reply',byCode:true,walkAdvice:answer.walkAdvice,text:answer.words});
+    return answer?.words;
+  }
+  expect(await ask('What should I check next?')).toContain('first double');
+  expect(await ask('Why that one?')).toContain('Doubles at the prover');
+  expect(await ask('Next check')).toContain('gross and empty');
+  expect(await ask('What evidence supports that?')).toContain('Skip left without weighing');
+  expect(await ask('Next check')).toContain('covers the checks');
+  await said(cid,++at,'Luna just listen');
+  expect(await ask('What should I check next?')).toBeUndefined();
+});
