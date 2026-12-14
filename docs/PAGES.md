@@ -753,3 +753,4 @@ Walk discussion and room example 路 Ask 鈥淩ead the display in the first photo鈥
 Walk follow-ups 路 The last photo reading anchors a detail question or a request for the next image.
 Walk discussion 路 Ask what to check next, why that one, or for the next check. The original observation stays in the report. Suggested checks do not become assignments.
 Walk conversation 路 Shift handover, ownership, missing dates, overdue and due-today questions read the current linked actions. Notes are labelled separately.
+Walk conversation 路 Did the actions work? reads current linked measurements. Which actions still need evidence? filters out comparable pairs.

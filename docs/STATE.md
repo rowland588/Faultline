@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Completed walk actions
+
+Read linked shift comparisons for completed actions or ask which still need evidence. Respect current project and line, changed sources and measurement limits. Conversation only, no report edits or automatic verification.
+
 ## Shift handover and action questions
 
 In a conversational walk, ask for a shift handover, owners, missing deadlines, overdue actions or work due today. Only current-line, current-project actions linked to this conversation are read. Unavailable records are distinct from an empty list. Handover shows the latest three observations, up to three open actions sorted by due date and the last two action notes. No assignments, sends or PDF changes.
