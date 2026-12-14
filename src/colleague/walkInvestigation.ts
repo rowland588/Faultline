@@ -12,7 +12,7 @@ import type { ConvReport } from '../lib/data/outputs';
 import { investigationFromWalk, investigationReport, photoKey, preHandoverChecks, type CheckIssue, type HouseRule, type Investigation, type WalkLine } from '../lib/data/investigation';
 import { factsOfConversation, turnsOfConversation } from './conversation';
 import { walkOf, placeSpoken } from './walks';
-import { isControl, type WalkReportState } from './walkReport';
+import { skipWalkEvidence, type WalkReportState } from './walkReport';
 
 /** The walk in order: what was said (never a command to her) and each photo with what she read from it. */
 export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>): WalkLine[] {
@@ -28,7 +28,7 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
     }
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
-    if (!words || isControl(words)||(turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
+    if (!words || skipWalkEvidence(words)||(turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
     out.push({ at: t.at, kind: 'said', text: words });
   });
   return out;
@@ -39,7 +39,7 @@ export function walkInvestigation(study: Pick<ToolStudy, 'id' | 'name' | 'facts'
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
   const inv=investigationFromWalk(walkLinesOf(study), { id: state.reportId, audience: state.audience, ...(place ? { place } : walk?.title ? { place: walk.title } : {}), ...(title ? { title } : {}) });
-  const story=walkStory(turnsOfConversation(factsOfConversation(study as ToolStudy)),isControl);
+  const story=walkStory(turnsOfConversation(factsOfConversation(study as ToolStudy)),skipWalkEvidence);
   const suggestions=turnsOfConversation(factsOfConversation(study as ToolStudy)).filter(t=>!t.struck&&t.walkAdvice&&t.walkIncluded&&t.text).map(t=>'Suggestion for review · '+t.text);
   return {...inv,keyPoints:[...story.points,...suggestions,...inv.keyPoints]};
 }

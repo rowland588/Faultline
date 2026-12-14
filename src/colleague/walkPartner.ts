@@ -21,12 +21,40 @@ export function startPartner(text:string){
   const s=clean(text);
   return opensPartnerWalk(text)||/^(?:please )?(?:work with me|talk me through (?:this|the) walk|think (?:this )?through with me|talk to me as we go|help me investigate this|walk with me)(?: (?:on|during|through) (?:this|the) (?:waste |line )?walk)?$/.test(s);
 }
+const ordinals='zero first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const cardinals='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 export function requestedPhoto(text:string,rows:readonly ColleagueTurn[]){
   const s=clean(text);
-  const key=/\b(?:photo|picture|image|screen|display|dial)s?\b(?: (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)?/.exec(s);
-  if(!key||! /^(?:please )?(?:read|describe|look at|check|analyse|what (?:does|can|is|do|are|about)|can you (?:see|read|look|check|tell|make out)|how about)\b/.test(s))return;
+  // Resolve only direct visual follow-ups against the last reply, never another walk or a stale position.
+  if(/^(?:please )?(?:(?:read|check|look at|describe) (?:(?:it|that|that one) again|the same (?:photo|picture|image)(?: again)?)|what (?:about|does it say (?:in|on)) (?:the )?(?:top|bottom|upper|lower|left|right)(?: (?:left|right))?(?: corner| side| row| number| reading| display)?|(?:what about|show me) the (?:next|previous) one|can you read (?:it|that|the numbers?) again)$/.test(s)){
+    const active=rows.filter(t=>!t.struck);
+    const last=active[active.length-1];
+    if(last&&['said','typed'].includes(last.kind)&&clean(words(last))===s)active.pop();
+    const reply=active[active.length-1];
+    if(!reply?.walkPhotoId||reply.kind!=='reply')return null;
+    const sequence=active.filter(t=>t.kind==='photo');
+    const index=sequence.findIndex(t=>t.id===reply.walkPhotoId);
+    if(index<0)return null;
+    return sequence[index+(s.endsWith('next one')?1:s.endsWith('previous one')?-1:0)]||null;
+  }
+  if(!/^(?:please )?(?:read|describe|look at|check|analyse|what (?:does|can|is|do|are|about)|can you (?:see|read|look|check|tell|make out)|how about)\b/.test(s))return;
+  // A screen can be the subject of the question, e.g. “read the display in the first photo”.
+  const key=/\b(?:photo(?:graph)?|picture|image)s?\b/.exec(s)??/\b(?:screen|display|dial)s?\b/.exec(s);
+  if(!key)return;
   const photos=rows.filter(t=>!t.struck&&t.kind==='photo');
-  const n=key[1]?Number(key[1])||'zero one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(key[1]):photos.length;
+  const before=s.slice(0,key.index).trim();
+  const after=s.slice(key.index+key[0].length).trim();
+  const ordinal=before.split(' ').pop()||'';
+  const position=ordinals.indexOf(ordinal);
+  const label=after.replace(/^(?:(?:number|no\.?)\s+|#\s*)/,'').split(/[^\w]/)[0];
+  const index=cardinals.indexOf(label);
+  let n=photos.length;
+  if(/\b(previous|penultimate|second[- ]to[- ]last)$/.test(before))n--;
+  else if(position>0)n=position;
+  else if(/^\d+(st|nd|rd|th)$/.test(ordinal))n=parseInt(ordinal,10);
+  else if(index>=0)n=index;
+  else if(/^\d+$/.test(label))n=Number(label);
+  else if(/^(?:number\b|#|no\.)/.test(after))return null;
   return photos[n-1]||null;
 }
 export const partnerQuestion=(text:string)=>requestedPhoto(text,[])!==undefined||/^(?:what (?:about|do you (?:think|make|see)|would you|should (?:i|we)|could (?:cause|explain)|else|does (?:that|this) mean|are we missing|can (?:we|you) (?:conclude|infer))|where (?:would you|should (?:i|we))|how (?:about|do we|would you|can we|could we)|why (?:is that|would|do you)|could (?:that|this|it) be|does (?:this|that) (?:mean|explain|fit)|challenge (?:that|me|my thinking)|talk me through (?:that|this)|why$)\b/i.test(clean(text));
@@ -70,7 +98,10 @@ export async function partnerTurn(cid:string,text:string,rows:ColleagueTurn[],co
     if(result.ok&&!result.calls?.length&&result.reply.trim()&&!/^[{`[]/.test(result.reply.trim())){
       const response=result.reply.trim().slice(0,950);
       const figures=(s:string)=>s.replace(/(\d),(?=\d{3}\b)/g,'$1').match(/\d+(?:\.\d+)?/g)||[];
-      if(photo)return {words:'Provisional photo reading. '+response,walkAdvice:true};
+      if(photo){
+        const position=rows.filter(t=>!t.struck&&t.kind==='photo').findIndex(t=>t.id===photo.id)+1;
+        return {words:'Provisional photo reading. Photo '+position+'. '+response,walkAdvice:true,walkPhotoId:photo.id};
+      }
       const known=new Set(figures(storyContext(rows,control)+' '+text));
       if(figures(response).some(n=>!known.has(n)))return {words:'I can’t verify a figure in that answer. Let’s check the recorded values first.'};
       return {words:response,walkAdvice:true};
@@ -82,6 +113,7 @@ export function discussWalk(rows:ColleagueTurn[],text:string,note:Parameters<typ
   if(captureLabel(note)!=='Walk')return false;
   if(/^luna[, ]/i.test(text.trim())&&partnerQuestion(text))return true;
   if(!partnerOn(rows))return false;
+  if(partnerQuestion(text))return true;
   if(/^(?:please )?(?:add|make|create|draft|write|assign|send|open|go to|show|start|finish|end|stop|save|record|update|change|delete|set|export|hand over|build|give me|remind|take me)\b/.test(clean(text)))return false;
   return true;
 }

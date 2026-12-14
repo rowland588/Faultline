@@ -2000,9 +2000,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; walkAdvice?:boolean; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
+  const saidByCode = async (cid: string, wr: { words: string; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
     const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.walkPhotoId?{walkPhotoId:wr.walkPhotoId}:{}), ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {

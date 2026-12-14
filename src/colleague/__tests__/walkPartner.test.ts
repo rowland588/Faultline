@@ -61,3 +61,36 @@ it('starts a current walk from chat without converting general discussion or fut
   expect(startPartner('I’m going on a waste walk tomorrow with photos')).toBe(false);
   expect(startPartner('I’m going on a waste walk with photos, just listen')).toBe(false);
 });
+it('selects the requested walk image even when a later image shows a different setting',()=>{
+  const rows=[picture,{...picture,id:'removed',struck:true},{...picture,id:'middle'},{...picture,id:'latest'}];
+  for(const text of ['Read the display in the first photo','What can you see in the 1st picture?','Look at photo number one']){
+    expect(requestedPhoto(text,rows)?.id).toBe('p');
+  }
+  expect(requestedPhoto('What about the previous image?',rows)?.id).toBe('middle');
+  expect(requestedPhoto('Read the second photograph',rows)?.id).toBe('middle');
+  expect(requestedPhoto('Check the last image',rows)?.id).toBe('latest');
+  expect(requestedPhoto('Check the fourth picture',rows)).toBeNull();
+  expect(requestedPhoto('Read the previous image',[picture])).toBeNull();
+});
+it('continues from the exact image across speech and typing and stops when the reference is lost',()=>{
+  const answer={...suggestion,walkPhotoId:picture.id};
+  const second={...picture,id:'second'};
+  const rows=[picture,second,answer];
+  const q='What about the bottom left?';
+  expect(requestedPhoto(q,[...rows,{...said(q),kind:'typed',text:q}])).toBe(picture);
+  expect(requestedPhoto('What about the next one?',rows)).toBe(second);
+  expect(requestedPhoto('What about the previous one?',rows)).toBeNull();
+  expect(requestedPhoto('Read it again',[second,answer])).toBeNull();
+  expect(requestedPhoto(q,[...rows,suggestion])).toBeNull();
+  expect(requestedPhoto(q,[...rows,{...picture,id:'new'}])).toBeNull();
+  expect(requestedPhoto('Read it again',[{...picture,struck:true},second,answer])).toBeNull();
+});
+it('keeps unanswered requests out of findings and preserves the actual observation',()=>{
+  const s=newConversation({id:'missing',name:'walk',at:1,note:true,startedWalk:true});
+  s.facts={...s.facts,turns:[start,said('Read the third photo',2),said('What about the bottom left?',3),said('The waste skip left without weighing',4)]};
+  const r=buildWalkReport(s,{status:'building',audience:'us',askedAt:5,reportId:'r'},6);
+  expect(r.said).toBe(1);
+  expect(walkLinesOf(s)).toHaveLength(1);
+  expect(JSON.stringify(r.report)).not.toMatch(/third photo|bottom left/i);
+  expect(JSON.stringify(r.report)).toContain('without weighing');
+});

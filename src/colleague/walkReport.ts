@@ -1,4 +1,4 @@
-import {discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
+import {requestedPhoto,discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
 import {acceptVisual,compareRequest,recapRequest,walkStory} from './walkStory';
 import {walkChecks} from '../lib/data/investigation/walkChecks';
 import { walkReadings } from './walkReadings';
@@ -57,6 +57,9 @@ export function isControl(text: string): boolean {
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
+// Visual questions remain in the transcript even if the image is unavailable.
+export const skipWalkEvidence=(text:string)=>isControl(text)||requestedPhoto(text,[])!==undefined;
+
 const ACTION = /\b(?:action|actions|need(?:s)? to|we (?:will|must|should)|must|to do|follow[- ]up|chase|fix|replace|order|agreed|owner|by (?:monday|tuesday|wednesday|thursday|friday|tomorrow|next week))\b/i;
 const OPEN = /\?|\b(?:not sure|don'?t know|check (?:with|whether|if)|find out|unclear|query)\b/i;
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -67,7 +70,7 @@ export interface WalkReportBuilt { report: ConvReport; said: number; photos: num
 /** The report, from the note as it stands. Pure. */
 export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>, state: WalkReportState, now: number): WalkReportBuilt {
   const f = factsOfConversation(study as ToolStudy) as Facts;
-  const story=walkStory(turnsOfConversation(f),isControl);
+  const story=walkStory(turnsOfConversation(f),skipWalkEvidence);
   const turns = walkReadings(turnsOfConversation(f)).filter(t => !t.struck);
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
@@ -84,7 +87,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
     }
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
-    if (!words || isControl(words) || (turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
+    if (!words || skipWalkEvidence(words) || (turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
     said.push(`${clock(t.at)} — ${words}`);
     if (ACTION.test(words)) actions.push(words);
     if (OPEN.test(words)) open.push(words);
@@ -141,7 +144,7 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   return { ...built, artifactId: artifact.id };
 }
 
-export interface WalkReportTurn { walkAdvice?:boolean; words: string; artifact?: { id: string; title: string } }
+export interface WalkReportTurn { walkAdvice?:boolean; walkPhotoId?:string; words: string; artifact?: { id: string; title: string } }
 const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '' : 's'}, ${b.photos} photo${b.photos === 1 ? '' : 's'} and ${b.actions} action${b.actions === 1 ? '' : 's'}`;
 
 /** A line in a note, read for the report: ask, yes/no, how is it, finish. Undefined when the line is not about the report — then, while
@@ -159,7 +162,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
     if(facts.walkReport?.status==='building')await saveWalkReport(cid,now);
     return {words:facts.walkReport?.status==='done'?'Kept in the walk. The finished report is unchanged.':'Kept as a suggestion for the report.'};
   }
-  if(recapRequest(text))return {words:walkStory(turnsOfConversation(factsOfConversation(study)),isControl).recap};
+  if(recapRequest(text))return {words:walkStory(turnsOfConversation(factsOfConversation(study)),skipWalkEvidence).recap};
   const approval=acceptVisual(text);
   if(approval){
     const facts=factsOfConversation(study) as Facts;
@@ -180,7 +183,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   }
   const pair=compareRequest(text);
   if(pair){
-    try{return {words:await (await import('./walkCompare')).compareWalk(cid,pair,isControl)};}
+    try{return {words:await (await import('./walkCompare')).compareWalk(cid,pair,skipWalkEvidence)};}
     catch{return {words:'Comparison unavailable. Check the saved photos and try again.'};}
   }
   const state = (factsOfConversation(study) as Facts).walkReport;
@@ -197,7 +200,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   const completeWaste=walkReportFinish(text)&&/\bwaste walk report\b/i.test(text);
   if(completeWaste&&state?.status==='done')return {words:'This walk report is already finished. Open it in Artifacts.'};
   if(completeWaste&&!state){
-    const evidence=turnsOfConversation(factsOfConversation(study)).some(t=>!t.struck&&(t.kind==='photo'||(t.kind!=='reply'&&!!(t.text||t.heard)?.trim()&&!isControl(t.text||t.heard||''))));
+    const evidence=turnsOfConversation(factsOfConversation(study)).some(t=>!t.struck&&(t.kind==='photo'||(t.kind!=='reply'&&!!(t.text||t.heard)?.trim()&&!skipWalkEvidence(t.text||t.heard||''))));
     if(!evidence)return {words:'I need an observation or a photo before I can make a report.'};
     await setState({status:'building',audience:'us',reportId:uid(),askedAt:now,startedAt:now});
     return finishWalkReport(cid,now);
@@ -225,7 +228,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   }
   if (state?.status === 'building' && walkReportFinish(text)) return finishWalkReport(cid, now);
   if(!isControl(text)&&discussWalk(history,text,facts)){
-    const t=await partnerTurn(cid,text,history,isControl);
+    const t=await partnerTurn(cid,text,history,skipWalkEvidence);
     if(state?.status==='building')void saveWalkReport(cid,now).catch(()=>undefined);
     return t;
   }
