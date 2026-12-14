@@ -1,3 +1,4 @@
+import { walkReadings } from './walkReadings';
 /* AI MODE — A CONVERSATION WITH THE COLLEAGUE (8 November; the shared contract §3).
  *
  * Rowland, 8 November: two modes over one application. AI Mode is a conversation in which Claude works Faultline only
@@ -335,7 +336,8 @@ export function conversationTitle(f: ColleagueFacts, fallback: string): string {
   if (typeof f.named === 'string' && f.named.trim()) return f.named.trim();
   const cur = currentThread(f.threads ?? []);
   if (cur) return cur.title;
-  const first = turnsOfConversation(f).find(t => t.kind === 'typed' || t.kind === 'said');
+  const turns = turnsOfConversation(f);
+  const first = (f.note ? walkReadings(turns) : turns).find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said'));
   const w = (first?.text ?? first?.heard ?? '').trim();
   return w ? (w.length > 60 ? `${w.slice(0, 57).trimEnd()}…` : w) : fallback;
 }

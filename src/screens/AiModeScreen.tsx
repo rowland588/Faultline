@@ -140,7 +140,7 @@ import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuest
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { resumeIntent } from '../colleague/resume';
 import { pickRecall, recallIntent, recallNone, recallSays } from '../colleague/recall';
-import { finishWalkReport, walkReportTurn } from '../colleague/walkReport';
+import { finishWalkReport, isControl as walkControl, walkReportTurn } from '../colleague/walkReport';
 import { handOverTurn } from '../colleague/handOver';
 import { handOverIntent } from '../colleague/handIntent';
 import { ContinueChip, lastChatOf, type LastChat } from '../colleague/ContinueChip';
@@ -2795,7 +2795,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         const workBrief = captureWork({conversation:cid,operation,prepared,facts:context,history:turns,sourceTurn,
           open:workOpen || fromDashboardShelf ? work : null,outputs:outs,selection:drilled.current});
         await appendTurn(patchStudy, cid, { id: operation, workBrief, at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
-        if (!heard) setBox('');
+        if (!heard && (!wasSpoken || typingRef.current.trim() === text)) setBox('');
         setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
         const resuming = previous?.kind === 'reply' && previous.answering && retryWords(text);
@@ -3092,12 +3092,34 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     vMove({ type: 'open' });
     vMove({ type: 'mute' });
   }, [hall, walk, talkOn, speakOn, setTalkOn, setSpeakOn]);
-  const closeVoice = async () => {
+  const switchingToText = useRef(false);
+  const closeVoice = async (keepObservation = false) => {
+    if (switchingToText.current) return;
+    switchingToText.current = true;
+    const finishSwitch = () => { switchingToText.current = false; };
     cancelReopen();
     clearTurn();
     stopSpeaking();
     voiceOn.current = false;
-    if (ear.current) await stopListening();
+    const capture = keepObservation && takingDownRef.current && !sending.current;
+    const fromRoom = roomDown.current;
+    try {
+      if (fromRoom) await stopRoom();
+      const pending = (ear.current ? await stopListening() : typingRef.current).trim();
+      // A tap on Text can beat voice endpointing. Keep the last observation
+      // in the original walk before making the composer available for typing.
+      // A command, confirmation or mixed manual draft stays editable.
+      if (capture && !fromRoom && pending && spoken.current && !base.current.trim()
+        && noteKeeps(pending, todayISO()) && !walkControl(pending) && !voiceCommand(pending)) {
+        const cid = await ensure();
+        await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),kind:'said',heard:pending,...(me ? {who:me} : {})});
+        if (typingRef.current.trim() === pending) setBox('');
+      }
+    } catch {
+      setSaid({text:'I couldn’t finish saving the last phrase. Check the note before continuing.',bad:true});
+    } finally {
+      finishSwitch();
+    }
     setVoice(false);
     vMove({ type: 'close' });
     if (hall && !takingDown) onHallExit?.();
@@ -3545,7 +3567,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <div className="ai-box-wrap">
               <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
                 placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
-                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); setBox(e.target.value); }}
+                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); spoken.current = false; setBox(e.target.value); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
             </div>
             <div className="ai-tools">
@@ -3639,11 +3661,11 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
-          onChat={() => void closeVoice()} onEnd={takingDown ? endNote : closeVoice} />
+          onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} />
       ) : (
         <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
-          onChat={() => void closeVoice()} onEnd={takingDown ? endNote : closeVoice} bar={!!dock || !shown} />
+          onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} bar={!!dock || !shown} />
       ))}
       <Sheet open={checking !== null} onClose={() => setChecking(null)} title="Before you walk the floor">
         <div className="ai-check-in" data-floor-check>

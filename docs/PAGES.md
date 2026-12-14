@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Changing a reading on a walk
+
+Say “The sealer stopped for 18 minutes” then “Correction, 12 minutes, not 18.” The printed report uses the original time. The walk keeps both phrases. Switch to Text to write another observation. Commands and mixed drafts still need review.
+
 ## Customer history · 14 December 2026
 
 A customer's Walk notes, Resume, search and spoken continuation use the same customer selection. In All customers, look for the owner beside a walk. Open Unassigned work separately in the drawer for personal conversations and notes. A personal project keeps its own history when opened. Changing the selected customer never reassigns a conversation.

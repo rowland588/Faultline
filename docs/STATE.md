@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Walk corrections and handover · 14 December 2026
+
+The synthetic phone journey exposed a lost spoken observation on a fast switch to text and two conflicting measurements in an issued PDF. Text now saves an eligible final observation first. Walk summaries, investigations, titles and local recall read the correction while the transcript stays intact. A matching approved assignment with a local receipt appears once. Check scripts/acceptance/luna-drawer.mjs for the resumed walk, report, later workbook change and simulated recovery. Physical microphone and real restore remain separate checks.
+
 ## Customer walk continuity · 14 December 2026
 
 In a two-customer phone exercise a third, unassigned walk appeared under both customers. Named views and local recall now use customerHistory. A customer stamp and a known line owner must agree. Personal work remains separately reachable. The extended luna-customer-workspace exercise verifies stored IDs across a switch, conflicting historical attribution and All customers. The drawer exercise checks interruption, issued evidence and clean-device recovery on a simulated service. These are owner-side navigation checks. Server permissions and physical audio remain separate gates.

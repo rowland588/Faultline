@@ -1,3 +1,4 @@
+import { walkReadings } from './walkReadings';
 /* A LIVE WALK (9 December 2026). Rowland talks while he walks the line. Luna keeps every word and
  * every photograph. She stops replying when he tells her to, and she stays quiet through a long
  * stretch until he addresses her again.
@@ -265,7 +266,7 @@ export interface WalkNoteLine {
 export function walkReceipt(turns: readonly WalkNoteLine[]): string {
   const lines: string[] = ['Here is what the walk holds.'];
   let photos = 0;
-  for (const t of turns) {
+  for (const t of walkReadings(turns)) {
     if (t.struck || t.kind === 'reply') continue;
     if (t.kind === 'photo') {
       photos += 1;

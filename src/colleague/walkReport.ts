@@ -1,3 +1,4 @@
+import { walkReadings } from './walkReadings';
 /* A WALK BUILT INTO A REPORT AS IT HAPPENS (10 December — Rowland: "build this note into a report, it will be a report we're sending
  * out … when the walk ends, a finished report to hand to someone").
  *
@@ -63,7 +64,7 @@ export interface WalkReportBuilt { report: ConvReport; said: number; photos: num
 /** The report, from the note as it stands. Pure. */
 export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>, state: WalkReportState, now: number): WalkReportBuilt {
   const f = factsOfConversation(study as ToolStudy) as Facts;
-  const turns = turnsOfConversation(f).filter(t => !t.struck);
+  const turns = walkReadings(turnsOfConversation(f)).filter(t => !t.struck);
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
   const said: string[] = []; const actions: string[] = []; const open: string[] = []; const photos: string[] = []; const pictures: ReportPhoto[] = [];
