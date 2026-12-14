@@ -1,3 +1,4 @@
+import {relatedTerms} from './recallTerms';
 import type { GatewayTurn } from './conversation';
 
 // Leave room for matching exchanges, attached photos and the current task inside the gateway's limits.
@@ -82,16 +83,17 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
   const previous = turns[questionIndex - 1];
   const context = query.size <= 4 && previous?.role === 'colleague' && previous.text.length <= 500
     ? terms(previous.text) : new Set<string>();
+  const related=relatedTerms(query);
   const frequency = new Map<string, number>();
   const candidates: { index: number; matches: string[] }[] = [];
   for (let i = 0; i < start; i++) {
-    const matches = [...terms(turns[i].text)].filter(word => query.has(word) || context.has(word));
+    const matches = [...terms(turns[i].text)].filter(word => query.has(word) || context.has(word) || related.has(word));
     if (!matches.length) continue;
     for (const word of matches) frequency.set(word, (frequency.get(word) ?? 0) + 1);
     candidates.push({ index: i, matches });
   }
   const ranked = candidates.map(({index, matches}) => ({
-    index, score: matches.reduce((sum, word) => sum + (query.has(word) ? 1 : 0.25) / (frequency.get(word) ?? 1), 0),
+    index, score: matches.reduce((sum, word) => sum + (query.has(word) ? 1 : context.has(word) ? 0.25 : 0.18) / (frequency.get(word) ?? 1), 0),
   })).sort((a, b) => b.score - a.score || b.index - a.index);
 
   let left = recallChars;

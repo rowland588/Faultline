@@ -1,3 +1,4 @@
+import {walkPassages} from './recallTerms';
 import type {ColleagueTurn} from './conversation';
 import {walkReadings} from './walkReadings';
 import {stageIn} from '../lib/data/investigation/fromWalk';
@@ -97,11 +98,11 @@ export function walkStory(turns:readonly ColleagueTurn[],control:(s:string)=>boo
 }
 
 // Keep context bounded. Photo contents only enter this index after approval.
-export function storyContext(turns:readonly ColleagueTurn[],control:(s:string)=>boolean){
+export function storyContext(turns:readonly ColleagueTurn[],control:(s:string)=>boolean,question=''){
   const story=walkStory(turns,control);
   const entries=story.evidence;
   return JSON.stringify({route:story.stages,checks:story.points.slice(0,8),
-    evidence:(entries.length<=22?entries:[...entries.slice(0,4),...entries.slice(-18)]).map(e=>e.slice(0,320))});
+    evidence:walkPassages(entries,question).map(e=>e.slice(0,320))});
 }
 
 export function acceptVisual(s:string){

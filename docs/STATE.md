@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Context across long conversations
+
+Ordinary chat and walks retrieve related manufacturing language within the existing context allowance. Walk discussion selects original observations in order, distinguishes voice from typing and retains the same evidence filter. Report evidence stays unchanged.
+
 ## Completed walk actions
 
 Read linked shift comparisons for completed actions or ask which still need evidence. Respect current project and line, changed sources and measurement limits. Conversation only, no report edits or automatic verification.
