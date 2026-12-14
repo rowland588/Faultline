@@ -15,6 +15,7 @@ const STAGES: readonly { id: string; name: string; icon: StageIcon; says: RegExp
   { id: 'weigh', name: 'Weigh-off', icon: 'scale', says: /\bweigh[- ]?off\b/ },
   { id: 'mixing', name: 'Mixing', icon: 'mixer', says: /\bmix(?:ing|er|ers|es)\b/ },
   { id: 'divider', name: 'Divider', icon: 'divider', says: /\b(?:divider|dividing|checkweigher|accurist|moulder|rounder)\b/ },
+  { id: 'collection', name: 'Waste collection', icon: 'generic', says: /\b(?:skip|waste (?:bin|container|collection)|same (?:waste|load) as before|forklift (?:removal|driver))\b/ },
   { id: 'diverter', name: 'Diverter', icon: 'generic', says: /\bdiverter\b/ },
   { id: 'press', name: 'Press', icon: 'generic', says: /\b(?:dough press|press settings|presses|baker perkins)\b/ },
   { id: 'filling', name: 'Tin filling', icon: 'generic', says: /\b(?:tin filling|tin filler|deposit into tins)\b/ },
