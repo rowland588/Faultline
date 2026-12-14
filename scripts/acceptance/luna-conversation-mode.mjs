@@ -1,5 +1,6 @@
 /* ACCEPTANCE — Conversation mode, Luna Hall (23 November, docs/LUNA-ROOM.md §5 C1): mocked gateway —
  * open mode, voice ask, thinking state, reply in the glass area, write card on a confirm. */
+import { readFile } from 'node:fs/promises';
 import { openApp } from '../lib/tocBrowser.mjs';
 
 const t = await openApp({ width: 390, height: 844, mobile: true, serviceWorkers: 'allow', args: ['--disable-gpu', '--disable-webgl'] });
@@ -192,6 +193,20 @@ await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
 await demo.locator('.room-demo-partner li').filter({hasText:'flag the date and missing group'}).waitFor();
 ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
 await demo.getByRole('button',{name:'Pause demo'}).click();
+await demo.getByRole('button',{name:'Prepare meeting'}).click();
+const preview=demo.locator('dialog.consult-room');
+await preview.getByText('Preview client figures',{exact:true}).click();
+const opening=page.waitForEvent('popup');
+await preview.getByText('Approve and present',{exact:true}).click();
+const presentation=await opening;
+const downloading=presentation.waitForEvent('download');
+await presentation.getByText('Download approved HTML',{exact:true}).click();
+const summary=await readFile(await (await downloading).path(),'utf8');
+ok(summary.includes('325 of 370') && summary.includes('Sample packing site') &&
+  !/Line [ABC]|<script/i.test(summary),'demo downloads the approved summary without unselected detail');
+await presentation.getByText('End review',{exact:true}).click();
+await presentation.close();
+await preview.getByText('End review and return privately').click();
 await demo.getByLabel('Choose tutorial chapter').selectOption('5');
 await demo.getByRole('heading',{name:'From uploaded document to SOP'}).waitFor({timeout:35000});
 await demo.locator('.room-demo-transform li').first().waitFor();

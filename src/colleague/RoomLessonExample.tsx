@@ -31,8 +31,8 @@ export function RoomLessonExample({
   if (lesson.id === 'partner') return (
     <><ol className="room-demo-partner">
       <li><b>Client workspace</b><span>Open a visual tree. Press Enter after the purpose to add a condition, then again for a step. Select it and ask Luna what’s missing. Review the suggestion, say “apply changes” and save. Preview the plan for the client. Record the agreed owner and tick off the action under Meeting actions. Link a private follow-up in My work. Reopen results in Data & analysis.</span></li>
-      <li><b>The project</b><span>The finding, the action and the check stay in one place.</span></li>
-      <li><b>The HTML</b><span>Choose Prepare meeting, preview the figures and approve the summary. Download approved HTML in the review tab. It keeps today’s figures when next week’s workbook changes the dashboard.</span></li>
+      <li><b>The project</b><span>The finding, action and check stay together. Unassigned walks stay separate from customer work.</span></li>
+      <li><b>The HTML</b><span>When an update skips a known line or shift, I flag the date and missing group. Choose Prepare meeting to preview and approve a summary. Download approved HTML to keep those figures as the dashboard changes.</span></li>
       <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
     </ol>
     <ConsultantRoom customer="Sample packing site" period="7 December 2026" html={sampleReview} at={Date.UTC(2026,11,7,18)} blocked={demo.playing}/></>
