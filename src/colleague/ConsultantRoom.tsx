@@ -7,7 +7,7 @@ import './consultantRoom.css';
 // No private DOM, links, scripts or source content are copied.
 function renderReview(doc:Document,data:Review,scope:string){
   doc.documentElement.lang='en';
-  const charset=doc.createElement('meta');charset.charset='utf-8';doc.head.prepend(charset);
+  const charset=doc.createElement('meta');charset.setAttribute('charset','utf-8');doc.head.prepend(charset);
   doc.title='Performance against plan';
   const meta=doc.createElement('meta');
   meta.name='viewport';meta.content='width=device-width,initial-scale=1';doc.head.append(meta);

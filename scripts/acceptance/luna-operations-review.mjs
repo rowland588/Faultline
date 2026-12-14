@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {openApp} from '../lib/tocBrowser.mjs';
 import {operationsReviewFiles, expectedOperationsReview as expected} from '../workbook/operations-review-fixture.mjs';
@@ -136,7 +135,15 @@ try {
   const filtered=await opened;
   await filtered.getByText(/Selected line only/).waitFor();
   assert.doesNotMatch(await filtered.locator('body').ariaSnapshot(),/Line A|Line B|Line C|PRIVATE-ROWLAND/);
-  const printed=execFileSync('pdftotext',['-','-'],{input:await filtered.pdf({format:'A4'}),encoding:'utf8'}).replace(/\s+/g,' ');
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf=await getDocument({data:new Uint8Array(await filtered.pdf({format:'A4'}))}).promise;
+  const contents=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const sheet=await pdf.getPage(i);
+    contents.push(...(await sheet.getTextContent()).items.map(item=>item.str));
+  }
+  await pdf.destroy();
+  const printed=contents.join(' ').replace(/\s+/g,' ');
   assert.match(printed,/105 of 120/);
   assert.match(printed,/Selected line only/);
   assert.doesNotMatch(printed,/Line A|Line B|Line C|PRIVATE-ROWLAND|Download approved HTML|End review/);
