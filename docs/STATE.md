@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Customer review editions · 14 December 2026
+
+A filtered operations review on 5c88d7b2 presented 810 of 820 without saying it was one selected line. The corrected site total was 1,280 of 1,300. Review scope now follows the rendered view. Private chat identifies its line. Approved summaries flag limited coverage without revealing the line or workbook filter values. A deliberate save creates an independent HTML artifact with the original dashboard ID, update timestamp and input record IDs in internal metadata. The presentation, browser print and standalone HTML use one allowlist. No account, role, provider or schema changes. See issue #221 for verification status.
+
 ## Customer agreements and file attribution · 13 December 2026
 
 Meeting actions can be closed or reopened on the original Lever Tree, with a saved revision check and reload on conflict. Steps remain proposals. Independently created My work can link back privately. A conversation with conflicting customer, line, method or folder attribution is omitted from the customer index along with its derived cards. Original records remain available separately. This index is a display filter. Owner access still depends on database policy. See issue #221 for deployment evidence.

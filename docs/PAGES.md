@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Approve a customer review · 14 December 2026
+
+In a saved operations dashboard choose Prepare meeting → Preview client figures. The preview shows when a line or workbook filter narrows the figures. Line names and individual results require a separate selection. Approve and present opens a separate tab with Print review and Download approved HTML. Approve and save copy explicitly creates a fixed HTML edition under Artifacts and the attributed customer’s Data & analysis. The live dashboard stays separate. Private preparation remains temporary.
+
 ## Luna · Client workspace · 13 December 2026
 
 Lever Trees → Meeting actions lists each agreement, its condition, owner and due date. Mark it complete or reopen it here. Wait for the saved confirmation. A conflict offers Reload workspace. Proposals stay on the landscape sheet. My work → New workstream can privately reference a proposal. Only explicitly approved material goes into a presentation. Site work and Data & analysis exclude ambiguous ownership, including other threads of the same conversation.

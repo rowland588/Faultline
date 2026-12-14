@@ -108,6 +108,21 @@ async function writeStanding(artifact: HtmlArtifact, extra: { conversationId?: s
   });
 }
 
+// An approved extract is independent of the live recipe. The internal
+// parent reference stays out of the downloadable HTML.
+export async function storeApprovedReview(parent:StandingArtifact, sourceIds:string[], html:string, detail:boolean) {
+  const id=uid(), now=Date.now();
+  const date=new Date(now).toLocaleString('en-GB',{timeZone:'UTC',hour12:false});
+  const title='Approved review · '+(detail?'Line detail':'Summary')+' · '+date+' UTC';
+  const approvedReview={dashboardId:parent.id,dashboardUpdatedAt:parent.updatedAt,sourceIds};
+  await writeStanding({id,reportId:id,reportVersion:1,title,html,at:now,updatedAt:now,approvedReview},
+    {conversationId:parent.conversationId,client:parent.client || parent.recipe?.client,folderId:parent.folderId});
+  const saved=await getStandingArtifact(id);
+  if(saved?.html!==html || saved.approvedReview?.dashboardId!==parent.id)
+    throw Error('Could not confirm the saved copy. Check Artifacts before trying again.');
+  return saved;
+}
+
 export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) => HtmlArtifact): Promise<HtmlArtifact | undefined> {
   const found = await getStandingArtifact(id);
   if (!found) return undefined;

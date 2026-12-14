@@ -1,3 +1,4 @@
+import { reviewCoverage } from './consultantReview';
 import { ConsultantRoom } from './ConsultantRoom';
 import { bindStudyPlot } from './speedPlots';
 import { PdfReadyHost } from '../ui/PdfReady';
@@ -13,7 +14,7 @@ import type { ColleagueTurn } from './conversation';
 import { dashboardDownload, illustratedHtml, type HtmlArtifact } from './htmlArtifacts';
 import type { CapCtx } from '../capabilities/types';
 import { onDataChange } from '../db';
-import { editDashboardDesign, dashboardTimes, exploreDashboard, pinDashboardView, refreshDashboard, resetDashboardView } from './dashboardTracking';
+import { saveReviewEdition, editDashboardDesign, dashboardTimes, exploreDashboard, pinDashboardView, refreshDashboard, resetDashboardView } from './dashboardTracking';
 import { customRange, explorationOn, kpiLabel, presetRange, RANGE_PRESETS, toggleKpi, type DashboardView, type DashboardViewState, type RangePreset } from './dashboardView';
 import { deliverBlob } from '../lib/savePdf';
 import { downloadBoardDocx } from './photoDocs/docx';
@@ -231,13 +232,16 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   } : artifact, live);
   const lookNote = pinned ? 'Pinned for tracking' : exploring ? 'Not pinned' : '';
   const detail = [status, times, lookNote].filter(Boolean).join(' · ');
-  const sourceStatus = sourceUnavailable ? ['Showing the last saved data.', detail].filter(Boolean).join(' ')
+  const sourceStatus = artifact.approvedReview ? 'Approved copy · fixed figures. Check the dashboard for later changes.' : sourceUnavailable ? ['Showing the last saved data.', detail].filter(Boolean).join(' ')
     : live ? 'Live · ' + (detail || 'Checking source data…')
     : canRegen ? 'Figures from the latest data' + (detail ? ' · ' + detail : '') : 'Saved in Artifacts';
   const periodLabel = artifact.viewState?.from && artifact.viewState.to ? artifact.viewState.from + ' – ' + artifact.viewState.to : periods.find(p => p.value === view?.period)?.label;
   const selectedScope = [lineValue,periodLabel].filter(Boolean).join(' · ');
   const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
   const recorded = dated.length ? dated[0].label + (dated.length > 1 ? ' – ' + dated[dated.length - 1].label : '') : '';
+  const coverage=reviewCoverage(artifact);
+  const reviewPeriod=coverage.slice.from && coverage.slice.to ? coverage.slice.from+' – '+coverage.slice.to
+    : coverage.slice.period || recorded;
   const showFilters = canRegen && (periods.length > 0 || lines.length > 0 || kpiIds.length > 0);
   return <div className="luna-art-preview" data-study-open={visible && artifact.format === "observation-sheet" ? true : undefined} data-dashboard-open={visible && hasRecipe ? true : undefined}>
     <div className="luna-art-tools" onPointerDown={event => {
@@ -246,8 +250,9 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
     }}>
       <span role="status" aria-busy={!!updating}>{updating ? <><span className="luna-art-spinner" aria-hidden="true"/>Updating dashboard…</> : sourceStatus}</span>
       {visible && artifact.recipe && shown.includes('data-operations-review') && <ConsultantRoom
-        key={artifact.id} html={shown} customer={artifact.recipe.client} period={periodLabel || recorded}
-        at={artifact.recalculatedAt ?? artifact.updatedAt} blocked={!!(talking || updating || sourceUnavailable || pending !== undefined)} />}
+        key={artifact.id} html={shown} customer={artifact.recipe.client} period={reviewPeriod}
+        notice={coverage.notice} save={async (copy,detail)=>{await saveReviewEdition({...context(),conversationId:cid},artifact,copy,detail);}}
+        at={artifact.recalculatedAt ?? artifact.updatedAt} blocked={!!(talking || updating || latest?.id!==artifact.id || sourceUnavailable || pending !== undefined || (explorationOn(artifact.viewState) && !artifact.viewHtml))} />}
       {canRegen && onTalk && <button className="btn btn-sm" type="button" aria-pressed={!!talking} onClick={onTalk}>{talking ? 'End voice conversation' : 'Talk about this dashboard'}</button>}
       {artifact.recipe?.showDates && <span>{periodLabel || (recorded ? 'Recorded periods · ' + recorded : 'Date coverage unavailable')}</span>}
       {showFilters && <details className="luna-filter-menu"><summary>{selectedScope || 'Filter view'}</summary><span className="luna-art-filters">
