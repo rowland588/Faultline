@@ -25,3 +25,9 @@ Walk so far shows corrected words, captions, approved readings and suggested che
 Try “Luna, compare photos one and two” or “Luna, compare these two” for the latest two. That sends the two selected photos and bounded walk context for comparison. Use “Luna, use that comparison” if only one is pending, or identify the second image by number. Use “Luna, use the review for photo two” to include a single reading. A comparison is stored against its second photo. Check it before approval. Finished reports do not change. Ask “Luna, what have we found so far?” for a local summary.
 
 The phone exercise simulates a camera with canvas video and checks the microphone survives capture, both selected images reach the simulated gateway, and approved findings persist. Run the existing walk-camera acceptance test, walk story, walk journey and investigation suites. Real hardware, speech recognition and model accuracy require separate verification. Never commit customer photos or replay records.
+
+## Discuss the walk
+
+Choose **Work with me** or say “Luna, work with me”. Describe what you see, then ask a follow-up without repeating her name. “What can you see on that screen?” sends the latest walk photo for a provisional interpretation. “Read photo two” selects an earlier picture. Automatic review is a separate switch. Use “Just listen” for quiet capture. “Include that in the report” keeps the previous suggestion separate from observations and actions.
+
+Run scripts/acceptance/luna-walk-partner.mjs with the local acceptance server to check the voice transitions with simulated speech and model responses. Use a real phone to verify recognition in production noise and compare actual model readings with the original displays.

@@ -1,3 +1,4 @@
+import {partnerQuestion} from './walkPartner';
 import {walkStory} from './walkStory';
 import { walkReadings } from './walkReadings';
 /* A WALK AS A TRUSTED INVESTIGATION REPORT (10 December — Rowland: "how is Luna going to be better than Grok? … I need to trust her").
@@ -27,7 +28,7 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
     }
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
-    if (!words || isControl(words)) return;
+    if (!words || isControl(words)||(turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
     out.push({ at: t.at, kind: 'said', text: words });
   });
   return out;
@@ -39,7 +40,8 @@ export function walkInvestigation(study: Pick<ToolStudy, 'id' | 'name' | 'facts'
   const place = walk?.place ? placeSpoken(walk.place) : '';
   const inv=investigationFromWalk(walkLinesOf(study), { id: state.reportId, audience: state.audience, ...(place ? { place } : walk?.title ? { place: walk.title } : {}), ...(title ? { title } : {}) });
   const story=walkStory(turnsOfConversation(factsOfConversation(study as ToolStudy)),isControl);
-  return {...inv,keyPoints:[...story.points,...inv.keyPoints]};
+  const suggestions=turnsOfConversation(factsOfConversation(study as ToolStudy)).filter(t=>!t.struck&&t.walkAdvice&&t.walkIncluded&&t.text).map(t=>'Suggestion for review · '+t.text);
+  return {...inv,keyPoints:[...story.points,...suggestions,...inv.keyPoints]};
 }
 
 export interface DrawnInvestigation { inv: Investigation; report: ConvReport; checks: CheckIssue[] }

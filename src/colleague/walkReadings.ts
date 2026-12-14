@@ -51,13 +51,15 @@ export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
     if(match){
       const [,part,prefix,to,u,from,oldUnit]=match;
       const inline=part.trim().length>0;
-      const prev=inline?t:out[out.length-1];
+      let position=out.length-1;
+      while(position>=0&&['reply','photo'].includes(out[position].kind||''))position--;
+      const prev=inline?t:out[position];
       if(prev && !prev.struck && (prev.kind==='said'||prev.kind==='typed') &&
           prev.who===t.who && t.at>=prev.at && t.at-prev.at<=120000 && (!oldUnit || unit(oldUnit)===unit(u))){
         const text=corrected(inline?part.trim():words(prev),prefix,to,u,from);
         if(text){
-          if(!inline)out.pop();
-          out.push({...prev,text});
+          if(inline)out.push({...prev,text});
+          else out[position]={...prev,text};
           continue;
         }
       }

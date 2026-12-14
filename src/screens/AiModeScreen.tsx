@@ -1,3 +1,5 @@
+import {manufacturingBrief} from '../colleague/manufacturing';
+import {startPartner} from '../colleague/walkPartner';
 import { selectEdition } from '../lib/data/mediaEdition';
 import { availableBooks, captureWork, pendingRequest, prepareWork, recoveredDocument, retryWords, sameFiles, workChanged, workRef, type PreparedWork } from '../colleague/workBrief';
 import { conversionSource } from '../colleague/creationPlan';
@@ -1589,7 +1591,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       const revision = !site && !writing && sid.current === cid
         ? openDocumentRevision(request, target, reports, artifacts) : undefined;
       const turnContext = () => ({...ctx(), readingWords: latestWords});
-      const workingPreferences = () => [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked)].filter(Boolean).join('\n');
+      const workingPreferences = () => [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
@@ -1991,9 +1993,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
+  const saidByCode = async (cid: string, wr: { words: string; walkAdvice?:boolean; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
     const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {
@@ -2079,6 +2081,10 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
       /* THE WALK BUILT INTO A REPORT (10 December, colleague/walkReport): asked, confirmed, built as the walk goes, finished at its end */
       if (isNote(noted) || takingDownRef.current) {
+        if(startPartner(text)){
+          walkModeRef.current='replying';setWalkMode('replying');
+          await patchStudy(cid,cur=>({facts:{...cur.facts,liveWalk:'replying',noteOrigin:'walk'} as ToolStudy['facts']}));
+        }
         const wr = await walkReportTurn(cid, text, Date.now());
         if (wr) { await saidByCode(cid, wr, spokenNow, started); return true; }
       }
@@ -2702,7 +2708,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       /* A WALK COMMAND (10 December): "continue our walk in U3 divider", "start a walk on the filler", or the place after Start walk —
          read in code, no AI asked, nothing kept in this chat. */
       if (text) {
-        const place = askPlace.current && takingDownRef.current && readWalkCue(text).kind === 'none' ? placeAnswer(text) : undefined;
+        const place = askPlace.current && takingDownRef.current && !startPartner(text) && readWalkCue(text).kind === 'none' ? placeAnswer(text) : undefined;
         if (askPlace.current && takingDownRef.current) askPlace.current = false;
         const workReply = !place && !takingDownRef.current && !sourceTurn && !folderId && !roomDemo
           ? await runWork(text,session?.user.id||'') : undefined;
@@ -3377,8 +3383,10 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),kind:'said',heard:pending,...(me?{who:me}:{})});
     if(typingRef.current.trim()===pending)setBox('');
   };
+  const [walkPhoto,selectWalkPhoto]=useState('');
+  const [reviewPhotos,setReviewPhotos]=useState(false);
   const walkCamera=takingDown&&(voice||turns.some(t=>t.kind==='photo'&&!t.struck))?
-    <WalkCamera turns={turns} ensure={ensure} save={addPhotos} pause={pauseForPhoto} voice={voice} listening={listening} quiet={walkMode!=='replying'}/>:null;
+    <WalkCamera chosen={walkPhoto} pick={selectWalkPhoto} auto={reviewPhotos} enable={setReviewPhotos} talk={s=>void send(s)} turns={turns} ensure={ensure} save={addPhotos} pause={pauseForPhoto} voice={voice} listening={listening} quiet={walkMode!=='replying'}/>:null;
   const panel = <ContextPanel onRegister={(file, client) => { setCtxSheet(false); setDocPicked({ file, client, register: true }); }} onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 

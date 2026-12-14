@@ -1,3 +1,4 @@
+import {discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
 import {acceptVisual,compareRequest,recapRequest,walkStory} from './walkStory';
 import {walkChecks} from '../lib/data/investigation/walkChecks';
 import { walkReadings } from './walkReadings';
@@ -52,7 +53,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return !!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return startPartner(t)||includePartner(t)||!!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -83,11 +84,12 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
     }
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
-    if (!words || isControl(words)) return;
+    if (!words || isControl(words) || (turns[i+1]?.walkAdvice&&partnerQuestion(words))) return;
     said.push(`${clock(t.at)} — ${words}`);
     if (ACTION.test(words)) actions.push(words);
     if (OPEN.test(words)) open.push(words);
   });
+  const recommendations=turns.filter(t=>t.walkAdvice&&t.walkIncluded&&t.text).map(t=>t.text||'');
   const checks=walkChecks([...said,...photos]);
   const reading = f.photoDocs?.confirmed;
   const times = turns.map(t => t.at);
@@ -102,6 +104,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
       `${said.length} observation${said.length === 1 ? '' : 's'}, ${photos.length} photo${photos.length === 1 ? '' : 's'}, ${actions.length} action${actions.length === 1 ? '' : 's'}.`,
     ].join(' ') },
     ...(story.points.length?[{id:state.reportId+'-story',kind:'text' as const,heading:'What connects the findings',text:list(story.points,'')}]:[]),
+    ...(recommendations.length?[{id:state.reportId+'-recommendations',kind:'text' as const,heading:'Suggestions for review',text:list(recommendations,'')}]:[]),
     ...(checks.length?[{id:state.reportId+'-checks',kind:'text' as const,heading:'Suggested checks before drawing conclusions',text:list(checks,'')}]:[]),
     { id: `${state.reportId}-seen`, kind: 'text', heading: 'What we saw and said', text: list(said, 'Nothing was said on the walk yet.') },
     ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, ''), photos: pictures }] : []),
@@ -138,7 +141,7 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   return { ...built, artifactId: artifact.id };
 }
 
-export interface WalkReportTurn { words: string; artifact?: { id: string; title: string } }
+export interface WalkReportTurn { walkAdvice?:boolean; words: string; artifact?: { id: string; title: string } }
 const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '' : 's'}, ${b.photos} photo${b.photos === 1 ? '' : 's'} and ${b.actions} action${b.actions === 1 ? '' : 's'}`;
 
 /** A line in a note, read for the report: ask, yes/no, how is it, finish. Undefined when the line is not about the report — then, while
@@ -146,6 +149,16 @@ const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '
 export async function walkReportTurn(cid: string, text: string, now: number): Promise<WalkReportTurn | undefined> {
   const study = await getStudy(cid);
   if (!study) return undefined;
+  const facts=factsOfConversation(study) as Facts;
+  const history=turnsOfConversation(facts);
+  if(startPartner(text))return {words:'I’ll work through this with you. Tell me what you see. Say “just listen” whenever you want quiet.'};
+  if(includePartner(text)){
+    const previous=[...history].reverse().find(t=>!t.struck&&t.kind==='reply');
+    if(!previous?.walkAdvice)return {words:'Which recommendation do you mean? Please repeat it before I include it.'};
+    await changeTurn(patchStudy,cid,previous.id,t=>t.walkAdvice&&!t.struck?{...t,walkIncluded:true}:t);
+    if(facts.walkReport?.status==='building')await saveWalkReport(cid,now);
+    return {words:facts.walkReport?.status==='done'?'Kept in the walk. The finished report is unchanged.':'Kept as a suggestion for the report.'};
+  }
   if(recapRequest(text))return {words:walkStory(turnsOfConversation(factsOfConversation(study)),isControl).recap};
   const approval=acceptVisual(text);
   if(approval){
@@ -211,6 +224,11 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
     return b ? { words: `So far: ${counted(b)}. It is open in Artifacts.`, artifact: { id: b.artifactId, title: b.report.title } } : undefined;
   }
   if (state?.status === 'building' && walkReportFinish(text)) return finishWalkReport(cid, now);
+  if(!isControl(text)&&discussWalk(history,text,facts)){
+    const t=await partnerTurn(cid,text,history,isControl);
+    if(state?.status==='building')void saveWalkReport(cid,now).catch(()=>undefined);
+    return t;
+  }
   if (state?.status === 'building') void saveWalkReport(cid, now).catch(e => console.warn('the walk report draft could not be saved', e));
   return undefined;
 }

@@ -1,3 +1,4 @@
+import {partnerOn} from './walkPartner';
 import {WalkLens} from './WalkLens';
 import {storyContext,walkStory} from './walkStory';
 import {useEffect,useRef,useState} from 'react';
@@ -16,7 +17,11 @@ export function photoContext(turns:ColleagueTurn[],id:string){
   const rows=walkReadings(turns).filter(t=>!t.struck);
   const i=rows.findIndex(t=>t.id===id&&t.kind==='photo');
   if(i<0)return '';
-  return storyContext(turns.slice(0,turns.findIndex(t=>t.id===id)),isControl);
+  const start=turns.findIndex(t=>t.id===id);
+  const before=storyContext(turns.slice(0,start),isControl);
+  const next=rows.slice(i+1).find(t=>t.kind!=='reply');
+  const line=next&&(next.kind==='said'||next.kind==='typed')?(next.text||next.heard||'').trim():'';
+  return before+(line&&!isControl(line)&&/\b(?:photo|picture|image|this is|here you can see|that shows)\b/i.test(line)?' Words after the shot: '+line.slice(0,450):'');
 }
 
 async function findPhoto(cid:string,id:string){
@@ -27,7 +32,8 @@ async function findPhoto(cid:string,id:string){
   if(photo?.media)return {photo,rows,blob:photo.media.blobKey};
 }
 
-export function WalkCamera({turns,ensure,save,pause,voice,listening,quiet}:{
+export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause,voice,listening,quiet}:{
+  chosen:string;pick:(id:string)=>void;auto:boolean;enable:(on:boolean)=>void;talk:(s:string)=>void;
   turns:ColleagueTurn[];ensure:()=>Promise<string>;save:(files:Blob[])=>Promise<string|undefined>;
   pause:()=>Promise<void>;voice:boolean;listening:boolean;quiet:boolean;
 }){
@@ -36,11 +42,11 @@ export function WalkCamera({turns,ensure,save,pause,voice,listening,quiet}:{
   const current=useRef(true);
   const [status,say]=useState('');
   const [busy,setBusy]=useState(false);
-  const [chosen,pick]=useState('');
+  const active=partnerOn(turns);
   const [expanded,expand]=useState(false);
   const [lens,showLens]=useState(false);
   const story=walkStory(turns,isControl);
-  const [auto,enable]=useState(false);
+
   const photos=turns.filter(t=>t.kind==='photo'&&!t.struck);
   const selected=photos.find(t=>t.id===chosen)||photos[photos.length-1];
   useEffect(()=>{current.current=true;return ()=>{current.current=false;};},[]);
@@ -100,6 +106,10 @@ export function WalkCamera({turns,ensure,save,pause,voice,listening,quiet}:{
   }
   return <section className="walk-camera" aria-label="Walk photos">
     {voice&&<>
+      <div className="walk-dialogue">
+        <b>{active?'Working together':quiet?'Quiet capture':'Walk notes'}</b>
+        <button type="button" disabled={busy} onClick={()=>talk(active?'Luna, just listen':'Luna, work with me')}>{active?'Just listen':'Work with me'}</button>
+      </div>
       <input type="file" hidden accept="image/*" capture="environment" ref={input} aria-label="Walk camera" onChange={e=>{
         const file=e.target.files?.[0];e.target.value='';if(file)void run(undefined,file);
       }}/>
@@ -115,8 +125,10 @@ export function WalkCamera({turns,ensure,save,pause,voice,listening,quiet}:{
       <select aria-label="Saved walk photos" value={selected.id} disabled={busy} onChange={e=>{pick(e.target.value);say('');}}>
         {photos.map((t,i)=><option key={t.id} value={t.id}>Photo {i+1} of {photos.length} · {new Date(t.at).toLocaleTimeString('en-GB')}{t.walkApproved?' ✓':''}</option>)}
       </select>
+      {selected.walkReview&&!selected.walkApproved&&<button type="button" className="btn" disabled={busy} onClick={()=>void run(selected.id)}>Review again</button>}
       {!selected.walkReview&&<button type="button" className="btn" disabled={busy} onClick={()=>void run(selected.id)}>Review photo</button>}
     </>}
+    {active&&<small>Speak naturally. Luna uses this walk to discuss your observations.</small>}
     {story.pending&&<small>{story.pending}</small>}
     {story.evidence.length>0&&<details onToggle={e=>expand(e.currentTarget.open)}><summary>Walk so far · {story.photo} photos</summary>
       {expanded&&story.points.map(p=><p key={p}>{p}</p>)}
