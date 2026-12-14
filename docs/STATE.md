@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Walk photo follow-ups
+
+Visual follow-ups use the stable photo ID on the last answer. Missing references require clarification. The spoken reply identifies its photo, including when deliberately retained as a suggestion.
+
 ## Walk photo references · 14 December 2026
 
 Walk discussion now selects ordinal and numbered photographs from the current visible sequence. Previous means one before the latest. Missing positions return a clarification before image transfer. The room example rehearses the first of two displays. No change to report evidence or PDF layout.
@@ -2680,3 +2684,4 @@ The final visibility sweep completed 438 checks (146 sections × three widths), 
 An isolated inventory found all 1,578 required elements, but an earlier hook edit during that running sweep caused hot-reload page errors; a clean frozen-head rerun is required. Existing journey assertions were still expecting expandable cards and a standalone 6M from a legacy project link; they now follow the actual project Fishbone and direct saved-use rows, with the created SMED's exact identity checked. The earlier CI checkpoint read 69/70 repeatable PDFs cleanly after the inspector pin, leaving the first huge status load timing out. CI full verification is being separated into gate phases/runners to isolate heavy report work while preserving all tests, all forty fuzz seeds and final sync. Not live; a full green result is still required.
 
 The first-huge-status timeout was traced to the browser helper: it accepted any visible Reports tab before waiting for the page's own controls, then waited for the Factory paper chooser on a project. The helper now limits that fallback to Factory/area routes and waits for project controls; the PDF content assertions remain intact. All navigation journeys now finish at or below their historical tap baselines. The isolated map regression and Today flow pass; control-chart's table/PDF/device checks pass, with one twentieth-reading screen/model assertion still requiring a focused rerun. CI's earlier unit sweep passed 6,744 cases and failed only the raw-breakpoint ratchet; the new 399 px breakpoint has been removed in favour of the existing 719 px phone breakpoint, and all six ratchet cases pass.
+Unanswered visual questions stay in the transcript and are excluded from report observations, recap and investigation evidence.

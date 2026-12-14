@@ -750,3 +750,4 @@ The owner can check the assistant provider in Settings. OpenAI is the production
 Read it saves the background result to its original chat before clearing the notification. An unfinished job at its limit reports the interruption. Reopening the same result after a lost acknowledgement must keep just one answer.
 
 Walk discussion and room example · Ask “Read the display in the first photo” to revisit an earlier setting. A missing position prompts for a photo. Report approval is unchanged.
+Walk follow-ups · The last photo reading anchors a detail question or a request for the next image.
