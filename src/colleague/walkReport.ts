@@ -1,5 +1,7 @@
+import {shiftRequest,walkShift} from './walkShift';
+import {captureLabel} from './note';
 import {checkIntent,followUpCheck} from './walkFollowUp';
-import {requestedPhoto,discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
+import {partnerOn,requestedPhoto,discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
 import {acceptVisual,compareRequest,recapRequest,walkStory} from './walkStory';
 import {walkChecks} from '../lib/data/investigation/walkChecks';
 import { walkReadings } from './walkReadings';
@@ -54,7 +56,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return checkIntent(t)==='first'||startPartner(t)||includePartner(t)||!!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return !!shiftRequest(t)||checkIntent(t)==='first'||startPartner(t)||includePartner(t)||!!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -162,6 +164,10 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
     await changeTurn(patchStudy,cid,previous.id,t=>t.walkAdvice&&!t.struck?{...t,walkIncluded:true}:t);
     if(facts.walkReport?.status==='building')await saveWalkReport(cid,now);
     return {words:facts.walkReport?.status==='done'?'Kept in the walk. The finished report is unchanged.':'Kept as a suggestion for the report.'};
+  }
+  const shift=shiftRequest(text);
+  if(shift&&captureLabel(facts)==='Walk'&&(/^\s*(?:hey )?luna[, ]/i.test(text)||partnerOn(history))){
+    return {words:await walkShift(shift,study,history,skipWalkEvidence)};
   }
   if(checkIntent(text)&&discussWalk(history,text,facts)){
     const answer=followUpCheck(text,history,skipWalkEvidence);
