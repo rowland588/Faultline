@@ -1,3 +1,6 @@
+import {partnerOn} from './walkPartner';
+import {VoiceThread} from './VoiceThread';
+import type {ColleagueTurn} from './conversation';
 import { LunaGlobe } from './LunaGlobe';
 /* THE VOICE CONVERSATION — AI Mode's own conversation, spoken (9 November; docs/VOICE.md).
  *
@@ -26,6 +29,7 @@ const speakSample = () => speak(SAMPLE);
 import { ON_DEVICE_SAID, installOnDevice, isNatural, onDeviceStatus, recommendedVoiceUri, useDeviceVoices, type AudioRoute, type OnDevice, type VoicePrefs } from './voicePrefs';
 
 export interface VoiceModeProps {
+  turns?:readonly ColleagueTurn[];
   walkCamera?: React.ReactNode;
   state: VoiceState;
   title: string;
@@ -96,10 +100,14 @@ export function VoiceMode(p: VoiceModeProps) {
 
   const speaking = p.state === 'speaking' || p.state === 'preparing';
   const live = p.state === 'listening' || p.state === 'transcribing' || p.state === 'interrupted';
-  const said = voiceStatus(p.state, !!p.takingDown, p.cardWaiting && !speaking);
-  const hint = voiceHeardHint(!!p.takingDown);
+  const working=p.takingDown&&partnerOn(p.turns||[]);
+  const said = working&&live&&!p.cardWaiting?'Listening':voiceStatus(p.state, !!p.takingDown, p.cardWaiting && !speaking);
+  const hint = working?'':voiceHeardHint(!!p.takingDown);
   const liveWord = p.takingDown ? 'Done' : 'Done — answer';
   const words = live ? p.heard : p.saying;
+  const recent=p.turns?.filter(t=>!t.struck&&!t.answering);
+  const latest=recent?.[recent.length-1];
+  const duplicate=!!words&&latest?.kind==='reply'&&latest.text===words&&!live;
   const muted = p.state === 'idle';
   const muteIcon = muted ? 'mic' : 'stop';
   const confirmedEnd = useConfirmEnd(p.onEnd);
@@ -129,7 +137,7 @@ export function VoiceMode(p: VoiceModeProps) {
     );
   }
   return wrap((
-    <div className="vm" data-voice-mode data-voice-state={p.state} role="dialog" aria-modal="true" aria-label="Voice conversation with Luna">
+    <div className={recent?.length ? "vm vm-thread":"vm"} data-voice-mode data-voice-state={p.state} role="dialog" aria-modal="true" aria-label="Voice conversation with Luna">
       <header className="vm-top">
         <div className="vm-top-main">
           <p className="vm-eyebrow"><Icon name="spark" size={13} />VOICE</p>
@@ -146,8 +154,9 @@ export function VoiceMode(p: VoiceModeProps) {
         <div className={'vm-wave' + (live ? ' is-in' : speaking ? ' is-out' : '')} ref={bars} aria-hidden>
           {Array.from({ length: BARS }, (_, i) => <span key={i} />)}
         </div>
-        <p className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
-        {!live && lastHeard && <p className="vm-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
+        {recent&&<VoiceThread turns={recent}/>}
+        <p hidden={duplicate} className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
+        {!live && !recent?.length && lastHeard && <p className="vm-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
         {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 

@@ -45,7 +45,7 @@ export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start wal
 }) {
   return (
     <div className="walk-home" role="group" aria-label="Walk">
-      <button type="button" className="walk-home-start" data-walk-start onClick={onStart}>
+      <button type="button" className="walk-home-start" data-walk-start aria-label={startLabel==='Walk notes'?'Start line walk notes':undefined} onClick={onStart}>
         <Icon name="wave" size="1.4em" /><span><b>{startLabel}</b></span>
       </button>
       {last && (

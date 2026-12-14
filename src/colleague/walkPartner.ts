@@ -12,10 +12,14 @@ import {captureLabel} from './note';
 
 const clean=(s:string)=>s.toLowerCase().trim().replace(/[’]/g,"'").replace(/^(?:hey |okay )?luna[, ]+/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 const words=(t:ColleagueTurn)=>(t.text||t.heard||t.transcript||'').trim();
+export function opensPartnerWalk(text:string){
+  const s=clean(text).replace(/^(?:okay|right|so)[, ]+/,'');
+  return /^(?:(?:let's|let us) (?:do|start|go on)|(?:i'm|i am|we're|we are) (?:going (?:on|to do)|doing|starting)|start) (?:a |the )?(?:(?:waste|line|factory|gemba) walk|walk(?=.*\b(?:pictures|photos|report|talk you through)\b))\b/.test(s)
+    && !/\b(?:tomorrow|later|next week|yesterday|next month|next year|just listen|don't|do not)\b/.test(s);
+}
 export function startPartner(text:string){
   const s=clean(text);
-  return /^(?:please )?(?:work with me|talk me through (?:this|the) walk|think (?:this )?through with me|talk to me as we go|help me investigate this|walk with me)(?: (?:on|during|through) (?:this|the) (?:waste |line )?walk)?$/.test(s)||
-    /\b(?:i'm|i am|we're|we are) (?:going (?:on|to do)|doing|starting) (?:a |the )?(?:waste |line |factory |gemba )?walk\b/.test(s)&&/\b(?:pictures|photos|report|talk you through)\b/.test(s);
+  return opensPartnerWalk(text)||/^(?:please )?(?:work with me|talk me through (?:this|the) walk|think (?:this )?through with me|talk to me as we go|help me investigate this|walk with me)(?: (?:on|during|through) (?:this|the) (?:waste |line )?walk)?$/.test(s);
 }
 export function requestedPhoto(text:string,rows:readonly ColleagueTurn[]){
   const s=clean(text);

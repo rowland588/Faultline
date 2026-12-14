@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {manufacturingBrief} from '../manufacturing';
-import {requestedPhoto,startPartner,partnerOn,partnerContext,discussWalk} from '../walkPartner';
+import {opensPartnerWalk,requestedPhoto,startPartner,partnerOn,partnerContext,discussWalk} from '../walkPartner';
 import {buildWalkReport,isControl} from '../walkReport';
 import {walkLinesOf} from '../walkInvestigation';
 import {photoCaption} from '../liveWalk';
@@ -52,4 +52,12 @@ it('uses only the requested walk photo and excludes suggestions from verified fi
   expect(requestedPhoto('Read photo 3',rows)).toBeNull();
   expect(requestedPhoto('I will send a photo',rows)).toBeUndefined();
   expect(workedInCode([{...suggestion,byCode:true}])).toEqual([]);
+});
+it('starts a current walk from chat without converting general discussion or future plans',()=>{
+  expect(opensPartnerWalk('Luna, I’m going on a waste walk')).toBe(true);
+  expect(opensPartnerWalk('Start a line walk')).toBe(true);
+  expect(opensPartnerWalk('Work with me')).toBe(false);
+  expect(opensPartnerWalk('How do I start a line walk?')).toBe(false);
+  expect(startPartner('I’m going on a waste walk tomorrow with photos')).toBe(false);
+  expect(startPartner('I’m going on a waste walk with photos, just listen')).toBe(false);
 });

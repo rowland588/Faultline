@@ -1,0 +1,16 @@
+.vm.vm-thread .vm-stage{gap:8px;padding:4px 14px 10px;overflow:auto;justify-content:flex-start}
+.vm.vm-thread .vm-orb,.vm.vm-thread .vm-orb-b{width:64px;height:64px;flex-shrink:0}
+.vm.vm-thread .vm-wave{display:none}
+.vm.vm-thread .vm-state{font-size:1rem}
+.vm.vm-thread .vm-words{min-height:0;font-size:.92rem;max-width:38rem;flex-shrink:0}
+.vm.vm-thread .vm-words:empty{display:none}
+.voice-thread{display:flex;flex-direction:column;gap:14px;min-height:100px;flex:1;width:min(100%,40rem);overflow:auto;overscroll-behavior:contain;padding:8px;text-align:left;overflow-wrap:anywhere;line-height:1.5;color:var(--ink)}
+.voice-thread b{font-size:.8rem;color:var(--accent)}
+.voice-thread p{margin:2px 0;white-space:pre-wrap}
+.vt-me{align-self:flex-end;background:var(--surface);padding:10px 15px;border-radius:20px 20px 4px 20px;max-width:88%}
+.vt-luna{padding:0 6px}
+.voice-photo{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.voice-photo small:empty{display:none}
+@media(max-height:700px){.vm.vm-thread .vm-orb,.vm.vm-thread .vm-orb-b{width:44px;height:44px}}
+.vm.vm-thread .vm-words[hidden]{display:none}
+.voice-thread img{display:block;object-fit:contain;margin:5px auto;border-radius:10px}

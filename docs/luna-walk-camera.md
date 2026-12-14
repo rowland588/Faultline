@@ -31,3 +31,6 @@ The phone exercise simulates a camera with canvas video and checks the microphon
 Choose **Work with me** or say “Luna, work with me”. Describe what you see, then ask a follow-up without repeating her name. “What can you see on that screen?” sends the latest walk photo for a provisional interpretation. “Read photo two” selects an earlier picture. Automatic review is a separate switch. Use “Just listen” for quiet capture. “Include that in the report” keeps the previous suggestion separate from observations and actions.
 
 Run scripts/acceptance/luna-walk-partner.mjs with the local acceptance server to check the voice transitions with simulated speech and model responses. Use a real phone to verify recognition in production noise and compare actual model readings with the original displays.
+
+## Starting from chat
+Walk with Luna opens a new voice walk with discussion enabled. Walk notes opens the existing capture workflow. A direct request such as “I’m going on a waste walk” opens a fresh walk. A typed request stays in text. The voice screen shows up to 24 recent turns, including local photo previews. Text opens the full conversation. Automatic photo review stays optional. The transcript view does not change PDF contents.
