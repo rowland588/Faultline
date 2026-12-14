@@ -83,3 +83,12 @@
 .mw-discuss .vt-log{margin:10px 0;max-height:39dvh}
 .mw-discuss .vt-log p{margin:0 0 7px}
 .mw-discuss .vt-log p:last-child{margin:0}
+.luna-memory {font-size:14px;overflow-wrap:anywhere;flex-shrink:0;min-width:0}
+.luna-memory summary {cursor:pointer;font-weight:650;padding:6px 0}
+.luna-memory>* {margin:5px 0}
+.luna-memory :is(select,textarea,input:not([type=checkbox])) {display:block;box-sizing:border-box;width:100%;min-width:0;padding:7px;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:7px}
+.luna-memory label {display:flex;align-items:center;gap:6px}
+.luna-memory input[type=checkbox] {width:auto;margin:0}
+.luna-memory article {border-top:1px solid var(--line);padding:8px 0}
+.luna-memory article>* {margin-right:5px}
+.vt .vt-talk>div {flex-wrap:wrap}

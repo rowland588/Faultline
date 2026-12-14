@@ -34,6 +34,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
   const [discuss,setDiscuss]=useState(false);
+  const [keep,setKeep]=useState(false);
   const [history,setHistory]=useState<string[]>([]);
   const [before,remember]=useState<{plan:Plan;title:string;entry:string;after:Plan;name:string;progress:string}>();
   const [entry,setEntry]=useState('');
@@ -82,7 +83,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   };
   useImperativeHandle(launch,()=>open);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
-    setDiscuss(talk);setHistory([]);remember(undefined);
+    setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -97,7 +98,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
       if(plan.conditions?.some(c=>!c.text.trim())) throw Error('Name each condition in the Lever Tree or remove the empty branch.');
       if(plan.actions.some(a=>!a.what.trim())) throw Error('Describe the action or remove the empty row.');
       if(plan.status==='Complete' && plan.actions.some(a=>!a.done)) throw Error('Finish outstanding actions before completing this workstream.');
-      const saved=await saveWork(owner,client,title,record(plan,entry.trim() || (current?'Plan updated':'Workstream created')),current);
+      const saved=await saveWork(owner,client,title,record({...plan,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
       setVisual(false);setTab(tree?'plans':'work');setRows([saved,...rows.filter(r=>r.id!==saved.id)]);setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');
@@ -134,7 +135,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   return <>
     <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Plans · Data · My work →</span></button>
     {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{if(busy || page==='edit')e.preventDefault();}}>
-      {visual && page==='edit'?<VisualTree privateWork={async(id,text)=>{
+      {visual && page==='edit'?<VisualTree history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -204,7 +205,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
         </div>}
         {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button><Sheet client={client} page={pageFor(title,plan)}/><LeverPlan plan={plan} patch={patch}/></>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
-        {discuss&&<div className="mw-discuss"><TreeTalk selected="" plan={plan} title={title} history={history} setHistory={setHistory}
+        {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
           work={{entry,apply:(after,name,progress)=>{
             remember({plan,title,entry,after,name,progress});setPlan(after);setTitle(name);setEntry(progress);
           }}}
