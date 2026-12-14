@@ -3,3 +3,9 @@
 .walk-camera select{max-width:100%;padding:7px;border-radius:8px;background:var(--surface);color:inherit;border:1px solid var(--line)}
 .walk-camera small,.walk-camera p{width:100%;text-align:center;margin:0;overflow-wrap:anywhere}
 .walk-camera .btn{min-height:42px}
+.walk-lens{position:fixed;inset:0;z-index:5;background:var(--surface);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:14px}
+.walk-lens video{width:100%;height:75dvh;object-fit:contain}
+.walk-lens button{margin:4px}
+.walk-camera details{width:100%;padding:4px;overflow-wrap:anywhere}
+.walk-camera summary{cursor:pointer;text-align:center;font-weight:600}
+.walk-camera details p{margin:8px auto}

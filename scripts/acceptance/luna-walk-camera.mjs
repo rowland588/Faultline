@@ -10,11 +10,25 @@ try{
   let body,requests=0;
   await page.route('**/functions/v1/assist',r=>{
     body=r.request().postDataJSON();
+    if(body.images?.length===2)return r.fulfill({json:{ok:true,reply:'Both images show a mark. Confirm the station.'}});
     if(requests++===0)return r.fulfill({json:{ok:true,reply:'',calls:[]}});
     return r.fulfill({json:{ok:true,reply:'A blue mark is visible. Check the roll.'}});
   });
   await t.go('#/ai');
   await page.evaluate(syntheticVoice);
+  await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=180;c.height=112;
+    const brush=c.getContext('2d');
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async options=>{
+      if(options.audio!==false)throw Error('camera requested the microphone');
+      window.testCamera=c.captureStream(12);
+      const timer=setInterval(()=>{
+        if(!window.testCamera.active){clearInterval(timer);return;}
+        brush.fillStyle='blue';brush.fillRect(0,0,60,55);
+      },60);
+      return window.testCamera;
+    }});
+  });
   page.setDefaultTimeout(15000);
   if(process.env.HALL){
     await t.go('#/ai/walks');
@@ -54,8 +68,25 @@ try{
   await ear();
   await say('There is a damaged roll');
   await page.waitForTimeout(2900);
+  if(!process.env.HALL){
+    await button('Live camera').click();
+    await say('The mark is now at the second roll');
+    await button('Capture').click();
+    await button('Use review in report').waitFor();
+    assert.ok(await page.evaluate(()=>window.__ear.running&&!window.testCamera.active));
+    await page.waitForTimeout(2700);
+    await say('Luna, compare photos one and two');
+    await button('Use comparison in report').waitFor();
+    assert.equal(body.images.length,2);
+    assert.match(JSON.stringify(body.turns),/second roll/);
+    await button('Use comparison in report').click();
+    await button('Remove comparison from report').waitFor();
+    await page.getByLabel('Saved walk photos').selectOption({index:0});
+    console.log('PASS live camera, speech during capture and two-photo review');
+  }
   await page.locator('[data-voice-chat]:visible,[data-conversation-chat]:visible').first().click();
-  await page.getByText(/There is a damaged roll/i).last().waitFor();
+  await page.locator(".ai-turns:visible").getByText(/There is a damaged roll/i).last().waitFor();
+  await page.getByLabel('Saved walk photos').selectOption({index:0});
   await button('Remove review from report').waitFor();
   console.log('PASS speech, photo, linked review, approval, resume and Text');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-650));throw e;}

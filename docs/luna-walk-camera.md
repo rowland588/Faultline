@@ -15,3 +15,13 @@ Run scripts/acceptance/luna-walk-camera.mjs with the standard synthetic Vite ses
 Say “Luna, complete the waste walk report” in a note with evidence. With no existing draft this builds a private report directly. It never sends anything. A building report keeps its agreed audience. An already finished report stays unchanged.
 
 Exercise a diverter build-up, a double at the prover, a visually estimated container weight and a second sighting of the same unweighed container. Check the suggested verification steps, the separate process stages and the estimate label in the investigation. No weight, hourly rate or action is generated from the check prompts. Figures a reviewer accepts from Luna’s visual suggestions remain reported readings unless independently measured. The prompts use recognised wording and cannot identify duplicate objects from images alone.
+
+## Conversation across the walk
+
+On a phone with camera access, Live camera uses a video-only stream inside the note. Check the listening indicator first. The app leaves existing speech recognition running. The phone or browser can still interrupt it. Capture or close releases the camera. Photo remains available as a separate route that pauses listening.
+
+Walk so far shows corrected words, captions, approved readings and suggested checks, scoped to the open note. For automatic photo review the text context includes up to 22 entries, with the opening four retained on longer walks. An explicit repeat reference can link an unambiguous earlier load. When several are possible, specify the photo number. No image similarity match establishes identity.
+
+Try “Luna, compare photos one and two” or “Luna, compare these two” for the latest two. That sends the two selected photos and bounded walk context for comparison. Use “Luna, use that comparison” if only one is pending, or identify the second image by number. Use “Luna, use the review for photo two” to include a single reading. A comparison is stored against its second photo. Check it before approval. Finished reports do not change. Ask “Luna, what have we found so far?” for a local summary.
+
+The phone exercise simulates a camera with canvas video and checks the microphone survives capture, both selected images reach the simulated gateway, and approved findings persist. Run the existing walk-camera acceptance test, walk story, walk journey and investigation suites. Real hardware, speech recognition and model accuracy require separate verification. Never commit customer photos or replay records.

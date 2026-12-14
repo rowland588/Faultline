@@ -1,3 +1,4 @@
+import {acceptVisual,compareRequest,recapRequest,walkStory} from './walkStory';
 import {walkChecks} from '../lib/data/investigation/walkChecks';
 import { walkReadings } from './walkReadings';
 /* A WALK BUILT INTO A REPORT AS IT HAPPENS (10 December — Rowland: "build this note into a report, it will be a report we're sending
@@ -17,7 +18,7 @@ import type { ConvReport, ReportPhoto, ReportSection } from '../lib/data/outputs
 import { HTML_PHOTO_BUDGET, reportPhotoImages } from '../lib/data/reportPhotos';
 import { reportHtml } from '../lib/data/reportHtml';
 import { saveHtmlArtifact } from './htmlArtifacts';
-import { factsOfConversation, turnsOfConversation } from './conversation';
+import { changeTurn, factsOfConversation, turnsOfConversation } from './conversation';
 import { readWalkCue } from './liveWalk';
 import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
 import { resumeIntent } from './resume';
@@ -51,7 +52,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return !!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -65,6 +66,7 @@ export interface WalkReportBuilt { report: ConvReport; said: number; photos: num
 /** The report, from the note as it stands. Pure. */
 export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>, state: WalkReportState, now: number): WalkReportBuilt {
   const f = factsOfConversation(study as ToolStudy) as Facts;
+  const story=walkStory(turnsOfConversation(f),isControl);
   const turns = walkReadings(turnsOfConversation(f)).filter(t => !t.struck);
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
@@ -99,6 +101,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
       state.audience === 'out' ? 'Prepared to be sent out.' : 'Prepared for our own use.',
       `${said.length} observation${said.length === 1 ? '' : 's'}, ${photos.length} photo${photos.length === 1 ? '' : 's'}, ${actions.length} action${actions.length === 1 ? '' : 's'}.`,
     ].join(' ') },
+    ...(story.points.length?[{id:state.reportId+'-story',kind:'text' as const,heading:'What connects the findings',text:list(story.points,'')}]:[]),
     ...(checks.length?[{id:state.reportId+'-checks',kind:'text' as const,heading:'Suggested checks before drawing conclusions',text:list(checks,'')}]:[]),
     { id: `${state.reportId}-seen`, kind: 'text', heading: 'What we saw and said', text: list(said, 'Nothing was said on the walk yet.') },
     ...(photos.length ? [{ id: `${state.reportId}-photos`, kind: 'text' as const, heading: 'Photos', text: list(photos, ''), photos: pictures }] : []),
@@ -109,7 +112,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
   const old = (f.reports ?? []).find(r => r.id === state.reportId);
   const report: ConvReport = {
     id: state.reportId, title, form: 'report', sections, at: old?.at ?? state.startedAt ?? now, updated: now, version: (old?.version ?? 0) + 1,
-    sourceNote: 'Built from this walk: the words said, the photos taken and what Luna read from them. Nothing has been added and no figure was worked out.',
+    sourceNote: 'Built from this walk: the words said, the photos taken and what Luna read from them. Checks are suggestions. Counter reconciliations use recorded figures.',
   };
   return { report, said: said.length, photos: photos.length, actions: actions.length, open: open.length };
 }
@@ -143,6 +146,30 @@ const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '
 export async function walkReportTurn(cid: string, text: string, now: number): Promise<WalkReportTurn | undefined> {
   const study = await getStudy(cid);
   if (!study) return undefined;
+  if(recapRequest(text))return {words:walkStory(turnsOfConversation(factsOfConversation(study)),isControl).recap};
+  const approval=acceptVisual(text);
+  if(approval){
+    const facts=factsOfConversation(study) as Facts;
+    const photos=turnsOfConversation(facts).filter(t=>!t.struck&&t.kind==='photo');
+    const available=photos.filter(t=>approval.pair?t.walkPair&&!t.walkPair.approved&&photos.some(p=>p.id===t.walkPair?.first):t.walkReview&&!t.walkApproved);
+    const photo=approval.number===undefined&&available.length===1?available[0]:photos[(approval.number??0)-1];
+    if(!photo||!available.includes(photo))return {words:available.length?'Which one? Say the photo number with your approval.':'No matching review waiting for approval.'};
+    await changeTurn(patchStudy,cid,photo.id,t=>{
+      if(t.struck)return t;
+      if(approval.pair)return t.walkPair&&t.walkPair.text===photo.walkPair?.text&&t.walkPair.first===photo.walkPair.first?{...t,walkPair:{...t.walkPair,approved:true}}:t;
+      return t.walkReview===photo.walkReview?{...t,walkApproved:true}:t;
+    });
+    const fresh=await getStudy(cid);
+    const updated=fresh&&turnsOfConversation(factsOfConversation(fresh)).find(t=>t.id===photo.id&&!t.struck);
+    if(!(approval.pair?updated?.walkPair?.approved:updated?.walkApproved))return {words:'Please check the photo again. The review changed.'};
+    if(facts.walkReport?.status==='building')await saveWalkReport(cid,now);
+    return {words:'Approved for photo '+(photos.indexOf(photo)+1)+'.'+(facts.walkReport?.status==='done'?' Your finished report is unchanged.':'')};
+  }
+  const pair=compareRequest(text);
+  if(pair){
+    try{return {words:await (await import('./walkCompare')).compareWalk(cid,pair,isControl)};}
+    catch{return {words:'Comparison unavailable. Check the saved photos and try again.'};}
+  }
   const state = (factsOfConversation(study) as Facts).walkReport;
   const setState = (s: WalkReportState) => patchStudy(cid, cur => ({ facts: { ...cur.facts, walkReport: s } as ToolStudy['facts'] }));
   /* A HOUSE RULE (lib/data/investigation/houseRules): "lead with money", "too wordy", "pictures side by side" — kept on this device and used in

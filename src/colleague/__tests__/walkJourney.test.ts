@@ -174,6 +174,20 @@ it('completes a waste walk locally and keeps suggested checks separate from comm
   const inv=walkInvestigation(study,{reportId:report.id,audience:'us'});
   expect(inv.actions).toHaveLength(0);
   expect(inv.measurements.map(m=>m.source)).toEqual(['estimated','stated']);
-  expect(inv.stages.map(s=>s.id)).toEqual(['diverter','prover']);
+  expect(inv.stages.map(s=>s.id)).toEqual(['diverter','prover','collection']);
   expect((await walkReportTurn(id,request,22))?.words).toContain('already finished');
+});
+
+it('only approves a spoken review when the photo is unambiguous',async()=>{
+  const id='walk-approval';
+  await putStudy(newConversation({id,name:'Review',at:1,note:true}));
+  for(const name of ['red','green'])await appendTurn(patchStudy,id,{id:name,kind:'photo',at:name==='red'?2:3,walkReview:name});
+  expect((await walkReportTurn(id,'Luna, use that review',3))?.words).toContain('Which one');
+  expect((await walkReportTurn(id,'Luna, use the review for photo two',4))?.words).toContain('Approved for photo 2');
+  const study=await getStudy(id);
+  if(!study)throw Error();
+  const {walkLinesOf}=await import('../walkInvestigation');
+  const lines=walkLinesOf(study);
+  expect(lines[0].read).toBeUndefined();
+  expect(lines[1].read).toContain('green');
 });

@@ -1,3 +1,4 @@
+import {walkStory} from './walkStory';
 import { walkReadings } from './walkReadings';
 /* A WALK AS A TRUSTED INVESTIGATION REPORT (10 December — Rowland: "how is Luna going to be better than Grok? … I need to trust her").
  * The walk's note — every line said, each photo with what she read from it — filed into the findings model by code
@@ -36,7 +37,9 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
 export function walkInvestigation(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>, state: Pick<WalkReportState, 'reportId' | 'audience'>, title?: string): Investigation {
   const walk = walkOf(study as ToolStudy);
   const place = walk?.place ? placeSpoken(walk.place) : '';
-  return investigationFromWalk(walkLinesOf(study), { id: state.reportId, audience: state.audience, ...(place ? { place } : walk?.title ? { place: walk.title } : {}), ...(title ? { title } : {}) });
+  const inv=investigationFromWalk(walkLinesOf(study), { id: state.reportId, audience: state.audience, ...(place ? { place } : walk?.title ? { place: walk.title } : {}), ...(title ? { title } : {}) });
+  const story=walkStory(turnsOfConversation(factsOfConversation(study as ToolStudy)),isControl);
+  return {...inv,keyPoints:[...story.points,...inv.keyPoints]};
 }
 
 export interface DrawnInvestigation { inv: Investigation; report: ConvReport; checks: CheckIssue[] }
