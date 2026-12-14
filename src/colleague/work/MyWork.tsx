@@ -1,3 +1,5 @@
+import {TreeTalk} from './TreeTalk';
+import {Materials} from './Materials';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
@@ -31,6 +33,9 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   const [tab,setTab]=useState<'plans'|'work'|'files'|'site'>('plans');
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
+  const [discuss,setDiscuss]=useState(false);
+  const [history,setHistory]=useState<string[]>([]);
+  const [before,remember]=useState<{plan:Plan;title:string;entry:string;after:Plan;name:string;progress:string}>();
   const [entry,setEntry]=useState('');
   const [filter,setFilter]=useState('Open');
   const [picked,setPicked]=useState(new Set<string>());
@@ -46,7 +51,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{generation.current++;setVisual(false);dialog.current?.close();end();};
+    const close=()=>{generation.current++;setDiscuss(false);setVisual(false);dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
@@ -61,7 +66,8 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
         .map(({artifact:a})=>({id:a.id,title:a.title,href:dashboardWorkHref(a)})));
     }).catch(()=>{ /* A dashboard is optional. */ });
   };
-  const edit=(s?:Stream,asTree=false)=>{
+  const edit=(s?:Stream,asTree=false,talk=false)=>{
+    setDiscuss(talk);setHistory([]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -161,6 +167,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
           </div>)}
         </>:<>
           <div className="mw-tools"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button>
+          <button onClick={()=>edit(undefined,false,true)}>Start with Luna</button>
           {!!personal.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           <div className="mw-tabs">{['Open','Due','Waiting','Complete'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} {f==='Open'?active.length:f==='Due'?active.filter(r=>attention(r.plan)).length:personal.filter(r=>r.plan.status===f).length}</button>)}</div>
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
@@ -169,9 +176,7 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
             <span>{s.plan.next||'Add next step'}{s.plan.supports && <small>{options.find(o=>o.key===s.plan.supports)?.label}</small>}</span>
             <span>{s.plan.review?'Review '+date(s.plan.review):'No review date'}<small>{s.plan.actions.filter(a=>!a.done).length} open actions</small></span>
           </button>)}</div>}
-          <details><summary>Update by voice with Luna</summary><p>Close My Work and use Talk or type on Luna’s home screen. Use the exact workstream name.</p>
-          <p>“Create a workstream called Dough weights”</p><p>“Update the Dough weights tracker to Engineering visited today”</p>
-          <p>“On the Dough weights tracker, ask Sam to check the batch records”</p><p>“Set my next step for Dough weights to review the readings”</p></details>
+          <p>Open a workstream and choose Ask Luna to discuss it, update actions or create materials.</p>
         </>}
         </div>
         {error && ready && tab==='plans' && <button disabled={busy} onClick={reload}>Reload workspace</button>}
@@ -183,6 +188,15 @@ export function MyWork({owner,client,onAsk}:{onAsk:(prompt:string)=>void;owner:s
           <button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>
         </div>}
         {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button><Sheet client={client} page={pageFor(title,plan)}/><LeverPlan plan={plan} patch={patch}/></>:<>
+        <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
+        {discuss&&<div className="mw-discuss"><TreeTalk selected="" plan={plan} title={title} history={history} setHistory={setHistory}
+          work={{entry,apply:(after,name,progress)=>{
+            remember({plan,title,entry,after,name,progress});setPlan(after);setTitle(name);setEntry(progress);
+          }}}
+          undo={before&&before.after===plan&&before.name===title&&before.progress===entry?()=>{
+            setTitle(before.title);setPlan(before.plan);setEntry(before.entry);remember(undefined);
+          }:undefined}/></div>}
+        <Materials items={plan.materials||[]}/>
         <div className="mw-pair"><label>Status<select value={plan.status} onChange={e=>patch({status:e.target.value as Plan['status']})}>{states.map(s=><option key={s}>{s}</option>)}</select></label>
         <label>Review date<input type="date" value={plan.review} onChange={e=>patch({review:e.target.value})}/></label></div>
         {(!!options.length || plan.supports) && <label>Business step this work supports (private link)<select value={plan.supports||''} onChange={e=>patch({supports:e.target.value})}>
