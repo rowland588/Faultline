@@ -26,6 +26,7 @@ const speakSample = () => speak(SAMPLE);
 import { ON_DEVICE_SAID, installOnDevice, isNatural, onDeviceStatus, recommendedVoiceUri, useDeviceVoices, type AudioRoute, type OnDevice, type VoicePrefs } from './voicePrefs';
 
 export interface VoiceModeProps {
+  walkCamera?: React.ReactNode;
   state: VoiceState;
   title: string;
   /** What is being heard now (the person's words), or '' */
@@ -150,6 +151,7 @@ export function VoiceMode(p: VoiceModeProps) {
         {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
       </div>
 
+      {p.walkCamera}
       <footer className="vm-acts">
         {!muted && (
           <button type="button" className="vm-act" onClick={p.onMute} aria-pressed={false} data-voice-mute>

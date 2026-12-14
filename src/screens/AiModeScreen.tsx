@@ -121,6 +121,7 @@ import {
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
+import { WalkCamera } from '../colleague/WalkCamera';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
 import { WalkButtons, useConversationsInHand } from '../colleague/WalkButtons';
 import { walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
@@ -1157,6 +1158,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   /* A PHOTO IS STAMPED WITH WHERE AND WHEN (10 November, docs/FACTORY-WALK.md): the place the person last said they were, the moment
      it was taken — kept on the photo's turn of this conversation, the one photograph, never copied */
   const addPhotos = async (files: Blob[]) => {
+    let savedId: string|undefined;
     const cid = await ensure();
     const chat = await getStudy(cid);
     const folder = chat && folderIdOf(chat);
@@ -1172,7 +1174,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       /* THE VISIT IN HAND (lib/visits, C3): the photo says it was taken on it — so the visit reads it even before any place is said */
       const row = walkPhotoRecord({ id: uid(), at, blobKey, mime: image.type || 'image/jpeg', ...(here ? { where: here } : {}), ...(visitId ? { visitId } : {}) });
       await appendTurn(patchStudy, cid, { ...row, ...(me ? { who: me } : {}) } as WalkTurn);
+      savedId=row.id;
     }
+    return savedId;
   };
 
   /* ---- A FACTORY DOCUMENT (docs/FACTORY-KNOWLEDGE.md F4): picked, read, kept as a factory source, its proposals on the draft ---- */
@@ -3360,6 +3364,21 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
+  const pauseForPhoto = async () => {
+    cancelReopen(); clearTurn(); cutSpeech();
+    const live=ear.current;
+    const inRoom=roomDown.current;
+    roomDown.current=false;setRoomOn(false);setHearing('');
+    vMove({type:'mute'});setVNote('Camera paused the microphone. Tap Talk to carry on here.');
+    if(!live)return;
+    const pending=(await stopListening()).trim();
+    if(!pending||(!inRoom&&base.current.trim())||!noteKeeps(pending,todayISO())||walkControl(pending)||voiceCommand(pending))return;
+    const cid=await ensure();
+    await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),kind:'said',heard:pending,...(me?{who:me}:{})});
+    if(typingRef.current.trim()===pending)setBox('');
+  };
+  const walkCamera=takingDown&&(voice||turns.some(t=>t.kind==='photo'&&!t.struck))?
+    <WalkCamera turns={turns} ensure={ensure} save={addPhotos} pause={pauseForPhoto} voice={voice} listening={listening} quiet={walkMode!=='replying'}/>:null;
   const panel = <ContextPanel onRegister={(file, client) => { setCtxSheet(false); setDocPicked({ file, client, register: true }); }} onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
@@ -3511,6 +3530,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
               <button type="button" className="linkish" onClick={() => { stopSpeaking(); if (talkOn) startListening(); }}>{talkOn ? 'Stop and talk' : 'Stop'}</button>
             </p>
           )}
+          {!voice && walkCamera}
           {takingDown && roomOn && !voice && (
             <LiveWalkBar mode={walkMode} onStop={() => void pressWalkRef.current('Luna stop', true)} onContinue={() => void pressWalkRef.current('Luna continue', false)} onPhoto={() => camIn.current?.click()} />
           )}
@@ -3536,8 +3556,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             </form>
           )}
           <form className="ai-type" onSubmit={e => { e.preventDefault(); if (canSend) void send(); }}>
-            <input ref={photoIn} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
-            <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input ref={photoIn} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={e => { void addPhotos([...(e.target.files ?? [])]).catch(()=>setSaid({text:'Could not save the photo. Check the note and retry.',bad:true})); e.target.value = ''; }} />
+            <input ref={camIn} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo with the camera" onChange={e => { void addPhotos([...(e.target.files ?? [])]).catch(()=>setSaid({text:'Could not save the photo. Check the note and retry.',bad:true})); e.target.value = ''; }} />
             <MicrosoftPicker open={msPick} guest={microsoftAsked && liveRoute.query.get('guest') === '1'} onClose={() => { setMsPick(false); if (microsoftAsked) navReplace('/ai'); }} onPick={(f, o) => pickDoc(f, o)} onPickMany={picks => readWorkbookFiles(picks)} />
             {whose && <WhoseSheet customers={whose.customers} onClose={() => { setWhose(null); setImported('Nothing was connected — a file is connected to a customer.'); }} onPick={c => { const go = whose.go; setWhose(null); go(c); }} />}
             {dashboardFlow && <DashboardSourceSheet key={JSON.stringify([session?.user.id,dashboardCustomer])} visible={shown} artifact={dashboardFlow === 'new' ? undefined : dashboardFlow} context={async()=>({...ctx(),conversationId:(dashboardFlow !== 'new' && (dashboardFlow as {conversationId?:string}).conversationId) || await ensure()})} onClose={()=>{
@@ -3604,7 +3624,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
                 onClick={() => { if (listening) void stopListening(); else startListening(); }}>
                 <Icon name={listening ? 'stop' : 'mic'} size="1.25em" />
               </button>
-              {!takingDown && <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open>
+              {(!takingDown||!!walk||turns.some(t=>t.kind==='photo')) && <button type="button" className="ai-tb ai-voice" aria-label="Voice conversation" title="Talk with Luna — she listens, answers out loud and listens again" onClick={openVoice} data-voice-open>
                 <Icon name="wave" size="1.25em" /><span className="ai-voice-l">Talk</span>
               </button>}
               {!hall && !takingDown && <button type="button" className="ai-tb ai-conversation" aria-label="Conversation mode" title="Conversation mode — full screen, speak only" onClick={() => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) })} data-conversation-open><Icon name="spark" size="1.25em" /></button>}
@@ -3644,9 +3664,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         <ProviderSetting open={settingsSheet} />
       </Sheet>
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
-      {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b])} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
+      {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b]).catch(()=>setSaid({text:'Could not save the photo. Check the note and retry.',bad:true}))} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
       {voice && (hall ? (
-        <ConversationMode takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <ConversationMode walkCamera={walkCamera} takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
           artifact={(work || workSays.trim()) ? {
             work,
@@ -3663,7 +3683,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} />
       ) : (
-        <VoiceMode takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <VoiceMode walkCamera={walkCamera} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} bar={!!dock || !shown} />
       ))}

@@ -71,7 +71,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
   turns.forEach((t, i) => {
     if (t.kind === 'photo') {
       const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
-      const read = next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
+      const read = t.walkReview ? (t.walkApproved ? 'Visual review · '+t.walkReview : '') : next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
       const caption = (t.text ?? '').trim();
       const reading = read ? read.replace(/\s+/g, ' ').slice(0, 600) : '';
       photos.push(`${clock(t.at)} — ${caption || 'Photo'}${reading ? `. Read from it: ${reading}` : ''}`);

@@ -19,7 +19,7 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
   turns.forEach((t, i) => {
     if (t.kind === 'photo') {
       const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
-      const read = next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim().replace(/\s+/g, ' ').slice(0, 600) : '';
+      const read = t.walkReview ? (t.walkApproved ? 'Visual review · '+t.walkReview : '') : next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim().replace(/\s+/g, ' ').slice(0, 600) : '';
       const blobKey = (t as { media?: { blobKey?: string } }).media?.blobKey ?? '';
       out.push({ at: t.at, kind: 'photo', text: (t.text ?? '').trim(), ...(blobKey ? { blobKey } : {}), ...(read ? { read } : {}) });
       return;
