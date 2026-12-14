@@ -63,3 +63,23 @@
  .mw .mw-file{grid-template-columns:1fr}.mw-open{padding:12px;flex-wrap:wrap}
  .mw-open span:first-child{font-size:16px}.mw-open span+span{font-size:12px}
 }
+.mw-discuss,.mw-pack{padding:14px;border:1px solid var(--line);border-radius:16px;margin:12px 0;background:var(--bg)}
+.mw-discuss .vt-log{max-height:30dvh;overflow:auto;overflow-wrap:anywhere}
+.mw-discuss .vt-log p{white-space:pre-line;padding:10px;background:var(--surface);border-radius:9px;line-height:1.45}
+.mw-discuss .vt-talk>div:not(.vt-log),.mw-pack nav{display:flex;gap:7px;flex-wrap:wrap}
+.mw-discuss button,.mw-pack button{padding:6px 10px;font-size:14px}
+.mw-discuss textarea{margin:8px 0}
+.mw-pack nav{margin-top:12px}
+.mw .mw-stage{inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:4vw;background:#102e42;color:white;border:0;overflow:auto}
+.mw-stage[open]{display:flex;flex-direction:column;justify-content:space-between}
+.mw .mw-stage nav{align-items:center;justify-content:space-between;margin:0;font-size:clamp(16px,1.6vw,26px)}
+.mw .mw-stage article{width:min(100%,1100px);margin:auto;padding:28px 0;overflow-wrap:anywhere}
+.mw .mw-stage h2{font-size:clamp(30px,4vw,68px);line-height:1.1;color:white;margin:18px 0}
+.mw .mw-stage h3,.mw .mw-stage small{color:#76ded1;font-size:clamp(19px,2vw,36px)}
+.mw .mw-stage p{font-size:clamp(18px,2vw,32px);color:#e4eff4;line-height:1.4}
+.mw:has(.mw-discuss)>header{background:Canvas;color:CanvasText;isolation:isolate;z-index:5}
+.mw:has(.mw-discuss)>form{isolation:isolate}
+.mw-discuss .vt-talk{padding:6px;margin:0;background:transparent}
+.mw-discuss .vt-log{margin:10px 0;max-height:39dvh}
+.mw-discuss .vt-log p{margin:0 0 7px}
+.mw-discuss .vt-log p:last-child{margin:0}
