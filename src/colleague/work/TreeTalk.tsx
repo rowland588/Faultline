@@ -1,3 +1,5 @@
+import {MemoryPanel,type Notebook} from './MemoryPanel';
+import {quickAnswer,recall} from './continuity';
 import {dayPrompt} from './briefing';
 import {workPrompt,workProposal} from './workAdvice';
 import {useEffect,useRef,useState} from 'react';
@@ -8,8 +10,8 @@ import {outline,prompt,proposalFor} from './treeAdvice';
 import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
-export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+export function TreeTalk({daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -18,6 +20,9 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
   const [pending,setPending]=useState<Suggestion>();
   const [busy,setBusy]=useState(false);
   const [listening,setListening]=useState(false);
+  const [partial,stream]=useState('');
+  const muted=useRef(false);
+  const target=useRef(selected);target.current=selected;
   const [info,setInfo]=useState('');
   const [voice,setVoice]=useState(false);
   const ear=useRef<Ear>();
@@ -25,7 +30,7 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
   const log=useRef<HTMLDivElement>(null);
   const current=work?undefined:outline(plan).find(n=>n.id===selected);
   useEffect(()=>()=>{ear.current?.abort();ear.current=undefined;request.current?.abort();window.speechSynthesis?.cancel();},[]);
-  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[history,pending]);
+  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[history,pending,partial]);
   const say=(text:string)=>{
     if(!window.speechSynthesis)return;
     window.speechSynthesis.cancel();
@@ -56,21 +61,38 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
     }
     if(command==='undo'&&undo){setInput('');setPending(undefined);undo();setInfo('Last draft change undone.');return;}
     if(pending&&/^(discard|discard changes|cancel)$/.test(command)){setInput('');setPending(undefined);setInfo('Discarded.');return;}
+    const decision=/^(?:record|remember) (?:a |an |the )?(decision|observation|question)[,: ]+(.+)/i.exec(question.replace(/^luna[, ]+/i,''));
+    if(book&&decision&&decision[2].length<=700){
+      const kind=decision[1].toLowerCase()==='decision'?'Decision':decision[1].toLowerCase()==='question'?'Question':'Observation';
+      book.patch({pins:[{id:crypto.randomUUID(),at:Date.now(),node:current?.id||'',kind,text:decision[2]},...plan.pins||[]]});
+      setPending(undefined);setInput('');
+      const message=kind+' added to the draft. Save to keep it.';
+      setHistory(h=>[...h,'You · '+question,'Luna · '+message]);if(read)say(message);return;
+    }
+    const immediate=(book||daily)&&quickAnswer(command,daily??recall(plan,current?.id));
+    if(immediate){
+      setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
+      if(read)say(immediate);
+      return;
+    }
+    muted.current=false;
     const controller=new AbortController();request.current=controller;
     setBusy(true);setPending(undefined);
     try{
       const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
-      const result=await invokeColleague({task:'colleague',today:todayISO(),turns},undefined,controller.signal);
+      const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read},brief?(part)=>{
+        if(!controller.signal.aborted&&!/^[`{[]/.test(part.trim()))stream(part);
+      }:undefined,controller.signal);
       if(controller.signal.aborted)return;
-      if(latest.current!==plan){setInfo('The draft changed while Luna was answering. Ask again.');return;}
+      if(latest.current!==plan||target.current!==selected){setInfo('The draft changed while Luna was answering. Ask again.');return;}
       if(!result.ok||result.calls?.length){setInfo('Luna could not answer. Try again. No changes made.');return;}
       if(brief){
         const reply=result.reply.trim();
         if(!reply){setInfo('No answer received. Please retry.');return;}
         setHistory(h=>[...h,'You · '+question,'Luna · '+reply]);setInput('');
-        if(read)say(reply);
+        if(read&&!muted.current)say(reply);
         return;
       }
       let answer;
@@ -83,9 +105,9 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
       setHistory(h=>[...h,'You · '+question,'Luna · '+response]);
       setInput('');
       if(answer.notes.length)setPending({...answer,base:plan,title,entry:work?.entry});
-      if(read)say(response);
+      if(read&&!muted.current)say(response);
     }catch{if(!controller.signal.aborted)setInfo('Could not reach Luna. Nothing changed.');}
-    finally{if(request.current===controller){request.current=undefined;setBusy(false);}}
+    finally{if(request.current===controller){request.current=undefined;stream('');setBusy(false);}}
   };
   const talk=async()=>{
     if(ear.current){
@@ -95,6 +117,10 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
       ear.current=undefined;setListening(false);
       if(heard.trouble||!heard.words.trim()){setInfo(heard.trouble?troubleSaid(heard.trouble):'Nothing heard. Try again or type.');return;}
       setInput(heard.words);await send(heard.words,true);return;
+    }
+    if(request.current){
+      request.current.abort();request.current=undefined;
+      setBusy(false);stream('');setInput('');
     }
     const Rec=recognitionOf(window);
     if(!Rec){setInfo('Use the microphone on your keyboard or type here.');return;}
@@ -111,15 +137,17 @@ export function TreeTalk({brief,work,plan,title,selected,apply,privateWork,undo,
     <div className="vt-log" role="log" ref={log}>
       {!history.length&&<p>{brief?'Ask what needs attention. Luna sees this customer’s plans, active work, recent updates, actions and file titles. No edits are made here.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
+      {partial&&<p>Luna · {partial}</p>}
     </div>
+    {book&&<MemoryPanel key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
     <textarea aria-label={brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
-      <button type="button" disabled={busy||(!listening&&!!input.trim())} onClick={()=>void talk()}>{listening?'Stop & send':'Talk'}</button>
-      <button type="button" onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
+      <button type="button" disabled={busy?!request.current:!listening&&!!input.trim()} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
+      <button type="button" onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');muted.current=voice;setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
       {busy?<button type="button" disabled={!request.current} onClick={()=>request.current?.abort()}>Working… Stop</button>:<button type="button" className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
     </div>
   </section>;
