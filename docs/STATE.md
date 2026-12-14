@@ -2,7 +2,7 @@
 
 ## Long handovers and the return to typing · 14 December 2026
 
-On 1becf982 both a wrapper stoppage and an anodising queue vanished from the model request when a question used a related term. The long-message excerpt now uses the same related vocabulary as earlier-turn selection. The saved chat stays intact and request limits remain unchanged. The new phone and desktop fixture inspects the original passage and correction in sequence, checks stored turns and exercises a draft across Voice and Text. The room example asks about downtime in a pasted handover.
+On 1becf982 both a wrapper stoppage and an anodising queue vanished from the model request when a question used a related term. The long-message excerpt now uses the same related vocabulary as earlier-turn selection. The saved chat stays intact and request limits remain unchanged. The new phone and desktop fixture inspects the original passage and correction in sequence, checks stored turns and exercises a draft across Voice and Text. The room example asks about downtime in a pasted handover. Streaming no longer jumps to the latest word while reading older messages. The synthetic stream checks stopping, saved state and asking again on both screen sizes.
 
 ## Context across long conversations
 

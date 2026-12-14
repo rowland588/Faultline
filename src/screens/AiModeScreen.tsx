@@ -3215,11 +3215,26 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   /* the newest turn in sight */
   const scroller = useRef<HTMLOListElement>(null);
   const newest = `${turns.length}:${turns[turns.length - 1]?.answering ?? ''}:${turns[turns.length - 1]?.used?.length ?? 0}:${words.length}`;
+  // Follow a new question, but let someone read older evidence during a reply.
+  // Streaming, tool updates and Stop all belong to the same question.
+  let lastInput = '';
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].kind !== 'reply') { lastInput = turns[i].id; break; }
+  }
+  const followReply = useRef(true);
+  const lastScrollTop = useRef(0);
+  useEffect(() => {
+    followReply.current = true;
+  }, [study?.id, lastInput]);
   useEffect(() => {
     const el = scroller.current;
-    if (el && isDesk()) el.scrollTop = el.scrollHeight;
-    else el?.lastElementChild?.scrollIntoView({ block: 'end' });
-  }, [newest]);
+    if (!el || !followReply.current) return;
+    // Repeated smooth scrolls compete with each other as tokens arrive.
+    if (isDesk() || el.scrollHeight > el.clientHeight)
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+    else el.lastElementChild?.scrollIntoView({ block: 'end' });
+    lastScrollTop.current = el.scrollTop;
+  }, [newest, study?.id, lastInput]);
 
   const [ctxSheet, setCtxSheet] = useState(false);
   const [prefsSheet, setPrefsSheet] = useState(false);
@@ -3542,7 +3557,14 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         )}
 
         {threads.length>1&&<p className="sub">Conversation history · all subjects</p>}
-        <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite">
+        <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite"
+          onScroll={({ currentTarget: el }) => {
+            // A growing reply can change the distance to the end before the
+            // browser delivers a scroll event. Only an upward move pauses it.
+            if (el.scrollHeight - el.clientHeight - el.scrollTop <= 48) followReply.current = true;
+            else if (el.scrollTop < lastScrollTop.current) followReply.current = false;
+            lastScrollTop.current = el.scrollTop;
+          }}>
           {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />

@@ -2,7 +2,7 @@
 
 ## Text after voice · 14 December 2026
 
-Choosing Text from the voice conversation returns focus to the message box without moving the page. Ending the call and finishing a walk are separate controls. Long pasted handovers can supply a passage that uses related language, such as “stopped” when asked about downtime. The saved original, the report evidence and the export format are unchanged.
+Choosing Text from the voice conversation returns focus to the message box without moving the page. Ending the call and finishing a walk are separate controls. Long pasted handovers can supply a passage that uses related language, such as “stopped” when asked about downtime. The saved original, the report evidence and the export format are unchanged. Scrolling up during an answer keeps the earlier text in view through new words and Stop. Return to the bottom or send a new message to follow again.
 
 ## Actions · changed shift evidence · 14 December 2026
 
