@@ -1909,7 +1909,7 @@ The following browser checks cover the project workflow and customer reports.
 - `node scripts/acceptance/method-iteration-evidence.mjs` compares repeated runs on the worksheet and in its PDF.
 - `node scripts/acceptance/project-action-line.mjs` follows a phase action to the selected factory line.
 - `node scripts/acceptance/project-action-customer-paper.mjs` follows the measured trial, action and observed result into the customer PDF.
-- `node scripts/acceptance/recovery-loss-action-outcome.mjs` checks that a named shift loss leads to an owned action and a comparable follow-up. It checks three downloaded project PDFs, cross-project isolation, mobile Back and Luna’s project-scoped result after a dictated question.
+- `node scripts/acceptance/recovery-loss-action-outcome.mjs` checks that a named shift loss leads to an owned action and a comparable follow-up. It checks three downloaded project PDFs, cross-project isolation, mobile Back and Luna’s project-scoped result after a dictated question. It also checks late shift corrections, isolation between same-name lines at different customers and an idempotent re-review.
 - `node scripts/acceptance/recovery-phase-report.mjs` checks how DMAIC evidence and the phase review appear in a recovery report.
 
 `node scripts/pwa-update.mjs` builds two real production versions and proves installed A→B updating through Account, offline failure feedback, IndexedDB/cache retention and the new version launching offline. The `Installed app update verification` workflow runs it when the update implementation changes.

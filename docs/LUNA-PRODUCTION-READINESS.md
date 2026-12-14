@@ -1,5 +1,9 @@
 # Luna production readiness
 
+## Late corrections across shifts · 14 December 2026
+
+Use the five-shift rehearsal with a changed September posting. The 52-minute failed trial must still read 7.80 min/scheduled h with a warning after an 8-minute rebooking. Check all three PDFs and Luna’s evidence. Check a change to December from 14 to 22 minutes separately. Accept it twice and reload. Expect one action, one prior edition at 2.10 and the new rate of 3.30. The other customer with the same line name must not retrieve the measurements. The clerk edit and customer switch use synthetic fixtures. Speech recognition and model choices are simulated.
+
 ## Daily walk continuity · 14 December 2026
 
 Keep the original voice text, the correction and a subsequent typed note exactly once. Inspect the exported PDF for one corrected reading, the original time, the walk photo and one confirmed action. Check the separate meeting stays out, then change the workbook and recover the original evidence on a second simulated device. This exercises browser speech events and simulated sync. Physical speech and service recovery still need independent evidence.

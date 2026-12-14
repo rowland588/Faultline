@@ -1,5 +1,9 @@
 # Rowland and Luna · implementation brief for Codex
 
+## Preserving the trial record · 14 December 2026
+
+For a customer action, distinguish a changed posting from a new trial. Keep the originally reviewed figures and show when they need review. A deliberate re-link of updated measurements preserves the prior edition. Compare the action, downloaded reports and the scoped evidence Luna receives. Rehearse with two customers who have identically named lines. The room demonstration illustrates an amendment with fictional records.
+
 ## Walk evidence · 14 December 2026
 
 Correct one positive reading in the same phrase or immediately afterwards with the same speaker and unit within two minutes. A change of speaker, conflicting unit, intervening photo or several possible measurements leaves the words for review. Previously issued evidence must remain unchanged. The room example uses the same correction logic on invented data.

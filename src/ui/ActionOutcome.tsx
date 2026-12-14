@@ -76,7 +76,7 @@ function OutcomeEditor({
   const comparison = measureActionOutcome(action, plan, shifts, line);
   const change = (delta: Partial<OutcomePlan>) => {
     setMessage('');
-    setPlan({ ...plan, ...delta, baselineSignature: undefined, followupSignature: undefined });
+    setPlan({ ...plan, ...delta, baselineSignature: undefined, followupSignature: undefined, baselineFile: undefined, followupFile: undefined });
   };
   const save = async () => {
     setSaving(true);
@@ -183,10 +183,15 @@ function OutcomeEditor({
             </label>
           )}
           {fields[1]}
+          {comparison.sourceChanged && (
+            <button type="button" className="btn btn-sm" onClick={() => change({})}>
+              Review updated shifts
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm"
-            disabled={!plan.baselineId || saving}
+            disabled={!plan.baselineId || saving || comparison.sourceChanged}
             onClick={() => void save()}
           >
             Save measurement links

@@ -103,3 +103,35 @@ describe('measured action outcomes', () => {
     );
   });
 });
+
+describe('keeping the reviewed shift when a source changes', () => {
+  for (const metric of ['loss_rate','oee','good_rate'] as const) {
+    it('replays the saved '+metric+' inputs and withholds the change claim',()=>{
+      const first=read({metric});
+      const changed=shift('f',8);
+      const x=changed.facts.recoveryLoss!.input;
+      x.sigmaMinutes=450;
+      x.economics.ratePerMin=60;
+      x.goodPacks=2500;
+      x.structure={breaksMinutes:5};
+      const linked={...plan,metric,followupFile:'issued.csv',followupSignature:outcomeSignature(after,{...plan,metric})};
+      const result=read(linked,[baseline,changed]);
+      expect(result).toMatchObject({sourceChanged:true,status:'limited',followup:{
+        original:true,source:'issued.csv',scheduledMinutes:400,value:first.followup?.value
+      }});
+      expect(result.delta).toBeUndefined();
+      for (const other of [{...changed,deletedAt:100},{...changed,projectId:'other'},{...changed,workspaceId:'elsewhere'}]){
+        const hidden=read(linked,[baseline,other]);
+        expect(hidden.status).toBe('missing');
+        expect(JSON.stringify(hidden)).not.toContain('issued.csv');
+      }
+    });
+  }
+  it('preserves the original baseline including a measured zero and rejects unreadable signatures',()=>{
+    const linked=outcomeSignature(shift('b',0),plan);
+    expect(read({baselineSignature:linked})).toMatchObject({baseline:{original:true,value:0},status:'limited'});
+    for(const signature of ['invalid','[400,[]]','[1,[-2]]','[400,[null]]']){
+      expect(read({followupSignature:signature}).followup).toBeUndefined();
+    }
+  });
+});

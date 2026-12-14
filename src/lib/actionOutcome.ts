@@ -25,6 +25,8 @@ export interface OutcomePlan {
   lossReason?: string;
   baselineSignature?: string;
   followupSignature?: string;
+  baselineFile?: string;
+  followupFile?: string;
 }
 export interface OutcomeReading {
   id: string;
@@ -32,9 +34,10 @@ export interface OutcomeReading {
   reasonLabel?: string;
   value: number;
   scheduledMinutes: number;
-  availableMinutes: number;
-  rate: number;
-  plannedTime: boolean;
+  availableMinutes?: number;
+  rate?: number;
+  plannedTime?: boolean;
+  original?: boolean;
   date?: string;
   product?: string;
 }
@@ -47,6 +50,7 @@ export interface ActionOutcome {
   delta?: number;
   summary: string;
   limits: string[];
+  sourceChanged?: boolean;
 }
 export { isOutcomeNote, outcomeScope } from './actionOutcomeScope';
 import { isOutcomeNote, outcomeScope } from './actionOutcomeScope';
@@ -75,6 +79,8 @@ export function planFromNote(note: TestItem | undefined): OutcomePlan | undefine
       'lossReason',
       'baselineSignature',
       'followupSignature',
+      'baselineFile',
+      'followupFile',
     ]) {
       if (k in p && typeof (p as Record<string, unknown>)[k] !== 'string') return;
     }
@@ -124,9 +130,24 @@ export function earlierOutcomes(action: PaceTodoRow, notes: readonly TestItem[],
   const currentId = current && outcomeReviewId(action.id, current);
   return own.flatMap(note => {
     const plan = planFromNote(note);
-    if (!plan?.followupId || note.id === currentId || note.id !== outcomeReviewId(action.id, plan)) return [];
-    return [{ id: note.id, date: plan.followupDate ?? '', ...measureActionOutcome(action, plan, studies, lineId) }];
+    if (!plan?.followupId || note.id === currentId) return [];
+    const review = outcomeReviewId(action.id, plan);
+    const superseded = note.id.startsWith(review + ':prior:');
+    if (note.id !== review && !superseded) return [];
+    const result = measureActionOutcome(action, plan, studies, lineId);
+    if (superseded) {
+      result.summary = 'Superseded reading. Keep for history only.';
+      if (result.status !== 'missing') result.status = 'limited';
+      delete result.delta;
+    }
+    return [{ id: note.id, date: plan.followupDate ?? '', ...result }];
   }).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+}
+
+function lossPerHour(minutes: readonly number[], scheduled: number) {
+  if (!minutes.length || !minutes.every(v => Number.isFinite(v) && v >= 0)) return;
+  const value = minutes.reduce((sum, v) => sum + v, 0) * 60 / scheduled;
+  return Number.isFinite(value) ? value : undefined;
 }
 
 export function measureActionOutcome(
@@ -139,16 +160,44 @@ export function measureActionOutcome(
   const metric = OUTCOME_METRICS[plan.metric];
   const limits: string[] = [];
   const line = action.workspaceId || workspaceId;
-  function read(id: string | undefined, date?: string, product?: string): OutcomeReading | undefined {
+  let sourceChanged = false;
+  function read(side: 'baseline' | 'followup'): OutcomeReading | undefined {
+    const id = plan[`${side}Id`], date = plan[`${side}Date`], product = plan[`${side}Product`];
     if (!line || !id || !action.projectId) return;
     const s = studies.find(
       (x) => !x.deletedAt && x.id === id && x.projectId === action.projectId && x.workspaceId === line
     );
     const loss = s?.facts.recoveryLoss;
     if (!s || !loss) return;
+    const signature = plan[`${side}Signature`];
+    const source = plan[`${side}File`] || loss.fileName;
     try {
-      const x = loss.input,
-        result = runLossEngine(x);
+      let x = loss.input;
+      // Older links already contain the inputs used for the reviewed metric.
+      // Replay only after checking access to the source. Do not substitute a
+      // new posting or present unrecorded details as part of the old shift.
+      const changed = !!signature && outcomeSignature(s, plan) !== signature;
+      if (changed) {
+        sourceChanged = true;
+        const label = side === 'baseline' ? 'baseline' : 'follow-up';
+        limits.push(`The ${label} source measurements have changed since linking. Review the updated shift before using it.`);
+        const saved: unknown = JSON.parse(signature);
+        if (!Array.isArray(saved)) return;
+        const [sigmaMinutes, output, breaks, changeover, clean, speed] = saved;
+        if (!Number.isFinite(sigmaMinutes) || sigmaMinutes <= 0) return;
+        if (plan.metric === 'loss_rate') {
+          if (saved.length !== 2 || !Array.isArray(output)) return;
+          const value = lossPerHour(output, sigmaMinutes);
+          if (value === undefined) return;
+          return { id, source, value, date, product, scheduledMinutes: sigmaMinutes, original: true };
+        }
+        if (saved.length !== 6 || ![breaks, changeover, clean].every(v => v === null || (Number.isFinite(v) && v >= 0))) return;
+        x = { ...x, sigmaMinutes, goodPacks: output,
+          structure: { breaksMinutes: breaks ?? undefined, plannedChangeoverMinutes: changeover ?? undefined,
+            plannedCleanMinutes: clean ?? undefined },
+          economics: { ...x.economics, ratePerMin: plan.metric === 'oee' ? speed : x.economics.ratePerMin } };
+      }
+      const result = runLossEngine(x);
       const availableMinutes = result.availableMinutes ?? x.sigmaMinutes;
       if (
         ![availableMinutes, x.sigmaMinutes, x.economics.ratePerMin].every(
@@ -165,19 +214,21 @@ export function measureActionOutcome(
         const rows = result.ledger.filter(
           (r) => reason && (normal(r.reasonCode) === reason || (!r.reasonCode && normal(r.label) === reason))
         );
-        if (!rows.length || rows.some((r) => !Number.isFinite(r.minutes) || r.minutes < 0)) return;
+        const lossRate = lossPerHour(rows.map(r => r.minutes), x.sigmaMinutes);
+        if (lossRate === undefined) return;
         reasonLabel = rows[0].label;
-        value = (rows.reduce((n, r) => n + r.minutes, 0) * 60) / x.sigmaMinutes;
+        value = lossRate;
       } else value = plan.metric === 'oee' ? result.oee * 100 : x.goodPacks / availableMinutes;
       if (!Number.isFinite(value)) return;
       return {
         id: s.id,
-        source: loss.fileName,
+        source,
+        ...(changed ? { original: true } : {}),
         reasonLabel,
         value,
         scheduledMinutes: x.sigmaMinutes,
         availableMinutes,
-        rate: x.economics.ratePerMin,
+        rate: changed && plan.metric !== 'oee' ? undefined : x.economics.ratePerMin,
         plannedTime: result.availableMinutes !== undefined,
         date,
         product,
@@ -186,15 +237,15 @@ export function measureActionOutcome(
       return;
     }
   }
-  const baseline = read(plan.baselineId, plan.baselineDate, plan.baselineProduct);
-  const followup = read(plan.followupId, plan.followupDate, plan.followupProduct);
+  const baseline = read('baseline');
+  const followup = read('followup');
   const reasonLabel = baseline?.reasonLabel || followup?.reasonLabel;
   const reason =
     reasonLabel && normal(reasonLabel) !== normal(plan.lossReason)
       ? reasonLabel + ' (' + plan.lossReason + ')'
       : plan.lossReason;
   const metricLabel = plan.metric === 'loss_rate' && reason ? metric.label + ' · ' + reason : metric.label;
-  const base = { metricLabel, unit: metric.unit, baseline, followup, limits };
+  const base = { metricLabel, unit: metric.unit, baseline, followup, limits, ...(sourceChanged ? { sourceChanged: true } : {}) };
   if (!baseline || !followup) {
     if (!line) limits.push('The action has no production line.');
     if (!baseline) limits.push('A saved baseline for this metric and line is missing.');
@@ -202,21 +253,8 @@ export function measureActionOutcome(
     if (plan.metric === 'loss_rate') limits.push('A missing reason row cannot establish zero loss.');
     return { ...base, status: 'missing', summary: 'Awaiting measurement.' };
   }
-  for (const [label, id, original] of [
-    ['baseline', plan.baselineId, plan.baselineSignature],
-    ['follow-up', plan.followupId, plan.followupSignature],
-  ] as const) {
-    if (
-      original &&
-      outcomeSignature(
-        studies.find((s) => s.id === id),
-        plan
-      ) !== original
-    )
-      limits.push(
-        `The ${label} source measurements have changed since linking. Review the current figures and save the links again.`
-      );
-  }
+  if (sourceChanged)
+    return { ...base, status: 'limited', summary: 'Original readings shown. Review the changed source before comparing.' };
   if (baseline.id === followup.id) limits.push('Choose two different shift records.');
   if (
     !plan.baselineDate ||
@@ -254,11 +292,13 @@ export function measureActionOutcome(
 
 export function outcomeReadingText(read: OutcomeReading, unit: string) {
   return [
+    read.original && 'As recorded',
     read.value.toFixed(2) + ' ' + unit,
     read.source,
     read.date,
     read.product && 'Product mix: ' + read.product,
-    `1 shift · ${read.scheduledMinutes} scheduled min · ${read.availableMinutes} available min`,
+    `1 shift · ${read.scheduledMinutes} scheduled min`,
+    read.availableMinutes !== undefined && `${read.availableMinutes} available min`,
   ]
     .filter(Boolean)
     .join(' · ');

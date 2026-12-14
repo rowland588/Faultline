@@ -1,5 +1,5 @@
 import type { PaceTodoRow } from '../db/rows';
-import { measureActionOutcome } from '../lib/actionOutcome';
+import { measureActionOutcome, outcomeSignature } from '../lib/actionOutcome';
 import type { Chart, DataResult } from '../lib/data/outputs';
 import type { ToolStudy } from '../lib/study';
 
@@ -79,4 +79,15 @@ export function roomOutcomeWords(followup: boolean) {
       readings[2].value + ' after the revised trial. The first trial was worse at ' + readings[1].value + '. All three shifts are on the chart. We need more shifts to see whether it holds. Check what else changed before crediting the guide. Say “animate this” to brief the team from this chart.'
     : action.who + ' tried a fixed guide setting on the carton packer. The baseline was ' + readings[0].value +
       ' jam minutes per scheduled hour. Bring in the follow-up shift to check what changed.';
+}
+
+// The same reviewed shift, amended later. Neither reading changes the room chart.
+export function roomShiftAmendment() {
+  const revised = shift(after.id,plan.followupDate,15040,22);
+  const sources = [before,revised];
+  const linked = {...plan, followupSignature:outcomeSignature(after,plan)};
+  return {
+    recorded:measureActionOutcome(action,linked,sources,line,plan.followupDate).followup?.value,
+    updated:measureActionOutcome(action,plan,sources,line,plan.followupDate).followup?.value,
+  };
 }
