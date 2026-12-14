@@ -1,5 +1,6 @@
 import {manufacturingBrief} from '../colleague/manufacturing';
-import {startPartner} from '../colleague/walkPartner';
+import {VoicePhoto} from '../colleague/VoiceThread';
+import {opensPartnerWalk,startPartner} from '../colleague/walkPartner';
 import { selectEdition } from '../lib/data/mediaEdition';
 import { availableBooks, captureWork, pendingRequest, prepareWork, recoveredDocument, retryWords, sameFiles, workChanged, workRef, type PreparedWork } from '../colleague/workBrief';
 import { conversionSource } from '../colleague/creationPlan';
@@ -510,7 +511,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -534,7 +535,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -595,7 +596,7 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onWalkWords }: {
+function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   canLeave: { current: () => boolean };
   /** Stop the note and show Notes. The lines already kept stay there. */
@@ -610,6 +611,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   lastChat?: LastChat;
   onResumeWalk?: (w: WalkRef) => void;
   /** The words, if they are a walk command, handled — and what to say. Null when they are not. */
+  onPartner?: (opening:NonNullable<WalkStart["opening"]>)=>void;
   onWalkWords?: (text: string) => WalkReply | null;
   /** A Luna work folder this new chat is started in — never a Faultline 6M/PDCA project. */
   folderId?: string;
@@ -798,6 +800,11 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       ...(client ? { client } : {}),
       ...(asNote ? { note: true, startedWalk: !!walk } : {}),
     });
+    if(walk?.opening){
+      const {words,voice}=walk.opening;
+      const opening:ColleagueTurn=voice&&!walk.opening.tapped?{kind:'said',heard:words,id:uid(),at:t}:{kind:'typed',text:words,id:uid(),at:t};
+      s.facts={...s.facts,liveWalk:'replying',turns:[opening,{kind:'reply',text:walkIntro,byCode:true,id:uid(),at:t+1}]} as ToolStudy['facts'];
+    }
     await putStudy(s);
     sid.current = s.id;
     setStudy(s);
@@ -2705,6 +2712,22 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
       const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
       const wasSpoken = heard || (spoken.current && !words && !keepEar);
+      if(onPartner&&!takingDownRef.current&&!folderId&&!roomDemo&&!sourceTurn&&!waits.current.size&&opensPartnerWalk(text)){
+        setBox('');
+        // A camera-first conversation already holds the evidence. Keep its identity.
+        // Never pull an earlier discussion into a new walk report.
+        const existing=sid.current;
+        if(existing&&turns.length&&turns.every(t=>t.kind==='photo')&&!threads.length){
+          const at=Date.now();
+          const opening:ColleagueTurn=wasSpoken?{kind:'said',heard:text,id:uid(),at}:{kind:'typed',text,id:uid(),at};
+          await patchStudy(existing,cur=>({facts:{...cur.facts,note:true,noteOrigin:'walk',liveWalk:'replying',
+            turns:[...turnsOfConversation(factsOfConversation(cur)),opening]} as ToolStudy['facts']}));
+          if(sid.current===existing)await saidByCode(existing,{words:walkIntro},wasSpoken);
+          return;
+        }
+        onPartner({words:text,voice:voiceOn.current||wasSpoken});
+        return;
+      }
       /* A WALK COMMAND (10 December): "continue our walk in U3 divider", "start a walk on the filler", or the place after Start walk —
          read in code, no AI asked, nothing kept in this chat. */
       if (text) {
@@ -3065,6 +3088,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   }, []);
   /* THE WALK'S OWN OPENING (10 December): Start walk, Continue walk, or "continue our walk in U3 divider" — the note opens, Luna says
      where she is, and the microphone opens. A new walk with no place asks for it by voice, or the box takes it typed. */
+  const walkIntro='Let’s work through it together. Tell me where you are and what you see. You can take photos as we go.';
   const beginWalkVoice = (welcome: string) => {
     voiceOn.current = true;
     setVoice(true); setVNote(''); setSaying(welcome);
@@ -3076,6 +3100,12 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     if (!walk || walkStarted.current) return;
     if (id && study === undefined) return;
     walkStarted.current = true;
+    if(walk.opening){
+      void ensure().then(()=>{
+        if(editorMounted.current && walk.opening?.voice)beginWalkVoice(walkIntro);
+      }).catch(()=>setSaid({text:'I couldn’t save this walk. Check your storage and try again.'}));
+      return;
+    }
     if (walk.resume) {
       if (sid.current && walkModeRef.current !== 'replying') {
         walkModeRef.current = 'replying'; setWalkMode('replying');
@@ -3502,13 +3532,13 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
-              {lunaProductEmpty && !folderId && <AssociateHome onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
+              {lunaProductEmpty && !folderId && <AssociateHome onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)} onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>
                     <Icon name="board" size={22}/><span><b>Dashboards</b></span>
                   </button>
-                  <WalkButtons startLabel="Start line walk" last={walks.find(w => w.id !== sid.current)} onStart={() => onWalkWords?.('start a walk')} onContinue={w => onResumeWalk?.(w)} />
+                  <WalkButtons startLabel="Walk notes" last={walks.find(w => w.id !== sid.current)} onStart={() => onWalkWords?.('start a walk')} onContinue={w => onResumeWalk?.(w)} />
                   {walks.length > 1 && <button type="button" className="linkish luna-home-walknotes" data-walk-notes-link onClick={() => nav('/ai/walks')}>All walks ({walks.length})</button>}
                 </div>
               )}
@@ -3626,6 +3656,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
                   </div>
                 )}
               </div>
+              <button type="button" className="ai-tb quick-photo" aria-label="Take a photo" onClick={takePhoto}><Icon name="camera" size={21}/></button>
               <span className="ai-tools-gap" />
               <button type="button" className={'ai-tb ai-mic ai-mic-bar' + (listening ? ' is-on' : '')} aria-pressed={listening}
                 aria-label={listening ? 'Stop listening' : 'Talk into the box'} title={listening ? 'Stop listening' : 'Talk into the box'}
@@ -3691,7 +3722,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} />
       ) : (
-        <VoiceMode walkCamera={walkCamera} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <VoiceMode turns={turns} walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos}/>)} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} bar={!!dock || !shown} />
       ))}

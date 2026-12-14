@@ -44,3 +44,19 @@ html[data-luna-product] .ai-empty:has(.associate-home) .luna-home-lenses :is(but
  .day-panel .day-plan button:last-child:not(:first-child){width:100%;text-align:center}
  .day-stats span{font-size:13px;padding:7px}
 }
+html[data-luna-product] .nv.is-env .ai-empty:has(.associate-home) .ai-empty-av.ai-orb.is-big.is-hero{width:98px;height:98px;margin:0 auto 6px}
+.luna-start{display:flex;justify-content:center;gap:10px;margin:24px auto 16px;flex-wrap:wrap}
+.luna-start button{border:1px solid var(--line);border-radius:26px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;background:var(--surface);color:var(--ink);padding:10px 16px;cursor:pointer}
+.luna-start [data-partner-start]{background:var(--ink);color:var(--surface);border-color:transparent}
+.associate-home .mw-open,.associate-home .associate-open{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none;padding:14px 18px;font-size:.95rem;margin:0}
+.associate-home .mw-open{border-radius:20px 20px 0 0}
+.associate-home .associate-open{border-radius:0 0 20px 20px;border-top:0}
+.associate-home .mw-open span+span{color:var(--dim)}
+html[data-luna-product] .ai-empty:has(.associate-home) .luna-home-lenses :is(button.luna-dashboard-entry,[data-walk-start]){background:transparent;color:var(--ink);box-shadow:none;border:0;min-height:44px}
+html[data-luna-product] .nv.is-env .ai-type{border-radius:24px;padding:10px 12px;box-shadow:0 3px 14px color-mix(in srgb,var(--ink) 6%,transparent)}
+html[data-luna-product] .nv.is-env .ai-tools :is(.ai-send,.ai-plus,.quick-photo){border-radius:50%}
+html[data-luna-product] .nv.is-env .ai-tools .quick-photo{display:inline-flex;justify-content:center;align-items:center}
+html[data-luna-product] .nv.is-env:has(.associate-home) .ai-turns{background:linear-gradient(to bottom,color-mix(in srgb,var(--accent) 4%,var(--surface)),var(--surface))}
+@media(max-height:700px){html[data-luna-product] .nv.is-env .ai-empty:has(.associate-home) .ai-empty-av.ai-orb.is-big.is-hero{width:60px;height:60px}}
+.associate-home .mw-open,.associate-home .associate-open{border-radius:18px;border:1px solid var(--line)}
+html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose .ai-type{border-radius:24px}

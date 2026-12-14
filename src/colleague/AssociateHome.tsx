@@ -1,3 +1,4 @@
+import {Icon} from '../ui/Icon';
 import {belongsTo} from './work/CustomerFiles';
 import {DayPanel} from './work/DayPanel';
 import type {Destination} from './work/briefing';
@@ -25,7 +26,7 @@ async function readDay():Promise<Brief>{
   return {client,items,dashboard};
 }
 
-export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)=>void;owner:string;email?:string;preferred:string}){
+export function AssociateHome({email,preferred,owner,onAsk,onWalk,onFile}:{onFile:()=>void;onWalk:()=>void;onAsk:(text:string)=>void;owner:string;email?:string;preferred:string}){
   const [now,setNow]=useState(()=>new Date());
   const [day,setDay]=useState<Brief>();
   const [failed,setFailed]=useState(false);
@@ -63,9 +64,13 @@ export function AssociateHome({email,preferred,owner,onAsk}:{onAsk:(text:string)
   const date=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   const go=(href:string)=>{ref.current?.close();nav(href);};
   return <div className="associate-home" data-associate-home>
-    <div className="associate-id">Luna <span>·</span> Your manufacturing associate</div>
+    <div className="associate-id">Luna · Manufacturing associate</div>
     <h1>{intro}{name?', '+name:''}</h1>
     <div className="associate-date">{date}{day?.client && <> · <strong>{day.client}</strong></>}</div>
+    <div className="luna-start">
+      <button type="button" onClick={onWalk} data-partner-start><Icon name="wave" size={21}/>Walk with Luna</button>
+      <button type="button" onClick={onFile}><Icon name="document" size={19}/>Add a file</button>
+    </div>
     {day && <MyWork launch={launch} onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
     <button type="button" className="associate-open" onClick={()=>{show(true);ref.current?.showModal();}} aria-haspopup="dialog">
       <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Plans, priorities and recent work':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>

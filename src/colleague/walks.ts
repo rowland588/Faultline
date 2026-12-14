@@ -195,7 +195,7 @@ export function placeAnswer(text: string): string | undefined {
 }
 
 /** What a conversation opened as a walk is told: resume the saved walk, or begin one (at a place, if said). */
-export interface WalkStart { resume?: boolean; place?: string; /** What she says instead, when the walk was found by its day (colleague/recall). */ recap?: string }
+export interface WalkStart { opening?: {words:string;voice:boolean;tapped?:boolean}; resume?: boolean; place?: string; /** What she says instead, when the walk was found by its day (colleague/recall). */ recap?: string }
 
 /** The line she says as the walk opens in voice. */
 export function walkWelcome(w: WalkStart): string {
