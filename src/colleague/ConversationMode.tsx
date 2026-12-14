@@ -14,6 +14,7 @@ import { ConversationArtifactStrip, type ConversationArtifactProps } from './Con
 import { useConfirmEnd, useLastHeard } from './endConfirm';
 
 export interface ConversationModeProps {
+  walkCamera?:ReactNode;
   state: VoiceState;
   title: string;
   heard: string;
@@ -140,6 +141,7 @@ export function ConversationMode(p: ConversationModeProps) {
 
       {p.artifact && <ConversationArtifactStrip {...p.artifact} />}
 
+      {p.walkCamera}
       <footer className="lc-acts">
         {/* muted, Talk is the one way back on — no Unmute beside it (UI review) */}
         {!muted && (

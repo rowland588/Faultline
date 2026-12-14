@@ -134,3 +134,19 @@ describe('walk to report', () => {
     expect(recallIntent('where did we get to on Monday')).toMatchObject({ day: { kind: 'weekday', day: 1 } });
   });
 });
+
+it('keeps a review on its own photo and only uses approved wording in either report',async()=>{
+  const {buildWalkReport}=await import('../walkReport');
+  const {walkLinesOf}=await import('../walkInvestigation');
+  const cid='camera-approval';
+  await putStudy(newConversation({id:cid,name:'Test walk',at:1,note:true}));
+  for(const id of ['blue','green'])await appendTurn(patchStudy,cid,{id,kind:'photo',at:2,walkReview:id+' mark',walkApproved:id==='green'});
+  await appendTurn(patchStudy,cid,{id:'reply',kind:'reply',at:4,text:'Unrelated chat'});
+  const study=await getStudy(cid);
+  if(!study)throw Error();
+  const built=buildWalkReport(study,{status:'building',audience:'us',reportId:'draft',askedAt:1},5);
+  for(const report of [built.report,walkLinesOf(study)]){
+    expect(JSON.stringify(report)).toContain('green mark');
+    expect(JSON.stringify(report)).not.toMatch(/blue mark|Unrelated chat/);
+  }
+});
