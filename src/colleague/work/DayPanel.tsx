@@ -1,3 +1,4 @@
+import {dayMemory} from './continuity';
 import {useEffect,useState} from 'react';
 import {activeClientNow} from '../../lib/activeClient';
 import {niceDay} from '../../lib/weeks';
@@ -24,6 +25,7 @@ export function DayPanel({owner,client,operations,open,go}:{owner:string;client:
   if(!snapshot)return <p role="status">Checking plans, commitments and recent work…</p>;
   const {rows,files}=snapshot;
   const {trees,work,edges,queue,due,today}=picture(rows||[]);
+  const recent=dayMemory(rows||[]);
   const first=due[0]||queue.find(a=>a.due);
   const count=trees.reduce((n,s)=>n+(s.plan.steps?.length||0),0);
   const agreed=queue.filter(a=>a.tree).length;
@@ -36,7 +38,8 @@ export function DayPanel({owner,client,operations,open,go}:{owner:string;client:
       work.find(s=>s.plan.next)?.plan.next||'No dates set for your open actions or reviews.'}</p>}
     {rows&&!first&&!work.length&&trees[0]?.plan.conditions?.[0]&&<p className="day-focus"><b>First condition to verify</b>“{trees[0].plan.conditions[0].text}” <span>How could we check that on the floor today?</span></p>}
     <button className="day-talk" onClick={()=>toggle(!chat)}>{chat?'Hide discussion':'Discuss my day with Luna'}</button>
-    {chat&&<div className="mw-discuss"><TreeTalk brief={dayContext(client,rows,files,operations)} plan={draft} title={client} selected="" history={history} setHistory={setHistory}/></div>}
+    {chat&&<div className="mw-discuss"><TreeTalk daily={rows?recent.map(({s,p,detail})=>({kind:p.kind,closed:p.closed,detail:s.title+' · '+detail})):undefined} brief={dayContext(client,rows,files,operations)} plan={draft} title={client} selected="" history={history} setHistory={setHistory}/></div>}
+    {!!recent.length&&<><h3>Recent decisions, questions and evidence</h3>{recent.slice(0,6).map(({s,p,detail})=><button key={s.id+p.id} onClick={()=>open({kind:s.plan.kind==='tree'?'tree':'work',id:s.id})}><b>{s.title}</b>{detail}</button>)}</>}
     {!!queue.length&&<><h3>Actions and reviews</h3>{queue.map((a,i)=><button key={i} onClick={()=>open({kind:a.tree?'plans':'work',id:a.id})}>
       <b>{a.what}</b>{[a.tree?'Meeting action':a.review?'Private review':'Private action',a.title,a.who,a.due?niceDay(a.due):'No date'].filter(Boolean).join(' · ')}
     </button>)}</>}

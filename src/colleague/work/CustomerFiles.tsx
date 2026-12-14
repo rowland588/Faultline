@@ -1,3 +1,5 @@
+import {figures,type Source} from './continuity';
+import {resultLineId} from '../../lib/data/outputs';
 import {useEffect,useState} from 'react';
 import {productionLines} from '../../lib/lines';
 import {studyHref} from '../../lib/studyLinks';
@@ -12,7 +14,7 @@ import {customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFact
 import {standingArtifacts} from '../htmlArtifacts';
 import {dashboardWorkHref} from '../dashboardNavigation';
 
-type Item={name:string;kind:string;href:string;at:number};
+type Item=Source;
 export function belongsTo(client:string,...owners:(string|undefined)[]){
   const named=owners.map(customerKey).filter(Boolean);
   return !!named.length && named.every(name=>name===customerKey(client));
@@ -82,7 +84,7 @@ export async function customerFiles(client:string){
     items.push({kind:isNote(facts)?captureLabel(facts):'Chat',name:conversationTitle(facts,c.name),href:path(c.id),at:c.updatedAt});
     const o=outputsOfConversation(c);
     for(const r of o.reports)items.push({kind:'Report',name:r.title,at:c.updatedAt,href:path(c.id,'convreport:'+r.id)});
-    for(const r of o.results)items.push({kind:'Analysis',name:r.title,at:r.at,href:path(c.id,'result:'+r.id)});
+    for(const r of o.results)if(r.source&&belongsTo(client,client,scope.lineClient(resultLineId(r))))items.push({figures:figures(r),kind:'Analysis',name:r.title,at:r.at,href:path(c.id,'result:'+r.id)});
     for(const r of o.charts)items.push({kind:'Chart',name:r.versions[r.versions.length-1]?.title||'Chart',at:r.at,href:path(c.id,'chart:'+r.id)});
   }
   for(const a of await standingArtifacts(live)){

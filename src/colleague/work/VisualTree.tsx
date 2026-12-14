@@ -19,14 +19,14 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({history,setHistory,keep,setKeep,privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
   busy:boolean;save:()=>void;back:()=>void;error:string;
 }){
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
-  const [history,setHistory]=useState<string[]>([]);
   const [chat,setChat]=useState(false);
   const [selected,select]=useState('');
   const [zoom,setZoom]=useState(1);
@@ -141,7 +141,7 @@ export function VisualTree({privateWork,client,title,setTitle,plan,patch,busy,sa
         </ul>
       </div>
     </div>}
-    {chat&&<TreeTalk plan={plan} title={title} selected={selected} privateWork={privateWork}
+    {chat&&<TreeTalk book={{client,patch:change,keep,setKeep}} plan={plan} title={title} selected={selected} privateWork={privateWork}
       undo={undo.length?revert:undefined} history={history} setHistory={setHistory}
       apply={(next,id)=>{setFold([]);select(id);if(id)focus(id);change(next);}}/>}
     </div>
