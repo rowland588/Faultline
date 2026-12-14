@@ -94,3 +94,14 @@ it('keeps unanswered requests out of findings and preserves the actual observati
   expect(JSON.stringify(r.report)).not.toMatch(/third photo|bottom left/i);
   expect(JSON.stringify(r.report)).toContain('without weighing');
 });
+it('retrieves corrected evidence from mid-walk by meaning and separates text from speech',()=>{
+  const rows=Array.from({length:60},(_,i)=>said('Routine checks complete',i));
+  rows[20]=said('Sealer stopped 23 minutes',20);
+  rows[21]=said('Correction, 17 minutes not 23',21);
+  const text='Could downtime explain this?';
+  const prompt=partnerContext([...rows,{kind:'typed',id:'q',at:100,text}],text,isControl);
+  expect(prompt).toContain('Sealer stopped 17 minutes');
+  expect(prompt).not.toContain('23 minutes');
+  expect(prompt).toContain('Answer in writing');
+  expect(partnerContext([...rows,said(text,100)],text,isControl)).toContain('headset');
+});

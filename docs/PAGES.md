@@ -754,3 +754,4 @@ Walk follow-ups · The last photo reading anchors a detail question or a request
 Walk discussion · Ask what to check next, why that one, or for the next check. The original observation stays in the report. Suggested checks do not become assignments.
 Walk conversation · Shift handover, ownership, missing dates, overdue and due-today questions read the current linked actions. Notes are labelled separately.
 Walk conversation · Did the actions work? reads current linked measurements. Which actions still need evidence? filters out comparable pairs.
+Walk discussion · Voice answers stay short. Typed analysis can go deeper. Related vocabulary can bring back earlier observations.

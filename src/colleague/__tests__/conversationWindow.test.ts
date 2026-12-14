@@ -89,3 +89,7 @@ describe('the history shared with the model', () => {
     expect(window.turns.reduce((n, t) => n + t.text.length, 0)).toBeLessThan(75_000);
   });
 });
+it('retrieves relevant earlier records even when the question uses different manufacturing terms',()=>{
+  const rows=[person('The sealer stopped after a roll change','0'),luna('Check the splice','1'),...Array.from({length:50},(_,i)=>person('Routine checks complete',String(i+2))),person('Any downtime?','60')];
+  expect(conversationWindow(rows).turns).toContain(rows[0]);
+});
