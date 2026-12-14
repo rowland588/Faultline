@@ -3229,12 +3229,17 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   useEffect(() => {
     const el = scroller.current;
     if (!el || !followReply.current) return;
+    if (!turns.length) {
+      el.scrollTo({ top: 0, behavior: 'instant' });
+      lastScrollTop.current = 0;
+      return;
+    }
     // Repeated smooth scrolls compete with each other as tokens arrive.
     if (isDesk() || el.scrollHeight > el.clientHeight)
       el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
     else el.lastElementChild?.scrollIntoView({ block: 'end' });
     lastScrollTop.current = el.scrollTop;
-  }, [newest, study?.id, lastInput]);
+  }, [newest, study?.id, lastInput, turns.length]);
 
   const [ctxSheet, setCtxSheet] = useState(false);
   const [prefsSheet, setPrefsSheet] = useState(false);

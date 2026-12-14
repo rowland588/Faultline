@@ -19059,7 +19059,7 @@ body:has([data-luna-shown] .ai-type) .pdfr { bottom: auto; top: calc(var(--nv-to
   html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose { flex: none; position: static; margin: 0; background: color-mix(in srgb, var(--lu-mist) 92%, #ffffff) !important; border-top: 1px solid var(--line); box-shadow: none; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
   html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-type { box-shadow: none !important; border-radius: var(--radius-lg); padding: 6px 8px; background: color-mix(in srgb, #ffffff 94%, transparent); }
   html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-type:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lu-sea) 14%, transparent) !important; }
-  html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"][data-ai-empty] .ai-empty { flex: 1; display: flex; justify-content: center; margin-top: 0 !important; margin-bottom: 0 !important; min-height: min(52vh, 380px); }
+  html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"][data-ai-empty] .ai-empty { flex: 1 0 auto; display: flex; justify-content: center; margin-top: 0 !important; margin-bottom: 0 !important; min-height: min(52vh, 380px); }
   html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"][data-ai-empty] .ai-empty-av.ai-orb.is-big { background: none; border: 0; box-shadow: none; border-radius: 0; }
   html[data-luna-product] .ai-empty-av.ai-orb.is-big.is-hero { width: min(220px, 58vw); height: min(220px, 58vw); margin: 20px 0 12px; }
 }
