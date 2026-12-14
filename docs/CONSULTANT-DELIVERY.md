@@ -1,5 +1,9 @@
 # Rowland and Luna · implementation brief for Codex
 
+## Review handover · 14 December 2026
+
+The separate presentation and printed or downloaded review use the same selected extract. An explicit approval can also keep it as fixed HTML in Artifacts. The source dashboard can move on. Access checks before saving cover the active customer, dashboard, inputs and displayed revision. An issued export has independent lifetime. These browser checks do not establish server policy, verified cloud retention or cross-device revocation. Private reminders still clear and are never stored.
+
 ## Customer plan acceptance · 13 December 2026
 
 Use a five-condition A3 plan. Present one selected branch, record an agreement against it, return later, complete it, reload and reopen it. Preserve its ID and attribution. Reject an older edit if the revision changed. My work starts empty and a new private link never copies notes to the presentation. Exercise luna-visual-tree, luna-my-work and luna-customer-workspace in scripts/acceptance. Browser fixtures simulate storage and speech. Real tenant and microphone checks remain separate.
@@ -10,7 +14,7 @@ Use this brief with [product direction](DIRECTION.md), [release evidence](STATE.
 
 ## First delivery and remaining work
 
-The first increment supports a local, temporary preparation session for one operations review and a separate approved presentation tab. It deliberately discards reminders. It does not persist private material, change permissions or offer a customer login. The approval covers the displayed snapshot only. Close or refresh the tab to discard it. For the next increment verify the owner-only path and scoped voice, recovery, access revocation and issued versions below.
+The original increment supported a local, temporary preparation session for one operations review and a separate approved presentation tab. It deliberately discards reminders. It does not persist private material, change permissions or offer a customer login. The approval covers the displayed snapshot only. Close or refresh the tab to discard it. For the next increment verify the owner-only path and scoped voice, recovery, access revocation and issued versions below.
 
 ## Target behaviour
 

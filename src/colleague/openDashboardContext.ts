@@ -1,9 +1,10 @@
-import { exploreSlice, explorationOn, trackingSlice } from './dashboardView';
+import { explorationOn } from './dashboardView';
+import {reviewCoverage} from './consultantReview';
 import type { HtmlArtifact } from './htmlArtifacts';
 
-function displayedDashboard(artifact: HtmlArtifact, recipe: NonNullable<HtmlArtifact['recipe']>) {
+function displayedDashboard(artifact: HtmlArtifact) {
   const exploring = explorationOn(artifact.viewState) && !!artifact.viewHtml && !!artifact.viewState;
-  const slice = exploring && artifact.viewState ? exploreSlice(recipe.view, artifact.viewState) : trackingSlice(recipe.view, artifact.viewState);
+  const {slice}=reviewCoverage(artifact);
   const doc = new DOMParser().parseFromString((exploring && artifact.viewHtml) || artifact.html, 'text/html');
   return {slice,doc};
 }
@@ -17,9 +18,11 @@ export const asksForDisplayedPlan = (words:string) => /^(?:luna[, ]+)?(?:how (?:
 
 export function displayedPlanAnswer(artifact:HtmlArtifact) {
   if (!artifact.recipe) return;
-  const {doc}=displayedDashboard(artifact,artifact.recipe);
+  const {doc}=displayedDashboard(artifact);
   const summary=reviewSummary(doc);
-  return summary ? 'In the displayed dashboard, ' + summary : undefined;
+  const {slice,notice}=reviewCoverage(artifact);
+  const scope=[slice.line, slice.from && slice.to ? slice.from+' to '+slice.to : slice.period,notice].filter(Boolean).join(' · ');
+  return summary ? 'In the displayed dashboard, ' + summary + (scope ? '\nView · '+scope : '') : undefined;
 }
 
 /** Context for a dashboard the caller has just verified is accessible. Read the
@@ -27,7 +30,7 @@ export function displayedPlanAnswer(artifact:HtmlArtifact) {
 export function openDashboardContext(artifact: HtmlArtifact, selected?: { artifact: string; result: string; measure: number }): string {
   const recipe = artifact.recipe;
   if (!recipe) return '';
-  const {slice,doc} = displayedDashboard(artifact,recipe);
+  const {slice,doc} = displayedDashboard(artifact);
   const bindings = new Map(recipe.queries.map(q => [q.id, q]));
   const figures = Array.from(doc.querySelectorAll('details.metric-drill')).flatMap(el => {
     const id = el.getAttribute('data-result') ?? '';

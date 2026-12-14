@@ -1,5 +1,5 @@
 import type { CapCtx } from '../capabilities/types';
-import { allSources, askSource, resolveId, type Asked } from '../capabilities/data';
+import { allSources, artifactsInHand, askSource, resolveId, type Asked } from '../capabilities/data';
 import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
@@ -8,7 +8,7 @@ import type { Query } from '../lib/workbook/query';
 import { DEFAULT_QUERY_GROUPS, LIMIT_MAX } from '../lib/workbook/groups';
 import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
-import { getStandingArtifact, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
+import { getStandingArtifact, storeApprovedReview, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 import { applyDashboardEdits, type DashboardEdit } from './dashboardDesignEdit';
 import { applyEdition, checkReplacementDays, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
@@ -145,6 +145,37 @@ export class DashboardLinkNeeded extends Error {
   constructor(readonly binding: string, name: string) {
     super('I have an uploaded copy of “' + name + '”. Paste a link to the original Excel workbook for automatic refresh, or use Update files under Data sources for weekly deliveries.');
   }
+}
+
+// Revalidate the requested edition and the active input files, including
+// replacement weeks, before creating an independent customer extract.
+export async function saveReviewEdition(ctx:CapCtx, expected:HtmlArtifact, html:string, detail:boolean) {
+  const recipe=expected.recipe;
+  if(!recipe)throw Error('Open the original dashboard.');
+  await requireDashboardWorkspace(recipe.client);
+  const parent=(await artifactsInHand(ctx)).find(a=>a.id===expected.id);
+  const changed='The dashboard changed. Reopen it and review the latest figures.';
+  if(!parent || parent.updatedAt!==expected.updatedAt || parent.recipe?.client!==recipe.client ||
+      (parent.client && parent.client!==recipe.client))throw Error(changed);
+  const ask={...ctx,conversationId:parent.conversationId || ctx.conversationId};
+  const ids=new Set<string>();
+  const sources=await allSources();
+  for(const q of recipe.queries){
+    const key=q.source.sourceId ?? q.source.id;
+    const editions=recipe.manual?.[key]?.active;
+    if(editions?.length)for(const e of editions)ids.add(e.sourceId);
+    else ids.add(currentSource(key,sources));
+    for(const lookup of (q.query as Partial<Query>).lookups??[])if(lookup.source)ids.add(currentSource(lookup.source,sources));
+  }
+  for(const id of ids){
+    if('why' in await resolveId(id,ask))throw Error('Source access changed. Reopen the dashboard before saving.');
+  }
+  const fresh=await getStandingArtifact(parent.id);
+  if(!fresh || fresh.client!==parent.client || fresh.folderId!==parent.folderId || fresh.conversationId!==parent.conversationId ||
+     fresh.updatedAt!==parent.updatedAt || fresh.html!==expected.html || fresh.viewHtml!==expected.viewHtml ||
+     JSON.stringify(fresh.viewState)!==JSON.stringify(expected.viewState))throw Error(changed);
+  await requireDashboardWorkspace(recipe.client);
+  return storeApprovedReview(fresh,[...ids],html,detail);
 }
 
 async function requireDashboardWorkspace(client: string) {

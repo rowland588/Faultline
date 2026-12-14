@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Filtered customer handover · 14 December 2026
+
+The 5c88d7b2 public bundles failed a new scope check on two fictional workbooks. The selected line showed 810 of 820 without labelling the selection, against a corrected overall 1,280 of 1,300. One failed workflow. The neighbouring deterministic replay on the development branch used 325/370, corrected 340/370 and filtered 105/120. Compare approved summary HTML byte for byte with the download. Read the printed summary and check private markers are absent. Preserve the first edition when reopening after correction. These are related regression checks, with no new independent model score. See [the ledger](https://github.com/rowland588/Faultline/issues/221) for release evidence.
+
 ## Customer attribution after an operations review · 13 December 2026
 
 Reused the synthetic plan and stoppage workbooks in luna-customer-workspace. The expected result is 325 of 370, gap 45, Line A gap 30 and Line B stoppage 35 min. New test dimension is the customer index after reload. A chat labelled Bakery on a Produce line appeared beside a correctly attributed chat before the repair. Require exclusion of that chat and its HTML, retention of all source conversations, and reopening of the matching dashboard and HTML. This is a deterministic regression on a familiar delivery. Count the initial attribution failure. No new independent blind delivery or paid turn.

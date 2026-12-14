@@ -71,6 +71,37 @@ try {
     return entries.map(([id])=>all.find(s=>s.id===id)?.name);
   },retained);
   assert.deepEqual(stored,retained.map(([,title])=>title));
+  // Same line name at two customers. A newer personal walk and a contradictory
+  // old line assignment cannot take over either customer's Resume button.
+  const walks=await page.evaluate(async()=>{
+    const {newConversation}=await import('/src/colleague/conversation.ts');
+    const {putStudy}=await import('/src/db.ts');
+    const {addLineToFactory}=await import('/src/lib/lines.ts');
+    const line=await addLineToFactory('Test conveyor',undefined,undefined,{clientName:'Sample Produce'});
+    const ids=[];
+    for(const [client,label,lineId] of [
+      ['Sample Bakery','Bread',undefined],['Sample Produce','Onion',undefined],
+      ['Sample Bakery','Conflict',line.id],['','Unassigned',undefined]
+    ]){
+      const id=crypto.randomUUID(),at=Date.now()+ids.length;
+      const s=newConversation({id,client,at,name:label,startedWalk:true,thread:{id:crypto.randomUUID(),title:label,scope:{lineId}}});
+      s.facts.turns=[{id:crypto.randomUUID(),at,kind:'typed',text:label+' check on Line 2'}];
+      await putStudy(s);
+      ids.push(id);
+    }
+    return ids;
+  });
+  for(const [i,client] of ['Sample Bakery','Sample Produce'].entries()){
+    await page.evaluate(async name=>(await import('/src/lib/activeClient.ts')).setActiveClient(name),client);
+    await page.goto('about:blank');await t.go('#/ai/walks');
+    await page.locator('[data-walk-note="'+walks[i]+'"]').waitFor();
+    assert.deepEqual(await page.locator('[data-walk-note]').evaluateAll(rows=>rows.map(row=>row.dataset.walkNote)),[walks[i]]);
+  }
+  await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient(''));
+  await page.goto('about:blank');await t.go('#/ai/walks');
+  await page.locator('[data-walk-note="'+walks[3]+'"]').getByText(/Unassigned · /).waitFor();
+  assert.equal(await page.locator('[data-walk-note]').count(),4);
+  console.log('PASS opposite customer, conflicting and personal walks excluded from named view, originals retained');
   console.log('PASS reopened dashboard and customer HTML, other customer excluded');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}
 finally{await t.browser.close();}

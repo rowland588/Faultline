@@ -29,8 +29,16 @@ import {
   standingOfNamed,
 } from './lunaFolder';
 import { applyMoveIntoWorkspace } from './moveIntoWorkspace';
-import { useWalks } from './WalkButtons';
-import { continueLabel, type WalkRef } from './walks';
+import { customerHistory } from './WalkButtons';
+import { continueLabel, walksIn, type WalkRef } from './walks';
+
+function UnassignedHistory({count, rows}:{count:number; rows:()=>React.ReactNode}) {
+  const [open,setOpen] = useState(false);
+  return <details className="ai-drawer-sec" onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>Unassigned work ({count})</summary>
+    {open && <ul className="ai-convs">{rows()}</ul>}
+  </details>;
+}
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const fileWhere = (s: InHand): string => {
@@ -63,7 +71,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onGone: (id: string) => void;
 }) {
   const cs = useClientScope();
-  const walks = useWalks(all);
   const { profile } = useProfile();
   const { session } = useSession();
   const userId = session?.user.id;
@@ -131,7 +138,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   }), [cs.filtering, cs.client, cs.archived, cs.clients]);
   const inHand = (customer: string): boolean => cs.ready && standingOfNamed(customer, ac, customerKey).in;
   const chats = (all ?? []).filter(s => inHand(customerOfChat(s, cs.lineClient)));
-  const listedChats = chats.filter(s => (s.facts as { archivedChat?: boolean }).archivedChat !== true);
   const projects = (folders ?? []).filter(s => !s.deletedAt && !ac.archived.has(customerKey(customerOfFolder(s))));
   const archivedProjects = projects.filter(s => (s.facts as { projectArchivedAt?: number }).projectArchivedAt);
   const currentProjects = projects.filter(s => !archivedProjects.includes(s));
@@ -143,6 +149,12 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     focusFolder.current = 'back';
     onOpenFolder(project.id);
   };
+  const history = customerHistory(all,cs,open?.id);
+  const listedChats = history.filter(s => (s.facts as { archivedChat?: boolean }).archivedChat !== true);
+  const walks = walksIn(listedChats);
+  const unassigned = cs.client && !open && !query.trim()
+    ? chats.filter(s => !folderIdOf(s) && !customerOfChat(s,cs.lineClient) && !(s.facts as {archivedChat?:boolean}).archivedChat)
+    : [];
   const projectChats = open ? chatsInFolder(listedChats, open.id) : [];
   const recent = open ? projectChats : listedChats.filter(c => !folderIdOf(c) || moveTargets.some(p => p.id === folderIdOf(c)));
   const search = query.trim().toLocaleLowerCase();
@@ -252,6 +264,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
       <li key={s.id} className="ai-conv-row">
         <button type="button" className={'ai-conv' + (s.id === openId ? ' is-on' : '')} aria-current={s.id === openId ? 'true' : undefined} data-conv={s.id} title={title} onClick={() => onPick(s.id)}>
           <b>{title}</b>
+          {cs.all && !open && <span className="luna-chat-project">{customerOfChat(s, cs.lineClient) || 'Unassigned'}</span>}
           {isNote(f) && <span className="luna-chat-project">{[captureLabel(f), noteSpan(f.turns)].filter(Boolean).join(' · ')}</span>}
           {chatProject && <span className="luna-chat-project">{folderTitle(chatProject)}</span>}
         </button>
@@ -413,6 +426,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
           </> : search ? <p className="sub ai-list-none" role="status">No matching notes.</p> : null}
           {!search && notes.length > 8 && <button type="button" className="luna-drawer-more" aria-expanded={allNotes} onClick={() => setAllNotes(v => !v)}>{allNotes ? 'Show recent notes' : 'Show all notes'}</button>}
         </section>
+        {!!unassigned.length && <UnassignedHistory key={cs.client} count={unassigned.length} rows={()=>unassigned.map(chatRow)}/>}
         {artifactSection}
         <section className="ai-drawer-sec" data-luna-library aria-label="Library">
           <details><DrawerSummary icon="document" label="Library" />

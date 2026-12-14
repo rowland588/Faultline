@@ -1,6 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { customerHistory } from '../WalkButtons';
+import { walksIn, planWalk } from '../walks';
+import { clientScope } from '../../lib/activeClient';
 import { LunaDrawer } from '../LunaDrawer';
 import { newConversation } from '../conversation';
 
@@ -48,5 +51,29 @@ describe('the Notes drawer on a customer with nothing yet', () => {
       all: [note], folders: [], onOverview: none, onReports: none, onTools: none, onPick: none, onNewNote: none, onStartWalk: none, onResumeWalk: none, onArtifact: none, onOpenFolder: none, onGone: none,
     }));
     expect(pending).not.toContain('data-walk-continue-last');
+  });
+});
+
+describe('Customer walk history', () => {
+  const walk = (id:string, at:number, client?:string, folderId?:string) => {
+    const note = newConversation({id, at, client, folderId, startedWalk:true, name:'Line 2'});
+    Object.assign(note.facts,{turns:[{id, at, kind:'typed', text:'Check the film'}],position:{at,how:'said',line:'Line 2'}});
+    return note;
+  };
+  const records = [walk('loose',500),walk('project',400,undefined,'personal'),walk('onion',300,'Produce'),walk('bread',200,'Bakery')];
+  const scope = (client:string) => ({...clientScope([],[],''),client,clients:['Bakery','Produce'],ready:true});
+  it('offers only this customer for voice and the walk list, even when the unassigned Line 2 is newer', () => {
+    for (const [customer,id] of [['Bakery','bread'],['Produce','onion']]) {
+      const walks = walksIn(customerHistory(records,scope(customer)));
+      expect(walks.map(w => w.id)).toEqual([id]);
+      expect(planWalk({kind:'continue',place:''},walks)).toMatchObject({kind:'resume',walk:{id}});
+    }
+  });
+  it('keeps independent records, project choices and pending scope distinct', () => {
+    const active = scope('Bakery');
+    expect(customerHistory(records,{...active,ready:false})).toEqual([]);
+    expect(customerHistory(records,scope(''))).toEqual(records);
+    expect(customerHistory(records,active,'personal').map(s=>s.id)).toEqual(['project']);
+    expect(customerHistory(records,{...active,clients:['Bakery']} ).map(s=>s.id)).toEqual(['bread']);
   });
 });

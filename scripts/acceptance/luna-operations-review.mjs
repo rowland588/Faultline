@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {openApp} from '../lib/tocBrowser.mjs';
 import {operationsReviewFiles, expectedOperationsReview as expected} from '../workbook/operations-review-fixture.mjs';
 
@@ -6,6 +7,11 @@ const t=await openApp({width:390,height:844,mobile:true});
 const {page}=t;
 try {
   await t.seed();
+  await page.evaluate(async()=>{
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    await addCustomer('Sample Bakery');await addCustomer('Sample Produce');setActiveClient('Sample Bakery');
+  });
   let modelCalls=0;
   await page.route('**/functions/v1/assist',r=>{modelCalls++;return r.abort();});
   await t.go('#/ai/dashboards');
@@ -28,6 +34,24 @@ try {
   await panel.locator('textarea').fill('PRIVATE-ROWLAND-947');
   await panel.getByText('Preview client figures').tap();
   assert.equal(await panel.locator('textarea').count(),0);
+  const editions=()=>page.evaluate(async()=>{
+    const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
+    return (await standingArtifacts()).filter(a=>a.approvedReview);
+  });
+  assert.equal((await editions()).length,0);
+  const saveCopy=async()=>{
+    await panel.getByText('Approve and save copy',{exact:true}).tap();
+    await panel.getByText(/Approved copy saved in Artifacts/).waitFor({timeout:10000});
+    assert.equal(await panel.getByText('Approve and save copy',{exact:true}).count(),0);
+  };
+  await saveCopy();
+  const [first]=await editions();
+  assert.equal(first.client,'Sample Bakery');
+  assert.match(first.html,/325 of 370/);
+  assert.doesNotMatch(JSON.stringify(first),/PRIVATE-ROWLAND|Packing plan.xlsx|Stop events.xlsx|product mix|Line A|<script/i);
+  assert.equal(first.recipe,undefined);
+  assert.equal(first.approvedReview.sourceIds.length,2);
+  for(const id of first.approvedReview.sourceIds)assert.ok(!first.html.includes(id));
   const show=async()=>{
     const popup=page.waitForEvent('popup');
     await panel.getByText('Approve and present').tap();
@@ -39,6 +63,10 @@ try {
   };
   const brief=await show();
   assert.doesNotMatch(await brief.content(),/Line A/);
+  const download=brief.waitForEvent('download');
+  await brief.getByText('Download approved HTML',{exact:true}).click();
+  const offline=await readFile(await (await download).path(),'utf8');
+  assert.equal(offline,first.html);
   await brief.getByText('End review',{exact:true}).click();
   assert.doesNotMatch(await brief.content(),/325 of 370/);
   await brief.close();
@@ -86,6 +114,41 @@ try {
   await page.locator('.luna-filter-menu summary').tap();
   await page.getByRole('combobox',{name:'Line',exact:true}).selectOption('Line A');
   await review.getByText('105 of 120 units produced (87.5% of plan).',{exact:true}).waitFor();
+  await page.locator('.luna-filter-menu summary').tap();
+  await prepare.tap();
+  await panel.getByText('Preview client figures').tap();
+  await panel.getByText(/Selected line only/).waitFor({timeout:6000});
+  await saveCopy();
+  const copies=await editions();
+  assert.equal(copies.length,2);
+  const second=copies.find(a=>a.id!==first.id);
+  assert.equal(first.approvedReview.dashboardId,id);
+  assert.equal(second.approvedReview.dashboardId,id);
+  assert.equal(second.approvedReview.sourceIds.length,2);
+  assert.equal(second.approvedReview.sourceIds.filter(id=>first.approvedReview.sourceIds.includes(id)).length,1);
+  assert.match(second.html,/Selected line only/);
+  assert.match(second.html,/105 of 120/);
+  assert.doesNotMatch(second.html,/Line A|Line B|Line C|PRIVATE-ROWLAND/);
+  assert.deepEqual(copies.find(a=>a.id===first.id),first);
+  const opened=page.waitForEvent('popup');
+  await panel.getByText('Approve and present').tap();
+  const filtered=await opened;
+  await filtered.getByText(/Selected line only/).waitFor();
+  assert.doesNotMatch(await filtered.locator('body').ariaSnapshot(),/Line A|Line B|Line C|PRIVATE-ROWLAND/);
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf=await getDocument({data:new Uint8Array(await filtered.pdf({format:'A4'}))}).promise;
+  const contents=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const sheet=await pdf.getPage(i);
+    contents.push(...(await sheet.getTextContent()).items.map(item=>item.str));
+  }
+  await pdf.destroy();
+  const printed=contents.join(' ').replace(/\s+/g,' ');
+  assert.match(printed,/105 of 120/);
+  assert.match(printed,/Selected line only/);
+  assert.doesNotMatch(printed,/Line A|Line B|Line C|PRIVATE-ROWLAND|Download approved HTML|End review/);
+  await filtered.getByText('End review').click();await filtered.close();
+  await panel.getByText('End review and return privately').tap();
   await page.getByRole('button',{name:'Back to the conversation'}).tap();
   await page.getByRole('textbox',{name:'Ask Luna',exact:true}).fill('How are we doing against plan?');
   await page.getByRole('button',{name:'Send',exact:true}).tap();
@@ -94,6 +157,7 @@ try {
     await page.getByRole('textbox',{name:'Ask Luna',exact:true}).fill(words);
     await page.getByRole('button',{name:'Send',exact:true}).tap();
   };
+  await page.getByText(/View · Line A · Selected line only/).first().waitFor({timeout:5000});
   await ask('Add a filter for Line');
   await page.getByText('The Line filter is ready on this dashboard.',{exact:true}).first().waitFor();
   await ask('Filter Line to Line A');
@@ -105,7 +169,16 @@ try {
     return (await getStandingArtifact(id)).recipe.columnFilters;
   },id);
   assert.deepEqual(check.map(f=>f.field),['Line']);
+  await page.goto('about:blank');await t.go('#/ai');
+  await page.locator('.mw-open').click();
+  const workspace=page.locator('dialog.mw');
+  await workspace.getByRole('button',{name:'Data & analysis'}).click();
+  await workspace.locator('.mw-file').filter({hasText:first.title}).click({timeout:15000});
+  await canvas.getByText(/325 of 370 units/).waitFor({timeout:15000});
+  assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),first.id);
+  assert.doesNotMatch(await canvas.locator('body').innerText(),/105 of 120|340 of 370|Line A|PRIVATE-ROWLAND/);
   assert.equal(modelCalls,0);
+  console.log('PASS approved summary stayed fixed across correction and filtered edition, then reopened from the original customer');
   console.log('PASS weighted attainment, separate production and downtime grains, missing event record and the same investigation in Luna’s conversation context');
 } catch (e) {console.error((await page.locator('body').innerText()).slice(-1000));throw e;}
 finally {await t.browser.close();}

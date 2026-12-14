@@ -1,3 +1,6 @@
+import {explorationOn,exploreSlice,trackingSlice} from './dashboardView';
+import type {HtmlArtifact} from './htmlArtifacts';
+
 /** Accept only the figures of one complete operations table. Never copy its HTML,
  * narration, sources, private discussion or dashboard metadata to the client. */
 type Row = { line:string; actual:number; plan:number; minutes:number|null };
@@ -51,4 +54,20 @@ export function challengeFor(review:Review){
   if(time===0) return start+'Check event coverage and planned run hours before drawing a conclusion about downtime.';
   if(!missed.some(line=>stopped.includes(line))) return start+stopped.join(', ')+' had the most recorded stop time. Compare run hours, product mix and speed loss before attributing the gap to stops.';
   return start+'The largest recorded stop total overlaps that shortfall. Check timestamps, expected speed and product mix before claiming a cause.';
+}
+
+// Derive scope from the same rendered edition as the figures. Do not send
+// raw column names, values or query text to an audience.
+export function reviewCoverage(artifact:HtmlArtifact) {
+  const {recipe,viewState}=artifact;
+  const slice=viewState && explorationOn(viewState) && artifact.viewHtml
+    ? exploreSlice(recipe?.view,viewState) : trackingSlice(recipe?.view,viewState);
+  const rules=recipe?.columnFilters?.filter(f=>f.value || f.range) ?? [];
+  const restricted=rules.length>0 || !!recipe?.queries.some(q=>Array.isArray(q.query.filters) && q.query.filters.length>0);
+  const labels:string[]=[];
+  if(slice.line)labels.push('Selected line only');
+  if(restricted)labels.push('Filtered workbook figures');
+  if(rules.some(f=>f.resultId))labels.push('Filters differ by measure');
+  if(viewState?.hiddenKpis?.length)labels.push('Some measures hidden');
+  return {slice,notice:labels.join(' · ')};
 }
