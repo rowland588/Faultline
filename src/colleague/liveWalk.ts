@@ -100,7 +100,7 @@ export function photoCaption(text: string): string | undefined {
     .replace(/^(?:please[, ]+)?(?:hey[, ]+)?luna[, ]+/i, '')
     .replace(/^(?:please[, ]+)/i, '')
     .trim();
-  const matched = /^(?:that|this|the) (?:photo|picture|image) (?:is|shows)\s+(.+)$/i.exec(n);
+  const matched = /^(?:(?:that|this|the) (?:last |latest )?(?:photo|picture|image)(?: here)? (?:is(?: of)?|shows|was of)|(?:in|on) (?:that|this|the) (?:last |latest )?(?:photo|picture|image)[, ]+you can see)\s+(.+)$/i.exec(n);
   const caption = matched?.[1]?.replace(/[.!?]+$/g, '').trim();
   if (!caption || caption.length > 240) return undefined;
   return caption;

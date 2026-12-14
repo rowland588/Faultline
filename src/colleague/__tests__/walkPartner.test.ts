@@ -1,0 +1,55 @@
+import {expect,it} from 'vitest';
+import {manufacturingBrief} from '../manufacturing';
+import {requestedPhoto,startPartner,partnerOn,partnerContext,discussWalk} from '../walkPartner';
+import {buildWalkReport,isControl} from '../walkReport';
+import {walkLinesOf} from '../walkInvestigation';
+import {photoCaption} from '../liveWalk';
+import {workedInCode,newConversation,type ColleagueTurn} from '../conversation';
+import {walkReadings} from '../walkReadings';
+
+const said=(heard:string,at=1):ColleagueTurn=>({kind:'said',heard,id:String(at),at});
+const start=said('Luna, work with me');
+const suggestion:ColleagueTurn={id:'s',kind:'reply',text:'Compare both lanes',walkAdvice:true,at:4};
+const picture:ColleagueTurn={id:'p',kind:'photo',at:3,walkReview:'Hidden draft'};
+it('discusses natural turns only during a walk and respects quiet capture',()=>{
+  expect(startPartner("I'm going to do a waste walk, sending photos as we go")).toBe(true);
+  expect(partnerOn([start,said('Luna, just listen')])).toBe(false);
+  expect(discussWalk([start],'Why?',{noteOrigin:'walk'})).toBe(true);
+  expect(discussWalk([start],'Why?',{noteOrigin:'note'})).toBe(false);
+  expect(discussWalk([start],'Luna assign an action to Sam',{noteOrigin:'walk'})).toBe(false);
+});
+it('preserves evidence and original transcript across corrections, images and discussion',()=>{
+  const rows=[start,said('Waste 35 kg',2),picture,suggestion,said('Correction, 30 kg not 35',5)];
+  const updated=walkReadings(rows);
+  expect(updated[1].text).toBe('Waste 30 kg');
+  expect(updated[2].kind).toBe('photo');
+  expect(rows[1].heard).toBe('Waste 35 kg');
+  const context=partnerContext(rows,'How do we check yield?',isControl);
+  expect(context).toContain('30 kg');
+  expect(context).toContain('Compare both lanes');
+  expect(context).not.toMatch(/35 kg|Hidden draft/);
+  expect(photoCaption('This last picture here is of the waste from doubles')).toBe('the waste from doubles');
+});
+it('keeps consultant questions and unapproved advice separate from report evidence',()=>{
+  for(const include of [false,true]){
+    const s=newConversation({id:'test',name:'walk',at:1,note:true,startedWalk:true});
+    s.facts={...s.facts,turns:[start,said('What do you think?',2),{...suggestion,walkIncluded:include}]};
+    const r=buildWalkReport(s,{status:'building',audience:'us',askedAt:5,reportId:'r'},6);
+    expect(JSON.stringify(r.report).includes('Compare both lanes')).toBe(include);
+    expect(r.said).toBe(0);expect(r.actions).toBe(0);
+    expect(walkLinesOf(s)).toEqual([]);
+  }
+});
+it('brings relevant manufacturing checks to the discussion',()=>{
+  expect(manufacturingBrief('Weight control and Cpk')).toContain('stability');
+  expect(manufacturingBrief('What is our bottleneck?')).toContain('starvation');
+  expect(manufacturingBrief('Is this staffing right?')).toContain('coverage');
+});
+it('uses only the requested walk photo and excludes suggestions from verified figures',()=>{
+  const rows=[picture,suggestion,{...picture,id:'second'}];
+  expect(requestedPhoto('What can you see on that screen?',rows)?.id).toBe('second');
+  expect(requestedPhoto('Read photo one',rows)?.id).toBe('p');
+  expect(requestedPhoto('Read photo 3',rows)).toBeNull();
+  expect(requestedPhoto('I will send a photo',rows)).toBeUndefined();
+  expect(workedInCode([{...suggestion,byCode:true}])).toEqual([]);
+});

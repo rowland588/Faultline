@@ -9,3 +9,5 @@
 .walk-camera details{width:100%;padding:4px;overflow-wrap:anywhere}
 .walk-camera summary{cursor:pointer;text-align:center;font-weight:600}
 .walk-camera details p{margin:8px auto}
+.walk-dialogue{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0 7px}
+.walk-dialogue button{min-height:38px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:16px;font:inherit}
