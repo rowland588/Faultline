@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Long handovers and the return to typing · 14 December 2026
+
+On 1becf982 both a wrapper stoppage and an anodising queue vanished from the model request when a question used a related term. The long-message excerpt now uses the same related vocabulary as earlier-turn selection. The saved chat stays intact and request limits remain unchanged. The new phone and desktop fixture inspects the original passage and correction in sequence, checks stored turns and exercises a draft across Voice and Text. The room example asks about downtime in a pasted handover.
+
 ## Context across long conversations
 
 Ordinary chat and walks retrieve related manufacturing language within the existing context allowance. Walk discussion selects original observations in order, distinguishes voice from typing and retains the same evidence filter. Report evidence stays unchanged.

@@ -1947,3 +1947,12 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 **13 December · OpenAI.** Keep the owner selection and LUNA_PROVIDER on openai. See docs/LUNA-AI-CALL-REVIEW.md for the live handover evidence and remaining audio proof. Run the OpenAI audio and provider tests, sync the gateway copies and type-check assist and colleague-job. Keep speech and voice forms within assist.
 
 **Parked jobs · 13 December.** Use `deno test --allow-env supabase/functions/assist/colleague/serverJobLeg_test.ts` with its in-memory transport and `node scripts/acceptance/luna-g6-job.mjs` to check phone recovery and repeated acknowledgement.
+
+**14 December · Conversation continuity.** Include these simulated journeys in full release verification. The gateway responses and browser media are fixtures. Physical audio and provider quality require separate checks.
+
+```sh
+node scripts/acceptance/luna-chat-home.mjs
+node scripts/acceptance/luna-context-recall.mjs
+node scripts/acceptance/luna-walk-camera.mjs
+node scripts/acceptance/luna-walk-partner.mjs
+```

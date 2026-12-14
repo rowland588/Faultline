@@ -3136,6 +3136,16 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     vMove({ type: 'mute' });
   }, [hall, walk, talkOn, speakOn, setTalkOn, setSpeakOn]);
   const switchingToText = useRef(false);
+  const resumeTyping = useRef(false);
+  useEffect(() => {
+    if (voice || !resumeTyping.current) return;
+    resumeTyping.current = false;
+    // Only the explicit Text control returns to the composer. Ending a walk
+    // or dismissing a call should not summon a keyboard on the next screen.
+    if (shownNow.current && !voiceOn.current && document.activeElement === document.body) {
+      box.current?.focus({ preventScroll: true });
+    }
+  }, [voice]);
   const closeVoice = async (keepObservation = false) => {
     if (switchingToText.current) return;
     switchingToText.current = true;
@@ -3164,6 +3174,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     } finally {
       finishSwitch();
     }
+    resumeTyping.current = keepObservation && !(hall && !takingDown);
     setVoice(false);
     vMove({ type: 'close' });
     if (hall && !takingDown) onHallExit?.();

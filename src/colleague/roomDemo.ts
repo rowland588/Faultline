@@ -272,9 +272,10 @@ export async function demoAnswer(
   }
   if (/^(?:luna[, ]+)?(?:show (?:me|us) a long chat|how do you follow a long conversation)$/.test(s)) {
     const definition = 'Monarch is our carton sealer.';
-    const question = 'What did we mean by Monarch?';
+    const event = 'Monarch stopped for 12 minutes.';
+    const question = 'What did we say about downtime?';
     const example = [
-      { role: 'person' as const, text: definition, at: 'first' },
+      { role: 'person' as const, text: 'Checks logged. '.repeat(900) + definition + ' ' + event + ' Signatures collected.'.repeat(500), at: 'first' },
       { role: 'colleague' as const, text: 'Is it on Line A?', at: 'check' },
       { role: 'person' as const, text: 'Sorry, Line B.', at: 'correction' },
       { role: 'colleague' as const, text: 'Line B.', at: 'heard' },
@@ -286,14 +287,16 @@ export async function demoAnswer(
       { role: 'person' as const, text: question, at: 'now' },
     ];
     const selected = conversationWindow(example).turns;
-    const source = selected.find(t => t.at === 'first');
+    const passage = selected.find(t => t.at === 'first')?.text;
+    const source = passage?.includes(definition + ' ' + event);
     const final = selected.find(t => t.at === 'final');
     return { ...state, playing: false, view: 'analysis', analysis: { question, rows: [
-      { label: 'Earlier in the example chat', value: source?.text ?? 'Definition unavailable' },
+      { label: 'Earlier in the example chat', value: source ? definition : 'Definition unavailable' },
       { label: 'Correction in the same exchange', value: selected.find(t => t.at === 'correction')?.text ?? 'Correction unavailable' },
       { label: 'Final correction', value: final?.text ?? 'Final correction unavailable' },
       { label: 'Follow-up after 80 messages', value: question },
-    ] }, words: source && final ? 'Eighty messages ago you told me, “' + source.text + '” You then updated its location. Your last words on that were, “' + final.text + '”' : 'I would ask you to confirm the machine and its location.' };
+      { label: 'From the original handover', value: source ? event : 'Reading unavailable' },
+    ] }, words: source && final ? 'You asked about downtime. The handover says “' + event + '” Your last correction put the sealer on Line C.' : 'I would ask you to confirm the machine and its location.' };
   }
   if (/^(?:luna[, ]+)?(?:how do you remember (?:people|who was here)|show (?:me|us) meeting memory)$/.test(s))
     return { ...state, view: 'analysis', playing: false, analysis: { question: 'Reopening a meeting', rows: [
