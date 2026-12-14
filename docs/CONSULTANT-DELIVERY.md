@@ -1,5 +1,9 @@
 # Rowland and Luna · implementation brief for Codex
 
+## Walk evidence · 14 December 2026
+
+Correct one positive reading in the same phrase or immediately afterwards with the same speaker and unit within two minutes. A change of speaker, conflicting unit, intervening photo or several possible measurements leaves the words for review. Previously issued evidence must remain unchanged. The room example uses the same correction logic on invented data.
+
 ## Review handover · 14 December 2026
 
 The separate presentation and printed or downloaded review use the same selected extract. An explicit approval can also keep it as fixed HTML in Artifacts. The source dashboard can move on. Access checks before saving cover the active customer, dashboard, inputs and displayed revision. An issued export has independent lifetime. These browser checks do not establish server policy, verified cloud retention or cross-device revocation. Private reminders still clear and are never stored.

@@ -1,3 +1,4 @@
+import { syntheticVoice } from './syntheticVoice.mjs';
 import { execFileSync } from 'node:child_process';
 
 // Exercise the operator's whole walk, interruption and report using isolated synthetic records.
@@ -43,7 +44,14 @@ export async function walkMeetingHandover(t) {
   const offeredWalk = await resume.getAttribute('aria-label') ?? '';
   ok(await resume.getAttribute('data-walk-resume')===originalWalk && await resume.locator('..').locator('[data-conv="'+originalWalk+'"]').count()===1, 'Resume belongs to the saved walk row');
   ok(offeredWalk.includes(fullScreenLine.slice(0,28)),'A newer meeting note leaves Continue walk pointing to the original unlocated walk');
+  await page.evaluate(syntheticVoice);
   await resume.click();
+  await page.waitForFunction(()=>window.__ear?.running,null,{timeout:12000});
+  const observed='At 10:15 the sealer stopped for 18 minutes.';
+  const corrected='Correction, the sealer stopped for 12 minutes, not 18.';
+  const heard=await page.evaluate(([first,second])=>window.__say(first)&&window.__say(second),[observed,corrected]);
+  ok(heard,'Simulated microphone heard an observation followed by its correction');
+  // Deliberately switch before the automatic end of speech, then type immediately.
   await page.locator('[data-voice-chat]:visible').click();
   await page.getByText(fullScreenLine,{exact:true}).last().waitFor();
   const afterMeeting = 'Sam will replace the damaged roll before the next shift.';
@@ -56,6 +64,11 @@ export async function walkMeetingHandover(t) {
   ok(records.filter(r=>r.text.includes(fullScreenLine)||r.text.includes(afterMeeting)).length===1 &&
     records.some(r=>r.id===originalWalk && r.text.includes(afterMeeting) && !r.text.includes(meetingLine)) &&
     records.some(r=>r.id!==originalWalk && r.text.includes(meetingLine)), 'The two observations share one walk record and the meeting stays separate');
+  const captured = await page.evaluate(async id=>(await (await import('/src/db.ts')).getStudy(id)).facts.turns,originalWalk);
+  ok(captured.filter(t=>t.kind==='said' && t.heard?.includes(observed)).length===1 &&
+    captured.filter(t=>t.kind==='said' && t.heard?.includes(corrected)).length===1 &&
+    captured.filter(t=>t.kind==='typed' && t.text===afterMeeting).length===1,
+    'Switching to Text keeps the original speech once and the typed follow-up separately');
   const sendNote = async text => {
     await page.getByRole('textbox',{name:'Write a line'}).fill(text);
     await page.getByRole('button',{name:'Send',exact:true}).click();
@@ -91,6 +104,9 @@ export async function walkMeetingHandover(t) {
     page.waitForEvent('download'),
     t.pdfText(() => handover.click(), 'resumed-walk'),
   ]);
+  ok(paper.includes('At 10:15 the sealer stopped for 12 minutes') && !paper.includes('18 minutes') && !paper.includes('not 18'),
+    'Only the corrected reading reaches the PDF and it keeps the original observation time');
+  ok(!paper.includes('Luna, assign') && /1 action\b/.test(paper), 'The approved assignment is counted once without the command');
   const images = execFileSync('pdfimages', ['-list', await download.path()], { encoding: 'utf8' });
   ok(/^\s*\d+\s+\d+\s+image\s+80\s+48\b/m.test(images), 'The customer PDF embeds the 80 by 48 walk photograph');
   ok(paper.includes('damaged roll') && paper.includes('Sam') && !paper.includes('delivery roster'), 'The handed-over PDF carries the walk finding and named follow-up and omits the separate meeting');

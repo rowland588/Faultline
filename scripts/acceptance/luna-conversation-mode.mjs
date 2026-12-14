@@ -1,3 +1,4 @@
+import { syntheticVoice } from '../lib/syntheticVoice.mjs';
 /* ACCEPTANCE — Conversation mode, Luna Hall (23 November, docs/LUNA-ROOM.md §5 C1): mocked gateway —
  * open mode, voice ask, thinking state, reply in the glass area, write card on a confirm. */
 import { readFile } from 'node:fs/promises';
@@ -6,35 +7,7 @@ import { openApp } from '../lib/tocBrowser.mjs';
 const t = await openApp({ width: 390, height: 844, mobile: true, serviceWorkers: 'allow', args: ['--disable-gpu', '--disable-webgl'] });
 const { page, ok } = t;
 const sd = await t.seed();
-await page.addInitScript(() => {
-  const res = (tx, isFinal) => ({ 0: { transcript: tx }, length: 1, isFinal });
-  class FakeRec {
-    constructor() { this.lang = ''; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.onresult = null; this.onerror = null; this.onend = null; this.running = false; this.results = []; }
-    start() { this.running = true; window.__ear = this; }
-    stop() {
-      if (!this.running) { setTimeout(() => this.onend?.(), 0); return; }
-      this.running = false;
-      const last = this.results[this.results.length - 1];
-      if (last && !last.isFinal) { this.results[this.results.length - 1] = { 0: { transcript: last[0].transcript }, length: 1, isFinal: true }; this.onresult?.({ results: [...this.results] }); }
-      setTimeout(() => this.onend?.(), 30);
-    }
-    abort() { this.running = false; setTimeout(() => this.onend?.(), 0); }
-  }
-  window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
-  window.__say = (tx, final = true) => {
-    const r = window.__ear; if (!r?.running) return false;
-    if (r.results.length && !r.results[r.results.length - 1].isFinal) r.results.pop();
-    r.results.push(res(tx, final)); r.onresult?.({ results: [...r.results] }); return true;
-  };
-  window.__spoken = [];
-  const synth = {
-    speaking: false, speak(u) { window.__spoken.push(u.text); this.speaking = true; this.timer = setTimeout(() => { this.speaking = false; u.onend?.({}); }, window.__speakMs ?? 280); },
-    cancel() { clearTimeout(this.timer); this.speaking = false; }, getVoices: () => [{ voiceURI: 'gb-1', name: 'UK', lang: 'en-GB', localService: true, default: true }],
-    addEventListener() {}, removeEventListener() {},
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-  window.SpeechSynthesisUtterance = function SpeechSynthesisUtterance(tx) { this.text = tx; };
-});
+await page.addInitScript(syntheticVoice);
 await page.reload();
 await page.waitForTimeout(1200);
 
@@ -190,6 +163,7 @@ await say('Luna, I am in a room full of people who want to know what you can do.
 const demo = page.getByRole('dialog', {name:'Luna live demo'});
 await demo.waitFor();
 await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
+await demo.locator('.room-demo-partner li').filter({hasText:'At 10:15 the sealer stopped for 12 minutes.'}).waitFor();
 await demo.locator('.room-demo-partner li').filter({hasText:'flag the date and missing group'}).waitFor();
 ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
 await demo.getByRole('button',{name:'Pause demo'}).click();

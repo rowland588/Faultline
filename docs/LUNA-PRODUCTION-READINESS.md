@@ -1,5 +1,9 @@
 # Luna production readiness
 
+## Daily walk continuity · 14 December 2026
+
+Keep the original voice text, the correction and a subsequent typed note exactly once. Inspect the exported PDF for one corrected reading, the original time, the walk photo and one confirmed action. Check the separate meeting stays out, then change the workbook and recover the original evidence on a second simulated device. This exercises browser speech events and simulated sync. Physical speech and service recovery still need independent evidence.
+
 A consultant may spend months with a team and begin with only a phone. Projects supply the chosen method and phase sequence. A walk, tool, conversation, source or dashboard can begin independently. Give evidence a traceable origin and preserve it when someone links existing work.
 
 ## What completion means

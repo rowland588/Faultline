@@ -1,3 +1,4 @@
+import { walkReadings } from './walkReadings';
 /* WHAT WE WERE WORKING ON (10 December — Rowland: "Morning Luna, go to notes, find what we were working on yesterday, right, let's
  * continue"). Like a good chat assistant she knows the past conversations and where they were left: "yesterday", "last time", "this
  * morning", "on Monday" are read in code against the conversations and walks this device keeps, and the newest one on that day is
@@ -59,7 +60,8 @@ const workedAt = (s: ToolStudy): number => Math.max(0, ...turnsOfConversation(fa
 
 function recalled(s: ToolStudy, at: number): Recalled {
   const f = factsOfConversation(s);
-  const turns = turnsOfConversation(f).filter(t => !t.struck);
+  const raw = turnsOfConversation(f);
+  const turns = (f.note ? walkReadings(raw) : raw).filter(t => !t.struck);
   const mine = turns.filter(t => t.kind !== 'reply' && t.kind !== 'photo' && (t.text || t.heard || t.transcript)?.trim());
   const w = walkOf(s);
   const lastWords = (mine[mine.length - 1]?.text || mine[mine.length - 1]?.heard || mine[mine.length - 1]?.transcript || '').trim();

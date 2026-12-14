@@ -1,3 +1,4 @@
+import { walkReadings } from './walkReadings';
 /* A WALK AS A TRUSTED INVESTIGATION REPORT (10 December — Rowland: "how is Luna going to be better than Grok? … I need to trust her").
  * The walk's note — every line said, each photo with what she read from it — filed into the findings model by code
  * (lib/data/investigation/fromWalk), poured into the report kit's own sections (lib/data/investigation/toReport) and checked before it is
@@ -13,7 +14,7 @@ import { isControl, type WalkReportState } from './walkReport';
 
 /** The walk in order: what was said (never a command to her) and each photo with what she read from it. */
 export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'updatedAt' | 'deletedAt'>): WalkLine[] {
-  const turns = turnsOfConversation(factsOfConversation(study as ToolStudy)).filter(t => !t.struck);
+  const turns = walkReadings(turnsOfConversation(factsOfConversation(study as ToolStudy))).filter(t => !t.struck);
   const out: WalkLine[] = [];
   turns.forEach((t, i) => {
     if (t.kind === 'photo') {

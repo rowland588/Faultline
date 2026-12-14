@@ -1,6 +1,11 @@
+import { walkReadings } from './walkReadings';
 import { ConsultantRoom } from './ConsultantRoom';
 
 // Synthetic meeting rehearsal uses the same preparation and approval controls as a saved review.
+const sampleStop = walkReadings([
+  {at:0,kind:'said',text:'At 10:15 the sealer stopped for 18 minutes.'},
+  {at:5000,kind:'said',text:'Correction, 12 minutes, not 18.'},
+])[0].text;
 const sampleReview = `<section data-operations-review><div class="slide-body">
 <p><strong>325 of 370 units produced (87.84% of plan).</strong></p>
 <details><table><tbody>
@@ -33,7 +38,7 @@ export function RoomLessonExample({
       <li><b>Client workspace</b><span>Say “Morning Luna, where are we?” on the home screen. Discuss current priorities in the private briefing, then open a visual tree. Press Enter after the purpose to add a condition, then again for a step. Select it and ask Luna what’s missing. Say “Record a decision to check waste on nights”. Link an analysis under Memory &amp; evidence, save and ask “What did we decide?” on the same branch. Review the suggestion, say “apply changes” and save. Preview the plan for the client. Record the agreed owner and tick off the action under Meeting actions. In My work choose Start with Luna. Describe your next step, ask for a training lesson and review the draft. Apply changes, save and choose Present. Use Reveal answer for a team check. Reopen results in Data & analysis.</span></li>
       <li><b>The project</b><span>The finding, action and check stay together. Unassigned walks stay separate from customer work.</span></li>
       <li><b>The HTML</b><span>When an update skips a known line or shift, I flag the date and missing group. Choose Prepare meeting to preview and approve a summary. Download approved HTML to keep those figures as the dashboard changes.</span></li>
-      <li><b>The limit</b><span>I say what the figures prove, and what still needs the floor.</span></li>
+      <li><b>On the floor</b><span>“Correction, 12 minutes, not 18.” The report reads “{sampleStop}” Your original words stay in the walk. I say what the figures prove and what still needs checking.</span></li>
     </ol>
     <ConsultantRoom customer="Sample packing site" period="7 December 2026" html={sampleReview} at={Date.UTC(2026,11,7,18)} blocked={demo.playing}/></>
   );
