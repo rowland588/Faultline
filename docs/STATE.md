@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Walk photo references · 14 December 2026
+
+Walk discussion now selects ordinal and numbered photographs from the current visible sequence. Previous means one before the latest. Missing positions return a clarification before image transfer. The room example rehearses the first of two displays. No change to report evidence or PDF layout.
+
 ## Late shift corrections · 14 December 2026
 
 Replaying the synthetic five-shift action on 61be7633 changed the September trial from 7.80 to 1.20 min/scheduled h when the source posting changed. Action outcomes now use the original metric inputs saved at linking, only while the corresponding source remains in scope. A changed posting suspends the comparison. Re-reviewing the same pair retains the prior edition in the action, reports and action_outcomes. Existing notes use the same stored signatures. New links also keep the reviewed source name. See recovery-loss-action-outcome.mjs and the measured action example in the room demo.

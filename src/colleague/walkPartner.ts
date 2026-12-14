@@ -21,12 +21,28 @@ export function startPartner(text:string){
   const s=clean(text);
   return opensPartnerWalk(text)||/^(?:please )?(?:work with me|talk me through (?:this|the) walk|think (?:this )?through with me|talk to me as we go|help me investigate this|walk with me)(?: (?:on|during|through) (?:this|the) (?:waste |line )?walk)?$/.test(s);
 }
+const ordinals='zero first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const cardinals='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 export function requestedPhoto(text:string,rows:readonly ColleagueTurn[]){
   const s=clean(text);
-  const key=/\b(?:photo|picture|image|screen|display|dial)s?\b(?: (\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)?/.exec(s);
-  if(!key||! /^(?:please )?(?:read|describe|look at|check|analyse|what (?:does|can|is|do|are|about)|can you (?:see|read|look|check|tell|make out)|how about)\b/.test(s))return;
+  if(!/^(?:please )?(?:read|describe|look at|check|analyse|what (?:does|can|is|do|are|about)|can you (?:see|read|look|check|tell|make out)|how about)\b/.test(s))return;
+  // A screen can be the subject of the question, e.g. “read the display in the first photo”.
+  const key=/\b(?:photo(?:graph)?|picture|image)s?\b/.exec(s)??/\b(?:screen|display|dial)s?\b/.exec(s);
+  if(!key)return;
   const photos=rows.filter(t=>!t.struck&&t.kind==='photo');
-  const n=key[1]?Number(key[1])||'zero one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(key[1]):photos.length;
+  const before=s.slice(0,key.index).trim();
+  const after=s.slice(key.index+key[0].length).trim();
+  const ordinal=before.split(' ').pop()||'';
+  const position=ordinals.indexOf(ordinal);
+  const label=after.replace(/^(?:(?:number|no\.?)\s+|#\s*)/,'').split(/[^\w]/)[0];
+  const index=cardinals.indexOf(label);
+  let n=photos.length;
+  if(/\b(previous|penultimate|second[- ]to[- ]last)$/.test(before))n--;
+  else if(position>0)n=position;
+  else if(/^\d+(st|nd|rd|th)$/.test(ordinal))n=parseInt(ordinal,10);
+  else if(index>=0)n=index;
+  else if(/^\d+$/.test(label))n=Number(label);
+  else if(/^(?:number\b|#|no\.)/.test(after))return null;
   return photos[n-1]||null;
 }
 export const partnerQuestion=(text:string)=>requestedPhoto(text,[])!==undefined||/^(?:what (?:about|do you (?:think|make|see)|would you|should (?:i|we)|could (?:cause|explain)|else|does (?:that|this) mean|are we missing|can (?:we|you) (?:conclude|infer))|where (?:would you|should (?:i|we))|how (?:about|do we|would you|can we|could we)|why (?:is that|would|do you)|could (?:that|this|it) be|does (?:this|that) (?:mean|explain|fit)|challenge (?:that|me|my thinking)|talk me through (?:that|this)|why$)\b/i.test(clean(text));
