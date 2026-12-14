@@ -150,3 +150,30 @@ it('keeps a review on its own photo and only uses approved wording in either rep
     expect(JSON.stringify(report)).not.toMatch(/blue mark|Unrelated chat/);
   }
 });
+
+it('completes a waste walk locally and keeps suggested checks separate from commitments',async()=>{
+  const {walkInvestigation}=await import('../walkInvestigation');
+  const id='walk-waste-checks';
+  await putStudy(newConversation({id,name:'Loss trial',at:1,note:true}));
+  const request='Luna, complete the waste walk report.';
+  expect(isControl(request)).toBe(true);
+  expect((await walkReportTurn(id,request,2))?.words).toContain('need an observation');
+  for(const [i,text] of ['Diverter buildup','At the prover exit two portions in one tin.','I estimate 110 kg in this skip.','Same skip removed without weighing.','Overweight product mass 314 kg, abnormal readings.',request].entries()){
+    await appendTurn(patchStudy,id,{id:String(i),at:i+3,kind:'said',heard:text});
+  }
+  const done=await walkReportTurn(id,request,20);
+  expect(done?.words).toContain('is finished');
+  const study=await getStudy(id);
+  if(!study)throw Error();
+  const report=outputsOfConversation(study).reports[0];
+  const checks=report.sections.find(s=>s.heading==='Suggested checks before drawing conclusions');
+  expect(JSON.stringify(checks)).toContain('original load');
+  expect(JSON.stringify(checks)).toContain('first double');
+  expect(JSON.stringify(checks)).toContain('giveaway');
+  expect(JSON.stringify(checks)).toContain('hourly rate');
+  const inv=walkInvestigation(study,{reportId:report.id,audience:'us'});
+  expect(inv.actions).toHaveLength(0);
+  expect(inv.measurements.map(m=>m.source)).toEqual(['estimated','stated']);
+  expect(inv.stages.map(s=>s.id)).toEqual(['diverter','prover']);
+  expect((await walkReportTurn(id,request,22))?.words).toContain('already finished');
+});
