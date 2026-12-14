@@ -8,24 +8,31 @@ import './walkHome.css';
 import { useMemo } from 'react';
 import { Icon } from '../ui/Icon';
 import type { ToolStudy } from '../lib/study';
-import { useClientScope } from '../lib/activeClient';
+import { useClientScope, type ClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
-import { customerOfChat, standingOfNamed } from './lunaFolder';
-import { continueLabel, walksIn, type WalkRef } from './walks';
+import { currentThread, factsOfConversation } from './conversation';
+import { customerOfChat, folderIdOf, standingOfNamed } from './lunaFolder';
+import { continueLabel, type WalkRef } from './walks';
 
-/** The walks in the customer in hand, the newest first. The same filter the drawer lists chats under. */
-export function useConversationsInHand(all: ToolStudy[] | null): ToolStudy[] {
-  const cs = useClientScope();
-  return useMemo(() => {
-    if (!cs.ready) return [];
-    const ac = { client: cs.filtering ? cs.client : '', archived: new Set(cs.archived.map(c => customerKey(c.name))), clients: cs.clients };
-    return (all ?? []).filter(s => standingOfNamed(customerOfChat(s, cs.lineClient), ac, customerKey).in);
-  }, [all, cs.ready, cs.filtering, cs.client, cs.archived, cs.clients, cs.lineClient]);
+// Access to personal work does not make it a customer's history. Only an
+// explicit project selection may bring its unassigned chats into that view.
+export function customerHistory(all: ToolStudy[] | null, cs: ClientScope & {ready:boolean}, project?:string): ToolStudy[] {
+  if (!cs.ready) return [];
+  const ac = { client: cs.client, archived: new Set(cs.archived.map(c => customerKey(c.name))), clients: cs.clients };
+  return (all ?? []).filter(s => {
+    const name = customerOfChat(s,cs.lineClient);
+    if (project && folderIdOf(s) !== project) return false;
+    const line = currentThread(factsOfConversation(s).threads ?? [])?.scope.lineId;
+    const owner = line && cs.lineClient(line);
+    if (owner && (ac.archived.has(customerKey(owner)) || (ac.client && customerKey(owner) !== customerKey(ac.client)))) return false;
+    if (!name && ac.client) return !!project;
+    return standingOfNamed(name,ac,customerKey).in;
+  });
 }
 
-export function useWalks(all: ToolStudy[] | null): WalkRef[] {
-  const mine = useConversationsInHand(all);
-  return useMemo(() => walksIn(mine), [mine]);
+export function useConversationsInHand(all: ToolStudy[] | null, project?:string): ToolStudy[] {
+  const cs = useClientScope();
+  return useMemo(() => customerHistory(all,cs,project), [all,cs,project]);
 }
 
 export function WalkButtons({ last, onStart, onContinue, startLabel = 'Start walk', onFullScreen }: {

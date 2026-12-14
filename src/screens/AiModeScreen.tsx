@@ -294,8 +294,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
-  const customerChats = useConversationsInHand(all);
-  const localChats = useMemo(() => viewFolder ? customerChats.filter(s => folderIdOf(s) === viewFolder) : customerChats, [customerChats, viewFolder]);
+  const localChats = useConversationsInHand(all,viewFolder);
   const localChatsRef = useRef(localChats); localChatsRef.current = localChats;
   const walkList = useMemo(() => walksIn(localChats), [localChats]);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;

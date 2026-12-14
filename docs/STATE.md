@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Customer walk continuity · 14 December 2026
+
+In a two-customer phone exercise a third, unassigned walk appeared under both customers. Named views and local recall now use customerHistory. A customer stamp and a known line owner must agree. Personal work remains separately reachable. The extended luna-customer-workspace exercise verifies stored IDs across a switch, conflicting historical attribution and All customers. The drawer exercise checks interruption, issued evidence and clean-device recovery on a simulated service. These are owner-side navigation checks. Server permissions and physical audio remain separate gates.
+
 ## Customer review editions · 14 December 2026
 
 A filtered operations review on 5c88d7b2 presented 810 of 820 without saying it was one selected line. The corrected site total was 1,280 of 1,300. Review scope now follows the rendered view. Private chat identifies its line. Approved summaries flag limited coverage without revealing the line or workbook filter values. A deliberate save creates an independent HTML artifact with the original dashboard ID, update timestamp and input record IDs in internal metadata. The presentation, browser print and standalone HTML use one allowlist. No account, role, provider or schema changes. See issue #221 for verification status.

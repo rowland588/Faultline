@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Customer history · 14 December 2026
+
+A customer's Walk notes, Resume, search and spoken continuation use the same customer selection. In All customers, look for the owner beside a walk. Open Unassigned work separately in the drawer for personal conversations and notes. A personal project keeps its own history when opened. Changing the selected customer never reassigns a conversation.
+
 ## Approve a customer review · 14 December 2026
 
 In a saved operations dashboard choose Prepare meeting → Preview client figures. The preview shows when a line or workbook filter narrows the figures. Line names and individual results require a separate selection. Approve and present opens a separate tab with Print review and Download approved HTML. Approve and save copy explicitly creates a fixed HTML edition under Artifacts and the attributed customer’s Data & analysis. The live dashboard stays separate. Private preparation remains temporary.
