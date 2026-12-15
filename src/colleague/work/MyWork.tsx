@@ -1,3 +1,6 @@
+import {DirectorReview} from './DirectorReview';
+import {TreeEvidence} from './EvidenceFiles';
+import {Icon} from '../../ui/Icon';
 import {gradeFor,gradeLabel} from './grade';
 import {outline} from './branches';
 import {Planner} from './Planner';
@@ -20,6 +23,16 @@ import {LeverPlan} from './LeverPlan';
 import './work.css';
 import {VisualTree} from './VisualTree';
 
+const areas=[
+  ['work','My work','list','Calendar, Gantt and actions'],
+  ['plans','Lever Trees','route','Conditions, steps and grades'],
+  ['files','Data & analysis','chart','Workbooks and dashboards'],
+  ['walks','Line walks','camera','Start a walk or resume one'],
+  ['chats','Conversations','wave','Talk to Luna or return to a chat'],
+  ['site','Projects & tools','case','Production lines, projects and studies'],
+  ['artifacts','Artifacts','board','Created pages and tools'],
+  ['evidence','Evidence','photo','Findings and presentations']
+] as const;
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
@@ -31,11 +44,12 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<{stream:string;text:string}>();
-  const [page,setPage]=useState<'list'|'edit'|'select'|'preview'>('list');
+  const [page,setPage]=useState<'list'|'edit'|'select'|'preview'|'director'>('list');
   const [current,setCurrent]=useState<Stream>();
   const [plan,setPlan]=useState(emptyPlan);
   const [title,setTitle]=useState('');
-  const [tab,setTab]=useState<'plans'|'work'|'files'|'site'|'walks'|'chats'|'evidence'|'presentations'|'artifacts'>('plans');
+  const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
+  const returnTo=useRef('');
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
   const [discuss,setDiscuss]=useState(false);
@@ -45,6 +59,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const [entry,setEntry]=useState('');
   const [view,setView]=useState<'Workstreams'|'Calendar'|'Gantt'>('Workstreams');
   const [filter,setFilter]=useState('Open');
+  const [reviewId,setReviewId]=useState('');
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
   const generation=useRef(0);
@@ -61,7 +76,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
       if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
       if(target.kind==='preview'){
         setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
-        setPage(row.plan.evidenceLinks||row.plan.grades?'select':'preview');
+        setPage(!row.plan.conditions?.length||row.plan.evidenceLinks||row.plan.grades?'select':'preview');
       }else if(target.kind==='plans'){
         setRows([row,...list.filter(s=>s.id!==row.id)]);
         requestAnimationFrame(()=>{if(n===generation.current){const details=dialog.current?.querySelector<HTMLDetailsElement>('.mw-plan-page .mw-agreements');if(details){details.open=true;details.scrollIntoView({block:'center'});}}});
@@ -77,9 +92,32 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
   },[]);
-  useEffect(()=>{dialog.current?.scrollTo(0,0);},[page]);
+  useEffect(()=>{
+    const el=dialog.current;
+    if(!el?.open)return;
+    el.scrollTo(0,0);
+    if(page==='list'&&tab==='home'&&returnTo.current){
+      el.querySelector<HTMLButtonElement>('[data-area="'+returnTo.current+'"]')?.focus();
+      returnTo.current='';
+    }
+  },[page,tab]);
+  const back=()=>{
+    if(busy)return;
+    setError('');
+    if(page==='select'&&reviewId){
+      const row=rows.find(r=>r.id===reviewId);
+      setReviewId('');setPicked(new Set());
+      if(row){edit(row,true);return;}
+    }
+    if(page!=='list'){setPage(page==='preview'?'select':'list');return;}
+    if(tab==='home'||!client||!owner){dialog.current?.close();return;}
+    returnTo.current=tab==='presentations'?'evidence':tab;
+    setTab('home');
+    setPicked(new Set());
+    setNotice(undefined);
+  };
   const open=(target?:Destination)=>{
-    setView('Workstreams');setTab(target?.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -94,7 +132,12 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
   const task=(id:string,changes:Partial<Task>)=>patch({actions:plan.actions.map(a=>a.id===id?{...a,...changes}:a)});
-  const save=async()=>{
+  const prepareTree=(row:Stream)=>{
+    setReviewId(row.id);
+    setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
+    setVisual(false);setPage('select');
+  };
+  const save=async(forReview=false)=>{
     if(busy) return;
     setError('');setBusy(true);
     const n=generation.current;
@@ -107,7 +150,9 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
       if(plan.status==='Complete' && plan.actions.some(a=>!a.done)) throw Error('Finish outstanding actions before completing this workstream.');
       const saved=await saveWork(owner,client,title,record({...plan,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
-      setVisual(false);setTab(tree?'plans':'work');setRows([saved,...rows.filter(r=>r.id!==saved.id)]);setPage('list');
+      setRows([saved,...rows.filter(r=>r.id!==saved.id)]);
+      if(forReview){prepareTree(saved);return;}
+      setVisual(false);setTab(saved.plan.kind==='tree'?'plans':'work');setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');
     }catch(e){if(n===generation.current)setError(message(e));}
     finally{setBusy(false);}
@@ -133,7 +178,17 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
     const next=new Set(picked);if(next.has(id))next.delete(id);else next.add(id);setPicked(next);
   }}/>{text}</label>;
   const reviewLinks=useReviewEvidence(client,owner,(page==='select'||page==='preview')&&rows.some(s=>s.plan.evidenceLinks));
+  const startBrief=()=>{
+    setReviewId('');setPicked(new Set());setPage('director');
+  };
   const items=approved(rows,picked,reviewLinks);
+  const emptyTree=items.some(i=>i.outcome&&!i.branches.length);
+  const titleOnly=items.some(i=>!i.outcome&&!i.actions.length&&!i.next&&!i.supports);
+  const readyTree=!!plan.outcome?.trim()&&!!plan.conditions?.length;
+  const cleanTree=current&&current.plan===plan&&current.title===title&&!entry.trim()&&keep===!!plan.discussion&&(!keep||history===plan.discussion);
+  const reviewTree=readyTree?<button type="button" disabled={busy} onClick={()=>{
+    if(current&&cleanTree)prepareTree(current);else void save(true);
+  }}>{cleanTree?'Present this tree':'Save and present this tree'}</button>:null;
   const link=links.find(l=>l.id===plan.dashboard);
   const personal=rows.filter(s=>s.plan.kind!=='tree');
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
@@ -142,8 +197,8 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   return <>
     <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Walks · Data · Evidence →</span></button>
-    {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{if(busy || page==='edit')e.preventDefault();}}>
-      {visual && page==='edit'?<VisualTree owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
+    {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
+      {visual && page==='edit'?<VisualTree reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -155,20 +210,17 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'My Work'}</h2></div>
-      <button disabled={busy} onClick={()=>{if(page==='list')dialog.current?.close();else {setError('');setPage(page==='preview'?'select':'list');}}}>{page==='list'?'Close':page==='edit'?'Cancel':'Back'}</button></header>
+      <button disabled={busy} onClick={back}>{page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!client || !owner?<p>{!owner?'Sign in to manage your work.':'Choose or add a customer at the top of Luna, then open My Work.'}</p>:page==='list'?<>
         <div ref={el=>{if(el)el.inert=busy;}}>
-        <nav className="mw-tabs mw-nav" aria-label="Customer workspace">
-          <button aria-pressed={tab==='plans'} onClick={()=>setTab('plans')}>Lever Trees</button>
-          <button aria-pressed={tab==='files'} onClick={()=>setTab('files')}>Data &amp; analysis</button>
-          <button aria-pressed={tab==='walks'} onClick={()=>setTab('walks')}>Line walks</button>
-          <button aria-pressed={tab==='chats'} onClick={()=>setTab('chats')}>Conversations</button>
-          <button aria-pressed={tab==='site'} onClick={()=>setTab('site')}>Site work</button>
-          <button aria-pressed={tab==='artifacts'} onClick={()=>setTab('artifacts')}>Artifacts</button>
-          <button aria-pressed={tab==='evidence'||tab==='presentations'} onClick={()=>setTab('evidence')}>Evidence</button>
-          <button aria-pressed={tab==='work'} onClick={()=>setTab('work')}>My work</button>
+        {tab==='home'&&<button className="mw-main mw-brief" onClick={startBrief}>Director review</button>}
+        <nav className={tab==='home'?'mw-home':'mw-tabs mw-nav'} aria-label="Customer workspace">
+          {areas.map(([key,label,icon,detail])=><button key={key} data-area={key} aria-label={label}
+            aria-pressed={tab==='home'?undefined:tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
+            {tab==='home'?<><Icon name={icon} size={24}/><span><b>{label}</b><small>{detail}</small></span><Icon name="chevron" size={18}/></>:label}
+          </button>)}
         </nav>
-        {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
+        {tab==='home'?null:tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Saved evidence</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
         </div><Findings key={tab} owner={owner} client={client}
@@ -178,12 +230,12 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
           {plans.map(s=><div className="mw-plan-page" key={s.id}>
-            <Sheet client={client} page={pageFor(s.title,s.plan)}/>
+            {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
             <div className="mw-tools"><button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
             <button className="mw-main" disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-              setPage(s.plan.evidenceLinks||s.plan.grades?'select':'preview');
+              setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades?'select':'preview');
             }}>Preview for client</button></div>
             {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
               <summary>Meeting actions · {s.plan.actions.filter(a=>!a.done).length} open of {s.plan.actions.length}</summary>
@@ -200,6 +252,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
           </div>)}
         </>:<>
           <div className="mw-tools"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button>
+          <button onClick={startBrief}>Director review</button>
           <button onClick={()=>edit(undefined,false,true)}>Start with Luna</button>
           {!!personal.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           <div role="group" aria-label="My work view" className="mw-views">
@@ -218,14 +271,18 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
         </>}
         </div>
         {error && ready && tab==='plans' && <button disabled={busy} onClick={()=>reload()}>Reload workspace</button>}
-      </>:page==='edit'?<form onSubmit={e=>{e.preventDefault();void save();}}>
+      </>:page==='director'?ready?<DirectorReview owner={owner} client={client} rows={rows}
+        tree={s=>{setTab(s.plan.kind==='tree'?'plans':'work');prepareTree(s);}}
+        edit={s=>{setTab('work');edit(s);}}
+        show={view=>{if(review.current&&!review.current.closed)review.current.close();review.current=view;}}/>:
+        error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>:page==='edit'?<form onSubmit={e=>{e.preventDefault();void save();}}>
         <fieldset disabled={busy}>
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>
         {plan.kind!=='tree' && <div className="mw-tabs">
           <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>Action tracker</button>
           <button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>
         </div>}
-        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button><Sheet client={client} page={pageFor(title,plan)}/><LeverPlan owner={owner} client={client} plan={plan} patch={patch}/></>:<>
+        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/></>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
         {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
           work={{entry,apply:(after,name,progress)=>{
@@ -242,6 +299,8 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
           {plan.supports && !options.some(o=>o.key===plan.supports) && <option value={plan.supports}>Step unavailable</option>}
           {options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
         </select></label>}
+        <label>Finding<textarea value={plan.finding||''} placeholder="What did you establish?" onChange={e=>patch({finding:e.target.value})}/></label>
+        <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node="work"/>
         <label>My next step<input value={plan.next} onChange={e=>patch({next:e.target.value})}/></label>
         <label>Progress update<textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What happened today?"/></label>
         <label>Private notes<textarea value={plan.note} onChange={e=>patch({note:e.target.value})}/></label>
@@ -264,9 +323,9 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
         {!!plan.history.length && <><h3>Activity</h3>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</>}
         </fieldset>
       </form>:page==='select'?<>
-        <p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>
-        {(tab==='plans'?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{choice(s.id,s.title+' · '+s.plan.status)}
-          {picked.has(s.id) && <>{!!s.plan.outcome && choice(s.id+'-tree','Lever Tree · '+s.plan.outcome)}
+        {reviewId?<p>Choose the evidence and grades to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>}
+        {(reviewId?rows.filter(r=>r.id===reviewId):tab==='plans'?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{reviewId?<h3>{s.title}</h3>:choice(s.id,s.title+' · '+s.plan.status)}
+          {picked.has(s.id) && <>{!!s.plan.outcome && (reviewId?<p>{s.plan.outcome}</p>:choice(s.id+'-tree','Lever Tree · '+s.plan.outcome))}
           {s.plan.outcome && picked.has(s.id+'-tree') && <div>
             {s.plan.situation && choice(s.id+'-now','Now · '+s.plan.situation)}
             {s.plan.conditions?.map(c=>choice(s.id+'-branch-'+c.id,c.text+' · '+(s.plan.steps||[]).filter(a=>a.condition===c.id).length+' steps'))}
@@ -276,10 +335,15 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
               if(!grade||!picked.has(s.id+'-branch-'+parent))return null;
               return choice(s.id+'-grade-'+node.id,'Show grade '+node.key+' · '+gradeLabel(grade)+' · '+grade.day);
             })}
+            {reviewId&&<><h3>Linked evidence</h3>
+              {!Object.values(s.plan.evidenceLinks||{}).some(keys=>keys.length)&&<p>No evidence linked yet. Go back and open Evidence on a condition or step to link a file.</p>}
+            </>}
             <ReviewChoices row={s} links={reviewLinks} picked={picked} choice={choice}/>
           </div>}{supportText(rows,s)&&choice(s.id+'-supports','Supports · '+supportText(rows,s))}{s.plan.next && choice(s.id+'-next','Next step · '+s.plan.next)}{s.plan.actions.map(a=>choice(s.id+'-'+a.id,[a.what,a.who,a.start&&'From '+a.start,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ')))}</>}
         </section>)}
-        <button className="mw-main" disabled={!items.length} onClick={()=>setPage('preview')}>Preview selection</button>
+        {emptyTree&&<p role="status">Choose a condition to include its steps and linked evidence.</p>}
+        {titleOnly&&<p role="status">Choose the Lever Tree, a next step, a business need or an action to show for each workstream.</p>}
+        <button className="mw-main" disabled={!items.length||emptyTree||titleOnly} onClick={()=>setPage('preview')}>Preview selection</button>
       </>:<>
         {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
         <button className="mw-main" onClick={()=>{

@@ -112,7 +112,7 @@ export function TreeEvidence({owner,client,plan,patch,node}:Account & {plan:Plan
   };
   return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
     <summary>Evidence ({ids.length})</summary>
-    <small>Private. Save the tree to keep links. Files stay in Evidence.</small>
+    <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
     <Upload owner={owner} client={client} pending={wait} done={item=>{
       set(old=>[...old,item]);update([...ids,item.key]);
     }}/>

@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Customer workspace and director review · 15 December 2026
+
+The customer home has eight sections and Director review. Closing a section returns to that customer. Only Exit workspace leaves the home. Projects & tools holds lines, projects, studies and documents. Conversations owns chat history. Line walks owns walk capture and return.
+
+My work → a workstream → Lever Tree → Present this tree prepares the current tree with its conditions and offers explicit evidence and grade choices. Dirty edits use Save and present this tree. Blank selections cannot advance. Director review reads each private workstream’s finding, next step and review date, following the chosen business step to its condition, assessment and available proof. Select updates, actions and files separately, then preview. No role or database changes.
+
+Exercise luna-my-work, luna-planner, luna-customer-workspace and luna-evidence-review along with the existing visual tree, memory and workspace-entry checks. These are fictional browser journeys. Approval filters the separate meeting window and never grants a client access to the underlying account.
+
 ## My work schedule and Lever Tree grades · 15 December 2026
 
 Within a customer, My work offers a Calendar, Gantt and the original Workstreams list. Actions retain their IDs in the existing revision-checked private plan. Optional start dates and due dates also travel through the editable Luna proposal. There is no database or permission change. Grade a condition or step separately from completing a personal action. Use the client review selection to present chosen work, business needs, grades and evidence.

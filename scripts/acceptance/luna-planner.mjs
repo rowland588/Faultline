@@ -78,6 +78,11 @@ try {
   await field('Due date').fill('2028-03-02');await finish();
   assert.equal(rows[1].plan.actions.length,1);
   await click('Close');
+  await panel.locator('.mw-home').waitFor();
+  await click('My work');await panel.locator('.mp-chart').waitFor();
+  await page.keyboard.press('Escape');
+  await panel.locator('.mw-home').waitFor();
+  await click('Exit workspace');
   rows.push({...rows[1],id:randomUUID(),customer:'sample produce',title:'Other customer'});
   rows.push({...rows[1],id:randomUUID(),plan:{...rows[1].plan,kind:'tree'},title:'Business agreements'});
   rows[0].plan.review='2028-03-04';

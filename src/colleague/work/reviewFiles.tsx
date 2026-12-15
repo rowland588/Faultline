@@ -16,7 +16,7 @@ export function useReviewEvidence(client:string,owner:string,active:boolean){
   useEffect(()=>{
     let live=true;
     set(new Map());
-    if(active)void Promise.all([loadCollections(owner,client),import('./CustomerFiles').then(m=>m.customerFiles(client))]).then(([rows,files])=>{
+    if(active)void Promise.all([loadCollections(owner,client),import('./CustomerFiles').then(m=>m.customerFiles(client)).catch(()=>[])]).then(([rows,files])=>{
       const keys=new Set(files.filter(s=>s.href).map(keyOf));
       const list=findCollection(rows,evidence)?.plan.collection?.entries||[];
       if(live)set(new Map(list.filter(f=>f.file||(keys.has(f.key)&&f.excerpt)).map(f=>[f.key,shareable(owner,client,f)])));

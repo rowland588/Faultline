@@ -21,8 +21,8 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
-  history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
+export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
   busy:boolean;save:()=>void;back:()=>void;error:string;
@@ -93,6 +93,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,cl
       <button className="mw-main" onClick={()=>{setPaper(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
       <button onClick={back} disabled={busy}>Back to editor</button>
       <button onClick={()=>{setChat(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
+      {reviewTree}
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
     {!paper && <div className="vt-tools">
