@@ -1,4 +1,4 @@
-import {relatedTerms} from './recallTerms';
+import {relatedTerms, revisionWords} from './recallTerms';
 import type { GatewayTurn } from './conversation';
 
 // Leave room for matching exchanges, attached photos and the current task inside the gateway's limits.
@@ -9,15 +9,21 @@ const turnChars = 12_000;
 const omission = '\n[… excerpt …]\n';
 export const historyNotice = 'Conversation history is excerpted. An absent detail may have been discussed earlier. Ask if you need it.';
 
+const walkReference = /\b(?:last|previous|most recent|yesterday(?:['’]s)?)\s+(?:(?:line|floor|site|shop floor)\s+)?walk\b|\bwalk\s+yesterday\b/i;
+
 // A question about what was said is not an instruction to carry out the action being remembered.
 export function asksForChatRecall(text: string): boolean {
   const words = text.trim().toLowerCase().replace(/^luna[, ]+/, '').replace(/^please\s+/, '');
   if (!/^(?:what|which|who|when|why|how|did|remind me|can you remind me)\b/.test(words)) return false;
-  const recall = /\b(?:did (?:[\p{L}’'-]+ ){1,3}(?:agree|say|decide|call|mean|discuss|tell|name|mention)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/u.test(words);
+  const recall = (walkReference.test(words) && /\bdid (?:i|we|you) (?:observe|see|record|find)\b/.test(words)) || /\b(?:did (?:[\p{L}’'-]+ ){1,3}(?:agree|say|decide|call|mean|discuss|tell|name|mention)|(?:we|i|you) (?:agreed|said|called|decided|discussed|named)|earlier in (?:this|our) chat)\b/u.test(words);
   const nextRequest = /(?:[?!.;,:]|\b(?:and|then|also))\s*(?:(?:and|then|also|please|can you|could you)\s+)*(?:make|create|build|update|mark|send|save|add|set|start|finish|continue|change|record|write|draft|turn|schedule|show|put|do|use|apply|check|remove|delete|archive|rename|open|run|compare|analyse|analyze|email|export|track|log|assign|calculate)\b/.test(words);
   // A second question can still be recall. Leave mixed turns on the ordinary work path.
   const followUps = words.split(/[?!.]+\s+/).slice(1);
   return recall && !nextRequest && followUps.every(part => /^(?:was|were|is|are|did|had)\b/.test(part));
+}
+
+export function previousWalkQuestion(text: string): boolean {
+  return walkReference.test(text) && asksForChatRecall(text);
 }
 
 function excerpt(turn: GatewayTurn, query: ReadonlySet<string>, related: ReadonlySet<string>): GatewayTurn {
@@ -128,7 +134,7 @@ export function conversationWindow(history: GatewayTurn[], questionIndex = histo
     for (let i = after + 2; i < start; i += 2) {
       const change = turns[i], answer = turns[i + 1];
       if (!keep.has(i - 1) || change.role !== 'person' ||
-          !/^(?:sorry\b|actually\b|(?:one |a |another |final |one final )?correction\b|make that\b|scratch that\b|let me correct that\b|i meant\b|no[, ])/.test(change.text.trim().toLowerCase())) break;
+          !revisionWords(change.text)) break;
       if (!answer || i + 1 >= start || answer.role !== 'colleague') break;
       const fresh = [i, i + 1].filter(n => !keep.has(n));
       const cost = fresh.reduce((n, k) => n + turns[k].text.length, 0);

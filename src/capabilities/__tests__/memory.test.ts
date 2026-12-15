@@ -98,7 +98,7 @@ describe('recall', () => {
     return { ...f, a, b };
   }
 
-  it('finds Acme’s and the person’s own, never Brook’s, never the conversation in hand; best first, newest among equals', async () => {
+  it('finds Acme’s work, excluding unassigned work and Brook’s, never the conversation in hand; best first, newest among equals', async () => {
     const { reg } = await seed();
     const r = await reg.runCall(ctx({ conversationId: 'here' }), call('recall', { words: 'wrapper film' }), { confirmed: false });
     if (!r.ok) throw new Error(r.why);
@@ -107,7 +107,8 @@ describe('recall', () => {
     expect(ids).not.toContain('brook');
     expect(ids).not.toContain('talk-b');
     expect(ids).not.toContain('here');
-    expect(ids).toEqual(expect.arrayContaining(['acme-old', 'acme-new', 'own', 'talk-a']));
+    expect(ids).not.toContain('own');
+    expect(ids).toEqual(expect.arrayContaining(['acme-old', 'acme-new', 'talk-a']));
     expect(JSON.stringify(data)).not.toMatch(/Brook/);
     /* "Wrapper film again" and "Wrapper film on Line A" both start with the words (80): the newer first */
     expect(data[0]).toMatchObject({ conversation: 'AI Mode — acme-new', what: 'subject', text: 'Wrapper film again', open: '/ai?c=acme-new', where: 'AI Mode' });
@@ -115,7 +116,7 @@ describe('recall', () => {
     const scores = data.map(d => d.text);
     expect(scores.indexOf('The wrapper film keeps tearing')).toBeGreaterThan(1);
     expect(data.find(d => d.where === 'Line Talk')).toMatchObject({ open: '/talk/talk-a' });
-    expect(r.says).toMatch(/found about “wrapper film” in 4 earlier conversations/);
+    expect(r.says).toMatch(/found about “wrapper film” in 3 earlier conversations/);
   }, 60_000);
 
   it('a note keeps how it was known; the limit holds', async () => {
@@ -125,12 +126,12 @@ describe('recall', () => {
     expect(r.data).toEqual([expect.objectContaining({ what: 'note', how: 'reported', text: 'Operators say the film tears after a reel change' })]);
   }, 30_000);
 
-  it('on Brook’s line it finds Brook’s and the person’s own, never Acme’s', async () => {
+  it('on Brook’s line it finds only Brook’s, excluding unassigned and Acme’s', async () => {
     const { reg, db, b } = await seed();
     await db.putStudy(conv({ id: 'here-b', at: Date.now(), threads: [thread('tb', 'Line B today', Date.now(), { lineId: b.id }, [], 'current')] }));
     const r = await reg.runCall(ctx({ conversationId: 'here-b' }), call('recall', { words: 'wrapper film' }), { confirmed: false });
     if (!r.ok) throw new Error(r.why);
-    expect(r.refs.map(x => x.id).sort()).toEqual(['brook', 'own', 'talk-b']);
+    expect(r.refs.map(x => x.id).sort()).toEqual(['brook', 'talk-b']);
   }, 30_000);
 
   it('a conversation touching two clients gives only its threads on this client’s lines', async () => {
@@ -151,4 +152,70 @@ describe('recall', () => {
     expect(r).toMatchObject({ ok: true, says: 'Nothing in the earlier conversations about “pasteuriser”.' });
     expect((await reg.runCall(ctx(), call('recall', {}), { confirmed: false })).ok).toBe(false);
   }, 30_000);
+});
+
+describe('customer recall from an ordinary chat', () => {
+  async function example() {
+    const {db,reg,lines}=await fresh();
+    const {newConversation}=await import('../../colleague/conversation');
+    const {newLunaFolder}=await import('../../colleague/lunaFolder');
+    for(const clientName of ['Moor Bakery','Vale Bakery']) {
+      const w=await lines.addLineToFactory('Line 2');
+      await db.updateWorkspace({...w,clientName});
+    }
+    const at=Date.now()-50000;
+    store.set('faultline.client','Moor Bakery');
+    const put=async(id:string,client:string,text:string,folderId?:string,extra={})=>{
+      const chat=newConversation({id,name:id,at,client,folderId});
+      Object.assign(chat.facts,extra,{turns:[{id:'fact',kind:'said',at,text},{id:'reply',kind:'reply',at:at+1,text:'Noted.'},
+        {id:'revision',kind:'typed',at:at+2,text:'Correction, 12 minutes not 18.'}]});
+      await db.putStudy(chat);
+    };
+    await db.putStudy(newLunaFolder({id:'foreign',at,name:'Packing',client:'Vale Bakery'}));
+    await put('here','Moor Bakery','Review');
+    await put('known','Moor Bakery','Inspection signed. '.repeat(60)+'Wrapper stopped for 18 minutes.');
+    await put('other','Vale Bakery','Wrapper confidential');
+    await put('conflict','Moor Bakery','Wrapper conflict','foreign');
+    await put('hidden','Moor Bakery','Wrapper archived',undefined,{archivedChat:true});
+    await put('free','','Wrapper personal');
+    await put('missing','Moor Bakery','Wrapper unknown','lost');
+    const query=async(words:string)=>{
+      const r=await reg.runCall(ctx({conversationId:'here'}),call('recall',{words}),{confirmed:false});
+      if(!r.ok)throw Error(r.why);
+      return r;
+    };
+    return {query};
+  }
+  it('holds customer scope even without a line, including competing folder ownership',async()=>{
+    const {query}=await example();
+    expect((await query('wrapper')).refs.map(r=>r.id)).toEqual(['known']);
+    store.set('faultline.client','Vale Bakery');
+    expect((await query('wrapper')).refs).toEqual([]);
+  },60000);
+  it('recalls the actual passage and its later correction when asked about downtime',async()=>{
+    const {query}=await example();
+    const r=await query('downtime');
+    expect(JSON.stringify(r.data)).toContain('Wrapper stopped for 18 minutes.');
+    expect(JSON.stringify(r.data)).toContain('Correction, 12 minutes not 18.');
+    expect((await query('allergens')).refs).toEqual([]);
+  },60000);
+});
+
+it('does not reopen a parked foreign thread, archived customer or a different user’s evidence',async()=>{
+  const {conversationsInScope}=await import('../recallScope');
+  const {newConversation}=await import('../../colleague/conversation');
+  const {newLunaFolder}=await import('../../colleague/lunaFolder');
+  const at=Date.now();
+  const here=newConversation({id:'here',at,name:'Today',client:'Moor',ownerId:'u'});
+  const mixed=conv({id:'mixed',at,threads:[thread('a','Line 2',at,{lineId:'a'},[],'current'),thread('b','Confidential',at,{lineId:'b'})]});
+  const folder=newLunaFolder({id:'plan',name:'Review',client:'Moor',at});
+  const child=newConversation({id:'child',at,name:'Proof',folderId:'plan',ownerId:'u'});
+  const other={...child,id:'different',ownerId:'v'};
+  const personal=newConversation({id:'personal',at,name:'Unfiled'});
+  const all=[here,mixed,folder,child,other,personal];
+  const scope={client:'Moor',userId:'u',lineClient:(id:string)=>id==='a'?'Moor':'Vale',projectLines:()=>[],archived:new Set<string>()};
+  expect(conversationsInScope(all,here,scope)).toEqual([child]);
+  expect(conversationsInScope(all,here,{...scope,archived:new Set(['moor'])})).toEqual([]);
+  expect(conversationsInScope(all,undefined,{...scope,client:''})).toEqual([personal]);
+  expect(conversationsInScope(all,mixed,scope)).toEqual([]);
 });

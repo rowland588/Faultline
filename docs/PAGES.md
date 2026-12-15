@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Earlier walk evidence · 15 December 2026
+
+Ask “What did we say about downtime on our last walk?” in chat. Luna keeps this chat open and looks for dated observations and corrections from the latest eligible walk. Asking to open the walk still navigates. Missing observations stay missing. The room example uses two fictional sites. No report or PDF changes.
+
 ## Text after voice · 14 December 2026
 
 Choosing Text from the voice conversation returns focus to the message box without moving the page. Ending the call and finishing a walk are separate controls. Long pasted handovers can supply a passage that uses related language, such as “stopped” when asked about downtime. The saved original, the report evidence and the export format are unchanged. Scrolling up during an answer keeps the earlier text in view through new words and Stop. Return to the bottom or send a new message to follow again. The home screen keeps the globe and daily briefing reachable above the fixed message box even on a short phone with a notice.

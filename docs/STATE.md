@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Earlier walk evidence · 15 December 2026
+
+The earlier search ignored direct customer labels and folder conflicts. Recent context also admitted unassigned material to a customer chat. Both now check the whole conversation, including parked subjects and folder ownership. Customer and unassigned search results are kept separate. A question about the last walk or yesterday’s walk can use a matching passage and explicit follow-up corrections in the first model request. This does not edit the source, issue a report or verify a cause. See scripts/acceptance/luna-previous-walk.mjs for the simulated two-site and non-bakery checks. Real model quality and physical voice remain separate tests.
+
 ## Long handovers and the return to typing · 14 December 2026
 
 On 1becf982 both a wrapper stoppage and an anodising queue vanished from the model request when a question used a related term. The long-message excerpt now uses the same related vocabulary as earlier-turn selection. The saved chat stays intact and request limits remain unchanged. The new phone and desktop fixture inspects the original passage and correction in sequence, checks stored turns and exercises a draft across Voice and Text. The room example asks about downtime in a pasted handover. Streaming no longer jumps to the latest word while reading older messages. The synthetic stream checks stopping, saved state and asking again on both screen sizes. Removed the conflicting desktop globe size and kept short phone content scrollable from the top. The environment test includes 320 × 640 with a notice.
