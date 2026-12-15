@@ -46,7 +46,7 @@ export async function offloadFilms({ directory, listObjects = list, putObject = 
   }
   const oldBytes = [...objects.values()].reduce((sum, item) => sum + item.size, 0);
   if (oldBytes + added + films.length * 512 > limit) throw new Error('Public training media exceeds the reserved storage budget; current live deployment is unchanged');
-  for (const film of films) {
+  async function verifyFilm(film) {
     let blob = film.existing;
     if (!blob) {
       blob = await putObject(film.pathname, await readFile(film.file), { access: 'public', addRandomSuffix: false, allowOverwrite: false, contentType: 'video/mp4', multipart: film.size > 8_000_000 });
@@ -62,6 +62,12 @@ export async function offloadFilms({ directory, listObjects = list, putObject = 
       await putObject(proof, JSON.stringify({ sha256: film.checksum, bytes: film.size }), { access: 'public', addRandomSuffix: false, allowOverwrite: false, contentType: 'application/json' });
       objects.set(proof, { size: 0 });
     }
+  }
+  // Limit parallel transfers to four to keep memory, bandwidth and API usage bounded.
+  for (let i = 0; i < films.length; i += 4) {
+    const outcomes = await Promise.allSettled(films.slice(i, i + 4).map(verifyFilm));
+    const failure = outcomes.find(outcome => outcome.status === "rejected");
+    if (failure) throw failure.reason;
   }
   // No source files are removed. A failed transfer never reaches this step.
   for (const film of films) await unlink(film.file);
