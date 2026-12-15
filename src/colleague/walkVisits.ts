@@ -6,7 +6,7 @@ import {factsOfConversation,turnsOfConversation,type ColleagueTurn} from './conv
 import {walkReference} from './conversationWindow';
 import {walkPassages} from './recallTerms';
 import {walkOf} from './walks';
-import {walkReadings} from './walkReadings';
+import {walkReadings,unresolvedWalkCorrection} from './walkReadings';
 
 export function referencesEarlierWalk(text:string){
   return walkReference.test(text)||/\b(?:last visit|previous visit|last round|prior walk|last time (?:we were here|around)|when we were here last|yesterday(?:['’]s)? (?:visit|round))\b/i.test(text);
@@ -15,7 +15,7 @@ export function referencesEarlierWalk(text:string){
 type Observation={day:string;text:string};
 const direct=/\b(?:weighed|measured|timed|counted|recorded)\b/i;
 const uncertain=/\b(?:estimat\w*|guess\w*|perhaps|possibly|probably|roughly|around|about|says?|said|reported|thinks?|believe|could|might|assume\w*|if|should|expect\w*|target|approx\w*|nearly|almost|not|suspect\w*)\b|[?~≈]/i;
-const amount=/\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?|packs?|units?|pieces?|cases?|bottles?|racks?|minutes?|mins?|seconds?|secs?|mm)\b/gi;
+const amount=/\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?|packs?|units?|pieces?|cases?|bottles?|racks?|trays?|pallets?|minutes?|mins?|seconds?|secs?|mm)\b/gi;
 const windowOf=/\b(?:over|during|in|for) (?:a |an )?(?:one|\d+) (?:hours?|minutes?|mins?|seconds?|secs?)\b|\b(?:over|during|in|for) an? (?:hour|minute|second)\b/i;
 
 // Compare readings only where the station, measure, unit and observation
@@ -35,6 +35,7 @@ function measurements(lines:Observation[]){
 }
 
 export function visitChanges(earlier:Observation[],current:Observation[]){
+  if([...earlier,...current].some(o=>unresolvedWalkCorrection(o.text)))return [];
   const before=measurements(earlier),after=measurements(current);
   return after.flatMap(row=>{
     const prior=before.filter(m=>m.key===row.key);
@@ -85,5 +86,7 @@ export async function visitContext(cid:string,userId:string|undefined,question:s
   const changes=mixed?[]:visitChanges(earlier.all,current.all).slice(0,8);
   return JSON.stringify({earlier:earlier.sample,current:current.sample,
     dateCheck:mixed?'Conflicting dates in a walk. Clarify which window before comparing.':undefined,
+    correctionCheck:[...earlier.all,...current.all].some(o=>unresolvedWalkCorrection(o.text))?
+      "Unresolved correction in a walk. Clarify the original reading before comparing.":undefined,
     verifiedChanges:changes});
 }

@@ -18,6 +18,11 @@ it('does not merge uncertain observations, stations, repeated readings or incomp
   }
   expect(visitChanges([first,first],[again])).toEqual([]);
 });
+it('does not verify a change when either visit contains an unresolved explicit correction',()=>{
+  const uncertain=reading('Actually, I meant 10 kg, not 12.');
+  expect(visitChanges([first],[again,uncertain])).toEqual([]);
+  expect(visitChanges([first,uncertain],[again])).toEqual([]);
+});
 it('allows a direct request during quiet capture and excludes it from observation counts',()=>{
   for(const q of ['Luna, compare this with the previous walk','Luna, how has waste changed since the last visit?','Luna, what did we weigh on yesterday’s walk?']){
     expect(referencesEarlierWalk(q)).toBe(true);

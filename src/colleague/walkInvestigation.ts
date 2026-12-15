@@ -1,7 +1,7 @@
 import {checkIntent} from './walkFollowUp';
 import {partnerQuestion} from './walkPartner';
 import {walkStory} from './walkStory';
-import { walkReadings } from './walkReadings';
+import { walkReadings, unresolvedWalkCorrection, correctionReview } from './walkReadings';
 /* A WALK AS A TRUSTED INVESTIGATION REPORT (10 December — Rowland: "how is Luna going to be better than Grok? … I need to trust her").
  * The walk's note — every line said, each photo with what she read from it — filed into the findings model by code
  * (lib/data/investigation/fromWalk), poured into the report kit's own sections (lib/data/investigation/toReport) and checked before it is
@@ -30,7 +30,7 @@ export function walkLinesOf(study: Pick<ToolStudy, 'id' | 'name' | 'facts' | 'up
     if (t.kind === 'reply') return;
     const words = (t.text || t.heard || t.transcript || '').trim();
     if (!words || skipWalkEvidence(words)||(turns[i+1]?.walkAdvice&&(partnerQuestion(words)||checkIntent(words)))) return;
-    out.push({ at: t.at, kind: 'said', text: words });
+    out.push({ at: t.at, kind: 'said', text: words, ...(unresolvedWalkCorrection(words) ? { review: correctionReview(words) } : {}) });
   });
   return out;
 }

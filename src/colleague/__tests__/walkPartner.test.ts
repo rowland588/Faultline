@@ -19,7 +19,7 @@ it('discusses natural turns only during a walk and respects quiet capture',()=>{
   expect(discussWalk([start],'Luna assign an action to Sam',{noteOrigin:'walk'})).toBe(false);
 });
 it('preserves evidence and original transcript across corrections, images and discussion',()=>{
-  const rows=[start,said('Waste 35 kg',2),picture,suggestion,said('Correction, 30 kg not 35',5)];
+  const rows=[start,said('Waste 35 kg',2),said('Actually, I meant 30 kg not 35',3),{...picture,at:4},{...suggestion,at:5}];
   const updated=walkReadings(rows);
   expect(updated[1].text).toBe('Waste 30 kg');
   expect(updated[2].kind).toBe('photo');
@@ -29,6 +29,13 @@ it('preserves evidence and original transcript across corrections, images and di
   expect(context).toContain('Compare both lanes');
   expect(context).not.toMatch(/35 kg|Hidden draft/);
   expect(photoCaption('This last picture here is of the waste from doubles')).toBe('the waste from doubles');
+});
+it('labels a correction across a photo as unresolved for the colleague',()=>{
+  const rows=[start,said('Waste 35 kg',2),picture,suggestion,said('Correction, 30 kg not 35',5)];
+  expect(walkReadings(rows)).toEqual(rows);
+  const context=partnerContext(rows,'What did we weigh?',isControl);
+  expect(context).toContain('Unresolved correction');
+  expect(context).toContain('do not treat either amount as a verified correction or a second measurement');
 });
 it('keeps consultant questions and unapproved advice separate from report evidence',()=>{
   for(const include of [false,true]){

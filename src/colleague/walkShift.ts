@@ -3,7 +3,7 @@ import {activeClientNow} from '../lib/activeClient';
 import type {ToolStudy} from '../lib/study';
 import {todayISO} from '../lib/weeks';
 import {currentThread,factsOfConversation,type ColleagueTurn} from './conversation';
-import {walkReadings} from './walkReadings';
+import {walkReadings,unresolvedWalkCorrection,correctionReview} from './walkReadings';
 
 export function shiftRequest(text:string){
   const s=text.toLowerCase().trim().replace(/[’]/g,"'").replace(/^(?:hey )?luna[, ]+/,'').replace(/^(?:please |can you |could you )+/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ');
@@ -33,18 +33,20 @@ export function shiftAnswer(request:Request,actions:readonly Action[]|undefined,
   const result=!actions?'I couldn’t verify the linked actions. Check the current line and project.':!actions.length?'No actions linked to this walk on the current line.':!selected.length?none:
     'Open actions from this walk\n'+lines.slice(0,request==='shift'?3:lines.length).join('\n')+(request==='shift'&&lines.length>3?'\nMore actions are listed under “Who owns what?”':'');
   if(request!=='shift'&&request!=='actions')return result;
-  const notes:string[]=[],proposals:string[]=[];
+  const notes:string[]=[],proposals:string[]=[],reviews:string[]=[];
   for(const t of walkReadings(history)){
     if(t.struck||t.kind==='reply')continue;
     const s=(t.text||t.heard||t.transcript||'').trim();
     if(!s||skip(s)||s.includes('?')||/^(?:luna[, ]+)?(?:assign|what|who|why|which|how|should|could|can|give me)\b/i.test(s))continue;
+    if(t.kind!=='photo'&&unresolvedWalkCorrection(s)){reviews.push(correctionReview(s));continue;}
     if(/^(?:action\b|follow up\b|we (?:should|must|need to)\b)|\bwill\b/i.test(s))proposals.push(s);
     else notes.push(s);
   }
   const mentioned=proposals.length?'Mentioned in the notes. Check against the action list.\n'+proposals.slice(request==='shift'?-2:0).join('\n'):'';
-  if(request==='actions')return [result,mentioned].filter(Boolean).join('\n\n');
+  const review=reviews.length?'Readings to clarify before using them\n'+reviews.join('\n'):'';
+  if(request==='actions')return [result,mentioned,review].filter(Boolean).join('\n\n');
   return [notes.length?'Latest walk observations\n'+notes.slice(-3).join('\n'):'No observations recorded for this handover.',
-    result,mentioned].filter(Boolean).join('\n\n');
+    review,result,mentioned].filter(Boolean).join('\n\n');
 }
 
 export async function walkShift(request:Request,study:ToolStudy,history:ColleagueTurn[],skip:(s:string)=>boolean){

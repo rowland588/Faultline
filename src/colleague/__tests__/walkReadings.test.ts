@@ -5,6 +5,10 @@ import {walkReadings} from '../walkReadings';
 import {buildWalkReport} from '../walkReport';
 import {walkInvestigation} from '../walkInvestigation';
 import {pickRecall} from '../recall';
+import {shiftAnswer} from '../walkShift';
+import {followUpCheck} from '../walkFollowUp';
+import {skipWalkEvidence} from '../walkReport';
+import {describePriorWalk} from '../../capabilities/memory';
 
 const at = new Date(2026,11,14,10,15).getTime();
 const said=(heard:string,offset=0)=>({kind:'said' as const,who:'Operator',heard,id:String(offset),at:at+offset});
@@ -45,10 +49,61 @@ describe('walk readings',()=>{
       [said('Loss 18 minutes and downtime 18 minutes.'),said('Correction 12 minutes not 18.',1)],
     ])expect(walkReadings(turns)).toEqual(turns);
   });
+  it('understands natural spoken corrections and keeps the original transcript',()=>{
+    for(const text of ['Actually, it was 12 minutes, not 18.',
+      'Sorry, I meant 12 minutes, not 18.', 'No, that was 12 minutes, not 18.',
+      'Luna, I said 12 minutes, not 18.']){
+      const turns=[before,said(text,1000)];
+      const original=JSON.stringify(turns);
+      expect(walkReadings(turns)).toHaveLength(1);
+      expect(walkReadings(turns)[0]).toMatchObject({at,text:current});
+      expect(JSON.stringify(turns)).toBe(original);
+    }
+  });
+  it('never applies an ambiguous correction across a photo, and flags it for review',()=>{
+    const photo={kind:'photo' as const,id:'other-place',at:at+500,text:'Mixer display'};
+    const turns=[before,photo,correction];
+    const walk=newConversation({id:'walker',name:'Walk',at,startedWalk:true});
+    factsOfConversation(walk).turns=turns;
+    const original=JSON.stringify(walk);
+    expect(walkReadings(turns)).toEqual(turns);
+    const report=buildWalkReport(walk,state,at+30000);
+    expect(report.open).toBe(1);
+    expect(JSON.stringify(report.report)).toContain('Unresolved correction');
+    const investigation=walkInvestigation(walk,state);
+    expect(investigation.measurements.map(m=>m.value)).toEqual([18]);
+    expect(investigation.openItems.join(' ')).toContain('Unresolved correction');
+    expect(walkReceipt(turns)).toContain('Unresolved correction');
+    expect(pickRecall([walk],{day:{kind:'last'},walk:true},at+86400000)?.last).toContain('Unresolved correction');
+    expect(shiftAnswer('shift',undefined,turns,skipWalkEvidence,'2026-12-14')).toContain('Readings to clarify before using them');
+    expect(followUpCheck('What should we check next?',turns,skipWalkEvidence)).toContain('Which original reading');
+
+    expect(JSON.stringify(walk)).toBe(original);
+  });
+  it('recalls the coded corrected reading from a prior walk, with audit words and unresolved status',()=>{
+    const walk=newConversation({id:'walker',name:'Walk',at,note:true,startedWalk:true});
+    const memory={studies:[walk],clientOf:()=>undefined,projectLines:()=>[]};
+    factsOfConversation(walk).turns=[before,said('Actually, I meant 12 minutes, not 18.',1000)];
+    const answer=()=>describePriorWalk(memory,'What did we say about downtime on our last walk?',at+86400000);
+    expect(answer()).toContain('correctedReading');
+    expect(answer()).toContain(current);
+    expect(answer()).toContain('18 minutes');
+    factsOfConversation(walk).turns=[before,{kind:'photo',id:'p',at:at+500,text:'Mixer display'},correction];
+    expect(answer()).toContain('readingsToCheck');
+    expect(answer()).toContain('Unresolved correction');
+    expect(answer()).not.toContain('"correctedReading":');
+  });
   it('keeps the time and unit of the original weighed sample',()=>{
     const result=walkReadings([said('Bread waste 14.5 kg.'),said('Correction, 13.2 kilograms, not 14.5 kg.',1)]);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({at,text:'Bread waste 13.2 kg.'});
+  });
+  it('corrects manufacturing count units outside a bakery consistently',()=>{
+    const turns=[said('The anodising queue reached 47 racks.'),said('Actually, 37 racks, not 47.',1000)];
+    const walk=newConversation({id:'m',name:'Walk',at,note:true,startedWalk:true});
+    factsOfConversation(walk).turns=turns;
+    expect(walkReadings(turns)[0]).toMatchObject({text:'The anodising queue reached 37 racks.'});
+    expect(walkInvestigation(walk,state).measurements).toMatchObject([{value:37,unit:'racks'}]);
   });
   it('retains an approved task once, omitting a declined request',()=>{
     const request=said('Luna, assign Sam an action to replace the roll.');
