@@ -57,8 +57,11 @@ for (const width of [390,1440]){
    await page.waitForTimeout(350);
    const after=await metrics();
    await list.evaluate(el=>el.scrollTo({top:el.scrollHeight,behavior:'instant'}));
-   await page.waitForTimeout(150);
-   await page.evaluate(()=>window.part({delta:' Check the burner settings.'.repeat(18)}));
+   await atEnd();
+   // Record the settled height immediately before adding more lines. Loading
+   // fonts and the initial composer resize can shrink the first measurement.
+   const baseline=await metrics();
+   await page.evaluate(()=>window.part({delta:' Check the burner settings.'.repeat(38)}));
    await page.getByText('Check the burner settings.',{exact:false}).last().waitFor({timeout:5000});
    await atEnd();
    const resumed=await metrics();
@@ -75,7 +78,7 @@ for (const width of [390,1440]){
    assert.equal(await page.evaluate(()=>window.streamCalls),1);
    assert.ok(initial[1]>500 && initial[1]-initial[0]<=48,'A new question should follow the reply');
    assert.ok(Math.abs(before[0]-172)<=1 && Math.abs(after[0]-172)<=1,'Keep reading the earlier shift as words arrive');
-   assert.ok(resumed[1]>initial[1] && resumed[1]-resumed[0]<=48,'Follow again after returning to the bottom');
+   assert.ok(resumed[1]>Math.max(baseline[1],initial[1]) && resumed[1]-resumed[0]<=48,'Follow again after returning to the bottom');
    assert.ok(Math.abs(stop[0]-172)<=1,'Stop should preserve reading position');
    await box.fill('How does a rainbow form?');
    await page.getByRole('button',{name:'Send',exact:true}).click();
@@ -84,6 +87,6 @@ for (const width of [390,1440]){
    await page.getByText('Light bends in water droplets.',{exact:false}).last().waitFor();
    await atEnd();
    assert.deepEqual(t.errors,[]);
-   console.log('PASS simulated stream, read back, follow, stop and ask again',{width,ms,initial,before,after,resumed,stop});
+   console.log('PASS simulated stream, read back, follow, stop and ask again',{width,ms,initial,before,after,baseline,resumed,stop});
   }finally{await t.browser.close()}
 }

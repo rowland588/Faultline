@@ -153,7 +153,11 @@ try {
   await click('Workstreams');await row.click();await restore();await row.click();
   await click('Delete workstream');await click('Keep workstream');
   await click('Delete workstream');await click('Confirm deletion');
-  await row.waitFor({state:'hidden'});assert.ok(rows[0].plan.deletedOn);
+  // The list row is already hidden in the editor. Wait for the save response and
+  // the resulting bin before inspecting storage or reloading the page.
+  await panel.getByText('Deleted workstreams (1)',{exact:true}).waitFor();
+  assert.equal(await row.count(),0);
+  assert.ok(rows[0].plan.deletedOn);
   await page.reload();await open();await click('My work');
   await panel.getByText('Deleted workstreams (1)',{exact:true}).waitFor();
   assert.equal(await row.count(),0);
