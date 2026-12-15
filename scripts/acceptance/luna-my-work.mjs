@@ -40,17 +40,17 @@ try {
     await page.locator('button.ai-send:visible').first().click();
   };
   await open();
-  for(const section of ['My work','Lever Trees','Data & analysis','Line walks','Conversations','Projects & tools','Artifacts','Evidence']){
+  for(const section of ['My work','Lever Trees','Data & analysis','Line walks','Conversations','Projects & tools','Documents','Artifacts','Evidence']){
     await click(section);
     if(section==='Evidence')await click('Presentations');
     await click('Close');
     await panel.locator('.mw-home').waitFor();
-    assert.equal(await panel.locator('.mw-home button').count(),8);
+    assert.equal(await panel.locator('.mw-home button').count(),9);
     assert.equal(await panel.locator('.mw-home button:focus').getAttribute('aria-label'),section);
     assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1),true);
     assert.equal(rows.length,0);
   }
-  console.log('PASS all eight sections return to the same private customer workspace');
+  console.log('PASS all nine sections return to the same private customer workspace');
   await click('My work');await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Dough weights');
   await panel.getByLabel('My next step').fill('Compare batches');
@@ -81,7 +81,7 @@ try {
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth),true);
   await click('Close');
   await panel.getByRole('button',{name:'Exit workspace'}).waitFor();
-  assert.equal(await panel.locator('.mw-home button').count(),8);
+  assert.equal(await panel.locator('.mw-home button').count(),9);
   assert.equal(await panel.locator('button:focus').getAttribute('data-area'),'work');
   await click('Conversations');await click('New chat');
   await say('Luna, update the Dough weights tracker to Engineering visited today');

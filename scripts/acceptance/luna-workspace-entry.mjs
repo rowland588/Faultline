@@ -86,6 +86,35 @@ try {
   });
   assert.equal(walk.facts.client,'Sample Bakery');
   assert.equal(walk.facts.noteOrigin,'walk');
+  await workspace('Documents');
+  await panel.getByText('Choose a walk, meeting or conversation').click();
+  await panel.locator('.mw-file').filter({hasText:'Walk'}).first().click();
+  await page.getByText(/Oven conveyor paused/).first().waitFor();
+  assert.equal(new URLSearchParams(page.url().split('?')[1]).get('c'),walk.id);
+  await workspace('Documents');
+  await button('New blank form').click();
+  const input=page.locator('.ai-box:visible').first();
+  await input.waitFor();
+  assert.equal((await input.inputValue()).trim(),'Design a blank form for');
+  await input.fill('Design a blank form for measuring speed and waste on Line Z');
+  await page.getByRole('button',{name:'Send',exact:true}).click();
+  await page.locator('.luna-file-receipt').first().waitFor();
+  await workspace('Documents');
+  const saved=panel.locator('.mw-file').filter({hasText:/speed.*waste/i});
+  await saved.waitFor();
+  assert.equal(await saved.count(),1);
+  const check=await page.evaluate(async()=>{
+    const {standingArtifacts}=await import('/src/colleague/htmlArtifacts.ts');
+    const {demoAnswer,startDemo}=await import('/src/colleague/roomDemo.ts');
+    const demo=await demoAnswer(startDemo(),'Show me the client workspace');
+    const form=(await standingArtifacts()).find(a=>a.format==='observation-sheet');
+    return {client:form?.client,details:form?.html.includes('Oven conveyor'),demo:demo?.words};
+  });
+  assert.equal(check.client,'Sample Bakery');assert.equal(check.details,false);
+  assert.match(check.demo,/Documents.*Findings.*Videos/);
+  await saved.click();
+  await page.locator('[data-artifact-preview]').first().waitFor();
+  console.log('PASS client Documents opens the original walk or starts a new study, then reopens the saved form');
   await workspace('Line walks');
   await panel.locator('.mw-file').first().click();
   await page.getByText(/Oven conveyor paused/).first().waitFor();
@@ -97,6 +126,9 @@ try {
   await button('Data & analysis').click();
   await panel.getByText('No matching work saved for this customer yet.').waitFor();
   assert.doesNotMatch(await panel.innerText(),/Packing plan|Stop events/);
+  await button('Documents').click();
+  await panel.getByText('No matching work saved for this customer yet.').waitFor();
+  assert.equal(await panel.locator('.mw-file').count(),0);
   assert.deepEqual(t.errors,[]);
   console.log('PASS start in client, record, reopen, isolate after customer switch');
 } catch(error){console.error((await page.locator('body').innerText()).slice(-950));throw error;}

@@ -19,7 +19,7 @@ import type { ReportSection } from '../lib/data/outputs';
 import { unfinishedStudy } from '../colleague/studyDelivery';
 import { draftsOf } from '../capabilities/draftStore';
 import { cardAnswer, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
-import { chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
+import { standaloneForm, chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
 import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 
@@ -1616,16 +1616,18 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         return await pause('The original request has changed. What would you like me to make now?');
       const {request, writing, site, note, digital} = plan;
       const instrument = plan.design?.design;
+      const blank = !site && !!(writing || digital) && standaloneForm(request);
+      const restricted = !!site || blank;
       const modelTurns = continuation ? asked.map(turn => turn.id === originalRequest?.id
         ? {...turn,text:request,heard:request} : turn) : asked;
       const revision = !site && !writing && sid.current === cid
         ? openDocumentRevision(request, target, reports, artifacts) : undefined;
       const turnContext = () => ({...ctx(), readingWords: latestWords});
-      const workingPreferences = () => [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
+      const workingPreferences = () => blank ? manufacturingBrief(request) : [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
-      const photoTurns = site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
+      const photoTurns = blank ? [] : site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
       for (const t of photoTurns.slice(-TALK_LIMITS.images)) {
         const photo = named.get(t.id);
         const data = t.media ? await pictureForAssistant(t.media.blobKey, TALK_LIMITS.imageBytes) : undefined;
@@ -1655,10 +1657,11 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         // Reserve the front of the bounded gateway context for the selected evidence.
         return [evidence, openDashboardContext(current, selection), base].filter(Boolean).join('\n');
       };
-      let focusOnce = site || fastStart ? undefined : focusedConversation();
-      const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
+      let focusOnce = restricted || fastStart ? undefined : focusedConversation();
+      const earlierOnce = restricted || fastStart ? Promise.resolve([]) : earlierResults(cid);
       const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
       const sourcesUsed = new Set<string>();
+      if (blank) sourcesUsed.add('Blank form designed from your instructions.');
       if (site && note) sourcesUsed.add('Based on your description in this conversation.');
       if (site && images.length) sourcesUsed.add('Based on your attached photo ' + images.map(i=>i.photo).join(', ') + '.');
       const requiredFiles = new Set<string>();
@@ -1717,10 +1720,10 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
       };
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
-        worked: site ? [] : workedInCode(asked),
+        ...(restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
+        worked: restricted ? [] : workedInCode(asked),
         earlier,
-        ...(!site && previousWalkQuestion(latestWords) ? {
+        ...(!restricted && previousWalkQuestion(latestWords) ? {
           priorWalk: async () => {
             // A combined question is still read-only, but needs both the walk and the displayed edition.
             if (target?.kind === 'artifact' && referencesReview(latestWords)) return focusedConversation();
@@ -1730,6 +1733,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         } : {}),
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
         unfinished: async ran => {
+          if (blank) return;
           const job = currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job;
           if (!job || !jobOpen(job)) return undefined;
           const touched = ran.has('plan_job') || ran.has('job_step')
@@ -1738,6 +1742,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         },
         ...(images.length ? { images } : {}),
         focus: () => {
+          if (blank) return 'Create a new empty form from this request alone. No stored observations or examples. Leave entry spaces blank. Do not open records or update an existing document.';
           if (site) return [basis(), ...selected.map(f=>f.kind + ' “' + f.name + '” [' + f.id + ']')].filter(Boolean).join('\n');
           if (focusOnce) { const p = focusOnce; focusOnce = undefined; return p; }
           return focusedConversation();
@@ -1759,6 +1764,9 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal, writing ? 120000 : 45000),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if (blank && (digital ? call.name!=='create_sheet' :
+            call.name!=='build_report' || !scopedOutput(call,new Set<string>()) || (call.input as {from?:string})?.from))
+            return {ok:false,why:'Use only '+(digital?'create_sheet':'build_report')+' to design a new blank form from this brief.'};
           if (digital && instrument) {
             if (['build_report','open_page','start_draft','make_record','add_to_factory_draft'].includes(call.name))
               return {ok:false,why:'Use create_sheet for this editable draft. Stay here.'};
@@ -1841,7 +1849,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           return r;
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
-        prepare: (call): Promise<Prepared> => site || ((writing || revision) && call.name !== 'write_document') ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
+        prepare: (call): Promise<Prepared> => restricted || ((writing || revision) && call.name !== 'write_document') ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
         jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {

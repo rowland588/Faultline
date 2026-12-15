@@ -20,7 +20,7 @@ import {customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFact
 import {standingArtifacts} from '../htmlArtifacts';
 import {dashboardWorkHref} from '../dashboardNavigation';
 
-type Item=FilingSource & {book?:BookEntry; removed?:boolean};
+type Item=FilingSource & {paper?:boolean;book?:BookEntry; removed?:boolean};
 export function belongsTo(client:string,...owners:(string|undefined)[]){
   const named=owners.map(customerKey).filter(Boolean);
   return !!named.length && named.every(name=>name===customerKey(client));
@@ -128,15 +128,16 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
   }
   for(const a of artifacts){
     if(!allowed(a.conversationId,a.folderId,a.client,a.recipe?.client))continue;
-    items.push({kind:a.recipe?'Dashboard':'HTML',name:a.title,at:a.updatedAt,href:dashboardWorkHref(a),
+    items.push({kind:a.recipe?'Dashboard':'HTML',paper:a.format==='observation-sheet',name:a.title,at:a.updatedAt,href:dashboardWorkHref(a),
       ...(filing?{cid:a.conversationId,workId:a.id,via:a.reportId,
         excerpt:items.find(r=>r.kind==='Report' && r.cid===a.conversationId && r.workId===a.reportId)?.excerpt}:{} )});
   }
   if((await activeClientNow()).client!==client)return [];
   return items.sort((a,b)=>b.at-a.at);
 }
-type Tab='artifacts'|'walks'|'site'|'chats'|'files';
+type Tab='documents'|'artifacts'|'walks'|'site'|'chats'|'files';
 const sections:Record<Tab,string[][]>={
+  documents:[['Saved forms and studies','HTML'],['Reports and documents','Report','Document']],
   artifacts:[['Reports and documents','Report','Document'],['HTML and dashboards','HTML','Dashboard'],['Charts and videos','Chart','Video']],
   walks:[['Saved line walks','Walk','Meeting · walk']],
   site:[['Production lines','Line'],['Projects','Project'],['Saved tool results','Line capacity','Line standard','Study','Video'],['Documents','Document']],
@@ -155,9 +156,26 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
     return ()=>{seq++;off();};
   },[client,tab]);
   const groups=sections[tab];
-  const visible=items?.filter(i=>!!i.removed===bin && groups.some(g=>g.slice(1).includes(i.kind)));
+  const visible=items?.filter(i=>(tab!=='documents'||i.kind!=='HTML'||i.paper)&&!!i.removed===bin && groups.some(g=>g.slice(1).includes(i.kind)));
   const deleted=items?.filter(i=>i.removed).length || 0;
   return <>
+    {tab==='documents' && <>
+      <section>
+        <h3>Make a document</h3>
+        <p>Tell Luna what the form should help you record. A new blank form uses your brief. It saves here in {client}.</p>
+        <div className="mw-tools">
+          <button className="mw-main" onClick={()=>ask('Design a blank form for ')}>New blank form</button>
+          <button onClick={()=>ask('Create a document for ')}>New document</button>
+          <button onClick={onFile}>Use a file</button>
+        </div>
+        <p>To work from a walk or conversation, open it below and tell Luna what to make.</p>
+        <details><summary>Choose a walk, meeting or conversation</summary>
+          {items?.filter(i=>['Walk','Meeting · walk','Note','Meeting','Chat'].includes(i.kind)).map(i=>
+            <button key={i.href} className="mw-file" onClick={()=>go(i.href)}><small>{i.kind}</small><b>{i.name}</b><span>Open →</span></button>)}
+          {items&&!items.some(i=>['Walk','Meeting · walk','Note','Meeting','Chat'].includes(i.kind))&&<p>No saved conversations here yet.</p>}
+        </details>
+      </section>
+    </>}
     {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
     {tab==='site' && <div className="mw-tools"><button className="mw-main" onClick={()=>go('/tools')}>Open toolkit</button>
       <span>Choose a line or project for {client} when saving. Results appear here and in Evidence → Add evidence.</span></div>}

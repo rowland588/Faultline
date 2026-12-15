@@ -29,7 +29,17 @@ export function requestedPhotoLabels(words: string) {
   return [...new Set((words.match(/\bP\d+\b/gi) ?? []).map(label=>label.toUpperCase()))];
 }
 
+/** Filing a form in a customer's workspace doesn't make prior work part of its brief.
+ * A reference to a specific source or an edit keeps the ordinary evidence path. */
+export function standaloneForm(words:string) {
+  if (!/\b(?:form|worksheet|recording sheet|tally sheet|check sheet|observation sheet)\b/i.test(words)) return false;
+  if (!/\b(?:blank|generic|standalone|stand-alone|from scratch|unfilled|empty|reusable)\b/i.test(words)) return false;
+  const subject=words.replace(/\b(?:without|do not use|don['’]t use|no) (?:any |using )*(?:(?:my|the|our|customer|client|site|existing|previous|saved|real|company) )*(?:records|data|information|files|figures|results|evidence)\b/ig,' ');
+  return !namesFile(subject) && !/\b(?:from (?!scratch\b)|based on\b|using\b|use (?:this|these|that|our|my|the|last|yesterday)|attached|uploaded|earlier|previous|existing|yesterday|above|agreed|as discussed|same as|those|these|this (?:walk|chart|report|data|document|photo|sheet)|P\d+)\b/i.test(subject);
+}
+
 export function siteSubject(words: string) {
+  if (standaloneForm(words)) return;
   // A named audience supplies the readers. Only the subject of the brief needs evidence.
   const subjectWords = words.replace(/\b(?:for|to|teach|train)\s+(?:my|our|this|that)\s+(?:(?:production|factory|shift|maintenance|packing)\s+)?(?:teams?|operators?|staff|supervisors?)\b/gi, ' ');
   const m = object.exec(subjectWords);
