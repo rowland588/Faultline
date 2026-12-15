@@ -29,7 +29,23 @@ export function requestedPhotoLabels(words: string) {
   return [...new Set((words.match(/\bP\d+\b/gi) ?? []).map(label=>label.toUpperCase()))];
 }
 
+/** Filing a form in a customer's workspace doesn't make prior work part of its brief.
+ * A reference to a specific source or an edit keeps the ordinary evidence path. */
+export function standaloneForm(words:string) {
+  if (!/\b(?:form|worksheet|recording sheet|tally sheet|check sheet|observation sheet)\b/i.test(words)) return false;
+  const independent = /\b(?:blank|generic|standalone|stand-alone|from scratch|unfilled|empty|reusable)\b/i.test(words);
+  // A self-contained request to collect new observations can be made without a magic keyword.
+  if (!independent && (!/\b(?:make|create|draft|design|build|prepare|draw up)\b.*\b(?:a|an)\b.*\bform\b/i.test(words) ||
+    object.test(words) || /\b(?:my|our|this|that|it|same|from|using|customise|adapt|change|edit)\b/i.test(words))) return false;
+  const subject=words.replace(/\b(?:without|do not use|don['’]t use|no) (?:any |using )*(?:(?:my|the|our|customer|client|site|existing|previous|saved|real|company) )*(?:records|data|information|files|figures|results|evidence)\b/ig,' ');
+  const dependsOnWork = /\b(?:based on|derived from|according to|taken from|attached|uploaded|earlier|previous|existing|yesterday|above|agreed|as discussed|same as|those|these|P\d+)\b/i;
+  const source = /\b(?:from|using|use|copy|match|follow|reflect|per|see|with)\s+(?:(?:the|my|our|your|that|this|last|saved|latest|recent|current|site|customer)\s+){0,4}(?:line walk|walk|workbook|document|report|photograph|photo|data|file|spreadsheet|standard|chart|results?|record|meeting|findings?|notes?|conversation|checklist|manual|SOP|procedure|dashboard|headings?|evidence)s?\b/i;
+  return !namesFile(subject) && !dependsOnWork.test(subject) && !source.test(subject) &&
+    !/\b(?:from|using|use|like|as in)\s+(?:my|our|the|this|that|last|what we)\b/i.test(subject);
+}
+
 export function siteSubject(words: string) {
+  if (standaloneForm(words)) return;
   // A named audience supplies the readers. Only the subject of the brief needs evidence.
   const subjectWords = words.replace(/\b(?:for|to|teach|train)\s+(?:my|our|this|that)\s+(?:(?:production|factory|shift|maintenance|packing)\s+)?(?:teams?|operators?|staff|supervisors?)\b/gi, ' ');
   const m = object.exec(subjectWords);

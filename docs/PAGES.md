@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Documents and video findings · 15 December 2026
+
+Client workspace → Documents starts a form or document in the normal composer. Finish the request and send it. An existing unsent message takes precedence. Choose a saved walk, meeting or conversation to reopen its source before asking Luna for a document, or use a file. Reports and observation sheets open from their original saved records. The same sheets remain in Artifacts. Exit the workspace first for unassigned work.
+
+Evidence → Findings includes video uploads. Videos filters the same collection using the original file type, even after renaming. Open file plays the clip. Write finding saves a heading and explanation. All findings restores the complete list. Presentations and Client pack still need explicit selections.
+
 ## Client pack and action tracker · 15 December 2026
 
 Client workspace → Client pack (also in My work) opens private preparation for the current customer. My work and Lever Trees show the saved updates, progress and business needs. Evidence and presentation items can be inspected here. Across the workspace adds selected titles, dates, takeaways and optional recorded figures. Name the pack, add Prepared for and an opening message, save it and reopen under Saved packs. Preview and approve again for each presentation or download. An HTML update opens offline. When whole files are approved the ZIP contains index.html and the selected originals. Extract the ZIP before opening. For a PDF use Print review on the separate presentation.

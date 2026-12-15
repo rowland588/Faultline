@@ -1,5 +1,5 @@
 import {shareable,showProof,type Proof} from './reviewFiles';
-import {Original,Upload} from './EvidenceFiles';
+import {fileType,Original,Upload} from './EvidenceFiles';
 import {useEffect,useRef,useState} from 'react';
 import {onActiveClient} from '../../lib/activeClient';
 import {onDataChange} from '../../db';
@@ -8,6 +8,8 @@ import {date} from './continuity';
 import {customerFiles} from './CustomerFiles';
 import {draft,evidence,fileItem,findCollection,keyOf,writeCollection,type FilingSource,type Finding,type FileTo} from './collection';
 
+// Use the original file identity even after the consultant retitles a finding.
+const isVideo=(item:Finding)=>item.kind==='Video'||!!(item.file && fileType(item.file.name)?.startsWith('video/'));
 type Slide={heading:string;text:string;file?:Proof};
 function showOnly(client:string,title:string,slides:Slide[]){
   const screen=window.open('','_blank');
@@ -63,6 +65,7 @@ export function Findings({owner,client,presentations,go}:Props){
   const [name,setName]=useState('');
   const [filter,search]=useState('');
   const [picking,pick]=useState(false);
+  const [clipsOnly,showClips]=useState(false);
   const [busy,setBusy]=useState(false);
   const [selected,select]=useState<string[]>([]);
   const [preview,setPreview]=useState<Slide[]>([]);
@@ -128,7 +131,7 @@ export function Findings({owner,client,presentations,go}:Props){
   const approved=list.filter(f=>selected.includes(f.key)&&match(f)&&(f.file||f.excerpt.trim())).map(f=>({heading:f.name,text:f.excerpt,file:f.file?shareable(owner,client,f):undefined}));
   return <div className="mw-findings">
     {presentations && <button onClick={()=>{reset();setName('');}}>All presentations</button>}
-    <h3>{target.title}</h3>
+    {presentations&&<h3>{target.title}</h3>}
     {feedback}
     {preview.length?<>
       <p>These are the only findings that will appear with the customer and presentation names.</p>
@@ -139,7 +142,7 @@ export function Findings({owner,client,presentations,go}:Props){
         catch(e){fail(e instanceof Error?e.message:'Unable to open the presentation.');}
       }}>Present selection</button>
     </>:<>
-      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Keep findings here with a link to the original. Nothing is shared.'}</p>
+      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Upload a file or video, then write what it shows. Nothing is shared automatically.'}</p>
       <Upload owner={owner} client={client} label={presentations?'Upload to presentation':'Upload evidence'} pending={setBusy} done={async f=>{
         const fresh=await loadCollections(owner,client);
         setRows(fresh);
@@ -149,6 +152,7 @@ export function Findings({owner,client,presentations,go}:Props){
           const result=await writeCollection(owner,client,target,[...before.plan.collection.entries,f],before);
           setRows(prev=>[result,...prev.filter(r=>r.id!==result.id)]);
         }
+        if(!isVideo(f))showClips(false);
         reset();say(f.name+' saved.');
       }}/>
       <fieldset disabled={busy}>
@@ -166,10 +170,16 @@ export function Findings({owner,client,presentations,go}:Props){
           {!eligible.length&&<p>No further matches.</p>}
           {eligible.length>60&&<p>Showing the latest 60. Search by name for older work.</p>}
         </section>}
+        {!presentations&&<div className="mw-tools" role="group" aria-label="Filter findings">
+          <button disabled={!!editing} aria-pressed={!clipsOnly} onClick={()=>showClips(false)}>All findings ({list.length})</button>
+          <button disabled={!!editing} aria-pressed={clipsOnly} onClick={()=>showClips(true)}>Videos ({list.filter(isVideo).length})</button>
+        </div>}
+        {clipsOnly&&!list.some(isVideo)&&<p>No video findings yet. Use Upload evidence to add a clip.</p>}
         {list.map((f,i)=>{
+          if(clipsOnly&&!isVideo(f))return null;
           const original=match(f);
           return <section key={f.key}>
-            {original?<><small>{f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}</small>
+            {original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}</small>
               {editing?.key===f.key?<><label>Heading<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
                 <label>Finding<textarea rows={6} maxLength={1600} value={editing.excerpt} onChange={e=>edit({...editing,excerpt:e.target.value})}/></label>
                 <button onClick={()=>edit(undefined)}>Cancel</button>
@@ -180,7 +190,7 @@ export function Findings({owner,client,presentations,go}:Props){
                 <div className="mw-tools">
                   {'href' in original?<button onClick={()=>go(original.href)}>Open original</button>:<Original owner={owner} client={client} item={f}/>}
                   <button onClick={()=>edit(f)}>{f.excerpt?'Edit finding':'Write finding'}</button>
-                  {i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
+                  {!clipsOnly&&i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
                 </div>
                 {presentations&&(!!f.file||!!f.excerpt.trim())&&<label className="mw-approve"><input type="checkbox" checked={selected.includes(f.key)}
                   onChange={e=>select(e.target.checked?[...selected,f.key]:selected.filter(k=>k!==f.key))}/>Include in preview{f.file?' (whole file)':''}</label>}
