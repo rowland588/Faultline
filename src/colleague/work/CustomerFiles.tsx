@@ -120,7 +120,7 @@ type Tab='artifacts'|'walks'|'site'|'chats'|'files';
 const sections:Record<Tab,string[][]>={
   artifacts:[['Reports and documents','Report','Document'],['HTML and dashboards','HTML','Dashboard'],['Charts and videos','Chart','Video']],
   walks:[['Saved line walks','Walk','Meeting · walk']],
-  site:[['Production lines','Line'],['Projects','Project'],['Studies and documents','Study','Document','Video'],['Notes and conversations','Chat','Walk','Note','Meeting','Meeting · walk']],
+  site:[['Production lines','Line'],['Projects','Project'],['Studies and documents','Study','Document','Video']],
   chats:[['Chats','Chat'],['Meetings and notes','Meeting','Meeting · walk','Note']],
   files:[['Customer data','Source'],['Analysis and charts','Analysis','Chart'],['Dashboards, reports and HTML','Dashboard','Report','HTML']],
 };
@@ -140,7 +140,7 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
   const deleted=items?.filter(i=>i.removed).length || 0;
   return <>
     {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
-    {tab==='site' && <div className="mw-tools"><button onClick={onWalk}>Start a walk</button><button onClick={()=>go('/tools')}>Open toolkit</button></div>}
+    {tab==='site' && <div className="mw-tools"><button onClick={()=>go('/tools')}>Open toolkit</button></div>}
     {tab==='chats' && <div className="mw-tools"><button className="mw-main" onClick={()=>ask('')}>New chat</button></div>}
     {tab==='files' && <>
       <div className="mw-tools">

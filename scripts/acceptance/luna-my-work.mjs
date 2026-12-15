@@ -38,7 +38,19 @@ try {
     await page.locator('textarea[placeholder^="Ask Luna"]:visible').first().fill(words,{timeout:8000});
     await page.locator('button.ai-send:visible').first().click();
   };
-  await open();await click('My work');await click('+ New workstream');
+  await open();
+  for(const section of ['My work','Lever Trees','Data & analysis','Line walks','Conversations','Projects & tools','Artifacts','Evidence']){
+    await click(section);
+    if(section==='Evidence')await click('Presentations');
+    await click('Close');
+    await panel.locator('.mw-home').waitFor();
+    assert.equal(await panel.locator('.mw-home button').count(),8);
+    assert.equal(await panel.locator('.mw-home button:focus').getAttribute('aria-label'),section);
+    assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1),true);
+    assert.equal(rows.length,0);
+  }
+  console.log('PASS all eight sections return to the same private customer workspace');
+  await click('My work');await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Dough weights');
   await panel.getByLabel('My next step').fill('Compare batches');
   await panel.getByLabel('Review date').fill('2026-12-14');
@@ -67,6 +79,10 @@ try {
   assert.equal(rows[0].customer,'sample bakery');
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth),true);
   await click('Close');
+  await panel.getByRole('button',{name:'Exit workspace'}).waitFor();
+  assert.equal(await panel.locator('.mw-home button').count(),8);
+  assert.equal(await panel.locator('button:focus').getAttribute('data-area'),'work');
+  await click('Exit workspace');
   await say('Luna, update the Dough weights tracker to Engineering visited today');
   await page.getByText('Saved in My Work.',{exact:true}).first().waitFor({timeout:10000});
   assert.equal(rows[0].plan.history[0].text,'Engineering visited today');
@@ -74,7 +90,7 @@ try {
   await page.getByText(/Action recorded in My Work/).first().waitFor({timeout:10000});
   assert.equal(rows[0].plan.actions[1].who,'Sam');
   await page.reload();await page.setViewportSize({width:1360,height:900});await open();
-  await click('Client review');await panel.getByLabel('Dough weights · Active').check();
+  await click('Lever Trees');await click('Client review');await panel.getByLabel('Dough weights · Active').check();
   await panel.getByLabel(/Lever Tree · Consistent/).check();
   await panel.getByLabel(/Variation is measured by batch/).check();
 

@@ -22,9 +22,9 @@ export function GradeControl({plan,node,label,patch}:{plan:Plan;node:string;labe
     dialog.current?.close();
   };
   return <>
-    <button type="button" className="mw-grade" aria-label={'Grade '+label+(caption?' · '+caption:'')} onClick={()=>{
+    <button type="button" className="mw-grade" aria-label={'Status '+label+(caption?' · '+caption:'')} onClick={()=>{
       setPercent(current?.percent?.toString()??'');setStage(current?.stage);setOpen(true);
-    }}>{caption||'Grade'}</button>
+    }}>{caption||'Status'}</button>
     {open&&createPortal(<dialog onClose={()=>setOpen(false)} ref={dialog} aria-label="Grade progress" className="mw mp-modal" onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&e.target instanceof HTMLInputElement)e.preventDefault();}}>
       <h3>{subject}</h3>
       <p>How much of the work is complete? How established is it on the floor?</p>

@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Customer home and director review · 15 December 2026
+
+Close or Escape from a section returns to the eight customer choices and restores focus. Exit workspace leaves. Editing keeps the separate Cancel and Save controls. The existing Evidence → Presentations flow and original downloads remain.
+
+Use Status on a condition or step for a percentage and practice judgement. Present this tree inside the workstream opens a private review of that specific tree. Evidence and assessments start unchecked. No blank purpose sheet before conditions exist. My work also accepts evidence directly on a workstream. A director update shows only the summary the consultant includes and any separately chosen actions and files. Review uses stable links to the supporting step and condition within the same account and customer. A missing link never licenses a title-based guess.
+
 ## Client workspace → My work · 15 December 2026
 
 Workstreams opens the private tracker. Calendar shows the selected day across workstreams. Gantt spans actual recorded start and due dates, with one-day markers for single dates and reviews. Choose a day and + Action, select an item to edit it, or open Unscheduled. An unconfirmed save must never be shown as a success. Workstream, owner and completion filters apply to both schedule views.

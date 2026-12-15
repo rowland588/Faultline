@@ -29,7 +29,7 @@ try {
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  await page.locator('.mw-open').click();
+  await page.locator('.mw-open').click();await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
   await panel.getByLabel('Tree name').fill('Quality');
@@ -62,7 +62,7 @@ try {
   assert.equal(rows[0].plan.conditions.length,5);
   assert.equal(rows[0].plan.steps.length,5);
   await page.reload();await page.setViewportSize({width:1360,height:880});
-  await page.locator('.mw-open').click();await click('Open visual tree');
+  await page.locator('.mw-open').click();await click('Lever Trees');await click('Open visual tree');
   assert.equal(await panel.getByLabel('Step 1.2',{exact:true}).inputValue(),'Compare shifts');
   assert.equal(await panel.getByLabel('Step 1.1.1.2',{exact:true}).inputValue(),'Record calibration');
   assert.equal(rows.length,1);
@@ -142,7 +142,7 @@ try {
   const agreed=structuredClone(business.plan.actions[0]);
   const reopenPlan=async()=>{
     await page.reload();
-    await page.locator('.mw-open').click();
+    await page.locator('.mw-open').click();await click('Lever Trees');
     await panel.locator('summary').filter({hasText:'Meeting actions'}).click();
   };
   await reopenPlan();

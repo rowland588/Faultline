@@ -13,6 +13,10 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows[1].value).toContain('10%');
     expect(state?.words).toContain('scale check is complete');
   });
+  it('uses a fictional director update with a finding and its next check',async()=>{
+    const state=await demoAnswer(startDemo(),'Director review');
+    expect(state?.analysis?.rows.map(row=>row.label)).toEqual(['Need','Finding','Next step']);
+  });
   it('shows a calculated example without using private walk records',async()=>{
     const state=await demoAnswer(startDemo(),'Compare our two walks');
     expect(state?.analysis?.rows.map(row=>row.value)).toEqual(['16 kg','12 kg','4 kg lower']);
@@ -26,6 +30,7 @@ describe('Luna audience demonstration', () => {
   });
   it('shows selected evidence in a client review',async()=>{
     const state=await demoAnswer(startDemo(),'Show me the client workspace');
+    expect(state?.words).toContain('return to the same customer');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Line walks','Evidence','Client review']);
     expect(state?.words).toContain('open Evidence on the tree');
   });

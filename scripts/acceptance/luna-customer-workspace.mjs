@@ -54,7 +54,10 @@ try {
   assert.match(await panel.innerText(),/Packing Plan/);
   assert.match(await panel.innerText(),/Bakery pack review/);
   assert.doesNotMatch(await panel.innerText(),/Produce pack review|Conflicting review|Unassigned review/);
-  await panel.getByText('Site work',{exact:true}).click();
+  await panel.getByText('Projects & tools',{exact:true}).click();
+  await panel.getByRole('button',{name:'Open toolkit'}).waitFor();
+  assert.equal(await panel.getByRole('button',{name:'Start a walk'}).count(),0);
+  await panel.getByText('Conversations',{exact:true}).click();
   await panel.getByText('Bakery pack review',{exact:true}).waitFor();
   assert.doesNotMatch(await panel.innerText(),/Produce pack review|Conflicting review|Unassigned review/);
   await panel.getByText('Data & analysis',{exact:true}).click();

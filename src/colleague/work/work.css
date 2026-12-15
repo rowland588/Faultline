@@ -127,3 +127,20 @@
 .mw .mw-tools button[aria-pressed=true]{background:var(--accent);color:white}
 @media(max-width:760px){.mw .mw-nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:430px){.mw .mw-nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.mw:has(.mw-home){width:min(880px,96vw);max-height:96dvh}
+.mw .mw-home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
+.mw .mw-home button{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;text-align:left;padding:20px}
+.mw .mw-home svg{color:var(--accent)}
+.mw .mw-home b{font-size:17px}
+.mw .mw-home small{color:var(--dim);letter-spacing:normal;font-weight:400;font-size:14px}
+.mw .mw-home button:hover,.mw .mw-home button:focus-visible{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mw:has(.mw-home)>header,.mw:has(.mw-nav)>header{background-color:Canvas;background-image:linear-gradient(var(--surface),var(--surface));box-shadow:none}
+@media(max-width:719px){
+ .mw .mw-home{grid-template-columns:1fr;gap:6px;padding-top:0}
+ .mw .mw-home button{padding:10px 12px;gap:12px}
+ .mw .mw-home small{font-size:13px}
+ .mw .mw-home b{font-size:16px}
+ .mw:has(.mw-home)>header button{padding:8px;font-size:13px}
+}
+.mw .mw-brief{width:100%;margin-bottom:6px}
