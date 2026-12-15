@@ -64,8 +64,8 @@ try{
   assert.match(JSON.stringify(body.turns),/film has a blue mark/);
   await button('Use review in report').click();
   await button('Remove review from report').waitFor();
-  await page.locator('[data-voice-main]:visible').click();
   await ear();
+  console.log('PASS microphone resumed automatically after the picker');
   await say('There is a damaged roll');
   await page.waitForTimeout(2900);
   if(!process.env.HALL){

@@ -11,3 +11,8 @@
 .walk-camera details p{margin:8px auto}
 .walk-dialogue{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0 7px}
 .walk-dialogue button{min-height:38px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:16px;font:inherit}
+.walk-camera details textarea{display:block;width:100%;max-width:100%;font:inherit;padding:8px;margin:6px 0;box-sizing:border-box}
+.walk-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:8px 0;overflow-wrap:anywhere}
+.walk-groups figure{margin:10px 0}
+.walk-groups img{object-fit:contain;width:100%;max-height:160px;border-radius:8px}
+.walk-groups figcaption{font-size:.9rem}

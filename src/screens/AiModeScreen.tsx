@@ -804,7 +804,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     if(walk?.opening){
       const {words,voice}=walk.opening;
       const opening:ColleagueTurn=voice&&!walk.opening.tapped?{kind:'said',heard:words,id:uid(),at:t}:{kind:'typed',text:words,id:uid(),at:t};
-      s.facts={...s.facts,liveWalk:'replying',turns:[opening,{kind:'reply',text:walkIntro,byCode:true,id:uid(),at:t+1}]} as ToolStudy['facts'];
+      const quiet=readWalkCue(words).kind==='listen';
+      s.facts={...s.facts,liveWalk:quiet?'listening':'replying',turns:[opening,{kind:'reply',text:quiet?'Listening.':walkIntro,byCode:true,id:uid(),at:t+1}]} as ToolStudy['facts'];
     }
     await putStudy(s);
     sid.current = s.id;
@@ -2739,7 +2740,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
       const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
       const wasSpoken = heard || (spoken.current && !words && !keepEar);
-      if(onPartner&&!takingDownRef.current&&!folderId&&!roomDemo&&!sourceTurn&&!waits.current.size&&opensPartnerWalk(text)){
+      const quietOpening=readWalkCue(text).kind==='listen'&&/\bjust listen\b/i.test(text);
+      if(onPartner&&!takingDownRef.current&&!folderId&&!roomDemo&&!sourceTurn&&!waits.current.size&&(opensPartnerWalk(text)||quietOpening)){
         setBox('');
         // A camera-first conversation already holds the evidence. Keep its identity.
         // Never pull an earlier discussion into a new walk report.
@@ -2747,9 +2749,9 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         if(existing&&turns.length&&turns.every(t=>t.kind==='photo')&&!threads.length){
           const at=Date.now();
           const opening:ColleagueTurn=wasSpoken?{kind:'said',heard:text,id:uid(),at}:{kind:'typed',text,id:uid(),at};
-          await patchStudy(existing,cur=>({facts:{...cur.facts,note:true,noteOrigin:'walk',liveWalk:'replying',
+          await patchStudy(existing,cur=>({facts:{...cur.facts,note:true,noteOrigin:'walk',liveWalk:quietOpening?'listening':'replying',
             turns:[...turnsOfConversation(factsOfConversation(cur)),opening]} as ToolStudy['facts']}));
-          if(sid.current===existing)await saidByCode(existing,{words:walkIntro},wasSpoken);
+          if(sid.current===existing)await saidByCode(existing,{words:quietOpening?'Listening.':walkIntro},wasSpoken);
           return;
         }
         onPartner({words:text,voice:voiceOn.current||wasSpoken});
@@ -3120,7 +3122,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     voiceOn.current = true;
     setVoice(true); setVNote(''); setSaying(welcome);
     vMove({ type: 'open' });
-    if (canSpeak()) speak(welcome, finished => { if (finished && voiceOn.current) startRef.current(); });
+    if (welcome && canSpeak()) speak(welcome, finished => { if (finished && voiceOn.current) startRef.current(); });
     else startListening();
   };
   useEffect(() => {
@@ -3129,7 +3131,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     walkStarted.current = true;
     if(walk.opening){
       void ensure().then(()=>{
-        if(editorMounted.current && walk.opening?.voice)beginWalkVoice(walkIntro);
+        if(editorMounted.current && walk.opening?.voice)beginWalkVoice(readWalkCue(walk.opening.words).kind==='listen'?'':walkIntro);
       }).catch(()=>setSaid({text:'I couldn’t save this walk. Check your storage and try again.'}));
       return;
     }
@@ -3477,23 +3479,29 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     await patchStudy(study.id, c => ({ facts: { ...c.facts, agreed: ((c.facts as { agreed?: string[] }).agreed ?? []).filter(x => x !== pid), authorised: ((c.facts as { authorised?: string[] }).authorised ?? []).filter(x => !inside.has(x)) } as ToolStudy['facts'] }));
   };
   const workCtx = placed ? <WorkContext lineId={cur?.scope?.lineId} projectId={cur?.scope?.projectId} {...(cur?.scope?.machine ? { machine: cur.scope.machine } : {})} {...(cur?.scope?.problemId ? { problemId: cur.scope.problemId } : {})} open={href => { setCtxSheet(false); showWork({ kind: 'page', id: href, label: 'The work', href }); }} /> : null;
+  const resumeForPhoto=()=>{
+    if(!editorMounted.current||!voiceOn.current||ear.current||isSpeaking()||document.visibilityState!=='visible')return;
+    setVNote('');vMove({type:'unmute'});startRef.current();
+  };
   const pauseForPhoto = async () => {
     cancelReopen(); clearTurn(); cutSpeech();
     const live=ear.current;
     const inRoom=roomDown.current;
     roomDown.current=false;setRoomOn(false);setHearing('');
-    vMove({type:'mute'});setVNote('Camera paused the microphone. Tap Talk to carry on here.');
-    if(!live)return;
+    if(!live)return false;
+    vMove({type:'mute'});setVNote('Microphone paused for photos.');
+    const restart=voiceOn.current && playbackEar.current!==live;
     const pending=(await stopListening()).trim();
-    if(!pending||(!inRoom&&base.current.trim())||!noteKeeps(pending,todayISO())||walkControl(pending)||voiceCommand(pending))return;
+    if(!takingDownRef.current||!pending||(!inRoom&&base.current.trim())||!noteKeeps(pending,todayISO())||walkControl(pending)||voiceCommand(pending))return restart;
     const cid=await ensure();
     await appendTurn(patchStudy,cid,{id:uid(),at:Date.now(),kind:'said',heard:pending,...(me?{who:me}:{})});
     if(typingRef.current.trim()===pending)setBox('');
+    return restart;
   };
   const [walkPhoto,selectWalkPhoto]=useState('');
   const [reviewPhotos,setReviewPhotos]=useState(false);
-  const walkCamera=takingDown&&(voice||turns.some(t=>t.kind==='photo'&&!t.struck))?
-    <WalkCamera chosen={walkPhoto} pick={selectWalkPhoto} auto={reviewPhotos} enable={setReviewPhotos} talk={s=>void send(s)} turns={turns} ensure={ensure} save={addPhotos} pause={pauseForPhoto} voice={voice} listening={listening} quiet={walkMode!=='replying'}/>:null;
+  const walkCamera=takingDown&&(voice||storedWalk||turns.some(t=>t.kind==='photo'&&!t.struck))?
+    <WalkCamera chosen={walkPhoto} pick={selectWalkPhoto} auto={reviewPhotos} enable={setReviewPhotos} talk={s=>void send(s)} turns={turns} ensure={ensure} save={addPhotos} pause={pauseForPhoto} resume={resumeForPhoto} voice={voice} listening={listening} quiet={walkMode!=='replying'}/>:null;
   const panel = <ContextPanel onRegister={(file, client) => { setCtxSheet(false); setDocPicked({ file, client, register: true }); }} onReadFile={(f, o, c) => pickDoc(f, o, c)} agreed={agreed} onStop={id => void stopAgreed(id)} cur={cur} parked={parked} sources={sources} places={places} nameOf={nameOf} onBack={t => void backTo(t)} {...(walkF?.position ? { here: walkF.position } : {})} trail={walkF?.walk ?? []} room={checkIn ? [] : facts?.room ?? []}
     drafts={drafts} make={makeFromPanel} act={actOn} canMakeFactory={canMakeFactory} onSay={x => { setBox(x); setCtxSheet(false); window.setTimeout(() => box.current?.focus(), 0); }} />;
 
@@ -3789,7 +3797,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       <FactoryDocSheet picked={docPicked} onClose={() => setDocPicked(null)} read={readDoc} lines={lines} lineId={cur?.scope.lineId} keep={keepDoc} />
       {camera && createPortal(<VideoRecorder start="photo" photoOnly onPhoto={b => void addPhotos([b]).catch(()=>setSaid({text:'Could not save the photo. Check the note and retry.',bad:true}))} onCapture={() => undefined} onClose={() => setCamera(false)} />, document.body)}
       {voice && (hall ? (
-        <ConversationMode walkCamera={walkCamera} takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <ConversationMode walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos} pause={pauseForPhoto} resume={resumeForPhoto}/>)} takingDown={takingDown} work={workOpen ? workPane : undefined} preview={work && !workOpen ? <button type="button" className="btn" onClick={() => setWorkOpen(true)}>Open {work.label}</button> : undefined} state={vState} title={title} heard={listening ? typing : ''} saying={saying} reply={checkIn || hallGlass || hallReply || saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} card={hallCard}
           artifact={(work || workSays.trim()) ? {
             work,
@@ -3806,7 +3814,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} />
       ) : (
-        <VoiceMode turns={turns} walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos}/>)} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <VoiceMode turns={turns} walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos} pause={pauseForPhoto} resume={resumeForPhoto}/>)} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} bar={!!dock || !shown} />
       ))}

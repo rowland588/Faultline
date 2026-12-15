@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Active walk · 15 December 2026
+
+From voice, “Luna, just listen” starts quiet capture. Photo and Gallery pause the microphone and preserve an unfinished observation. Return to listening only if already listening and still foregrounded. “Luna, group photos one and two as Infeed” labels the originals. Compare photo groups side by side or open Original transcript and copy the text. The transcript preserves corrections. The report uses the corrected value and the labelled photos. The comparison with a previous walk uses the active customer and saves advice separately from measurements.
+
 ## My daily briefing · 15 December 2026
 
 From the active customer’s home, ask “Morning Luna, where are we?” or open My daily briefing. Back to Luna stays within reach as the private briefing scrolls. The private view can show up to three recent, accessible production reviews, one at a time. Check the period and saved date. Check the evidence opens the dashboard, a comparable approved copy and a matching line walk where available. The briefing reads saved editions and does not refresh external feeds.

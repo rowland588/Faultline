@@ -1,3 +1,4 @@
+import {galleryRequest,groupIds,groupRequest,mediaControl,transcriptRequest} from './walkMedia';
 import {shiftRequest,walkShift} from './walkShift';
 import {captureLabel} from './note';
 import {checkIntent,followUpCheck} from './walkFollowUp';
@@ -56,7 +57,7 @@ export const walkReportStatus = (text: string): boolean => /^(?:how'?s|how is) (
 /** A line that is a command to her, not a word of the walk — never put in the report. */
 export function isControl(text: string): boolean {
   const t = text.trim();
-  return !!shiftRequest(t)||checkIntent(t)==='first'||startPartner(t)||includePartner(t)||!!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
+  return mediaControl(t)||!!shiftRequest(t)||checkIntent(t)==='first'||startPartner(t)||includePartner(t)||!!acceptVisual(t) || recapRequest(t) || !!compareRequest(t) || !!walkReportAsk(t) || !!handOverIntent(t) || !!houseRuleIntent(t) || walkReportFinish(t) || walkReportStatus(t) || saysYes(t) || saysNo(t) || resumeIntent(t) || !!recallIntent(t) || !!readWalkIntent(t) || readWalkCue(t).kind !== 'none'
     || /^(?:(?:right|ok(?:ay)?|so)[,\s]+)?(?:let'?s )?(?:continue|carry on|go on|keep going)$/i.test(clean(t));
 }
 
@@ -83,7 +84,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
     if (t.kind === 'photo') {
       const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
       const read = t.walkReview ? (t.walkApproved ? 'Visual review · '+t.walkReview : '') : next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
-      const caption = (t.text ?? '').trim();
+      const caption = [t.walkGroup,(t.text ?? '').trim()].filter(Boolean).join(' · ');
       const reading = read ? read.replace(/\s+/g, ' ').slice(0, 600) : '';
       photos.push(`${clock(t.at)} — ${caption || 'Photo'}${reading ? `. Read from it: ${reading}` : ''}`);
       pictures.push({ blobKey: (t as { media?: { blobKey?: string } }).media?.blobKey ?? '', at: t.at, caption, ...(reading ? { read: reading } : {}) });
@@ -158,6 +159,22 @@ export async function walkReportTurn(cid: string, text: string, now: number, use
   if (!study) return undefined;
   const facts=factsOfConversation(study) as Facts;
   const history=turnsOfConversation(facts);
+  if(transcriptRequest(text))return {words:'The original transcript is ready to copy. Photo numbers refer to this walk.'};
+  if(galleryRequest(text))return {words:history.some(t=>!t.struck&&t.walkGroup)?'Here are the photo groups.':'Name a group first. For example, group the last two photos as Infeed.'};
+  const group=groupRequest(text);
+  if(group){
+    const ids=groupIds(history,group);
+    if(!ids.length)return {words:'Which saved photo numbers should I group?'};
+    await patchStudy(cid,cur=>{
+      const fresh=factsOfConversation(cur);
+      if(cur.deletedAt||JSON.stringify(groupIds(turnsOfConversation(fresh),group))!==JSON.stringify(ids))return {};
+      return {facts:{...cur.facts,turns:(fresh.turns??[]).map(t=>ids.includes(t.id)?{...t,walkGroup:group.name}:t)} as ToolStudy['facts']};
+    });
+    const saved=await getStudy(cid);
+    if(!saved||saved.deletedAt||!ids.every(id=>turnsOfConversation(factsOfConversation(saved)).some(t=>!t.struck&&t.id===id&&t.walkGroup===group.name)))return {words:'The photos changed. Check their numbers before grouping.'};
+    if(facts.walkReport?.status==='building')await saveWalkReport(cid,now);
+    return {words:ids.length+' photo'+(ids.length===1?'':'s')+' in '+group.name+'.'+(facts.walkReport?.status==='done'?' The finished report is unchanged.':'')};
+  }
   if(startPartner(text))return {words:'I’ll work through this with you. Tell me what you see. Say “just listen” whenever you want quiet.'};
   if(includePartner(text)){
     const previous=[...history].reverse().find(t=>!t.struck&&t.kind==='reply');

@@ -1,3 +1,4 @@
+import {VoicePicker} from './VoicePicker';
 import {getBlob} from '../db/blobs';
 import {useEffect,useRef,useState} from 'react';
 import type {ColleagueTurn} from './conversation';
@@ -5,7 +6,7 @@ import {WalkLens} from './WalkLens';
 import {Icon} from '../ui/Icon';
 import './voiceThread.css';
 
-function VoiceImage({blobKey}:{blobKey:string}){
+export function VoiceImage({blobKey}:{blobKey:string}){
   const [src,set]=useState('');
   useEffect(()=>{
     let url='',active=true;
@@ -42,19 +43,20 @@ export function VoiceThread({turns}:{turns:readonly ColleagueTurn[]}){
   </div>;
 }
 
-export function VoicePhoto({save}:{save:(files:Blob[])=>Promise<string|undefined>}){
+export function VoicePhoto({save,pause,resume}:{save:(files:Blob[])=>Promise<string|undefined>;pause:()=>Promise<boolean>;resume:()=>void}){
   const [lens,show]=useState(false);
   const [message,set]=useState('');
   const [busy,wait]=useState(false);
-  if(!navigator.mediaDevices?.getUserMedia)return null;
+  const store=async(file:Blob)=>{
+    show(false);wait(true);set('');
+    try{if(!await save([file]))throw Error();}
+    catch{set('Photo could not be saved. Try again.');}
+    finally{wait(false);}
+  };
   return <div className="voice-photo">
-    <button className="btn" type="button" disabled={busy} onClick={()=>{set('');show(true);}}><Icon name="camera" size={18}/> Live camera</button>
-    {lens&&<WalkLens close={()=>show(false)} capture={async file=>{
-      show(false);wait(true);
-      try{if(!await save([file]))throw Error();}
-      catch{set('Photo could not be saved. Try again.');}
-      finally{wait(false);}
-    }}/>}
+    <VoicePicker pause={pause} resume={resume} busy={busy} accept={store}/>
+    {typeof navigator.mediaDevices?.getUserMedia==='function'&&<button className="btn" type="button" disabled={busy} onClick={()=>{set('');show(true);}}><Icon name="camera" size={18}/> Live camera</button>}
+    {lens&&<WalkLens close={()=>show(false)} capture={store}/>}
     <small role="status">{busy?'Saving photo…':message}</small>
   </div>;
 }

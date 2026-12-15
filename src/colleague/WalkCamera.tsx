@@ -1,3 +1,4 @@
+import {WalkMediaPanel} from './WalkMediaPanel';
 import {partnerOn} from './walkPartner';
 import {WalkLens} from './WalkLens';
 import {storyContext,walkStory} from './walkStory';
@@ -10,7 +11,7 @@ import {invokeColleague} from './colleagueAsk';
 import {walkReadings} from './walkReadings';
 import {isControl,saveWalkReport} from './walkReport';
 import {activeClientNow} from '../lib/activeClient';
-import {Icon} from '../ui/Icon';
+import {VoicePicker} from './VoicePicker';
 import './walkCamera.css';
 
 export function photoContext(turns:ColleagueTurn[],id:string){
@@ -32,13 +33,11 @@ async function findPhoto(cid:string,id:string){
   if(photo?.media)return {photo,rows,blob:photo.media.blobKey};
 }
 
-export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause,voice,listening,quiet}:{
+export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause,resume,voice,listening,quiet}:{
   chosen:string;pick:(id:string)=>void;auto:boolean;enable:(on:boolean)=>void;talk:(s:string)=>void;
   turns:ColleagueTurn[];ensure:()=>Promise<string>;save:(files:Blob[])=>Promise<string|undefined>;
-  pause:()=>Promise<void>;voice:boolean;listening:boolean;quiet:boolean;
+  pause:()=>Promise<boolean>;resume:()=>void;voice:boolean;listening:boolean;quiet:boolean;
 }){
-  const input=useRef<HTMLInputElement>(null);
-  const wait=useRef(Promise.resolve(true));
   const current=useRef(true);
   const [status,say]=useState('');
   const [busy,setBusy]=useState(false);
@@ -72,7 +71,6 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
     setBusy(true);
     let saved=!file;
     try{
-      const clean=await wait.current;
       const cid=await ensure();
       if(file){
         if(!file.type.startsWith('image/'))throw Error();
@@ -80,7 +78,6 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
         id=await save([file]);
         if(!id)throw Error();
         saved=true;pick(id);
-        if(!clean){say('Photo saved. Check the last spoken line in Text.');return;}
         if(!auto){say('Photo saved. Say “Luna, that photo shows…” to caption it.');return;}
       }
       if(id)await review(cid,id);
@@ -110,14 +107,9 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
         <b>{active?'Working together':quiet?'Quiet capture':'Walk notes'}</b>
         <button type="button" disabled={busy} onClick={()=>talk(active?'Luna, just listen':'Luna, work with me')}>{active?'Just listen':'Work with me'}</button>
       </div>
-      <input type="file" hidden accept="image/*" capture="environment" ref={input} aria-label="Walk camera" onChange={e=>{
-        const file=e.target.files?.[0];e.target.value='';if(file)void run(undefined,file);
-      }}/>
-      <button type="button" className="btn btn-primary" disabled={busy} onClick={()=>{
-        say('');wait.current=pause().then(()=>true,()=>false);input.current?.click();
-      }}><Icon name="camera" size="1.2em"/> Photo</button>
+      <VoicePicker pause={pause} resume={resume} busy={busy} accept={file=>run(undefined,file)}/>
       {typeof navigator!=='undefined'&&typeof navigator.mediaDevices?.getUserMedia==='function'&&<button type="button" className="btn" disabled={busy} onClick={()=>showLens(true)}>Live camera</button>}
-      {lens&&<WalkLens close={()=>showLens(false)} capture={file=>{showLens(false);wait.current=Promise.resolve(true);void run(undefined,file);}}/>}
+      {lens&&<WalkLens close={()=>showLens(false)} capture={file=>{showLens(false);void run(undefined,file);}}/>}
       <label><input type="checkbox"  checked={auto} onChange={e=>enable(e.target.checked)}/> Review new photos with Luna</label>
       {listening&&quiet&&<small>Listening, not replying</small>}
     </>}
@@ -135,6 +127,7 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
       {expanded&&story.evidence.map((e,i)=><p key={i}>{e}</p>)}
       {photos.length>1&&<p>Say “Luna, compare photos one and two” using the numbers you want.</p>}
     </details>}
+    {!!turns.length&&<WalkMediaPanel turns={turns}/>}
     {selected?.walkPair&&photos.some(t=>t.id===selected.walkPair?.first)&&<>
       <p>Comparison with photo {photos.findIndex(t=>t.id===selected.walkPair?.first)+1} · {selected.walkPair.text}</p>
       <button type="button" className="btn" disabled={busy} onClick={()=>void approve(selected.id,selected.walkPair?.text||'',true)}>{selected.walkPair.approved?'Remove comparison from report':'Use comparison in report'}</button>

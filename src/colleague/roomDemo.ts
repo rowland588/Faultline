@@ -232,6 +232,16 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/\b(?:compare (?:our |the |my )?(?:two |both |last two )?(?:walks|visits)|what changed between (?:the |our )?(?:two )?(?:walks|visits))\b/.test(s)) {
+    const {visitChanges}=await import('./walkVisits');
+    const reading=(day:string,n:number)=>[{day,text:'On the North wrapper I weighed '+n+' kg of bread waste over one hour.'}];
+    const [change]=visitChanges(reading('2026-12-14',16),reading('2026-12-15',12));
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Two walks at the North wrapper',rows:[
+      {label:'First hour · rye',value:change.from+' kg'},
+      {label:'Second hour · different loaf',value:change.to+' kg'},
+      {label:'Bread waste',value:change.difference+' kg '+change.direction}
+    ]},words:'Bread waste was '+change.difference+' kg lower. The supervisor credits a guide adjustment. The loaf changed too. Repeat with the same loaf at comparable throughput before crediting the adjustment.'};
+  }
   if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[
       {label:'Approved',value:'325 of 370 units'},
