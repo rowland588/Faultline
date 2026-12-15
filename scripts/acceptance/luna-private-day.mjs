@@ -67,10 +67,18 @@ try {
   assert.doesNotMatch(await workspace.innerText(),/Check sample|Private investigation|Compare shifts|Never send this/);
   await workspace.getByText('Back',{exact:true}).click();await workspace.getByText('Back',{exact:true}).click();
   await workspace.getByText('Close',{exact:true}).click();
+  await workspace.locator('.mw-home').waitFor();
+  assert.equal(await workspace.locator('.mw-home button').count(),8);
+  await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
+  await workspace.waitFor({state:'hidden'});
   await open();await panel.getByText('Private investigation',{exact:false}).last().click();
   assert.equal(await workspace.getByLabel('Workstream name').inputValue(),'Private investigation');
   await workspace.getByText('Cancel',{exact:true}).click();
   await workspace.getByText('Close',{exact:true}).click();
+  await workspace.locator('.mw-home').waitFor();
+  assert.equal(await workspace.locator('.mw-home button').count(),8);
+  await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
+  await workspace.waitFor({state:'hidden'});
   await open();
   await page.evaluate(async()=> (await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await panel.waitFor({state:'hidden'});await home.locator('.associate-date').getByText('Sample Produce').waitFor();
