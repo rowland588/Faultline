@@ -3266,24 +3266,47 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     if (turns[i].kind !== 'reply') { lastInput = turns[i].id; break; }
   }
   const followReply = useRef(true);
-  const lastScrollTop = useRef(0);
-  useEffect(() => {
-    followReply.current = true;
-  }, [study?.id, lastInput]);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el || !followReply.current) return;
+  const lastPosition = useRef({top:0,end:0});
+  // A token or a resize can arrive before the scroll event. Compare with the
+  // previous bottom too, so a return to the end resumes following immediately.
+  const trackPosition = useCallback((el:HTMLOListElement) => {
+    const previous=lastPosition.current;
+    const top=el.scrollTop;
+    const end=Math.max(0,el.scrollHeight-el.clientHeight);
+    if (end-top<=48 || (top>previous.top && top>=previous.end-1)) followReply.current=true;
+    else if (top<previous.top) followReply.current=false;
+    lastPosition.current={top,end};
+  },[]);
+  const followEnd = useCallback((el:HTMLOListElement) => {
+    trackPosition(el);
+    if (!followReply.current) return;
+    // Repeated smooth scrolls compete with each other as tokens arrive.
+    const {end,top}=lastPosition.current;
+    if (Math.abs(end-top)>0.5) el.scrollTo({ top:end, behavior:'instant' });
+    lastPosition.current={top:el.scrollTop,end};
+  },[trackPosition]);
+  useLayoutEffect(() => {
+    followReply.current=true;
+    lastPosition.current={top:0,end:0};
+  },[study?.id,lastInput]);
+  useLayoutEffect(() => {
+    const el=scroller.current;
+    if (!el) return;
     if (!turns.length) {
-      el.scrollTo({ top: 0, behavior: 'instant' });
-      lastScrollTop.current = 0;
+      el.scrollTo({top:0,behavior:'instant'});
       return;
     }
-    // Repeated smooth scrolls compete with each other as tokens arrive.
-    if (isDesk() || el.scrollHeight > el.clientHeight)
-      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
-    else el.lastElementChild?.scrollIntoView({ block: 'end' });
-    lastScrollTop.current = el.scrollTop;
-  }, [newest, study?.id, lastInput, turns.length]);
+    followEnd(el);
+    if (followReply.current && !isDesk() && el.scrollHeight<=el.clientHeight) el.lastElementChild?.scrollIntoView({block:'end'});
+  },[newest,study?.id,lastInput,turns.length,followEnd]);
+  useLayoutEffect(() => {
+    const el=scroller.current;
+    if (!el || !turns.length || typeof ResizeObserver==='undefined') return;
+    const observer=new ResizeObserver(()=>{ if (el.isConnected && el.clientHeight) followEnd(el); });
+    observer.observe(el);
+    if (el.lastElementChild) observer.observe(el.lastElementChild);
+    return ()=>observer.disconnect();
+  },[study?.id,lastInput,turns.length,followEnd]);
 
   const [ctxSheet, setCtxSheet] = useState(false);
   const [prefsSheet, setPrefsSheet] = useState(false);
@@ -3631,13 +3654,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
 
         {threads.length>1&&<p className="sub">Conversation history · all subjects</p>}
         <ol className="ai-turns" ref={scroller} aria-label="The conversation" aria-live="polite"
-          onScroll={({ currentTarget: el }) => {
-            // A growing reply can change the distance to the end before the
-            // browser delivers a scroll event. Only an upward move pauses it.
-            if (el.scrollHeight - el.clientHeight - el.scrollTop <= 48) followReply.current = true;
-            else if (el.scrollTop < lastScrollTop.current) followReply.current = false;
-            lastScrollTop.current = el.scrollTop;
-          }}>
+          onScroll={e=>trackPosition(e.currentTarget)}>
           {turns.length === 0 && !takingDown && (
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Following an answer during layout changes · 15 December 2026
+
+A browser can deliver the scroll event after the next words arrive. The conversation now checks the previous end position in layout, resumes following when the reader returns there and follows changes in the size of the reply and viewport. Scrolling up still pauses following, including through Stop. The desktop and phone stream simulation checks a longer continuation against the settled and initial height, plus saved turns. See #221 for the published result and any outstanding verification.
+
 ## Named stakeholder packs and workstream recovery · 15 December 2026
 
 Client pack replaces Director review in the private workspace. A pack is a revision-checked collection under the current owner and customer. It saves the cover and selections, never a standing approval. Reopen the draft to revise it. Check selected sources after changes. The detached screen and offline file use the same approved board. A ZIP adds selected originals only, with a 150 MB combined file limit. No email, public workspace URL, live access grant, model call or database migration. This is a snapshot for Rowland to share.
