@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Public training playback · 15 December 2026
+
+On 241d9a23 a first partial request through the public rewrite could pin the first 1,024 bytes for later seeks and full requests. Direct Blob reads returned correct offsets. Disable Vercel rewrite caching only on the public film route, preserving existing report URLs, client media policy and Blob delivery. Check the same URL across partial and full reads per docs/FACTORY-SCIENCE.md. See #221 for deployment evidence. No change to the app bundle, permissions or customer media.
+
 ## Public training media storage · 15 December 2026
 
 The dedicated public Vercel Blob store is connected to Faultline; only previously public Factory Science films are eligible. The production build offloads the verified MP4 output and preserves the same-origin library URLs through a rewrite. GitHub originals and private Supabase media are untouched. A 750 MB admission cap protects the free allowance, and an upload or verification failure stops publication. Local builds keep films. The synthetic node check exercises first transfer, repeat transfer, invalid bytes, storage budget and an immutable-ID conflict. Actual upload and production playback must be verified before calling this released.
