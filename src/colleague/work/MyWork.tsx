@@ -142,10 +142,13 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const createClient=async()=>{
     if(busy||!clientName.trim())return;
     setBusy(true);setError('');
-    if(workspaceRequest)workspaceRequest.current=true;
     try{
       const result=await addCustomer(clientName,clientSite);
       if(!result.ok)throw Error(result.why);
+      // The registry selects the newly created client asynchronously. Request the
+      // workspace only after that succeeds, so the old chooser cannot consume it.
+      if(workspaceRequest)workspaceRequest.current=true;
+      setActiveClient(result.name);
     }catch(e){if(workspaceRequest)workspaceRequest.current=false;setError(message(e));}
     finally{setBusy(false);}
   };
