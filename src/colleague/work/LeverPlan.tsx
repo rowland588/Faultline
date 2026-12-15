@@ -1,3 +1,4 @@
+import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
 import {branchRows} from './branches';
 import {useEffect,useRef,useState} from 'react';
@@ -58,9 +59,9 @@ export function LeverPlan({owner,client,plan,patch}:{owner:string;client:string;
       const steps=branchRows(all,c.id);
       return <section key={c.id}>
         <label>Condition {i+1}<textarea required value={c.text} onChange={e=>patch({conditions:branches.map(b=>b===c?{...b,text:e.target.value}:b)})}/></label>
-        <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={c.id}/>
+        <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={patch}/><TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={c.id}/>
         <small>Tangible steps</small>
-        {steps.map(({node:a,path,children})=> <div key={a.id}><label>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/></label>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}<TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={a.id}/></div>)}
+        {steps.map(({node:a,path,children})=> <div key={a.id}><label>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/></label>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}<GradeControl plan={plan} node={a.id} label={"Step "+(i+1)+"."+path} patch={patch}/><TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={a.id}/></div>)}
         <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
         {!steps.length && !plan.actions.some(a=>a.condition===c.id) && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;

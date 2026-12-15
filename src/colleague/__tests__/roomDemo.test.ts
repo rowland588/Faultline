@@ -8,6 +8,11 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('separates a completed action from established practice in the planner example',async()=>{
+    const state=await demoAnswer(startDemo(),'Show my work on a Gantt chart');
+    expect(state?.analysis?.rows[1].value).toContain('10%');
+    expect(state?.words).toContain('scale check is complete');
+  });
   it('shows a calculated example without using private walk records',async()=>{
     const state=await demoAnswer(startDemo(),'Compare our two walks');
     expect(state?.analysis?.rows.map(row=>row.value)).toEqual(['16 kg','12 kg','4 kg lower']);

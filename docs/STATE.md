@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## My work schedule and Lever Tree grades · 15 December 2026
+
+Within a customer, My work offers a Calendar, Gantt and the original Workstreams list. Actions retain their IDs in the existing revision-checked private plan. Optional start dates and due dates also travel through the editable Luna proposal. There is no database or permission change. Grade a condition or step separately from completing a personal action. Use the client review selection to present chosen work, business needs, grades and evidence.
+
+Run luna-planner, luna-my-work, luna-visual-tree and luna-evidence-review in scripts/acceptance. The phone and desktop runs simulate storage and authentication. They exercise the actual screen, saved shape, approval and separate meeting window. “Show my work on a Gantt chart” in the room demo uses illustrative figures only.
+
 ## Two-visit manager question · 15 December 2026
 
 See [the comparison](LUNA-WALK-COMPARISON.md) for the two capped runs. Use the offline walk-comparison and walk-media regressions going forward. The room demo can show “Compare our two walks” on fictional evidence. Speech, picker and clipboard remain simulations. No change to the provider or spending limit.

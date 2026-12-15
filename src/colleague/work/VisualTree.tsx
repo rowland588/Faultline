@@ -1,3 +1,4 @@
+import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
 import {TreeTalk} from './TreeTalk';
 import {useLayoutEffect,useRef,useState} from 'react';
@@ -74,7 +75,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,cl
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
-          <TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
+          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
           <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
           {children?<button aria-label={'Toggle branch '+number} onClick={()=>collapse(a.id)}>{fold.includes(a.id)?'▸':'▾'}</button>:
@@ -85,7 +86,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,cl
     })}</ul>;
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  const revert=()=>{patch(undo[undo.length-1]);setUndo(undo.slice(0,-1));setFold([]);};
+  const revert=()=>{patch({grades:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
   return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
       <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
@@ -132,7 +133,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,cl
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
-                  <TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
+                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
                     !plan.actions.some(a=>a.condition===c.id) && <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
