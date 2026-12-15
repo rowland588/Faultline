@@ -11,8 +11,8 @@ export function nextCheck(review:Review){
   const gap=Math.max(...review.rows.map(r=>r.plan-r.actual));
   if(gap<=0)return 'Compare the next shift on the same product and planned hours. Did it meet plan without overtime?';
   const worst=review.rows.filter(r=>r.plan-r.actual===gap);
-  if(worst.length!==1 || !worst[0].minutes)return 'Match the production windows to the stop log. Check missing events and planned hours before comparing running rates.';
   const row=worst[0];
+  if(worst.length!==1 || !row?.minutes)return 'Match the production windows to the stop log. Check missing events and planned hours before comparing running rates.';
   return 'On '+row.line+', match the '+row.minutes.toLocaleString('en-GB')+' recorded stop minutes to production times. Compare output per running minute on the same product. A lower rate would point to a speed loss as well.';
 }
 
