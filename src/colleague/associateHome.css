@@ -59,3 +59,23 @@ html[data-luna-product] .nv.is-env:has(.associate-home) .ai-turns{background:lin
 @media(max-height:700px){html[data-luna-product] .nv.is-env .ai-empty:has(.associate-home) .ai-empty-av.ai-orb.is-big.is-hero{width:60px;height:60px}}
 .associate-home .mw-open,.associate-home .associate-open{border-radius:18px;border:1px solid var(--line)}
 html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose .ai-type{border-radius:24px}
+.shift-reading{padding:16px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:16px;text-align:left}
+.shift-reading h3{font-size:1.24rem;margin-top:8px}
+.shift-reading p{margin:10px 0;line-height:1.42}
+.shift-reading p span{display:block;margin-top:5px}
+.shift-reading strong,.shift-reading summary{color:var(--accent)}
+.shift-reading summary{cursor:pointer;padding:12px 0}
+.day-panel select{display:block;width:100%;font:inherit;padding:10px;margin:6px 0 12px}
+
+.associate-sheet{--day-inset:22px;scroll-padding-top:74px}
+.day-return{position:sticky;top:calc(-1 * var(--day-inset));z-index:2;margin:calc(-1 * var(--day-inset)) 0 0;padding:8px 0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--surface)}
+.associate-sheet:has(.day-panel) .day-return{background:Canvas}
+.day-return .associate-id{overflow-wrap:anywhere}
+.day-return button.associate-close{margin:0;width:auto;min-height:44px;flex:none;font-size:.88rem;padding:8px 12px}
+.associate-sheet .day-return+h2{margin:0 0 12px}
+.shift-reading .shift-change{font-size:.93em}
+@media(max-width:600px){
+  .associate-sheet:has(.day-panel){--day-inset:16px;padding:var(--day-inset)}
+  .shift-reading{padding:12px}
+  .shift-reading p{margin:8px 0;line-height:1.32}
+}

@@ -232,6 +232,13 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[
+      {label:'Approved',value:'325 of 370 units'},
+      {label:'Corrected posting',value:'340 of 370 units'},
+      {label:'Line B',value:'20 units short · 35 stop minutes'}
+    ]},words:'The corrected workbook adds 15 units. That changes the figures, but we still need to test whether the adjustment worked. On Line B, compare output per running minute for the same product before and after the change.'};
+  }
   if (/\b(?:evidence folder|client workspace|evidence on (?:a |the )?(?:lever )?tree)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Bakery team review',rows:[
       {label:'Line walks',value:'Wrapper stop · 12 minutes'},

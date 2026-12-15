@@ -43,6 +43,7 @@ try {
   assert.equal(original[1][0].sources[0].id,'wrapper-walk');
   const asks=[];
   await page.route('**/functions/v1/assist',r=>{asks.push(r.request().postDataJSON());return r.fulfill({json:{ok:true,reply:'Evidence received '+asks.length+'.'}});});
+  await page.route('**/rest/v1/consultant_workstreams*',r=>r.fulfill({json:[]}));
   await t.go('#/ai/dashboards');
   await page.locator('[data-dashboard-shelf]').getByRole('button',{name:'Make a dashboard'}).tap();
   const form=page.locator('.luna-source-flow');
@@ -116,6 +117,55 @@ try {
   assert.doesNotMatch(missing,/Inspect the seal alignment/);
   assert.deepEqual(await read(),original);
   assert.deepEqual((await editions()).find(a=>a.id===first.id),first);
+  // Start from the normal home screen after the review has been closed.
+  await page.evaluate(()=>{location.hash='/ai';});
+  await page.reload();
+  const home=page.locator('[data-associate-home]');
+  await home.locator('.associate-date').getByText('Sample Bakery').waitFor();
+  const count=asks.length;
+  await page.locator('textarea[placeholder^="Ask Luna"]:visible').first().fill('Morning Luna, where are we?');
+  await page.locator('button.ai-send:visible').first().click();
+  const day=page.getByRole('dialog',{name:'My daily briefing'});
+  const brief=day.getByRole('region',{name:'Saved production review'});
+  await brief.getByText('340 of 370 units produced (91.89% of plan).',{exact:true}).waitFor();
+  const visible=await brief.innerText();
+  for(const term of ['higher by 15 units','Line B had the largest shortfall (20)','35 recorded stop minutes','12 minutes at the seal','Inspect the seal alignment','Impact still needs'])assert.ok(visible.includes(term),'Briefing missing '+term);
+  assert.doesNotMatch(await day.innerText(),/PRIVATE-FOREIGN|PRIVATE-ROWLAND|18 minutes/);
+  assert.equal(asks.length,count);
+  await brief.locator('summary').click();
+  await brief.getByText(/45 units below plan.*30 units below plan/).waitFor();
+  assert.ok(await t.wide()<=0);
+  await day.getByText('Discuss my day with Luna').click();
+  assert.ok(await day.getByText('Back to Luna',{exact:true}).evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.top>=0&&rect.bottom<=innerHeight&&document.elementFromPoint(rect.x+10,rect.y+10)===el;
+  }));
+  await day.getByLabel('Ask about my day').fill('What changed?');
+  await day.getByRole('button',{name:'Send',exact:true}).click();
+  await day.locator('.mw-discuss').getByText(/higher by 15 units/).waitFor();
+  assert.equal(asks.length,count);
+  await day.getByLabel('Ask about my day').fill('Has the team proved that the adjustment worked?');
+  await day.getByRole('button',{name:'Send',exact:true}).click();
+  await day.getByText('Evidence received '+(count+1)+'.',{exact:false}).last().waitFor();
+  const context=asks[count].turns.map(t=>t.text).join('');
+  for(const term of ['325 of 370','340 of 370','12 minutes at the seal','No linked comparison','Inspect the seal alignment'])assert.ok(context.includes(term),'Discussion missing '+term);
+  assert.doesNotMatch(context,/PRIVATE-FOREIGN|PRIVATE-ROWLAND|wrapper-walk|<script|18 minutes/);
+  assert.deepEqual(await read(),original);
+  assert.deepEqual((await editions()).find(a=>a.id===first.id),first);
+  // An edit on another screen invalidates the open briefing before dispatch.
+  await page.evaluate(async id=>{
+    const db=await import('/src/db.ts');
+    await db.patchPaceTodo(id,{what:'Recheck alignment after the changeover'});
+  },original[1][0].id);
+  await day.getByLabel('Ask about my day').fill('Does the action still support that conclusion?');
+  await day.getByRole('button',{name:'Send',exact:true}).click();
+  await day.getByText(/evidence changed or is unavailable/).waitFor();
+  assert.equal(asks.length,count+1);
+  assert.match(await day.getByLabel('Ask about my day').inputValue(),/still support/);
+  await brief.getByRole('button',{name:'Open dashboard'}).click();
+  await review.getByText('340 of 370 units produced (91.89% of plan).',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview'),id);
+  console.log('PASS home briefing, verified follow-up context, isolation and dashboard return');
   console.log('PASS approved figures, corrected Excel, previous walk, action and original records');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-500));throw e;}
 finally{await t.browser.close();}

@@ -10,8 +10,8 @@ import {outline,prompt,proposalFor} from './treeAdvice';
 import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
-export function TreeTalk({daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  quickReview?:(command:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -69,16 +69,20 @@ export function TreeTalk({daily,book,brief,work,plan,title,selected,apply,privat
       const message=kind+' added to the draft. Save to keep it.';
       setHistory(h=>[...h,'You · '+question,'Luna · '+message]);if(read)say(message);return;
     }
-    const immediate=(book||daily)&&quickAnswer(command,daily??recall(plan,current?.id));
-    if(immediate){
-      setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
-      if(read)say(immediate);
-      return;
-    }
     muted.current=false;
     const controller=new AbortController();request.current=controller;
     setBusy(true);setPending(undefined);
     try{
+      if(checkSnapshot && !await checkSnapshot()){
+        setInfo('The evidence changed or is unavailable. Reopen the briefing to check it.');return;
+      }
+      if(controller.signal.aborted)return;
+      const immediate=quickReview?.(command)||((book||daily)&&quickAnswer(command,daily??recall(plan,current?.id)));
+      if(immediate){
+        setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
+        if(read&&!muted.current)say(immediate);
+        return;
+      }
       const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
@@ -135,7 +139,7 @@ export function TreeTalk({daily,book,brief,work,plan,title,selected,apply,privat
     <b>Discuss with Luna</b>
     <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
     <div className="vt-log" role="log" ref={log}>
-      {!history.length&&<p>{brief?'Ask what needs attention. Luna sees this customer’s plans, active work, recent updates, actions and file titles. No edits are made here.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
+      {!history.length&&<p>{brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
       {partial&&<p>Luna · {partial}</p>}
     </div>

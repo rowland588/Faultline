@@ -73,7 +73,7 @@ export function reviewCoverage(artifact:HtmlArtifact) {
 }
 
 // Compare two displayed editions, never interpret a correction as the effect of a trial.
-export function reviewMovement(previous:string, current:string) {
+export function reviewDelta(previous:string, current:string) {
   const parse=(lead:string)=>{
     const parts=/^([\d,]+(?:\.\d+)?) of ([\d,]+(?:\.\d+)?) (units|packs|cases|pieces|bottles) produced \(([\d,.]+)% of plan\)\.$/.exec(lead);
     if(!parts)return;
@@ -87,12 +87,17 @@ export function reviewMovement(previous:string, current:string) {
   if(!a || !b || a.unit!==b.unit || a.plan!==b.plan)return;
   const delta=b.actual-a.actual;
   const gap=(value:number)=>value===0?'on plan':fmt(Math.abs(value))+' '+a.unit+(value<0?' below plan':' above plan');
-  return [
+  const summary='Recorded output '+(delta===0?'unchanged':(delta>0?'higher':'lower')+' by '+fmt(Math.abs(delta))+' '+a.unit)+'.';
+  return {summary,detail:[
     'Approved copy — '+previous+' '+gap(a.actual-a.plan)+'.',
     'Displayed now — '+current+' '+gap(b.actual-b.plan)+'.',
-    'Recorded output '+(delta===0?'unchanged':(delta>0?'higher':'lower')+' by '+fmt(Math.abs(delta))+' '+a.unit)+'.',
+    summary,
     'These are editions. A changed posting is not evidence that an action improved production.',
-  ].join(' ');
+  ].join(' ')};
+}
+
+export function reviewMovement(previous:string,current:string){
+  return reviewDelta(previous,current)?.detail;
 }
 
 export function reviewPeriodFor(artifact:HtmlArtifact) {
@@ -105,7 +110,7 @@ export function reviewPeriodFor(artifact:HtmlArtifact) {
 
 // Only read the generated headline. Never send a saved HTML body, private
 // preparation, filter values, or a previous customer's text to the model.
-export function approvedMovement(artifact:HtmlArtifact, copy:HtmlArtifact, current:Review) {
+export function approvedDelta(artifact:HtmlArtifact, copy:HtmlArtifact, current:Review) {
   if (!artifact.recipe?.client || copy.approvedReview?.dashboardId!==artifact.id ||
       reviewCoverage(artifact).notice) return;
   const period=reviewPeriodFor(artifact);
@@ -118,5 +123,9 @@ export function approvedMovement(artifact:HtmlArtifact, copy:HtmlArtifact, curre
   const prefix=artifact.recipe.client+' · '+period+' · Snapshot ';
   if(scope?.tagName!=='P'||!scope.textContent?.startsWith(prefix) ||
     !/^\d{2}\/\d{2}\/\d{4}, \d\d:\d\d:\d\d UTC$/.test(scope.textContent.slice(prefix.length)))return;
-  return reviewMovement(headings[0].textContent??'',current.lead);
+  return reviewDelta(headings[0].textContent??'',current.lead);
+}
+
+export function approvedMovement(artifact:HtmlArtifact,copy:HtmlArtifact,current:Review){
+  return approvedDelta(artifact,copy,current)?.detail;
 }
