@@ -17,6 +17,12 @@ Production builds upload only these previously public training films to the dedi
 
 The production build verifies each new film against its SHA-256 and records a proof tied to the remote ETag before removing just the verified MP4s from `dist`. Do not replace an existing ID with different bytes; use a new ID. A missing token, integrity failure, or projected store size over 750 MB stops the build rather than publishing broken video links. The `BLOB_READ_WRITE_TOKEN` is a server-side Vercel build environment variable, not a Vite variable. The script does not log the token.
 
+## Check a published film
+
+The [Vercel external rewrite cache](https://vercel.com/docs/routing/rewrites) is disabled only for this path. A cached partial response can otherwise be returned for a different part of the film. Blob still serves the verified public file. Keep the same origin for embedded players and reports with a media policy.
+
+After a release, use the same public URL for every request. Request bytes 0–1023, then 2048–3071, then the whole file. Expect two 206 responses with matching Content-Range offsets and a 200 with the full original bytes. Compare each slice with the corresponding source bytes. Open Library on a phone layout and check that playback advances after a seek. A fresh query string on each request can hide the fault.
+
 ## The filename
 
 `{id} - {Title}.mp4`
