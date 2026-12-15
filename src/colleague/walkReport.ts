@@ -5,7 +5,7 @@ import {checkIntent,followUpCheck} from './walkFollowUp';
 import {partnerOn,requestedPhoto,discussWalk,includePartner,partnerQuestion,partnerTurn,startPartner} from './walkPartner';
 import {acceptVisual,compareRequest,recapRequest,walkStory} from './walkStory';
 import {walkChecks} from '../lib/data/investigation/walkChecks';
-import { walkReadings } from './walkReadings';
+import { walkReadings, unresolvedWalkCorrection, correctionReview } from './walkReadings';
 /* A WALK BUILT INTO A REPORT AS IT HAPPENS (10 December — Rowland: "build this note into a report, it will be a report we're sending
  * out … when the walk ends, a finished report to hand to someone").
  *
@@ -94,11 +94,12 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
     const words = (t.text || t.heard || t.transcript || '').trim();
     if (!words || skipWalkEvidence(words) || (turns[i+1]?.walkAdvice&&(partnerQuestion(words)||checkIntent(words)))) return;
     said.push(`${clock(t.at)} — ${words}`);
+    if (unresolvedWalkCorrection(words)) { open.push(correctionReview(words)); return; }
     if (ACTION.test(words)) actions.push(words);
     if (OPEN.test(words)) open.push(words);
   });
   const recommendations=turns.filter(t=>t.walkAdvice&&t.walkIncluded&&t.text).map(t=>t.text||'');
-  const checks=walkChecks([...said,...photos]);
+  const checks=walkChecks([...said.filter(s=>!unresolvedWalkCorrection(s)),...photos]);
   const reading = f.photoDocs?.confirmed;
   const times = turns.map(t => t.at);
   const first = times.length ? Math.min(...times) : now;

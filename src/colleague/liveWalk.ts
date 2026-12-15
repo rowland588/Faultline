@@ -1,4 +1,4 @@
-import { walkReadings } from './walkReadings';
+import { walkReadings, unresolvedWalkCorrection, correctionReview } from './walkReadings';
 /* A LIVE WALK (9 December 2026). Rowland talks while he walks the line. Luna keeps every word and
  * every photograph. She stops replying when he tells her to, and she stays quiet through a long
  * stretch until he addresses her again.
@@ -275,7 +275,7 @@ export function walkReceipt(turns: readonly WalkNoteLine[]): string {
     }
     const words = (t.text || t.heard || t.transcript || '').trim();
     if (!words || readWalkCue(words).kind !== 'none') continue;
-    lines.push(`${walkClock(t.at)} — ${words}`);
+    lines.push(`${walkClock(t.at)} — ${unresolvedWalkCorrection(words)?correctionReview(words):words}`);
   }
   if (lines.length === 1) lines.push('Nothing has been taken down yet.');
   lines.push('The sound was not kept.');

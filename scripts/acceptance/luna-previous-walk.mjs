@@ -57,6 +57,7 @@ for (const [width,customer,reading,correction,topic] of [
     const focus=await ask('What did we say about '+topic+' on our last walk?');
     assert.ok(focus.includes(reading) && focus.includes(correction),'Prior observation and its correction must reach the same request');
     assert.ok(focus.indexOf(reading)<focus.indexOf(correction));
+    assert.match(focus,/"correctedReading":"[^"]*(?:12 minutes|37 racks)/,'The code must project the corrected reading while retaining audit words');
     const gap=await ask('What did we say about humidity on yesterday’s walk?');
     assert.match(gap,/no matching/i);
     assert.ok(!gap.includes(reading));

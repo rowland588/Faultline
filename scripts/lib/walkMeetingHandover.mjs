@@ -48,7 +48,7 @@ export async function walkMeetingHandover(t) {
   await resume.click();
   await page.waitForFunction(()=>window.__ear?.running,null,{timeout:12000});
   const observed='At 10:15 the sealer stopped for 18 minutes.';
-  const corrected='Correction, the sealer stopped for 12 minutes, not 18.';
+  const corrected='Actually, it was 12 minutes, not 18.';
   const heard=await page.evaluate(([first,second])=>window.__say(first)&&window.__say(second),[observed,corrected]);
   ok(heard,'Simulated microphone heard an observation followed by its correction');
   // Deliberately switch before the automatic end of speech, then type immediately.
@@ -137,8 +137,15 @@ export async function walkMeetingHandover(t) {
   await notes.locator('[data-walk-continue-last]').click();
   await page.locator('[data-voice-chat]:visible').click();
   await page.getByText(afterMeeting,{exact:true}).last().waitFor();
+  // The destination may be ready before the previous note's asynchronous local
+  // transaction commits. Wait for the saved line itself, not just the walk DOM.
+  await page.waitForFunction(async text => (await (await import('/src/db.ts')).listAllStudies())
+    .some(s=>s.facts.note && s.facts.turns.some(turn=>turn.text===text)),followUp,{timeout:10000});
   const persisted = await page.evaluate(async text => (await (await import('/src/db.ts')).listAllStudies())
-    .filter(s=>s.facts.note && s.facts.turns.some(turn=>turn.text===text)).map(s=>s.id),followUp);
-  ok(persisted.length===1 && persisted[0]!==originalWalk, 'Quick desktop navigation keeps the meeting line and leaves the resumed walk open');
+    .flatMap(s=>s.facts.note ? s.facts.turns.filter(turn=>turn.text===text).map(()=>s.id) : []),followUp);
+  const resumed = new URLSearchParams(page.url().split('?')[1]).get('c');
+  ok(persisted.length===1 && persisted[0]!==originalWalk && resumed===originalWalk &&
+    await page.getByText(afterMeeting,{exact:true}).last().isVisible(),
+    'Quick desktop navigation saves the meeting line exactly once and leaves the resumed walk open');
   return { walkId: originalWalk, lineId };
 }

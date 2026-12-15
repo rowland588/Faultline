@@ -40,6 +40,11 @@ try{
   await capture('Photo','North wrapper',1);
   await say('Correction, 12 kg not 14.');
   await page.waitForTimeout(3100);
+  // A new observation with no photo boundary can be corrected safely.
+  await say('The sealer stopped for 25 minutes.');
+  await page.waitForTimeout(3100);
+  await say('Actually, it was 20 minutes, not 25.');
+  await page.waitForTimeout(3100);
   await capture('Gallery','South wrapper',2);
   await say('Luna, group photo one as North station');
   await page.getByText('Photo groups · 1',{exact:true}).waitFor({timeout:13000});
@@ -85,15 +90,17 @@ try{
   });
   assert.deepEqual(saved.groups,['North station','South station']);
   assert.equal(saved.pictures,2);
-  assert.match(saved.lines,/12 kg/);assert.doesNotMatch(saved.lines,/14 kg|group photo|show me the walk transcript/i);
+  assert.match(saved.lines,/14 kg/);assert.match(saved.lines,/Unresolved correction[^\n]*12 kg/i);
+  assert.match(saved.lines,/sealer stopped for 20 minutes/i);assert.doesNotMatch(saved.lines,/25 minutes|group photo|show me the walk transcript/i);
   assert.match(saved.lines,/North station/);assert.match(saved.lines,/South station/);
   const input=Buffer.from(saved.pdf,'base64');
   const text=execFileSync('pdftotext',['-raw','-','-'],{input,encoding:'utf8'});
-  assert.match(text,/12\s*kg/i);assert.doesNotMatch(text,/14\s*kg|group photo|show me the walk transcript/i);
+  assert.match(text,/14\s*kg/i);assert.match(text,/Unresolved correction/i);assert.match(text,/12\s*kg/i);
+  assert.match(text,/sealer\s+stopped\s+for\s+20\s+minutes/i);assert.doesNotMatch(text,/25\s+minutes|group photo|show me the walk transcript/i);
   assert.match(text,/North station/);assert.match(text,/South station/);
   const list=execFileSync('pdfimages',['-list','-'],{input,encoding:'utf8'});
   assert.ok((list.match(/\bimage\b/g)||[]).length>=2,list);
   console.log('Rendered PDF',input.length,'bytes');
-  console.log('PASS voice to quiet capture, photo and gallery, two groups, copyable transcript, report and reload');
+  console.log('PASS voice to quiet capture, photo boundary review, safe natural correction, two groups, copyable transcript, report and reload');
 }catch(error){console.error((await page.locator('body').innerText()).slice(-700),await page.evaluate(()=>window.__spoken));throw error;}
 finally{await t.browser.close();}

@@ -4,8 +4,8 @@ type Line = {kind?:string; text?:string; heard?:string; transcript?:string; stru
   used?: readonly {name:string; status:string; input?:Record<string,unknown>}[]};
 const words=(t:Line)=>(t.text || t.heard || t.transcript || '').trim();
 const quantity=String.raw`\d+(?:\.\d+)?`;
-const units=String.raw`(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|kilograms?|kg|grams?|g|packs?|units?|rpm|mm|%)`;
-const correction=new RegExp(String.raw`^(.*?)(?:^|[\s,.!])(?:luna[, ]+)?correction\b[,:.\s]*(.{0,110}?)\b(${quantity})\s*(${units})\s*[,–-]?\s+not\s+(${quantity})(?:\s*(${units}))?[.!]?$`,'i');
+const units=String.raw`(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|kilograms?|kg|grams?|g|packs?|units?|pieces?|racks?|cases?|bottles?|trays?|pallets?|rpm|mm|%)`;
+const correction=new RegExp(String.raw`^(.*?)(?:^|[\s,.!])(?:luna[, ]+)?(?:correction\b|actually\b|sorry\b|i said\b|no(?=[,.:]))[,:.\s]*(.{0,110}?)\b(${quantity})\s*(${units})\s*[,–-]?\s+not\s+(${quantity})(?:\s*(${units}))?[.!]?$`,'i');
 const measure=new RegExp(String.raw`(?<![\d.,:+-])\b(${quantity})\s*(${units})(?![\w/])`,'gi');
 function unit(s:string){
   return s.toLowerCase().replace(/^(minutes?|mins?)$/,'min').replace(/^(seconds?|secs?)$/,'sec')
@@ -19,9 +19,13 @@ function corrected(before:string, prefix:string, to:string, u:string, from:strin
   if(pos===undefined)return;
   const lead=prefix.toLowerCase().trim();
   const prior=before.slice(0,pos).trim().toLowerCase().replace(/^at \d{1,2}:\d{2}[, ]+/,'');
-  if(!/^(?:(?:it|that) (?:was|is)|make that)?$/.test(lead) && prior!==lead)return;
+  if(!/^(?:(?:it|that) (?:was|is)|make that|i meant|i said)?$/.test(lead) && prior!==lead)return;
   return before.slice(0,pos)+to+before.slice(pos+from.length);
 }
+// A projected explicit correction that could not be tied to a single reading
+// remains evidence to clarify, not a second measurement.
+export const unresolvedWalkCorrection=(text:string)=>!text.includes('?')&&correction.test(text.trim());
+export const correctionReview=(text:string)=>'Unresolved correction — review the original reading: '+text;
 export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
   const out:T[]=[];
   for(const [index,t] of turns.entries()){
@@ -47,12 +51,12 @@ export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
         }
       }
     }
-    const match=!t.struck && (t.kind==='said'||t.kind==='typed') && /\bcorrection\b/i.test(raw) && !raw.includes('?') && raw.match(correction);
+    const match=!t.struck && (t.kind==='said'||t.kind==='typed') && !raw.includes('?') && raw.match(correction);
     if(match){
       const [,part,prefix,to,u,from,oldUnit]=match;
       const inline=part.trim().length>0;
       let position=out.length-1;
-      while(position>=0&&['reply','photo'].includes(out[position].kind||''))position--;
+      while(position>=0&&out[position].kind==='reply')position--;
       const prev=inline?t:out[position];
       if(prev && !prev.struck && (prev.kind==='said'||prev.kind==='typed') &&
           prev.who===t.who && t.at>=prev.at && t.at-prev.at<=120000 && (!oldUnit || unit(oldUnit)===unit(u))){

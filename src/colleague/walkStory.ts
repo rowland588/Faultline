@@ -1,6 +1,6 @@
 import {walkPassages} from './recallTerms';
 import type {ColleagueTurn} from './conversation';
-import {walkReadings} from './walkReadings';
+import {walkReadings,unresolvedWalkCorrection,correctionReview} from './walkReadings';
 import {stageIn} from '../lib/data/investigation/fromWalk';
 
 const norm=(s:string)=>s.toLowerCase().replace(/[,.?!]/g,'').trim().replace(/\s+/g,' ').replace(/^(?:hey )?luna (?:please )?/,'');
@@ -46,6 +46,10 @@ export function walkStory(turns:readonly ColleagueTurn[],control:(s:string)=>boo
     const image=t.kind==='photo';
     const text=words(t);
     if(!image&&(!text||control(text)))continue;
+    if(!image&&unresolvedWalkCorrection(text)){
+      const review=correctionReview(text);
+      checks.add(review); evidence.push("Observation "+(++observation)+" — "+review); continue;
+    }
     const reading=image&&t.walkApproved?t.walkReview||'':'';
     const line=[text,reading].filter(Boolean).join(' ');
     const stage=stageIn(text);

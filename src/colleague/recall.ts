@@ -1,5 +1,5 @@
 import { previousWalkQuestion } from './conversationWindow';
-import { walkReadings } from './walkReadings';
+import { walkReadings, unresolvedWalkCorrection, correctionReview } from './walkReadings';
 /* WHAT WE WERE WORKING ON (10 December — Rowland: "Morning Luna, go to notes, find what we were working on yesterday, right, let's
  * continue"). Like a good chat assistant she knows the past conversations and where they were left: "yesterday", "last time", "this
  * morning", "on Monday" are read in code against the conversations and walks this device keeps, and the newest one on that day is
@@ -66,7 +66,8 @@ function recalled(s: ToolStudy, at: number): Recalled {
   const turns = (f.note ? walkReadings(raw) : raw).filter(t => !t.struck);
   const mine = turns.filter(t => t.kind !== 'reply' && t.kind !== 'photo' && (t.text || t.heard || t.transcript)?.trim());
   const w = walkOf(s);
-  const lastWords = (mine[mine.length - 1]?.text || mine[mine.length - 1]?.heard || mine[mine.length - 1]?.transcript || '').trim();
+  const lastRaw = (mine[mine.length - 1]?.text || mine[mine.length - 1]?.heard || mine[mine.length - 1]?.transcript || '').trim();
+  const lastWords = w&&unresolvedWalkCorrection(lastRaw)?correctionReview(lastRaw):lastRaw;
   return { id: s.id, walk: !!w, title: w?.title ?? conversationTitle(f, s.name), place: w?.place ?? '', at, lines: mine.length, photos: turns.filter(t => t.kind === 'photo').length, last: lastWords.length > 90 ? lastWords.slice(0, 87) + '…' : lastWords };
 }
 

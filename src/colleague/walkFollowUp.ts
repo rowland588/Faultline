@@ -1,6 +1,6 @@
 import {walkChecks} from '../lib/data/investigation/walkChecks';
 import type {ColleagueTurn} from './conversation';
-import {walkReadings} from './walkReadings';
+import {walkReadings,unresolvedWalkCorrection,correctionReview} from './walkReadings';
 
 const normal=(s:string)=>s.toLowerCase().trim().replace(/^(?:hey )?luna[, ]+/,'').replace(/^please /,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 const words=(t:ColleagueTurn)=>(t.text||t.heard||t.transcript||'').trim();
@@ -25,6 +25,11 @@ export function followUpCheck(text:string,history:readonly ColleagueTurn[],skip:
     if(image)photo++;
     const line=words(t);
     if(!image&&(skip(line)||checkIntent(line)||/\?|^(?:can|could|would|should|what|how|why|is|are|did|does)\b/i.test(line)))continue;
+    if(!image&&unresolvedWalkCorrection(line)){
+      const check='Which original reading does this correction belong to? Repeat the observation with its confirmed value and unit.';
+      items.set(check,'Walk note — “'+correctionReview(line)+'”');
+      hasObservation=true;continue;
+    }
     const evidence=[line,image&&t.walkApproved?t.walkReview:''].filter(Boolean).join(' ').replace(/\s+/g,' ');
     if(!evidence||/\b(?:no|zero|without|didn't see|did not see|haven't seen|not seeing) (?:any )?(?:doubles|abnormalities|invalid readings|overweights?)\b/i.test(evidence))continue;
     hasObservation=true;
@@ -33,7 +38,7 @@ export function followUpCheck(text:string,history:readonly ColleagueTurn[],skip:
       if(!items.has(check))items.set(check,source);
     }
   }
-  const checks=[...items.keys()];
+  const checks=[...items.keys()].sort((a,b)=>Number(b.startsWith('Which original reading'))-Number(a.startsWith('Which original reading')));
   const suggestion=(check:string)=>'Suggested check. '+check;
   const reason=(check:string)=>items.get(check)+' That is why I suggested this check. '+check;
   const last=rows[rows.length-1];

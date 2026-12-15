@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Natural correction boundaries on a walk · 15 December 2026
+
+A single explicit new-and-old quantity spoken naturally ("Actually, it was 12 minutes, not 18") can correct one matching reading by the same observer within two minutes. Use the original measurement time and units without editing the transcript. A photo is a boundary, so an unmatched correction stays as an open check, not a second figure, and verified visit comparisons pause until clarified. The report, structured investigation, recap, handover, follow-up, prior visit recall and private decision context carry the check. Original audit words are retained in earlier-walk recall; an unambiguous coded correction is shown separately. No ambiguous amount is treated as an extra measurement. The original observation and photo remain unchanged; an issued report is not rewritten. Unit coverage includes different speakers, times, subjects, units, estimates, manufacturing count units and ambiguous readings. Exercise the synthetic drawer voice-to-PDF journey, walk-media photo-boundary and prior-walk recall browser fixtures. No provider call or schema change. Follow #221 for release verification; this is not yet a production claim.
+
 ## Public training playback · 15 December 2026
 
 On 241d9a23 a first partial request through the public rewrite could pin the first 1,024 bytes for later seeks and full requests. Direct Blob reads returned correct offsets. Disable Vercel rewrite caching only on the public film route, preserving existing report URLs, client media policy and Blob delivery. Check the same URL across partial and full reads per docs/FACTORY-SCIENCE.md. See #221 for deployment evidence. No change to the app bundle, permissions or customer media.

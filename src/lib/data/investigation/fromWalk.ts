@@ -7,7 +7,7 @@ import {estimatedFigure,walkChecks} from './walkChecks';
  * structure on top when she has read the walk; the sums are always code (lib/data/investigation/maths). Pure. */
 import type { Action, Finding, Investigation, Measurement, Photo, Stage, StageIcon, Waste } from './model';
 
-export interface WalkLine { at: number; kind: 'said' | 'photo'; text: string; blobKey?: string; read?: string }
+export interface WalkLine { at: number; kind: 'said' | 'photo'; text: string; blobKey?: string; read?: string; review?: string }
 export interface WalkMeta { id: string; title?: string; place?: string; audience: 'out' | 'us'; by?: string }
 
 const STAGES: readonly { id: string; name: string; icon: StageIcon; says: RegExp }[] = [
@@ -36,7 +36,7 @@ const WASTE_WORDS: readonly [Waste, RegExp][] = [
   ['overproduction', /\b(?:overproduc\w*|made too many|ahead of demand)\b/],
   ['skills', /\b(?:cut(?:s|ting)? corners|not trained|no training|skipp?(?:ed|ing|s)?|don'?t use|not used|avoid(?:s|ed|ing)?)\b/],
 ];
-const FIGURE = /(£)?(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(kg|g|grams?|ppm|%|°c|degrees|min(?:ute)?s?|hours?|hrs?|seconds?|secs?|packs?|pieces?|times|stops|shifts?|days?|people|operators?|pounds)?(?![\w])/gi;
+const FIGURE = /(£)?(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(kg|g|grams?|ppm|%|°c|degrees|min(?:ute)?s?|hours?|hrs?|seconds?|secs?|packs?|pieces?|racks?|cases?|bottles?|trays?|pallets?|units?|times|stops|shifts?|days?|people|operators?|pounds)?(?![\w])/gi;
 const ACTION = /\b(?:action|actions|need(?:s)? to|we (?:will|must|should)|must|to do|follow[- ]up|chase|fix|replace|order|agreed|owner|by (?:monday|tuesday|wednesday|thursday|friday|tomorrow|next week))\b/i;
 const OPEN = /\?|\b(?:not sure|don'?t know|check (?:with|whether|if)|find out|unclear|query|to be investigated|leave it (?:as )?open|open to (?:be )?investigat\w*)\b/i;
 const QUOTE = /[“"]([^”"]{4,200})[”"]/g;
@@ -115,6 +115,7 @@ export function investigationFromWalk(lines: readonly WalkLine[], meta: WalkMeta
     const st = enter(text);
     const b = bucket(st);
     b.said.push(l);
+    if (l.review) { b.open.push(l.review); openItems.push(st.name + ": " + l.review); continue; }
     b.line ??= lineIn(text);
     for (const q of text.matchAll(QUOTE)) b.quotes.push(q[1].trim());
     for (const fig of figuresIn(text)) {
@@ -126,13 +127,13 @@ export function investigationFromWalk(lines: readonly WalkLine[], meta: WalkMeta
     if (ACTION.test(text)) actions.push({ id: 'a' + (actions.length + 1), text: sentence(text, 160), stage: st.id });
     if (OPEN.test(text)) { b.open.push(sentence(text, 160)); openItems.push(st.name + ': ' + sentence(text, 160)); }
   }
-  openItems.push(...walkChecks(lines.map(l=>[l.text,l.read].filter(Boolean).join(' '))));
+  openItems.push(...walkChecks(lines.filter(l=>!l.review).map(l=>[l.text,l.read].filter(Boolean).join(' '))));
   const findings: Finding[] = stages.flatMap((st): Finding[] => {
     const b = byStage.get(st.id);
     if (!b || (!b.said.length && !b.photos.length)) return [];
     const words = b.said.map(l => l.text.trim()).join(' ');
-    const waste = wastesIn(words);
-    const allOpen = b.said.length > 0 && b.said.every(l => OPEN.test(l.text));
+    const waste = wastesIn(b.said.filter(l=>!l.review).map(l=>l.text).join(" "));
+    const allOpen = b.said.length > 0 && b.said.every(l => !!l.review || OPEN.test(l.text));
     const severity: Finding['severity'] = allOpen ? 'open' : (waste.includes('defects') || waste.includes('waiting')) && b.measures.length ? 'high' : waste.length ? 'medium' : 'low';
     return [{
       id: 'f-' + st.id, stage: st.id, ...(b.line ? { line: b.line } : {}), waste,
