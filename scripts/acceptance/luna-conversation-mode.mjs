@@ -165,6 +165,7 @@ await demo.waitFor();
 await demo.getByRole('heading',{name:'Your partner on the site'}).waitFor();
 await demo.locator('.room-demo-partner li').filter({hasText:'At 10:15 the sealer stopped for 12 minutes.'}).waitFor();
 await demo.locator('.room-demo-partner li').filter({hasText:'flag the date and missing group'}).waitFor();
+await demo.locator('.room-demo-partner li').filter({hasText:'Link a file to a Lever Tree branch'}).waitFor();
 ok(await demo.locator('video').count()===0 && await demo.locator('.room-demo-partner li').count()===4, 'demo opens with Luna as a partner, not the film');
 await demo.getByRole('button',{name:'Pause demo'}).click();
 await demo.getByRole('button',{name:'Prepare meeting'}).click();
