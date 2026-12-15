@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   core:
-    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements'
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements' || github.head_ref == 'codex/workspace-flow-v2'
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: core
