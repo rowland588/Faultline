@@ -110,7 +110,10 @@ const checks=await page.evaluate(async()=>{
   const {creationPlan}=await import('/src/colleague/creationPlan.ts');
   const {standaloneForm}=await import('/src/colleague/documentGrounding.ts');
   const based='Make me a blank form using Checks.xlsx';
-  return [standaloneForm('Design a reusable form for our line'),standaloneForm(based),creationPlan(based).site?.subject];
+  const separate = ['Design a reusable form for our line','Make me a form for recording visitor badges',
+    'Design a blank form using a five point scale','Create a blank form for collecting data from operators'];
+  const related = [based,'Make a form from the line walk','Design a blank form using the agreed headings'];
+  return [separate.every(standaloneForm),related.some(standaloneForm),creationPlan(based).site?.subject];
 });
 ok(checks[0]&&!checks[1]&&checks[2]==='named file','a named workbook still requires a source read');
 await t.finish('Adaptive field study');

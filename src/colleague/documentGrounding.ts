@@ -33,9 +33,15 @@ export function requestedPhotoLabels(words: string) {
  * A reference to a specific source or an edit keeps the ordinary evidence path. */
 export function standaloneForm(words:string) {
   if (!/\b(?:form|worksheet|recording sheet|tally sheet|check sheet|observation sheet)\b/i.test(words)) return false;
-  if (!/\b(?:blank|generic|standalone|stand-alone|from scratch|unfilled|empty|reusable)\b/i.test(words)) return false;
+  const independent = /\b(?:blank|generic|standalone|stand-alone|from scratch|unfilled|empty|reusable)\b/i.test(words);
+  // A self-contained request to collect new observations can be made without a magic keyword.
+  if (!independent && (!/\b(?:make|create|draft|design|build|prepare|draw up)\b.*\b(?:a|an)\b.*\bform\b/i.test(words) ||
+    object.test(words) || /\b(?:my|our|this|that|it|same|from|using|customise|adapt|change|edit)\b/i.test(words))) return false;
   const subject=words.replace(/\b(?:without|do not use|don['’]t use|no) (?:any |using )*(?:(?:my|the|our|customer|client|site|existing|previous|saved|real|company) )*(?:records|data|information|files|figures|results|evidence)\b/ig,' ');
-  return !namesFile(subject) && !/\b(?:from (?!scratch\b)|based on\b|using\b|use (?:this|these|that|our|my|the|last|yesterday)|attached|uploaded|earlier|previous|existing|yesterday|above|agreed|as discussed|same as|those|these|this (?:walk|chart|report|data|document|photo|sheet)|P\d+)\b/i.test(subject);
+  const dependsOnWork = /\b(?:based on|derived from|according to|taken from|attached|uploaded|earlier|previous|existing|yesterday|above|agreed|as discussed|same as|those|these|P\d+)\b/i;
+  const source = /\b(?:from|using|use|copy|match|follow|reflect|per|see|with)\s+(?:(?:the|my|our|your|that|this|last|saved|latest|recent|current|site|customer)\s+){0,4}(?:line walk|walk|workbook|document|report|photograph|photo|data|file|spreadsheet|standard|chart|results?|record|meeting|findings?|notes?|conversation|checklist|manual|SOP|procedure|dashboard|headings?|evidence)s?\b/i;
+  return !namesFile(subject) && !dependsOnWork.test(subject) && !source.test(subject) &&
+    !/\b(?:from|using|use|like|as in)\s+(?:my|our|the|this|that|last|what we)\b/i.test(subject);
 }
 
 export function siteSubject(words: string) {

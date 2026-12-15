@@ -1850,7 +1850,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         },
         /* validated, allowed, its preview — and whether it goes in without a card (confirm once; Work within) — colleague/turnRules */
         prepare: (call): Promise<Prepared> => restricted || ((writing || revision) && call.name !== 'write_document') ? Promise.resolve({ok:false,title:'Write the guide',why:'This request authorises writing a document from the selected material.'}) : prepareCall(turnContext(), cid, call),
-        jobInHand: async () => currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
+        jobInHand: async () => blank ? undefined : currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job,
         approveJobWrites: () => approveJobWrites(cid),
         confirm: async step => {
           const jobGoal = (await currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job)?.goal ?? '';
