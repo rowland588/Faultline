@@ -63,12 +63,17 @@ try {
   assert.ok(await t.wide()<=0);
   await panel.getByText('Client preview',{exact:true}).click();
   const workspace=page.locator('dialog.mw');
+  const workspaceHome=async()=>{
+    await workspace.locator('.mw-home').waitFor();
+    const sections=await workspace.locator('.mw-home button').evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label')));
+    assert.deepEqual(sections.sort(),['My work','Lever Trees','Data & analysis','Line walks','Conversations',
+      'Projects & tools','Documents','Artifacts','Evidence'].sort());
+  };
   await workspace.getByText('Approve and present').waitFor({timeout:8000});
   assert.doesNotMatch(await workspace.innerText(),/Check sample|Private investigation|Compare shifts|Never send this/);
   await workspace.getByText('Back',{exact:true}).click();await workspace.getByText('Back',{exact:true}).click();
   await workspace.getByText('Close',{exact:true}).click();
-  await workspace.locator('.mw-home').waitFor();
-  assert.equal(await workspace.locator('.mw-home button').count(),8);
+  await workspaceHome();
   await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
   await workspace.waitFor({state:'hidden'});
   await page.locator('.nv-client-b:visible').first().click();
@@ -78,8 +83,7 @@ try {
   assert.equal(await workspace.getByLabel('Workstream name').inputValue(),'Private investigation');
   await workspace.getByText('Cancel',{exact:true}).click();
   await workspace.getByText('Close',{exact:true}).click();
-  await workspace.locator('.mw-home').waitFor();
-  assert.equal(await workspace.locator('.mw-home button').count(),8);
+  await workspaceHome();
   await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
   await workspace.waitFor({state:'hidden'});
   await page.locator('.nv-client-b:visible').first().click();

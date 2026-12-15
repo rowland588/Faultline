@@ -97,4 +97,23 @@ ok(
   'the new workbook matches the paper study without inheriting the waste design',
 );
 ok(calls === 0, 'the matched study and revision needed no model calls');
+await page.getByRole('button', { name: 'Close the work' }).click();
+const standalone = 'Design a blank form for recording locker key returns';
+const request = page.waitForRequest(r => r.url().endsWith('/functions/v1/assist') && r.postData()?.includes(standalone));
+await page.route('**/functions/v1/assist',r=>r.fulfill({json:{ok:true,reply:'Which shift should the register cover?'}}));
+await ask(standalone);
+const payload = (await request).postDataJSON();
+ok(payload.turns.length===1 && payload.turns[0].text===standalone &&
+   !payload.images?.length && !/Waste through the shift|seal strength|Line B/i.test(JSON.stringify(payload)) &&
+   /new empty form/.test(payload.focus), 'the blank form request omits both earlier studies and uses just the new brief');
+const checks=await page.evaluate(async()=>{
+  const {creationPlan}=await import('/src/colleague/creationPlan.ts');
+  const {standaloneForm}=await import('/src/colleague/documentGrounding.ts');
+  const based='Make me a blank form using Checks.xlsx';
+  const separate = ['Design a reusable form for our line','Make me a form for recording visitor badges',
+    'Design a blank form using a five point scale','Create a blank form for collecting data from operators'];
+  const related = [based,'Make a form from the line walk','Design a blank form using the agreed headings'];
+  return [separate.every(standaloneForm),related.some(standaloneForm),creationPlan(based).site?.subject];
+});
+ok(checks[0]&&!checks[1]&&checks[2]==='named file','a named workbook still requires a source read');
 await t.finish('Adaptive field study');

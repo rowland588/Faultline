@@ -268,7 +268,7 @@ export async function demoAnswer(
       {label:'Line walks',value:'Wrapper stop · 12 minutes'},
       {label:'Evidence',value:'Walk report and scale photograph'},
       {label:'Client review',value:'Scale photograph selected · private notes excluded'}
-    ]},words:'Open Client workspace from the sidebar. Projects & tools holds saved line capacity results. Add a result to Evidence to explain the constraint. Open Line walks in the client workspace. Close a section to return to the same customer. File the report in Evidence. Link the photograph to a condition or action in the Lever Tree. Select it for the review, then open Evidence on the tree to show it to the team.'};
+    ]},words:'Open Client workspace from the sidebar. Projects & tools holds saved line capacity results. Add a result to Evidence to explain the constraint. Open Line walks in the client workspace. Close a section to return to the same customer. In Documents, design a blank form or open the walk to make a report. File the report in Evidence. In Findings, filter by Videos to find the original clip. Link the photograph to a condition or action in the Lever Tree. Select it for the review, then open Evidence on the tree to show it to the team.'};
   }
   if (/\b(?:approved (?:review|figures)|corrected (?:workbook|spreadsheet|figures))\b/.test(s)) {
     const {reviewMovement}=await import('./consultantReview');

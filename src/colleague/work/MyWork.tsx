@@ -33,8 +33,9 @@ const areas=[
   ['walks','Line walks','camera','Start a walk or resume one'],
   ['chats','Conversations','wave','Talk to Luna or return to a chat'],
   ['site','Projects & tools','case','Production lines, projects and studies'],
+  ['documents','Documents','document','Design a form or open a report'],
   ['artifacts','Artifacts','board','Created pages and tools'],
-  ['evidence','Evidence','photo','Findings and presentations']
+  ['evidence','Evidence','photo','Findings, videos and presentations']
 ] as const;
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
@@ -318,7 +319,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           </button>)}
         </nav>
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
-          <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Saved evidence</button>
+          <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
         </div><Findings key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
