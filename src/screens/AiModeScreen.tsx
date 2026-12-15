@@ -3287,12 +3287,30 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [attach]);
-  const pickFrom = (el: HTMLInputElement | null) => { setAttach(false); el?.click(); };
+  const pickFrom = (el: HTMLInputElement | null) => {
+    setAttach(false);
+    if (!el) return;
+    // A native picker can return to the body when its menu item unmounts.
+    // Resume an unfinished message only in this same, still visible chat.
+    const chat = sid.current;
+    const editor = box.current;
+    const trigger = document.activeElement;
+    el.oncancel = () => {
+      el.oncancel = null;
+      if (!editor?.isConnected || editor !== box.current || chat !== sid.current ||
+          !shownNow.current || voiceOn.current || !editor.value.trim()) return;
+      const active = document.activeElement;
+      if (active === document.body || active === trigger || active === el) {
+        editor.focus({ preventScroll: true });
+      }
+    };
+    el.click();
+  };
   /* THE LIVE CAMERA ON A WALK (10 November, docs/FACTORY-WALK.md): the app's own camera full screen (tools/video/VideoRecorder, as the
      attach sheet's), each picture kept at once and stamped with where the person is; the camera stays open for the next. Where the
      browser has no live camera, the phone's own camera through the file box, as before. */
   const [camera, setCamera] = useState(false);
-  const takePhoto = () => { setAttach(false); if (videoCaptureSupported()) setCamera(true); else camIn.current?.click(); };
+  const takePhoto = () => { setAttach(false); if (videoCaptureSupported()) setCamera(true); else pickFrom(camIn.current); };
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
