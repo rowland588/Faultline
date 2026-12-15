@@ -53,6 +53,26 @@ async function exercise(width,source,correction,question){
     const retained=await box.inputValue()===draft;
     await page.waitForFunction(()=>document.activeElement?.matches('.ai-box'),null,{timeout:4000});
     const focused=await box.evaluate(el=>document.activeElement===el);
+    // Synthetic cancel at the browser boundary. No operating-system picker is driven by CI.
+    const cancel = async (item, moveAway=false) => {
+      await page.locator('.ai-plus:visible').click();
+      const [picker]=await Promise.all([page.waitForEvent('filechooser'),item.click()]);
+      await page.locator('[data-attach-menu]').waitFor({state:'hidden'});
+      if(moveAway)await page.locator('.ai-plus:visible').focus();
+      await picker.element().evaluate(el=>el.dispatchEvent(new Event('cancel',{bubbles:true})));
+    };
+    const file=page.locator('[data-add-doc]:visible');
+    await box.evaluate(el=>el.setSelectionRange(2,12));
+    for (const item of [file,page.getByRole('menuitem',{name:/^Photos/})]) {
+      await cancel(item);
+      assert.deepEqual(await box.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,el===document.activeElement]),
+        [draft,2,12,true], 'Return from file or photo selection to the same draft and selected words');
+    }
+    await cancel(file,true);
+    assert.ok(await page.locator('.ai-plus:visible').evaluate(el=>el===document.activeElement),'Respect a deliberate focus change');
+    await box.fill('');
+    await cancel(file);
+    assert.ok(await box.evaluate(el=>el!==document.activeElement),'Leave the keyboard closed for an empty draft');
     const result={width,match,update,retained,focused,elapsed,requests:requests.length-count,overflow:await t.wide()};
     console.log('Simulated delivery',result);
     assert.ok(match>=0 && update>match,'Original and correction must reach the model in order');

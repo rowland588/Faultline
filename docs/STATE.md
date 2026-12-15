@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Returning from a file picker · 15 December 2026
+
+On 2c6d0aa a cancelled file picker left the draft and selection intact but focus on the page body. Listen for the native cancel event on the chat's document, picture and fallback camera inputs. Resume an unfinished draft only in the same visible chat, respecting a move to another control. No change to uploads, reports, PDFs or the room demo. The context-recall browser check simulates cancellation for files and photos at 390 and 1440 pixels, including retained selection, changed focus and empty drafts. Native phone keyboard behaviour remains a separate device check.
+
 ## Earlier walk evidence · 15 December 2026
 
 The earlier search ignored direct customer labels and folder conflicts. Recent context also admitted unassigned material to a customer chat. Both now check the whole conversation, including parked subjects and folder ownership. Customer and unassigned search results are kept separate. A question about the last walk or yesterday’s walk can use a matching passage and explicit follow-up corrections in the first model request. This does not edit the source, issue a report or verify a cause. See scripts/acceptance/luna-previous-walk.mjs for the simulated two-site and non-bakery checks. Real model quality and physical voice remain separate tests.
