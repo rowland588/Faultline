@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Public training media storage · 15 December 2026
+
+The dedicated public Vercel Blob store is connected to Faultline; only previously public Factory Science films are eligible. The production build offloads the verified MP4 output and preserves the same-origin library URLs through a rewrite. GitHub originals and private Supabase media are untouched. A 750 MB admission cap protects the free allowance, and an upload or verification failure stops publication. Local builds keep films. The synthetic node check exercises first transfer, repeat transfer, invalid bytes, storage budget and an immutable-ID conflict. Actual upload and production playback must be verified before calling this released.
+
 ## Following an answer during layout changes · 15 December 2026
 
 A browser can deliver the scroll event after the next words arrive. The conversation now checks the previous end position in layout, resumes following when the reader returns there and follows changes in the size of the reply and viewport. Scrolling up still pauses following, including through Stop. The desktop and phone stream simulation checks a longer continuation against the settled and initial height, plus saved turns. See #221 for the published result and any outstanding verification.

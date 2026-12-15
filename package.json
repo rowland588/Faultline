@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/factory-films.mjs && node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run && vite build",
+    "build": "node scripts/factory-films.mjs && node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run && node --test scripts/offload-factory-films.check.mjs && vite build && node scripts/offload-factory-films.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -20,6 +20,7 @@
     "@fontsource-variable/outfit": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@supabase/supabase-js": "^2.112.1",
+    "@vercel/blob": "2.9.0",
     "fflate": "^0.8.3",
     "idb": "^8.0.0",
     "jspdf": "^2.5.2",
