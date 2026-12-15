@@ -39,3 +39,7 @@ export function walkPassages(entries:string[],question:string){
   for(let i=end-1;i>=4&&keep.size<6;i--)keep.add(i);
   return entries.filter((_,i)=>i<4||i>=end||keep.has(i));
 }
+
+export function revisionWords(text: string): boolean {
+  return /^(?:sorry\b|actually\b|(?:one |a |another |final |one final )?correction\b|make that\b|scratch that\b|let me correct that\b|i meant\b|no[, ])/.test(text.trim().toLowerCase());
+}

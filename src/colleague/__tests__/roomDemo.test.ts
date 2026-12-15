@@ -17,6 +17,12 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows.map(r => r.label)).toEqual(['First meeting', 'Next meeting', 'Save']);
     expect(state?.words).toContain('confirm the save');
   });
+  it('selects the corrected walk in an isolated two-site room example', async () => {
+    const show = await demoAnswer(startDemo(), 'What did we say about downtime on our last walk?');
+    expect(show?.words).toContain('from 18 to 12 minutes');
+    expect(show?.analysis?.rows[2].value).toContain('12 minutes not 18');
+    expect(JSON.stringify(show)).not.toMatch(/93 minutes|Other site/);
+  });
   it('shows the original machine definition in the long-chat demonstration', async () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');
     expect(state?.analysis?.rows[0].value).toBe('Monarch is our carton sealer.');

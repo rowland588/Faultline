@@ -103,7 +103,7 @@ import { handOpenJobToServer } from '../colleague/serverJobHandoff';
 import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
 import { StandingDigestNews } from '../colleague/StandingDigestNews';
 import { StandsNews } from '../colleague/StandsNews';
-import { asksForChatRecall } from '../colleague/conversationWindow';
+import { asksForChatRecall, previousWalkQuestion } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
@@ -1692,6 +1692,12 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         ...(site ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
         worked: site ? [] : workedInCode(asked),
         earlier,
+        ...(!site && previousWalkQuestion(latestWords) ? {
+          priorWalk: async () => {
+            const { previousWalkEvidence } = await import('../capabilities/memory');
+            return previousWalkEvidence(cid, ctx().userId, latestWords, at);
+          },
+        } : {}),
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
         unfinished: async ran => {
           const job = currentThread(factsOfConversation((await getStudy(cid)) as ToolStudy).threads ?? [])?.job;

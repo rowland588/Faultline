@@ -1,3 +1,4 @@
+import { previousWalkQuestion } from '../conversationWindow';
 import { describe, expect, it } from 'vitest';
 import { conversationWindow } from '../conversationWindow';
 import type { GatewayTurn } from '../conversation';
@@ -115,4 +116,12 @@ describe('finding a paraphrased passage before clipping a pasted handover', () =
     const {turns} = conversationWindow([pasted,person('Which downtime register?', 'now')]);
     expect(turns[0].text).toContain('Downtime register Z90.');
   });
+});
+
+it('distinguishes questions about past walks from navigation and mixed requests', () => {
+  expect(previousWalkQuestion('What did we see on yesterday’s line walk?')).toBe(true);
+  expect(previousWalkQuestion('What did we agree on the previous walk?')).toBe(true);
+  expect(previousWalkQuestion('Open yesterday’s walk')).toBe(false);
+  expect(previousWalkQuestion('What did we see on our last walk? Then create an action.')).toBe(false);
+  expect(previousWalkQuestion('What did we say about downtime in this chat?')).toBe(false);
 });

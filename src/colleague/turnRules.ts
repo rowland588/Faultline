@@ -10,6 +10,7 @@
  *   usedOf        a step as the conversation keeps it under the turn
  *
  * Pure but for the conversation record it reads and writes (db). */
+import { recallHistory } from '../capabilities/recallScope';
 import { recentLines } from './recall';
 import { myOrgRole } from '../org/orgRole';
 import { forcedOrgRole } from '../org/orgStore';
@@ -203,13 +204,8 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
   /* PAST CONVERSATIONS AND WALKS (10 December, colleague/recall): the newest few, so she knows where things were left */
-  const sameCustomer = (x: ToolStudy) => {
-    const c = (x.facts as { client?: string }).client;
-    if (!c) return true;
-    if (ac.archived.has(customerKey(c))) return false;
-    return !ac.client || customerKey(c) === customerKey(ac.client);
-  };
-  const recent = recentLines(studies, Date.now(), cid, 6, sameCustomer);
+  const history = await recallHistory(studies, study, ctx?.userId);
+  const recent = recentLines(history.studies, Date.now(), cid, 6);
   return focusText(f.threads ?? [], { ...(recent.length ? { recent } : {}), ...(world ? { world } : {}), ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 

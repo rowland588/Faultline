@@ -1957,3 +1957,9 @@ node scripts/acceptance/luna-stream-reading.mjs
 node scripts/acceptance/luna-walk-camera.mjs
 node scripts/acceptance/luna-walk-partner.mjs
 ```
+
+**15 December · Prior walk in ordinary chat.** Run this simulated two-customer journey with the conversation checks. Check the outgoing request, customer boundary, missing evidence, unchanged walk and current chat after the follow-up.
+
+```sh
+node scripts/acceptance/luna-previous-walk.mjs
+```

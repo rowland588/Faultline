@@ -1,3 +1,4 @@
+import { previousWalkQuestion } from './conversationWindow';
 import { walkReadings } from './walkReadings';
 /* WHAT WE WERE WORKING ON (10 December — Rowland: "Morning Luna, go to notes, find what we were working on yesterday, right, let's
  * continue"). Like a good chat assistant she knows the past conversations and where they were left: "yesterday", "last time", "this
@@ -16,6 +17,7 @@ const clean = (s: string) => s.trim().replace(/[“”"]/g, '').replace(/[’‘
 
 /** "find what we were working on yesterday", "what were we doing last time", "open yesterday's walk", "where did we get to on Monday". */
 export function recallIntent(text: string): RecallIntent | null {
+  if (previousWalkQuestion(text)) return null;
   let s = clean(text).toLowerCase();
   s = s.replace(/^(?:(?:good )?(?:morning|afternoon|evening)|hey|hi|ok(?:ay)?|right|so)[,\s]+/g, '').replace(/^(?:luna)[,\s]+/, '');
   s = s.replace(/^(?:(?:good )?(?:morning|afternoon|evening)|hey|hi|ok(?:ay)?|right|so)[,\s]+/g, '');
