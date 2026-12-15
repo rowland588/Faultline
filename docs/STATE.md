@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Keep a customer briefing in the right conversation · 15 December 2026
+
+An empty customer value meant personal work to the chat and all customers to the schedule reader. The news card now requires an active named customer, checks the conversation and line, filters saved runs by customer and owner and discards late reads after a switch. On Show me, check the saved conversation again before appending and acknowledging. Personal mode also hides the customer schedule list. Pause and Resume wait for a fresh list before allowing the next edit.
+
+Use scripts/acceptance/standing-job.mjs on desktop and phone to exercise an unacknowledged briefing across a switch to personal work and back, open it in chat and read the stored turn. The schedule and mail endpoints are fixtures. This does not certify unattended delivery, access control on the server, or email receipts. See #221 for release evidence.
+
 ## Natural correction boundaries on a walk · 15 December 2026
 
 A single explicit new-and-old quantity spoken naturally ("Actually, it was 12 minutes, not 18") can correct one matching reading by the same observer within two minutes. Use the original measurement time and units without editing the transcript. A photo is a boundary, so an unmatched correction stays as an open check, not a second figure, and verified visit comparisons pause until clarified. The report, structured investigation, recap, handover, follow-up, prior visit recall and private decision context carry the check. Original audit words are retained in earlier-walk recall; an unambiguous coded correction is shown separately. No ambiguous amount is treated as an extra measurement. The original observation and photo remain unchanged; an issued report is not rewritten. Unit coverage includes different speakers, times, subjects, units, estimates, manufacturing count units and ambiguous readings. Exercise the synthetic drawer voice-to-PDF journey, walk-media photo-boundary and prior-walk recall browser fixtures. No provider call or schema change. Follow #221 for release verification; this is not yet a production claim.
