@@ -297,8 +297,8 @@ for (const [name, hash] of ROUTES) {
     let said = text.replace(/packaging snag|film snags?|seeded snag|on every job|next job reaches|job arrives by|do their job|TWI job instruction|job instruction|action tracker/gi, '');   // "action tracker": Rowland's own name for a line's actions (7 November), not the old workbook   // TWI Job Instruction: a method's own name (Every tool)
     // Client workspace is the consultant's customer switchboard. Allow only
     // that visible control. A production line called a workspace still fails.
-    const workspace = document.querySelector('button.mw-open > span:first-child');
-    if (workspace?.checkVisibility() && workspace.innerText === 'Client workspace')
+    const workspace = [...document.querySelectorAll('[data-luna-drawer] button.mw-open')].find(button => button.checkVisibility() && button.innerText.trim() === 'Client workspace');
+    if (workspace)
       said = said.replace(/^Client workspace$/m, '');
     // Luna's drawer names its work folders Projects.
     // Remove one rendered line per matching control. Another use on the page still fails.

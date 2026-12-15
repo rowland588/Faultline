@@ -11,6 +11,12 @@ Push the mp4 to `main` of `rowland588/Faultline`, in either folder:
 
 The next build adds it to Luna’s library. There is no list to edit.
 
+## Delivery and storage
+
+Production builds upload only these previously public training films to the dedicated `faultline-public-training-media` Vercel Blob store. The existing `/factory-science/<id>.mp4` route proxies that store so Luna and old exported reports retain the same URL. Customer evidence never enters this bucket. The source MP4s remain in GitHub; local builds retain their files.
+
+The production build verifies each new film against its SHA-256 and records a proof tied to the remote ETag before removing just the verified MP4s from `dist`. Do not replace an existing ID with different bytes; use a new ID. A missing token, integrity failure, or projected store size over 750 MB stops the build rather than publishing broken video links. The `BLOB_READ_WRITE_TOKEN` is a server-side Vercel build environment variable, not a Vite variable. The script does not log the token.
+
 ## The filename
 
 `{id} - {Title}.mp4`

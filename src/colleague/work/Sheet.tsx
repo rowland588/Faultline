@@ -17,7 +17,7 @@ export function drawSheet(d:Document,client:string,page:Page){
   const {title,outcome,branches,layout}=page;
   const ns='http://www.w3.org/2000/svg';
   const svg=d.createElementNS(ns,'svg');
-  const ink='#233b53',accent='#a52d48',muted='#61707b';
+  const ink='#163b4b',accent='#087b83',muted='#536a72';
   const attrs=(el:Element,a:Record<string,string|number>)=>Object.entries(a).forEach(([k,v])=>el.setAttribute(k,String(v)));
   const h=Math.max(841.89,841.89+121*(branches.length-5));
   attrs(svg,{viewBox:'0 0 1190.55 '+h,role:'img','aria-label':client+' · '+title,'font-family':'Arial, Liberation Sans, sans-serif','data-purpose-sheet':''});
@@ -66,7 +66,7 @@ export function drawSheet(d:Document,client:string,page:Page){
     }
     return lines;
   };
-  rect(0,0,1190.55,h,'#faf8f4');
+  rect(0,0,1190.55,h,'#f3f8f8');
   text(37.2,42.86,client.toUpperCase(),22.32,accent,true);
   text(37.2,97.48,'Purpose to action: '+title.charAt(0).toLowerCase()+title.slice(1),37.2,ink,true);
   text(37.2,135,layout?.subtitle||'Conditions for success and tangible actions',21.39,muted);
@@ -74,7 +74,7 @@ export function drawSheet(d:Document,client:string,page:Page){
   text(303.22,181.75,'WHAT NEEDS TO BE TRUE',18.6,accent,true);
   text(660.38,181.75,'TANGIBLE ACTIONS',18.6,accent,true);
   const offset=(h-841.89)/2;
-  rect(37.2,330.19+offset,212.07,274.39,ink);
+  rect(37.2,330.19+offset,212.07,274.39,'#0b6670');
   const purpose=wrap(outcome,186,21.39,layout?.breaks?.[0]);
   const dy=Math.min(26.74,(layout?.foot?162:217)/purpose.length);
   purpose.forEach((s,i)=>text(53.95,372.2+offset+i*dy,s,dy*.8,'white',true,188));

@@ -369,7 +369,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <button type="button" className="luna-drawer-link" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
           <Icon name="pencil" size={19} />New chat
         </button>
-        {onWorkspace && <button type="button" className="luna-drawer-link mw-open" onClick={()=>setNotice(onWorkspace()||'')} aria-haspopup="dialog"><span>Client workspace</span><Icon name="case" size={19}/></button>}
+        {onWorkspace && <button type="button" className="luna-drawer-link mw-open" onClick={()=>setNotice(onWorkspace()||'')} aria-haspopup="dialog"><Icon name="case" size={19}/><span>Client workspace</span></button>}
         {onDashboards && <button type="button" className="luna-drawer-link" onClick={onDashboards}><Icon name="board" size={19}/>Dashboards</button>}
         {!open && <button type="button" className="luna-drawer-link" onClick={onTools}><Icon name="study" size={19}/>Tools</button>}
       </div>

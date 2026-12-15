@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Public training media storage · 15 December 2026
+
+The dedicated public Vercel Blob store is connected to Faultline; only previously public Factory Science films are eligible. The production build offloads the verified MP4 output and preserves the same-origin library URLs through a rewrite. GitHub originals and private Supabase media are untouched. A 750 MB admission cap protects the free allowance, and an upload or verification failure stops publication. Local builds keep films. The synthetic node check exercises first transfer, repeat transfer, invalid bytes, storage budget and an immutable-ID conflict. Actual upload and production playback must be verified before calling this released.
+
 ## Documents and filtering video evidence · 15 December 2026
 
 Rowland wants one body of findings. A clip can be a finding before anyone writes it up. Filter Findings by Videos and annotate the same item linked to the tree. Keep original IDs and approval boundaries. Documents is a view over original reports, documents and observation sheets. The workspace can file a fresh form without sourcing its contents from past customer work. A standalone form request narrows the authoring context and tool access for that turn. Customer attribution for billing and saving stays unchanged. Named sources retain normal checks. The personal chat supports standalone forms too.
