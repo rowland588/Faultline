@@ -53,6 +53,13 @@ try {
   const id=rows[0].plan.actions[0].id;
   assert.equal(rows[1].plan.actions.length,0);
   await panel.getByText('March 2028').waitFor();await fits();
+  const readable=async()=>assert.ok(await panel.locator('.mp-month button span:first-child').evaluateAll(days=>
+    days.length>=28&&days.every(el=>{const range=document.createRange();range.selectNodeContents(el);
+      return range.getClientRects().length===1&&el.scrollWidth<=el.parentElement.clientWidth;
+    })));
+  await readable();
+  await page.setViewportSize({width:320,height:740});await fits();await readable();
+  await page.setViewportSize({width:390,height:844});
   await click('Previous month');await click('29 Feb · 1 scheduled');
   await panel.locator('.mp-agenda').getByText('Weigh rejects',{exact:true}).waitFor();
   await click('Gantt');
