@@ -15,6 +15,7 @@ describe('Luna audience demonstration', () => {
   });
   it('uses a fictional director update with a finding and its next check',async()=>{
     const state=await demoAnswer(startDemo(),'Director review');
+    expect((await demoAnswer(startDemo(),'Show the client pack'))?.words).toContain('present or download');
     expect(state?.analysis?.rows.map(row=>row.label)).toEqual(['Need','Finding','Next step']);
   });
   it('shows a calculated example without using private walk records',async()=>{

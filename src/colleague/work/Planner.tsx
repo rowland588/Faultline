@@ -1,3 +1,4 @@
+import {DeleteButton,deleteTask} from './WorkBin';
 import {PrintWork,schedulePaper} from './PrintWork';
 import {useEffect,useRef,useState} from 'react';
 import {todayISO} from '../../lib/weeks';
@@ -23,9 +24,11 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
   const [notice,setNotice]=useState('');
   const all=scheduled(rows);
   const owners=[...new Set(all.map(i=>i.action?.who.trim()).filter((s):s is string=>!!s))].sort();
-  const items=all.filter(i=>(!stream||stream===i.row.id)&&(!person||i.action?.who.trim()===person)&&
+  const matching=all.filter(i=>(!stream||stream===i.row.id)&&(!person||i.action?.who.trim()===person)&&
     (status==='All'||(status==='Done'?i.done:!i.done)));
   const {days,offset,first,last}=monthGrid(day);
+  const reviews=matching.filter(i=>!i.action&&overlaps(i,first,last));
+  const items=view==='Calendar'?matching:matching.filter(i=>i.action);
   const month=items.filter(i=>overlaps(i,first,last));
   const agenda=month.filter(i=>overlaps(i,day));
   const loose=items.filter(i=>!i.from);
@@ -51,7 +54,7 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
       <h3 aria-live="polite">{label(day,{month:'long',year:'numeric'})}</h3>
       <button aria-label="Next month" onClick={()=>move(1)}>›</button>
       <button onClick={()=>setDay(today)}>Today</button>
-      <PrintWork label={'Print '+view} paper={()=>schedulePaper(client,view,day,items,[rows.find(r=>r.id===stream)?.title||'All workstreams',person||'Everyone',status].join(' · '))}/>
+      <PrintWork label={'Print '+view} paper={()=>schedulePaper(client,view,day,matching,[rows.find(r=>r.id===stream)?.title||'All workstreams',person||'Everyone',status].join(' · '))}/>
       {!!streams.length&&<button className="mw-main" onClick={()=>{setNotice('');setDraft({row:streams[0],task:{...newTask(),due:day,who:person},create:true});}}>+ Action</button>}
     </div>
     <div role="status">{notice}</div>
@@ -73,7 +76,7 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
         {agenda.length?agenda.map(line):<p>Nothing scheduled for this day.</p>}
       </div>
     </div>:<>
-      <p>Bars show planned days. A single date is a milestone. Select a row to reschedule it.</p>
+      <p>{month.length} {month.length===1?'action':'actions'} this month · {reviews.length} review {reviews.length===1?'date':'dates'}</p>
       <div className="mp-chart" aria-label="Action timeline">
         <div className="mp-scale"><b>Action and workstream</b><div>{days.map((d,i)=><span key={d}>{i%5===0&&i<days.length-1?i+1:null}</span>)}</div></div>
         {month.map(i=><button className="mp-bar" key={i.key} data-state={tag(i)} onClick={()=>change(i)}>
@@ -85,28 +88,32 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
             <span style={bar(i,days)} className={i.from===i.to?'mp-pin':''}/>
           </span>
         </button>)}
-        {!month.length&&<p>No matching actions or reviews this month.</p>}
+        {!month.length&&<p>No matching actions this month.</p>}
       </div>
+      {!!reviews.length&&<section aria-label="Workstream reviews"><h4>Review dates</h4>
+        <p>These reminders appear on your calendar. They don’t create actions.</p>
+        {reviews.map(line)}
+      </section>}
     </>}
     {!!behind.length&&<details><summary>Overdue · {behind.length}</summary>{behind.map(line)}</details>}
     {!!loose.length&&<details><summary>Unscheduled · {loose.length}</summary>{loose.map(line)}</details>}
-    <details><summary>All matching dates · {items.length-loose.length}</summary>
+    <details><summary>{view==='Calendar'?'All matching dates':'Dated actions'} · {items.length-loose.length}</summary>
       {items.filter(i=>i.from).map(i=><button key={i.key} className="mp-entry" onClick={()=>setDay(i.to)}>
         <span>{i.row.title} · {i.title}</span><span>{label(i.to,{day:'numeric',month:'short',year:'numeric'})} →</span>
       </button>)}
     </details>
     </>}
-    {draft&&<ScheduleEditor {...{draft,streams,client,owner}} cancel={()=>setDraft(undefined)} open={edit} commit={(row,date,action)=>{
+    {draft&&<ScheduleEditor {...{draft,streams,client,owner}} cancel={()=>setDraft(undefined)} open={edit} commit={(row,date,action,removed)=>{
       saved(row);setDraft(undefined);
       if(date)setDay(date);
       setPerson('');setStatus('All');
-      setNotice((action||'Review')+' saved in '+row.title+'.');
+      setNotice(removed?'Action removed. Restore it in the workstream.':(action||'Review')+' saved in '+row.title+'.');
     }}/>}
   </div>;
 }
 
 function ScheduleEditor({draft,streams,owner,client,cancel,open,commit}:{
-  draft:Draft;streams:Stream[];owner:string;client:string;cancel:()=>void;open:(s:Stream)=>void;commit:(row:Stream,date:string,action?:string)=>void;
+  draft:Draft;streams:Stream[];owner:string;client:string;cancel:()=>void;open:(s:Stream)=>void;commit:(row:Stream,date:string,action?:string,removed?:boolean)=>void;
 }){
   const modal=useRef<HTMLDialogElement>(null);
   const [row,setRow]=useState(draft.row);
@@ -115,6 +122,18 @@ function ScheduleEditor({draft,streams,owner,client,cancel,open,commit}:{
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   useEffect(()=>{const el=modal.current;if(!el)return;el.showModal();return ()=>el.close();},[]);
+  async function remove(){
+    if(!task||draft.create||busy)return;
+    setBusy(true);setError('');
+    try{
+      const update=deleteTask(row.plan,task.id);
+      const saved=await saveWork(owner,client,row.title,update,row);
+      if(saved.id!==row.id||saved.revision!==row.revision+1||saved.plan.actions.some(a=>a.id===task.id)||!saved.plan.deletedActions?.some(a=>a.id===task.id))
+        throw Error('Deletion not confirmed. Reopen My work to check.');
+      if(modal.current?.open)commit(saved,'',task.what,true);
+    }catch(e){setError(e instanceof Error?e.message:'Could not delete this action.');}
+    finally{setBusy(false);}
+  }
   async function save(){
     if(busy)return;
     if(task&&!task.what.trim()){setError('Enter the action.');return;}
@@ -147,6 +166,8 @@ function ScheduleEditor({draft,streams,owner,client,cancel,open,commit}:{
           </div>
           <label className="mw-check"><input type="checkbox" checked={task.done} onChange={e=>setTask({...task,done:e.target.checked})}/>Done</label>
         </>:<label>Review date<input type="date" value={review} onChange={e=>setReview(e.target.value)}/></label>}
+        {!task&&<p>Calendar reminder only. Clear the date and save to remove it.</p>}
+        {task&&!draft.create&&<DeleteButton label="action" detail={'Delete “'+draft.task?.what+'” from the tracker and schedule? Restore it in the workstream.'} remove={()=>void remove()}/>}
         {error&&<p role="alert">{error}</p>}
         <div className="mw-tools"><button type="button" onClick={cancel}>Cancel</button>
           {!draft.create&&<button type="button" onClick={()=>open(row)}>Open workstream</button>}

@@ -90,7 +90,8 @@ export function selectionPaper(client:string,items:ReturnType<typeof approved>):
 
 export function schedulePaper(client:string,view:string,day:string,items:Item[],filters:string):Paper{
   const {days,offset,first,last}=monthGrid(day);
-  const month=items.filter(i=>overlaps(i,first,last));
+  const dated=items.filter(i=>overlaps(i,first,last));
+  const month=view==='Calendar'?dated:dated.filter(i=>i.action);
   const title=view+' · '+new Date(day+'T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   return {name:client+' — '+title,landscape:true,draw:d=>{
     const main=add(d.body,'main');add(main,'small',client+' · PRIVATE · '+filters);add(main,'h1',title);
@@ -111,7 +112,7 @@ export function schedulePaper(client:string,view:string,day:string,items:Item[],
       }
     }
     const table=add(main,'table');const head=add(add(table,'thead'),'tr');
-    add(head,'th','Action and workstream');add(head,'th','Owner and dates');
+    add(head,'th',calendar?'Calendar item and workstream':'Action and workstream');add(head,'th','Owner and dates');
     if(!calendar){
       table.className='timeline';const scale=add(head,'th');
       for(let i=1;i<=days.length;i++)add(scale,'span',String(i)).style.width=100/days.length+'%';
@@ -124,7 +125,11 @@ export function schedulePaper(client:string,view:string,day:string,items:Item[],
       add(due,'small',item.from===item.to?item.from:item.from+' – '+item.to);
       if(!calendar)Object.assign(add(add(add(tr,'td'),'div'),'i').style,bar(item,days));
     }
-    if(!month.length)add(main,'p','No matching actions or reviews this month.');
+    if(!month.length)add(main,'p',calendar?'No matching dates this month.':'No matching actions this month.');
+    if(!calendar&&dated.length>month.length){
+      add(main,'h3','Review dates');
+      for(const item of dated.filter(i=>!i.action))add(main,'p',item.row.title+' · '+item.to);
+    }
     const unscheduled=items.filter(i=>!i.from);
     if(unscheduled.length)add(main,'h3','Unscheduled');
     for(const i of unscheduled)add(main,'p',[i.row.title,i.title,i.action?.who,i.done?'Done':'Open'].filter(Boolean).join(' · '));

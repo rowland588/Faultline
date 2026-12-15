@@ -5,8 +5,8 @@ import type {Source} from './continuity';
 
 export type FilingSource=Source & {cid?:string; workId?:string; via?:string; excerpt?:string};
 export type Finding={file?:{id:string;name:string;size:number};key:string;at:number;name:string;kind:string;excerpt:string};
-export type Collection={type:'evidence'|'presentation';title:string;entries:Finding[]};
-export type FileTo=Pick<Collection,'type'|'title'>;
+export type Collection={type:'evidence'|'presentation'|'pack';title:string;entries:Finding[];pack?:import('./clientPack').Pack};
+export type FileTo={type:'evidence'|'presentation';title:string};
 export const evidence:FileTo={type:'evidence',title:'Evidence'};
 export const draft=(title:string):FileTo=>({type:'presentation',title:title.trim().replace(/\s+/g,' ')});
 export const keyOf=(s:FilingSource)=>s.kind+'|'+s.href;

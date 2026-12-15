@@ -12,3 +12,17 @@
 .mw .dr-prepare .mw-check{padding:6px 10px;margin:6px 0;border-radius:9px;cursor:pointer}
 .mw .dr-prepare .mw-check:has(input:checked){background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .mw .dr-prepare .mw-check input{accent-color:var(--accent);flex-shrink:0}
+.mw .dr-cover{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;border:0;padding:0;min-inline-size:0}
+.mw .dr-cover legend{font-weight:750;font-size:clamp(22px,2vw,32px);margin-bottom:14px}
+.mw .dr-cover label,.mw .dr-sources label:not(.mw-check){display:grid;gap:6px;min-width:0}
+.mw .dr-cover :is(input,select,textarea),.mw .dr-sources textarea{width:100%;min-width:0;max-width:100%}
+.mw .dr-cover .dr-intro{grid-column:1/-1}
+.mw .dr-sources details{border-bottom:1px solid var(--line)}
+.mw .dr-prepare .dr-save{justify-content:flex-end}
+.mw .dr-prepare .dr-save strong{margin-right:auto}
+.mw .dr-prepare .dr-save .mw-main{margin-left:0}
+.mw .dr-prepare .dr-save small{flex-basis:100%}
+.mw .dr-jump,.mw .dr-file{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.mw .dr-file{margin:0;justify-content:space-between;border-bottom:1px solid var(--line)}
+.mw .dr-file .mw-check{flex:1 1 220px}
+.mw [data-pack]{scroll-margin-top:90px}

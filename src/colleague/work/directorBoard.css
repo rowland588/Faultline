@@ -22,3 +22,8 @@
 .dr-board .dr-mast button{background:white;color:#113950;font-size:16px}
 @media(max-width:600px){.dr-board .dr-heading{gap:10px}.dr-board .dr-number{font-size:1em}.dr-board .dr-proof{gap:8px}.dr-board .dr-proof button{width:100%}}
 @media print{.dr-board .dr-mast button{display:none}.dr-board .dr-proof button{color:#163650;padding:0;min-height:0}.dr-board article{break-inside:avoid}.dr-board .dr-mast,.dr-board .dr-mast .dr-kicker{color:#102d4c}}
+.dr-board .dr-message{font-size:1.08em;margin:22px 0;padding:0 16px;border-left:4px solid #087774}
+.dr-board .dr-proof>div{max-width:100%}
+.dr-board .dr-proof a{color:#075758;font-weight:700;text-underline-offset:4px}
+.dr-board .dr-proof p{font-size:.95em}
+@media print{.dr-board{padding:0;font-size:11pt}.dr-board .dr-mast{background:white;padding:0}.dr-board .dr-proof button{background:white}.dr-board h1{font-size:21pt}.dr-board h2{font-size:16pt}}

@@ -1,6 +1,7 @@
 import {useState} from 'react';
+import {PackCover,PackDownload,usePack,workspaceChoices} from './PackEditor';
 import {gradeFor,gradeLabel} from './grade';
-import {useReviewEvidence,type Proof} from './reviewFiles';
+import {showProof,type Proof} from './reviewFiles';
 import type {Stream} from './tracker';
 
 import {branchRows,outline} from './branches';
@@ -35,15 +36,19 @@ export function directorUpdate(row:Stream,rows:Stream[],files:Map<string,Proof>)
 export function DirectorReview({rows,client,owner,show,tree,edit}:{
   rows:Stream[];client:string;owner:string;show:(w:Window)=>void;tree:(s:Stream)=>void;edit:(s:Stream)=>void;
 }){
-  const [picked,setPicked]=useState(new Set<string>());
+  const pack=usePack(owner,client);
+  const {selection:picked,cover}=pack.draft;
+  const valid:string[]=[];
   const [preview,setPreview]=useState<Update[]>();
   const [error,setError]=useState('');
-  const files=useReviewEvidence(client,owner,true);
+  const files=pack.files;
   const key=(s:Stream,kind:string,k='')=>JSON.stringify([s.id,s.revision,kind,k]);
-  const choose=(id:string,name:string)=><label key={id} className="mw-check">
+  const choose=(id:string,name:string)=>{
+    if(picked.has(id))valid.push(id);
+    return <label key={id} className="mw-check">
     <input type="checkbox" checked={picked.has(id)} onChange={e=>{
-      const next=new Set(picked);if(e.target.checked)next.add(id);else next.delete(id);setPicked(next);
-    }}/>{name}</label>;
+      const next=new Set(picked);if(e.target.checked)next.add(id);else next.delete(id);pack.change({selection:next});
+    }}/>{name}</label>;};
   const work=rows.filter(s=>s.plan.kind!=='tree'&&!s.plan.collection);
   const trees=rows.filter(s=>!s.plan.collection&&s.plan.outcome?.trim()&&s.plan.conditions?.some(c=>c.text.trim()));
   const updates:Update[]=[];
@@ -59,6 +64,7 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
       <div className="dr-tools">{choose(key(s,'summary'),'Include this update')}
         <button onClick={()=>edit(s)}>Edit workstream</button></div>
       {!!missing&&<p>{missing} linked items unavailable. Excluded from this review.</p>}
+      {!!proof.length&&<p>Linked evidence · {proof.map(f=>f.file.name).join(' · ')}</p>}
       {included&&<>
         {!!actions.length&&<details><summary>Choose individual actions ({actions.length})</summary>
           {actions.map(a=>choose(key(s,'action',a.id),a.label))}
@@ -100,34 +106,54 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
       })}
     </section>;
   });
-  const selectedFiles=[...files].filter(([k])=>picked.has('file:'+k)).map(([,file])=>file);
+  const workspace=workspaceChoices(pack,updates,choose);
+  const library=[...files,...pack.slides];
+  const standalone=library.map(([k,f])=><div className="dr-file" key={k}>
+    {choose('file:'+k,f.name+(f.original?' (whole file)':''))}
+    {(f.original||f.excerpt)?<button type="button" aria-label={'Inspect '+f.name} onClick={()=>showProof(document,[f])}>Inspect</button>:<small>Title only</small>}
+  </div>);
+  const selectedFiles=library.filter(([k])=>picked.has('file:'+k)).map(([,file])=>file);
   if(selectedFiles.length)updates.push({title:'Selected evidence',status:'Findings',need:'',progress:'',finding:'',next:'',review:'',actions:[],proof:selectedFiles});
-  const incomplete=updates.some(u=>!fields(u).some(([,text])=>text)&&!u.actions.length&&!u.proof.length);
+  const incomplete=!cover.title.trim()||updates.some(u=>!u.steps?.length&&!u.source&&!fields(u).some(([,text])=>text)&&!u.actions.length&&!u.proof.length);
   const top=()=>document.querySelector('dialog.mw-space[open]')?.scrollTo(0,0);
   if(preview)return <>
     <div className="dr-controls"><h3>Private preview</h3>
       <button onClick={()=>{setPreview(undefined);setError('');top();}}>Change selection</button>
       <button className="mw-main" onClick={()=>{
-        const view=display(client,preview);if(view)show(view);else setError('Allow pop-ups to present the review.');
+        const view=display(client,preview,cover);if(view)show(view);else setError('Allow pop-ups to present the review.');
       }}>Approve and present</button>
+      <PackDownload pack={pack} updates={preview}/>
     </div>
     {error&&<p role="alert">{error}</p>}
-    <DirectorBoard client={client} updates={preview}/>
+    <DirectorBoard client={client} cover={cover} updates={preview}/>
   </>;
+  if(!pack.ready)return pack.error?<p role="alert">{pack.error}</p>:<p role="status">Opening your work and evidence…</p>;
   return <div className="dr-prepare">
-    <h3>Director review</h3>
+    <fieldset disabled={pack.busy} style={{border:0,padding:0,minWidth:0}}>
+    <PackCover pack={pack}/>
+    <nav className="dr-jump" aria-label="Pack contents">
+      {([['Workstreams',work.length],['Lever Trees',trees.length],['Evidence & presentations',library.length],['Workspace items',pack.sources.length]] as const).map(([area,count])=>
+        <button key={area} type="button" disabled={!count} onClick={e=>e.currentTarget.closest('fieldset')?.querySelector('[data-pack="'+area+'"]')?.scrollIntoView({block:'start'})}>{area} · {count}</button>)}
+    </nav>
     <p>Choose the work, business conditions and evidence to show. Notes and unselected actions stay private.</p>
-    {!trees.length&&!work.length&&!files.size&&<p>No updates available yet. Build a Lever Tree, save a finding in Evidence or add a workstream.</p>}
+    {!trees.length&&!work.length&&!library.length&&!pack.sources.length&&<p>No updates available yet. Build a Lever Tree, save a finding in Evidence or add a workstream.</p>}
     <div className="dr-columns">
-      {!!work.length&&<div><h4>My work</h4>{cards}</div>}
-      {!!trees.length&&<div><h4>Business conditions</h4>{branches}</div>}
+      {!!work.length&&<div data-pack="Workstreams"><h4>My work</h4>{cards}</div>}
+      {!!trees.length&&<div data-pack="Lever Trees"><h4>Business conditions</h4>{branches}</div>}
     </div>
-    {!!files.size&&<details><summary>Choose separate evidence ({files.size})</summary>
-      {[...files].map(([k,f])=>choose('file:'+k,f.name+(f.original?' (whole file)':'')))}
-    </details>}
-    <div className="dr-controls">
-      {incomplete&&<span>Choose an action or evidence for the empty update, or add a finding.</span>}
-      <button className="mw-main" disabled={!updates.length||incomplete} onClick={()=>{setPreview(updates);top();}}>Preview updates ({updates.length})</button>
+    {!!library.length&&<section data-pack="Evidence & presentations"><h4>Evidence & presentations</h4>
+      {standalone}
+    </section>}
+    {!!pack.missing&&<p>{pack.missing} items unavailable in this workspace. Excluded from this pack.</p>}
+    <div data-pack="Workspace items">{workspace}</div>
+    </fieldset>
+    {picked.size>valid.length&&<p role="status">Some previous choices changed or are unavailable. Only the current selections will be included.</p>}
+    <div className="dr-controls dr-save">
+      {pack.error&&<p role="alert">{pack.error}</p>}
+      {incomplete&&<small>{!cover.title.trim()?'Name this pack.':'Choose an action or evidence for the empty update, or add a finding.'}</small>}
+      {pack.notice&&<strong role="status">{pack.notice}</strong>}
+      <button disabled={!pack.ready||pack.busy||!cover.title.trim()} onClick={()=>void pack.save(valid)}>{pack.busy?'Saving…':'Save pack'}</button>
+      <button className="mw-main" disabled={!updates.length||incomplete||pack.busy} onClick={()=>{setPreview(updates);top();}}>Preview updates ({updates.length})</button>
     </div>
   </div>;
 }

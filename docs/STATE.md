@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Named stakeholder packs and workstream recovery · 15 December 2026
+
+Client pack replaces Director review in the private workspace. A pack is a revision-checked collection under the current owner and customer. It saves the cover and selections, never a standing approval. Reopen the draft to revise it. Check selected sources after changes. The detached screen and offline file use the same approved board. A ZIP adds selected originals only, with a 150 MB combined file limit. No email, public workspace URL, live access grant, model call or database migration. This is a snapshot for Rowland to share.
+
+The previous planner made a review date look like a task. Calendar retains reminders. Gantt and its printed copy separate them from action bars. Saved workstreams can be moved to a recoverable bin, excluded from loadWork, the private briefing and packs. Saved tasks can be removed in the tracker and from dated views, then restored in the tracker. Preserve the revision and task IDs across recovery. A deleted workstream keeps its name reserved.
+
+Synthetic phone and desktop acceptance in luna-evidence-review and luna-planner inspected the renamed recipient and revision after reload, the approved clip bytes and offline HTML, the capacity result of 48 against 60, exclusions, zero-action reminders and printed output, deletion, cancellation and recovery. Tests stub database and storage. They provide no real tenant or physical printer evidence. Follow issue #221 for release status.
+
 ## Printing and director briefing · 15 December 2026
 
 Print A3 on a saved or in-progress Lever Tree uses the existing landscape diagram. To limit disclosure, select branches and grades for a client review and print the selection instead. The private workstream list, action tracker, Calendar and Gantt all have their own print action, preserving the current view and filters. These print copies exclude private notes and chat. On a device the browser controls the printer and Save as PDF.
