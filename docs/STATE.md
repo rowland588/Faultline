@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Private morning production review · 15 December 2026
+
+The daily briefing now uses the active customer’s saved operations reviews and repeats source checks before discussing a selected edition. Independent dashboard results stay separate. Comparable approved figures use the existing approved review rules. A walk can add corrected observations and linked actions when its line is unique. A shared line alone does not establish a common shift. When no board qualifies, the briefing still shows the latest available recorded measure from the customer’s active memory.
+
+Exercise scripts/acceptance/luna-decision-evidence.mjs and luna-private-day.mjs together. The simulated browser checks the corrected total of 340 against 325 approved, a 12-minute walk observation separate from 35 logged minutes, a completed check with no comparison, mismatched customers, a stale edit and a return to the original dashboard. Follow-up requests are intercepted. Real speech, provider reasoning and connector freshness need separate evidence. The demo’s morning example uses invented figures only. Verify release status in issue #221.
+
 ## Customer walks and evidence for review · 15 December 2026
 
 Workspace entry points reuse the active customer, walk, artifacts and scoped workbook register. Workbook removal marks only the registration with inBinAt. Restoration preserves IDs. A separate private Evidence collection and named presentations use revision checks on consultant_workstreams, filtered out of loadWork and ordinary private task lists. A finding holds an excerpt or an editable summary with a source key, never a copy of the chat. The source must remain available to present its finding. Filing commands run locally before model dispatch. Check the integrated room example with “Show me the client workspace”.
