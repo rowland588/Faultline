@@ -372,7 +372,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <button className="mw-row" onClick={()=>edit(s)}>
               <span><small>{s.plan.status} <strong>{attention(s.plan)}</strong></small><b>{s.title}</b></span>
               <span>{s.plan.next||'Add next step'}{s.plan.supports && <small>{options.find(o=>o.key===s.plan.supports)?.label}</small>}</span>
-              <span>{s.plan.review?'Review '+date(s.plan.review):'No review date'}<small>{s.plan.actions.filter(a=>!a.done).length} open · {s.plan.actions.filter(a=>a.done).length} done</small></span>
+              <span>{s.plan.review?'Review '+date(s.plan.review):'No review date'}<small>{s.plan.actions.length} {s.plan.actions.length===1?'action':'actions'} · {s.plan.actions.filter(a=>!a.done).length} open · {s.plan.actions.filter(a=>a.done).length} done</small></span>
             </button>
             <div className="mw-work-actions">
               {s.plan.actions.map(a=><label className="mw-check" key={a.id}><input type="checkbox" checked={a.done} disabled={busy} onChange={e=>void togglePrivateAction(s,a.id,e.target.checked)}/><span>{a.what}<small>{[a.who,a.due&&date(a.due)].filter(Boolean).join(' · ')}</small></span></label>)}
