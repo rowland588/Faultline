@@ -1,3 +1,5 @@
+import {printCopy} from '../lib/workspacePrint.mjs';
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -29,7 +31,7 @@ try {
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  await page.locator('.mw-open').click();await click('Lever Trees');
+  await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
   await panel.getByLabel('Tree name').fill('Quality');
@@ -56,13 +58,14 @@ try {
   }
   await click('A3 preview');await panel.locator('svg').getByText(/1\.1\.1\.2 +Record calibration/).waitFor();
   await panel.locator('svg').getByText(/Compare shifts/).waitFor();
+  await printCopy(page,click,'Print A3',/Record calibration.*Compare shifts.*Unselected objective 5/,/Save tree|Back to editor/);
   await click('Visual tree');await click('Save tree');
   await panel.getByText('Open visual tree').waitFor();
   assert.equal(rows[0].plan.actions.length,0);
   assert.equal(rows[0].plan.conditions.length,5);
   assert.equal(rows[0].plan.steps.length,5);
   await page.reload();await page.setViewportSize({width:1360,height:880});
-  await page.locator('.mw-open').click();await click('Lever Trees');await click('Open visual tree');
+  await workspaceDoor(page);await click('Lever Trees');await click('Open visual tree');
   assert.equal(await panel.getByLabel('Step 1.2',{exact:true}).inputValue(),'Compare shifts');
   assert.equal(await panel.getByLabel('Step 1.1.1.2',{exact:true}).inputValue(),'Record calibration');
   assert.equal(rows.length,1);
@@ -122,6 +125,7 @@ try {
   await panel.getByLabel(/Lever Tree · Reduce giveaway/).check();
   await panel.getByLabel(/Variation is measured/).check();
   await click('Preview selection');
+  await printCopy(page,click,'Print selection',/Compare shifts/,/Unselected objective|Prepare the sample log/);
   const popup=page.waitForEvent('popup');
   await click('Approve and present');
   const view=await popup;
@@ -142,7 +146,7 @@ try {
   const agreed=structuredClone(business.plan.actions[0]);
   const reopenPlan=async()=>{
     await page.reload();
-    await page.locator('.mw-open').click();await click('Lever Trees');
+    await workspaceDoor(page);await click('Lever Trees');
     await panel.locator('summary').filter({hasText:'Meeting actions'}).click();
   };
   await reopenPlan();

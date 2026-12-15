@@ -247,14 +247,14 @@ export async function demoAnswer(
       {label:'Action · check scales',value:'8–10 December · complete'},
       {label:'Practice · weigh every batch',value:'10% · In its infancy'},
       {label:'Next review',value:'15 December · sample both shifts'}
-    ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Choose which grades and evidence to present on the Lever Tree.'};
+    ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Only scheduled actions get Gantt bars. Review reminders sit separately. You can restore deleted actions in the tracker. Print the filtered schedule for yourself. Choose which grades and evidence to present on the Lever Tree, then print the selected branches in A3 landscape.'};
   }
-  if (/\bdirector review\b/.test(s)) {
-    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Director review',rows:[
+  if (/\b(?:director review|client pack)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Client pack',rows:[
       {label:'Need',value:'Consistent checks on both shifts'},
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
-    ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Director review, choose the update and the supporting photograph, then approve the preview.'};
+    ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
   }
   if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[
@@ -268,7 +268,7 @@ export async function demoAnswer(
       {label:'Line walks',value:'Wrapper stop · 12 minutes'},
       {label:'Evidence',value:'Walk report and scale photograph'},
       {label:'Client review',value:'Scale photograph selected · private notes excluded'}
-    ]},words:'Open Line walks in the client workspace. Close a section to return to the same customer. File the report in Evidence. Link the photograph to a condition or action in the Lever Tree. Select it for the review, then open Evidence on the tree to show it to the team.'};
+    ]},words:'Open Client workspace from the sidebar. Projects & tools holds saved line capacity results. Add a result to Evidence to explain the constraint. Open Line walks in the client workspace. Close a section to return to the same customer. File the report in Evidence. Link the photograph to a condition or action in the Lever Tree. Select it for the review, then open Evidence on the tree to show it to the team.'};
   }
   if (/\b(?:approved (?:review|figures)|corrected (?:workbook|spreadsheet|figures))\b/.test(s)) {
     const {reviewMovement}=await import('./consultantReview');

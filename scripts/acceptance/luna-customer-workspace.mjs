@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {operationsReviewFiles} from '../workbook/operations-review-fixture.mjs';
 import assert from 'node:assert/strict';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -48,7 +49,7 @@ try {
   await page.goto('about:blank');
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
-  await page.locator('.mw-open').click();
+  await workspaceDoor(page);
   await panel.getByRole('button',{name:'Data & analysis'}).click();
   await panel.locator('.mw-file').first().waitFor({timeout:15000});
   assert.match(await panel.innerText(),/Packing Plan/);
@@ -64,7 +65,7 @@ try {
   await panel.locator('.mw-file').filter({hasText:/Dashboard/}).first().click();
   await page.frameLocator('[data-artifact-preview]').locator('[data-operations-review]').getByText(/325 of 370 units/).waitFor({timeout:16000});
   await page.goto('about:blank');await t.go('#/ai');
-  await page.locator('.mw-open').click();
+  await workspaceDoor(page);
   await panel.getByRole('button',{name:'Data & analysis'}).click();
   await panel.locator('.mw-file').filter({hasText:'Bakery pack review'}).first().click();
   await page.frameLocator('[data-artifact-preview]').getByText('Bakery pack review').waitFor({timeout:16000});

@@ -84,7 +84,7 @@ export async function allSources(): Promise<Source[]> { return sourcesOf(await l
  * workbook capabilities) and so does the list beside her (colleague/LunaFiles). Nothing is deleted or rewritten by archiving.
  * IN A CHAT (24 November): only that chat's files, and when the chat is in a Luna work folder, that folder's library — never
  * another chat's, never another project's (colleague/lunaFolder). The customer guard still holds first. */
-export interface HandNow { /** the customer chosen ('' = all shown, or only one named) */ client: string; /** archived customers, by key */ archived: Set<string>; /** customers in use, by name */ clients: string[] }
+export interface HandNow { personal?:boolean; /** the customer chosen ('' = all shown, or only one named) */ client: string; /** archived customers, by key */ archived: Set<string>; /** customers in use, by name */ clients: string[] }
 export type SourceStanding = { in: true; customer: string } | { in: false; why: 'archived' | 'other'; customer: string };
 
 /** Whose a file is, as said: its own customer, else its line's, else the only customer there is. */
@@ -97,6 +97,7 @@ export function standingOf(s: Source, ac: HandNow, lineClient: (id?: string) => 
   const customer = customerOfSource(s, ac, lineClient);
   if (!customer) return { in: true, customer: '' };
   if (ac.archived.has(customerKey(customer))) return { in: false, why: 'archived', customer };
+  if (ac.personal) return { in: false, why: 'other', customer };
   if (ac.client && customerKey(customer) !== customerKey(ac.client)) return { in: false, why: 'other', customer };
   return { in: true, customer };
 }
@@ -112,6 +113,7 @@ export async function ownerFor(lineId?: string, conversationCustomer?: string): 
   if (line?.clientName?.trim()) return { owner: line.clientName.trim() };
   if (conversationCustomer?.trim()) return { owner: conversationCustomer.trim() };
   const ac = await activeClientNow();
+  if (ac.personal) return { owner: '' };
   if (ac.client) return { owner: ac.client };
   if (ac.clients.length > 1) return { ask: ac.clients };
   return { owner: ac.clients[0] ?? '' };
@@ -195,7 +197,7 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
      customer in hand; else the only customer in use. (Several in use, none in hand, no line: the person is asked before it is read —
      ownerFor, colleague/WhoseSheet.) So it is put away and brought back with its customer. */
   const ac = await activeClientNow();
-  const owner = f.client?.trim() || line?.clientName?.trim() || ac.client || (ac.clients.length === 1 ? ac.clients[0] : '');
+  const owner = f.client?.trim() || line?.clientName?.trim() || ac.client;
   if (had) {
     /* a file already in the register keeps the customer it was connected under — reading it again (another device, a read carried on)
        never moves it to whichever customer happens to be in hand */

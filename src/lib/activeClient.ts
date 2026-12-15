@@ -25,6 +25,8 @@ import { archivedKeys, customerKey, customersOf, type Customer } from './custome
 
 export const CLIENT_KEY = 'faultline.client';
 
+// Explicitly outside customer work. Distinct from the historical All customers choice.
+export const PERSONAL = '\u0000personal';
 const listeners = new Set<() => void>();
 
 /** The client chosen on this device — '' when none (All customers). */
@@ -61,6 +63,7 @@ export const clientOfLine = (w: Pick<Workspace, 'clientName'> | undefined): stri
 
 /** The active client among the clients named: none or the one when there are 0 or 1; the one chosen when it is still named; else ''. */
 export function activeClientOf(clients: readonly string[], stored: string): string {
+  if (stored === PERSONAL) return '';
   if (clients.length <= 1) return clients[0] ?? '';
   return clients.includes(stored) ? stored : '';
 }
@@ -108,7 +111,8 @@ export function clientScope(lines: readonly Workspace[], jobLines: readonly JobL
     .filter((c, i, all) => !hidden(c) && all.findIndex(x => customerKey(x) === customerKey(c)) === i).sort((a, b) => a.localeCompare(b));
   const client = activeClientOf(clients, stored);
   const several = clients.length > 1;
-  const filtering = several && !!client;
+  const personal = stored === PERSONAL;
+  const filtering = personal || (several && !!client);
   const byLine = new Map(lines.map(w => [w.id, clientOfLine(w)]));
   const byProject = new Map<string, string[]>();
   for (const l of jobLines) {
@@ -124,12 +128,12 @@ export function clientScope(lines: readonly Workspace[], jobLines: readonly JobL
   /* of an archived customer only — never shown, whichever client is active */
   const away = (cs: string[]) => cs.length > 0 && cs.every(hidden);
   return {
-    clients, client, several, filtering, all: several && !client,
+    clients, client, several, filtering, all: !personal && several && !client,
     lineClient, projectClients,
     whose: r => whoseAll(r).join(', '),
     line: id => !hidden(lineClient(id)) && (!filtering || lineClient(id) === client),
-    project: id => !away(projectClients(id)) && (!filtering || projectClients(id).includes(client)),
-    record: r => !away(whoseAll(r)) && (!filtering || whoseAll(r).includes(client)),
+    project: id => !away(projectClients(id)) && (personal ? !projectClients(id).length : !filtering || projectClients(id).includes(client)),
+    record: r => !away(whoseAll(r)) && (personal ? !whoseAll(r).length : !filtering || whoseAll(r).includes(client)),
     projectOf: (id, c) => !away(projectClients(id)) && (!several || projectClients(id).includes(c)),
     recordOf: (r, c) => !away(whoseAll(r)) && (!several || whoseAll(r).includes(c)),
     archived: (customers ?? []).filter(c => c.archived),
@@ -156,13 +160,14 @@ export function placeInClient(s: ClientScope, to: string): boolean {
 export const clientBand = (s: ClientScope): string => (s.filtering ? s.client : s.all ? 'All customers' : '');
 
 /** The active client read once, no hook — what Luna is told (colleague/turnRules): '' and several false when one or none is named. */
-export async function activeClientNow(): Promise<{ client: string; several: boolean; site?: string; archived: Set<string>; /** Every customer in use (not archived), by name. */ clients: string[] }> {
+export async function activeClientNow(): Promise<{ personal?: boolean; client: string; several: boolean; site?: string; archived: Set<string>; /** Every customer in use (not archived), by name. */ clients: string[] }> {
   const db = await import('../db');
   const [lines, studies] = await Promise.all([db.listWorkspaces(), db.listAllStudies()]);
   const customers = customersOf(lines, studies);
-  const s = clientScope(lines, [], chosen(), customers);
+  const stored = chosen();
+  const s = clientScope(lines, [], stored, customers);
   const site = s.client ? customers.find(c => customerKey(c.name) === customerKey(s.client))?.site : undefined;
-  return { client: s.client, several: s.several, ...(site ? { site } : {}), archived: archivedKeys(customers), clients: customers.filter(c => !c.archived).map(c => c.name) };
+  return { ...(stored===PERSONAL?{personal:true}:{}), client: s.client, several: s.several, ...(site ? { site } : {}), archived: archivedKeys(customers), clients: customers.filter(c => !c.archived).map(c => c.name) };
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */

@@ -1,6 +1,12 @@
 # Faultline — page contracts
 
-## Customer home and director review · 15 December 2026
+## Client pack and action tracker · 15 December 2026
+
+Client workspace → Client pack (also in My work) opens private preparation for the current customer. My work and Lever Trees show the saved updates, progress and business needs. Evidence and presentation items can be inspected here. Across the workspace adds selected titles, dates, takeaways and optional recorded figures. Name the pack, add Prepared for and an opening message, save it and reopen under Saved packs. Preview and approve again for each presentation or download. An HTML update opens offline. When whole files are approved the ZIP contains index.html and the selected originals. Extract the ZIP before opening. For a PDF use Print review on the separate presentation.
+
+My work → Workstreams → Action tracker supports Delete action and restoration under Deleted actions. Save the workstream to apply tracker edits. Confirming Delete workstream moves the last saved version and any embedded tree to Deleted workstreams. Independent trees, evidence and other customers are unchanged. Calendar and Gantt edits commit on confirmation. Gantt bars refer only to dated actions. Review dates appear separately below the chart and on the calendar. Workstream rows show total, open and done.
+
+## Customer home and separate tree review · 15 December 2026
 
 Close or Escape from a section returns to the eight customer choices and restores focus. Exit workspace leaves. Editing keeps the separate Cancel and Save controls. The existing Evidence → Presentations flow and original downloads remain.
 
@@ -8,7 +14,7 @@ Use Status on a condition or step for a percentage and practice judgement. Prese
 
 ## Client workspace → My work · 15 December 2026
 
-Workstreams opens the private tracker. Calendar shows the selected day across workstreams. Gantt spans actual recorded start and due dates, with one-day markers for single dates and reviews. Choose a day and + Action, select an item to edit it, or open Unscheduled. An unconfirmed save must never be shown as a success. Workstream, owner and completion filters apply to both schedule views.
+Workstreams opens the private tracker. Calendar shows the selected day across workstreams. Gantt spans actual recorded start and due dates, with one-day markers for single action dates. Choose a day and + Action, select an item to edit it, or open Unscheduled. An unconfirmed save must never be shown as a success. Workstream, owner and completion filters apply to both schedule views.
 
 Grade a condition or any step in the visual or form editor. Completion and practice are separate, optional judgements. Save the tree to keep them. Private A3 views show the current grades. Client review from My work lets you select a business step, actions, trees and individual grades and evidence before preview. Only selected material goes to the meeting screen. Rewording a step hides an earlier assessment until reviewed. Completing a personal action does not grade the business or turn proposals into commitments.
 

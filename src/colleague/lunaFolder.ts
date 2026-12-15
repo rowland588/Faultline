@@ -42,11 +42,11 @@ export function customerOfChat(s: Pick<ToolStudy, 'facts'>, lineClient: (id?: st
 
 export type FolderStanding = { in: true; customer: string } | { in: false; why: 'archived' | 'other'; customer: string };
 
-export function standingOfNamed(customer: string, ac: { client: string; archived: ReadonlySet<string>; clients: readonly string[] }, key: (c: string) => string): FolderStanding {
+export function standingOfNamed(customer: string, ac: { personal?: boolean; client: string; archived: ReadonlySet<string>; clients: readonly string[] }, key: (c: string) => string): FolderStanding {
   const name = customer.trim();
   if (!name) return { in: true, customer: '' };
   if (ac.archived.has(key(name))) return { in: false, why: 'archived', customer: name };
-  if (ac.client && key(name) !== key(ac.client)) return { in: false, why: 'other', customer: name };
+  if (ac.personal || (ac.client && key(name) !== key(ac.client))) return { in: false, why: 'other', customer: name };
   return { in: true, customer: name };
 }
 

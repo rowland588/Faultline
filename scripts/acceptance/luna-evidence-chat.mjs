@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -59,7 +60,7 @@ try {
     assert.deepEqual(row.plan.actions,[]);
   }
   await page.goto('about:blank');await t.go('#/ai');
-  await page.locator('.mw-open').click();
+  await workspaceDoor(page);
   const panel=page.locator('dialog.mw');
   const click=name=>panel.getByRole('button',{name,exact:true}).click();
   await click('My work');
@@ -70,7 +71,7 @@ try {
   await panel.getByText(/The belt stopped/).waitFor();
   await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.goto('about:blank');await t.go('#/ai');
-  await page.locator('.mw-open').click();await click('Evidence');
+  await workspaceDoor(page);await click('Evidence');
   await panel.getByText(/Keep findings here/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/belt stopped|Oven study/);
   await click('Presentations');

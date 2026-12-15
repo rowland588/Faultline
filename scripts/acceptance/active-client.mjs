@@ -74,7 +74,7 @@ await t.go('#/room', 3000);
 await choose('Branston');
 const menuItems = async () => { await page.locator('.nv-client-b').click(); await page.waitForTimeout(200); const x = await page.locator('.nv-client-list [role=menuitemradio] b').allInnerTexts(); await page.keyboard.press('Escape'); return x; };
 const items = await menuItems();
-ok(await t.words('.nv-client-l') === 'Branston' && JSON.stringify(items) === JSON.stringify(['Branston', 'Business B', 'All customers']),
+ok(await t.words('.nv-client-l') === 'Branston' && JSON.stringify(items) === JSON.stringify(['Branston', 'Business B', 'Personal', 'All customers']),
   `2 two clients: the top bar says "${await t.words('.nv-client-l')}", its menu ${items.join(' · ')}`);
 ok((await t.words('.part-head h1, .fq-hero h1')) === 'Branston', '2 the Lines tab still titled Branston with Branston active');
 

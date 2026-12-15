@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { setActiveClient, type ClientScope } from '../lib/activeClient';
+import { PERSONAL, setActiveClient, type ClientScope } from '../lib/activeClient';
 import { useMenu } from './parts';
 import { Icon } from './Icon';
 import { nav } from '../state/useRoute';
@@ -24,7 +24,7 @@ export function ClientSwitch({ cs, here = [], onGoTo, always = false }: {
   const { inHand } = useVisits();
   if (!cs.ready || (!always && !cs.several && !inHand)) return null;
   const pick = (c: string) => { m.setOpen(false); setActiveClient(c); if ((here.length && !here.includes(c)) || location.hash.startsWith('#/visit/')) nav('/ai?find=work'); };
-  const now = cs.client || (cs.several ? 'All customers' : 'Customers');
+  const now = cs.client || (cs.filtering ? 'Personal' : cs.several ? 'All customers' : 'Customers');
   const currentVisit = inHand && cs.client && customerKey(inHand.client) === customerKey(cs.client) ? inHand : undefined;
   return (
     <div className="part-menu nv-client" ref={m.box} data-client-switch={cs.client}>
@@ -35,12 +35,15 @@ export function ClientSwitch({ cs, here = [], onGoTo, always = false }: {
       </button>
       {m.open && (
         <div className="part-menu-list nv-client-list" role="menu" id={id} aria-label="Which customer">
-          {cs.several && cs.clients.map(c => (
+          {cs.clients.map(c => (
             <button key={c} type="button" role="menuitemradio" aria-checked={cs.client === c} className={'part-menu-i' + (cs.client === c ? ' is-on' : '')} onClick={() => pick(c)}>
               <b>{c}</b>
             </button>
           ))}
-          {cs.several && <button type="button" role="menuitemradio" aria-checked={!cs.client} className={'part-menu-i' + (!cs.client ? ' is-on' : '')} onClick={() => pick('')}>
+          <button type="button" role="menuitemradio" aria-checked={cs.filtering && !cs.client} className={'part-menu-i' + (cs.filtering && !cs.client ? ' is-on' : '')} onClick={() => pick(PERSONAL)}>
+            <b>Personal</b>
+          </button>
+          {cs.several && <button type="button" role="menuitemradio" aria-checked={cs.all} className={'part-menu-i' + (!cs.client ? ' is-on' : '')} onClick={() => pick('')}>
             <b>All customers</b>
           </button>}
           {currentVisit ? <button type="button" role="menuitem" className="part-menu-i" data-customer-visit={currentVisit.id}

@@ -1,5 +1,31 @@
 # Luna — current state, 2 December 2026
 
+## Following an answer during layout changes · 15 December 2026
+
+A browser can deliver the scroll event after the next words arrive. The conversation now checks the previous end position in layout, resumes following when the reader returns there and follows changes in the size of the reply and viewport. Scrolling up still pauses following, including through Stop. The desktop and phone stream simulation checks a longer continuation against the settled and initial height, plus saved turns. See #221 for the published result and any outstanding verification.
+
+## Named stakeholder packs and workstream recovery · 15 December 2026
+
+Client pack replaces Director review in the private workspace. A pack is a revision-checked collection under the current owner and customer. It saves the cover and selections, never a standing approval. Reopen the draft to revise it. Check selected sources after changes. The detached screen and offline file use the same approved board. A ZIP adds selected originals only, with a 150 MB combined file limit. No email, public workspace URL, live access grant, model call or database migration. This is a snapshot for Rowland to share.
+
+The previous planner made a review date look like a task. Calendar retains reminders. Gantt and its printed copy separate them from action bars. Saved workstreams can be moved to a recoverable bin, excluded from loadWork, the private briefing and packs. Saved tasks can be removed in the tracker and from dated views, then restored in the tracker. Preserve the revision and task IDs across recovery. A deleted workstream keeps its name reserved.
+
+Synthetic phone and desktop acceptance in luna-evidence-review and luna-planner inspected the renamed recipient and revision after reload, the approved clip bytes and offline HTML, the capacity result of 48 against 60, exclusions, zero-action reminders and printed output, deletion, cancellation and recovery. Tests stub database and storage. They provide no real tenant or physical printer evidence. Follow issue #221 for release status.
+
+## Printing and director briefing · 15 December 2026
+
+Print A3 on a saved or in-progress Lever Tree uses the existing landscape diagram. To limit disclosure, select branches and grades for a client review and print the selection instead. The private workstream list, action tracker, Calendar and Gantt all have their own print action, preserving the current view and filters. These print copies exclude private notes and chat. On a device the browser controls the printer and Save as PDF.
+
+Director review can include a business condition and specific proposed steps without generating private actions. Explicitly select evidence on a workstream, a supported business step or a chosen tree branch. The preview and approved screen use the same renderer. Print review uses the approved screen. Exercise luna-visual-tree and luna-planner with PDF extraction, and luna-evidence-review for business conditions, progress, selected media and presentation isolation.
+
+## Full-screen client workspace and saved tool results · 15 December 2026
+
+The Luna sidebar opens Client workspace on desktop and mobile. Close returns to the same customer home. Exit workspace returns to a new Personal conversation. Opening a customer conversation, walk or file inside the workspace retains that customer. A personal session explicitly overrides the old single-customer default. Old work keeps its original attribution. All customers remains a separate choice.
+
+Projects & tools now includes the same line capacity and line standard records that the toolkit holds. Capacity uses the existing calculation. File it with Evidence → Add evidence to keep a dated finding alongside the original link. A subsequent edit changes the current reading and flags a source change while preserving the filed figure. Work with neither customer, line nor project stays unassigned. No customer role, access or storage migration.
+
+Exercise luna-planner, luna-private-day, luna-my-work and luna-evidence-review. In the fictional capacity case, a divider at 70 and a packer at 48 give 48 against a 60 target, a shortfall of 12. After the packer reaches 55 the current shortfall is 5. Also verify a project-only standard and exclusion of conflicting and unassigned records. The simulated personal answer checks attribution, not model quality.
+
 ## Customer workspace and director review · 15 December 2026
 
 The customer home has eight sections and Director review. Closing a section returns to that customer. Only Exit workspace leaves the home. Projects & tools holds lines, projects, studies and documents. Conversations owns chat history. Line walks owns walk capture and return.

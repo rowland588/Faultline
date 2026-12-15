@@ -5,10 +5,13 @@ import {figures} from './continuity';
 import {resultLineId} from '../../lib/data/outputs';
 import {useEffect,useState} from 'react';
 import {productionLines} from '../../lib/lines';
+import {standardHref} from '../../tools/linestandard/standard';
+import {analyse} from '../../tools/linebalance/capacity';
+import {shortSays} from '../../tools/linebalance/capacitySays';
 import {studyHref} from '../../lib/studyLinks';
 import {handScope} from '../../capabilities/hand';
 import {isNote,captureLabel} from '../note';
-import {allProjects,listAllStudies,listWorkspaces,onDataChange} from '../../db';
+import {allProjects,listAllStandards,listAllStudies,listWorkspaces,onDataChange} from '../../db';
 import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {outputsOfConversation,sourcesInHand} from '../../capabilities/data';
@@ -23,7 +26,7 @@ export function belongsTo(client:string,...owners:(string|undefined)[]){
   return !!named.length && named.every(name=>name===customerKey(client));
 }
 export async function customerFiles(client:string,includeRemoved=false,filing=false){
-  const [studies,lines,files,scope,projects]=await Promise.all([listAllStudies(),listWorkspaces(),sourcesInHand(),handScope(),allProjects()]);
+  const [studies,lines,files,scope,projects,standards]=await Promise.all([listAllStudies(),listWorkspaces(),sourcesInHand(),handScope(),allProjects(),listAllStandards()]);
   if(customerKey(scope.client)!==customerKey(client))return [];
   const live=studies.filter(s=>!s.deletedAt && s.facts && !(s.facts as {archivedChat?:boolean}).archivedChat);
   // A folder can have a separate method project. Keep all its attributions
@@ -39,6 +42,25 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
     if(!w.archived && !('deletedAt' in w && w.deletedAt) && belongsTo(client,w.clientName))
       items.push({kind:'Line',name:w.name,href:'/lines/'+encodeURIComponent(w.id),at:w.updatedAt});
   }
+  // Capacity and line layouts share a standard ID but open different views.
+  // Use the same placement rules for project tools and independent studies.
+  const liveProjects=new Set(projects.filter(p=>!p.deletedAt&&!p.archivedAt).map(p=>p.id));
+  const placed=(s:{workspaceId?:string;projectId?:string},stamp?:string)=>{
+    const w=s.workspaceId?workspaceById.get(s.workspaceId):undefined;
+    if(s.workspaceId && (!w||w.archived||('deletedAt' in w && w.deletedAt)))return false;
+    if(s.projectId && !liveProjects.has(s.projectId))return false;
+    return belongsTo(client,stamp,w?.clientName,...projectNames(s.projectId));
+  };
+  for(const s of standards){
+    if(!placed(s))continue;
+    const line=s.workspaceId&&workspaceById.get(s.workspaceId)?.name;
+    const name=[s.product,line].filter(Boolean).join(' · ');
+    if(s.capacity){
+      const excerpt=shortSays(analyse(s.capacity));
+      items.push({kind:'Line capacity',name,at:s.updatedAt,href:standardHref(s,'balance'),excerpt});
+    }
+    if(s.marks.length||!s.capacity)items.push({kind:'Line standard',name,at:s.updatedAt,href:standardHref(s,'map')});
+  }
   for(const s of live){
     const folderOwners=folders.get(s.id);
     if(folderOwners){
@@ -49,11 +71,8 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
       continue;
     }
     if(s.tool==='talk'||s.tool==='story')continue;
-    const w=s.workspaceId?workspaceById.get(s.workspaceId):undefined;
-    if(s.workspaceId && (!w||w.archived||('deletedAt' in w && w.deletedAt)))continue;
-    if(s.projectId && !projects.some(p=>p.id===s.projectId && !p.archivedAt && !p.deletedAt))continue;
     const stamp=(s.facts as {client?:unknown}).client;
-    if(!belongsTo(client,typeof stamp==='string'?stamp:'',w?.clientName,...projectNames(s.projectId)))continue;
+    if(!placed(s,typeof stamp==='string'?stamp:undefined))continue;
     const href=studyHref(s);
     if(href)items.push({kind:s.tool==='doc'?'Document':s.facts.video?'Video':'Study',name:s.name||s.tool,at:s.updatedAt,href});
   }
@@ -120,7 +139,7 @@ type Tab='artifacts'|'walks'|'site'|'chats'|'files';
 const sections:Record<Tab,string[][]>={
   artifacts:[['Reports and documents','Report','Document'],['HTML and dashboards','HTML','Dashboard'],['Charts and videos','Chart','Video']],
   walks:[['Saved line walks','Walk','Meeting · walk']],
-  site:[['Production lines','Line'],['Projects','Project'],['Studies and documents','Study','Document','Video']],
+  site:[['Production lines','Line'],['Projects','Project'],['Saved tool results','Line capacity','Line standard','Study','Video'],['Documents','Document']],
   chats:[['Chats','Chat'],['Meetings and notes','Meeting','Meeting · walk','Note']],
   files:[['Customer data','Source'],['Analysis and charts','Analysis','Chart'],['Dashboards, reports and HTML','Dashboard','Report','HTML']],
 };
@@ -140,7 +159,8 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
   const deleted=items?.filter(i=>i.removed).length || 0;
   return <>
     {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
-    {tab==='site' && <div className="mw-tools"><button onClick={()=>go('/tools')}>Open toolkit</button></div>}
+    {tab==='site' && <div className="mw-tools"><button className="mw-main" onClick={()=>go('/tools')}>Open toolkit</button>
+      <span>Choose a line or project for {client} when saving. Results appear here and in Evidence → Add evidence.</span></div>}
     {tab==='chats' && <div className="mw-tools"><button className="mw-main" onClick={()=>ask('')}>New chat</button></div>}
     {tab==='files' && <>
       <div className="mw-tools">
@@ -158,7 +178,7 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
       return group.length>0 && <section key={title}><h3>{bin?'Workbook bin':title}</h3>{group.map(i=>i.book?
         <WorkbookRow key={i.book.id} book={i.book} check={async()=> (await customerFiles(client,true)).some(current=>
           current.book?.id===i.book?.id && current.book?.fileId===i.book?.fileId && current.removed===i.removed)} client={client} owner={owner} name={i.name} href={i.href} removed={!!i.removed} go={go} say={say}/>:
-        <button key={i.href||i.name} className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{i.kind}</small><b>{i.name}</b><span>{tab==='walks'?new Date(i.at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · Open →':i.href?'Open →':'Source only'}</span></button>)}</section>;
+        <button key={i.href||i.name} className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{i.kind}</small><b>{i.name}{i.excerpt&&tab==='site'&&<small>{i.excerpt}</small>}</b><span>{tab==='walks'||tab==='site'?new Date(i.at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · Open →':i.href?'Open →':'Source only'}</span></button>)}</section>;
     })}
   </>;
 }

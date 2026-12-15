@@ -5,9 +5,9 @@ export type Item={row:Stream;action?:Task;from:string;to:string;title:string;key
 export function scheduled(rows:Stream[]):Item[]{
   const items:Item[]=[];
   for(const row of rows){
-    if(row.plan.kind==='tree'||row.plan.collection)continue;
+    if(row.plan.kind==='tree'||row.plan.collection||row.plan.deletedOn)continue;
     const review=row.plan.review;
-    if(review)items.push({row,from:review,to:review,title:'Review',key:row.id+'/review',done:row.plan.status==='Complete'});
+    if(review)items.push({row,from:review,to:review,title:'Workstream review',key:row.id+'/review',done:row.plan.status==='Complete'});
     for(const action of row.plan.actions){
       items.push({row,action,from:action.start||action.due,to:action.due||action.start||'',title:action.what,
         key:row.id+'/task/'+action.id,done:action.done});

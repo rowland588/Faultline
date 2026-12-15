@@ -21,10 +21,11 @@ export function customerHistory(all: ToolStudy[] | null, cs: ClientScope & {read
   const ac = { client: cs.client, archived: new Set(cs.archived.map(c => customerKey(c.name))), clients: cs.clients };
   return (all ?? []).filter(s => {
     const name = customerOfChat(s,cs.lineClient);
+    if (cs.filtering && !cs.client && (name || cs.projectClients(s.projectId).length)) return false;
     if (project && folderIdOf(s) !== project) return false;
     const line = currentThread(factsOfConversation(s).threads ?? [])?.scope.lineId;
     const owner = line && cs.lineClient(line);
-    if (owner && (ac.archived.has(customerKey(owner)) || (ac.client && customerKey(owner) !== customerKey(ac.client)))) return false;
+    if (owner && ((cs.filtering&&!cs.client) || ac.archived.has(customerKey(owner)) || (ac.client && customerKey(owner) !== customerKey(ac.client)))) return false;
     if (!name && ac.client) return !!project;
     return standingOfNamed(name,ac,customerKey).in;
   });
