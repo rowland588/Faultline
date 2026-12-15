@@ -40,6 +40,8 @@ try {
     await page.locator('button.ai-send:visible').first().click();
   };
   await open();
+  await panel.getByRole('heading',{name:'My work',exact:true}).waitFor();
+  assert.equal(await panel.locator('.mw-home [data-area=work]').getAttribute('aria-pressed'),'true');
   for(const section of ['My work','Lever Trees','Data & analysis','Line walks','Conversations','Projects & tools','Artifacts','Evidence']){
     await click(section);
     if(section==='Evidence')await click('Presentations');
@@ -77,6 +79,13 @@ try {
   await panel.getByText('Overdue').waitFor({timeout:12000});
   assert.equal(rows[0].plan.steps.length,2);
   assert.equal(rows[0].plan.actions.length,1);
+  const inline=panel.locator('.mw-work-actions').getByRole('checkbox',{name:/Review sample/});
+  await inline.click();
+  await panel.locator('.mw-work-actions input[type=checkbox]:checked').waitFor();
+  assert.equal(rows[0].plan.actions[0].done,true);
+  await inline.click();
+  await panel.locator('.mw-work-actions input[type=checkbox]:not(:checked)').waitFor();
+  assert.equal(rows[0].plan.actions[0].done,false);
   assert.equal(rows[0].customer,'sample bakery');
   assert.equal(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth),true);
   await click('Close');
@@ -138,6 +147,14 @@ try {
   await page.locator('.associate-date').getByText('Sample Produce').waitFor();
   await workspaceDoor(page);await click('My work');await panel.getByText(/Start with one piece/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
-  console.log('PASS personal tracker, typed voice commands, reload, client preview, conflict, two customers');
+  await click('Switch client');
+  await click('+ Add client');
+  await panel.getByLabel('Client name').fill('Sample New Client');
+  await panel.getByLabel('Site or location (optional)').fill('North site');
+  await click('Create client workspace');
+  await panel.getByRole('heading',{name:'Sample New Client',exact:true}).waitFor();
+  await panel.getByText(/Start with one piece/).waitFor();
+  assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
+  console.log('PASS personal tracker, inline action updates, new client creation, client isolation, typed voice commands, reload, client preview, conflict');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}
 finally{await t.browser.close();}

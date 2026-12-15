@@ -1,0 +1,2 @@
+## Workspace flow follow-up — 15 December 2026
+Candidate, not yet live. Align sidebar icons, add client in the workspace chooser through the existing registry, make My work the workstream/action landing rather than eight large doors, keep calendar/Gantt as views of existing records, connect work to its lever tree, and apply teal to the tree preview/editor. No customer data changes or migrations. Client previews remain separately approved; existing records and scope remain intact.

@@ -162,7 +162,7 @@ dialog.mw.mw-space[open] {
 .mw-space .mw-choose {max-width:660px;margin:6vh auto}
 .mw-space .mw-choose button {display:flex;align-items:center;justify-content:space-between;width:100%;margin:10px 0;text-align:left;padding:20px}
 .mw-space .mw-nav {justify-content:flex-start;gap:clamp(12px,2vw,36px)}
-.luna-drawer .mw-open {flex-direction:row-reverse;justify-content:flex-end}
+.luna-drawer .mw-open {flex-direction:row;justify-content:flex-start}
 @media(min-width:1024px){
   .mw-space .mw-home{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
   .mw-space .mw-home button{grid-template-columns:1fr auto;align-content:space-between;min-height:clamp(150px,20dvh,230px);padding:clamp(18px,1.8vw,34px);border-radius:18px}
@@ -184,3 +184,37 @@ dialog.mw.mw-space[open] {
   .mw-space .mw-overview .mw-brief{margin-top:10px;padding:8px}
   .mw-space .mw-nav{gap:2px}
 }
+/* One delivery surface: strategy is adjacent, actions are visible, and scheduling is a view of the same records. */
+.mw-space .mw-work-nav{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 22px;padding:0;border-bottom:1px solid var(--line);}
+.mw-space .mw-work-nav button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 10px;border-radius:0;box-shadow:none;background:transparent;white-space:nowrap;}
+.mw-space .mw-work-nav button[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent);}
+.mw-space .mw-work-nav button svg{flex:none;color:inherit;}
+.mw-space .mw-work-nav button[data-area=work],.mw-space .mw-work-nav button[data-area=plans]{font-weight:750;}
+.mw-space .mw-work-nav button[data-area=plans]{margin-right:12px;}
+.mw-space .mw-delivery-heading,.mw-space .mw-delivery-bar,.mw-space .mw-client-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;}
+.mw-space .mw-delivery-heading h3{font-size:clamp(24px,2.1vw,36px);margin:0;}
+.mw-space .mw-delivery-heading p{color:var(--dim);margin:5px 0 0;}
+.mw-space .mw-delivery-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.mw-space .mw-strategy-strip{display:flex;align-items:center;gap:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:14px;padding:14px 18px;margin:20px 0;}
+.mw-space .mw-strategy-strip>svg{color:var(--accent);flex:none;}
+.mw-space .mw-strategy-strip>div{flex:1;}
+.mw-space .mw-strategy-strip span{display:block;color:var(--dim);font-size:14px;}
+.mw-space .mw-delivery-bar{margin:0 0 14px;}
+.mw-space .mw-status-filter{display:flex;gap:8px;align-items:center;margin:0;}
+.mw-space .mw-status-filter select{width:auto;min-width:110px;margin:0;}
+.mw-space .mw-work-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:12px 0;background:var(--surface);}
+.mw-space .mw-work-card .mw-row{border:0;border-radius:0;margin:0;}
+.mw-space .mw-work-actions{padding:10px 16px 14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;}
+.mw-space .mw-work-actions label{margin:0;min-height:44px;flex:1 1 270px;}
+.mw-space .mw-work-actions label small{font-weight:400;color:var(--dim);}
+.mw-space .mw-work-actions>button{color:var(--accent);border:0;background:transparent;padding:5px 10px;}
+.mw-space .mw-linked-tree{margin:0 16px 14px;color:var(--accent);}
+.mw-space .mw-client-heading button{width:auto;margin:0;padding:10px 16px;}
+.mw-space .mw-new-client{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0;}
+.mw-sheet{background:#f3f8f8;}
+@media (max-width:700px){.mw-space .mw-work-nav{gap:2px;overflow-x:auto;flex-wrap:nowrap;}.mw-space .mw-work-nav button{flex:none;}.mw-space .mw-work-nav button svg{display:none;}.mw-space .mw-strategy-strip{flex-wrap:wrap;}.mw-space .mw-strategy-strip button{margin-left:auto;}.mw-space .mw-delivery-controls{gap:4px;}.mw-space .mw-delivery-controls button{font-size:13px;padding:8px;}.mw-space .mw-work-card .mw-row{grid-template-columns:1fr;gap:6px;}}
+
+.mw-space .mw-plan-page{margin:18px auto 28px;max-width:1450px;}
+.mw-space .mw-plan-page .mw-tools{justify-content:flex-start;gap:8px;margin-bottom:12px;}
+.mw-space .mw-plan-page .mw-sheet svg{width:100%;height:auto;max-height:none;}
+@media (max-width:760px){.mw-space .mw-plan-page .mw-sheet svg{min-width:920px;}}
