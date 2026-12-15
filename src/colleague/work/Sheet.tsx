@@ -1,9 +1,10 @@
+import {showProof,type Proof} from './reviewFiles';
 import {branchLabels} from './branches';
 import {useLayoutEffect,useRef} from 'react';
 import type {Plan} from './tracker';
 
 export type Layout={subtitle:string;foot:string;date:string;breaks?:number[][]};
-export type Page={title:string;outcome:string;branches:{condition:string;steps:string[]}[];layout?:Layout};
+export type Page={title:string;outcome:string;branches:{condition:string;steps:string[];proof?:Proof[];stepProof?:Proof[][]}[];layout?:Layout};
 export function pageFor(title:string,p:Plan):Page {
   return {title,outcome:p.outcome||'',layout:p.layout,branches:(p.conditions||[]).map((c,i)=>({
     condition:c.text,steps:branchLabels(p.steps||[],c.id,i)
@@ -36,6 +37,20 @@ export function drawSheet(d:Document,client:string,page:Page){
     const fit=Math.min(size,size*width/Math.max(1,measure(value,size,bold)));
     attrs(t,{x,y,fill:color,'font-size':fit,'font-weight':bold?700:400,'xml:space':'preserve'});
     t.style.whiteSpace='pre';t.textContent=value;svg.append(t);
+  };
+  const badge=(x:number,y:number,height:number,items:Proof[],label:string)=>{
+    if(!items.length)return;
+    svg.setAttribute('role','group');
+    const g=d.createElementNS(ns,'g');
+    attrs(g,{role:'button',tabindex:0,'aria-label':'Evidence for '+label});
+    const r=d.createElementNS(ns,'rect');
+    attrs(r,{x,y:y-height/2,width:95,height,rx:5,fill:'#086860'});
+    const t=d.createElementNS(ns,'text');
+    attrs(t,{x:x+47.5,y:y+height*.18,'text-anchor':'middle','font-size':Math.min(14,height*.62),fill:'white','font-weight':700});
+    t.textContent='Evidence '+items.length;
+    g.append(r,t);g.style.cursor='pointer';svg.append(g);
+    g.onclick=()=>showProof(d,items);
+    g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showProof(d,items);}};
   };
   const wrap=(value:string,width:number,size:number,breaks?:number[])=>{
     const words=value.trim().split(/\s+/);
@@ -74,14 +89,19 @@ export function drawSheet(d:Document,client:string,page:Page){
     const height=Math.min(107,pitch-12);
     line(275.31,y,303.22,y);rect(303.22,y-height/2+.47,318.1,height,'white');rect(303.22,y-height/2+.47,4.65,height,accent);
     line(621.32,y,647.36,y);
-    const labels=wrap(b.condition,280,22.32,layout?.breaks?.[i+1]);
+    const has=b.proof?.length;
+    if(b.proof?.length)badge(518,y,36,b.proof,b.condition);
+    const labels=wrap(b.condition,has?190:280,22.32,has?undefined:layout?.breaks?.[i+1]);
     const gap=Math.min(27.9,89/labels.length);
-    labels.forEach((s,k)=>text(319.96,y-17.61+k*gap-(27.9-gap),s,gap*.8,ink,true,288));
+    labels.forEach((s,k)=>text(319.96,y-17.61+k*gap-(27.9-gap),s,gap*.8,ink,true,has?190:288));
     const stride=Math.min(29.764,91/Math.max(1,b.steps.length));
     b.steps.forEach((s,j)=>{
       const numbered=/^\d+(?:\.\d+)+\s/.test(s)?s.replace(/^(\d+(?:\.\d+)+)\s+/,'$1  '):(i+1)+'.'+(j+1)+'  '+s;
       const indent=Math.min(120,Math.max(0,(numbered.split(' ')[0].split('.').length-2)*18));
-      text(660.38+indent,y+5.95+(j-(b.steps.length-1)/2)*stride,numbered,stride*.625,ink,false,497-indent);
+      const yy=y+(j-(b.steps.length-1)/2)*stride;
+      const proof=b.stepProof?.[j]||[];
+      text(660.38+indent,yy+5.95,numbered,stride*.625,ink,false,(proof.length?390:497)-indent);
+      badge(1059,yy,Math.max(2,stride-2),proof,s);
     });
   });
   line(37.2,h-45,1153.35,h-45,2);

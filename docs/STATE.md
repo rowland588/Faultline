@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Customer walks and evidence for review · 15 December 2026
+
+Workspace entry points reuse the active customer, walk, artifacts and scoped workbook register. Workbook removal marks only the registration with inBinAt. Restoration preserves IDs. A separate private Evidence collection and named presentations use revision checks on consultant_workstreams, filtered out of loadWork and ordinary private task lists. A finding holds an excerpt or an editable summary with a source key, never a copy of the chat. The source must remain available to present its finding. Filing commands run locally before model dispatch. Check the integrated room example with “Show me the client workspace”.
+
+Supabase consultant_evidence.sql was applied and read back. Private bucket, UUID path, account-specific upload and read policies, no public URLs. An uploaded file belongs to Evidence and can be referenced by several presentations and stable condition or step IDs. Save the tree after linking. The A3 meeting view gets only explicitly selected files or findings on included branches. The app makes no customer accounts and sends no invitations. Same-account customer filtering is separate from server ownership.
+
+The three acceptance scripts for workspace entry, evidence chat and evidence review use isolated synthetic data. Browser speech and storage adapters are simulated. Verify real-device codecs, cross-device private upload and access denial separately. Do not infer provider quality from these checks.
+
 ## Decision evidence from an open operations dashboard · 15 December 2026
 
 On 7e2be6da a corrected workbook changed output to 340 of 370. The model request lacked the approved 325 of 370. The open dashboard now rechecks access to its source editions, reads the approved headline from the permitted fixed copy, and calculates both plan gaps and the change in recorded output. A change of posting is distinct from a measured trial. Only whole, unfiltered, dated views with matching plan and units support this comparison. A requested prior walk can contribute recent observations and directly linked action evidence when the customer, project and line agree. The private chat leaves presentation, issued HTML and PDFs unchanged. The room example uses fictional figures.

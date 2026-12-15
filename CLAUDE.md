@@ -1963,4 +1963,7 @@ node scripts/acceptance/luna-walk-partner.mjs
 ```sh
 node scripts/acceptance/luna-previous-walk.mjs
 node scripts/acceptance/luna-decision-evidence.mjs
+node scripts/acceptance/luna-workspace-entry.mjs
+node scripts/acceptance/luna-evidence-chat.mjs
+node scripts/acceptance/luna-evidence-review.mjs
 ```

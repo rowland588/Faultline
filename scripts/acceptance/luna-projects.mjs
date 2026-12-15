@@ -148,6 +148,10 @@ ok((await page.locator('[data-html-artifact="html-a"]').getByText('Packing visua
 await page.locator('[data-html-artifact="html-a"] .ai-conv').click();
 await page.locator('[data-work-kind="artifact"].is-open').waitFor({ timeout: 8000 });
 ok((await page.locator('[data-work-kind="artifact"].is-open').count()) === 1, '6 HTML artifact opens as the saved page');
+// Opening the pane precedes the async saved-page read. Rename changes
+// the card title, while the saved HTML must still contain its original heading.
+await page.frameLocator('[data-work-kind="artifact"].is-open [data-artifact-preview="html-a"]')
+  .getByRole('heading', {name: 'Packing HTML', exact: true}).waitFor({timeout: 8000});
 ok((await page.locator('[data-artifact-preview="html-a"]').count()) === 1, '6 the independent artifact is the pane');
 if (await page.locator('.ai-work-x').count()) await page.locator('.ai-work-x').click();
 

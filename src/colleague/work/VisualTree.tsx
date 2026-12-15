@@ -1,3 +1,4 @@
+import {TreeEvidence} from './EvidenceFiles';
 import {TreeTalk} from './TreeTalk';
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {Plan} from './tracker';
@@ -19,9 +20,9 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({history,setHistory,keep,setKeep,privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,client,title,setTitle,plan,patch,busy,save,back,error}:{
   history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
-  privateWork:(id:string,text:string)=>Promise<void>;
+  owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
   busy:boolean;save:()=>void;back:()=>void;error:string;
 }){
@@ -73,6 +74,7 @@ export function VisualTree({history,setHistory,keep,setKeep,privateWork,client,t
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
+          <TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
           <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
           {children?<button aria-label={'Toggle branch '+number} onClick={()=>collapse(a.id)}>{fold.includes(a.id)?'▸':'▾'}</button>:
@@ -110,7 +112,7 @@ export function VisualTree({history,setHistory,keep,setKeep,privateWork,client,t
       onPointerDown={e=>{
         const node=(e.target as HTMLElement).closest<HTMLElement>('[data-vt-node]');
         if(node?.dataset.vtNode)select(node.dataset.vtNode);
-        if(e.pointerType!=='mouse'||e.button!==0||(e.target as HTMLElement).closest('button,input,textarea'))return;
+        if(e.pointerType!=='mouse'||e.button!==0||(e.target as HTMLElement).closest('button,input,textarea,summary,details,select,a,video'))return;
         const t=e.currentTarget;t.setPointerCapture(e.pointerId);
         drag.current={x:e.clientX,y:e.clientY,left:t.scrollLeft,top:t.scrollTop};
       }}
@@ -130,6 +132,7 @@ export function VisualTree({history,setHistory,keep,setKeep,privateWork,client,t
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
+                  <TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
                     !plan.actions.some(a=>a.condition===c.id) && <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>

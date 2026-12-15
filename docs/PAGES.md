@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Client workspace · 15 December 2026
+
+Choose the customer first. Client workspace → Line walks offers Start a walk and that customer's saved walks. Conversations and Artifacts open their own customer lists. Data & analysis opens a workbook even without its originating chat. Preview visible sheets, open the linked dashboard or choose Delete → Move to bin. Workbook bin restores the same registration. Original files, earlier reports and the source conversation are retained. Removing active data can interrupt refresh.
+
+Evidence holds private findings and uploads. Use Add evidence to pick customer work or tell Luna “Put that in Evidence” with a saved report open. Evidence → Presentations holds named private drafts with their own wording and order. “Add that to Friday’s review” files a finding. Upload to presentation stores the original once in Evidence. Nothing is displayed automatically. Choose findings, preview them and present the selection.
+
+In a Lever Tree expand Evidence on a condition or step, upload or link a saved item, then save the tree. Client review → choose the tree and conditions → select each piece of evidence for the audience → Preview selection → Approve and present. Evidence buttons on the tree open just those items. Close evidence returns to the same view. Check files for confidential detail before selecting them. A selected attachment includes the whole original, including any document notes or hidden pages. The browser handles photos, videos and PDFs according to device support. Download Office files to open in their native app.
+
 ## Comparing a corrected workbook with the approved review · 15 December 2026
 
 From the operations dashboard, return to the conversation. Ask “How has the shortfall moved since the approved review? Given our last walk and the action, can we tell management it worked?” A matching fixed copy stays unchanged. Luna can use the displayed figures, the approved totals and linked observations in private chat. Completing an action proves only that it was done. The comparison requires a common period, scope, plan and unit. A filtered or unclear view needs clarification. No additional buttons or changes to customer copies, presentations or PDFs.

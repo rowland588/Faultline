@@ -1,3 +1,4 @@
+import {TreeEvidence} from './EvidenceFiles';
 import {branchRows} from './branches';
 import {useEffect,useRef,useState} from 'react';
 import {todayISO} from '../../lib/weeks';
@@ -14,7 +15,7 @@ export function proposal(reply:string):Proposal[]{
     return data.map(p=>({condition:p.condition,steps:p.steps}));
   }catch{return [];}
 }
-export function LeverPlan({plan,patch}:{plan:Plan;patch:(changes:Partial<Plan>)=>void}){
+export function LeverPlan({owner,client,plan,patch}:{owner:string;client:string;plan:Plan;patch:(changes:Partial<Plan>)=>void}){
   const branches=plan.conditions||[];
   const all=plan.steps||[];
   const [suggestions,setSuggestions]=useState<Proposal[]>([]);
@@ -57,8 +58,9 @@ export function LeverPlan({plan,patch}:{plan:Plan;patch:(changes:Partial<Plan>)=
       const steps=branchRows(all,c.id);
       return <section key={c.id}>
         <label>Condition {i+1}<textarea required value={c.text} onChange={e=>patch({conditions:branches.map(b=>b===c?{...b,text:e.target.value}:b)})}/></label>
+        <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={c.id}/>
         <small>Tangible steps</small>
-        {steps.map(({node:a,path,children})=><label key={a.id}>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}</label>)}
+        {steps.map(({node:a,path,children})=> <div key={a.id}><label>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/></label>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}<TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={a.id}/></div>)}
         <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
         {!steps.length && !plan.actions.some(a=>a.condition===c.id) && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;

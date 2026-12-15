@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {openApp} from '../lib/tocBrowser.mjs';
+
+const t=await openApp({width:390,height:844,mobile:true});
+const {page}=t;
+const rows=[];
+try {
+  await t.seed();
+  await page.evaluate(async()=>{
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    await addCustomer('Sample Bakery');await addCustomer('Sample Produce');setActiveClient('Sample Bakery');
+  });
+  await page.route('**/rest/v1/consultant_workstreams*',async r=>{
+    const req=r.request(),method=req.method(),query=new URL(req.url()).searchParams;
+    const equal=(key,value)=>query.get(key)==='eq.'+value;
+    if(method==='OPTIONS')return r.fulfill({status:204});
+    let data=rows.filter(s=>equal('customer',s.customer)&&equal('owner_id',s.owner_id));
+    if(method==='POST'){
+      const item={id:randomUUID(),revision:1,...req.postDataJSON()};rows.push(item);data=[item];
+    }else if(method==='PATCH'){
+      data=data.filter(s=>equal('revision',s.revision)&&equal('id',s.id));
+      for(const s of data)Object.assign(s,req.postDataJSON());
+    }
+    await r.fulfill({json:method==='GET'?data:data[0]??null});
+  });
+
+  const cid=randomUUID();
+  await page.evaluate(async id=>{
+    const {newConversation}=await import('/src/colleague/conversation.ts');
+    const db=await import('/src/db.ts');
+    const at=Date.now();
+    const record=newConversation({id,at,name:'Oven checks',client:'Sample Bakery',startedWalk:true});
+    record.facts.turns=[{id:crypto.randomUUID(),kind:'typed',text:'Private observation outside the issued report.',at}];
+    record.facts.reports=[{id:'trial',at,updated:at,version:1,title:'Oven study',form:'report',sections:[
+      {id:'trial-seen',kind:'text',heading:'Finding',text:'The belt stopped for 12 minutes.'}
+    ]}];
+    await db.putStudy(record);
+  },cid);
+  let requests=0;
+  await page.route('**/functions/v1/assist',route=>{requests++;return route.abort();});
+  await t.go('#/ai?c='+cid);
+  const send=async words=>{
+    await page.locator('.ai-box:visible').first().fill(words);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+  };
+  await send('Luna, put that in Evidence.');
+  await page.getByText(/saved in Sample Bakery · Evidence/).last().waitFor();
+  await send('Luna, add it to Friday’s review.');
+  await page.getByText(/Private draft. Nothing presented/).last().waitFor();
+  assert.equal(requests,0);
+  assert.equal(rows.length,2);
+  for(const row of rows){
+    const [item]=row.plan.collection.entries;
+    assert.ok(item.key.includes(cid));
+    assert.match(item.excerpt,/12 minutes/);
+    assert.doesNotMatch(JSON.stringify(row),/Private observation/);
+    assert.deepEqual(row.plan.actions,[]);
+  }
+  await page.goto('about:blank');await t.go('#/ai');
+  await page.locator('.mw-open').click();
+  const panel=page.locator('dialog.mw');
+  const click=name=>panel.getByRole('button',{name,exact:true}).click();
+  await click('My work');
+  await panel.getByText(/Start with one piece/).waitFor();
+  assert.equal(await panel.locator('.mw-row').count(),0);
+  await click('Evidence');await panel.getByText(/The belt stopped/).waitFor();
+  await click('Presentations');await panel.getByText('Friday’s review').click();
+  await panel.getByText(/The belt stopped/).waitFor();
+  await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
+  await page.goto('about:blank');await t.go('#/ai');
+  await page.locator('.mw-open').click();await click('Evidence');
+  await panel.getByText(/Keep findings here/).waitFor();
+  assert.doesNotMatch(await panel.innerText(),/belt stopped|Oven study/);
+  await click('Presentations');
+  await panel.getByLabel('Presentation name').waitFor();
+  assert.doesNotMatch(await panel.innerText(),/Friday/);
+  assert.deepEqual(t.errors,[]);
+  console.log('PASS walk report filed in Evidence and named draft, original retained, no private observation or task, second customer isolated');
+} catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}
+finally{await t.browser.close();}

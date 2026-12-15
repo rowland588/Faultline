@@ -1,9 +1,11 @@
+import {approvedFiles,type Proof} from './reviewFiles';
+import {branchRows} from './branches';
 import {branchLabels} from './branches';
 import {drawSheet} from './Sheet';
 import {Ear,joinWords,recognitionOf,troubleSaid} from '../../tools/talk/hearing';
 import type {Stream} from './tracker';
 
-export function approved(rows:Stream[],picked:Set<string>){
+export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,Proof>()){
   return rows.filter(s=>picked.has(s.id)).map(s=>{
     const p=s.plan;
     const outcome=picked.has(s.id+'-tree')?p.outcome||'':'';
@@ -14,7 +16,9 @@ export function approved(rows:Stream[],picked:Set<string>){
       title:s.title,status:p.status,next:picked.has(s.id+'-next')?p.next:'',
       situation:outcome && picked.has(s.id+'-now')?p.situation||'':'',outcome,
       ...(outcome && p.layout ? {layout:p.layout} : {}),
-      branches:conditions.map((c,i)=>({condition:c.text,steps:branchLabels(p.steps||[],c.id,i)})),
+      branches:conditions.map((c,i)=>({condition:c.text,steps:branchLabels(p.steps||[],c.id,i),
+        ...(p.evidenceLinks?{proof:approvedFiles(s,c.id,picked,links),
+          stepProof:branchRows(p.steps||[],c.id).map(({node})=>approvedFiles(s,node.id,picked,links))}:{})})),
       actions:shown.map(label)
     };
   });
