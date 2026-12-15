@@ -232,6 +232,18 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/\b(?:approved (?:review|figures)|corrected (?:workbook|spreadsheet|figures))\b/.test(s)) {
+    const {reviewMovement}=await import('./consultantReview');
+    const approved='325 of 370 units produced (87.84% of plan).';
+    const corrected='340 of 370 units produced (91.89% of plan).';
+    const movement=reviewMovement(approved,corrected);
+    if(!movement)return null;
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the trial work?',rows:[
+      {label:'Approved review',value:approved},
+      {label:'Corrected workbook',value:corrected},
+      {label:'Line B',value:'Seal check completed. No follow-up shift measured.'},
+    ]},words:movement+' The seal check is complete. Compare stop minutes per scheduled hour on matched shifts with the same product before crediting the change.'};
+  }
   if (/^(?:what did we say about downtime on our last walk|show (?:me|us) a previous walk)$/.test(s)) {
     // Exercise the same filters against an isolated example. Never look up a real walk in the room.
     const { newConversation } = await import('./conversation');

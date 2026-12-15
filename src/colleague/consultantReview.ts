@@ -71,3 +71,52 @@ export function reviewCoverage(artifact:HtmlArtifact) {
   if(viewState?.hiddenKpis?.length)labels.push('Some measures hidden');
   return {slice,notice:labels.join(' · ')};
 }
+
+// Compare two displayed editions, never interpret a correction as the effect of a trial.
+export function reviewMovement(previous:string, current:string) {
+  const parse=(lead:string)=>{
+    const parts=/^([\d,]+(?:\.\d+)?) of ([\d,]+(?:\.\d+)?) (units|packs|cases|pieces|bottles) produced \(([\d,.]+)% of plan\)\.$/.exec(lead);
+    if(!parts)return;
+    const [,a,p,unit]=parts;
+    const actual=Number(a.replace(/,/g,'')), plan=Number(p.replace(/,/g,''));
+    if(!Number.isSafeInteger(actual)||!Number.isSafeInteger(plan)||plan<=0 ||
+       lead!==fmt(actual)+' of '+fmt(plan)+' '+unit+' produced ('+fmt(actual/plan*100)+'% of plan).')return;
+    return {actual,plan,unit};
+  };
+  const a=parse(previous), b=parse(current);
+  if(!a || !b || a.unit!==b.unit || a.plan!==b.plan)return;
+  const delta=b.actual-a.actual;
+  const gap=(value:number)=>value===0?'on plan':fmt(Math.abs(value))+' '+a.unit+(value<0?' below plan':' above plan');
+  return [
+    'Approved copy — '+previous+' '+gap(a.actual-a.plan)+'.',
+    'Displayed now — '+current+' '+gap(b.actual-b.plan)+'.',
+    'Recorded output '+(delta===0?'unchanged':(delta>0?'higher':'lower')+' by '+fmt(Math.abs(delta))+' '+a.unit)+'.',
+    'These are editions. A changed posting is not evidence that an action improved production.',
+  ].join(' ');
+}
+
+export function reviewPeriodFor(artifact:HtmlArtifact) {
+  const {slice}=reviewCoverage(artifact);
+  if(slice.from && slice.to)return slice.from+' – '+slice.to;
+  if(slice.period)return slice.period;
+  const dated=artifact.recipe?.choices?.periods?.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value)) ?? [];
+  return dated.length ? dated[0].label+(dated.length>1?' – '+dated[dated.length-1].label:'') : '';
+}
+
+// Only read the generated headline. Never send a saved HTML body, private
+// preparation, filter values, or a previous customer's text to the model.
+export function approvedMovement(artifact:HtmlArtifact, copy:HtmlArtifact, current:Review) {
+  if (!artifact.recipe?.client || copy.approvedReview?.dashboardId!==artifact.id ||
+      reviewCoverage(artifact).notice) return;
+  const period=reviewPeriodFor(artifact);
+  if(!period)return;
+  const template=document.createElement('template');
+  template.innerHTML=copy.html;
+  const headings=template.content.querySelectorAll('main > h2');
+  if(headings.length!==1)return;
+  const scope=headings[0].previousElementSibling;
+  const prefix=artifact.recipe.client+' · '+period+' · Snapshot ';
+  if(scope?.tagName!=='P'||!scope.textContent?.startsWith(prefix) ||
+    !/^\d{2}\/\d{2}\/\d{4}, \d\d:\d\d:\d\d UTC$/.test(scope.textContent.slice(prefix.length)))return;
+  return reviewMovement(headings[0].textContent??'',current.lead);
+}

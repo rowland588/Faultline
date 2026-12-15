@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Comparing a corrected workbook with the approved review · 15 December 2026
+
+From the operations dashboard, return to the conversation. Ask “How has the shortfall moved since the approved review? Given our last walk and the action, can we tell management it worked?” A matching fixed copy stays unchanged. Luna can use the displayed figures, the approved totals and linked observations in private chat. Completing an action proves only that it was done. The comparison requires a common period, scope, plan and unit. A filtered or unclear view needs clarification. No additional buttons or changes to customer copies, presentations or PDFs.
+
 ## Earlier walk evidence · 15 December 2026
 
 Ask “What did we say about downtime on our last walk?” in chat. Luna keeps this chat open and looks for dated observations and corrections from the latest eligible walk. Asking to open the walk still navigates. Missing observations stay missing. The room example uses two fictional sites. No report or PDF changes.

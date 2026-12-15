@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Decision evidence from an open operations dashboard · 15 December 2026
+
+On 7e2be6da a corrected workbook changed output to 340 of 370. The model request lacked the approved 325 of 370. The open dashboard now rechecks access to its source editions, reads the approved headline from the permitted fixed copy, and calculates both plan gaps and the change in recorded output. A change of posting is distinct from a measured trial. Only whole, unfiltered, dated views with matching plan and units support this comparison. A requested prior walk can contribute recent observations and directly linked action evidence when the customer, project and line agree. The private chat leaves presentation, issued HTML and PDFs unchanged. The room example uses fictional figures.
+
+The synthetic mobile test in scripts/acceptance/luna-decision-evidence.mjs inspects requests and stored records. It exercises a second customer with the same line name and a missing day. Real model judgement, microphone quality and authoritative server access remain separate checks.
+
 ## Returning from a file picker · 15 December 2026
 
 On 2c6d0aa a cancelled file picker left the draft and selection intact but focus on the page body. Listen for the native cancel event on the chat's document, picture and fallback camera inputs. Resume an unfinished draft only in the same visible chat, respecting a move to another control. No change to uploads, reports, PDFs or the room demo. The context-recall browser check simulates cancellation for files and photos at 390 and 1440 pixels, including retained selection, changed focus and empty drafts. Native phone keyboard behaviour remains a separate device check.
