@@ -72,7 +72,9 @@ try {
   await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.goto('about:blank');await t.go('#/ai');
   await workspaceDoor(page);await click('Evidence');
-  await panel.getByText(/Keep findings here/).waitFor();
+  await panel.getByRole('button',{name:'All findings (0)',exact:true}).waitFor();
+  await click('Videos (0)');
+  await panel.getByText(/No video findings yet/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/belt stopped|Oven study/);
   await click('Presentations');
   await panel.getByLabel('Presentation name').waitFor();

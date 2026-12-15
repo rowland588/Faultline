@@ -100,7 +100,7 @@ try {
   await page.getByRole('button',{name:'Send',exact:true}).click();
   await page.locator('.luna-file-receipt').first().waitFor();
   await workspace('Documents');
-  const saved=panel.locator('.mw-file').filter({hasText:/speed.*waste/i});
+  const saved=panel.getByRole('button',{name:/^Form Line Z · Speed and waste/i});
   await saved.waitFor();
   assert.equal(await saved.count(),1);
   const check=await page.evaluate(async()=>{

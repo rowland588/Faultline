@@ -131,7 +131,7 @@ export function Findings({owner,client,presentations,go}:Props){
   const approved=list.filter(f=>selected.includes(f.key)&&match(f)&&(f.file||f.excerpt.trim())).map(f=>({heading:f.name,text:f.excerpt,file:f.file?shareable(owner,client,f):undefined}));
   return <div className="mw-findings">
     {presentations && <button onClick={()=>{reset();setName('');}}>All presentations</button>}
-    <h3>{presentations?target.title:'Findings'}</h3>
+    {presentations&&<h3>{target.title}</h3>}
     {feedback}
     {preview.length?<>
       <p>These are the only findings that will appear with the customer and presentation names.</p>
@@ -142,7 +142,7 @@ export function Findings({owner,client,presentations,go}:Props){
         catch(e){fail(e instanceof Error?e.message:'Unable to open the presentation.');}
       }}>Present selection</button>
     </>:<>
-      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Upload a file or video, then write what it shows. Only you can see it here.'}</p>
+      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Upload a file or video, then write what it shows. Nothing is shared automatically.'}</p>
       <Upload owner={owner} client={client} label={presentations?'Upload to presentation':'Upload evidence'} pending={setBusy} done={async f=>{
         const fresh=await loadCollections(owner,client);
         setRows(fresh);
