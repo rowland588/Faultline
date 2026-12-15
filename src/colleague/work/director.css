@@ -1,0 +1,14 @@
+.mw .dr-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:clamp(16px,2.5vw,48px)}
+.mw .dr-item{padding:clamp(14px,1.6vw,26px);border:1px solid var(--line);background:var(--surface)}
+.mw .dr-prepare h3,.mw .dr-prepare h4,.mw .dr-prepare p{margin:7px 0}
+.mw .dr-prepare h4{font-size:16px;margin-top:18px}
+.mw .dr-prepare h3{font-size:clamp(20px,1.6vw,28px)}
+.mw .dr-prepare summary{padding:14px 0;font-weight:650;cursor:pointer}
+.mw .dr-tools,.mw .dr-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.mw .dr-controls{background-color:Canvas;background-image:linear-gradient(var(--surface),var(--surface));padding:12px 0;position:sticky;bottom:0;z-index:1;border-top:1px solid var(--line)}
+.mw .dr-controls .mw-main{margin-left:auto}
+.mw .dr-branch{border-top:1px solid var(--line);margin-top:14px}
+.mw .dr-branch>div{padding-left:14px;border-left:3px solid var(--accent)}
+.mw .dr-prepare .mw-check{padding:6px 10px;margin:6px 0;border-radius:9px;cursor:pointer}
+.mw .dr-prepare .mw-check:has(input:checked){background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.mw .dr-prepare .mw-check input{accent-color:var(--accent);flex-shrink:0}

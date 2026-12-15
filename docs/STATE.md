@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Printing and director briefing · 15 December 2026
+
+Print A3 on a saved or in-progress Lever Tree uses the existing landscape diagram. To limit disclosure, select branches and grades for a client review and print the selection instead. The private workstream list, action tracker, Calendar and Gantt all have their own print action, preserving the current view and filters. These print copies exclude private notes and chat. On a device the browser controls the printer and Save as PDF.
+
+Director review can include a business condition and specific proposed steps without generating private actions. Explicitly select evidence on a workstream, a supported business step or a chosen tree branch. The preview and approved screen use the same renderer. Print review uses the approved screen. Exercise luna-visual-tree and luna-planner with PDF extraction, and luna-evidence-review for business conditions, progress, selected media and presentation isolation.
+
 ## Full-screen client workspace and saved tool results · 15 December 2026
 
 The Luna sidebar opens Client workspace on desktop and mobile. Close returns to the same customer home. Exit workspace returns to a new Personal conversation. Opening a customer conversation, walk or file inside the workspace retains that customer. A personal session explicitly overrides the old single-customer default. Old work keeps its original attribution. All customers remains a separate choice.

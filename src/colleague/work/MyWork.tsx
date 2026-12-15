@@ -1,3 +1,4 @@
+import {PrintWork,workPaper,selectionPaper,treePaper} from './PrintWork';
 import {DirectorReview} from './DirectorReview';
 import {TreeEvidence} from './EvidenceFiles';
 import {Icon} from '../../ui/Icon';
@@ -202,9 +203,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const titleOnly=items.some(i=>!i.outcome&&!i.actions.length&&!i.next&&!i.supports);
   const readyTree=!!plan.outcome?.trim()&&!!plan.conditions?.length;
   const cleanTree=current&&current.plan===plan&&current.title===title&&!entry.trim()&&keep===!!plan.discussion&&(!keep||history===plan.discussion);
-  const reviewTree=readyTree?<button type="button" disabled={busy} onClick={()=>{
+  const reviewTree=readyTree?<><PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(title,plan))}/><button type="button" disabled={busy} onClick={()=>{
     if(current&&cleanTree)prepareTree(current);else void save(true);
-  }}>{cleanTree?'Present this tree':'Save and present this tree'}</button>:null;
+  }}>{cleanTree?'Present this tree':'Save and present this tree'}</button></>:null;
   const link=links.find(l=>l.id===plan.dashboard);
   const personal=rows.filter(s=>s.plan.kind!=='tree');
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
@@ -261,6 +262,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           {plans.map(s=><div className="mw-plan-page" key={s.id}>
             {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
             <div className="mw-tools"><button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
+            {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
             <button className="mw-main" disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
@@ -289,6 +291,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           </div>
           {view!=='Workstreams'?<Planner rows={personal} view={view} owner={owner} client={client}
             saved={row=>setRows(all=>all.map(s=>s.id===row.id?row:s))} edit={edit}/>:<>
+          {visible.length>0&&<PrintWork label="Print workstreams" paper={()=>workPaper(client,'My work · '+filter,visible)}/>}
           <div className="mw-tabs">{['Open','Due','Waiting','Complete'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} {f==='Open'?active.length:f==='Due'?active.filter(r=>attention(r.plan)).length:personal.filter(r=>r.plan.status===f).length}</button>)}</div>
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
           <div className="mw-list">{visible.map(s=><button className="mw-row" key={s.id} onClick={()=>edit(s)}>
@@ -313,6 +316,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </div>}
         {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/></>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
+        <PrintWork label="Print workstream" paper={()=>workPaper(client,'My work',[{title,plan}])}/>
         {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
           work={{entry,apply:(after,name,progress)=>{
             remember({plan,title,entry,after,name,progress});setPlan(after);setTitle(name);setEntry(progress);
@@ -374,6 +378,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {titleOnly&&<p role="status">Choose the Lever Tree, a next step, a business need or an action to show for each workstream.</p>}
         <button className="mw-main" disabled={!items.length||emptyTree||titleOnly} onClick={()=>setPage('preview')}>Preview selection</button>
       </>:<>
+        <PrintWork label="Print selection" paper={()=>selectionPaper(client,items)}/>
         {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
         <button className="mw-main" onClick={()=>{
           if(review.current && !review.current.closed)review.current.close();

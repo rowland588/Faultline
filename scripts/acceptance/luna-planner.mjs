@@ -1,3 +1,4 @@
+import {printCopy} from '../lib/workspacePrint.mjs';
 import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -61,6 +62,7 @@ try {
   await readable();
   await page.setViewportSize({width:320,height:740});await fits();await readable();
   await page.setViewportSize({width:390,height:844});
+  await printCopy(page,click,'Print Calendar',/Weigh rejects.*2028-02-28.*2028-03-01/,/Cycle study/);
   await click('Previous month');await click('29 Feb · 1 scheduled');
   await panel.locator('.mp-agenda').getByText('Weigh rejects',{exact:true}).waitFor();
   await click('Gantt');
@@ -97,12 +99,17 @@ try {
   assert.doesNotMatch(await panel.innerText(),/Business agreements|Other customer/);
   await panel.getByRole('combobox',{name:'Owner'}).selectOption({label:'Sam'});
   assert.equal(await bar.count(),1);
+  await printCopy(page,click,'Print Gantt',/Weigh rejects.*Sam.*2028-03-03/,/Cycle study|Other customer/);
   await bar.click();await field('Done').check();await finish();
   assert.equal(rows[0].plan.actions[0].done,true);
   assert.equal(rows[0].plan.actions.length,1);
   assert.equal(rows[0].plan.actions[0].start,'2028-02-28');
   assert.equal(requests,0);
-  await click('Close');await click('Exit workspace');
+  await click('Workstreams');
+  await printCopy(page,click,'Print workstreams',/Blend checks/,/Business agreements|Other customer/);
+  await panel.locator('.mw-row').filter({hasText:'Blend checks'}).click();
+  await printCopy(page,click,'Print workstream',/Weigh rejects/,/Cycle study|Other customer/);
+  await click('Cancel');await click('Close');await click('Exit workspace');
   await page.getByText('Personal',{exact:true}).first().waitFor();
   await page.route('**/functions/v1/assist',r=>r.fulfill({json:{ok:true,reply:'An independent exercise.'}}));
   await page.locator('.ai-box:visible').first().fill('Explain how to prepare a practice session for a new team.');

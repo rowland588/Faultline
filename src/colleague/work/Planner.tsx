@@ -1,3 +1,4 @@
+import {PrintWork,schedulePaper} from './PrintWork';
 import {useEffect,useRef,useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {newTask,record,saveWork,type Stream,type Task} from './tracker';
@@ -50,6 +51,7 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
       <h3 aria-live="polite">{label(day,{month:'long',year:'numeric'})}</h3>
       <button aria-label="Next month" onClick={()=>move(1)}>›</button>
       <button onClick={()=>setDay(today)}>Today</button>
+      <PrintWork label={'Print '+view} paper={()=>schedulePaper(client,view,day,items,[rows.find(r=>r.id===stream)?.title||'All workstreams',person||'Everyone',status].join(' · '))}/>
       {!!streams.length&&<button className="mw-main" onClick={()=>{setNotice('');setDraft({row:streams[0],task:{...newTask(),due:day,who:person},create:true});}}>+ Action</button>}
     </div>
     <div role="status">{notice}</div>

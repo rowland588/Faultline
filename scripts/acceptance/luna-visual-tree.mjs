@@ -1,3 +1,4 @@
+import {printCopy} from '../lib/workspacePrint.mjs';
 import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -57,6 +58,7 @@ try {
   }
   await click('A3 preview');await panel.locator('svg').getByText(/1\.1\.1\.2 +Record calibration/).waitFor();
   await panel.locator('svg').getByText(/Compare shifts/).waitFor();
+  await printCopy(page,click,'Print A3',/Record calibration.*Compare shifts.*Unselected objective 5/,/Save tree|Back to editor/);
   await click('Visual tree');await click('Save tree');
   await panel.getByText('Open visual tree').waitFor();
   assert.equal(rows[0].plan.actions.length,0);
@@ -123,6 +125,7 @@ try {
   await panel.getByLabel(/Lever Tree · Reduce giveaway/).check();
   await panel.getByLabel(/Variation is measured/).check();
   await click('Preview selection');
+  await printCopy(page,click,'Print selection',/Compare shifts/,/Unselected objective|Prepare the sample log/);
   const popup=page.waitForEvent('popup');
   await click('Approve and present');
   const view=await popup;

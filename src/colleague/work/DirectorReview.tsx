@@ -1,9 +1,11 @@
 import {useState} from 'react';
 import {gradeFor,gradeLabel} from './grade';
-import {showProof,useReviewEvidence,type Proof} from './reviewFiles';
+import {useReviewEvidence,type Proof} from './reviewFiles';
 import type {Stream} from './tracker';
 
-type Update={title:string;status:string;need:string;progress:string;finding:string;next:string;review:string;actions:string[];proof:Proof[]};
+import {branchRows,outline} from './branches';
+import {DirectorBoard,display,fields,type Update} from './DirectorBoard';
+import './director.css';
 
 // Follow only explicit links to a matching record. Never look up a customer by display title.
 export function directorUpdate(row:Stream,rows:Stream[],files:Map<string,Proof>){
@@ -15,6 +17,7 @@ export function directorUpdate(row:Stream,rows:Stream[],files:Map<string,Proof>)
   const condition=source?.s.plan.conditions?.find(c=>c.id===step?.condition);
   const grade=source&&gradeFor(source.s.plan,source.a.id);
   const keys=new Set([...(p.evidenceLinks?.work||[]),
+    ...outline(p).flatMap(n=>p.evidenceLinks?.[n.id]||[]),
     ...(source?.s.plan.evidenceLinks?.[source.a.id]||[]),
     ...(source&&condition?source.s.plan.evidenceLinks?.[condition.id]||[]:[])]);
   const proof=[...keys].flatMap(key=>{
@@ -29,43 +32,6 @@ export function directorUpdate(row:Stream,rows:Stream[],files:Map<string,Proof>)
   };
 }
 
-// Render only a snapshot of fields the consultant has previewed.
-function display(client:string,updates:Update[]){
-  const view=window.open('','_blank');
-  if(!view)return;
-  view.opener=null;
-  const d=view.document;
-  d.title=client+' · Progress review';
-  const meta=d.createElement('meta');meta.name='viewport';meta.content='width=device-width,initial-scale=1';d.head.append(meta);
-  const add=(tag:string,text:string,container:HTMLElement=d.body)=>{
-    const el=d.createElement(tag);el.textContent=text;container.append(el);return el;
-  };
-  add('style',`
-    body{margin:auto;padding:4vw;max-width:1180px;background:#eef4f6;color:#163149;font:18px/1.45 system-ui;overflow-wrap:anywhere}
-    main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:20px}
-    article{padding:26px;background:white;border-top:5px solid #087471;border-radius:12px}
-    h1,h2,p{margin:.2em 0 .6em}small{display:block;margin-top:16px;color:#086560;font-weight:700}
-    button{background:#124357;color:white;border:0;border-radius:10px;min-height:44px;padding:10px 15px;margin:4px;font:inherit;cursor:pointer}
-    body>button{float:right}article button{background:#096967} @media print{button{display:none}article{break-inside:avoid}}
-  `,d.head);
-  add('button','End review').onclick=()=>{d.querySelectorAll('dialog').forEach(el=>el.close());d.body.replaceChildren();view.close();};
-  add('small','PROGRESS REVIEW · '+new Date().toLocaleDateString('en-GB'));
-  add('h1',client);
-  const main=add('main','');
-  for(const update of updates){
-    const card=add('article','',main);
-    add('small',update.status,card);add('h2',update.title,card);
-    for(const [label,text] of fields(update))if(text){add('small',label,card);add('p',text,card);}
-    for(const line of update.actions)add('p',line,card);
-    if(update.proof.length)add('small','Evidence',card);
-    for(const file of update.proof)add('button',file.name,card).onclick=()=>showProof(d,[file]);
-  }
-  return view;
-}
-const fields=(item:Omit<Update,'actions'|'proof'>)=>[
-  ['Business need',item.need],['Step status',item.progress],['Finding',item.finding],['Next step',item.next],['Review date',item.review]
-];
-
 export function DirectorReview({rows,client,owner,show,tree,edit}:{
   rows:Stream[];client:string;owner:string;show:(w:Window)=>void;tree:(s:Stream)=>void;edit:(s:Stream)=>void;
 }){
@@ -78,47 +44,90 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
     <input type="checkbox" checked={picked.has(id)} onChange={e=>{
       const next=new Set(picked);if(e.target.checked)next.add(id);else next.delete(id);setPicked(next);
     }}/>{name}</label>;
-  const work=rows.filter(s=>s.plan.kind!=='tree');
-  const trees=rows.filter(s=>s.plan.kind==='tree'&&s.plan.outcome&&s.plan.conditions?.length);
+  const work=rows.filter(s=>s.plan.kind!=='tree'&&!s.plan.collection);
+  const trees=rows.filter(s=>!s.plan.collection&&s.plan.outcome?.trim()&&s.plan.conditions?.some(c=>c.text.trim()));
   const updates:Update[]=[];
   const cards=work.map(s=>{
     const {summary,proof,actions,missing,unlinked}=directorUpdate(s,rows,files);
     const included=picked.has(key(s,'summary'));
     if(included)updates.push({...summary,actions:actions.filter(a=>picked.has(key(s,'action',a.id))).map(a=>a.label),
       proof:proof.filter(f=>picked.has(key(s,'file',f.key))).map(f=>f.file)});
-    return <section key={s.id}>
-      <h3>{s.title}</h3><small>{summary.status}</small>
+    return <section key={s.id} className="dr-item">
+      <small>{summary.status}</small><h3>{s.title}</h3>
       {fields(summary).map(([label,text])=>text?<p key={label}><b>{label}</b> · {text}</p>:null)}
       {unlinked&&<p>Check the business link before presenting.</p>}
-      <button onClick={()=>edit(s)}>Edit workstream</button>
-      {s.plan.conditions?.length&&s.plan.outcome?<button onClick={()=>tree(s)}>Present this tree</button>:null}
-      {choose(key(s,'summary'),'Include this update')}
-      {!proof.length&&!missing&&<p>No evidence linked. Add it in the workstream or on the supported step.</p>}
-      {!!missing&&<p>{missing} linked items still unavailable. Excluded from this review.</p>}
+      <div className="dr-tools">{choose(key(s,'summary'),'Include this update')}
+        <button onClick={()=>edit(s)}>Edit workstream</button></div>
+      {!!missing&&<p>{missing} linked items unavailable. Excluded from this review.</p>}
       {included&&<>
-        {actions.map(a=>choose(key(s,'action',a.id),a.label))}
+        {!!actions.length&&<details><summary>Choose individual actions ({actions.length})</summary>
+          {actions.map(a=>choose(key(s,'action',a.id),a.label))}
+        </details>}
+        <h4>Linked evidence</h4>
+        {!proof.length&&!missing&&<p>Use the evidence section below to include a separate finding.</p>}
         {proof.map(f=>choose(key(s,'file',f.key),'Show '+f.file.name+(f.file.original?' (whole file)':'')))}
       </>}
     </section>;
   });
+  const branches=trees.map(s=>{
+    const p=s.plan;
+    return <section key={s.id} className="dr-item">
+      <small>Lever Tree</small><h3>{s.title}</h3><p>{p.outcome}</p>
+      <button onClick={()=>tree(s)}>Present tree · {s.title}</button>
+      {p.conditions?.filter(c=>c.text.trim()).map(c=>{
+        const included=picked.has(key(s,'condition',c.id));
+        const steps=branchRows(p.steps||[],c.id).filter(r=>r.node.what.trim());
+        const selected=steps.filter(({node})=>picked.has(key(s,'step',node.id)));
+        const grade=(id:string)=>gradeLabel(gradeFor(p,id));
+        const proofKeys=[...new Set(['purpose',c.id,...selected.map(({node})=>node.id)].flatMap(id=>p.evidenceLinks?.[id]||[]))];
+        const evidence=proofKeys.flatMap(k=>{
+          const file=files.get(k);
+          return file?[{file,id:key(s,'condition-file',JSON.stringify([c.id,k]))}]:[];
+        });
+        if(included)updates.push({title:c.text,status:'Business condition',need:p.outcome||'',progress:grade(c.id),
+          finding:'',next:'',review:'',actions:[],steps:selected.map(({node})=>({label:node.what,progress:grade(node.id)})),
+          proof:evidence.filter(e=>picked.has(e.id)).map(e=>e.file)});
+        return <div className="dr-branch" key={c.id}>
+          {choose(key(s,'condition',c.id),[c.text,grade(c.id)].filter(Boolean).join(' · '))}
+          {included&&<div>
+            {steps.length>0&&<h4>Proposed steps</h4>}
+            {steps.map(({node,path})=>choose(key(s,'step',node.id),[path+' '+node.what,grade(node.id)].filter(Boolean).join(' · ')))}
+            {!!proofKeys.length&&<h4>Evidence for this selection</h4>}
+            {evidence.map(({file,id})=>choose(id,'Show '+file.name+(file.original?' (whole file)':'')))}
+            {evidence.length<proofKeys.length&&<p>Some linked evidence is unavailable and will be excluded.</p>}
+          </div>}
+        </div>;
+      })}
+    </section>;
+  });
+  const selectedFiles=[...files].filter(([k])=>picked.has('file:'+k)).map(([,file])=>file);
+  if(selectedFiles.length)updates.push({title:'Selected evidence',status:'Findings',need:'',progress:'',finding:'',next:'',review:'',actions:[],proof:selectedFiles});
+  const incomplete=updates.some(u=>!fields(u).some(([,text])=>text)&&!u.actions.length&&!u.proof.length);
+  const top=()=>document.querySelector('dialog.mw-space[open]')?.scrollTo(0,0);
   if(preview)return <>
-    <h3>Private preview</h3>
-    {preview.map((item,i)=><section key={i}><h3>{item.title} · {item.status}</h3>
-      {fields(item).map(([label,text])=>text?<p key={label}>{label} · {text}</p>:null)}
-      {item.actions.map((text,j)=><p key={j}>{text}</p>)}
-      {item.proof.map((f,j)=><button key={j} onClick={()=>showProof(document,[f])}>{f.name}</button>)}
-    </section>)}
-    <button onClick={()=>setPreview(undefined)}>Change selection</button>
-    <button className="mw-main" onClick={()=>{
-      const view=display(client,preview);if(view)show(view);else setError('Allow pop-ups to present the review.');
-    }}>Approve and present</button>
+    <div className="dr-controls"><h3>Private preview</h3>
+      <button onClick={()=>{setPreview(undefined);setError('');top();}}>Change selection</button>
+      <button className="mw-main" onClick={()=>{
+        const view=display(client,preview);if(view)show(view);else setError('Allow pop-ups to present the review.');
+      }}>Approve and present</button>
+    </div>
     {error&&<p role="alert">{error}</p>}
+    <DirectorBoard client={client} updates={preview}/>
   </>;
-  return <>
-    <h3>Director review</h3><p>Choose updates to present. Select actions and evidence separately. Private notes stay here.</p>
-    {trees.map(s=><button key={s.id} onClick={()=>tree(s)}>Present tree · {s.title}</button>)}
-    {!work.length&&<p>Add a workstream in My work to brief the director.</p>}
-    {cards}
-    {!!work.length&&<button className="mw-main" disabled={!updates.length||updates.some(u=>!fields(u).some(([,text])=>text)&&!u.actions.length&&!u.proof.length)} onClick={()=>setPreview(updates)}>Preview updates ({updates.length})</button>}
-  </>;
+  return <div className="dr-prepare">
+    <h3>Director review</h3>
+    <p>Choose the work, business conditions and evidence to show. Notes and unselected actions stay private.</p>
+    {!trees.length&&!work.length&&!files.size&&<p>No updates available yet. Build a Lever Tree, save a finding in Evidence or add a workstream.</p>}
+    <div className="dr-columns">
+      {!!work.length&&<div><h4>My work</h4>{cards}</div>}
+      {!!trees.length&&<div><h4>Business conditions</h4>{branches}</div>}
+    </div>
+    {!!files.size&&<details><summary>Choose separate evidence ({files.size})</summary>
+      {[...files].map(([k,f])=>choose('file:'+k,f.name+(f.original?' (whole file)':'')))}
+    </details>}
+    <div className="dr-controls">
+      {incomplete&&<span>Choose an action or evidence for the empty update, or add a finding.</span>}
+      <button className="mw-main" disabled={!updates.length||incomplete} onClick={()=>{setPreview(updates);top();}}>Preview updates ({updates.length})</button>
+    </div>
+  </div>;
 }
