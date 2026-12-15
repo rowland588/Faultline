@@ -1,13 +1,14 @@
+import {gradeFor,gradeLabel} from './grade';
 import {showProof,type Proof} from './reviewFiles';
-import {branchLabels} from './branches';
+import {branchLabels,branchRows} from './branches';
 import {useLayoutEffect,useRef} from 'react';
 import type {Plan} from './tracker';
 
 export type Layout={subtitle:string;foot:string;date:string;breaks?:number[][]};
-export type Page={title:string;outcome:string;branches:{condition:string;steps:string[];proof?:Proof[];stepProof?:Proof[][]}[];layout?:Layout};
+export type Page={title:string;outcome:string;branches:{condition:string;steps:string[];grade?:string;stepGrades?:string[];proof?:Proof[];stepProof?:Proof[][]}[];layout?:Layout};
 export function pageFor(title:string,p:Plan):Page {
   return {title,outcome:p.outcome||'',layout:p.layout,branches:(p.conditions||[]).map((c,i)=>({
-    condition:c.text,steps:branchLabels(p.steps||[],c.id,i)
+    condition:c.text,grade:gradeLabel(gradeFor(p,c.id)),stepGrades:branchRows(p.steps||[],c.id).map(({node})=>gradeLabel(gradeFor(p,node.id))),steps:branchLabels(p.steps||[],c.id,i)
   }))};
 }
 
@@ -92,7 +93,8 @@ export function drawSheet(d:Document,client:string,page:Page){
     const has=b.proof?.length;
     if(b.proof?.length)badge(518,y,36,b.proof,b.condition);
     const labels=wrap(b.condition,has?190:280,22.32,has?undefined:layout?.breaks?.[i+1]);
-    const gap=Math.min(27.9,89/labels.length);
+    const gap=Math.min(27.9,(b.grade?68:89)/labels.length);
+    if(b.grade)text(320,y+42,b.grade,15,'#086860',true,280);
     labels.forEach((s,k)=>text(319.96,y-17.61+k*gap-(27.9-gap),s,gap*.8,ink,true,has?190:288));
     const stride=Math.min(29.764,91/Math.max(1,b.steps.length));
     b.steps.forEach((s,j)=>{
@@ -100,7 +102,11 @@ export function drawSheet(d:Document,client:string,page:Page){
       const indent=Math.min(120,Math.max(0,(numbered.split(' ')[0].split('.').length-2)*18));
       const yy=y+(j-(b.steps.length-1)/2)*stride;
       const proof=b.stepProof?.[j]||[];
-      text(660.38+indent,yy+5.95,numbered,stride*.625,ink,false,(proof.length?390:497)-indent);
+      const grade=b.stepGrades?.[j];
+      const end=proof.length?1048:1154;
+      const width=grade?Math.min(132,measure(grade,14,true)+12):0;
+      text(660.38+indent,yy+stride*.2,numbered,stride*.625,ink,false,end-661-indent-width);
+      if(grade)text(end-width+6,yy+stride*.17,grade,Math.min(14,stride*.54),'#086860',true,width-6);
       badge(1059,yy,Math.max(2,stride-2),proof,s);
     });
   });

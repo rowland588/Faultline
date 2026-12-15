@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Client workspace → My work · 15 December 2026
+
+Workstreams opens the private tracker. Calendar shows the selected day across workstreams. Gantt spans actual recorded start and due dates, with one-day markers for single dates and reviews. Choose a day and + Action, select an item to edit it, or open Unscheduled. An unconfirmed save must never be shown as a success. Workstream, owner and completion filters apply to both schedule views.
+
+Grade a condition or any step in the visual or form editor. Completion and practice are separate, optional judgements. Save the tree to keep them. Private A3 views show the current grades. Client review from My work lets you select a business step, actions, trees and individual grades and evidence before preview. Only selected material goes to the meeting screen. Rewording a step hides an earlier assessment until reviewed. Completing a personal action does not grade the business or turn proposals into commitments.
+
 ## Active walk · 15 December 2026
 
 From voice, “Luna, just listen” starts quiet capture. Photo and Gallery pause the microphone and preserve an unfinished observation. Return to listening only if already listening and still foregrounded. “Luna, group photos one and two as Infeed” labels the originals. Compare photo groups side by side or open Original transcript and copy the text. The transcript preserves corrections. The report uses the corrected value and the labelled photos. The comparison with a previous walk uses the active customer and saves advice separately from measurements.

@@ -67,11 +67,22 @@ try {
   await click('Branch from 1.1');await focused.fill('Recheck the scales');
   await attach(panel.locator('.vt-step').filter({has:page.getByLabel('Step 1.1.1',{exact:true})}),'scales.webm');
   await attach(panel.locator('.vt-step').filter({has:page.getByLabel('Step 1.2',{exact:true})}),'PRIVATE.png');
+  const grade=async(name,percent,practice)=>{
+    await click('Grade '+name);
+    const modal=page.getByRole('dialog',{name:'Grade progress'});
+    await modal.getByLabel('Completion (%)').fill(percent);
+    await modal.getByRole('combobox',{name:'Practice'}).selectOption({label:practice});
+    await modal.getByRole('button',{name:'Apply grade'}).click();
+  };
+  await grade('Condition 1','10','In its infancy');
+  await grade('Step 1.1.1','100','Daily practice');
+  await grade('Step 1.2','37','In progress');
   await click('Save tree');
   await panel.getByText('Open visual tree').waitFor();
   const saved=rows.find(s=>s.plan.kind==='tree');
   assert.equal(Object.keys(saved.plan.evidenceLinks).length,3);
   assert.equal(saved.plan.actions.length,0);
+  assert.equal(Object.keys(saved.plan.grades).length,3);
   assert.equal(uploads.length,3);
   console.log('PASS uploads linked to stable condition, nested branch and step IDs');
   await click('Evidence');
@@ -101,6 +112,8 @@ try {
   await boxes.nth(2).waitFor();
   assert.equal(await boxes.count(),3);
   assert.equal(await panel.locator('input:checked').count(),3);
+  await panel.getByLabel(/Show grade 1 · 10%/).check();
+  await panel.getByLabel(/Show grade 1.1.1 · 100%/).check();
   await panel.getByLabel(/Show evidence on 1 · check-weight/).check();
   await panel.getByLabel(/Show evidence on 1.1.1 · scales/).check();
   await click('Preview selection');
@@ -108,6 +121,9 @@ try {
   const popup=page.waitForEvent('popup');
   await click('Approve and present');
   const view=await popup;
+  await view.getByText('100% · Daily practice',{exact:true}).waitFor();
+  await view.getByText('10% · In its infancy',{exact:true}).waitFor();
+  assert.doesNotMatch(await view.locator('svg').textContent(),/37%|In progress/);
   for(const [label,file] of [['Variation is measured','check-weight.png'],['1.1.1 Recheck the scales','scales.webm']]){
     await view.getByRole('button',{name:'Evidence for '+label}).click();
     if(file==='scales.webm'){

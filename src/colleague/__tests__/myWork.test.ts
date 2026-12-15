@@ -61,3 +61,33 @@ it('changes one agreed action and never promotes a proposal or edits private wor
   expect(()=>changeAgreement({...plan,actions:[agreed,agreed]},'agreed',true)).toThrow();
   expect(()=>changeAgreement({...plan,kind:'work'},'agreed',true)).toThrow();
 });
+
+it('keeps progress private until selected and never transfers a grade to a rewritten step',()=>{
+  const p=emptyPlan();
+  p.outcome='Reduce giveaway';
+  p.conditions=[{id:'c',text:'Weigh by batch'}];
+  p.steps=[{id:'s',condition:'c',what:'Calibrate scales'}];
+  p.grades={c:{subject:'Weigh by batch',percent:10,stage:'In its infancy',day:'2026-12-15'},
+    s:{subject:'Calibrate scales',stage:'Daily practice',day:'2026-12-15'}};
+  const row={id:'a',title:'Yield',customer:'demo',owner_id:'private',revision:1,plan:p};
+  const picks=new Set(['a','a-tree','a-branch-c']);
+  expect(JSON.stringify(approved([row],picks))).not.toMatch(/infancy|Daily practice|10%/);
+  picks.add('a-grade-s');
+  expect(approved([row],picks)[0].branches[0].stepGrades).toEqual(['Daily practice']);
+  expect(approved([row],picks)[0].branches[0].grade).toBe('');
+  p.steps[0].what='Train operators';
+  expect(approved([row],picks)[0].branches[0].stepGrades).toEqual(['']);
+  expect(p.actions).toEqual([]);
+});
+
+it('shares the chosen business need without the source plan, another customer or private grades',()=>{
+  const work={id:'w',title:'Checks',customer:'mix',owner_id:'owner',revision:1,plan:{...emptyPlan(),supports:'t/s'}};
+  const tree={...work,id:'t',title:'Private title',plan:{...emptyPlan(),steps:[{id:'s',condition:'c',what:'Weigh by batch'}]}};
+  const selected=new Set(['w']);
+  expect(JSON.stringify(approved([work,tree],selected))).not.toContain('Weigh by batch');
+  selected.add('w-supports');
+  const review=approved([work,tree],selected);
+  expect(review[0].supports).toBe('Weigh by batch');
+  expect(JSON.stringify(review)).not.toMatch(/Private title|t\/s/);
+  expect(approved([work,{...tree,customer:'mill'}],selected)[0].supports).toBe('');
+});

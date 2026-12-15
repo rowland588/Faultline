@@ -52,3 +52,7 @@ dialog.mw .vt .vt-box textarea{background-color:transparent!important;width:100%
  .vt:has(.vt-talk) header button{font-size:12px;padding:3px 6px}
  .vt:has(.vt-talk) header button:nth-of-type(3){display:none}
 }
+.mw .mw-grade,.mw .vt .vt-box .mw-grade{color:#075a56;background:#e2f4ed;font-weight:650;font-size:13px;padding:6px 9px}
+.vt .vt-step:has(.mw-grade){flex-wrap:wrap}
+.vt .vt-step:has(.mw-grade) textarea{flex:1 1 200px}
+.vt .vt-box .mp-modal{cursor:default;text-align:left}

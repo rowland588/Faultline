@@ -242,6 +242,13 @@ export async function demoAnswer(
       {label:'Bread waste',value:change.difference+' kg '+change.direction}
     ]},words:'Bread waste was '+change.difference+' kg lower. The supervisor credits a guide adjustment. The loaf changed too. Repeat with the same loaf at comparable throughput before crediting the adjustment.'};
   }
+  if (/\b(?:my work|gantt|action calendar|grade progress)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Reducing giveaway',rows:[
+      {label:'Action · check scales',value:'8–10 December · complete'},
+      {label:'Practice · weigh every batch',value:'10% · In its infancy'},
+      {label:'Next review',value:'15 December · sample both shifts'}
+    ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Choose which grades and evidence to present on the Lever Tree.'};
+  }
   if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[
       {label:'Approved',value:'325 of 370 units'},

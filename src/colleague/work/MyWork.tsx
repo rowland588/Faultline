@@ -1,3 +1,6 @@
+import {gradeFor,gradeLabel} from './grade';
+import {outline} from './branches';
+import {Planner} from './Planner';
 import {ReviewChoices,useReviewEvidence} from './reviewFiles';
 import {Findings} from './Findings';
 import type {Destination} from './briefing';
@@ -10,7 +13,7 @@ import {nav} from '../../state/useRoute';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
 import {attention,changeAgreement,emptyPlan,loadWork,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
-import {approved,present} from './review';
+import {approved,present,supportText} from './review';
 import {Sheet,pageFor} from './Sheet';
 import {CustomerFiles,belongsTo} from './CustomerFiles';
 import {LeverPlan} from './LeverPlan';
@@ -40,6 +43,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const [history,setHistory]=useState<string[]>([]);
   const [before,remember]=useState<{plan:Plan;title:string;entry:string;after:Plan;name:string;progress:string}>();
   const [entry,setEntry]=useState('');
+  const [view,setView]=useState<'Workstreams'|'Calendar'|'Gantt'>('Workstreams');
   const [filter,setFilter]=useState('Open');
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
@@ -57,7 +61,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
       if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
       if(target.kind==='preview'){
         setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
-        setPage(row.plan.evidenceLinks?'select':'preview');
+        setPage(row.plan.evidenceLinks||row.plan.grades?'select':'preview');
       }else if(target.kind==='plans'){
         setRows([row,...list.filter(s=>s.id!==row.id)]);
         requestAnimationFrame(()=>{if(n===generation.current){const details=dialog.current?.querySelector<HTMLDetailsElement>('.mw-plan-page .mw-agreements');if(details){details.open=true;details.scrollIntoView({block:'center'});}}});
@@ -68,14 +72,14 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{generation.current++;setDiscuss(false);setVisual(false);dialog.current?.close();end();};
+    const close=()=>{generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setPicked(new Set());dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
   },[]);
   useEffect(()=>{dialog.current?.scrollTo(0,0);},[page]);
   const open=(target?:Destination)=>{
-    setTab(target?.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setView('Workstreams');setTab(target?.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -98,6 +102,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
       if(plan.steps?.some(a=>!a.what.trim()))throw Error('Describe each step or remove empty steps.');
       if(plan.kind==='tree' && !plan.outcome?.trim())throw Error('Enter the purpose of this plan.');
       if(plan.conditions?.some(c=>!c.text.trim())) throw Error('Name each condition in the Lever Tree or remove the empty branch.');
+      if(plan.actions.some(a=>a.start&&a.due&&a.start>a.due))throw Error('A start date cannot be after its due date.');
       if(plan.actions.some(a=>!a.what.trim())) throw Error('Describe the action or remove the empty row.');
       if(plan.status==='Complete' && plan.actions.some(a=>!a.done)) throw Error('Finish outstanding actions before completing this workstream.');
       const saved=await saveWork(owner,client,title,record({...plan,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
@@ -132,7 +137,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const link=links.find(l=>l.id===plan.dashboard);
   const personal=rows.filter(s=>s.plan.kind!=='tree');
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
-  const options=plans.flatMap(s=>(s.plan.steps||[]).map(a=>({key:s.id+'/'+a.id,label:s.title+' · '+a.what})));
+  const options=plans.flatMap(s=>(s.plan.steps||[]).map(a=>({key:s.id+'/'+a.id,label:[s.title,a.what,gradeLabel(gradeFor(s.plan,a.id))].filter(Boolean).join(' · ')})));
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   return <>
@@ -178,7 +183,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
             <button className="mw-main" disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-              setPage(s.plan.evidenceLinks?'select':'preview');
+              setPage(s.plan.evidenceLinks||s.plan.grades?'select':'preview');
             }}>Preview for client</button></div>
             {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
               <summary>Meeting actions · {s.plan.actions.filter(a=>!a.done).length} open of {s.plan.actions.length}</summary>
@@ -197,6 +202,11 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
           <div className="mw-tools"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button>
           <button onClick={()=>edit(undefined,false,true)}>Start with Luna</button>
           {!!personal.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
+          <div role="group" aria-label="My work view" className="mw-views">
+            {(['Workstreams','Calendar','Gantt'] as const).map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
+          </div>
+          {view!=='Workstreams'?<Planner rows={personal} view={view} owner={owner} client={client}
+            saved={row=>setRows(all=>all.map(s=>s.id===row.id?row:s))} edit={edit}/>:<>
           <div className="mw-tabs">{['Open','Due','Waiting','Complete'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} {f==='Open'?active.length:f==='Due'?active.filter(r=>attention(r.plan)).length:personal.filter(r=>r.plan.status===f).length}</button>)}</div>
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
           <div className="mw-list">{visible.map(s=><button className="mw-row" key={s.id} onClick={()=>edit(s)}>
@@ -204,7 +214,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
             <span>{s.plan.next||'Add next step'}{s.plan.supports && <small>{options.find(o=>o.key===s.plan.supports)?.label}</small>}</span>
             <span>{s.plan.review?'Review '+date(s.plan.review):'No review date'}<small>{s.plan.actions.filter(a=>!a.done).length} open actions</small></span>
           </button>)}</div>}
-          <p>Open a workstream and choose Ask Luna to discuss it, update actions or create materials.</p>
+          <p>Open a workstream and choose Ask Luna to discuss it, update actions or create materials.</p></>}
         </>}
         </div>
         {error && ready && tab==='plans' && <button disabled={busy} onClick={()=>reload()}>Reload workspace</button>}
@@ -242,7 +252,8 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
         {plan.actions.map(a=><section key={a.id}>
           {!!plan.conditions?.length && <label>What needs to be true<select value={a.condition||''} onChange={e=>task(a.id,{condition:e.target.value})}><option value="">Independent action</option>{plan.conditions.map(c=><option value={c.id} key={c.id}>{c.text}</option>)}</select></label>}
           <label>Action<input required value={a.what} onChange={e=>task(a.id,{what:e.target.value})}/></label>
-          <div className="mw-pair"><label>Owner<input value={a.who} placeholder="Me or a name" onChange={e=>task(a.id,{who:e.target.value})}/></label>
+          <label>Owner<input value={a.who} placeholder="Me or a name" onChange={e=>task(a.id,{who:e.target.value})}/></label>
+          <div className="mw-pair"><label>Start date<input type="date" value={a.start||''} onChange={e=>task(a.id,{start:e.target.value})}/></label>
           <label>Due date<input type="date" value={a.due} onChange={e=>task(a.id,{due:e.target.value})}/></label></div>
           <label className="mw-check"><input type="checkbox" checked={a.done} onChange={e=>task(a.id,{done:e.target.checked})}/>Done</label>
           {!current?.plan.actions.some(t=>t.id===a.id) && <button type="button" onClick={()=>patch({actions:plan.actions.filter(t=>t.id!==a.id)})}>Remove draft</button>}
@@ -253,18 +264,24 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
         {!!plan.history.length && <><h3>Activity</h3>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</>}
         </fieldset>
       </form>:page==='select'?<>
-        <p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Notes and history stay private.</p>
-        {(tab==='plans'?plans:personal).map(s=><section key={s.id}>{choice(s.id,s.title+' · '+s.plan.status)}
+        <p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>
+        {(tab==='plans'?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{choice(s.id,s.title+' · '+s.plan.status)}
           {picked.has(s.id) && <>{!!s.plan.outcome && choice(s.id+'-tree','Lever Tree · '+s.plan.outcome)}
           {s.plan.outcome && picked.has(s.id+'-tree') && <div>
             {s.plan.situation && choice(s.id+'-now','Now · '+s.plan.situation)}
             {s.plan.conditions?.map(c=>choice(s.id+'-branch-'+c.id,c.text+' · '+(s.plan.steps||[]).filter(a=>a.condition===c.id).length+' steps'))}
+            {s.plan.grades&&outline(s.plan).map(node=>{
+              const parent=s.plan.steps?.find(a=>a.id===node.id)?.condition||node.id;
+              const grade=gradeFor(s.plan,node.id);
+              if(!grade||!picked.has(s.id+'-branch-'+parent))return null;
+              return choice(s.id+'-grade-'+node.id,'Show grade '+node.key+' · '+gradeLabel(grade)+' · '+grade.day);
+            })}
             <ReviewChoices row={s} links={reviewLinks} picked={picked} choice={choice}/>
-          </div>}{s.plan.next && choice(s.id+'-next','Next step · '+s.plan.next)}{s.plan.actions.map(a=>choice(s.id+'-'+a.id,[a.what,a.who,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ')))}</>}
+          </div>}{supportText(rows,s)&&choice(s.id+'-supports','Supports · '+supportText(rows,s))}{s.plan.next && choice(s.id+'-next','Next step · '+s.plan.next)}{s.plan.actions.map(a=>choice(s.id+'-'+a.id,[a.what,a.who,a.start&&'From '+a.start,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ')))}</>}
         </section>)}
         <button className="mw-main" disabled={!items.length} onClick={()=>setPage('preview')}>Preview selection</button>
       </>:<>
-        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.next && <p>Next step · {item.next}</p>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
+        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
         <button className="mw-main" onClick={()=>{
           if(review.current && !review.current.closed)review.current.close();
           const meetingRows=new Map(rows.filter(s=>picked.has(s.id)).map(s=>[s.title,s]));
