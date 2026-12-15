@@ -57,9 +57,10 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
     {view==='Calendar'?<div className="mp-layout">
       <div className="mp-month">
         {['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=><b key={d}>{d}</b>)}
+        {days.slice(0,offset).map(d=><span key={d+"-pad"} aria-hidden="true"/>)}
         {days.map((date,i)=>{
           const list=month.filter(item=>overlaps(item,date));
-          return <button key={date} style={i===0?{gridColumnStart:offset+1}:undefined} aria-current={date===today?'date':undefined}
+          return <button key={date} aria-current={date===today?'date':undefined}
             aria-pressed={date===day} aria-label={label(date)+' · '+list.length+' scheduled'} onClick={()=>setDay(date)}>
             <span>{i+1}</span>
             {!!list.length&&<span className="mp-count" data-state={list.some(x=>late(x,today))?'Overdue':''}>{list.length}</span>}
@@ -72,11 +73,13 @@ export function Planner({rows,view,client,owner,saved,edit}:Props){
     </div>:<>
       <p>Bars show planned days. A single date is a milestone. Select a row to reschedule it.</p>
       <div className="mp-chart" aria-label="Action timeline">
-        <div className="mp-scale"><b>Action and workstream</b><div>{days.map((d,i)=>i%5===0&&i<days.length-1?<span key={d} style={{left:i*100/days.length+'%'}}>{i+1}</span>:null)}</div></div>
+        <div className="mp-scale"><b>Action and workstream</b><div>{days.map((d,i)=><span key={d}>{i%5===0&&i<days.length-1?i+1:null}</span>)}</div></div>
         {month.map(i=><button className="mp-bar" key={i.key} data-state={tag(i)} onClick={()=>change(i)}>
           <span><b>{i.title}</b><small>{[i.row.title,i.action?.who,dates(i),tag(i)].filter(Boolean).join(' · ')}</small></span>
-          <span className="mp-track" style={{backgroundSize:(100/days.length)+'% 100%'}}>
-            {days.includes(today)&&<i style={{left:days.indexOf(today)*100/days.length+'%'}}/>}
+          <span className="mp-track" data-days={days.length}>
+            {days.includes(today)&&<svg aria-hidden="true" width="100%" height="100%">
+              <line x1={days.indexOf(today)*100/days.length+'%'} x2={days.indexOf(today)*100/days.length+'%'} y2="100%" stroke="currentColor" strokeWidth="2"/>
+            </svg>}
             <span style={bar(i,days)} className={i.from===i.to?'mp-pin':''}/>
           </span>
         </button>)}

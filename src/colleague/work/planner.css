@@ -21,10 +21,14 @@
 .mp .mp-bar,.mp-scale{grid-template-columns:minmax(160px,32%) 1fr;padding:12px}
 .mp-scale{font-size:13px;color:var(--dim)}
 .mp-scale div,.mp-track{position:relative;height:20px}
-.mp-scale span,.mp-track span,.mp-track i{position:absolute}
-.mp-track{height:34px;display:block;background:linear-gradient(to right,var(--line) 1px,transparent 1px)}
+.mp-scale div{display:flex}
+.mp-scale span{flex:1}
+.mp-track span{position:absolute}
+.mp-track{height:34px;display:block;background:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100% / var(--days,31)) 100%}
 .mp-track span{height:14px;top:10px;background:#096c78;border-radius:6px}
-.mp-track i{top:0;height:100%;width:2px;background:var(--accent)}
+.mp-track[data-days="28"]{--days:28}
+.mp-track[data-days="29"]{--days:29}
+.mp-track[data-days="30"]{--days:30}
 .mp-track .mp-pin{border-radius:50%;background:#2d61ac}
 .mp-bar[data-state=Overdue] .mp-track span{background:#b04322}
 .mp-bar[data-state=Done] .mp-track span{background:#648477}
