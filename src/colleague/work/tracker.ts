@@ -8,7 +8,7 @@ export const states=['Active','Waiting','Complete'] as const;
 export type Condition={id:string;text:string};
 export type Task={condition?:string;id:string;what:string;who:string;due:string;done:boolean};
 export type Step={parent?:string;id:string;condition:string;what:string};
-export type Plan={pins?:import('./continuity').Pin[];discussion?:string[];materials?:import('./workAdvice').Material[];supports?:string;kind?:'tree'|'work';layout?:import('./Sheet').Layout;steps?:Step[];situation?:string;outcome?:string;conditions?:Condition[];status:typeof states[number];next:string;review:string;note:string;dashboard:string;actions:Task[];history:{at:string;text:string}[]};
+export type Plan={evidenceLinks?:Record<string,string[]>;collection?:import('./collection').Collection;pins?:import('./continuity').Pin[];discussion?:string[];materials?:import('./workAdvice').Material[];supports?:string;kind?:'tree'|'work';layout?:import('./Sheet').Layout;steps?:Step[];situation?:string;outcome?:string;conditions?:Condition[];status:typeof states[number];next:string;review:string;note:string;dashboard:string;actions:Task[];history:{at:string;text:string}[]};
 export type Stream={id:string;owner_id:string;customer:string;title:string;revision:number;plan:Plan};
 export const emptyPlan=():Plan=>({kind:'work',steps:[],status:'Active',next:'',review:'',note:'',dashboard:'',actions:[],history:[]});
 export const record=(plan:Plan,text:string):Plan=>({...plan,history:[{at:new Date().toISOString(),text},...plan.history]});
@@ -40,11 +40,18 @@ export function changeAgreement(plan:Plan,id:string,done:boolean):Plan {
   const actions=plan.actions.map(a=>a===action?{...a,done}:a);
   return record({...plan,actions},(done?'Completed':'Reopened')+' meeting action · '+action.what+' · '+action.who);
 }
-export async function loadWork(owner:string,client:string):Promise<Stream[]> {
+// Keep private evidence and draft presentations outside tasks, trees, briefings and model context.
+export async function loadWork(owner:string,client:string) {
+  return readStreams(owner,client,false);
+}
+export async function loadCollections(owner:string,client:string) {
+  return readStreams(owner,client,true);
+}
+async function readStreams(owner:string,client:string,collections:boolean):Promise<Stream[]> {
   const db=await guard(owner,client);
   const {data,error}=await db.from(table).select('*').eq('owner_id',owner).eq('customer',customerKey(client)).order('updated_at',{ascending:false});
   if(error || !data) throw Error('Could not load My Work. Check your connection and retry.');
-  return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client)).map(s=>({...s,plan:separate(s.plan)}));
+  return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client) && !!s.plan.collection===collections).map(s=>({...s,plan:separate(s.plan)}));
 }
 export async function saveWork(owner:string,client:string,title:string,plan:Plan,previous?:Stream) {
   const db=await guard(owner,client);

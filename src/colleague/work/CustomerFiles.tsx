@@ -1,4 +1,7 @@
-import {figures,type Source} from './continuity';
+import {registeredSource} from '../../lib/data/sources';
+import {WorkbookRow,type BookEntry} from './WorkbookRow';
+import type {FilingSource} from './collection';
+import {figures} from './continuity';
 import {resultLineId} from '../../lib/data/outputs';
 import {useEffect,useState} from 'react';
 import {productionLines} from '../../lib/lines';
@@ -14,12 +17,12 @@ import {customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFact
 import {standingArtifacts} from '../htmlArtifacts';
 import {dashboardWorkHref} from '../dashboardNavigation';
 
-type Item=Source;
+type Item=FilingSource & {book?:BookEntry; removed?:boolean};
 export function belongsTo(client:string,...owners:(string|undefined)[]){
   const named=owners.map(customerKey).filter(Boolean);
   return !!named.length && named.every(name=>name===customerKey(client));
 }
-export async function customerFiles(client:string){
+export async function customerFiles(client:string,includeRemoved=false,filing=false){
   const [studies,lines,files,scope,projects]=await Promise.all([listAllStudies(),listWorkspaces(),sourcesInHand(),handScope(),allProjects()]);
   if(customerKey(scope.client)!==customerKey(client))return [];
   const live=studies.filter(s=>!s.deletedAt && s.facts && !(s.facts as {archivedChat?:boolean}).archivedChat);
@@ -73,47 +76,89 @@ export async function customerFiles(client:string){
     return belongsTo(client,...owners,...(home?folders.get(home)??[]:[]),...(fid?folders.get(fid)??[]:[]));
   };
   const path=(id:string,work?:string)=>'/ai?'+new URLSearchParams({c:id,...(work?{work}:{})});
-  for(const f of files){
+  const removed=includeRemoved ? live.flatMap(row=>{
+    const file=registeredSource(row);
+    return file?.facts.inBinAt && file.facts.kind==='workbook' ? [file] : [];
+  }) : [];
+  const artifacts=await standingArtifacts(live);
+  for(const f of [...files,...removed]){
     const a=f.facts;
-    if(!allowed(a.conversationId,a.folderId,a.client,scope.lineClient(f.lineId)))continue;
-    items.push({kind:'Source',name:a.name||a.fileName,at:f.at,href:a.conversationId && chats.has(a.conversationId)?path(a.conversationId):''});
+    if(!allowed(a.conversationId,a.folderId,a.client,scope.lineClient(f.lineId),...projectNames(f.projectId)))continue;
+    const href=a.conversationId && chats.has(a.conversationId)?path(a.conversationId):'';
+    const book=includeRemoved && a.kind==='workbook'?{id:f.id,fileId:a.fileId,fileName:a.fileName,status:a.status,at:f.at,
+      linked:artifacts.filter(d=>d.recipe && allowed(d.conversationId,d.folderId,d.client,d.recipe.client) &&
+        d.recipe.queries.some(q=>{
+          const key=q.source.sourceId??q.source.id;
+          const ids=[key,...(d.recipe?.manual?.[key]?.active??[]).map(e=>e.sourceId)];
+          return ids.some(id=>[f.id,a.fileId].includes(id.replace(/^file:/,'')));
+        })).map(d=>({name:d.title,href:dashboardWorkHref(d)}))}:undefined;
+    items.push({kind:'Source',name:a.name||a.fileName,at:f.at,href,...(book?{book,removed:!!a.inBinAt}:{})});
   }
   for(const c of chats.values()){
     if(!allowed(c.id))continue;
     const facts=factsOfConversation(c);
     items.push({kind:isNote(facts)?captureLabel(facts):'Chat',name:conversationTitle(facts,c.name),href:path(c.id),at:c.updatedAt});
     const o=outputsOfConversation(c);
-    for(const r of o.reports)items.push({kind:'Report',name:r.title,at:c.updatedAt,href:path(c.id,'convreport:'+r.id)});
+    for(const r of o.reports){
+      const excerpt=filing?r.sections?.filter(s=>s.text?.trim() && !s.id.endsWith('-about')).map(s=>s.heading+' — '+s.text).join('\n').slice(0,1600):undefined;
+      items.push({kind:'Report',name:r.title,at:r.updated||r.at||c.updatedAt,href:path(c.id,'convreport:'+r.id),
+        ...(filing?{cid:c.id,workId:r.id,excerpt}:{} )});
+    }
     for(const r of o.results)if(r.source&&belongsTo(client,client,scope.lineClient(resultLineId(r))))items.push({figures:figures(r),kind:'Analysis',name:r.title,at:r.at,href:path(c.id,'result:'+r.id)});
     for(const r of o.charts)items.push({kind:'Chart',name:r.versions[r.versions.length-1]?.title||'Chart',at:r.at,href:path(c.id,'chart:'+r.id)});
   }
-  for(const a of await standingArtifacts(live)){
+  for(const a of artifacts){
     if(!allowed(a.conversationId,a.folderId,a.client,a.recipe?.client))continue;
-    items.push({kind:a.recipe?'Dashboard':'HTML',name:a.title,at:a.updatedAt,href:dashboardWorkHref(a)});
+    items.push({kind:a.recipe?'Dashboard':'HTML',name:a.title,at:a.updatedAt,href:dashboardWorkHref(a),
+      ...(filing?{cid:a.conversationId,workId:a.id,via:a.reportId,
+        excerpt:items.find(r=>r.kind==='Report' && r.cid===a.conversationId && r.workId===a.reportId)?.excerpt}:{} )});
   }
   if((await activeClientNow()).client!==client)return [];
   return items.sort((a,b)=>b.at-a.at);
 }
-export function CustomerFiles({client,go,ask,site}:{site:boolean;ask:(prompt:string)=>void;client:string;go:(href:string)=>void}){
+type Tab='artifacts'|'walks'|'site'|'chats'|'files';
+const sections:Record<Tab,string[][]>={
+  artifacts:[['Reports and documents','Report','Document'],['HTML and dashboards','HTML','Dashboard'],['Charts and videos','Chart','Video']],
+  walks:[['Saved line walks','Walk','Meeting · walk']],
+  site:[['Production lines','Line'],['Projects','Project'],['Studies and documents','Study','Document','Video'],['Notes and conversations','Chat','Walk','Note','Meeting','Meeting · walk']],
+  chats:[['Chats','Chat'],['Meetings and notes','Meeting','Meeting · walk','Note']],
+  files:[['Customer data','Source'],['Analysis and charts','Analysis','Chart'],['Dashboards, reports and HTML','Dashboard','Report','HTML']],
+};
+export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;owner:string;onWalk:()=>void;onFile:()=>void;ask:(prompt:string)=>void;client:string;go:(href:string)=>void}){
+  const [bin,setBin]=useState(false);
+  const [message,say]=useState('');
   const [items,set]=useState<Item[]>();
   const [failed,fail]=useState(false);
   useEffect(()=>{
     let seq=0;
-    const run=()=>{const n=++seq;void customerFiles(client).then(list=>{if(n===seq){set(list);fail(false);}}).catch(()=>{if(n===seq){set([]);fail(true);}});};
+    const run=()=>{const n=++seq;void customerFiles(client,tab==='files').then(list=>{if(n===seq){set(list);fail(false);}}).catch(()=>{if(n===seq){set([]);fail(true);}});};
     run();const off=onDataChange(run);
     return ()=>{seq++;off();};
-  },[client]);
-  const groups=site?[['Production lines','Line'],['Projects','Project'],['Studies and documents','Study','Document','Video'],['Notes and conversations','Chat','Walk','Note','Meeting','Meeting · walk']]:[['Customer data','Source'],['Analysis and charts','Analysis','Chart'],['Dashboards, reports and HTML','Dashboard','Report','HTML']];
-  const visible=items?.filter(i=>groups.some(g=>g.slice(1).includes(i.kind)));
+  },[client,tab]);
+  const groups=sections[tab];
+  const visible=items?.filter(i=>!!i.removed===bin && groups.some(g=>g.slice(1).includes(i.kind)));
+  const deleted=items?.filter(i=>i.removed).length || 0;
   return <>
-    {!site && <><div className="mw-tools"><button className="mw-main" onClick={()=>go(dashboardWorkHref(undefined))}>Connect data or upload workbooks</button>
-    <button onClick={()=>ask('Analyse the following data for '+client+' and show me ')}>Ask Luna for analysis</button>
-    <button onClick={()=>ask('Create an HTML report for '+client+' about ')}>Ask Luna for HTML</button></div>
-    <p>Open a source to return to its conversation. Saved results and HTML open in Luna for {client}.</p></>}
-    {failed?<p role="alert">Customer files unavailable. Reopen this workspace to retry.</p>:!visible?<p>Loading…</p>:!visible.length?<p>No matching work saved for this customer yet.</p>:
+    {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
+    {tab==='site' && <div className="mw-tools"><button onClick={onWalk}>Start a walk</button><button onClick={()=>go('/tools')}>Open toolkit</button></div>}
+    {tab==='chats' && <div className="mw-tools"><button className="mw-main" onClick={()=>ask('')}>New chat</button></div>}
+    {tab==='files' && <>
+      <div className="mw-tools">
+        {!bin && <><button className="mw-main" onClick={onFile}>Add a file</button>
+          <button onClick={()=>go(dashboardWorkHref(undefined))}>Connect data or upload workbooks</button>
+          <button onClick={()=>ask('Analyse the following data for '+client+' and show me ')}>Ask Luna for analysis</button>
+          <button onClick={()=>ask('Create an HTML report for '+client+' about ')}>Ask Luna for HTML</button></>}
+        {(bin||deleted>0)&&<button onClick={()=>{say('');setBin(!bin);}}>{bin?'Back to data':'Workbook bin ('+deleted+')'}</button>}
+      </div>
+      {message&&<p role="status">{message}</p>}
+    </>}
+    {failed?<p role="alert">Customer files unavailable. Reopen this workspace to retry.</p>:!visible?<p>Loading…</p>:!visible.length?<p>{bin?'The workbook bin is empty.':tab==='walks'?'Start a walk to save your observations here for '+client+'.':'No matching work saved for this customer yet.'}</p>:
     groups.map(([title,...kinds])=>{
       const group=visible.filter(i=>kinds.includes(i.kind));
-      return group.length>0 && <section key={title}><h3>{title}</h3>{group.map((i,n)=><button key={n} className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{i.kind}</small><b>{i.name}</b><span>{i.href?'Open →':'Source only'}</span></button>)}</section>;
+      return group.length>0 && <section key={title}><h3>{bin?'Workbook bin':title}</h3>{group.map(i=>i.book?
+        <WorkbookRow key={i.book.id} book={i.book} check={async()=> (await customerFiles(client,true)).some(current=>
+          current.book?.id===i.book?.id && current.book?.fileId===i.book?.fileId && current.removed===i.removed)} client={client} owner={owner} name={i.name} href={i.href} removed={!!i.removed} go={go} say={say}/>:
+        <button key={i.href||i.name} className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{i.kind}</small><b>{i.name}</b><span>{tab==='walks'?new Date(i.at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · Open →':i.href?'Open →':'Source only'}</span></button>)}</section>;
     })}
   </>;
 }

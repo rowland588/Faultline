@@ -40,7 +40,7 @@ import { readCalcs, readDataLookups, readDerive, readParts, readHaving, readTop 
 import type { Lookup } from '../lib/workbook/query';
 import { problemsDataset, productionDataset, readingsDataset, stopsDataset, testsDataset } from '../lib/data/datasets';
 import { listConnections, listProduction } from '../db/production';
-import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
+import { earlierReadings, matchSources, originKey, resolveSource, sourceSaid, sourcesOf, registeredSource, suggestName, type Source, type SourceFacts, type SourceSheet } from '../lib/data/sources';
 import { applyReportOp, chartNow, checkSection, fitChart, seriesOf, seriesSaid, specChange, type Chart, type ChartSpec, type ConvReport, type DataResult, type ReportOp, type ReportSection } from '../lib/data/outputs';
 import { resolveReportSection, resultBehindSection } from '../lib/data/reportPoint';
 import { factsOfConversation, setSectionUpdating, setSessionFocus } from '../colleague/conversation';
@@ -316,6 +316,12 @@ export async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { w
       const d = await datasetFor(`import:${s.facts.fileId}`, reader);
       return 'why' in d ? d : { kind: 'dataset', dataset: { ...d, name: s.facts.name }, source: s };
     }
+    // A saved chat may still name an old attachment. Do not re-open a
+    // removed workbook through the pre-register fallback.
+    if ((await listAllStudies()).some(row=>{
+      const source=registeredSource(row);
+      return source?.facts.inBinAt && (source.id===key || source.facts.fileId===key);
+    })) return {why:'This source is unavailable. Check the workbook bin in the client workspace.'};
     const c = await conversation(ctx);
     const wb = c.ok ? ((c.s.facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? []).find(w => w.id === key) : undefined;
     if (wb) return { kind: 'workbook', fileId: wb.id, name: wb.name };

@@ -21,6 +21,8 @@ import type { ToolStudy } from '../study';
 export type SourceKind = 'workbook' | 'table' | 'document';
 export interface SourceSheet { name: string; rows: number; columns: { name: string; type: string }[] }
 export interface SourceFacts {
+  /** Reversible removal of this registration only. Never delete an external original or a shared reader cache. */
+  inBinAt?: number;
   name: string;
   /** How the name was given: by the person, suggested by Luna (and kept by the person's word), or the file's own. */
   named: 'person' | 'suggested' | 'file';
@@ -64,11 +66,16 @@ export interface SourceFacts {
 
 export interface Source { id: string; facts: SourceFacts; lineId?: string; projectId?: string; at: number }
 
-export function sourceOf(s: Pick<ToolStudy, 'id' | 'tool' | 'facts' | 'deletedAt' | 'workspaceId' | 'projectId' | 'createdAt'>): Source | undefined {
+export function registeredSource(s: Pick<ToolStudy, 'id' | 'tool' | 'facts' | 'deletedAt' | 'workspaceId' | 'projectId' | 'createdAt'>): Source | undefined {
   if (s.tool !== 'source' || s.deletedAt) return undefined;
   const f = (s.facts as { source?: SourceFacts }).source;
   if (!f || typeof f.name !== 'string' || typeof f.fileId !== 'string') return undefined;
   return { id: s.id, facts: f, ...(s.workspaceId ? { lineId: s.workspaceId } : {}), ...(s.projectId ? { projectId: s.projectId } : {}), at: f.at ?? s.createdAt };
+}
+
+export function sourceOf(s: Parameters<typeof registeredSource>[0]): Source | undefined {
+  const row=registeredSource(s);
+  return row?.facts.inBinAt ? undefined : row;
 }
 
 export const sourcesOf = (studies: readonly ToolStudy[]): Source[] =>

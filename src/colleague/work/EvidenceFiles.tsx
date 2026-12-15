@@ -1,0 +1,130 @@
+import {useEffect,useRef,useState} from 'react';
+import {supabase} from '../../cloud/client';
+import {activeClientNow} from '../../lib/activeClient';
+import {loadCollections,type Plan} from './tracker';
+import {evidence,findCollection,keyOf,writeCollection,type Finding} from './collection';
+
+const bucket='consultant-evidence';
+const types:Record<string,string>={
+  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',gif:'image/gif',
+  mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/mp4',
+  pdf:'application/pdf',txt:'text/plain',csv:'text/csv',doc:'application/msword',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',
+};
+export function fileType(name:string){
+  const suffix=name.split('.').pop()?.toLowerCase()||'';
+  return Object.prototype.hasOwnProperty.call(types,suffix)?types[suffix]:undefined;
+}
+type Account={owner:string;client:string};
+async function storage({client,owner}:Account){
+  if(!owner || !client || !supabase || (await activeClientNow()).client!==client ||
+    (await supabase.auth.getSession()).data.session?.user.id!==owner)throw Error('Reopen this customer to continue.');
+  return supabase.storage.from(bucket);
+}
+async function upload(account:Account,file:File){
+  const mime=fileType(file.name);
+  if(!mime||!file.size)throw Error('Choose a photo, video, PDF, Office document or text file with content.');
+  if(file.size>50*1024*1024)throw Error('Choose a file under 50 MB or shorten the clip.');
+  const id=crypto.randomUUID();
+  const db=await storage(account);
+  const {error}=await db.upload(account.owner+'/'+id,new Blob([file],{type:mime}),{contentType:mime,upsert:false});
+  if(error)throw Error('Upload not confirmed. Check your connection and retry.');
+  const item:Finding={key:'upload|'+id,at:Date.now(),name:file.name,kind:'Upload',excerpt:'',file:{id,name:file.name,size:file.size}};
+  for(let attempt=0;attempt<2;attempt++){
+    const row=findCollection(await loadCollections(account.owner,account.client),evidence);
+    const entries=row?.plan.collection?.entries||[];
+    if(entries.some(f=>f.key===item.key))return item;
+    try{await writeCollection(account.owner,account.client,evidence,[...entries,item],row);return item;}
+    catch{if(attempt)throw Error('File uploaded but filing was not confirmed. Reopen Evidence to check.');}
+  }
+  throw Error('Filing unavailable.');
+}
+export function Upload({owner,client,done,label='Upload file',pending}:Account & {
+  done:(file:Finding)=>void|Promise<void>;label?:string;pending?:(b:boolean)=>void;
+}){
+  const [busy,setBusy]=useState(false);
+  const [error,fail]=useState('');
+  const input=useRef<HTMLInputElement>(null);
+  return <div className="mw-upload">
+    <button type="button" disabled={busy} onClick={()=>input.current?.click()}>{busy?'Uploading…':label}</button>
+    <input hidden ref={input} type="file" aria-label={label} accept={Object.keys(types).map(k=>'.'+k).join(',')} onChange={async e=>{
+      const file=e.target.files?.[0];e.target.value='';
+      if(!file||busy)return;
+      setBusy(true);pending?.(true);fail('');
+      try{await done(await upload({owner,client},file));}
+      catch(error){fail(error instanceof Error?error.message:'Upload not confirmed.');}
+      finally{setBusy(false);pending?.(false);}
+    }}/>
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}
+export async function downloadEvidence(owner:string,client:string,item:Finding){
+  const file=item.file;
+  const mime=file&&fileType(file.name);
+  if(!file||!mime||!/^[0-9a-f-]{36}$/.test(file.id)||item.key!=='upload|'+file.id)throw Error('File unavailable.');
+  const db=await storage({owner,client});
+  const {data,error}=await db.download(owner+'/'+file.id);
+  if(!data||error||data.size!==file.size||(await activeClientNow()).client!==client)throw Error('File unavailable.');
+  return new Blob([data],{type:mime});
+}
+export function Original({owner,client,item}:Account & {item:Finding}){
+  const [url,set]=useState('');
+  const [error,fail]=useState('');
+  const [busy,wait]=useState(false);
+  const file=item.file;
+  const mime=fileType(file?.name||'');
+  const live=useRef(true);
+  useEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
+  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
+  if(!file||!mime)return null;
+  return <div className="mw-original">
+    <small>{file.name} · {(file.size/1048576).toFixed(2)} MB</small>
+    {url?<>{mime.startsWith('image/')?<img alt={file.name} src={url}/>:mime.startsWith('video/')?<video controls playsInline src={url}/>:null}
+      <a download={file.name} href={url}>Download original</a>{' '}
+      <button type="button" onClick={()=>set('')}>Close file</button>
+    </>:<button type="button" disabled={busy} onClick={async()=>{
+      wait(true);fail('');
+      try{
+        const data=await downloadEvidence(owner,client,item);
+        if(live.current)set(URL.createObjectURL(data));
+      }catch{fail('File unavailable. Check your connection and reopen Evidence.');}
+      finally{wait(false);}
+    }}>{busy?'Opening…':'Open file'}</button>}
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}
+
+export function TreeEvidence({owner,client,plan,patch,node}:Account & {plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
+  const [files,set]=useState<Finding[]>([]);
+  const [error,fail]=useState('');
+  const [busy,wait]=useState(false);
+  const ids=plan.evidenceLinks?.[node]||[];
+  const update=(keys:string[])=>patch({evidenceLinks:{...plan.evidenceLinks,[node]:keys}});
+  const load=async()=>{
+    try{
+      const {customerFiles}=await import('./CustomerFiles');
+      const [rows,items]=await Promise.all([loadCollections(owner,client),customerFiles(client)]);
+      const available=new Set(items.filter(i=>i.href).map(keyOf));
+      set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)));fail('');
+    }catch{fail('Could not load saved evidence. Reopen to retry.');}
+  };
+  return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
+    <summary>Evidence ({ids.length})</summary>
+    <small>Private. Save the tree to keep links. Files stay in Evidence.</small>
+    <Upload owner={owner} client={client} pending={wait} done={item=>{
+      set(old=>[...old,item]);update([...ids,item.key]);
+    }}/>
+    {error&&<p role="alert">{error}</p>}
+    {ids.map(id=>{
+      const item=files.find(f=>f.key===id);
+      return <div key={id}><b>{item?.name||'Linked evidence'}</b>
+        {item?.file&&<Original item={item} owner={owner} client={client}/>}
+        <button type="button" disabled={busy} onClick={()=>update(ids.filter(x=>x!==id))}>Unlink</button></div>;
+    })}
+    {files.some(f=>!ids.includes(f.key))&&<select aria-label="Link existing evidence" value="" disabled={busy} onChange={e=>{
+      if(e.target.value)update([...ids,e.target.value]);
+    }}><option value="">Link existing evidence</option>{files.filter(f=>!ids.includes(f.key)).map(f=><option key={f.key} value={f.key}>{f.name}</option>)}</select>}
+  </details>;
+}

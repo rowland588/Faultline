@@ -1,3 +1,4 @@
+import {filingRequest,fileFromChat} from '../colleague/work/collection';
 import {manufacturingBrief} from '../colleague/manufacturing';
 import {VoicePhoto} from '../colleague/VoiceThread';
 import {opensPartnerWalk,startPartner} from '../colleague/walkPartner';
@@ -2036,6 +2037,13 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
     const started = performance.now();
     const directed = !takingDownRef.current || /^luna\b/i.test(text);
     if (directed && !waits.current.size) {
+      const filing=filingRequest(text);
+      if(filing){
+        const focus=workOpen && (work?.kind==='artifact'||work?.kind==='convreport')?work.id:undefined;
+        const words=await fileFromChat(filing,session?.user.id||'',cid,focus);
+        await saidByCode(cid,{words},spokenNow,started);
+        return true;
+      }
       if (meetingOpener(text)) {
         await saidByCode(cid, { words: 'I’m ready. What’s first?' }, spokenNow, started);
         return true;

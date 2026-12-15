@@ -232,6 +232,13 @@ export async function demoAnswer(
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, '');
+  if (/\b(?:evidence folder|client workspace|evidence on (?:a |the )?(?:lever )?tree)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Bakery team review',rows:[
+      {label:'Line walks',value:'Wrapper stop · 12 minutes'},
+      {label:'Evidence',value:'Walk report and scale photograph'},
+      {label:'Client review',value:'Scale photograph selected · private notes excluded'}
+    ]},words:'Start a walk in the client workspace. File the report in Evidence. Link the photograph to a condition or action in the Lever Tree. Select it for the review, then open Evidence on the tree to show it to the team.'};
+  }
   if (/\b(?:approved (?:review|figures)|corrected (?:workbook|spreadsheet|figures))\b/.test(s)) {
     const {reviewMovement}=await import('./consultantReview');
     const approved='325 of 370 units produced (87.84% of plan).';

@@ -1,3 +1,5 @@
+import {ReviewChoices,useReviewEvidence} from './reviewFiles';
+import {Findings} from './Findings';
 import type {Destination} from './briefing';
 import {TreeTalk} from './TreeTalk';
 import {Materials} from './Materials';
@@ -18,7 +20,7 @@ import {VisualTree} from './VisualTree';
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
-export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
+export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [rows,setRows]=useState<Stream[]>([]);
@@ -30,7 +32,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   const [current,setCurrent]=useState<Stream>();
   const [plan,setPlan]=useState(emptyPlan);
   const [title,setTitle]=useState('');
-  const [tab,setTab]=useState<'plans'|'work'|'files'|'site'>('plans');
+  const [tab,setTab]=useState<'plans'|'work'|'files'|'site'|'walks'|'chats'|'evidence'|'presentations'|'artifacts'>('plans');
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
   const [discuss,setDiscuss]=useState(false);
@@ -55,7 +57,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
       if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
       if(target.kind==='preview'){
         setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
-        setPage('preview');
+        setPage(row.plan.evidenceLinks?'select':'preview');
       }else if(target.kind==='plans'){
         setRows([row,...list.filter(s=>s.id!==row.id)]);
         requestAnimationFrame(()=>{if(n===generation.current){const details=dialog.current?.querySelector<HTMLDetailsElement>('.mw-plan-page .mw-agreements');if(details){details.open=true;details.scrollIntoView({block:'center'});}}});
@@ -125,7 +127,8 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   const choice=(id:string,text:string)=><label className="mw-check" key={id}><input type="checkbox" checked={picked.has(id)} onChange={()=>{
     const next=new Set(picked);if(next.has(id))next.delete(id);else next.add(id);setPicked(next);
   }}/>{text}</label>;
-  const items=approved(rows,picked);
+  const reviewLinks=useReviewEvidence(client,owner,(page==='select'||page==='preview')&&rows.some(s=>s.plan.evidenceLinks));
+  const items=approved(rows,picked,reviewLinks);
   const link=links.find(l=>l.id===plan.dashboard);
   const personal=rows.filter(s=>s.plan.kind!=='tree');
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
@@ -133,9 +136,9 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   return <>
-    <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Plans · Data · My work →</span></button>
+    <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Walks · Data · Evidence →</span></button>
     {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{if(busy || page==='edit')e.preventDefault();}}>
-      {visual && page==='edit'?<VisualTree history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
+      {visual && page==='edit'?<VisualTree owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -153,10 +156,19 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
         <nav className="mw-tabs mw-nav" aria-label="Customer workspace">
           <button aria-pressed={tab==='plans'} onClick={()=>setTab('plans')}>Lever Trees</button>
           <button aria-pressed={tab==='files'} onClick={()=>setTab('files')}>Data &amp; analysis</button>
+          <button aria-pressed={tab==='walks'} onClick={()=>setTab('walks')}>Line walks</button>
+          <button aria-pressed={tab==='chats'} onClick={()=>setTab('chats')}>Conversations</button>
           <button aria-pressed={tab==='site'} onClick={()=>setTab('site')}>Site work</button>
+          <button aria-pressed={tab==='artifacts'} onClick={()=>setTab('artifacts')}>Artifacts</button>
+          <button aria-pressed={tab==='evidence'||tab==='presentations'} onClick={()=>setTab('evidence')}>Evidence</button>
           <button aria-pressed={tab==='work'} onClick={()=>setTab('work')}>My work</button>
         </nav>
-        {tab==='files'||tab==='site'?<CustomerFiles site={tab==='site'} client={client} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
+        {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
+          <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Saved evidence</button>
+          <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
+        </div><Findings key={tab} owner={owner} client={client}
+          presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && tab!=='work'?<CustomerFiles key={tab} tab={tab} owner={owner} client={client}
+          onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
           <div className="mw-tools"><button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
@@ -166,7 +178,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
             <button className="mw-main" disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-              setPage('preview');
+              setPage(s.plan.evidenceLinks?'select':'preview');
             }}>Preview for client</button></div>
             {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
               <summary>Meeting actions · {s.plan.actions.filter(a=>!a.done).length} open of {s.plan.actions.length}</summary>
@@ -203,7 +215,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
           <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>Action tracker</button>
           <button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>
         </div>}
-        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button><Sheet client={client} page={pageFor(title,plan)}/><LeverPlan plan={plan} patch={patch}/></>:<>
+        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button><Sheet client={client} page={pageFor(title,plan)}/><LeverPlan owner={owner} client={client} plan={plan} patch={patch}/></>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
         {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
           work={{entry,apply:(after,name,progress)=>{
@@ -247,6 +259,7 @@ export function MyWork({owner,client,onAsk,launch}:{launch?:React.Ref<(target:De
           {s.plan.outcome && picked.has(s.id+'-tree') && <div>
             {s.plan.situation && choice(s.id+'-now','Now · '+s.plan.situation)}
             {s.plan.conditions?.map(c=>choice(s.id+'-branch-'+c.id,c.text+' · '+(s.plan.steps||[]).filter(a=>a.condition===c.id).length+' steps'))}
+            <ReviewChoices row={s} links={reviewLinks} picked={picked} choice={choice}/>
           </div>}{s.plan.next && choice(s.id+'-next','Next step · '+s.plan.next)}{s.plan.actions.map(a=>choice(s.id+'-'+a.id,[a.what,a.who,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ')))}</>}
         </section>)}
         <button className="mw-main" disabled={!items.length} onClick={()=>setPage('preview')}>Preview selection</button>
