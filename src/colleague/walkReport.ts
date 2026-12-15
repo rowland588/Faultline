@@ -61,7 +61,8 @@ export function isControl(text: string): boolean {
 }
 
 // Visual questions remain in the transcript even if the image is unavailable.
-export const skipWalkEvidence=(text:string)=>isControl(text)||requestedPhoto(text,[])!==undefined;
+export const skipWalkEvidence=(text:string)=>isControl(text)||requestedPhoto(text,[])!==undefined||
+  (partnerQuestion(text)&&(/^(?:hey )?luna[, ]/i.test(text.trim())||text.trim().endsWith('?')));
 
 const ACTION = /\b(?:action|actions|need(?:s)? to|we (?:will|must|should)|must|to do|follow[- ]up|chase|fix|replace|order|agreed|owner|by (?:monday|tuesday|wednesday|thursday|friday|tomorrow|next week))\b/i;
 const OPEN = /\?|\b(?:not sure|don'?t know|check (?:with|whether|if)|find out|unclear|query)\b/i;
@@ -152,7 +153,7 @@ const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '
 
 /** A line in a note, read for the report: ask, yes/no, how is it, finish. Undefined when the line is not about the report — then, while
  *  it is building, the draft is re-saved in the background with that line in it. */
-export async function walkReportTurn(cid: string, text: string, now: number): Promise<WalkReportTurn | undefined> {
+export async function walkReportTurn(cid: string, text: string, now: number, userId?:string): Promise<WalkReportTurn | undefined> {
   const study = await getStudy(cid);
   if (!study) return undefined;
   const facts=factsOfConversation(study) as Facts;
@@ -172,7 +173,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   if(checkIntent(text)&&discussWalk(history,text,facts)){
     const answer=followUpCheck(text,history,skipWalkEvidence);
     if(answer)return {words:answer,walkAdvice:true};
-    if(checkIntent(text)==='first')return partnerTurn(cid,text,history,skipWalkEvidence);
+    if(checkIntent(text)==='first')return partnerTurn(cid,text,history,skipWalkEvidence,userId);
   }
   if(recapRequest(text))return {words:walkStory(turnsOfConversation(factsOfConversation(study)),skipWalkEvidence).recap};
   const approval=acceptVisual(text);
@@ -240,7 +241,7 @@ export async function walkReportTurn(cid: string, text: string, now: number): Pr
   }
   if (state?.status === 'building' && walkReportFinish(text)) return finishWalkReport(cid, now);
   if(!isControl(text)&&discussWalk(history,text,facts)){
-    const t=await partnerTurn(cid,text,history,skipWalkEvidence);
+    const t=await partnerTurn(cid,text,history,skipWalkEvidence,userId);
     if(state?.status==='building')void saveWalkReport(cid,now).catch(()=>undefined);
     return t;
   }

@@ -2119,7 +2119,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
           walkModeRef.current='replying';setWalkMode('replying');
           await patchStudy(cid,cur=>({facts:{...cur.facts,liveWalk:'replying',noteOrigin:'walk'} as ToolStudy['facts']}));
         }
-        const wr = await walkReportTurn(cid, text, Date.now());
+        const wr = await walkReportTurn(cid, text, Date.now(),session?.user.id);
         if (wr) { await saidByCode(cid, wr, spokenNow, started); return true; }
       }
       if ((isNote(noted) || takingDownRef.current) && await finishWalkRef.current(cid, text)) {
