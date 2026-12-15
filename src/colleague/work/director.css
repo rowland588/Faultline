@@ -26,3 +26,4 @@
 .mw .dr-file{margin:0;justify-content:space-between;border-bottom:1px solid var(--line)}
 .mw .dr-file .mw-check{flex:1 1 220px}
 .mw [data-pack]{scroll-margin-top:90px}
+.mw .dr-prepare .dr-editor{border:0;padding:0;min-width:0}

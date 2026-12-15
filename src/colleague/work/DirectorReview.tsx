@@ -129,7 +129,7 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
   </>;
   if(!pack.ready)return pack.error?<p role="alert">{pack.error}</p>:<p role="status">Opening your work and evidence…</p>;
   return <div className="dr-prepare">
-    <fieldset disabled={pack.busy} style={{border:0,padding:0,minWidth:0}}>
+    <fieldset disabled={pack.busy} className="dr-editor">
     <PackCover pack={pack}/>
     <nav className="dr-jump" aria-label="Pack contents">
       {([['Workstreams',work.length],['Lever Trees',trees.length],['Evidence & presentations',library.length],['Workspace items',pack.sources.length]] as const).map(([area,count])=>
