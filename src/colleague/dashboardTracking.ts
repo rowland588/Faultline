@@ -149,7 +149,7 @@ export class DashboardLinkNeeded extends Error {
 
 // Revalidate the requested edition and the active input files, including
 // replacement weeks, before creating an independent customer extract.
-export async function saveReviewEdition(ctx:CapCtx, expected:HtmlArtifact, html:string, detail:boolean) {
+export async function checkedReviewEdition(ctx:CapCtx, expected:HtmlArtifact) {
   const recipe=expected.recipe;
   if(!recipe)throw Error('Open the original dashboard.');
   await requireDashboardWorkspace(recipe.client);
@@ -175,7 +175,12 @@ export async function saveReviewEdition(ctx:CapCtx, expected:HtmlArtifact, html:
      fresh.updatedAt!==parent.updatedAt || fresh.html!==expected.html || fresh.viewHtml!==expected.viewHtml ||
      JSON.stringify(fresh.viewState)!==JSON.stringify(expected.viewState))throw Error(changed);
   await requireDashboardWorkspace(recipe.client);
-  return storeApprovedReview(fresh,[...ids],html,detail);
+  return {fresh,ids:[...ids]};
+}
+
+export async function saveReviewEdition(ctx:CapCtx, expected:HtmlArtifact, html:string, detail:boolean) {
+  const {fresh,ids}=await checkedReviewEdition(ctx,expected);
+  return storeApprovedReview(fresh,ids,html,detail);
 }
 
 async function requireDashboardWorkspace(client: string) {

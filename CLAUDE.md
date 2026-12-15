@@ -1962,4 +1962,5 @@ node scripts/acceptance/luna-walk-partner.mjs
 
 ```sh
 node scripts/acceptance/luna-previous-walk.mjs
+node scripts/acceptance/luna-decision-evidence.mjs
 ```

@@ -1,4 +1,4 @@
-import { reviewCoverage } from './consultantReview';
+import { reviewCoverage, reviewPeriodFor } from './consultantReview';
 import { ConsultantRoom } from './ConsultantRoom';
 import { bindStudyPlot } from './speedPlots';
 import { PdfReadyHost } from '../ui/PdfReady';
@@ -240,8 +240,7 @@ export function ArtifactPreview({ artifact, cid, context, visible, onMeasure, on
   const dated = periods.filter(p=>/^\d{4}(?:$|[-W])/.test(p.value));
   const recorded = dated.length ? dated[0].label + (dated.length > 1 ? ' – ' + dated[dated.length - 1].label : '') : '';
   const coverage=reviewCoverage(artifact);
-  const reviewPeriod=coverage.slice.from && coverage.slice.to ? coverage.slice.from+' – '+coverage.slice.to
-    : coverage.slice.period || recorded;
+  const reviewPeriod=reviewPeriodFor(artifact);
   const showFilters = canRegen && (periods.length > 0 || lines.length > 0 || kpiIds.length > 0);
   return <div className="luna-art-preview" data-study-open={visible && artifact.format === "observation-sheet" ? true : undefined} data-dashboard-open={visible && hasRecipe ? true : undefined}>
     <div className="luna-art-tools" onPointerDown={event => {

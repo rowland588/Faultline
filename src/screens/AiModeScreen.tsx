@@ -103,7 +103,7 @@ import { handOpenJobToServer } from '../colleague/serverJobHandoff';
 import { serverJobSaid, shouldHandOff, type ServerJobRow } from '../colleague/serverJobClient';
 import { StandingDigestNews } from '../colleague/StandingDigestNews';
 import { StandsNews } from '../colleague/StandsNews';
-import { asksForChatRecall, previousWalkQuestion } from '../colleague/conversationWindow';
+import { asksForChatRecall, previousWalkQuestion, referencesReview, walkReference } from '../colleague/conversationWindow';
 import { jobOpen, jobStands, stepsOpenSaid } from '../colleague/job';
 import { runningMeasure } from '../capabilities/operate';
 import { fastCall } from '../colleague/fastPath';
@@ -1625,7 +1625,15 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         if (target?.kind !== 'artifact') return base;
         const allowed = await artifactsInHand({...ctx(), conversationId: cid}, folderId);
         const current = allowed.find(artifact => artifact.id === target.id);
-        return [base, current && openDashboardContext(current, selection)].filter(Boolean).join('\n');
+        if (!current) return base;
+        if (!current.recipe || !(walkReference.test(latestWords) || referencesReview(latestWords)))
+          return [base,openDashboardContext(current,selection)].filter(Boolean).join('\n');
+        const { decisionEvidence } = await import('../colleague/decisionEvidence');
+        const evidence = await decisionEvidence({...ctx(),conversationId:cid},latestWords,current,allowed);
+        if (evidence === null) return 'The dashboard or access changed. Ask to reopen the dashboard. Do not infer a change or an outcome.';
+        if (!evidence) return [base,openDashboardContext(current,selection)].filter(Boolean).join('\n');
+        // Reserve the front of the bounded gateway context for the selected evidence.
+        return [evidence, openDashboardContext(current, selection), base].filter(Boolean).join('\n');
       };
       let focusOnce = site || fastStart ? undefined : focusedConversation();
       const earlierOnce = site || fastStart ? Promise.resolve([]) : earlierResults(cid);
@@ -1694,6 +1702,8 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
         earlier,
         ...(!site && previousWalkQuestion(latestWords) ? {
           priorWalk: async () => {
+            // A combined question is still read-only, but needs both the walk and the displayed edition.
+            if (target?.kind === 'artifact' && referencesReview(latestWords)) return focusedConversation();
             const { previousWalkEvidence } = await import('../capabilities/memory');
             return previousWalkEvidence(cid, ctx().userId, latestWords, at);
           },

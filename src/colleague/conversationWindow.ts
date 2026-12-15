@@ -9,7 +9,12 @@ const turnChars = 12_000;
 const omission = '\n[… excerpt …]\n';
 export const historyNotice = 'Conversation history is excerpted. An absent detail may have been discussed earlier. Ask if you need it.';
 
-const walkReference = /\b(?:last|previous|most recent|yesterday(?:['’]s)?)\s+(?:(?:line|floor|site|shop floor)\s+)?walk\b|\bwalk\s+yesterday\b/i;
+export const walkReference = /\b(?:last|previous|most recent|yesterday(?:['’]s)?)\s+(?:(?:line|floor|site|shop floor)\s+)?walk\b|\bwalk\s+yesterday\b/i;
+
+export function referencesReview(words:string) {
+  return /\b(?:approved|issued|presented|showed|previous|earlier|original|last|saved|prior)\b/i.test(words)
+    && /\b(?:review|copy|report|edition|meeting|figures|management|board|team)\b/i.test(words);
+}
 
 // A question about what was said is not an instruction to carry out the action being remembered.
 export function asksForChatRecall(text: string): boolean {
