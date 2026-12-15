@@ -1404,9 +1404,15 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const cid = await ensure();
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: changedSaid(s), byCode: true } as ColleagueTurn);
   };
-  const showDigest = async (text: string) => {
+  const showDigest = async (text: string, client: string) => {
     const cid = await ensure();
+    const [chat, active, workspaces] = await Promise.all([getStudy(cid), activeClientNow(), listWorkspaces()]);
+    const key = customerKey(client);
+    const lineClient = (line?: string) => workspaces.find(w => w.id === line)?.clientName || '';
+    if (!chat || chat.deletedAt || active.personal || !key || customerKey(active.client) !== key ||
+        customerKey(customerOfChat(chat, lineClient)) !== key || sid.current !== cid) return false;
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true } as ColleagueTurn);
+    return true;
   };
   /* THE ONE THING THAT WANTS THEM (5 December, rung 4): Today's own sentence, written in code, then the page it already points at. */
   const showStands = async (item: { says: string; to: string }) => {
@@ -3645,7 +3651,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           const r = await runCall(ctx(), call, { confirmed: false });
           return r.ok ? { id: call.id, ok: true, says: r.says, ...(r.data !== undefined ? { data: r.data } : {}) } : { id: call.id, ok: false, says: r.why };
         }} onMerged={mergeServerJob} />
-        <StandingDigestNews onShow={t => void showDigest(t)} />
+        <StandingDigestNews chat={study} lineId={cur?.scope.lineId} folderId={folderId} owner={session?.user.id} onShow={showDigest} />
         {measure && <MeasureStrip m={measure} onUndo={() => void undoEvent()} onReview={() => setReviewing(true)} onEnd={() => void endMeasure()} onShow={() => setWorkOpen(true)} />}
         {timers.ended.map(t => (
           <p key={t.id} className="ai-rung" role="alert" data-timer-ended>The timer for “{t.label}” has ended. <button type="button" className="linkish" onClick={() => timers.dismiss(t.id)}>Dismiss</button></p>

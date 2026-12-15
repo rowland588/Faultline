@@ -66,6 +66,19 @@ await openLunaContext(page);
 await page.waitForSelector('[data-standing-digest]', { timeout: 20000 });
 const card = page.locator('[data-standing-digest]');
 const cardShown = await card.isVisible();
+// A ready digest belongs to the named customer. Personal mode uses an empty
+// client string, which the job engine interprets as all enabled schedules.
+const selectClient = client => page.evaluate(async client => {
+  const { setActiveClient, PERSONAL } = await import('/src/lib/activeClient.ts');
+  setActiveClient(client ?? PERSONAL);
+}, client);
+await selectClient(null);
+await card.waitFor({state:'detached'});
+await page.waitForTimeout(3000);
+if (await card.count()) throw Error('A customer briefing returned in personal chat.');
+await selectClient('Branston');
+await card.getByRole('heading',{name:/Branston/}).waitFor();
+
 await card.getByRole('button', { name: 'Show me', exact: true }).click();
 await page.waitForSelector('.ai-turn.is-colleague [data-ai-code="1"]', { timeout: 15000 });
 const digest = (await page.locator('.ai-turn.is-colleague').last().locator('.ai-words').first().innerText()).replace(/\s+/g, ' ');
@@ -73,6 +86,15 @@ const fail = (what, pass, said) => { if (!pass) throw new Error(`${what} — ${s
 fail('Standing briefings fold on Set up', foldOpen, '');
 fail('Weekly briefing card shown', cardShown, '');
 fail('Digest in conversation — code only', /Weekly briefing/.test(digest) && await page.locator('[data-ai-code="1"]').count() > 0, digest.slice(0, 120));
+// The briefing must be saved exactly once to its own customer conversation.
+const saved = await page.evaluate(async text => {
+  const {listAllStudies} = await import('/src/db.ts');
+  const {customerOfChat} = await import('/src/colleague/lunaFolder.ts');
+  return (await listAllStudies()).flatMap(s => (s.facts?.turns ?? [])
+    .filter(t => t.kind === 'reply' && t.byCode && t.text?.replace(/\s+/g,' ').trim() === text)
+    .map(() => customerOfChat(s)));
+},digest);
+fail('Briefing filed once with its customer', saved.length === 1 && saved[0] === 'Branston', JSON.stringify(saved));
 fail('No assist asks', asks.length === 0, `${asks.length} asks`);
 
 console.log('\nstanding-job — briefing, email settings, pause and resume passed');

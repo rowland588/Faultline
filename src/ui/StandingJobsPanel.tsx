@@ -1,5 +1,5 @@
 /* Standing jobs — weekly briefing for a customer (G7, docs/LUNA-AGENT.md). */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listStandingJobs, onDataChange, putStandingJob, removeStandingJob } from '../db';
 import { supabase } from '../cloud/client';
 import { useProfile } from '../cloud/admin';
@@ -50,10 +50,20 @@ export function StandingJobsPanel({ home = false }: { home?: boolean } = {}) {
   const [said, setSaid] = useState('');
   const [delivery, setDelivery] = useState<Record<string, string>>({});
   const client = cs.filtering ? cs.client : cs.clients.length === 1 ? cs.clients[0] : '';
-  const load = () => void listStandingJobs().then(setJobs);
-  useEffect(() => { load(); return onDataChange(load); }, []);
+  const latest = useRef({ request: 0 }).current;
+  const load = useCallback(async () => {
+    const request = ++latest.request;
+    const rows = await listStandingJobs();
+    if (request === latest.request) setJobs(rows);
+  }, [latest]);
+  useEffect(() => {
+    void load();
+    const unsubscribe = onDataChange(() => void load());
+    return () => { latest.request++; unsubscribe(); };
+  }, [latest, load]);
   const archived = new Set(cs.archived.map(c => customerKey(c.name)));
   const mine = (cs.ready ? jobs ?? [] : []).filter(j => {
+    if (!cs.ready || (cs.filtering && !client)) return false;
     if (archived.has(customerKey(j.client))) return false;
     if (client && customerKey(j.client) !== customerKey(client)) return false;
     if (profile?.id && j.ownerId && j.ownerId !== profile.id) return false;
@@ -85,7 +95,7 @@ export function StandingJobsPanel({ home = false }: { home?: boolean } = {}) {
       createdAt: t, updatedAt: t,
     });
     setSaid('Briefing added.');
-    load();
+    await load();
   };
 
   const runNow = async (job: StandingJobRow) => {
@@ -108,7 +118,7 @@ export function StandingJobsPanel({ home = false }: { home?: boolean } = {}) {
       else await putStandingJob(job);
       setEditing('');
       setSaid(remove ? 'Schedule removed.' : 'Schedule saved.');
-      load();
+      await load();
     } catch (e) { setSaid((e as Error).message); } finally { setBusy(false); }
   };
   const editEmail = async (job: StandingJobRow) => {
