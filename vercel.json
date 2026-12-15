@@ -1,5 +1,10 @@
 {
-  "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -29,6 +34,12 @@
           "value": "max-age=63072000; includeSubDomains"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/factory-science/:film",
+      "destination": "https://d0gxaupnp5ot8ep3.public.blob.vercel-storage.com/factory-science/:film"
     }
   ]
 }
