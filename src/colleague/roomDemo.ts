@@ -240,7 +240,7 @@ export async function demoAnswer(
     const at = Date.UTC(2026, 10, 2, 11);
     const sample = (client: string, id: string, words: string[]) => {
       const chat = newConversation({id, at, name:'Line 2', client, startedWalk:true});
-      chat.facts.turns = words.map((text, i) => ({id:id+i, kind:'said', text, at:at+i}));
+      chat.facts.turns = words.map((text, i) => ({id:id+i, kind:'said' as const, text, at:at+i}));
       return chat;
     };
     const original = 'The wrapper stopped for 18 minutes.';

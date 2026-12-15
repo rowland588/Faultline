@@ -37,7 +37,7 @@ export function conversationsInScope(studies: ToolStudy[], here: ToolStudy | und
     if (fid) {
       const folder = folders.get(fid);
       if (!folder || folder.deletedAt || !sameUser(folder)) return;
-      const facts = folder.facts as LunaFolderFacts;
+      const facts = folder.facts as LunaFolderFacts & { archivedChat?: boolean };
       if (facts.projectArchivedAt || facts.archivedChat) return;
       add(customerOfFolder(folder));
       if (facts.faultlineProjectId) projects.add(facts.faultlineProjectId);
