@@ -338,6 +338,13 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     if (placeQ && placeQ !== lastPlace.current) setOpen({ key: uid() });
     lastPlace.current = placeQ || lastPlace.current;
   }, [placeQ]);
+  const workspaceRequest=useRef(false);
+  useEffect(()=>{
+    if(!shown || here.name!=='ai' || here.query.get('workspace')!=='open')return;
+    workspaceRequest.current=true;
+    setListSheet(false);setOverviewId(undefined);setViewFolder(undefined);
+    setOpen({key:uid()});navReplace('/ai');
+  },[here,shown]);
   const canLeaveConversation = useRef<() => boolean>(() => true);
   // The Luna host stays mounted between customers. Start the next customer's work
   // in a fresh conversation before a new attachment can inherit the previous owner.
@@ -503,7 +510,16 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     }
   };
   const overview = folders?.find(f => f.id === overviewId && !f.deletedAt);
-  const list = <LunaDrawer onTools={() => { setListSheet(false); nav('/tools'); }} onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  const list = <LunaDrawer onWorkspace={()=>{
+    if(!canLeaveConversation.current()){
+      return 'Finish the current reply, recording or draft before changing workspace.';
+    }
+    setListSheet(false);
+    if(slot!=='page'||!shown){nav('/ai?workspace=open');return;}
+    workspaceRequest.current=true;
+    setOverviewId(undefined);setViewFolder(undefined);
+    setOpen({key:uid()});navReplace('/ai');
+  }} onTools={() => { setListSheet(false); nav('/tools'); }} onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const pageWords = page ? describePage(page) : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;
@@ -512,7 +528,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -536,7 +552,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -597,7 +613,8 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
+function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
+  workspaceRequest?: {current:boolean};
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   canLeave: { current: () => boolean };
   /** Stop the note and show Notes. The lines already kept stay there. */
@@ -788,7 +805,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
   const make = async (): Promise<string> => {
     const t = Date.now();
     const ac = await activeClientNow();
-    let client = ac.client || (ac.clients.length === 1 ? ac.clients[0] : '');
+    let client = ac.client;
     if (folderId) {
       const folder = await getStudy(folderId);
       if (folder && isLunaFolder(folder)) client = customerOfFolder(folder);
@@ -1302,6 +1319,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
       setImported(`This conversation belongs to ${bound}. Start a new chat to add a file for ${active.client}.`);
       return;
     }
+    if(active.personal && !bound && !cur?.scope.lineId){go(undefined,true);return;}
     const owner = await ownerFor(cur?.scope.lineId, bound);
     if ('owner' in owner) go(owner.owner);
     else if (localWorkbook) go(undefined, true);
@@ -3624,7 +3642,7 @@ function Conversation({ canLeave, id, start, manualLineId, onMade, onList, listO
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
-              {lunaProductEmpty && !folderId && <AssociateHome onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)} onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
+              {lunaProductEmpty && !folderId && <AssociateHome workspaceRequest={workspaceRequest} onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)} onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>

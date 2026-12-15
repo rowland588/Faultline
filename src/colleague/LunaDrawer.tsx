@@ -50,7 +50,7 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onDashboards, onTools, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onWorkspace, onDashboards, onTools, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
@@ -61,6 +61,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   onNewNote: () => void;
   /** Start a walk: a note, with Luna's voice, asking where you are. */
   onStartWalk: () => void;
+  onWorkspace?: () => string | void;
   onDashboards?: () => void;
   onReports: () => void;
   onTools: () => void;
@@ -136,9 +137,9 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     archived: new Set(cs.archived.map(c => customerKey(c.name))),
     clients: cs.clients,
   }), [cs.filtering, cs.client, cs.archived, cs.clients]);
-  const inHand = (customer: string): boolean => cs.ready && standingOfNamed(customer, ac, customerKey).in;
+  const inHand = (customer: string): boolean => cs.ready && !(customer && cs.filtering && !cs.client) && standingOfNamed(customer, ac, customerKey).in;
   const chats = (all ?? []).filter(s => inHand(customerOfChat(s, cs.lineClient)));
-  const projects = (folders ?? []).filter(s => !s.deletedAt && !ac.archived.has(customerKey(customerOfFolder(s))));
+  const projects = (folders ?? []).filter(s => !s.deletedAt && !(cs.filtering && !cs.client && customerOfFolder(s)) && !ac.archived.has(customerKey(customerOfFolder(s))));
   const archivedProjects = projects.filter(s => (s.facts as { projectArchivedAt?: number }).projectArchivedAt);
   const currentProjects = projects.filter(s => !archivedProjects.includes(s));
   const moveTargets = currentProjects.filter(s => inHand(customerOfFolder(s)));
@@ -368,6 +369,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
         <button type="button" className="luna-drawer-link" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
           <Icon name="pencil" size={19} />New chat
         </button>
+        {onWorkspace && <button type="button" className="luna-drawer-link mw-open" onClick={()=>setNotice(onWorkspace()||'')} aria-haspopup="dialog"><span>Client workspace</span><Icon name="case" size={19}/></button>}
         {onDashboards && <button type="button" className="luna-drawer-link" onClick={onDashboards}><Icon name="board" size={19}/>Dashboards</button>}
         {!open && <button type="button" className="luna-drawer-link" onClick={onTools}><Icon name="study" size={19}/>Tools</button>}
       </div>

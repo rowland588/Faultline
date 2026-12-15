@@ -71,6 +71,9 @@ try {
   assert.equal(await workspace.locator('.mw-home button').count(),8);
   await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
   await workspace.waitFor({state:'hidden'});
+  await page.locator('.nv-client-b:visible').first().click();
+  await page.getByRole('menuitemradio',{name:'Sample Bakery'}).click();
+  await home.locator('.associate-date').getByText('Sample Bakery').waitFor();
   await open();await panel.getByText('Private investigation',{exact:false}).last().click();
   assert.equal(await workspace.getByLabel('Workstream name').inputValue(),'Private investigation');
   await workspace.getByText('Cancel',{exact:true}).click();
@@ -79,6 +82,9 @@ try {
   assert.equal(await workspace.locator('.mw-home button').count(),8);
   await workspace.getByRole('button',{name:'Exit workspace',exact:true}).click();
   await workspace.waitFor({state:'hidden'});
+  await page.locator('.nv-client-b:visible').first().click();
+  await page.getByRole('menuitemradio',{name:'Sample Bakery'}).click();
+  await home.locator('.associate-date').getByText('Sample Bakery').waitFor();
   await open();
   await page.evaluate(async()=> (await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await panel.waitFor({state:'hidden'});await home.locator('.associate-date').getByText('Sample Produce').waitFor();

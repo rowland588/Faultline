@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -28,7 +29,7 @@ try {
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  await page.locator('.mw-open').click();await click('Lever Trees');
+  await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
   await panel.getByLabel('Tree name').fill('Quality');
@@ -87,7 +88,7 @@ try {
   assert.equal(rows[0].plan.pins.length,3);
   assert.equal(rows[0].plan.actions.length,0);
   await page.reload();await page.setViewportSize({width:1360,height:880});
-  await page.locator('.mw-open').click();await click('Lever Trees');await click('Open visual tree');
+  await workspaceDoor(page);await click('Lever Trees');await click('Open visual tree');
   await panel.getByLabel('Step 1.2',{exact:true}).click();
   await click('Ask Luna');
   await panel.getByText(/Decision added to the draft/).waitFor();

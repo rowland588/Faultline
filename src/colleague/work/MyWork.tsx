@@ -11,7 +11,7 @@ import {TreeTalk} from './TreeTalk';
 import {Materials} from './Materials';
 import {useImperativeHandle,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {onActiveClient} from '../../lib/activeClient';
+import {onActiveClient,activeClientNow,PERSONAL,setActiveClient} from '../../lib/activeClient';
 import {nav} from '../../state/useRoute';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
@@ -36,7 +36,7 @@ const areas=[
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
-export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
+export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [rows,setRows]=useState<Stream[]>([]);
@@ -110,7 +110,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
       if(row){edit(row,true);return;}
     }
     if(page!=='list'){setPage(page==='preview'?'select':'list');return;}
-    if(tab==='home'||!client||!owner){dialog.current?.close();return;}
+    if(tab==='home'||!client||!owner){dialog.current?.close();if(owner)setActiveClient(PERSONAL);return;}
     returnTo.current=tab==='presentations'?'evidence':tab;
     setTab('home');
     setPicked(new Set());
@@ -126,6 +126,22 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
     }).catch(()=>{ /* A dashboard is optional. */ });
   };
   useImperativeHandle(launch,()=>open);
+  const [customers,setCustomers]=useState<string[]>();
+  useEffect(()=>{
+    if(!workspaceRequest?.current)return;
+    const timer=window.setTimeout(()=>{
+      if(!workspaceRequest.current)return;
+      workspaceRequest.current=false;
+      open();
+    },0);
+    return ()=>window.clearTimeout(timer);
+  });
+  useEffect(()=>{
+    if(client || !owner)return;
+    let current=true;
+    void activeClientNow().then(s=>{if(current)setCustomers(s.clients);}).catch(()=>{if(current)setError('Could not load customers. Try again.');});
+    return ()=>{current=false;};
+  },[client,owner]);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
     setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
@@ -196,8 +212,7 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   return <>
-    <button className="mw-open" type="button" onClick={()=>open()} aria-haspopup="dialog"><span>Client workspace</span><span>Walks · Data · Evidence →</span></button>
-    {createPortal(<dialog className="mw" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
+    {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
@@ -209,11 +224,25 @@ export function MyWork({owner,client,onAsk,onWalk,onFile,launch}:{onWalk:()=>voi
           if(n===generation.current)setRows(r=>[saved,...r]);
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
-      <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'My Work'}</h2></div>
+      <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Choose a customer'}</h2></div>
       <button disabled={busy} onClick={back}>{page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
-      {!client || !owner?<p>{!owner?'Sign in to manage your work.':'Choose or add a customer at the top of Luna, then open My Work.'}</p>:page==='list'?<>
+      {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
+        {error?<p role="alert">{error}</p>:!customers?<p>Loading customers…</p>:customers.length?<>
+          <p>Open a private workspace for this customer.</p>
+          {customers.map(c=><button type="button" key={c} onClick={()=>{
+            if(workspaceRequest)workspaceRequest.current=true;
+            setActiveClient(c);
+          }}>{c}<Icon name="chevron" size={18}/></button>)}
+        </>:<p>Add a customer from Luna’s customer menu to get started.</p>}
+      </section>:page==='list'?<>
         <div ref={el=>{if(el)el.inert=busy;}}>
-        {tab==='home'&&<button className="mw-main mw-brief" onClick={startBrief}>Director review</button>}
+        {tab==='home'&&<section className="mw-overview">
+          <div><small>Engagement overview</small><h3>{ready?active.length+' active workstream'+(active.length===1?'':'s'):'Your customer work'}</h3>
+            {ready&&<p>{active.reduce((n,r)=>n+r.plan.actions.filter(a=>!a.done).length,0)} open actions · {plans.length} Lever Tree{plans.length===1?'':'s'}</p>}
+          </div>
+          <div><button className="mw-brief" onClick={startBrief}>Director review<Icon name="chevron" size={18}/></button>
+          <p>Choose what the client sees</p></div>
+        </section>}
         <nav className={tab==='home'?'mw-home':'mw-tabs mw-nav'} aria-label="Customer workspace">
           {areas.map(([key,label,icon,detail])=><button key={key} data-area={key} aria-label={label}
             aria-pressed={tab==='home'?undefined:tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>

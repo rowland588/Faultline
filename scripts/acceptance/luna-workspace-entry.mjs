@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {syntheticVoice} from '../lib/syntheticVoice.mjs';
 import {operationsReviewFiles} from '../workbook/operations-review-fixture.mjs';
 import assert from 'node:assert/strict';
@@ -36,7 +37,7 @@ try {
   const workspace=async tab=>{
     await page.goto('about:blank');
     await t.go('#/ai');
-    await page.locator('.mw-open').click();
+    await workspaceDoor(page);
     await button(tab).click();
     assert.equal(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
   };

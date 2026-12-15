@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workspace } from '../../types';
-import { activeClientOf, chosenClient, CLIENT_KEY, clientBand, clientScope, inClient, placeInClient, projectInClient, setActiveClient, snagInClient, storedClient, studyInClient } from '../activeClient';
+import { PERSONAL, activeClientOf, chosenClient, CLIENT_KEY, clientBand, clientScope, inClient, placeInClient, projectInClient, setActiveClient, snagInClient, storedClient, studyInClient } from '../activeClient';
 import { CLIENT_KEY as STORY_KEY, clientShown } from '../storyPick';
 import { customerName, customersOf } from '../customers';
 
@@ -21,6 +21,20 @@ describe('one active client (lib/activeClient, C1)', () => {
   beforeEach(() => {
     const m = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k), clear: () => m.clear() });
+  });
+
+  it('keeps experiments independent after leaving even a single customer',()=>{
+    const factory=[line('A','Bakery'),line('B')];
+    const scope=clientScope(factory,[jl('P','A')],PERSONAL);
+    expect(scope.client).toBe('');
+    expect(scope.all).toBe(false);
+    expect(scope.line('A')).toBe(false);
+    expect(scope.project('P')).toBe(false);
+    expect(scope.record({workspaceId:'A'})).toBe(false);
+    expect(scope.record({projectId:'P'})).toBe(false);
+    expect(scope.record({})).toBe(true);
+    expect(scope.record({workspaceId:'B'})).toBe(true);
+    expect(clientScope(factory,[],'Bakery').client).toBe('Bakery');
   });
 
   it('respects All customers chosen in another tab before filing a workbook', () => {

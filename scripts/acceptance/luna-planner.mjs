@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -28,7 +29,7 @@ try {
   await t.go('#/ai');
   const panel=page.getByRole('dialog',{name:'Client workspace',exact:true});
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  const open=async()=>{await page.locator('.associate-date').getByText('Sample Bakery').waitFor();await page.locator('.mw-open').click();await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
+  const open=async()=>{await workspaceDoor(page);await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
   let requests=0;
   await page.route('**/functions/v1/assist',r=>{requests++;return r.abort();});
   await open();page.setDefaultTimeout(14000);await click('My work');
@@ -83,6 +84,7 @@ try {
   await page.keyboard.press('Escape');
   await panel.locator('.mw-home').waitFor();
   await click('Exit workspace');
+  await page.locator('[data-client-switch=""]').first().waitFor({state:'attached'});
   rows.push({...rows[1],id:randomUUID(),customer:'sample produce',title:'Other customer'});
   rows.push({...rows[1],id:randomUUID(),plan:{...rows[1].plan,kind:'tree'},title:'Business agreements'});
   rows[0].plan.review='2028-03-04';
@@ -100,6 +102,24 @@ try {
   assert.equal(rows[0].plan.actions.length,1);
   assert.equal(rows[0].plan.actions[0].start,'2028-02-28');
   assert.equal(requests,0);
+  await click('Close');await click('Exit workspace');
+  await page.getByText('Personal',{exact:true}).first().waitFor();
+  await page.route('**/functions/v1/assist',r=>r.fulfill({json:{ok:true,reply:'An independent exercise.'}}));
+  await page.locator('.ai-box:visible').first().fill('Explain how to prepare a practice session for a new team.');
+  await page.getByRole('button',{name:'Send',exact:true}).click();
+  await page.getByText('An independent exercise.',{exact:false}).last().waitFor();
+  const personal=await page.evaluate(async()=>{
+    const {listAllStudies}=await import('/src/db.ts');
+    const {activeClientNow}=await import('/src/lib/activeClient.ts');
+    const chats=(await listAllStudies()).filter(r=>JSON.stringify(r.facts).includes('practice session for a new team'));
+    return {client:(await activeClientNow()).client,count:chats.length,owner:chats[0]?.facts.client,project:chats[0]?.projectId,line:chats[0]?.workspaceId};
+  });
+  assert.equal(personal.count,1);
+  assert.ok(!personal.owner&&!personal.project&&!personal.line&&!personal.client);
+  await open();
+  await click('Conversations');
+  await panel.getByText('No matching work saved for this customer yet.').waitFor();
+  console.log('PASS personal chat has no customer, project or line after exit and stays out of the reopened workspace');
   console.log('PASS private planner, month boundaries, reschedule, isolation, unscheduled work, owner and completion');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-750));throw e;}
 finally{await t.browser.close();}

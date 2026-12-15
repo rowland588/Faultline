@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Full-screen client workspace and saved tool results · 15 December 2026
+
+The Luna sidebar opens Client workspace on desktop and mobile. Close returns to the same customer home. Exit workspace returns to a new Personal conversation. Opening a customer conversation, walk or file inside the workspace retains that customer. A personal session explicitly overrides the old single-customer default. Old work keeps its original attribution. All customers remains a separate choice.
+
+Projects & tools now includes the same line capacity and line standard records that the toolkit holds. Capacity uses the existing calculation. File it with Evidence → Add evidence to keep a dated finding alongside the original link. A subsequent edit changes the current reading and flags a source change while preserving the filed figure. Work with neither customer, line nor project stays unassigned. No customer role, access or storage migration.
+
+Exercise luna-planner, luna-private-day, luna-my-work and luna-evidence-review. In the fictional capacity case, a divider at 70 and a packer at 48 give 48 against a 60 target, a shortfall of 12. After the packer reaches 55 the current shortfall is 5. Also verify a project-only standard and exclusion of conflicting and unassigned records. The simulated personal answer checks attribution, not model quality.
+
 ## Customer workspace and director review · 15 December 2026
 
 The customer home has eight sections and Director review. Closing a section returns to that customer. Only Exit workspace leaves the home. Projects & tools holds lines, projects, studies and documents. Conversations owns chat history. Line walks owns walk capture and return.

@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -33,7 +34,7 @@ try {
   await t.go('#/ai');
   const panel=page.getByRole('dialog',{name:'Client workspace',exact:true});
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  const open=async()=>{await page.locator('.associate-date').getByText('Sample Bakery').waitFor();await page.locator('.mw-open').click();await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
+  const open=async()=>{await page.locator('.associate-date').getByText('Sample Bakery').waitFor();await workspaceDoor(page);await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
   const say=async words=>{
     await page.locator('textarea[placeholder^="Ask Luna"]:visible').first().fill(words,{timeout:8000});
     await page.locator('button.ai-send:visible').first().click();
@@ -82,7 +83,7 @@ try {
   await panel.getByRole('button',{name:'Exit workspace'}).waitFor();
   assert.equal(await panel.locator('.mw-home button').count(),8);
   assert.equal(await panel.locator('button:focus').getAttribute('data-area'),'work');
-  await click('Exit workspace');
+  await click('Conversations');await click('New chat');
   await say('Luna, update the Dough weights tracker to Engineering visited today');
   await page.getByText('Saved in My Work.',{exact:true}).first().waitFor({timeout:10000});
   assert.equal(rows[0].plan.history[0].text,'Engineering visited today');
@@ -135,7 +136,7 @@ try {
   await click('Cancel');await click('Close');
   await page.evaluate(async()=> (await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.locator('.associate-date').getByText('Sample Produce').waitFor();
-  await page.locator('.mw-open').click();await click('My work');await panel.getByText(/Start with one piece/).waitFor();
+  await workspaceDoor(page);await click('My work');await panel.getByText(/Start with one piece/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
   console.log('PASS personal tracker, typed voice commands, reload, client preview, conflict, two customers');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}

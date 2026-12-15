@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -170,7 +171,7 @@ try {
   },id);
   assert.deepEqual(check.map(f=>f.field),['Line']);
   await page.goto('about:blank');await t.go('#/ai');
-  await page.locator('.mw-open').click();
+  await workspaceDoor(page);
   const workspace=page.locator('dialog.mw');
   await workspace.getByRole('button',{name:'Data & analysis'}).click();
   await workspace.locator('.mw-file').filter({hasText:first.title}).click({timeout:15000});

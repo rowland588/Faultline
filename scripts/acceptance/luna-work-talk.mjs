@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -37,7 +38,7 @@ try {
     await panel.getByLabel('Ask about my work').fill(value);await click('Send');
     await panel.getByText('Luna · '+reply.reply,{exact:false}).last().waitFor({timeout:9000});
   };
-  await page.locator('.mw-open').click();await click('My work');await click('Start with Luna');
+  await workspaceDoor(page);await click('My work');await click('Start with Luna');
   await panel.getByLabel('Private notes').fill('NEVER INCLUDE');
   await page.evaluate(()=>{window.SpeechRecognition=class{
     start(){window.mic=this;}stop(){this.onend?.();}abort(){this.onend?.();}

@@ -1,3 +1,4 @@
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -29,7 +30,7 @@ try {
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
-  await page.locator('.mw-open').click();await click('Lever Trees');
+  await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
   await panel.getByLabel('Tree name').fill('Quality');
@@ -103,7 +104,7 @@ try {
   console.log('PASS copied reference, separate draft selection and direct file upload');
   await page.goto('about:blank');
   await page.setViewportSize({width:1360,height:880});await t.go('#/ai');
-  await page.locator('.mw-open').click();await click('Lever Trees');
+  await workspaceDoor(page);await click('Lever Trees');
   await click('Client review');
   await panel.getByLabel('Quality · Active').check();
   await panel.getByLabel(/Lever Tree · Reduce giveaway/).check();
@@ -156,6 +157,7 @@ try {
   await click('+ Add condition');
   await panel.getByLabel('Condition 1').fill('Verify the first batch');
   await attach(panel.locator('.mw-branches section').first(),'delivery.png');
+  await grade('Condition 1','10','In its infancy');
   await click('Save and present this tree');
   const proof=panel.getByRole('checkbox',{name:/Show evidence on 1 · delivery.png/});
   await proof.waitFor();
@@ -174,6 +176,22 @@ try {
   assert.equal(rows.filter(r=>r.title==='Operations delivery goals').length,1);
   console.log('PASS My work to its own Lever Tree and evidence, no blank review, no duplicate or prior approval reused');
   await click('Back');await click('Cancel');await click('Close');
+  const work=rows.find(r=>r.title==='Operations delivery goals');
+  const treeState=r=>JSON.stringify([r.plan.grades,r.plan.evidenceLinks,r.plan.conditions,r.plan.steps,r.plan.supports]);
+  const treeBefore=treeState(saved),privateBefore=treeState(work);
+  assert.match(privateBefore,/infancy/);
+  await click('My work');await click('Gantt');await click('+ Action');
+  const schedule=page.getByRole('dialog',{name:'Schedule work'});
+  const saveDates=async()=>{await schedule.getByRole('button',{name:'Save dates'}).click();await schedule.waitFor({state:'hidden'});};
+  await schedule.getByLabel('Action',{exact:true}).fill('PRIVATE call supplier');
+  await saveDates();
+  await panel.locator('.mp-bar').filter({hasText:'PRIVATE call supplier'}).click();
+  await schedule.getByLabel('Done',{exact:true}).check();
+  await saveDates();
+  assert.equal(work.plan.actions.length,1);assert.equal(work.plan.actions[0].done,true);
+  assert.equal(treeState(saved),treeBefore);assert.equal(treeState(work),privateBefore);
+  console.log('PASS finishing Gantt action did not change either tree, its assessment, support or evidence');
+  await click('Close');
   await click('Director review');
   await panel.getByText(/The night shift used/).waitFor();
   await panel.getByText(/100% · Daily practice/).waitFor();
@@ -192,6 +210,48 @@ try {
   await director.getByText('Close evidence').click();
   await director.getByText('End review').click();
   console.log('PASS director update shows linked need, status, finding, next check and selected clip only');
+  const standardId=await page.evaluate(async()=>{
+    const db=await import('/src/db.ts');
+    const {addLineToFactory}=await import('/src/lib/lines.ts');
+    const a=await addLineToFactory('Oven A',undefined,undefined,{clientName:'Sample Bakery'});
+    const b=await addLineToFactory('Oven B',undefined,undefined,{clientName:'Sample Produce'});
+    const project=await db.createProject('Yield recovery','#abcdef',undefined,undefined,undefined,undefined,undefined,{lineIds:[a.id]});
+    const capacity={targetPerMin:60,stations:[70,48].map((rate,i)=>({id:crypto.randomUUID(),name:i?'Packer':'Divider',kind:'machine',unit:'bags',contains:1,rate,ratePer:'min'}))};
+    const standard={id:crypto.randomUUID(),product:'Rye 400g',marks:[],capacity,
+      workspaceId:a.id,projectId:'',sort:1,createdAt:Date.now(),updatedAt:Date.now()};
+    await db.putStandard(standard);
+    await db.putStandard({...standard,id:crypto.randomUUID(),product:'White 800g',workspaceId:undefined,projectId:project.id,capacity:undefined});
+    await db.putStandard({...standard,id:crypto.randomUUID(),product:'Other customer',workspaceId:b.id});
+    await db.putStandard({...standard,id:crypto.randomUUID(),product:'Conflict',workspaceId:b.id,projectId:project.id});
+    await db.putStandard({...standard,id:crypto.randomUUID(),product:'Unassigned',workspaceId:undefined});
+    return standard.id;
+  });
+  await page.reload();
+  await workspaceDoor(page);
+  await click('Projects & tools');
+  const result=panel.locator('.mw-file').filter({hasText:'Rye 400g'});
+  await result.waitFor();
+  assert.match(await result.innerText(),/Packer limits at 48 .*12 short of 60/);
+  assert.match(await panel.innerText(),/White 800g/);
+  assert.doesNotMatch(await panel.innerText(),/Other customer|Conflict|Unassigned/);
+  await click('Evidence');await click('Add evidence');
+  await panel.locator('.mw-file').filter({hasText:'Rye 400g'}).click();
+  await panel.getByRole('heading',{name:/Rye 400g/}).waitFor();
+  const snapshot=rows.find(s=>s.plan.collection?.type==='evidence').plan.collection.entries.find(e=>e.name.includes('Rye 400g'));
+  assert.ok(snapshot.key.endsWith(standardId+'?at=balance'));
+  assert.match(snapshot.excerpt,/48 .*12 short of 60/);
+  await page.evaluate(async id=>{
+    const db=await import('/src/db.ts');
+    const s=await db.getStandard(id);
+    s.capacity.stations[1].rate=55;
+    await db.putStandard(s);
+  },standardId);
+  await panel.getByText(/Source changed since filing/).first().waitFor();
+  await panel.getByText(/48 .*12 short of 60/).first().waitFor();
+  await click('Projects & tools');
+  await result.getByText(/55 .*5 short of 60/).waitFor();
+  await result.click();await page.waitForURL('**/'+standardId+'?at=balance');
+  console.log('PASS independent and project tool results, client isolation, filed capacity snapshot, revised source and original link');
   assert.deepEqual(t.errors,[]);
   console.log('PASS approval starts empty, tree markers open the selected photo and clip and close on same tree, private files absent');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-900));throw e;}
