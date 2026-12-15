@@ -1955,6 +1955,8 @@ node scripts/acceptance/luna-chat-home.mjs
 node scripts/acceptance/luna-context-recall.mjs
 node scripts/acceptance/luna-stream-reading.mjs
 node scripts/acceptance/luna-walk-camera.mjs
+node scripts/acceptance/luna-walk-comparison.mjs
+node scripts/acceptance/luna-walk-media.mjs
 node scripts/acceptance/luna-walk-partner.mjs
 ```
 

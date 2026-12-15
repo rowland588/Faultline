@@ -1,0 +1,89 @@
+import {recallHistory} from '../capabilities/recallScope';
+import {listAllStudies} from '../db';
+import {activeClientNow} from '../lib/activeClient';
+import {todayISO} from '../lib/weeks';
+import {factsOfConversation,turnsOfConversation,type ColleagueTurn} from './conversation';
+import {walkReference} from './conversationWindow';
+import {walkPassages} from './recallTerms';
+import {walkOf} from './walks';
+import {walkReadings} from './walkReadings';
+
+export function referencesEarlierWalk(text:string){
+  return walkReference.test(text)||/\b(?:last visit|previous visit|last round|prior walk|last time (?:we were here|around)|when we were here last|yesterday(?:['’]s)? (?:visit|round))\b/i.test(text);
+}
+
+type Observation={day:string;text:string};
+const direct=/\b(?:weighed|measured|timed|counted|recorded)\b/i;
+const uncertain=/\b(?:estimat\w*|guess\w*|perhaps|possibly|probably|roughly|around|about|says?|said|reported|thinks?|believe|could|might|assume\w*|if|should|expect\w*|target|approx\w*|nearly|almost|not|suspect\w*)\b|[?~≈]/i;
+const amount=/\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?|packs?|units?|pieces?|cases?|bottles?|racks?|minutes?|mins?|seconds?|secs?|mm)\b/gi;
+const windowOf=/\b(?:over|during|in|for) (?:a |an )?(?:one|\d+) (?:hours?|minutes?|mins?|seconds?|secs?)\b|\b(?:over|during|in|for) an? (?:hour|minute|second)\b/i;
+
+// Compare readings only where the station, measure, unit and observation
+// window are repeated explicitly. Do not turn estimates into measurements.
+function measurements(lines:Observation[]){
+  return lines.flatMap(({text,day})=>{
+    if(!direct.test(text)||uncertain.test(text)||!windowOf.test(text))return [];
+    const values=[...text.replace(windowOf,'').matchAll(amount)];
+    if(values.length!==1)return [];
+    const [literal,n,unit]=values[0];
+    if(!Number.isFinite(Number(n))||Number(n)>Number.MAX_SAFE_INTEGER||/[,\d+–-]$/.test(text.split(literal)[0]))return [];
+    const key=text.replace(literal,'# '+unit).toLowerCase()
+      .replace(/\b(?:we|i) (?:weighed|measured|counted|recorded|timed)\b/,'measured')
+      .replace(/\b(?:over|during|in|for) (?:one|an?|1) (hour|minute|second)\b/g,'over 1 $1').replace(/[.!]$/,'').replace(/\s+/g,' ').trim();
+    return [{key,day,n:Number(n),unit}];
+  });
+}
+
+export function visitChanges(earlier:Observation[],current:Observation[]){
+  const before=measurements(earlier),after=measurements(current);
+  return after.flatMap(row=>{
+    const prior=before.filter(m=>m.key===row.key);
+    if(prior.length!==1||after.filter(m=>m.key===row.key).length!==1)return [];
+    const change=Number((row.n-prior[0].n).toPrecision(12));
+    return [{measure:row.key,from:prior[0].n,to:row.n,unit:row.unit,difference:Math.abs(change),
+      direction:change<0?'lower':change>0?'higher':'unchanged'}];
+  });
+}
+
+function observations(rows:ColleagueTurn[],control:(text:string)=>boolean,question:string){
+  const all=walkReadings(rows).flatMap(t=>{
+    if(t.struck||!['said','typed'].includes(t.kind))return [];
+    const text=(t.text||t.heard||t.transcript||'').trim();
+    if(!text||control(text)||text===question||text.endsWith('?'))return [];
+    return [{text,day:todayISO(new Date(t.at))}];
+  });
+  const entries=all.map(o=>JSON.stringify(o));
+  const chosen=new Set(walkPassages(entries,question));
+  return {all,sample:all.filter((_,i)=>chosen.has(entries[i])).slice(0,22).map(o=>({...o,text:o.text.slice(0,320)}))};
+}
+
+const unavailable='No single eligible earlier walk. Ask for the missing observation. Do not infer earlier figures or use another customer.';
+export async function visitContext(cid:string,userId:string|undefined,question:string,control:(s:string)=>boolean,now:number){
+  if(!referencesEarlierWalk(question))return '';
+  if(!userId||!(await activeClientNow()).client)return unavailable;
+  const studies=await listAllStudies();
+  const here=studies.find(s=>s.id===cid);
+  if(!here||!walkOf(here))return unavailable;
+  const history=await recallHistory(studies,here,userId);
+  const present=turnsOfConversation(factsOfConversation(here));
+  const start=Math.min(...present.map(t=>t.at),now);
+  const yesterday=new Date(now);
+  yesterday.setDate(yesterday.getDate()-1);
+  const wanted=/\byesterday\b/i.test(question)?todayISO(yesterday):undefined;
+  const eligible=history.studies.filter(s=>walkOf(s)).map(s=>{
+    const turns=turnsOfConversation(factsOfConversation(s)).filter(t=>!t.struck&&t.kind!=='reply');
+    const at=turns.reduce((last,t)=>Math.max(last,t.at),0);
+    return {turns,at};
+  }).filter(w=>w.at>0&&w.at<start&&(!wanted||todayISO(new Date(w.at))===wanted)).sort((a,b)=>b.at-a.at);
+  if(!eligible.length||eligible[0].at===eligible[1]?.at)return unavailable;
+  const earlier=observations(eligible[0].turns,control,question);
+  const current=observations(present,control,question);
+  if(!earlier.sample.length)return unavailable;
+  const dates=new Set(earlier.all.map(x=>x.day));
+  const conflict=(o:Observation)=>[...o.text.matchAll(/\b(?:walk date|today is|this visit is dated|visit date)[: ]+(\d{4}-\d{2}-\d{2})\b/gi)].some(m=>m[1]!==o.day);
+  const mixed=dates.size!==1||new Set(current.all.map(x=>x.day)).size>1||[...earlier.all,...current.all].some(conflict);
+  const changes=mixed?[]:visitChanges(earlier.all,current.all).slice(0,8);
+  return JSON.stringify({earlier:earlier.sample,current:current.sample,
+    dateCheck:mixed?'Conflicting dates in a walk. Clarify which window before comparing.':undefined,
+    verifiedChanges:changes});
+}

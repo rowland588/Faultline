@@ -156,7 +156,7 @@ for (let run = 1; run <= RUNS; run++) {
   await freshDevice();
   asks = [];
   const t0 = Date.now();
-  const fixture = SUITE === 'document' ? (await import('./document.mjs')).documentExam : SUITE === 'manufacturing' ? (await import('./manufacturing.mjs')).manufacturingExam : SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
+  const fixture = SUITE === 'walk-comparison' ? (await import('./walk-comparison.mjs')).walkComparisonExam : SUITE === 'document' ? (await import('./document.mjs')).documentExam : SUITE === 'manufacturing' ? (await import('./manufacturing.mjs')).manufacturingExam : SUITE === 'actions' ? actionsExam : SUITE === 'discussion' ? discussionExam : ['continuity', 'correction'].includes(SUITE) ? continuityExam : undefined;
   const kept = fixture ? await fixture(t, SUITE).catch(error => {
     console.error(SUITE + ' fixture:', error.message);
     return null;
@@ -174,6 +174,7 @@ for (let run = 1; run <= RUNS; run++) {
   results.push(res);
   console.log(`\nRUN ${run}: ${res.incompleteReason ? 'INCOMPLETE — ' + res.incompleteReason : res.score} · ${res.minutes} min · ${res.asks.count} asks, median ${res.asks.medianMs} ms, p90 ${res.asks.p90Ms} ms, ${res.asks.streamed} streamed, first words median ${res.asks.firstWordsMedianMs} ms`);
   for (const tr of res.turns) {
+    if(SUITE==='walk-comparison')console.log('Synthetic walk reply',JSON.stringify(tr.reply),'model',res.models.join(', '));
     console.log(`${tr.pass ? 'RIGHT' : 'WRONG'}  ${tr.id}  (${tr.ms} ms)  — “${(tr.reply ?? '').replace(/\s+/g, ' ').slice(0, 220)}”`);
     console.log(`        steps: ${(tr.steps ?? []).map(s => `${s.name}:${s.status}`).join(', ') || 'none'}`);
     for (const s2 of (tr.steps ?? []).filter(x => x.status !== 'done' && x.says)) console.log(`        · ${s2.name} ${s2.status}${s2.card ? ` (card: ${s2.card})` : ''}: ${s2.says.replace(/\s+/g, ' ').slice(0, 200)}`);

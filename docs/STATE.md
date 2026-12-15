@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Two-visit manager question · 15 December 2026
+
+See [the comparison](LUNA-WALK-COMPARISON.md) for the two capped runs. Use the offline walk-comparison and walk-media regressions going forward. The room demo can show “Compare our two walks” on fictional evidence. Speech, picker and clipboard remain simulations. No change to the provider or spending limit.
+
 ## Private morning production review · 15 December 2026
 
 The daily briefing now uses the active customer’s saved operations reviews and repeats source checks before discussing a selected edition. Independent dashboard results stay separate. Comparable approved figures use the existing approved review rules. A walk can add corrected observations and linked actions when its line is unique. A shared line alone does not establish a common shift. When no board qualifies, the briefing still shows the latest available recorded measure from the customer’s active memory.

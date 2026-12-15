@@ -51,7 +51,7 @@ export function walkStory(turns:readonly ColleagueTurn[],control:(s:string)=>boo
     const stage=stageIn(text);
     if(stage){station=stage.name;stages.add(station);}
     const key=image?'Photo '+(++photo):'Observation '+(++observation);
-    const label=(station?station+' · ':'')+key;
+    const label=(station?station+' · ':'')+key+(image&&t.walkGroup?' · '+t.walkGroup:'');
     evidence.push(label+' — '+(image?(text||'No caption')+(reading?' / Approved review: '+reading:''):text));
     if(image&&t.walkPair?.approved){
       const first=photos.findIndex(p=>p.id===t.walkPair?.first);
