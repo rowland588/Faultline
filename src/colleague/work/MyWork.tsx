@@ -62,6 +62,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [before,remember]=useState<{plan:Plan;title:string;entry:string;after:Plan;name:string;progress:string}>();
   const [entry,setEntry]=useState('');
   const [view,setView]=useState<'Workstreams'|'Calendar'|'Gantt'>('Workstreams');
+  const [actionDraft,setActionDraft]=useState<{stream:string;what:string;who:string;due:string}>();
   const [filter,setFilter]=useState('Open');
   const [reviewId,setReviewId]=useState('');
   const [picked,setPicked]=useState(new Set<string>());
@@ -122,7 +123,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     setNotice(undefined);
   };
   const open=(target?:Destination)=>{
-    setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -266,6 +267,20 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     finally{setBusy(false);}
   };
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
+  const addInlineAction=async(row:Stream)=>{
+    const draft=actionDraft;
+    if(busy||!draft||draft.stream!==row.id||!draft.what.trim()||row.plan.kind==='tree')return;
+    const n=generation.current;
+    setBusy(true);setError('');setNotice({stream:row.id,text:'Saving…'});
+    try{
+      const action={...newTask(),what:draft.what.trim(),who:draft.who.trim(),due:draft.due};
+      const updated=record({...row.plan,status:row.plan.status==='Complete'?'Active':row.plan.status,actions:[...row.plan.actions,action]},'Added action · '+action.what);
+      const saved=await saveWork(owner,client,row.title,updated,row);
+      if(n===generation.current){setRows(all=>all.map(r=>r.id===saved.id?saved:r));setActionDraft(undefined);setNotice({stream:row.id,text:'Action added.'});if(row.plan.status==='Complete')setFilter('Open');}
+    }catch(e){if(n===generation.current){setNotice(undefined);setError(message(e));}}
+    finally{setBusy(false);}
+  };
+
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
@@ -361,9 +376,15 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             </button>
             <div className="mw-work-actions">
               {s.plan.actions.map(a=><label className="mw-check" key={a.id}><input type="checkbox" checked={a.done} disabled={busy} onChange={e=>void togglePrivateAction(s,a.id,e.target.checked)}/><span>{a.what}<small>{[a.who,a.due&&date(a.due)].filter(Boolean).join(' · ')}</small></span></label>)}
-              <button type="button" onClick={()=>{edit(s);setPlan({...s.plan,actions:[...s.plan.actions,newTask()]});}}>+ Add action</button>
+              <button type="button" onClick={()=>setActionDraft(actionDraft?.stream===s.id?undefined:{stream:s.id,what:"",who:"",due:""})}>{actionDraft?.stream===s.id?"Cancel action":"+ Add action"}</button>
               {notice?.stream===s.id&&<small role="status">{notice.text}</small>}
             </div>
+            {actionDraft?.stream===s.id&&<form className="mw-inline-action" onSubmit={e=>{e.preventDefault();void addInlineAction(s);}}>
+              <label>Action<input autoFocus required value={actionDraft.what} onChange={e=>setActionDraft({...actionDraft,what:e.target.value})} placeholder="What needs doing?"/></label>
+              <label>Owner<input value={actionDraft.who} onChange={e=>setActionDraft({...actionDraft,who:e.target.value})} placeholder="Who is responsible?"/></label>
+              <label>Due date<input type="date" value={actionDraft.due} onChange={e=>setActionDraft({...actionDraft,due:e.target.value})}/></label>
+              <button type="submit" className="mw-main" disabled={busy||!actionDraft.what.trim()}>Save action</button>
+            </form>}
             {s.plan.supports&&plans.some(p=>p.id===s.plan.supports?.split('/')[0])&&<button type="button" className="mw-linked-tree" onClick={()=>{const linked=plans.find(p=>p.id===s.plan.supports?.split('/')[0]);if(linked){edit(linked,true);setVisual(true);}}}>Open linked Lever Tree</button>}
           </article>)}</div>}
           </>}

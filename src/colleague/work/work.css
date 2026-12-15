@@ -218,3 +218,14 @@ dialog.mw.mw-space[open] {
 .mw-space .mw-plan-page .mw-tools{justify-content:flex-start;gap:8px;margin-bottom:12px;}
 .mw-space .mw-plan-page .mw-sheet svg{width:100%;height:auto;max-height:none;}
 @media (max-width:760px){.mw-space .mw-plan-page .mw-sheet svg{min-width:920px;}}
+
+.mw-space .mw-inline-action{display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:end;gap:12px;padding:12px 16px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--accent) 4%,var(--surface));}
+.mw-space .mw-inline-action label{margin:0;}
+.mw-space .mw-inline-action input{margin-bottom:0;}
+@media(max-width:700px){.mw-space .mw-inline-action{grid-template-columns:1fr 1fr;gap:8px;}.mw-space .mw-inline-action label:first-child{grid-column:1/-1;}.mw-space .mw-inline-action button{grid-column:1/-1;}}
+.mw-space .mw-work-nav button svg{width:17px;height:17px;}
+.mw-space .mw-work-actions{display:grid;grid-template-columns:1fr;gap:0;}
+.mw-space .mw-work-actions .mw-check{padding:7px 0;border-bottom:1px solid var(--line);}
+.mw-space .mw-work-actions .mw-check>span{display:flex;flex:1;justify-content:space-between;align-items:center;gap:12px;}
+.mw-space .mw-work-actions>button{justify-self:start;}
+@media(max-width:700px){.mw-space .mw-work-actions .mw-check>span{display:block;}.mw-space .mw-work-nav button svg{display:none;}}

@@ -155,6 +155,19 @@ try {
   await panel.getByRole('heading',{name:'Sample New Client',exact:true}).waitFor();
   await panel.getByText(/Start with one piece/).waitFor();
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
+  await click('+ New workstream');
+  await panel.getByLabel('Workstream name').fill('Direct action workflow');
+  await click('Save workstream');
+  await panel.locator('.mw-work-card').filter({hasText:'Direct action workflow'}).waitFor();
+  await click('+ Add action');
+  const form=panel.locator('.mw-inline-action');
+  await form.getByLabel('Action',{exact:true}).fill('Measure divider variation');
+  await form.getByLabel('Owner').fill('Rowland');
+  await form.getByLabel('Due date').fill('2026-12-18');
+  await click('Save action');
+  await panel.locator('.mw-work-actions').getByRole('checkbox',{name:/Measure divider variation/}).waitFor();
+  assert.equal(rows.find(r=>r.title==='Direct action workflow').plan.actions[0].who,'Rowland');
+  assert.equal(rows.find(r=>r.title==='Direct action workflow').plan.actions[0].due,'2026-12-18');
   console.log('PASS personal tracker, inline action updates, new client creation, client isolation, typed voice commands, reload, client preview, conflict');
 } catch(e){console.error((await page.locator('body').innerText()).slice(-850));throw e;}
 finally{await t.browser.close();}
