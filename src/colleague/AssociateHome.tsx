@@ -45,7 +45,7 @@ export function AssociateHome({email,preferred,owner,onAsk,onWalk,onFile}:{onFil
     };
     const ask=(e:Event)=>{
       if(!ref.current||document.querySelector('dialog[open]'))return;
-      e.preventDefault();load();show(true);ref.current.showModal();
+      e.preventDefault();load();show(true);ref.current.showModal();ref.current.scrollTop=0;
     };
     window.addEventListener('luna-open-day',ask);
     const change=()=>{show(false);ref.current?.close();setDay(undefined);load();};
@@ -72,12 +72,14 @@ export function AssociateHome({email,preferred,owner,onAsk,onWalk,onFile}:{onFil
       <button type="button" onClick={onFile}><Icon name="document" size={19}/>Add a file</button>
     </div>
     {day && <MyWork onWalk={onWalk} onFile={onFile} launch={launch} onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
-    <button type="button" className="associate-open" onClick={()=>{show(true);ref.current?.showModal();}} aria-haspopup="dialog">
+    <button type="button" className="associate-open" onClick={()=>{show(true);ref.current?.showModal();if(ref.current)ref.current.scrollTop=0;}} aria-haspopup="dialog">
       <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Plans, priorities and recent work':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
       <span aria-hidden="true">→</span>
     </button>
     <dialog ref={ref} aria-label="My daily briefing" className="associate-sheet" onClose={()=>show(false)} onKeyDown={e=>e.stopPropagation()}>
-      <div className="associate-id">For you · {date}</div>
+      <div className="day-return"><div className="associate-id">For you · {date}</div>
+        <button type="button" className="associate-close" onClick={()=>ref.current?.close()}>Back to Luna</button>
+      </div>
       <h2>{day?.client || 'My daily briefing'}</h2>
       {opened&&day?.client&&<DayPanel key={JSON.stringify([owner,day.client])} client={day.client} owner={owner} operations={day.items} go={go}
         open={target=>{ref.current?.close();launch.current?.(target);}}/>}
@@ -92,7 +94,6 @@ export function AssociateHome({email,preferred,owner,onAsk,onWalk,onFile}:{onFil
           </button>)}
           {dashboard && <button type="button" onClick={()=>go(dashboard.href)}><b>Latest dashboard</b>{dashboard.title}</button>}
         </>}
-      <button type="button" className="associate-close" onClick={()=>ref.current?.close()}>Back to Luna</button>
     </dialog>
   </div>;
 }

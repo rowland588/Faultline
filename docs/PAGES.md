@@ -2,7 +2,7 @@
 
 ## My daily briefing · 15 December 2026
 
-From the active customer’s home, ask “Morning Luna, where are we?” or open My daily briefing. The private view can show up to three recent, accessible production reviews, one at a time. Check the period and saved date. Check the evidence opens the dashboard, a comparable approved copy and a matching line walk where available. The briefing reads saved editions and does not refresh external feeds.
+From the active customer’s home, ask “Morning Luna, where are we?” or open My daily briefing. Back to Luna stays within reach as the private briefing scrolls. The private view can show up to three recent, accessible production reviews, one at a time. Check the period and saved date. Check the evidence opens the dashboard, a comparable approved copy and a matching line walk where available. The briefing reads saved editions and does not refresh external feeds.
 
 Discuss my day → “What changed?” compares the selected edition locally. Other questions can use the named review, up to 30 line rows, the corrected walk observations, linked action status and the private day context. A changed selection starts a separate discussion. If the underlying review or walk changes, Luna holds the question and asks for a fresh briefing. A completed action alone does not prove a result. The client preview remains separate.
 

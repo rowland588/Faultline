@@ -136,6 +136,10 @@ try {
   await brief.getByText(/45 units below plan.*30 units below plan/).waitFor();
   assert.ok(await t.wide()<=0);
   await day.getByText('Discuss my day with Luna').click();
+  assert.ok(await day.getByText('Back to Luna',{exact:true}).evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.top>=0&&rect.bottom<=innerHeight&&document.elementFromPoint(rect.x+10,rect.y+10)===el;
+  }));
   await day.getByLabel('Ask about my day').fill('What changed?');
   await day.getByRole('button',{name:'Send',exact:true}).click();
   await day.locator('.mw-discuss').getByText(/higher by 15 units/).waitFor();

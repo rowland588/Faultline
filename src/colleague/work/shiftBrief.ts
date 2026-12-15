@@ -13,7 +13,14 @@ export function nextCheck(review:Review){
   const worst=review.rows.filter(r=>r.plan-r.actual===gap);
   const row=worst[0];
   if(worst.length!==1 || !row?.minutes)return 'Match the production windows to the stop log. Check missing events and planned hours before comparing running rates.';
-  return 'On '+row.line+', match the '+row.minutes.toLocaleString('en-GB')+' recorded stop minutes to production times. Compare output per running minute on the same product. A lower rate would point to a speed loss as well.';
+  return 'Match '+row.line+'’s '+row.minutes.toLocaleString('en-GB')+' recorded stop minutes to the run. Did output per running minute also fall on the same product?';
+}
+
+function reviewHeadline(review:Review){
+  const gap=Math.max(...review.rows.map(r=>r.plan-r.actual));
+  const missed=review.rows.filter(r=>r.plan-r.actual===gap);
+  if(gap<=0)return 'All displayed lines met plan.';
+  return missed.map(r=>r.line).join(', ')+' had the largest shortfall ('+gap.toLocaleString('en-GB',{maximumFractionDigits:2})+').';
 }
 
 async function readBoard(owner:string,client:string,board:StandingArtifact,allowed:StandingArtifact[],files:Evidence[]){
@@ -29,7 +36,7 @@ async function readBoard(owner:string,client:string,board:StandingArtifact,allow
   return {
     href:dashboardWorkHref(fresh),walkHref:walk?.href,approvedHref:comparison&&copy?dashboardWorkHref(copy):undefined,
     facts:{title:fresh.title,savedAt:fresh.updatedAt,period:reviewPeriodFor(fresh)||'Period unspecified',
-      lead:review.lead,lines:review.rows.slice(0,30),lineCount:review.rows.length,challenge:challengeFor(review),check:nextCheck(review),comparison,
+      lead:review.lead,headline:reviewHeadline(review),lines:review.rows.slice(0,30),lineCount:review.rows.length,challenge:challengeFor(review),check:nextCheck(review),comparison,
       walk:walk&&floor?floor.evidence:undefined}
   };
 }

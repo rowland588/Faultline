@@ -66,3 +66,16 @@ html[data-luna-product] .nv.is-env .ai[data-ai-slot="page"] .ai-compose .ai-type
 .shift-reading strong,.shift-reading summary{color:var(--accent)}
 .shift-reading summary{cursor:pointer;padding:12px 0}
 .day-panel select{display:block;width:100%;font:inherit;padding:10px;margin:6px 0 12px}
+
+.associate-sheet{--day-inset:22px;scroll-padding-top:74px}
+.day-return{position:sticky;top:calc(-1 * var(--day-inset));z-index:2;margin:calc(-1 * var(--day-inset)) 0 0;padding:8px 0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--surface)}
+.associate-sheet:has(.day-panel) .day-return{background:Canvas}
+.day-return .associate-id{overflow-wrap:anywhere}
+.day-return button.associate-close{margin:0;width:auto;min-height:44px;flex:none;font-size:.88rem;padding:8px 12px}
+.associate-sheet .day-return+h2{margin:0 0 12px}
+.shift-reading .shift-change{font-size:.93em}
+@media(max-width:600px){
+  .associate-sheet:has(.day-panel){--day-inset:16px;padding:var(--day-inset)}
+  .shift-reading{padding:12px}
+  .shift-reading p{margin:8px 0;line-height:1.32}
+}
