@@ -1,0 +1,29 @@
+/* This list appears inside both the narrow conversation drawer and Set up. */
+.standing-jobs .standing-job-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-2);
+}
+.standing-jobs .standing-job-row {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  padding: var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+.standing-jobs .standing-job-row > p { margin: 4px 0; }
+.standing-jobs .row-inline { flex-wrap: wrap; margin-top: var(--space-2); }
+.standing-jobs .row-inline button, .standing-jobs input {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.standing-jobs input { display: block; width: 100%; font: inherit; }
+.standing-jobs [data-briefing-preview] {
+  border-left: 3px solid var(--accent);
+  padding-inline-start: var(--space-2);
+  margin-top: var(--space-3);
+}
+.standing-jobs [data-briefing-preview] ul { padding-inline-start: 1.2em; }

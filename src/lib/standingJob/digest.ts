@@ -124,6 +124,10 @@ export async function digestDataFor(client: string, now = Date.now()): Promise<O
       ...(on.length ? { worst: worstOf(on.map(s => ({ problem: s.problem, priority: s.priority, owner: s.owner, dueAt: s.dueAt, raisedAt: s.raisedAt })), now) } : {}),
     };
   });
-  const talks = studies.filter(s => s.tool === 'talk' && !!(s.facts as { colleague?: boolean }).colleague);
+  const { customerOfChat } = await import('../../colleague/lunaFolder');
+  const { customerKey } = await import('../customers');
+  const talks = studies.filter(s => s.tool === 'talk' && !!(s.facts as { colleague?: boolean }).colleague &&
+    customerKey(customerOfChat(s,lineClient)) === customerKey(client) &&
+    (!s.workspaceId || customerKey(lineClient(s.workspaceId)) === customerKey(client)));
   return { client, cs, lines: pictureLines, brief: briefing(read.rows, read.register, lastSeen(now)), open, sources, studies: talks };
 }

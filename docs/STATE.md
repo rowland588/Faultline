@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Private scheduled reviews · 16 December 2026
+
+The scheduler could create an empty Due entry, then announce a briefing. The previous run table allows other members of that customer to read it. LUNA_BRIEFING_EDITIONS.sql adds an owner-only, read-only view of completed editions for the client app. The server transaction checks schedule revision, owner, London period, due time, current scope and archive. It uses the same synced line and problem query as the existing mail feature. The first successful insert and schedule update commit together. Only the successful tick can announce a review, without naming the customer. An unavailable source remains eligible for retry. Email stays on its separately authorised path.
+
+Read briefing in Schedules or Show me in the correct customer chat. A private scheduled edition excludes device-only files and reports the check time. Device previews for owned jobs use local storage separate from the customer-readable runs. Changing a source cannot rewrite a saved edition. Test the room question “What happens when my phone is off?”, scripts/acceptance/standing-job.mjs at both widths, and scripts/verification/private-briefing.mjs against isolated PGlite. See #221 for release evidence and remaining real delivery checks. No provider, spending or PDF changes.
+
 ## Keep a customer briefing in the right conversation · 15 December 2026
 
 An empty customer value meant personal work to the chat and all customers to the schedule reader. The news card now requires an active named customer, checks the conversation and line, filters saved runs by customer and owner and discards late reads after a switch. On Show me, check the saved conversation again before appending and acknowledging. Personal mode also hides the customer schedule list. Pause and Resume wait for a fresh list before allowing the next edit.

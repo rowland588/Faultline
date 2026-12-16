@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Scheduled line briefings · 16 December 2026
+
+In a named customer workspace, Schedules lists daily and weekly jobs vertically in the drawer and in Set up. Read briefing opens the current scheduled edition when one is saved. Read current device view builds a separate view from local evidence. The private news card in chat names the check time. Show me explicitly saves the selected words into that customer conversation. OK dismisses the card. Personal work has no customer cards.
+
+A saved server review covers the owner’s synced lines and open problems. Its timestamp is the read time in London. It cannot establish when the shop floor last updated the data. The device view can include local file headlines and kept variance results. No changes to paper, printing, approved customer packs or automatic email content.
+
 ## Documents and video findings · 15 December 2026
 
 Client workspace → Documents starts a form or document in the normal composer. Finish the request and send it. An existing unsent message takes precedence. Choose a saved walk, meeting or conversation to reopen its source before asking Luna for a document, or use a file. Reports and observation sheets open from their original saved records. The same sheets remain in Artifacts. Exit the workspace first for unassigned work.

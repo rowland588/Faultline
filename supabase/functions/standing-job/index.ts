@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { activatedBeforeDue, due, periodKey, londonDay } from "./clock.ts";
 import { archivedMailCustomers } from "./customerArchive.ts";
 import { sendBriefing } from "./briefing.ts";
+import { prepareEdition } from "./edition.ts";
 import webpush from "npm:web-push@3.6.7";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -16,7 +17,7 @@ Deno.serve(async (req: Request) => {
 
   const now = Date.now();
   const { data: jobs, error } = await db.from("standing_jobs")
-    .select("id, owner_id, client, kind, schedule, weekday, hour, minute, name, enabled, last_period_key, last_status, email_accepted_period, scope")
+    .select("id, rev, owner_id, client, kind, schedule, weekday, hour, minute, name, enabled, last_period_key, last_status, email_accepted_period, scope")
     .is("deleted_at", null).eq("enabled", true);
   if (error) return new Response(error.message, { status: 500 });
 
@@ -28,6 +29,7 @@ Deno.serve(async (req: Request) => {
   const archives = new Map<string, (client: string) => boolean>();
   let marked = 0;
   let pushed = 0;
+  let failed = 0;
   for (const j of jobs ?? []) {
     const hour = j.hour == null ? 7 : Number(j.hour);
     const minute = j.minute == null ? 0 : Number(j.minute);
@@ -47,40 +49,38 @@ Deno.serve(async (req: Request) => {
       archives.set(j.owner_id, isArchived);
     }
     if (isArchived(j.client)) continue;
-    const title = (j.name as string)?.trim() || `Briefing — ${j.client}`;
-    let deliveryStatus = "queued";
+    // Keep approved mail delivery separate. Never copy mail text to a shared
+    // run, or use a mail attempt as proof of an in-app briefing.
     if (hasEmail) {
+      let deliveryStatus: string;
       try {
         await sendBriefing(db, j, period);
         deliveryStatus = "Email accepted";
       } catch (e) {
         deliveryStatus = e instanceof Error ? e.message : "Email acceptance could not be confirmed.";
       }
+      if (!alreadyMarked || deliveryStatus !== j.last_status || deliveryStatus === "Email accepted") {
+        const { error } = await db.from("standing_jobs").update({
+          last_period_key: period, last_run_at: now, last_status: deliveryStatus, updated_at: now,
+          ...(deliveryStatus === "Email accepted" ? { email_accepted_period: period } : {}),
+        }).eq("id", j.id).eq("owner_id", j.owner_id).eq("rev",j.rev);
+        if (error) { failed++; continue; }
+      }
+      marked++;
+      continue;
     }
-    const { error: runErr } = await db.from("standing_job_runs").insert({
-      id: j.id + ":" + period,
-      owner_id: j.owner_id,
-      job_id: j.id,
-      client: j.client,
-      period_key: period,
-      at: now,
-      title: "Due",
-      digest: "",
-      sections: [],
-      created_at: now,
-      updated_at: now,
-    });
-    if (runErr && !/duplicate|unique/i.test(runErr.message)) continue;
-    if (!alreadyMarked || deliveryStatus !== j.last_status || deliveryStatus === "Email accepted") await db.from("standing_jobs").update({
-      last_period_key: period, last_run_at: now, last_status: deliveryStatus, updated_at: now,
-      ...(deliveryStatus === "Email accepted" ? { email_accepted_period: period } : {}),
-    }).eq("id", j.id);
-    marked += 1;
-    if (alreadyMarked || !j.owner_id || !pushKeys?.public_key) continue;
+    try {
+      if (!await prepareEdition(db, j, period)) continue;
+    } catch {
+      failed++;
+      continue;
+    }
+    marked++;
+    if (!pushKeys?.public_key || !pushKeys.private_key) continue;
     const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", j.owner_id);
     const payload = JSON.stringify({
-      title: "Luna · A schedule is ready",
-      body: `${title}\nOpen Luna to read it.`,
+      title: "Luna · Briefing ready",
+      body: "Open the customer workspace in Luna to read your saved review.",
       url: "/ai",
       tag: `faultline-schedule-${j.id}`,
     });
@@ -100,5 +100,6 @@ Deno.serve(async (req: Request) => {
     enabled: jobs?.length ?? 0,
     marked,
     pushed,
-  });
+    failed,
+  }, { status: failed ? 503 : 200 });
 });
