@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Judging corrected comparisons · 16 December 2026
+Walk replies identify AI assistance. A comparison recalculated by the app has a separate receipt. Neither automatically becomes evidence in a report.
+
+
+On a walk, ask Luna to compare the current reading with the previous visit. A reported estimate stays separate from a direct measurement. If a count was wrong, correct it with the unit and the original value, then ask again. For a single matched reading, Luna checks the answer against the recorded change and can propose a test that separates the process change from differences in product mix or workload. The source transcript and older advice stay intact. Advice only enters the walk report if expressly included. Issued PDF and Word editions stay unchanged. In the room demo ask “Compare our two walks after a correction” to see the fictional decision reverse.
+
 ## Lever Trees from My work and recovery · 16 December 2026
 
 In My work, use Link to Lever Tree on a saved workstream. Select the tree, condition or step, and either the whole stream or one action. Save dependency updates the selected tree. The card shows the branch, work and current status. Open that row to go directly to the branch and use Unlink and Save tree to disconnect. Earlier private links from the business step field appear under Supporting work on the saved tree. Only selected dependencies enter a client review. Context and review notes stay in the workspace.

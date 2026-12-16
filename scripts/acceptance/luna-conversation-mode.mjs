@@ -202,6 +202,8 @@ const speakInDemo = async (question, reply) => {
   await say(question);
   await demo.locator('.room-demo-caption').filter({hasText:reply}).waitFor();
 };
+await speakInDemo('Compare our two walks after a correction', /3 kg higher/);
+ok(await demo.getByText('Revised difference',{exact:true}).isVisible(),'walk correction revises the comparison');
 await speakInDemo('Build an HTML tracker for my weekly KPIs', /working one/);
 const tracker=demo.frameLocator('iframe[title="Working HTML KPI tracker"]');
 await demo.getByLabel('New weekly reading').fill('11');

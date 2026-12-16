@@ -2053,9 +2053,9 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
+  const saidByCode = async (cid: string, wr: { words: string; walkOrigin?:ColleagueTurn['walkOrigin']; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
     const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
-    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, byCode: true, ...(wr.walkPhotoId?{walkPhotoId:wr.walkPhotoId}:{}), ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
+    await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, ...(wr.walkOrigin?{walkOrigin:wr.walkOrigin}:{byCode:true}), ...(wr.walkPhotoId?{walkPhotoId:wr.walkPhotoId}:{}), ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:wr.walkOrigin?1:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
     if (hall) setHallGlass(wr.words);
     if (canSpeak() && (voiceOn.current || spokenNow)) {
@@ -4118,7 +4118,9 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {cards.filter(u => !(u.auto && u.status === 'done')).map(u => <WriteCard key={u.callId} u={u} live={live.has(u.callId)} hands={hands} onCard={onCard} />)}
         {/* EVERY FIGURE CHECKED (docs/LUNA-NEXT.md L1): the count looked for in Luna's working, and those found nowhere marked in the
             words above and named here */}
-        {!t.answering && (t as { byCode?: boolean }).byCode && <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>}
+        {!t.answering && t.walkOrigin==='rechecked' && <p className="ai-figs sub">Comparison rechecked against the recorded readings.</p>}
+        {!t.answering && t.walkOrigin==='assistant' && <p className="ai-figs sub">AI-assisted walk review</p>}
+        {!t.answering && !t.walkOrigin && !t.walkAdvice && t.byCode && <p className="ai-figs sub" data-ai-code="1">Done in the app — no AI used.</p>}
         {!t.answering && t.checked !== undefined && !t.unsure?.length && figuresSaid({ checked: t.checked, unsure: [] }) && (
           <p className="ai-figs is-ok sub" data-ai-figures="ok"><Icon name="check" size={13} /> {figuresSaid({ checked: t.checked, unsure: [] })}</p>
         )}

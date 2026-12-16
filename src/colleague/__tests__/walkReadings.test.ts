@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {newConversation, conversationTitle, factsOfConversation, turnsOfConversation} from '../conversation';
+import {type ColleagueTurn,newConversation, conversationTitle, factsOfConversation, turnsOfConversation} from '../conversation';
 import {walkReceipt} from '../liveWalk';
 import {walkReadings} from '../walkReadings';
 import {buildWalkReport} from '../walkReport';
@@ -112,4 +112,29 @@ describe('walk readings',()=>{
     expect(walkReceipt([request,receipt('done')])).toContain('Action for Sam — Replace the roll');
     expect(walkReceipt([said('Sam will replace the roll.'),request,receipt('done')]).match(/replace the roll/gi)).toHaveLength(1);
   });
+});
+
+it('corrects a unique rack count while preserving a separate timed sample',()=>{
+  const reading=said('At press H we counted 18 racks of rework in 30 minutes.');
+  const update=said('Correction, 24 racks not 18.',1000);
+  expect(walkReadings([reading,update] as ColleagueTurn[]).map(t=>t.text||t.heard)).toEqual(['At press H we counted 24 racks of rework in 30 minutes.']);
+  expect(reading.heard).toContain('18 racks');
+  for(const other of ['At press H we counted 18 racks and 12 racks in 30 minutes.','At press H we counted 18 racks and 12 pieces in 30 minutes.']){
+    const rows=[said(other),update];
+    expect(walkReadings(rows)).toEqual(rows);
+  }
+});
+
+it('keeps comparison advice as history while projecting a subsequent correction',()=>{
+  const first=said('At press H we counted 18 racks of rework in 30 minutes.');
+  const q=said('Did rework improve since our last visit?',1000);
+  const advice={kind:'reply' as const,at:at+2000,text:'A lead only.',walkAdvice:true};
+  const update=said('Correction, 24 racks not 18.',3000);
+  const rows=[first,q,advice,update];
+  const read=walkReadings<ColleagueTurn>(rows.map((t,i)=>({...t,id:String(i)})));
+  expect(read.map(t=>t.text||t.heard)).toEqual(['At press H we counted 24 racks of rework in 30 minutes.',q.heard,advice.text]);
+  for(const barrier of [said('Was that 18 racks last visit?'),said('We visited another press.'),{...q,who:'Someone else'}]){
+    const items=[first,barrier,advice,update];
+    expect(walkReadings(items)).toEqual(items);
+  }
 });

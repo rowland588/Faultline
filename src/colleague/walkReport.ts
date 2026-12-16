@@ -23,7 +23,7 @@ import type { ConvReport, ReportPhoto, ReportSection } from '../lib/data/outputs
 import { HTML_PHOTO_BUDGET, reportPhotoImages } from '../lib/data/reportPhotos';
 import { reportHtml } from '../lib/data/reportHtml';
 import { saveHtmlArtifact } from './htmlArtifacts';
-import { changeTurn, factsOfConversation, turnsOfConversation } from './conversation';
+import { type ColleagueTurn, changeTurn, factsOfConversation, turnsOfConversation } from './conversation';
 import { readWalkCue } from './liveWalk';
 import { walkOf, placeSpoken, saysNo, saysYes, readWalkIntent } from './walks';
 import { resumeIntent } from './resume';
@@ -83,7 +83,7 @@ export function buildWalkReport(study: Pick<ToolStudy, 'id' | 'name' | 'facts' |
   turns.forEach((t, i) => {
     if (t.kind === 'photo') {
       const next = turns.slice(i + 1).find(x => x.kind !== 'photo');
-      const read = t.walkReview ? (t.walkApproved ? 'Visual review · '+t.walkReview : '') : next && next.kind === 'reply' && !(next as { byCode?: boolean }).byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
+      const read = t.walkReview ? (t.walkApproved ? 'Visual review · '+t.walkReview : '') : next && next.kind === 'reply' && !next.walkAdvice && !next.walkOrigin && !next.byCode && next.at - t.at < 15 * 60_000 ? (next.text ?? '').trim() : '';
       const caption = [t.walkGroup,(t.text ?? '').trim()].filter(Boolean).join(' · ');
       const reading = read ? read.replace(/\s+/g, ' ').slice(0, 600) : '';
       photos.push(`${clock(t.at)} — ${caption || 'Photo'}${reading ? `. Read from it: ${reading}` : ''}`);
@@ -150,7 +150,7 @@ export async function saveWalkReport(cid: string, now: number, status?: WalkRepo
   return { ...built, artifactId: artifact.id };
 }
 
-export interface WalkReportTurn { walkAdvice?:boolean; walkPhotoId?:string; words: string; artifact?: { id: string; title: string } }
+export interface WalkReportTurn { walkOrigin?:ColleagueTurn['walkOrigin']; walkAdvice?:boolean; walkPhotoId?:string; words: string; artifact?: { id: string; title: string } }
 const counted = (b: WalkReportBuilt) => `${b.said} observation${b.said === 1 ? '' : 's'}, ${b.photos} photo${b.photos === 1 ? '' : 's'} and ${b.actions} action${b.actions === 1 ? '' : 's'}`;
 
 /** A line in a note, read for the report: ask, yes/no, how is it, finish. Undefined when the line is not about the report — then, while
@@ -214,8 +214,12 @@ export async function walkReportTurn(cid: string, text: string, now: number, use
   }
   const pair=compareRequest(text);
   if(pair){
-    try{return {words:await (await import('./walkCompare')).compareWalk(cid,pair,skipWalkEvidence)};}
-    catch{return {words:'Comparison unavailable. Check the saved photos and try again.'};}
+    let attempted=false;
+    try{
+      const words=await (await import('./walkCompare')).compareWalk(cid,pair,skipWalkEvidence,()=>{attempted=true;});
+      return {words,walkOrigin:attempted?'attempted':undefined};
+    }
+    catch{return {walkOrigin:attempted?'attempted':undefined,words:'Comparison unavailable. Check the saved photos and try again.'};}
   }
   const state = (factsOfConversation(study) as Facts).walkReport;
   const setState = (s: WalkReportState) => patchStudy(cid, cur => ({ facts: { ...cur.facts, walkReport: s } as ToolStudy['facts'] }));
