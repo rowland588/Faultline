@@ -103,4 +103,83 @@ try {
   assert.ok(turns.some(t=>t.text?.includes('counted 18 racks')));
   assert.ok(turns.some(t=>t.text?.startsWith('Correction, 24 racks')));
   console.log('PASS second industry, reported claim, source roles, conflicting gateway, revised decision and private advice');
+  // What was current is now the baseline. An answered question between
+  // the measurement and correction must still be present for resolution.
+  await page.evaluate(async()=>{
+    const db=await import('/src/db.ts');
+    const {newConversation}=await import('/src/colleague/conversation.ts');
+    const client='Ash Vale Coatings';
+    const at=Date.now()+1000;
+    const s=newConversation({id:'finish-later',at,client,name:'Finishing',startedWalk:true});
+    s.facts.turns=[{id:'later-count',kind:'said',who:'acceptance',at,text:'At press H we counted 20 racks of rework in 30 minutes.'}];
+    await db.putStudy(s);
+  });
+  await page.goto('about:blank');await t.go('#/ai?c=finish-later');
+  await page.locator('.ai-box:visible').first().fill('Luna, how has rework changed since the previous walk?');
+  await page.getByRole('button',{name:'Send',exact:true}).click();
+  await page.getByText(/24 racks before and 20 racks this time, 4 racks lower/).waitFor({timeout:25000});
+  assert.match(prompts.at(-1),/"from":24,"to":20,"unit":"racks","difference":4,"direction":"lower"/);
+  const later=await page.evaluate(async()=>{
+    const db=await import('/src/db.ts');
+    return [(await db.getStudy('finish-now')).facts.turns,(await db.getStudy('finish-later')).facts.turns.at(-1)];
+  });
+  assert.deepEqual(later[0],turns);
+  assert.match(later[1].text,/4 racks lower/);
+  console.log('PASS revised count becomes the next visit baseline with original exchange intact');
+  // A falling loss can hide another loss increasing. A list of individually
+  // valid numbers cannot establish which measure each figure belongs to.
+  await page.evaluate(async()=>{
+    const db=await import('/src/db.ts');
+    const {newConversation}=await import('/src/colleague/conversation.ts');
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    const client='Orchard Test Kitchen';
+    await addCustomer(client);setActiveClient(client);
+    const now=Date.now();
+    for(const [id,at,offcuts,trim] of [['mix-before',now-86400000,32,9],['mix-now',now-45000,25,14]]){
+      const s=newConversation({id,at,client,name:'Mixing',startedWalk:true});
+      const lines=['At mixer East we weighed '+offcuts+' kg of bread waste over one hour.',
+        'At mixer East we weighed '+trim+' kg of dough waste over one hour.'];
+      if(id==='mix-now')lines.push('We changed recipe.','The foreman says the adjustment fixed all waste.');
+      s.facts.turns=lines.map((text,i)=>({id:id+i,kind:'said',who:'acceptance',at:at+1000*i,text}));
+      await db.putStudy(s);
+    }
+  });
+  const mixed=[];
+  await page.route('**/functions/v1/assist',r=>{
+    const body=r.request().postDataJSON();
+    if(body?.task!=='colleague')return r.fulfill({json:{ok:true}});
+    mixed.push(body.turns.map(t=>t.text).join(''));
+    return r.fulfill({json:{ok:true,reply:'Dough waste fell from 32 kg to 25 kg, 7 kg lower. Bread waste rose from 9 kg to 14 kg, 5 kg higher.'}});
+  });
+  await page.goto('about:blank');await t.go('#/ai?c=mix-now');
+  const compare=async question=>{
+    const read=()=>page.evaluate(async()=> (await (await import('/src/db.ts')).getStudy('mix-now')).facts.turns);
+    const prior=(await read()).length;
+    await page.locator('.ai-box:visible').first().fill(question);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    for(const end=Date.now()+25000;Date.now()<end;){
+      const turns=await read();
+      const answer=turns.at(-1);
+      if(turns.length>prior&&answer.walkAdvice&&!answer.answering){
+        await page.getByText(answer.text,{exact:false}).last().waitFor({timeout:5000});
+        return answer;
+      }
+      await page.waitForTimeout(200);
+    }
+    throw Error('No saved comparison');
+  };
+  const result=await compare('Luna, how did bread waste and dough waste change since the last walk?');
+  assert.match(mixed[0],/"from":32,"to":25.*"from":9,"to":14/);
+  assert.match(result.text,/bread waste[^.]*32 kg[^.]*25 kg[^.]*7 kg lower/i);
+  assert.match(result.text,/dough waste[^.]*9 kg[^.]*14 kg[^.]*5 kg higher/i);
+  assert.match(result.text,/product mix/);
+  assert.equal(result.walkOrigin,'rechecked');
+  assert.ok(!result.walkIncluded);
+  await page.reload();
+  const single=await compare('Luna, compare just dough waste with the previous visit.');
+  assert.match(single.text,/dough waste[^.]*5 kg higher/i);
+  assert.doesNotMatch(single.text,/bread waste|32 kg|25 kg/i);
+  assert.doesNotMatch(mixed.join(''),/PRIVATE-MILL|Ash Vale|Juniper/);
+  console.log('PASS two waste streams stay distinct in the saved decision and a focused follow-up');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-760));throw e;}finally{await t.browser.close();}

@@ -105,7 +105,11 @@ export async function visitContext(cid:string,userId:string|undefined,question:s
     return {s,turns,at};
   }).filter(w=>w.at>0&&w.at<start&&(!wanted||todayISO(new Date(w.at))===wanted)).sort((a,b)=>b.at-a.at);
   if(!eligible.length||eligible[0].at===eligible[1]?.at)return unavailable;
-  const earlier=observations(eligible[0].s,eligible[0].turns,control,question);
+  // Rank visits by human observation time. Resolve corrections on the
+  // original sequence so an answered comparison or struck turn still
+  // supplies the same boundary it had when the walk was current.
+  const prior=eligible[0].s;
+  const earlier=observations(prior,turnsOfConversation(factsOfConversation(prior)),control,question);
   const current=observations(here,present,control,question);
   if(!earlier.sample.length)return unavailable;
   const dates=new Set(earlier.all.map(x=>x.day));

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Compare losses on a walk · 16 December 2026
+
+Ask about the previous walk for two recorded losses, then ask about either by name. Distinct matched pairs stay labelled in the private rechecked answer. When labels collide, clarify the equipment and time window. A later visit can use the corrected baseline even when the correction followed a comparison question. The original transcript stays intact. Reports still require deliberate inclusion of the advice.
+
 ## Write a Lever Tree · 16 December 2026
 
 In the client workspace ask Luna to make a Lever Tree meeting system for every department. Or go to Lever Trees → Create with Luna. Review the current customer’s saved areas, including site labels. Amend the roster if it is incomplete. With no known areas the first proposal uses clearly marked examples. Use meeting design creates a local starting point with five conditions, decisions for each team, escalation, feedback and checks. Timings and roles are suggestions.

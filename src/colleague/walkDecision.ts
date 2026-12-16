@@ -33,14 +33,48 @@ function clarification(visit:Visit){
   return 'I can’t verify a like-for-like change. Which readings cover the same machine, measure and time window?';
 }
 
-export function comparisonFallback(visit:Visit,spoken=false){
+// The model may know every number and still put two readings against the
+// wrong loss. Render each comparison from its keyed pair, never a bag of values.
+function subjectOf(c:Change){
+  const [before,after]=c.measure.split('# ');
+  if(!after)return '';
+  const subject=after.replace(/^\S+\s*(?:of )?/,'').split(/\b(?:in|for|during|over) /)[0]?.trim()||
+    before.split(/\bmeasured\s+/)[1]?.trim();
+  return subject&&/^[a-z][a-z -]{0,58}$/i.test(subject)?subject[0].toUpperCase()+subject.slice(1):'';
+}
+
+function amountChange(c:Change){
+  return c.difference?c.difference+' '+c.unit+' '+c.direction:'unchanged';
+}
+
+function matchedSummary(visit:Visit,question:string,spoken:boolean){
+  const rows=visit.verifiedChanges.map(c=>({c,name:subjectOf(c)}));
+  const query=new Set(question.toLowerCase().match(/[a-z]+/g));
+  const named=rows.filter(({name})=>name&&name.toLowerCase().split(/[ -]+/).every(w=>query.has(w)));
+  const chosen=named.length?named:rows;
+  if(chosen.some(row=>!row.name)||new Set(chosen.map(row=>row.name)).size!==chosen.length)
+    return 'I found more than one comparison. Which machine, measure and time window should I use?';
+  if(chosen.length>(spoken?2:5))
+    return 'I have '+chosen.length+' matched readings. Which measure should we check first?';
+  const test=trialCheck(visit);
+  const lines=chosen.map(({c,name})=>name+' went from '+c.from+' '+c.unit+' to '+c.to+' '+c.unit+', '+amountChange(c)+'.');
+  const opposite=new Set(chosen.map(row=>row.c.direction).filter(d=>d!=='unchanged')).size>1;
+  if(opposite)lines.push('The measures moved in opposite directions.');
+  if(chosen.every(row=>!row.c.difference))return lines.join(' ')+' These readings show no change. '+test.check;
+  if(spoken)return lines.join(' ')+' Check matched runs before attributing a cause. If the gap disappears, check '+test.competing+' first.';
+  if(test.reported)lines.push('The team’s explanation is a lead to check.');
+  if(test.changedMix)lines.push('The product or material also changed.');
+  return [...lines,'These readings do not establish cause.',test.check,test.prediction].join(' ');
+}
+
+export function comparisonFallback(visit:Visit,spoken=false,question=''){
   if(!visit.verifiedChanges.length)return clarification(visit);
-  if(visit.verifiedChanges.length>1)return 'I found several comparisons. Which measure should we use for the decision?';
+  if(visit.verifiedChanges.length>1)return matchedSummary(visit,question,spoken);
   const [c]=visit.verifiedChanges;
   const test=trialCheck(visit);
-  const difference=c.difference?c.difference+' '+c.unit+' '+c.direction:'unchanged';
-  const subject=c.measure.split('# ')[1]?.replace(/^\S+\s+(?:of )?/,'').split(/\b(?:in|for|during|over) /)[0]?.trim();
-  const label=subject&&/^[a-z -]{1,40}$/i.test(subject)?subject[0].toUpperCase()+subject.slice(1)+' · ':'';
+  const difference=amountChange(c);
+  const subject=subjectOf(c);
+  const label=subject?subject+' · ':'';
   const result=label+'We recorded '+c.from+' '+c.unit+' before and '+c.to+' '+c.unit+' this time, '+difference+'.';
   if(spoken)return result+' The cause is open. Compare existing runs with the same product, load and time window. If the gap disappears, check '+test.competing+' first.';
   return [result,(test.changedMix?'The product or material also changed. ':'')+(test.reported?'The team’s account is a lead. ':'')+'The readings alone can’t establish a cause.',
@@ -51,7 +85,7 @@ export function comparisonFallback(visit:Visit,spoken=false){
 // legitimise a reversed result or an invented saving in the saved advice.
 export function checkDecision(visit:Visit,response:string,spoken=false,question=''){
   const changes=visit.verifiedChanges;
-  const fallback=()=>comparisonFallback(visit,spoken);
+  const fallback=()=>comparisonFallback(visit,spoken,question);
   const numeric=response.replace(/(\d),(?=\d{3}\b)/g,'$1').match(/\d+(?:\.\d+)?/g)||[];
   const facts=new Set(changes.flatMap(c=>[c.from,c.to,c.difference]));
   const unverified=numeric.some(n=>!facts.has(Number(n)));
@@ -59,6 +93,7 @@ export function checkDecision(visit:Visit,response:string,spoken=false,question=
   const overreach=response.split(/[.!?]/).some(s=>claim.test(s)&&!/\b(?:no|not|cannot|can’t|can't|isn’t|isn't|hasn’t|hasn't|doesn’t|doesn't|before|whether|if)\b/i.test(s));
   const asksForChange=!question||/\b(?:better|worse|improv\w*|chang\w*|compar\w*|work(?:ed)?|differ\w*|since|higher|lower|less|more|rise|fall|drop|reduc\w*|increase\w*)\b/i.test(question);
   if(!asksForChange&&!overreach&&!/\b(?:fell|rose|dropped|increased|lower|higher|reduced)\b/i.test(response))return;
+  if(changes.length>1)return fallback();
   if(overreach||unverified||/[%£$€]|\b(?:per cent|percent)\b/i.test(response))return fallback();
   if(!changes.length){
     if(/\b(?:fell|rose|lower|higher|increased|decreased|improved|worse|better|unchanged|saved|reduced|dropped)\b/i.test(response))return fallback();

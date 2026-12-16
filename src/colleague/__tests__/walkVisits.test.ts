@@ -81,3 +81,28 @@ it('keeps a useful reply but refuses a reversed delta, swapped units, imported d
   expect(checkDecision({...visit,verifiedChanges:[],dateCheck:'mixed'},useful)).toContain('dates conflict');
   expect(checkDecision(visit,'There was rye bread.',false,'What loaf did we run last visit?')).toBeUndefined();
 });
+
+it('keeps a change with its own measure, even if all numbers in the response are genuine',async()=>{
+  const {checkDecision}=await import('../walkDecision');
+  const sample=(n:number,item:string)=>reading('At press H we counted '+n+' racks of '+item+' in 30 minutes.');
+  const earlier=[sample(12,'rework'),sample(35,'rejects')];
+  const current=[sample(19,'rejects'),sample(17,'rework'),reading('The supervisor says a new check fixed the problem.'),reading('We switched to a different alloy.')];
+  const visit={earlier,current,verifiedChanges:visitChanges(earlier,current)};
+  const reversed='Rework fell from 35 to 19 racks, down 16. Rejects rose from 12 to 17 racks, up 5.';
+  const reply=checkDecision(visit,reversed);
+  expect(reply).toMatch(/Rework went from 12 racks to 17 racks, 5 racks higher/);
+  expect(reply).toMatch(/Rejects went from 35 racks to 19 racks, 16 racks lower/);
+  expect(reply).toMatch(/opposite directions.*lead to check.*material.*same product.*persists.*disappears/);
+  expect(checkDecision(visit,reversed,true,'How did rework change?')).not.toMatch(/rejects|35 racks/i);
+  expect(checkDecision(visit,'The team used an alloy.',false,'Which material did we run?')).toBeUndefined();
+});
+
+it('does not silently collapse two assets or treat two unchanged readings as evidence of improvement',async()=>{
+  const {checkDecision}=await import('../walkDecision');
+  const prior=[first,reading(first.text.replace('North','South'))];
+  const visit={earlier:prior,current:prior,verifiedChanges:visitChanges(prior,prior)};
+  expect(checkDecision(visit,'Both improved.')).toContain('Which machine');
+  const values=[first,reading(first.text.replace('bread','dough'))];
+  const same={earlier:values,current:values,verifiedChanges:visitChanges(values,values)};
+  expect(checkDecision(same,'Both improved.')).toContain('show no change');
+});

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Keeping each loss with its reading · 16 December 2026
+
+Priority 1. The walk could save a swapped result when two measured losses changed and the model used real numbers for the wrong loss. For multiple matched pairs walkDecision now constructs the comparison from the keyed amounts, shows opposing directions separately, handles a named measure and asks about ambiguous labels. No totals across streams. The observation window, unit and location rules still apply. Resolve a previous walk's explicit correction with the original turn sequence so a comparison reply between reading and correction is still recognised. Exclude the assistant reply itself from observations. Keep corrections and earlier advice in history.
+
+Exercise luna-walk-comparison and walkVisits for 32 → 25 kg bread, 9 → 14 kg dough, one focused follow-up, and the next shift at the press using 24 rather than 18 racks as baseline. Simulated wrong replies test saved behaviour only. The demo accepts “Compare our two walks for bread and dough waste”. No provider, permission or schema change.
+
 ## Workspace drafting and original findings · 16 December 2026
 
 A director question with a filed finding omitted what was found. The private briefing now offers the finding and inspection of its original support. Only the finding summary and reference counts accompany the workspace question. Customer presentation still requires selection.

@@ -237,6 +237,15 @@ export async function demoAnswer(
     const {visitChanges}=await import('./walkVisits');
     const reading=(day:string,n:number)=>[{day,text:'On the North wrapper I weighed '+n+' kg of bread waste over one hour.'}];
     const before=reading('2026-12-14',16),after=reading('2026-12-15',12);
+    if(/\b(?:bread and dough|both losses|two waste streams)\b/.test(s)){
+      const {comparisonFallback}=await import('./walkDecision');
+      const dough=(day:string,n:number)=>({day,text:'On the North wrapper I weighed '+n+' kg of dough waste over one hour.'});
+      const earlier=[...before,dough(before[0].day,9)],current=[...after,dough(after[0].day,14),{day:after[0].day,text:'We changed recipe.'}];
+      const verifiedChanges=visitChanges(earlier,current);
+      return {...state,playing:false,view:'analysis',analysis:{question:'Example · Two waste streams',rows:verifiedChanges.map((c,i)=>({
+        label:i?'Dough waste':'Bread waste',value:c.from+' → '+c.to+' kg · '+c.difference+' kg '+c.direction
+      }))},words:comparisonFallback({earlier,current,verifiedChanges})};
+    }
     if(/different (?:lines|machines)|moved (?:line|machine)/.test(s)){
       const changes=visitChanges(before.map(o=>({...o,location:'north-1'})),after.map(o=>({...o,location:'north-2'})));
       if(!changes.length)return {...state,playing:false,view:'analysis',analysis:{question:'Example · Different wrappers',rows:[
