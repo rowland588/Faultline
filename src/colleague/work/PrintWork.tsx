@@ -79,7 +79,7 @@ export function selectionPaper(client:string,items:ReturnType<typeof approved>):
     if(!large)add(main,'h1',client);
     for(const item of items){
       if(item.outcome)main.append(drawSheet(d,client,item));
-      const details=[item.situation,item.supports,item.next,...item.actions].filter(Boolean);
+      const details=[item.situation,item.supports,item.next,...item.actions,...(item.dependencies?.length?['Dependencies',...item.dependencies]:[])].filter(Boolean);
       if(!item.outcome||details.length){
         const card=add(main,'article');add(card,'h2',item.title);add(card,'small',item.status);
         for(const line of details)add(card,'p',line);

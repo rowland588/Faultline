@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Lever Tree dependencies · 16 December 2026
+
+Optional dependencies point from an existing condition or business step to workstream and action IDs. Saving the tree keeps references in its existing plan. Status, owner and dates come from the scoped My work records. Business proposals, grades, meeting actions and private work stay independent. Unavailable records remain marked until restored or unlinked. Client approval is bound to the selected branch and current displayed wording. The plain tree and its A3 print stay private-work free. Use the room question “Show me the Lever Tree dependencies”, the visual-tree acceptance journey and dependencies unit cases. No migration or provider change.
+
 ## Lever Tree lettering · 16 December 2026
 
 The visual editor reset 64% zoom to 100% on insertion. A3 preview and print squeezed each action to a different size. The editor now fits once, keeps manual zoom and uses the same font family as the sheet. The shared sheet sizes each row from the wrapped condition and numbered steps, reserving room for grades and evidence. The visual-tree acceptance test reproduces the old jump and mismatched sizes, checks the corrected preview and verifies a one-page A3 print with the complete nested action. No workflow, data or demo capability changes.
