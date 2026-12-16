@@ -23,6 +23,12 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows.map(row=>row.value)).toEqual(['16 kg','12 kg','4 kg lower']);
     expect(state?.words).toContain('same loaf');
   });
+  it('distinguishes a saved line review from a workbook on the phone',async()=>{
+    const state=await demoAnswer(startDemo(),'What happens when my phone is off?');
+    expect(state?.analysis?.rows[1].value).toBe('Wrapper seal drift');
+    expect(state?.words).toContain('device view');
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('keeps the private morning review illustrative in the room',async()=>{
     const state=await demoAnswer(startDemo(),'Show the morning briefing');
     expect(state?.analysis?.rows[1].value).toBe('340 of 370 units');

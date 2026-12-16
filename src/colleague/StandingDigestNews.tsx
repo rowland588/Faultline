@@ -37,7 +37,7 @@ function ClientDigest({ client, owner, onShow }: Pick<Props,'owner'|'onShow'> & 
     let generation = 0;
     const run = async () => {
       const request = ++generation;
-      const got = await runDueStandingJobs(client);
+      const got = await runDueStandingJobs(client, Date.now(), owner).catch(() => []);
       if (request !== generation) return;
       setPending(got.filter(({job, run}) =>
         (!job.ownerId || job.ownerId === owner) && (!run.ownerId || run.ownerId === owner) &&
@@ -56,7 +56,7 @@ function ClientDigest({ client, owner, onShow }: Pick<Props,'owner'|'onShow'> & 
       {pending.map(p => (
         <section key={p.run.id} className="keep-up-card">
           <h3 className="keep-up-h">{p.job.schedule === 'daily' ? 'Daily' : 'Weekly'} briefing · {p.job.client}</h3>
-          <p className="sub">{p.run.title}</p>
+          <p className="sub">{p.scheduled ? p.run.sections[0].title : 'From this device'}</p>
           <p>{p.run.sections[0]?.lines[0]?.slice(0, 220) ?? 'Ready.'}</p>
           <div className="row-inline">
             <button type="button" className="btn btn-primary btn-sm" onClick={async () => { if (!await onShow(p.run.digest, client)) return; ackDigest(p.job.id, p.run.periodKey); setPending(x => x.filter(q => q.run.id !== p.run.id)); }}>Show me</button>

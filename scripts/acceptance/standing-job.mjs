@@ -97,6 +97,47 @@ const saved = await page.evaluate(async text => {
 fail('Briefing filed once with its customer', saved.length === 1 && saved[0] === 'Branston', JSON.stringify(saved));
 fail('No assist asks', asks.length === 0, `${asks.length} asks`);
 
+// The phone was off. The scheduled job has synced back, but its private
+// edition must be read separately and never written to a shared run.
+await selectClient(null);
+const sample = await page.evaluate(async owner => {
+  const { putStandingJob } = await import('/src/db/standingJobs.ts');
+  const { periodKey } = await import('/src/lib/standingJob/schedule.ts');
+  const t = Date.now(), period = periodKey('daily',t);
+  await putStandingJob({id:'oven',ownerId:owner,client:'Branston',kind:'weekly_digest',
+    schedule:'daily',weekday:1,enabled:true,scope:{},lastRunAt:t,lastPeriodKey:period,
+    lastStatus:'Synced line briefing saved',createdAt:t,updatedAt:t});
+  return {job_id:'oven',owner_id:owner,client:'Branston',period_key:period,captured_at:t,
+    digest:'Active lines (1): Bakery oven\n\nOpen problems: 1\n\nSeal drift reported'};
+},owner);
+let reads=0;
+await page.route('**/rest/v1/luna_briefing_editions*',async r=>{
+  const q=new URL(r.request().url()).searchParams;
+  if(r.request().method()!=='GET'||['job_id','owner_id','client','period_key'].some(k=>q.get(k)!=='eq.'+sample[k])) throw Error('Unscoped snapshot read');
+  reads++;
+  await r.fulfill({json:[sample]});
+});
+await selectClient('Branston');
+const scheduled = page.locator('[data-standing-digest]').filter({hasText:'Synced lines and open problems checked'});
+await scheduled.getByRole('button',{name:'Show me'}).click();
+await page.locator('.ai-turn.is-colleague').filter({hasText:'Seal drift reported'}).waitFor();
+const proof = await page.evaluate(async()=>{
+  const {listAllStudies,listStandingRuns}=await import('/src/db.ts');
+  const turns=(await listAllStudies()).flatMap(s=>(s.facts.turns??[]).filter(t=>t.text?.includes('Seal drift reported')));
+  return {turns:turns.map(t=>t.text),shared:(await listStandingRuns('oven')).length};
+});
+fail('One private scheduled review with source scope and no shared copy',reads>0 && proof.shared===0 &&
+  proof.turns.length===1 && proof.turns[0].includes('Device files and unsynced changes are excluded.'),JSON.stringify(proof));
+await go('#/factory?standing=1',1800);
+const row=fold.locator('[data-schedule-job="oven"]');
+await row.waitFor();
+fail('Schedules and touch controls fit the column',await panel.evaluate(box=>box.scrollWidth<=box.clientWidth+1 &&
+  [...box.querySelectorAll('.row-inline button')].every(b=>b.getBoundingClientRect().height>=43)), 'Content overflows or touch controls too small');
+await row.getByRole('button',{name:'Read briefing',exact:true}).click();
+await row.getByText('Seal drift reported',{exact:true}).waitFor();
+await row.getByRole('button',{name:'Read current device view'}).click();
+await row.getByText(/Device view ·/).waitFor();
+fail('Device view stays separate from the scheduled review',!(await row.innerText()).includes('Seal drift reported') && asks.length===0,'');
 console.log('\nstanding-job — briefing, email settings, pause and resume passed');
 await t.browser?.close?.();
 process.exit(0);

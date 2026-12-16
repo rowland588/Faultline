@@ -23,6 +23,7 @@ export async function removeStandingJob(id: string): Promise<void> {
   if (!cur) return;
   const t = now();
   await db.put('standing_jobs', { ...cur, deletedAt: t, updatedAt: t });
+  if (cur.ownerId) await db.delete('meta',previewKey(cur.ownerId,id));
   await recordTombstones('standing_jobs', [id]);
   signalWrite();
 }
@@ -35,4 +36,19 @@ export async function listStandingRuns(jobId?: string): Promise<StandingJobRunRo
 export async function putStandingRun(r: StandingJobRunRow): Promise<void> {
   await (await getDB()).put('standing_job_runs', { ...r, updatedAt: now() });
   signalWrite();
+}
+
+// The current on-device preview can include workbook results. It must not be
+// queued for upload to the customer-readable legacy runs table.
+const previewKey = (owner: string, job: string) => JSON.stringify(['standing-preview',owner,job]);
+
+export async function saveDevicePreview(run: StandingJobRunRow) {
+  if (run.ownerId) await (await getDB()).put('meta',run,previewKey(run.ownerId,run.jobId));
+}
+
+export async function devicePreview(job: StandingJobRow, period: string) {
+  if (!job.ownerId) return;
+  const run = await (await getDB()).get('meta',previewKey(job.ownerId,job.id)) as StandingJobRunRow | undefined;
+  if (run && run.ownerId === job.ownerId && run.jobId === job.id && run.client === job.client &&
+      run.periodKey === period && run.updatedAt >= job.updatedAt) return run;
 }

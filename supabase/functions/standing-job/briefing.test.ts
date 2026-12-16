@@ -48,3 +48,32 @@ describe('app-closed schedule', () => {
     expect(activatedBeforeDue(weekly, Date.parse('2026-07-06T08:00Z'), Date.parse('2026-07-13T07:05Z'))).toBe(true);
   });
 });
+
+import { prepareEdition } from './edition';
+
+describe('private scheduled snapshot', () => {
+  const own = { ...job, rev: 5 };
+  it('only permits a ready notice after a committed edition', async () => {
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: false, error: null })
+      .mockResolvedValueOnce({ data: true, error: null })
+      .mockResolvedValueOnce({ data: false, error: null });
+    const db = { rpc } as unknown as Parameters<typeof prepareEdition>[0];
+    expect(await prepareEdition(db, own, '2026-W48')).toBe(false);
+    expect(await prepareEdition(db, own, '2026-W48')).toBe(true);
+    expect(await prepareEdition(db, own, '2026-W48')).toBe(false);
+    expect(rpc).toHaveBeenCalledWith('luna_prepare_briefing', {
+      p_job: 'job', p_owner: 'owner', p_rev: 5, p_period: '2026-W48',
+    });
+    expect(sendOwnerMail).not.toHaveBeenCalled();
+  });
+  it('fails closed on a missing revision, failed feed or ambiguous response', async () => {
+    const rpc = vi.fn().mockResolvedValueOnce({ data: true, error: { message: 'offline' } })
+      .mockResolvedValueOnce({ data: 'true', error: null });
+    const db = { rpc } as unknown as Parameters<typeof prepareEdition>[0];
+    expect(await prepareEdition(db, { ...own, rev: NaN }, '2026-W48')).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    await expect(prepareEdition(db, own, '2026-W48')).rejects.toThrow('scheduled review');
+    expect(await prepareEdition(db, own, '2026-W48')).toBe(false);
+  });
+});

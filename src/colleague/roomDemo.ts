@@ -256,6 +256,13 @@ export async function demoAnswer(
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
   }
+  if (/\b(?:scheduled briefing|phone (?:is |was )?off|overnight briefing)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Scheduled briefing',rows:[
+      {label:'07:00 London',value:'2 synced lines'},
+      {label:'Open problem',value:'Wrapper seal drift'},
+      {label:'Outside this check',value:'Local shift workbook'}
+    ]},words:'At seven I checked the two synced lines. The wrapper seal problem was still open. My saved review keeps that reading if the team closes it later. The shift workbook was only on the phone, so I would check the device view before reporting the shift loss.'};
+  }
   if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[
       {label:'Approved',value:'325 of 370 units'},
