@@ -22,6 +22,9 @@ describe('Luna audience demonstration', () => {
     const state=await demoAnswer(startDemo(),'Compare our two walks');
     expect(state?.analysis?.rows.map(row=>row.value)).toEqual(['16 kg','12 kg','4 kg lower']);
     expect(state?.words).toContain('same loaf');
+    const moved=await demoAnswer(startDemo(),'Compare our two walks on different lines');
+    expect(moved?.analysis?.rows[2].value).toBe('Not established');
+    expect(moved?.words).toContain('same line');
   });
   it('distinguishes a saved line review from a workbook on the phone',async()=>{
     const state=await demoAnswer(startDemo(),'What happens when my phone is off?');

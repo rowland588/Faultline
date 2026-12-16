@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manufacturing intelligence · comparable locations · 16 December 2026
+
+Rowland's current priority order is intelligence, natural voice, long-term memory, proactive work, professional deliverables and commercial intelligence. The first gap is a numerical walk comparison across different physical lines: matching wording alone could previously produce a difference. Use the stop at the observation time or explicit saved line, refuse mismatched and ambiguous locations, and require a named station in legacy unlocated notes. A comparison of posted observations is not a verified improvement. Advice identifies a rival explanation, a matched test and the result that changes the decision. The original observations and issued reports are untouched. The room example “Compare our two walks on different lines” demonstrates why a comparison is withheld. Unit tests and the synthetic luna-walk-comparison browser journey cover the original matched comparison and changed physical line; no real model or provider call. Follow issue #221 for actual verification/deployment and remaining hypotheses, trial and evidence work.
+
 ## Private scheduled reviews · 16 December 2026
 
 The scheduler could create an empty Due entry, then announce a briefing. The previous run table allows other members of that customer to read it. LUNA_BRIEFING_EDITIONS.sql adds an owner-only, read-only view of completed editions for the client app. The server transaction checks schedule revision, owner, London period, due time, current scope and archive. It uses the same synced line and problem query as the existing mail feature. The first successful insert and schedule update commit together. Only the successful tick can announce a review, without naming the customer. An unavailable source remains eligible for retry. Email stays on its separately authorised path.

@@ -8,10 +8,10 @@ permissions:
   contents: read
 concurrency:
   group: release-verification-${{ github.ref }}
-  cancel-in-progress: ${{ github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' }}
+  cancel-in-progress: ${{ github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' || github.head_ref == 'codex/investigation-location-proof' }}
 jobs:
   core:
-    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements' || github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context'
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements' || github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' || github.head_ref == 'codex/investigation-location-proof'
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: core
