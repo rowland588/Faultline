@@ -112,3 +112,12 @@ it('retrieves corrected evidence from mid-walk by meaning and separates text fro
   expect(prompt).toContain('Answer in writing');
   expect(partnerContext([...rows,said(text,100)],text,isControl)).toContain('headset');
 });
+
+it('does not treat an AI-assisted reply after a photo as approved visual evidence',()=>{
+  const s=newConversation({id:'scope',name:'walk',at:1,note:true,startedWalk:true});
+  const reply={...suggestion,walkOrigin:'assistant' as const,text:'Unapproved inference'};
+  s.facts={...s.facts,turns:[{...picture,walkReview:undefined},reply]};
+  const report=buildWalkReport(s,{status:'building',audience:'out',askedAt:5,reportId:'r'},6);
+  expect(JSON.stringify(report.report)).not.toContain('Unapproved inference');
+  expect(JSON.stringify(walkLinesOf(s))).not.toContain('Unapproved inference');
+});

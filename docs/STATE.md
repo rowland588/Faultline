@@ -1,6 +1,8 @@
 # Luna — current state, 2 December 2026
 
 ## Judging corrected comparisons · 16 December 2026
+Walk discussion and photo requests no longer carry a false local-only receipt. Saved advice distinguishes a gateway answer from the app’s replacement comparison. Exclude both from automatic photo captions and require explicit inclusion. Recheck the private source and issued report separately.
+
 
 Priority 1 continues from #305. The earlier comparison accepted a second-hand tally on a known line. It could also ignore a correction to a timed count, or correct a prior question instead of the observation. The walk reader now separates an explicit duration from a single count or weight, and allows a same-speaker correction across one answered non-numeric comparison question. Keep ambiguous readings, photos and questions unresolved. Preserve both the original and correction in the transcript.
 

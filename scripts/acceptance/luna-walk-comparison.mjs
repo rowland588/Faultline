@@ -17,6 +17,9 @@ try {
   assert.match(prompt,/rye/);
   assert.match(prompt,/different loaf/);
   assert.equal(run.score,'5/5',run.turns[0].reply);
+  await page.getByText('AI-assisted walk review',{exact:true}).waitFor();
+  const reply=await page.evaluate(async()=> (await (await import('/src/db.ts')).getStudy('current')).facts.turns.at(-1));
+  assert.ok(!reply.byCode&&reply.timing.rounds===1&&reply.walkOrigin==='assistant');
   // Identical wording is not sufficient if the physical line moved.
   await page.evaluate(async()=>{
     const db=await import('/src/db.ts');
@@ -89,6 +92,8 @@ try {
   assert.doesNotMatch(prompts.join(''),/Juniper|PRIVATE-MILL|North wrapper/);
   const advice=turns.filter(t=>t.walkAdvice);
   assert.equal(advice.length,2);
+  assert.ok(advice.every(t=>!t.byCode&&t.timing.rounds===1&&t.walkOrigin==='rechecked'));
+  assert.equal(await page.getByText('Comparison rechecked against the recorded readings.',{exact:true}).count(),2);
   assert.equal(advice.some(t=>t.walkIncluded),false);
   assert.match(advice[0].text,/3 racks lower/);
   assert.match(advice[1].text,/3 racks higher/);
