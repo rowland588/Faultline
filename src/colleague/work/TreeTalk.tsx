@@ -14,7 +14,7 @@ type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan
 export type TalkDraft={input:string;top?:number;follow?:boolean};
 export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
   draft?:TalkDraft;branches?:BranchFacts;scope?:string;
-  quickReview?:(command:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+  quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -61,7 +61,7 @@ export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,b
     setHistory(h=>[...h,pending.personal?'Saved in My work.':work?'Draft updated. Choose Save workstream to keep it.':'Applied to draft. Save tree to keep it.']);
     setPending(undefined);setInfo('');
   };
-  const send=async(value:string,read=voice)=>{
+  const send=async(value:string,read=voice,rewriteKey?:string)=>{
     const question=value.trim();
     if(!question||busy||latest.current!==plan)return;
     follow.current=true;
@@ -89,7 +89,7 @@ export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,b
       }
       if(controller.signal.aborted)return;
       const notes=(book||daily)?quickAnswer(command,daily??recall(plan,current?.id)):undefined;
-      const immediate=quickReview?.(command)||(branches&&inspectBranch(command,branches,notes))||notes;
+      const immediate=quickReview?.(command,question)||(branches&&inspectBranch(command,branches,notes))||notes;
       if(immediate){
         setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
         if(read&&!muted.current)say(immediate);
@@ -112,8 +112,9 @@ export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,b
         return;
       }
       let answer;
-      try{answer=work?workProposal(plan,title,work.entry,result.reply):proposalFor(plan,result.reply);}
+      try{answer=work?workProposal(plan,title,work.entry,result.reply):proposalFor(plan,result.reply,rewriteKey);}
       catch{
+        if(rewriteKey){setInfo('Luna could not rewrite just the selected text. No changes made.');return;}
         if(!result.reply.trim()||/^[`{[]/.test(result.reply.trim())){setInfo(work?'Check the action, owner or date and try again. No changes made.':'Please clarify which branch and change you mean. Nothing applied.');return;}
         answer=proposalFor(plan,JSON.stringify({reply:result.reply.slice(0,1200)}));
       }
@@ -150,6 +151,7 @@ export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,b
   return <section className="vt-talk" aria-label={brief?'Discuss my day':work?'Discuss workstream':'Discuss tree'}>
     <b>Discuss with Luna</b>
     <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
+      {branches&&current?.text&&<button type="button" disabled={busy||listening||!!input.trim()} onClick={()=>void send('Rewrite only '+current.key+' in clear, concise manufacturing language. Propose one rename. Preserve meaning and factual values.',voice,current.key)}>Rewrite with AI</button>}
     <div className="vt-log" role="log" ref={log} onScroll={e=>{
       const el=e.currentTarget;
       follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;

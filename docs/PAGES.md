@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Write a Lever Tree · 16 December 2026
+
+In the client workspace ask Luna to make a Lever Tree meeting system for every department. Or go to Lever Trees → Create with Luna. Review the current customer’s saved areas, including site labels. Amend the roster if it is incomplete. With no known areas the first proposal uses clearly marked examples. Use meeting design creates a local starting point with five conditions, decisions for each team, escalation, feedback and checks. Timings and roles are suggestions.
+
+Use Write with AI for a custom outcome or Revise with AI to adapt the draft. Review then open the editable tree, change the text and use Save tree. Select a branch → Ask Luna → Rewrite with AI to propose wording for just that box. Apply changes updates the editor. Save tree keeps the change. No department, appointment, action or client presentation is created by drafting or saving the tree. Use My work explicitly for personal actions.
+
 ## Workspace Luna · 16 December 2026
 
 Client workspace → Luna. Ask by voice or text about current work. The private briefing shows due actions, waiting work, branches without direct evidence, completed work to check, recent changes and upcoming dates. Open a result to check its source. The latest eligible production review links to its dashboard. The personal view closes before a presentation. Tree and workstream discussions use the active editor. On the tree, ask for evidence to see direct links separately from child branches. On phones use Check linked work and return with Ask Luna.

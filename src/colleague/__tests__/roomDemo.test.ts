@@ -8,6 +8,11 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows a meeting tree with example department decisions',async()=>{
+    const state=await demoAnswer(startDemo(),'Show me the meeting system');
+    expect(state?.words).toContain('Create with Luna');
+    expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Engineering','Dispatch','Feedback']);
+  });
   it('explains the private workspace with a fictional example',async()=>{
     const state=await demoAnswer(startDemo(),'Show the workspace briefing');
     expect(state?.words).toContain('preview a new briefing order');

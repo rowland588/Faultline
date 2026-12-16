@@ -1,3 +1,4 @@
+import {meetingTree} from './work/treeDraft';
 import { asksWhichLoss, briefingRequest } from './presentAsk';
 import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
@@ -264,6 +265,14 @@ export async function demoAnswer(
       {label:'Practice · weigh every batch',value:'10% · In its infancy'},
       {label:'Next review',value:'15 December · sample both shifts'}
     ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Only scheduled actions get Gantt bars. Review reminders sit separately. You can restore deleted actions in the tracker. Print the filtered schedule for yourself. Choose which grades and evidence to present on the Lever Tree, then print the selected branches in A3 landscape.'};
+  }
+  if (/\b(?:meeting (?:design )?system|department huddles)\b/.test(s)) {
+    const tree=meetingTree(['Engineering','Dispatch']);
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · '+tree.title,rows:[
+      {label:'Engineering',value:tree.branches[1].steps[1].split(' · ')[1]},
+      {label:'Dispatch',value:tree.branches[1].steps[2].split(' · ')[1]},
+      {label:'Feedback',value:tree.branches[3].steps[0]}
+    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In Lever Trees choose Create with Luna to draft your own meeting system. Review the departments, revise the tree and save when ready.'};
   }
   if (/\b(?:director review|client pack)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Client pack',rows:[

@@ -1,3 +1,5 @@
+import {TreeWriter} from './TreeWriter';
+import {populate} from './treeDraft';
 import {WorkspaceLuna,newSession} from './WorkspaceLuna';
 import {setting,readLayout} from './WorkspaceStudio';
 import {reviewWorkspace,sections,type Layout} from './workspaceReview';
@@ -55,7 +57,11 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<{stream:string;text:string}>();
-  const [page,setPage]=useState<'list'|'edit'|'select'|'preview'|'director'>('list');
+  const [request,startWriting]=useState('');
+  const writeTree=(brief='')=>{
+    startWriting(brief);setAssistant(undefined);setTab('plans');setPage('write');setError('');
+  };
+  const [page,setPage]=useState<'write'|'list'|'edit'|'select'|'preview'|'director'>('list');
   const [current,setCurrent]=useState<Stream>();
   const [plan,setPlan]=useState(emptyPlan);
   const [title,setTitle]=useState('');
@@ -372,7 +378,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             setActiveClient(c);
           }}>{c}<Icon name="chevron" size={18}/></button>):!addingClient&&<p>Add a client to get started.</p>}
       </section>:page==='list'?<>
-        {ready&&assistant&&<WorkspaceLuna key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
+        {ready&&assistant&&<WorkspaceLuna writeTree={writeTree} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
@@ -392,7 +398,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </div><Findings key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
           onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
-          <div className="mw-tools"><button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
+          <div className="mw-tools"><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
+            <button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
           {!!removedTrees.length&&<details className="dep-trash"><summary>Deleted Lever Trees ({removedTrees.length})</summary>
@@ -470,12 +477,15 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </>}
         </div>
         {error && ready && (tab==='plans'||isWork) && <button disabled={busy} onClick={()=>reload()}>Reload workspace</button>}
-      </>:page==='director'?ready?<DirectorReview key={JSON.stringify([owner,client])} owner={owner} client={client} rows={rows}
+      </>:page==='write'?<TreeWriter client={client} request={request} apply={draft=>{
+        edit(undefined,true);setTitle(draft.title);setPlan(populate({...emptyPlan(),kind:'tree'},draft));setVisual(true);
+      }}/>:page==='director'?ready?<DirectorReview key={JSON.stringify([owner,client])} owner={owner} client={client} rows={rows}
         tree={s=>{setTab(s.plan.kind==='tree'?'plans':'work');prepareTree(s);}}
         edit={s=>{setTab('work');edit(s);}}
         show={view=>{if(review.current&&!review.current.closed)review.current.close();review.current=view;}}/>:
         error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>:page==='edit'?<form onSubmit={e=>{e.preventDefault();void save();}}>
         <fieldset disabled={busy}>
+        {plan.kind==='tree'&&!current&&!title&&!plan.situation&&!plan.outcome&&!plan.conditions?.length&&<button type="button" onClick={()=>writeTree()}>Create with Luna</button>}
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>
         {plan.kind!=='tree' && <div className="mw-tabs">
           <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>Action tracker</button>

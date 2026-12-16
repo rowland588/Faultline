@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Workspace drafting and original findings · 16 December 2026
+
+A director question with a filed finding omitted what was found. The private briefing now offers the finding and inspection of its original support. Only the finding summary and reference counts accompany the workspace question. Customer presentation still requires selection.
+
+Whole-tree creation now enters through the workspace conversation or Lever Trees → Create with Luna. treeDraft supplies the local meeting proposal using this client's area list or labelled examples. TreeWriter offers AI creation and revision for other briefs, retaining the current draft on invalid or incomplete replies. A selected rewrite accepts one rename at that node only. The existing visual editor and Save tree keep stable node links and separate personal commitments. The room demo answers “Show me the meeting system” with an example.
+
+Run treeDraft, roomDemo and luna-evidence-review. The latter checks a synthetic cross-client roster, deliberately dropped department, retry, branch rewrite, save and reload, and an unrelated general draft with simulated responses. Real model wording and physical headset behaviour require separate evidence. In the drawer restore test the second context now drains mock network handlers before closing, matching the original device.
+
 ## Private workspace assistant · 16 December 2026
 
 The tree evidence shortcut used only pinned memory. A synthetic branch with a 10% grade and a linked image incorrectly returned no matching entries. Both the shortcut and tree request now use branchContext for the selected branch and its descendants. Link counts indicate references only. Never infer the contents or availability of an attachment. The original files still open through the evidence controls. Drafts survive hiding the conversation and inspecting dependencies.

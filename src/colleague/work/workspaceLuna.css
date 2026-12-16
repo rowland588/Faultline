@@ -30,3 +30,11 @@
 .wa-layout-preview div{padding:10px 8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:14px}
 .wa-layout-preview b{display:block;font-size:22px;color:var(--accent)}
 @media(min-width:751px){.vt .vt-check-work{display:none}}
+.wa-writer{display:grid;grid-template-columns:minmax(300px,2fr) minmax(0,3fr);align-items:start;gap:24px}
+.wa-writer>div,.wa-writer article,.wa-finding{border:1px solid var(--line);border-radius:16px;padding:18px;overflow-wrap:anywhere}
+.wa-writer article section{border-left:3px solid var(--accent);margin-top:16px;padding-left:15px}
+.wa-writer article li{margin:8px 0}.wa-writer article ul{padding-left:18px}
+.mw .wa-writer textarea{display:block;width:100%;min-height:66px;font:inherit;padding:10px}
+.wa-writer button{margin:8px 6px 4px 0}.wa-writer label{display:block;margin-top:14px}
+.wa-finding{margin:12px 0;padding:12px;background:var(--bg)}
+@media(max-width:760px){.wa-writer{grid-template-columns:1fr;gap:12px}.wa-writer>div,.wa-writer article{padding:12px}}

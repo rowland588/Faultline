@@ -11,7 +11,7 @@ export function prompt(p:Plan,title:string,selected:string,history:string[],requ
     JSON.stringify({title,branchFacts,memory:recall(p,selected).slice(0,24),nodes:nodes.map(({key,text})=>[key,text]),selected:nodes.find(n=>n.id===selected)?.key,history:history.slice(-8),request});
 }
 
-export function proposalFor(p:Plan,raw:string){
+export function proposalFor(p:Plan,raw:string,rewriteKey?:string){
   const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
   const nodes=outline(p);
   const bad=()=>{throw Error('Please name the branch and what should change. Nothing was changed.');};
@@ -20,6 +20,7 @@ export function proposalFor(p:Plan,raw:string){
   const reply=words(data.reply);
   const edits=data.edits??[];
   if(!Array.isArray(edits)||edits.length>12)bad();
+  if(rewriteKey && (data.privateTask||edits.length!==1||edits[0]?.op!=='rename'||String(edits[0]?.at)!==rewriteKey))bad();
   const notes:string[]=[];
   const next={...p,conditions:[...(p.conditions||[])],steps:[...(p.steps||[])]};
   let focus='';

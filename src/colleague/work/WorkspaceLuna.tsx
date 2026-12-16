@@ -1,4 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {treeRequest} from './treeDraft';
+import {directorUpdate} from './DirectorReview';
+import {useReviewEvidence,showProof} from './reviewFiles';
+import {workSources} from './dependencies';
 import {activeClientNow} from '../../lib/activeClient';
 import {customerKey} from '../../lib/customers';
 import {customerFiles} from './CustomerFiles';
@@ -16,8 +20,8 @@ export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
-  go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
+export function WorkspaceLuna({writeTree,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  writeTree:(request:string)=>void;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
 }){
@@ -43,20 +47,26 @@ export function WorkspaceLuna({go,initial,rows,client,owner,area,areas,config,ap
     return ()=>{live=false;};
   },[client,owner,area,rows]);
   const review=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
-  const brief=useMemo(()=>JSON.stringify({area,capabilities,trees:review.trees,priorityExamples:review.summary,
-    workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))}),[area,review,client,rows,files,reading]);
+  const findings=useReviewEvidence(client,owner,view==='Briefing');
+  const updates=useMemo(()=>workSources(rows,owner,customerKey(client))
+    .filter(row=>row.plan.finding?.trim())
+    .map(row=>({row,...directorUpdate(row,rows.filter(s=>!s.plan.deletedOn),findings)})),[owner,client,rows,findings]);
+  const meeting=updates.map(({summary,proof,missing,unlinked})=>({...summary,unlinked,evidenceLinks:proof.length+missing}));
+  const brief=JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
+    workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
   const check=async()=>{
     if(!files&&files!==null)return false;
     const [saved,latest]=await Promise.all([loadWork(owner,client),files?customerFiles(client):null]);
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
     return (await activeClientNow()).client===client&&revision(rows)===revision(saved)&&(!latest||signature(latest)===signature(files||[]));
   };
-  const answer=(command:string)=>{
+  const answer=(command:string,raw?:string)=>{
+    if(raw&&treeRequest(raw)){writeTree(raw);return 'Opening a private Lever Tree draft.';}
     const checked=reviewAnswer(command,reading);
     if(checked)return checked;
     if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
     if(/\b(?:review|improve|redesign|change)\b.*\b(?:ux|ui|interface|layout|navigation)\b/.test(command)){
-      session.request=command;session.proposal=undefined;session.view=undefined;setDesign(command);show('Design');
+      session.request=raw||command;session.proposal=undefined;session.view=undefined;setDesign(raw||command);show('Design');
       return 'I’ve put your request in Design. Review it there before generating a proposal.';
     }
   };
@@ -73,6 +83,20 @@ export function WorkspaceLuna({go,initial,rows,client,owner,area,areas,config,ap
         history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Private preparation · open a result to check the original.</p>
+      {updates.length>0&&<section aria-label="Meeting preparation">
+        <small>What we found · for your review</small>
+        {updates.map(({row,summary:s,proof,missing,unlinked})=><article key={row.id} className="wa-finding">
+          <h3>{s.title}</h3>
+          {s.need&&<small>{s.need}</small>}{s.progress&&<small>{s.progress}</small>}
+          <p>{s.finding}</p>
+          {unlinked&&<p>Business link unavailable</p>}
+          {proof.map(({key,file})=><button key={key} onClick={e=>showProof(e.currentTarget.ownerDocument,[file])}>Inspect · {file.name}</button>)}
+          {missing>0&&<small>{missing} evidence links to check</small>}
+          {!missing&&!proof.length&&<small>No file linked. Check the source.</small>}
+          <p><b>Next</b> {s.next||'Agree a check with the team.'}</p>
+          <button onClick={()=>open({row,label:s.title,detail:s.finding})}>Open workstream</button>
+        </article>)}
+      </section>}
       {reading&&<ShiftReading entry={reading} go={go}/>}
       {config.tool!=='none'&&<Calculator tool={config.tool}/>}
       {config.cards.map(k=><Group key={k} section={k} items={review.buckets[k]} open={open}/>)}
