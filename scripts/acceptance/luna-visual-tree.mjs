@@ -47,6 +47,8 @@ try {
   await click('Expand all');await click('Fit tree');
   await click('Remove step 1.2');assert.equal(await panel.locator('.vt-step').count(),1);
   await click('Undo');assert.equal(await panel.locator('.vt-step').count(),2);
+  await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).click();
+  for(let n=0;n<3;n++)await click('Zoom out');
   await click('Branch from 1.1');await focused.fill('Weigh a sample');
   await click('Branch from 1.1.1');await focused.fill('Calibrate scales');
   await click('Add below 1.1.1.1');await focused.fill('Record calibration');
@@ -56,6 +58,27 @@ try {
     await click('+ Add condition');
     await panel.getByLabel('Condition '+i,{exact:true}).fill('Unselected objective '+i);
   }
+  const scale=await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText();
+  const longStep=panel.getByLabel('Step 1.1.1.1',{exact:true});
+  await longStep.fill('Calibrate scales before every change of product and record the checks against the reference weight');
+  const longCondition=panel.getByLabel('Condition 2',{exact:true});
+  await longCondition.fill('Check measurements for each shift before the production meeting');
+  await click('A3 preview');
+  const fonts=await panel.locator('[data-purpose-sheet]').evaluate(svg=>{
+    const texts=[...svg.querySelectorAll('text')];
+    const size=prefix=>getComputedStyle(texts.find(t=>t.textContent.startsWith(prefix))).fontSize;
+    return {steps:['1.1.1.1 ','1.2 '].map(size),conditions:['Variation','Check measurements'].map(size),
+      overflow:texts.some(t=>t.getBBox().x+t.getBBox().width>svg.viewBox.baseVal.width+1||t.getBBox().y+t.getBBox().height>svg.viewBox.baseVal.height+1)};
+  });
+  console.log('Lever tree type',scale,fonts);
+  assert.equal(scale,'64%');
+  assert.equal(fonts.steps[0],fonts.steps[1]);
+  assert.equal(fonts.conditions[0],fonts.conditions[1]);
+  assert.equal(fonts.overflow,false);
+  await printCopy(page,click,'Print A3',/reference weight.*Record calibration.*Compare shifts/,/Save tree|Back to editor/);
+  await click('Visual tree');
+  assert.equal(await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText(),scale);
+  await longStep.fill('Calibrate scales');await longCondition.fill('Unselected objective 2');
   await click('A3 preview');await panel.locator('svg').getByText(/1\.1\.1\.2 +Record calibration/).waitFor();
   await panel.locator('svg').getByText(/Compare shifts/).waitFor();
   await printCopy(page,click,'Print A3',/Record calibration.*Compare shifts.*Unselected objective 5/,/Save tree|Back to editor/);
