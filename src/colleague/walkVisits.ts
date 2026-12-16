@@ -1,3 +1,4 @@
+import {evidenceKind,trialCheck} from './walkDecision';
 import {recallHistory} from '../capabilities/recallScope';
 import {listAllStudies} from '../db';
 import {activeClientNow} from '../lib/activeClient';
@@ -15,8 +16,6 @@ export function referencesEarlierWalk(text:string){
 }
 
 type Observation={day:string;text:string;location?:string;stationKnown?:boolean;locationConflict?:boolean;place?:string};
-const direct=/\b(?:weighed|measured|timed|counted|recorded)\b/i;
-const uncertain=/\b(?:estimat\w*|guess\w*|perhaps|possibly|probably|roughly|around|about|says?|said|reported|thinks?|believe|could|might|assume\w*|if|should|expect\w*|target|approx\w*|nearly|almost|not|suspect\w*)\b|[?~≈]/i;
 const amount=/\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?|packs?|units?|pieces?|cases?|bottles?|racks?|trays?|pallets?|minutes?|mins?|seconds?|secs?|mm)\b/gi;
 const windowOf=/\b(?:over|during|in|for) (?:a |an )?(?:one|\d+) (?:hours?|minutes?|mins?|seconds?|secs?)\b|\b(?:over|during|in|for) an? (?:hour|minute|second)\b/i;
 
@@ -48,7 +47,7 @@ export function visitLocation(study:ToolStudy,turn:ColleagueTurn):Pick<Observati
 // window are repeated explicitly. Do not turn estimates into measurements.
 function measurements(lines:Observation[]){
   return lines.flatMap(({text,day,location,stationKnown,locationConflict})=>{
-    if(locationConflict||(!stationKnown&&!namedStation(text))||!direct.test(text)||uncertain.test(text)||!windowOf.test(text))return [];
+    if(locationConflict||(!stationKnown&&!namedStation(text))||evidenceKind(text)!=='direct reading'||!windowOf.test(text))return [];
     const values=[...text.replace(windowOf,'').matchAll(amount)];
     if(values.length!==1)return [];
     const [literal,n,unit]=values[0];
@@ -84,7 +83,7 @@ function observations(study:ToolStudy,rows:ColleagueTurn[],control:(text:string)
   });
   const entries=all.map(o=>JSON.stringify(o));
   const chosen=new Set(walkPassages(entries,question));
-  return {all,sample:all.filter((_,i)=>chosen.has(entries[i])).slice(0,22).map(o=>({day:o.day,text:o.text.slice(0,320),...(o.place?{place:o.place}:{})}))};
+  return {all,sample:all.filter((_,i)=>chosen.has(entries[i])).slice(0,22).map(o=>({day:o.day,kind:evidenceKind(o.text),text:o.text.slice(0,320),...(o.place?{place:o.place}:{})}))};
 }
 
 const unavailable='No single eligible earlier walk. Ask for the missing observation. Do not infer earlier figures or use another customer.';
@@ -113,10 +112,11 @@ export async function visitContext(cid:string,userId:string|undefined,question:s
   const conflict=(o:Observation)=>[...o.text.matchAll(/\b(?:walk date|today is|this visit is dated|visit date)[: ]+(\d{4}-\d{2}-\d{2})\b/gi)].some(m=>m[1]!==o.day);
   const mixed=dates.size!==1||new Set(current.all.map(x=>x.day)).size>1||[...earlier.all,...current.all].some(conflict);
   const changes=mixed?[]:visitChanges(earlier.all,current.all).slice(0,8);
-  return JSON.stringify({earlier:earlier.sample,current:current.sample,
+  return {earlier:earlier.sample,current:current.sample,
+    trial:changes.length?trialCheck({earlier:earlier.sample,current:current.sample}):undefined,
     dateCheck:mixed?'Conflicting dates in a walk. Clarify which window before comparing.':undefined,
     correctionCheck:[...earlier.all,...current.all].some(o=>unresolvedWalkCorrection(o.text))?
       "Unresolved correction in a walk. Clarify the original reading before comparing.":undefined,
     locationCheck:changes.length?undefined:'No like-for-like numeric change verified: confirm the same recorded line or machine, measure, units and observation window before comparing.',
-    verifiedChanges:changes});
+    verifiedChanges:changes};
 }

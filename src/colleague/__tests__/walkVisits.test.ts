@@ -57,3 +57,27 @@ it('uses the recorded stop at observation time, not the current place',()=>{
   expect(visitLocation(walk,turn(20)).location).not.toBe(visitLocation(walk,turn(40)).location);
   expect(visitLocation(walk,turn(5))).toEqual({});
 });
+
+it('does not certify a second-hand tally or a forecast on a known line',()=>{
+  for(const lead of ['The operator told us they counted','We predicted that we would have counted','They reportedly counted','We were told they measured']){
+    const note=(n:number)=>({...reading(lead+' '+n+' racks of rework in 30 minutes.'),stationKnown:true,location:'rack-2'});
+    expect(visitChanges([note(24)],[note(18)]),lead).toEqual([]);
+  }
+});
+
+it('keeps a useful reply but refuses a reversed delta, swapped units, imported dates and certainty',async()=>{
+  const {checkDecision}=await import('../walkDecision');
+  const visit={earlier:[first],current:[again,reading('We ran a different loaf.')],verifiedChanges:visitChanges([first],[again])};
+  const useful='Bread waste fell from 16 kg to 12 kg, a drop of 4 kg. Compare the same loaf before crediting the adjustment.';
+  expect(checkDecision(visit,useful)).toBe(useful);
+  for(const wrong of ['Waste rose from 16 kg to 12 kg, 4 kg higher.','Waste fell from 12 kg to 16 kg, 4 kg lower.',
+    'Waste fell from 16 racks to 12 racks, 4 racks lower.','Waste fell from 16 kg to 12 kg, 4 kg lower. The adjustment worked.',
+    'Waste fell from 16 kg to 12 kg, saving £2026 and 4 kg.']){
+    const result=checkDecision(visit,wrong);
+    expect(result).toMatch(/16 kg before and 12 kg this time, 4 kg lower/);
+    expect(result).toMatch(/existing runs.*persists.*disappears.*product mix/);
+  }
+  expect(checkDecision({...visit,verifiedChanges:[],correctionCheck:'unresolved'},useful)).toContain('Which original measurement');
+  expect(checkDecision({...visit,verifiedChanges:[],dateCheck:'mixed'},useful)).toContain('dates conflict');
+  expect(checkDecision(visit,'There was rye bread.',false,'What loaf did we run last visit?')).toBeUndefined();
+});

@@ -242,6 +242,15 @@ export async function demoAnswer(
         {label:'Line 1 · one hour',value:'16 kg'},{label:'Line 2 · one hour',value:'12 kg'},{label:'Like-for-like change',value:'Not established'}
       ]},words:'These are different wrappers. I cannot attribute a change to the adjustment. Repeat on the same line, with matched product and throughput.'};
     }
+    if(/\b(?:correction|corrected|revise|revised)\b/.test(s)){
+      const {comparisonFallback}=await import('./walkDecision');
+      const current=[...reading('2026-12-15',19),{day:'2026-12-15',text:'The supervisor says the adjustment worked. We ran a different loaf.'}];
+      const [first]=visitChanges(before,after),[revised]=visitChanges(before,current);
+      return {...state,playing:false,view:'analysis',analysis:{question:'Example · A corrected waste reading',rows:[
+        {label:'Before',value:first.from+' kg'},{label:'First reading',value:first.to+' kg'},{label:'Corrected',value:revised.to+' kg'},
+        {label:'Revised difference',value:revised.difference+' kg '+revised.direction}
+      ]},words:comparisonFallback({earlier:before,current,verifiedChanges:[revised]})};
+    }
     const [change]=visitChanges(before,after);
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Two walks at the North wrapper',rows:[
       {label:'First hour · rye',value:change.from+' kg'},

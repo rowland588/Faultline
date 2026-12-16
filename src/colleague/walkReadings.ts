@@ -1,6 +1,6 @@
 /** Read the observation as corrected without rewriting the original transcript, its
  * photo, or any earlier issued document. Recognition can join two phrases. */
-type Line = {kind?:string; text?:string; heard?:string; transcript?:string; struck?:boolean; at:number; who?:string;
+type Line = {kind?:string;walkAdvice?:boolean; text?:string; heard?:string; transcript?:string; struck?:boolean; at:number; who?:string;
   used?: readonly {name:string; status:string; input?:Record<string,unknown>}[]};
 const words=(t:Line)=>(t.text || t.heard || t.transcript || '').trim();
 const quantity=String.raw`\d+(?:\.\d+)?`;
@@ -13,7 +13,12 @@ function unit(s:string){
 }
 function corrected(before:string, prefix:string, to:string, u:string, from:string){
   // Do not guess between readings or silently change the equipment or the units.
-  const values=Array.from(before.matchAll(measure));
+  if(before.includes('?')||/^(?:luna[, ]+)?(?:how|why|what|was|were|did|is|can|could|should|would|which|when)\b/i.test(before.trim()))return;
+  const amounts=Array.from(before.matchAll(measure));
+  // A single explicit sample duration is context for a count or weight.
+  // Never choose between two readings, or change a duration by inference.
+  const values=amounts.length===2&&!['min','sec','hr'].includes(unit(u))?
+    amounts.filter(m=>!(['min','sec','hr'].includes(unit(m[2]))&&/\b(?:in|over|during|for)\s+$/i.test(before.slice(0,m.index)))):amounts;
   if(values.length!==1 || values[0][1]!==from || unit(values[0][2])!==unit(u))return;
   const pos=values[0].index;
   if(pos===undefined)return;
@@ -57,6 +62,14 @@ export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
       const inline=part.trim().length>0;
       let position=out.length-1;
       while(position>=0&&out[position].kind==='reply')position--;
+      // An answered comparison question is discussion, not a new observation.
+      // Cross just that one exchange. Any other reading, photo, speaker or
+      // unresolved cue is still a boundary.
+      const question=out[position],answer=out[position+1];
+      if(!inline&&question&&!question.struck&&question.who===t.who&&
+          (question.kind==='typed'||question.kind==='said')&&answer?.walkAdvice&&!answer.struck&&
+          !/\d/.test(words(question))&&/^(?:luna[, ]+)?(?:how|did|what|compare|has|have)\b.*\b(?:last|previous|prior) (?:walk|visit)\b/i.test(words(question)))
+        position--;
       const prev=inline?t:out[position];
       if(prev && !prev.struck && (prev.kind==='said'||prev.kind==='typed') &&
           prev.who===t.who && t.at>=prev.at && t.at-prev.at<=120000 && (!oldUnit || unit(oldUnit)===unit(u))){

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Judging corrected comparisons · 16 December 2026
+
+Priority 1 continues from #305. The earlier comparison accepted a second-hand tally on a known line. It could also ignore a correction to a timed count, or correct a prior question instead of the observation. The walk reader now separates an explicit duration from a single count or weight, and allows a same-speaker correction across one answered non-numeric comparison question. Keep ambiguous readings, photos and questions unresolved. Preserve both the original and correction in the transcript.
+
+The visit context labels source roles and provides a matched test with rival predictions. For an inconsistent single comparison the answer check can replace a reversed direction, a wrong unit or an unsupported attribution with a calculation from the matched pair and a proposed check. This is a limited consistency check on text. It does not prove cause or assess arbitrary reasoning. Advice remains private until specifically included. Test with the existing walk-comparison script (bakery and metal finishing), conversation mode, walk unit suites and the room demo question “Compare our two walks after a correction”. Mocked answers exercise the saved result and reveal no model success rate. No migration or provider change.
+
 ## Lever Trees from My work and recovery · 16 December 2026
 
 Link a workstream or one of its saved actions to a tree from My work. Both directions use the existing tree dependency and live record IDs. Open a linked branch directly from its card. Earlier private support links appear separately on the tree. Standalone trees move to Deleted Lever Trees. When a tree shares its workstream record, archive the tree fields separately so the tracker, schedule and work evidence remain available. Restoration keeps subsequent tracker edits. Existing revision, owner, customer and client display checks apply. No migration. See the dependencies unit cases, visual-tree browser journey and room question about Lever Tree dependencies.
