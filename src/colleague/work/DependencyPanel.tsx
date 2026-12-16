@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {outline} from './branches';
-import {dueLabel,linkId,linkedWork,progress,type WorkLink,type LinkedWork} from './dependencies';
+import {branchLinks,supportingWork,dueLabel,linkId,linkedWork,progress,type WorkLink,type LinkedWork} from './dependencies';
 import type {Plan,Stream} from './tracker';
 import './dependencies.css';
 
@@ -62,6 +62,7 @@ export function Dependencies({plan,sources,self,node,select,patch,close}:Props){
     </select></label>
     <p role="status">{items.length?progress(items):current?'No dependencies linked':''}</p>
     <Groups plan={plan} items={items} remove={ref=>patch({dependencies:plan.dependencies?.filter(i=>linkId(i)!==linkId(ref))})}/>
+    <SupportingWork plan={plan} sources={sources} self={self} node={current?.id}/>
     {!current?<p>{nodes.length?'Choose a condition or step to link work.':'Add a condition to your tree first.'}</p>:
       !options.length?<p>Create a workstream in My work first. Linking it here will keep its existing status and dates.</p>:
       <div className="dep-picker">
@@ -80,4 +81,66 @@ export function Dependencies({plan,sources,self,node,select,patch,close}:Props){
       </div>}
     <small>Save the tree to keep link changes. Unlinking leaves the original work in place. Choose what to share in client review.</small>
   </aside>;
+}
+
+export function SupportingWork({plan,sources,self,node,open}:{
+  plan:Plan;sources:Stream[];self?:string;node?:string;open?:(id:string)=>void
+}){
+  const links=supportingWork(plan,sources,self).filter(link=>!node||link.node.id===node);
+  if(!links.length)return null;
+  return <details className="dep-support">
+    <summary>Supporting work · {links.length}</summary>
+    {links.map(({node,row})=><section key={row.id} className="dep-group">
+      <h4>{node.key} · {node.text}</h4>
+      <div className="dep-item"><div><span>{row.plan.status}</span><b>{row.title}</b>
+        <small>{row.plan.actions.length?row.plan.actions.filter(a=>a.done).length+' of '+row.plan.actions.length+' actions complete':'No actions'}</small></div>
+        {open&&<button type="button" onClick={()=>open(row.id)}>Open work</button>}</div>
+    </section>)}
+    <small>These private links are managed in My work.</small>
+  </details>;
+}
+
+type ConnectProps={source:Stream;trees:Stream[];busy:boolean;
+  save:(tree:Stream,node:string,task?:string)=>Promise<boolean>;
+  open:(tree:Stream,node:string)=>void};
+export function ConnectWork({source,trees,busy,save,open}:ConnectProps){
+  const [target,pickTree]=useState('');
+  const [node,pickNode]=useState('');
+  const [task,pickTask]=useState('');
+  const [editing,edit]=useState(false);
+  const options=trees.filter(t=>t.plan.conditions?.length&&(source.id!==t.id||source.plan.actions.length));
+  const tree=options.find(t=>t.id===target);
+  const nodes=tree?outline(tree.plan).slice(1):[];
+  const links=branchLinks(source,trees);
+  const duplicate=links.some(l=>l.tree===tree&&l.node.id===node&&(l.item.ref.task||'')===task);
+  const ready=tree&&nodes.some(n=>n.id===node)&&!duplicate&&
+    (task?source.plan.actions.some(a=>a.id===task):source.id!==tree.id);
+  if(!options.length)return null;
+  return <div className="dep-connect">
+    {links.map(({tree,node,item})=><button type="button" className="dep-target" key={tree.id+linkId(item.ref)}
+      onClick={()=>open(tree,node.id)}>
+      <small>{item.ref.task?item.title:'Whole workstream'} · {item.state}</small>
+      <b>{tree.title} › {node.key} · {node.text}</b>
+    </button>)}
+    <button type="button" disabled={busy} onClick={()=>edit(!editing)} aria-expanded={editing}>{editing?'Cancel link':'Link to Lever Tree'}</button>
+    {editing&&<div className="dep-picker">
+      <label>Lever Tree<select aria-label="Lever Tree" value={tree?.id||''} onChange={e=>{pickTree(e.target.value);pickNode('');pickTask('');}}>
+        <option value="">Choose a tree</option>
+        {options.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
+      </select></label>
+      {tree&&<>
+        <label>Condition or step<select aria-label="Condition or step" value={node} onChange={e=>pickNode(e.target.value)}>
+          <option value="">Choose a branch</option>
+          {nodes.map(n=><option key={n.id} value={n.id}>{n.key} · {n.text}</option>)}
+        </select></label>
+        <label>Work to link<select aria-label="Work to link" value={task} onChange={e=>pickTask(e.target.value)}>
+          <option value="">{source.id===tree.id?'Choose an action':'Whole workstream'}</option>
+          {source.plan.actions.map(a=><option key={a.id} value={a.id}>{a.what}{a.who?' · '+a.who:''}{a.due?' · '+a.due:''}</option>)}
+        </select></label>
+        <button type="button" className="mw-main" disabled={!ready||busy} onClick={async()=>{
+          if(ready&&await save(tree,node,task||undefined)){edit(false);pickTree('');pickNode('');pickTask('');}
+        }}>{duplicate?'Already linked':'Save dependency'}</button>
+      </>}
+    </div>}
+  </div>;
 }

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Lever Trees from My work and recovery · 16 December 2026
+
+Link a workstream or one of its saved actions to a tree from My work. Both directions use the existing tree dependency and live record IDs. Open a linked branch directly from its card. Earlier private support links appear separately on the tree. Standalone trees move to Deleted Lever Trees. When a tree shares its workstream record, archive the tree fields separately so the tracker, schedule and work evidence remain available. Restoration keeps subsequent tracker edits. Existing revision, owner, customer and client display checks apply. No migration. See the dependencies unit cases, visual-tree browser journey and room question about Lever Tree dependencies.
+
 ## Lever Tree dependencies · 16 December 2026
 
 Optional dependencies point from an existing condition or business step to workstream and action IDs. Saving the tree keeps references in its existing plan. Status, owner and dates come from the scoped My work records. Business proposals, grades, meeting actions and private work stay independent. Unavailable records remain marked until restored or unlinked. Client approval is bound to the selected branch and current displayed wording. The plain tree and its A3 print stay private-work free. Use the room question “Show me the Lever Tree dependencies”, the visual-tree acceptance journey and dependencies unit cases. No migration or provider change.

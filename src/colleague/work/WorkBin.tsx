@@ -38,3 +38,36 @@ export async function moveStream(owner:string,client:string,row:Stream,remove:bo
     throw Error('Change not confirmed. Reopen My work to check.');
   return saved;
 }
+
+// Earlier Lever Trees share a record with an active workstream. Move only the
+// tree fields into a reversible snapshot, leaving the schedule and actions live.
+export function changeTree(plan:Plan,remove:boolean):Plan{
+  const standalone=plan.kind==='tree';
+  const archived=standalone?plan.deletedOn:plan.removedTree;
+  const hasTree=!!(plan.outcome||plan.conditions?.length||plan.steps?.length);
+  if(plan.collection||!!archived===remove||(!standalone&&(plan.deletedOn||hasTree!==remove)))
+    throw Error('Reopen Lever Trees to check this plan.');
+  const message=remove?'Moved to deleted Lever Trees':'Lever Tree restored';
+  if(standalone)return record({...plan,deletedOn:remove?new Date().toISOString():undefined},message);
+  if(remove){
+    const {outcome,conditions,steps,layout,grades,situation,dependencies,evidenceLinks,...work}=plan;
+    const files={...evidenceLinks};
+    delete files.work;
+    return record({...work,steps:[],evidenceLinks:evidenceLinks?.work?{work:evidenceLinks.work}:undefined,
+      removedTree:{at:new Date().toISOString(),outcome,conditions,steps,layout,grades,situation,dependencies,evidenceLinks:files}},message);
+  }
+  const {removedTree,...work}=plan;
+  if(!removedTree)throw Error('No saved tree to restore.');
+  const {at, ...fields}=removedTree;
+  if(!at)throw Error('Check the saved tree before restoring.');
+  const files={...fields.evidenceLinks,...work.evidenceLinks};
+  return record({...work,...fields,steps:fields.steps||[],evidenceLinks:Object.keys(files).length?files:undefined},message);
+}
+
+export async function moveTree(owner:string,client:string,row:Stream,remove:boolean){
+  const saved=await saveWork(owner,client,row.title,changeTree(row.plan,remove),row);
+  const moved=saved.plan.kind==='tree'?saved.plan.deletedOn:saved.plan.removedTree;
+  if(saved.id!==row.id||saved.revision!==row.revision+1||!!moved!==remove)
+    throw Error('Change not confirmed. Reopen Lever Trees to check.');
+  return saved;
+}
