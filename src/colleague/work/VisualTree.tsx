@@ -1,3 +1,6 @@
+import {Dependencies} from './DependencyPanel';
+import {linkedWork,progress} from './dependencies';
+import type {Stream} from './tracker';
 import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
 import {TreeTalk} from './TreeTalk';
@@ -21,7 +24,8 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  sources:Stream[];self?:string;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -30,7 +34,22 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
   const [chat,setChat]=useState(false);
+  const [dependencies,showDependencies]=useState(false);
+  const links=linkedWork(plan,sources,self);
+  const badge=(node:string,label:string)=>{
+    const items=links.filter(i=>i.ref.node===node);
+    if(!items.length&&!dependencies)return null;
+    return <button type="button" className="dep-badge" aria-pressed={dependencies&&selected===node} aria-label={'Dependencies for '+label}
+      onClick={()=>{select(node);setChat(false);showDependencies(true);}}>
+      {items.length?progress(items):'+ Link work'}
+    </button>;
+  };
   const [selected,select]=useState('');
+  useLayoutEffect(()=>{
+    if(!dependencies||!selected)return;
+    const node=Array.from(inner.current?.querySelectorAll<HTMLElement>('[data-vt-node]')||[]).find(el=>el.dataset.vtNode===selected);
+    node?.scrollIntoView({block:'nearest',inline:'nearest'});
+  },[dependencies,selected]);
   const [zoom,setZoom]=useState(1);
   const [paper,setPaper]=useState(false);
   const [fold,setFold]=useState<string[]>([]);
@@ -77,6 +96,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
           <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
+          {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
           <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
           {children?<button aria-label={'Toggle branch '+number} onClick={()=>collapse(a.id)}>{fold.includes(a.id)?'▸':'▾'}</button>:
@@ -87,23 +107,26 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
     })}</ul>;
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  const revert=()=>{patch({grades:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
+  const revert=()=>{patch({grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
   return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
       <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
-      <button className="mw-main" onClick={()=>{setPaper(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
+      <button className="mw-main" onClick={()=>{setPaper(false);showDependencies(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
       <button onClick={back} disabled={busy}>Back to editor</button>
-      <button onClick={()=>{setChat(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
+      <button onClick={()=>{setChat(false);showDependencies(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
       {reviewTree}
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
     {!paper && <div className="vt-tools">
+      <button type="button" className="dep-toggle" aria-pressed={dependencies} onClick={()=>{
+        setChat(false);showDependencies(!dependencies);
+      }}>Dependencies</button>
       <button aria-label="Zoom out" onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
       <button onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
       <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
       <button onClick={fit}>Fit tree</button>
       <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
-      <button disabled={!undo.length || busy} onClick={revert}>Undo</button>
+      <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
       <button onClick={addCondition} disabled={busy}>+ Condition</button>
       <span>{conditions.length} conditions · {steps.length} business steps</span>
     </div>}
@@ -136,6 +159,7 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
                   <small>{i+1} · What needs to be true</small>
                   <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
                   <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
+                  {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
                     !plan.actions.some(a=>a.condition===c.id) && <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
@@ -147,6 +171,9 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
         </ul>
       </div>
     </div>}
+    {dependencies&&<Dependencies key={selected} sources={sources} self={self} plan={plan} node={selected}
+      select={id=>{select(id);if(id)setFold([]);}}
+      patch={change} close={()=>showDependencies(false)}/>}
     {chat&&<TreeTalk book={{client,patch:change,keep,setKeep}} plan={plan} title={title} selected={selected} privateWork={privateWork}
       undo={undo.length?revert:undefined} history={history} setHistory={setHistory}
       apply={(next,id)=>{setFold([]);select(id);if(id)focus(id);change(next);}}/>}

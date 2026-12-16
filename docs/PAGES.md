@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Lever Tree dependencies · 16 December 2026
+
+Open Client workspace → Lever Trees → Open visual tree → Dependencies. Choose a condition or any numbered step, then select a workstream or an individual action from My work. Link work and Save tree. A count on the branch opens the attached list. On a phone the list opens below the diagram. On a larger screen it sits beside it. Expand Dependencies on the saved page to see owners, dates and progress or to open the original work. Unlink and save to remove a reference. A printed A3 stays clear of private work. Use Preview for client, choose individual dependencies and print or present the selection for a separate list.
+
 ## Lever Tree lettering · 16 December 2026
 
 The visual Lever Tree keeps the selected zoom when adding or editing branches and returning from A3 preview. Fit tree and the zoom controls adjust the whole editor. On the A3 page, long actions and conditions wrap. A branch with more content gets more space. Preview, selection and print use the same lettering.

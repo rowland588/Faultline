@@ -38,6 +38,12 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('still need to test');
     expect(invokeColleague).not.toHaveBeenCalled();
   });
+  it('demonstrates dependencies without reading private work',async()=>{
+    const state=await demoAnswer(startDemo(),'Show me the lever tree dependencies');
+    expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Condition','Complete','Waiting']);
+    expect(state?.words).toContain('You choose');
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('shows selected evidence in a client review',async()=>{
     const state=await demoAnswer(startDemo(),'Show me the client workspace');
     expect(state?.words).toContain('return to the same customer');

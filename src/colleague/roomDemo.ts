@@ -277,6 +277,13 @@ export async function demoAnswer(
       {label:'Line B',value:'20 units short · 35 stop minutes'}
     ]},words:'The corrected workbook adds 15 units. That changes the figures, but we still need to test whether the adjustment worked. On Line B, compare output per running minute for the same product before and after the change.'};
   }
+  if (/\b(?:dependencies|what does this branch depend on)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Reliable pack weights',rows:[
+      {label:'Condition',value:'Both shifts weigh packs consistently'},
+      {label:'Complete',value:'Check the sample scales'},
+      {label:'Waiting',value:'Agree the night shift sampling time'}
+    ]},words:'This branch depends on two pieces of work. The scale check is complete. We still need the night shift sampling time. Open Dependencies on the Lever Tree to link actions from My work. You choose which ones the customer sees.'};
+  }
   if (/\b(?:evidence folder|client workspace|evidence on (?:a |the )?(?:lever )?tree)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Bakery team review',rows:[
       {label:'Line walks',value:'Wrapper stop · 12 minutes'},

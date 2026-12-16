@@ -1,0 +1,68 @@
+import {outline} from './branches';
+import type {Plan,Stream} from './tracker';
+
+// Only references are stored. The action tracker remains the source of truth.
+export type WorkLink={node:string;stream:string;task?:string};
+export type LinkedWork={
+  ref:WorkLink;
+  title:string;
+  state:'Open'|'Waiting'|'Complete'|'Unavailable';
+  who?:string;
+  due?:string;
+};
+export const linkId=({node,stream,task}:WorkLink)=>JSON.stringify([node,stream,task]);
+export const progress=(items:LinkedWork[])=>items.filter(i=>i.state==='Complete').length+' of '+items.length+' complete';
+export function describe(item:LinkedWork){
+  return [item.title,item.state,item.who,dueLabel(item)].filter(Boolean).join(' · ');
+}
+
+export function workSources(rows:Stream[],owner:string,customer:string){
+  return rows.filter(s=>s.owner_id===owner&&s.customer===customer&&s.plan.kind!=='tree'&&!s.plan.collection&&!s.plan.deletedOn);
+}
+
+export function validLinks(plan:Plan){
+  const nodes=new Set(outline(plan).slice(1).map(n=>n.id));
+  const seen=new Set<string>();
+  return (plan.dependencies||[]).filter(ref=>{
+    if(!nodes.has(ref.node)||!ref.stream||seen.has(linkId(ref)))return false;
+    seen.add(linkId(ref));
+    return true;
+  });
+}
+
+export function linkedWork(plan:Plan,sources:Stream[],self?:string){
+  const work=new Map(sources.map(s=>[s.id,s]));
+  return validLinks(plan).map((ref):LinkedWork=>{
+    const row=work.get(ref.stream);
+    const target=row?.id===self?plan:row?.plan;
+    const task=ref.task?target?.actions.find(a=>a.id===ref.task):undefined;
+    if(!row||!target||(ref.task?!task:ref.stream===self)){
+      return {ref,title:'Linked work unavailable',state:'Unavailable'};
+    }
+    const done=task?task.done:target.status==='Complete';
+    return {ref,title:task?task.what:row.title,
+      state:done?'Complete':target.status==='Waiting'?'Waiting':'Open',
+      who:task?.who,due:task?task.due:target.review};
+  });
+}
+
+// The same explicit selection drives preview, print and the separate client window.
+// Bind consent to the displayed words as well as both source IDs.
+export function reviewDependencies(tree:Stream,rows:Stream[],picked:Set<string>){
+  if(!picked.has(tree.id)||!picked.has(tree.id+'-tree')||!tree.plan.outcome)return [];
+  const links=linkedWork(tree.plan,workSources(rows,tree.owner_id,tree.customer),tree.id);
+  const conditions=tree.plan.conditions?.filter(c=>picked.has(tree.id+'-branch-'+c.id));
+  return outline({...tree.plan,conditions}).slice(1).flatMap(node=>links
+    .filter(item=>item.ref.node===node.id&&item.state!=='Unavailable')
+    .map(item=>{
+      const label=node.key+' '+node.text+' — '+describe(item);
+      return {key:JSON.stringify(['dependency',tree.id,linkId(item.ref),label]),label};
+    }));
+}
+
+export function dueLabel(item:LinkedWork){
+  if(!item.due)return '';
+  const day=new Date(item.due+'T12:00:00');
+  return (item.ref.task?'Due ':'Review ')+(Number.isNaN(day.valueOf())?item.due:
+    day.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}));
+}

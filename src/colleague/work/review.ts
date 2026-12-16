@@ -1,3 +1,4 @@
+import {reviewDependencies} from './dependencies';
 import {gradeFor,gradeLabel} from './grade';
 import {approvedFiles,type Proof} from './reviewFiles';
 import {branchRows} from './branches';
@@ -20,6 +21,7 @@ export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,P
     const outcome=picked.has(s.id+'-tree')?p.outcome||'':'';
     const conditions=outcome?(p.conditions||[]).filter(c=>picked.has(s.id+'-branch-'+c.id)):[];
     const grade=(id:string)=>picked.has(s.id+'-grade-'+id)?gradeLabel(gradeFor(p,id)):'';
+    const dependencies=reviewDependencies(s,rows,picked).filter(d=>picked.has(d.key)).map(d=>d.label);
     const shown=p.actions.filter(a=>picked.has(s.id+'-'+a.id));
     const label=(a:typeof shown[number])=>[a.what,a.who,a.start&&'From '+a.start,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ');
     return {
@@ -31,6 +33,7 @@ export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,P
         ...(p.grades?{grade:grade(c.id),stepGrades:branchRows(p.steps||[],c.id).map(({node})=>grade(node.id))}:{}),steps:branchLabels(p.steps||[],c.id,i),
         ...(p.evidenceLinks?{proof:approvedFiles(s,c.id,picked,links),
           stepProof:branchRows(p.steps||[],c.id).map(({node})=>approvedFiles(s,node.id,picked,links))}:{})})),
+      ...(dependencies.length?{dependencies}:{}),
       actions:shown.map(label)
     };
   });
@@ -84,6 +87,12 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     }else{add('small',item.status,card);add('h2',item.title,card);}
     if(item.supports)add('p','Supports · '+item.supports,card);
     if(item.next) add('p','Next step · '+item.next,card);
+    if(item.dependencies?.length){
+      const panel=add('details','',card);
+      panel.setAttribute('open','');
+      add('summary','Dependencies',panel);
+      for(const dep of item.dependencies)add('p',dep,panel);
+    }
     for(const action of item.actions) add('p',action,card);
     if(item.status==='Complete')continue;
     const box=add('details','',card);
