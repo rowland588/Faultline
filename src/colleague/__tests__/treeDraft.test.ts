@@ -1,12 +1,29 @@
 import {proposalFor} from '../work/treeAdvice';
 import {describe,expect,it} from 'vitest';
-import {meetingTree,populate,readDraft,sampleAreas,treeRequest,writePrompt} from '../work/treeDraft';
+import {meetingTree,populate,readDraft,sampleAreas,treeHandoff,treeRequest,writePrompt} from '../work/treeDraft';
 import {emptyPlan} from '../work/tracker';
 
 describe('Draft a complete business tree',()=>{
   it('takes a request for a tree, not a discussion or a refusal',()=>{
     for(const s of ['Luna make me a full lever tree meeting design system for all departments','Could you design a lever tree for stock control?','Build a meeting system for all departments'])expect(treeRequest(s)).toBe(true);
     for(const s of ['How do I create a lever tree?','Do not create a lever tree','Make a lever tree? Not yet.','Review this lever tree'])expect(treeRequest(s)).toBe(false);
+  });
+  it('uses only the author’s relevant turns for a referenced draft',()=>{
+    const turns=['You · Irrelevant earlier work','You · Discuss a lever tree for Press 4.','Luna · PRIVATE inferred answer','You · Correction, Press 6. Late shift only.'];
+    for(const question of ['Make that lever tree.','Turn that into a lever tree','Build it!','Create a lever tree from what we discussed.']){
+      const request=treeHandoff(question,turns)?.request;
+      expect(request).toMatch(/Press 4[\s\S]*Press 6.*Late shift/);
+      expect(request).not.toMatch(/PRIVATE|Irrelevant/);
+    }
+    const fresh='Make a lever tree for labelling.';
+    expect(treeHandoff(fresh,turns)).toEqual({request:fresh});
+    expect(treeHandoff('Do not create that lever tree.',turns)).toBeUndefined();
+    expect(treeHandoff('Make it',[])).toBeUndefined();
+    expect(treeHandoff('Make it',[...turns,'You · A separate question about a dashboard'])).toBeUndefined();
+    expect(treeHandoff('Make that lever tree',[])?.question).toBeTruthy();
+    expect(treeHandoff('Make that lever tree',[...turns,...Array<string>(6).fill('You · A further correction')])?.question).toContain('too long');
+    expect(treeHandoff('Make that lever tree',[...turns,'You · Keep this private'])?.request).toBeUndefined();
+    expect(treeHandoff('Make that lever tree',[...turns,'You · '+'word '.repeat(400)])?.question).toContain('too long');
   });
   it('retains each department and offers decisions, timing, feedback and an impact check',()=>{
     const names=[...sampleAreas,'Paint shop','Stores','Production  ','STORES'];
@@ -40,4 +57,25 @@ describe('Draft a complete business tree',()=>{
     expect(prompt).toContain('Include the night shift');
     expect(prompt).toContain(d.title);
   });
+});
+
+it('requires a specific customer and revision and never saves a question',async()=>{
+  const {compose,currentVersion}=await import('../work/workspaceDraft');
+  const {customerKey}=await import('../../lib/customers');
+  const owner='author',client='Example Plant',customer=customerKey(client);
+  const base={id:'one',revision:2,owner_id:owner,customer,title:'Verification',plan:emptyPlan()};
+  const current={owner,customer,title:base.title,plan:base.plan,base,dirty:true};
+  expect(currentVersion(current,[base],owner,client)).toBe(true);
+  expect(currentVersion(current,[base],owner,'Second Plant')).toBe(false);
+  expect(currentVersion(current,[base],'different',client)).toBe(false);
+  expect(currentVersion(current,[{...base,revision:3}],owner,client)).toBe(false);
+  expect(currentVersion(current,[{...base,plan:{...base.plan,deletedOn:'2026-12-16'}}],owner,client)).toBe(false);
+  const context={owner,client,current,rows:[base],history:[],replace:()=>{throw Error('unexpected change');},
+    persist:async()=>{throw Error('unexpected save');}};
+  const signal=new AbortController().signal;
+  expect(await compose(context,'Save it?',signal)).toMatch(/confirm/);
+  expect(await compose(context,'Save the tree',signal)).toMatch(/different/);
+  expect(await compose(context,'Open workstream Verification',signal)).toMatch(/unsaved/);
+  expect(await compose({...context,current:undefined,rows:[{...base,customer:'other'}]},'Open workstream Verification',signal)).toMatch(/find that/);
+  expect(await compose({...context,current:undefined,rows:[base,{...base,id:'two'}]},'Open workstream Verification',signal)).toMatch(/Which/);
 });

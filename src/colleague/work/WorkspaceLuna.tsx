@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {treeRequest} from './treeDraft';
+import {compose,currentVersion,locationOf,type WorkspaceDraft} from './workspaceDraft';
+import {outline} from './branches';
 import {directorUpdate} from './DirectorReview';
 import {useReviewEvidence,showProof} from './reviewFiles';
 import {workSources} from './dependencies';
@@ -15,17 +16,30 @@ import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focu
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
-export type WorkspaceSession={draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+export type WorkspaceSession={item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({writeTree,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
-  writeTree:(request:string)=>void;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
+export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
 }){
   const [history,setHistory]=useState(session.history);
+  const [item,focus]=useState(session.item);
+  const [saving,lock]=useState(false);
+  const replace=(next?:WorkspaceDraft)=>{session.item=next;focus(next);};
+  const run=async(words:string,signal:AbortSignal)=>{
+    try{
+      return await compose({owner,client,rows,history,current:item,replace,persist:async draft=>{
+        lock(true);
+        try{return await persist(draft);}finally{lock(false);}
+      }},words,signal);
+    }catch{
+      return 'I couldn’t confirm that. Your current version is intact. Refresh before retrying a save.';
+    }
+  };
   const [view,show]=useState<'Ask'|'Briefing'|'Design'>(initial);
   useEffect(()=>show(initial),[initial]);
   const [reading,setReading]=useState<ShiftBrief>();
@@ -61,7 +75,6 @@ export function WorkspaceLuna({writeTree,go,initial,rows,client,owner,area,areas
     return (await activeClientNow()).client===client&&revision(rows)===revision(saved)&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
-    if(raw&&treeRequest(raw)){writeTree(raw);return 'Opening a private Lever Tree draft.';}
     const checked=reviewAnswer(command,reading);
     if(checked)return checked;
     if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
@@ -79,7 +92,26 @@ export function WorkspaceLuna({writeTree,go,initial,rows,client,owner,area,areas
     {view==='Ask'?<>
       <div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
       <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];refresh();}}>Refresh</button></div>
-      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
+      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
+        item&&currentVersion(item,rows,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
+          <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
+          <h3>{item.title}</h3>
+          {item.changes?.map((line,i)=><div key={i}>{line}</div>)}
+          {item.plan.kind==='tree'?<>
+            <div>{item.plan.outcome}</div>
+            <details><summary>{item.plan.conditions?.length} conditions · {item.plan.steps?.length} proposed steps</summary>
+            {outline(item.plan).slice(1).map(n=><div key={n.id}><b>{n.key}</b> {n.text}</div>)}</details>
+          </>:<>
+            <div>{item.plan.status} · {item.plan.next||'No next step yet'}</div>
+            {item.progress&&<div>{item.progress}</div>}
+            {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
+          </>}
+          <div className="wa-row">
+            {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
+              <button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+            <button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>
+          </div>
+        </article>:null} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
         history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Private preparation · open a result to check the original.</p>

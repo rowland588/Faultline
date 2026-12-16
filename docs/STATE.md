@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Chat inside the customer workspace · 16 December 2026
+
+Previously the writer received only “Make that lever tree” even after a press and shift correction. Workspace chat now keeps a current private draft, applies existing tree and workstream proposal validators and uses the same owner, customer and revision checks as the editors. Explicit save is the only persistence step for these proposals. Tree handoff takes up to five recent author turns within 1,800 characters. Fresh briefs start independently. User corrections are passed in order and the author checks the generated draft. A scoped all-department meeting proposal can use the existing roster and design locally.
+
+Synthetic regression in luna-evidence-review covers discussion, correction, revision, explicit save, no duplicate, reload, same-ID update and a distinct personal action. These are scripted answers. General chat, private workspace discussion and other editors still have separate histories. Drafts are in-session. Other deliverable types, phone speech quality and live authoring are separate gates.
+
 ## Shared writing assistance · 16 December 2026
 
 FieldWriter pairs with selected editable text in plans and visual trees, My work, findings, client packs, actions, commentary, document fields, walk document sections and points, A3 and method sections. Explicit draft or rewrite uses the existing colleague gateway. A late reply cannot apply after cancellation. Reject tool calls, malformed suggestions, changed numeric tokens and missing uncertainty or negation cues. These checks cannot establish semantic equivalence. The author reviews and accepts the wording.

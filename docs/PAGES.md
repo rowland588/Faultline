@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Chat inside the customer workspace · 16 December 2026
+
+Open **Luna** inside a customer workspace. Discuss a problem, correct the scope and ask “Make that lever tree”. Check the private draft in chat. Ask for changes, then say “Save it”. Reopen by title to continue after a reload. A saved tree lives in Lever Trees and its steps stay proposals. To track your own activity, start a named workstream, describe a task and confirm the draft. It appears in My work. Open editor is optional. Closing the whole workspace ends the temporary chat and discards unsaved work. The client pack and presentation approvals remain separate.
+
 ## Write where the work lives · 16 December 2026
 
 An empty supported field offers **Write with Luna**. With existing text it offers **Improve with Luna**. On the visual tree select the purpose, a condition or a step and use the writing control in the toolbar. To change a whole tree use the tree conversation.

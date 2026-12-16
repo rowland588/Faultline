@@ -1,3 +1,4 @@
+import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
@@ -379,7 +380,16 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             setActiveClient(c);
           }}>{c}<Icon name="chevron" size={18}/></button>):!addingClient&&<p>Add a client to get started.</p>}
       </section>:page==='list'?<>
-        {ready&&assistant&&<WorkspaceLuna writeTree={writeTree} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
+        {ready&&assistant&&<WorkspaceLuna persist={async draft=>{
+          if(busy)throw Error('Save in progress.');
+          const n=generation.current;
+          setBusy(true);
+          try{
+            const saved=await saveDraft(owner,client,draft);
+            if(n===generation.current)setRows(all=>[saved,...all.filter(s=>s.id!==saved.id)]);
+            return saved;
+          }finally{if(n===generation.current)setBusy(false);}
+        }} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
