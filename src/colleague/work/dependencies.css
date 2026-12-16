@@ -44,3 +44,4 @@
 .mw .dep-support summary,.mw .dep-trash summary{cursor:pointer;padding:12px 0;color:var(--accent);font-weight:650}
 .mw .dep-support .dep-group{padding:10px;margin:8px 0}
 .mw .dep-trash p{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mw .dep-notes{white-space:pre-wrap;overflow-wrap:anywhere}

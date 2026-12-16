@@ -375,7 +375,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
               setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length?'select':'preview');
             }}>Preview for client</button>{deleteTree(s)}</div>
             {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
-            {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p style={{whiteSpace:'pre-wrap'}}>{s.plan.situation}</p></details>}
+            {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
             <AttachedWork row={s} sources={personal} open={openSource}/>
             <SupportingWork plan={s.plan} sources={personal} self={s.id} open={openSource}/>
             {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
