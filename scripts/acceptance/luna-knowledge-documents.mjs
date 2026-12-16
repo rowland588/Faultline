@@ -503,8 +503,17 @@ try {
       await doc.locator('.ai-report-download summary').click();
       const [download]=await Promise.all([page.waitForEvent('download',{timeout:45000}),doc.locator('[data-report-pdf]').click()]);
       const file=await download.path();
-      const {execFileSync}=await import('node:child_process');
-      const pages=execFileSync('pdftotext',['-layout',file,'-'],{encoding:'utf8'}).trim().split('\f');
+      const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const pdf=await getDocument({data:new Uint8Array(await readFile(file)),useSystemFonts:true}).promise;
+      const pages=[];
+      try{
+        for(let i=1;i<=pdf.numPages;i++){
+          const sheet=await pdf.getPage(i);
+          const {width,height}=sheet.getViewport({scale:1});
+          assert.ok(Math.abs(width-1191)<2&&Math.abs(height-842)<2,'A3 landscape');
+          pages.push((await sheet.getTextContent()).items.map(item=>item.str).join(' ').replace(/\s+/g,' '));
+        }
+      }finally{await pdf.destroy();}
       assert.equal(pages.length,6);
       for(const n of [0,3]){
         assert.match(pages[n],/Shift review/);
