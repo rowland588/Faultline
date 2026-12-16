@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 import {LocationControl} from '../../ui/LocationPicker';
 import {placeStudyRecord} from '../../lib/workLocation';
 import { CreateAction, studyActionSource } from '../../ui/ActionFollowUp';
@@ -147,7 +148,8 @@ export function TalkDocView({ s, t, doc, can, lineName, me, photos,currentId, on
           <section key={i} className="tk-dsec" data-section={i}>
             {edit ? <span className="tk-dh-w">{x.icon && <span className="tk-dicon" aria-hidden>{x.icon}</span>}<input className="text-input tk-dh" value={x.heading} aria-label="Section heading" onChange={e => sec(i, y => ({ ...y, heading: e.target.value }))} /></span> : <h2 className="ln-h">{x.icon && <span className="tk-dicon" aria-hidden>{x.icon} </span>}{x.heading}</h2>}
             {edit
-              ? <textarea className="text-input tk-dtext" rows={Math.min(8, Math.max(2, Math.ceil(x.text.length / 80)))} value={x.text} placeholder="A few words to open the section (optional)" aria-label="Section words" onChange={e => sec(i, y => ({ ...y, text: e.target.value }))} />
+              ? <><textarea className="text-input tk-dtext" rows={Math.min(8, Math.max(2, Math.ceil(x.text.length / 80)))} value={x.text} placeholder="A few words to open the section (optional)" aria-label="Section words" onChange={e => sec(i, y => ({ ...y, text: e.target.value }))} />
+              <FieldWriter label="Section opening" value={x.text} apply={text=>sec(i,y=>({...y,text}))}/></>
               : x.text && <p className="tk-dtext-r">{x.text}</p>}
             <ul className="tk-dpts">
               {x.points.map((p, j) => (
@@ -161,6 +163,7 @@ export function TalkDocView({ s, t, doc, can, lineName, me, photos,currentId, on
                         {STATE_OPTS.map(o => <option key={o} value={o}>{o ? STATE_WORD[o] : 'No marker'}</option>)}
                       </select>
                       <textarea className="text-input" rows={Math.max(1, Math.ceil(p.text.length / 70))} value={p.text} aria-label="The point" onChange={e => sec(i, y => ({ ...y, points: y.points.map((q, k) => (k === j ? { ...q, text: e.target.value } : q)) }))} />
+                      <FieldWriter label="Discussion point" value={p.text} apply={text=>sec(i,y=>({...y,points:y.points.map((q,k)=>k===j?{...q,text}:q)}))}/>
                       <span className="tk-dpt-m">
                         <input className="text-input" value={p.owner} placeholder="Owner" aria-label="Owner" onChange={e => sec(i, y => ({ ...y, points: y.points.map((q, k) => (k === j ? { ...q, owner: e.target.value } : q)) }))} />
                         <input className="text-input" value={p.due} placeholder="Due" aria-label="Due" onChange={e => sec(i, y => ({ ...y, points: y.points.map((q, k) => (k === j ? { ...q, due: e.target.value } : q)) }))} />

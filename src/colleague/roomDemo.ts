@@ -77,9 +77,10 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -281,7 +282,7 @@ export async function demoAnswer(
       {label:'Engineering',value:tree.branches[1].steps[1].split(' · ')[1]},
       {label:'Dispatch',value:tree.branches[1].steps[2].split(' · ')[1]},
       {label:'Feedback',value:tree.branches[3].steps[0]}
-    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In Lever Trees choose Create with Luna to draft your own meeting system. Review the departments, revise the tree and save when ready.'};
+    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In Lever Trees choose Create with Luna to draft your own meeting system. To rewrite one step, select it and choose Improve with Luna. You decide which words to keep.'};
   }
   if (/\b(?:director review|client pack)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Client pack',rows:[
@@ -383,6 +384,16 @@ export async function demoAnswer(
     const followup = addFollowup.test(s) || !!state.outcomeFollowup;
     return { ...state, playing: false, view: 'tutorial', lesson: roomLessons.findIndex(l => l.id === 'followup'),
       outcomeFollowup: followup, words: roomOutcomeWords(followup) };
+  }
+  if (packRequest.test(s)) {
+    return { ...state, playing: false, view: 'analysis', analysis: {
+      question: 'Example · Investigation pack for packing',
+      rows: [
+        { label: 'Assignment', value: 'Find when film jams interrupt a run. Compare like products and packs.' },
+        { label: 'Observation record', value: 'One row per jam. Record product, start, restart and minutes lost.' },
+        { label: '3C review', value: 'Concern, cause and countermeasure. Mark a suspected cause as unconfirmed.' },
+      ],
+    }, words: 'This is a preview. In your workspace, ask for an investigation pack. Each investigation gets an assignment, a sheet to write on and a review of what to test first.' };
   }
   const visibleLesson = state.view === 'tutorial' ? lessonAt(state.lesson).id : undefined;
   const measuredChapter = visibleLesson === 'followup';

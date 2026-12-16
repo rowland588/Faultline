@@ -1,5 +1,15 @@
 # Faultline — page contracts
 
+## Write where the work lives · 16 December 2026
+
+An empty supported field offers **Write with Luna**. With existing text it offers **Improve with Luna**. On the visual tree select the purpose, a condition or a step and use the writing control in the toolbar. To change a whole tree use the tree conversation.
+
+The field writer sends the field label, current wording and your instruction when you request a draft. You can stop it, edit the suggestion, retry or cancel. **Use wording** returns the approved text to the normal editor. In project method sheets and A3 fields **Use and save** uses the existing save action. Inclusion in a client pack and approval to download remain separate. Private notes and the rest of the workspace are outside the field request.
+
+## Weekly brief and investigation pack · 16 December 2026
+
+Ask in conversation for a weekly brief or a field investigation pack. A short brief puts the assignment, team or period, checks and decision on one landscape A3. In a pack each area gets its own instruction page, a writing grid with its measures and a 3C sheet for the review. A cause needs evidence or an unconfirmed label. The review leaves priority, owner and due date for the team. Open the saved report to revise it and choose PDF to print. In the room demo, “Show me an investigation pack” previews the sequence using fictional packing work.
+
 ## A lean first edition · 16 December 2026
 
 Ask in the conversation for a team brief, teaching document or management presentation. The normal writing route leads with the decision or action. Use the observable standard, abnormal signal, response and check where useful. Keep background separate and preserve source qualifications. A shift lesson needs a short practice question and answer. A full course can go deeper. A leadership deck should close on the next decision. Never infer a site limit, owner or approval from a design example.

@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 /* A DOCUMENT'S BOXES — one editor for every definition (knowledge/specs/FC-240-documents.md). Each section says what it is for; each box
  * says what it is, whether it is needed, what to put in and where on the floor to find it; a list is a stack of rows with the same named
  * boxes in each, Add and Remove (Remove can be undone); photos are taken or chosen, kept the moment they are picked, each with a
@@ -71,6 +72,7 @@ function Scalar({ f, p }: { f: DocField; p: FormProps }) {
     <div className="field doc-field" data-field={f.id}>
       <span className="field-label">{f.label}{f.required ? <i className="sub doc-req"> — needed</i> : <i className="sub"> — optional</i>}</span>
       <Box f={f} value={value} disabled={p.disabled} onChange={v => p.onField(f.id, v)} onBlur={p.onBlur} names={p.names} id={f.id} />
+      {f.kind==='long'&&!p.disabled&&<FieldWriter label={f.label} limit={f.maxLength??2000} value={value} apply={v=>p.onField(f.id,v)}/>}
       {f.help && <span className="sub doc-help">{f.help}</span>}
       {off && !p.disabled && String(off.value) !== value && <button type="button" className="linkish doc-use" data-offer={f.id} onClick={() => p.onField(f.id, off.value)}>Use {off.words}</button>}
       {mine.map(x => <span key={x.say} className="ie-problem doc-problem is-warn" role="status">{x.say}</span>)}

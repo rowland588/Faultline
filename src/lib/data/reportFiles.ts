@@ -1,3 +1,4 @@
+import { assignmentKind } from './assignmentPlan';
 import { leanReading, readingSlides } from './leanReading';
 import { paperPlots, limitsNote } from './paperPlots';
 import { comparisonScale } from './comparisonProfile';
@@ -74,6 +75,11 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
     i.report.look ? import('../savePdf').then(m => m.loadPdfLib()) : import('jspdf'), import('../report/flow'), import('../report/blocks'), import('../report/lean'), import('../lean'), import('../reportKit'),
   ]);
   const { SIZE, box, heading, rows, text, wrap, font } = blocks;
+  if(assignmentKind(i.report.sections[0]?.heading??'')){
+    const {assignmentPaper}=await import('./assignmentPaper');
+    const paper=assignmentPaper(new jsPDF({orientation:'landscape',unit:'pt',format:'a3'}),i.report,i.printed);
+    if(paper)return paper;
+  }
   const [pics, stations] = await Promise.all([pictures(i), stationPictures(i.report)]);
   /* THE PHOTOS, AS PICTURES (10 December): read from this device, all at one size that keeps the paper a sensible weight */
   const images = i.images ?? (i.report.sections.some(s => s.photos?.length) ? await (await import('./reportPhotos')).reportPhotoImages(i.report, (await import('./reportPhotos')).FILE_PHOTO_BUDGET) : new Map());

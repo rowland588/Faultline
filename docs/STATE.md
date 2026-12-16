@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## Shared writing assistance · 16 December 2026
+
+FieldWriter pairs with selected editable text in plans and visual trees, My work, findings, client packs, actions, commentary, document fields, walk document sections and points, A3 and method sections. Explicit draft or rewrite uses the existing colleague gateway. A late reply cannot apply after cancellation. Reject tool calls, malformed suggestions, changed numeric tokens and missing uncertainty or negation cues. These checks cannot establish semantic equivalence. The author reviews and accepts the wording.
+
+Test through luna-visual-tree and luna-evidence-review, including the retained client pack and exported archive. Keep writing controls out of the public view, private notes, original records, numeric cells, credentials, identifiers and names. The feature is opt-in by editor. No blanket text interception. Room demo covers the difference between editing a field and changing the tree.
+
+## Lean assignment papers · 16 December 2026
+
+The normal report tool accepts editable work tables, a short review and area-specific records. For recognised briefs and packs the PDF renderer checks the whole layout first. A short weekly assignment can fit a single A3. Each complete investigation gets a task page, writable record and blank 3C review. Oversized, illustrated, calculated or evidence-linked sections retain the regular report path. The extra review sheets are print space, with no automatic actions, publication or sign-off.
+
+Synthetic coverage in the report tests and the desktop document acceptance journey checks two separate investigations, saved sections, page order and units. Scripted calls exercise the application and exporter. Independent composition by the live provider, handwritten results, physical print quality, bespoke diagrams and other media require separate proof.
+
 ## A lean first edition and the same lesson in another medium · 16 December 2026
 
 Rowland asked for lean manufacturing and visual management as defaults. A grouped spoken brief and correction could bypass writing controls, save a generic report and ask for the open document to be uploaded again. A simulated stale build followed by a corrected one left two documents. AiModeScreen now separates the creation request from its evidence and sends the discussion through knowledgeDocuments. Explicit short replacements in recent user turns can reject a stale draft before save. This check is deliberately narrow. It does not prove semantic correctness. Check the original against the draft.

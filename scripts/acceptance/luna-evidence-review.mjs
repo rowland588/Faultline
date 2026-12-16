@@ -282,7 +282,27 @@ try {
   await click('Client pack');
   await panel.getByLabel('Pack name').fill('December improvement review');
   await panel.getByLabel('Prepared for').fill('Sam Lee');
-  await panel.getByLabel('Opening message').fill('Can we agree the next check?');
+  const opening=panel.getByLabel('Opening message');
+  const askReview='could we maybe get the next check agreed';
+  await opening.fill(askReview);
+  const writing=[];
+  const improve=async route=>{
+    writing.push(route.request().postDataJSON());
+    await route.fulfill({json:{ok:true,reply:JSON.stringify({draft:'Can we agree the next check?'})}});
+  };
+  await page.route('**/functions/v1/assist',improve);
+  await click('Improve with Luna · Opening message');
+  const proposal=page.locator('dialog.luna-write');
+  await proposal.getByRole('button',{name:'Improve',exact:true}).click();
+  await proposal.getByLabel('Suggested wording').waitFor();
+  assert.equal(writing.length,1);
+  assert.match(JSON.stringify(writing),/get the next check agreed/);
+  assert.doesNotMatch(JSON.stringify(writing),/Sam Lee|PRIVATE|night shift|December improvement|scales.webm/);
+  assert.equal(await opening.inputValue(),askReview);
+  await proposal.getByRole('button',{name:'Use wording'}).click();
+  await page.unroute('**/functions/v1/assist',improve);
+  assert.equal(await opening.inputValue(),'Can we agree the next check?');
+  assert.equal(await panel.getByLabel('Include this update').isChecked(),false);
   await panel.getByRole('button',{name:'Inspect scales.webm'}).click();
   await page.locator('dialog video').waitFor();
   await page.getByText('Close evidence').click();
@@ -296,6 +316,8 @@ try {
   const menu=panel.getByLabel('Saved packs');
   await menu.selectOption({label:'December improvement review · Sam Lee'});
   assert.equal(await panel.getByLabel('Prepared for').inputValue(),'Sam Lee');
+  assert.equal(await opening.inputValue(),'Can we agree the next check?');
+  console.log('PASS accepted wording persisted with the pack and no other field, recipient or attachment entered the scripted request.');
   assert.equal(await show.isChecked(),true);
   await panel.getByLabel('Prepared for').fill('Jamie Ryan');
   await panel.getByLabel('Pack name').fill('Packing progress');

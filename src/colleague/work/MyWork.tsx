@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
 import {WorkspaceLuna,newSession} from './WorkspaceLuna';
@@ -464,6 +465,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             </div>
             {actionDraft?.stream===s.id&&<form className="mw-inline-action" onSubmit={e=>{e.preventDefault();void addInlineAction(s);}}>
               <label>Action<input autoFocus required value={actionDraft.what} onChange={e=>setActionDraft({...actionDraft,what:e.target.value})} placeholder="What needs doing?"/></label>
+              <FieldWriter label="Action" value={actionDraft.what} apply={what=>setActionDraft({...actionDraft,what})} key={actionDraft.stream}/>
               <label>Owner<input value={actionDraft.who} onChange={e=>setActionDraft({...actionDraft,who:e.target.value})} placeholder="Who is responsible?"/></label>
               <label>Due date<input type="date" value={actionDraft.due} onChange={e=>setActionDraft({...actionDraft,due:e.target.value})}/></label>
               <button type="submit" className="mw-main" disabled={busy||!actionDraft.what.trim()}>Save action</button>
@@ -515,9 +517,12 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           {options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
         </select></label>}
         <label>Finding<textarea value={plan.finding||''} placeholder="What did you establish?" onChange={e=>patch({finding:e.target.value})}/></label>
+        <FieldWriter label="Finding" value={plan.finding||''} apply={finding=>patch({finding})}/>
         <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node="work"/>
         <label>My next step<input value={plan.next} onChange={e=>patch({next:e.target.value})}/></label>
+        <FieldWriter label="Next step" value={plan.next} apply={next=>patch({next})}/>
         <label>Progress update<textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What happened today?"/></label>
+        <FieldWriter label="Progress update" value={entry} apply={setEntry}/>
         <label>Private notes<textarea value={plan.note} onChange={e=>patch({note:e.target.value})}/></label>
         <label>Linked dashboard<select value={plan.dashboard} onChange={e=>patch({dashboard:e.target.value})}>
         <option value="">No dashboard</option>{plan.dashboard && !link && <option value={plan.dashboard}>Dashboard unavailable</option>}{links.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label>
@@ -527,6 +532,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {plan.actions.map(a=><section key={a.id}>
           {!!plan.conditions?.length && <label>What needs to be true<select value={a.condition||''} onChange={e=>task(a.id,{condition:e.target.value})}><option value="">Independent action</option>{plan.conditions.map(c=><option value={c.id} key={c.id}>{c.text}</option>)}</select></label>}
           <label>Action<input required value={a.what} onChange={e=>task(a.id,{what:e.target.value})}/></label>
+          <FieldWriter label="Action" value={a.what} apply={what=>task(a.id,{what})}/>
           <label>Owner<input value={a.who} placeholder="Me or a name" onChange={e=>task(a.id,{who:e.target.value})}/></label>
           <div className="mw-pair"><label>Start date<input type="date" value={a.start||''} onChange={e=>task(a.id,{start:e.target.value})}/></label>
           <label>Due date<input type="date" value={a.due} onChange={e=>task(a.id,{due:e.target.value})}/></label></div>

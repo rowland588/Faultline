@@ -1,3 +1,4 @@
+import { assignmentKind, readAssignment } from '../lib/data/assignmentPlan';
 import { deliverableGap, deliverableRequirements } from './deliverableQuality';
 import { manufacturingDesign, instrumentGap } from './manufacturingDesign';
 import type { ReportSection } from '../lib/data/outputs';
@@ -21,7 +22,7 @@ const method: Record<Purpose, string> = {
 };
 
 export function requestedRows(words: string) {
-  const count = /\b(\d{1,3})\s+(?:observations?|rows?|readings?|samples?|runs?|entries)\b/i.exec(words);
+  const count = /\b(\d{1,3})\s+(?:blank\s+)?(?:observations?|rows?|readings?|samples?|runs?|entries)\b/i.exec(words);
   return count ? Number(count[1]) : undefined;
 }
 
@@ -64,6 +65,37 @@ export function fitDocumentSections(
 ) {
   const design = documentDesign(words, kind);
   const quality = deliverableGap(design.requirements, sections);
+  // A field pack has more than one table. Never turn the first
+  // (instructions) table into a blank worksheet.
+  const assignment=assignmentKind(words);
+  if (!quality && assignment && !design.design.plot && !design.design.checks) {
+    const plan = readAssignment(sections);
+    if (plan?.kind === assignment && assignment === 'investigation pack') {
+      let start = 1;
+      const investigation = deliverableRequirements('investigation pack', 'investigation pack');
+      for (const group of plan.groups) {
+        const end = start + group.tasks.length + 2;
+        const gap = deliverableGap(investigation, sections.slice(start, end));
+        if (gap) return {sections, gap: group.tasks[0].name + ' — ' + gap};
+        start = end;
+      }
+      const count = design.rows ?? 10;
+      if (count < 1 || count > 100)
+        return { sections, gap: 'Choose 1 to 100 rows per investigation or use a workbook.' };
+      // Expand each blank grid in the editable edition too. Preserve different
+      // headings and explicit row counts across independently measured areas.
+      const fitted = sections.map(s => {
+        const lines = s.text?.trim().split(/\r?\n/);
+        if (!lines || !/^\|[_\s|]+\|$/.test(lines[2]?.trim() ?? '')) return s;
+        if (design.rows === undefined && lines.length > 3) return s;
+        return { ...s, text: [...lines.slice(0,2), ...Array<string>(count).fill(lines[2])].join('\n') };
+      });
+      return { sections: fitted, gap: undefined };
+    }
+    if (!design.capture && plan?.kind === assignment) return { sections, gap: undefined };
+    if (assignment === 'investigation pack' || (!design.capture && /^(?:assignment brief|A3 brief)$/i.test(assignment)))
+      return { sections, gap: 'Rebuild the full A3 draft with the requested opening section, work table, review and, for each investigation, a separate recording table with blank writable cells.' };
+  }
   if (quality || !design.capture) return { sections, gap: quality };
   const rows = design.rows ?? 8;
   if (rows < 1 || rows > 100)

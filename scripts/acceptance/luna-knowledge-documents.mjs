@@ -470,6 +470,74 @@ try {
     await player.locator('.scene:visible').getByText(/amber tray/).first().waitFor();
     console.log('PASS corrected spoken brief to editable training and playable film. Saved scene content, ownership, pause, next and unchanged source checked. Simulated model.');
   }
+  if(!origin&&!phone){
+    // One request, two investigations. A fill-in record is not a list of tasks.
+    {
+      const cid='press-line-assignments';
+      await page.evaluate(async id=>{
+        const db=await import('/src/db.ts');
+        const {newConversation}=await import('/src/colleague/conversation.ts');
+        await db.putStudy(newConversation({id,name:'Shift evidence',at:Date.now()}));
+      },cid);
+      await page.goto('about:blank');await t.go('#/ai?c='+cid);
+      const section=(heading,text)=>({kind:'text',heading,text});
+      const title='Press shop   /   Two checks before the next review';
+      const work=[
+        section('Investigation pack','Find where parts are lost and where a change of tool holds up the next order. Bring the evidence to the shift review.'),
+        section('Blanking   /   Quantify split edges','| Step | What to do | How to check |\n| --- | --- | --- |\n| Follow the part | Trace one batch from the blanking press to the check station. | Match the batch and material on both records. |\n| Separate the defects | Count parts with split edges separately from surface marks. | Count each part once at first detection. |\n| Check the pattern | Compare the same gauge and die across shifts. | Show the inspected count as well as the defects. |\n| Test the explanation | Compare incoming edge condition and die history on matched batches. | Flag any batch with no incoming check. |'),
+        section('Shift review   /   Which batch should we trace first?','Bring the batch with the largest verified loss and the gaps in coverage. Agree who checks the first suspected cause.'),
+        section('Record counts for one batch per row. Keep unchecked parts separate.','| Batch and shift | Die | Inspected (parts) | Split edges (parts) |\n| --- | --- | --- | --- |\n| ___ | ___ | ___ | ___ |'),
+        section('Forming   /   Locate the wait at changeover','| Step | What to do | How to check |\n| --- | --- | --- |\n| Set the boundary | Use the last conforming part and the first approved part on the next order. | Confirm that both timestamps use the same clock. |\n| Follow the wait | Record the start and finish of each wait. | Keep work done in parallel out of the total. |\n| Compare similar runs | Match the tool family and change type before comparing elapsed time. | Keep planned trials separate. |\n| Challenge the cause | Compare tool availability with approval timestamps. | Establish which constraint was active while the press waited. |'),
+        section('Shift review   /   Where is the avoidable delay?','Bring one timed sequence and one comparable run. Choose a follow-up check before changing the standard.'),
+        section('Use one line per wait. Mark gaps in the timing record.','| Order | Wait began | Wait ended | Delay (min) | Evidence |\n| --- | --- | --- | --- | --- |\n| ___ | ___ | ___ | ___ | ___ |'),
+      ];
+      scripted=[
+        {ok:true,calls:[{id:'plan',name:'build_report',input:{title,sections:work}}],assistant:{v:1,rounds:['plan']}},
+        {ok:true,reply:'The draft is ready to review.'},
+      ];
+      const at=calls.length;
+      await ask('Make me an A3 investigation pack for the press shop. Investigate split edges at blanking and changeover delays at forming. Include a recording grid and 3C review for each.');
+      const doc=page.locator('[data-report-doc]:visible').first();
+      await doc.waitFor();
+      assert.match(JSON.stringify(calls.slice(at)),/A3 landscape PDF/);
+      await doc.locator('.ai-report-download summary').click();
+      const [download]=await Promise.all([page.waitForEvent('download',{timeout:45000}),doc.locator('[data-report-pdf]').click()]);
+      const file=await download.path();
+      const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const pdf=await getDocument({data:new Uint8Array(await readFile(file)),useSystemFonts:true}).promise;
+      const pages=[];
+      try{
+        for(let i=1;i<=pdf.numPages;i++){
+          const sheet=await pdf.getPage(i);
+          const {width,height}=sheet.getViewport({scale:1});
+          assert.ok(Math.abs(width-1191)<2&&Math.abs(height-842)<2,'A3 landscape');
+          pages.push((await sheet.getTextContent()).items.map(item=>item.str).join(' ').replace(/\s+/g,' '));
+        }
+      }finally{await pdf.destroy();}
+      assert.equal(pages.length,6);
+      for(const n of [0,3]){
+        assert.match(pages[n],/Shift review/);
+        assert.match(pages[n+1],/OBSERVATION RECORD/);
+        assert.match(pages[n+2],/Concern\s+Cause\s+Countermeasure/);
+        assert.match(pages[n+2],/First priority\s+Owner\s+Due/);
+      }
+      assert.match(pages[1],/Split edges \(parts\)/);
+      assert.match(pages[4],/Delay \(min\)/);
+      assert.doesNotMatch(pages[4],/Split edges \(parts\)/);
+      const saved=await page.evaluate(async id=>{
+        const db=await import('/src/db.ts');
+        const {outputsOfConversation}=await import('/src/capabilities/data.ts');
+        return outputsOfConversation(await db.getStudy(id)).reports;
+      },cid);
+      assert.equal(saved.length,1);
+      assert.deepEqual(saved[0].sections.map(s=>s.text),work.map((s,i)=>{
+        if(i!==3&&i!==6)return s.text;
+        const [labels,rule,blank]=s.text.split('\n');
+        return [labels,rule,...Array(10).fill(blank)].join('\n');
+      }));
+      console.log('PASS two A3 investigations with distinct records, checks, units and blank 3C sheets. Simulated writer.');
+    }
+  }
   assert.deepEqual(t.errors, []);
 } catch (e) {
   console.error((await page.locator('body').innerText().catch(() => '')).slice(-1700));

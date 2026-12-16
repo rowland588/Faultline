@@ -1,3 +1,4 @@
+import {FieldWriter} from '../ui/FieldWriter';
 /* Raise an action straight from the Pareto board. The drill just told you
  * where the pain is ("size changes, on the filler") — this records the
  * countermeasure right there, tagged with that target, before it can escape
@@ -115,6 +116,7 @@ export function ActionComposer({ wsId, path, caseId, onRaised }: { wsId: string;
       <textarea className="text-area" autoFocus rows={2} maxLength={300} value={problem}
         placeholder="e.g. Run a SMED workshop on the size change…"
         onChange={e => setProblem(e.target.value)} />
+        <FieldWriter label="Countermeasure" value={problem} limit={300} apply={setProblem}/>
       {home && (
         <div style={{ marginTop: 8 }}>
           <BoneChips value={bone} optional onChange={k => { setPillar(k); setPillarSet(true); }} />

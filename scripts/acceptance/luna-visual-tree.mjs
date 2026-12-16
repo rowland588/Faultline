@@ -41,6 +41,51 @@ try {
   await focused.fill('Variation is measured');await focused.press('Enter');
   await focused.fill('Check a batch');await focused.press('Enter');
   await focused.fill('Compare shifts');
+  // The writing control works on one selected field, without the rest of the tree.
+  {
+    const requests=[];
+    let answer={draft:'Trace each pack against the production order.'};
+    const route=async r=>{
+      requests.push(r.request().postDataJSON());
+      await r.fulfill({json:{ok:true,reply:JSON.stringify(answer)}});
+    };
+    await page.route('**/functions/v1/assist',route);
+    const writer=page.locator('dialog.luna-write');
+    const choose=name=>writer.getByRole('button',{name,exact:true}).click();
+    const preview=writer.getByLabel('Suggested wording');
+    const step=panel.getByLabel('Step 1.2',{exact:true});
+    await step.fill('');
+    await click('Write with Luna · Step 1.2');
+    assert.ok(await writer.getByRole('button',{name:'Draft'}).isDisabled());
+    await writer.getByLabel('What should this say?').fill('Ask them to trace a pack to the order.');
+    await choose('Draft');
+    await preview.waitFor();
+    assert.equal(await step.inputValue(),'');
+    assert.equal(await preview.inputValue(),answer.draft);
+    assert.doesNotMatch(JSON.stringify(requests),/Sample Bakery|Variation is measured|Reduce giveaway|Compare shifts/);
+    assert.equal(requests.length,1);
+    await preview.fill('Trace the pack to its order.');
+    await choose('Use wording');
+    assert.equal(await step.inputValue(),'Trace the pack to its order.');
+    const original='may be 7 kg off same batch';
+    await step.fill(original);
+    answer={draft:'The batch was short by 9 kg.'};
+    await click('Improve with Luna · Step 1.2');
+    await choose('Improve');
+    await writer.getByText(/figures or units changed/).waitFor();
+    assert.equal(await step.inputValue(),original);
+    answer={draft:'The batch may be short by 7 kg.'};
+    await choose('Improve');
+    await preview.waitFor();
+    assert.equal(await preview.inputValue(),answer.draft);
+    assert.ok((await writer.evaluate(d=>d.scrollWidth<=d.clientWidth)));
+    await choose('Cancel');
+    assert.equal(await step.inputValue(),original);
+    assert.equal(rows.length,0);
+    await step.fill('Compare shifts');
+    await page.unroute('**/functions/v1/assist',route);
+    console.log('PASS field-level draft, editable preview, reject changed kg, retry, cancel and no implicit save. Scripted replies.');
+  }
   assert.equal(await panel.locator('.vt-step').count(),2);
   assert.ok(await t.wide()<=0);
   await click('Fold all');assert.equal(await panel.locator('.vt-step').count(),0);

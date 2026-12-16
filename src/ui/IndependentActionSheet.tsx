@@ -1,3 +1,4 @@
+import {FieldWriter} from './FieldWriter';
 import {LocationControl} from './LocationPicker';
 import {workLocation} from '../lib/workLocation';
 /** Personal and line actions: the work, owner/date, progress and outcome, without a project method to set up. */
@@ -31,7 +32,9 @@ export function IndependentActionSheet({row,onClose}:{row:PaceTodoRow;onClose:()
     <div className="qs" data-independent-action={row.id}>
       <fieldset className="ax-fs" disabled={!can.edit || busy}>
         <label className="field"><span className="field-label">Action</span><textarea className="text-area" aria-label="Action" value={draft.what} onChange={e=>set({what:e.target.value})} rows={2} /></label>
+        <FieldWriter label="Action" value={draft.what} apply={value=>set({what:value})} disabled={!can.edit || busy}/>
         <label className="field"><span className="field-label">Why / finding</span><textarea className="text-area" aria-label="Why this action" value={draft.why} onChange={e=>set({why:e.target.value})} rows={2} /></label>
+        <FieldWriter label="Reason for the action" value={draft.why} apply={value=>set({why:value})} disabled={!can.edit || busy}/>
         <div className="qs-row">
           <label className="field"><span className="field-label">Owner</span><input className="text-input" aria-label="Action owner" value={draft.who} onChange={e=>set({who:e.target.value})} /></label>
           <label className="field"><span className="field-label">Due date</span><input className="text-input" type="date" aria-label="Action due date" value={draft.due ?? ''} onChange={e=>set({due:e.target.value || undefined})} /></label>
@@ -46,8 +49,10 @@ export function IndependentActionSheet({row,onClose}:{row:PaceTodoRow;onClose:()
         <summary>Progress and outcome{draft.state === 'done' ? ' · Done' : draft.state === 'waiting' ? ' · Waiting' : ''}</summary>
         <fieldset className="ax-fs" disabled={!can.edit || busy}>
           <label className="field"><span className="field-label">Progress</span><textarea className="text-area" aria-label="Action progress" value={draft.notes ?? ''} onChange={e=>set({notes:e.target.value})} rows={2} /></label>
+          <FieldWriter label="Progress" value={draft.notes ?? ''} apply={value=>set({notes:value})} disabled={!can.edit || busy}/>
           <label className="field"><span className="field-label">Status</span><select className="text-input" aria-label="Action status" value={draft.state} onChange={e=>set({state:e.target.value as PaceTodoRow['state']})}><option value="todo">To do</option><option value="waiting">Waiting on someone</option><option value="done">Done</option></select></label>
           <label className="field"><span className="field-label">Outcome / what happened</span><textarea className="text-area" aria-label="Action outcome" value={draft.outcome ?? ''} onChange={e=>set({outcome:e.target.value})} rows={2} /></label>
+          <FieldWriter label="Action outcome" value={draft.outcome ?? ''} apply={value=>set({outcome:value})} disabled={!can.edit || busy}/>
           <p className="sub">Completing an action does not verify the improvement. Keep the test or observations that show its result.</p>
         </fieldset>
         <Evidence media={draft.media ?? []} kind="fix" onView={setViewing} onAdd={can.edit ? async refs=>set({media:[...(draft.media ?? []),...refs]}) : undefined} />
