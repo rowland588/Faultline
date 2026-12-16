@@ -1,5 +1,6 @@
+import {changeTree} from '../work/WorkBin';
 import {describe,expect,it} from 'vitest';
-import {linkedWork,progress,reviewDependencies,validLinks,workSources} from '../work/dependencies';
+import {branchLinks,addDependency,supportingWork,linkedWork,progress,reviewDependencies,validLinks,workSources} from '../work/dependencies';
 import {approved} from '../work/review';
 import {emptyPlan,type Stream} from '../work/tracker';
 
@@ -51,5 +52,55 @@ describe('Lever Tree dependencies',()=>{
     const p={...tree.plan,steps:[],dependencies:tree.plan.dependencies!.concat(tree.plan.dependencies!)};
     expect(validLinks(p)).toEqual([{node:'c2',stream:'w'}]);
     expect(source.plan.actions).toHaveLength(1);
+  });
+});
+
+describe('Workstream and tree share a single dependency',()=>{
+  it('links from a card and resolves the exact current task and nested branch',()=>{
+    const updated={...tree,plan:addDependency(tree,source,'a','t')};
+    expect(branchLinks(source,[updated]).map(l=>l.node.text)).toEqual(['Audit the log','Calibrated','Weigh a sample']);
+    expect(()=>addDependency(updated,source,'a','t')).toThrow(/Already/);
+    expect(()=>addDependency(tree,source,'missing','t')).toThrow();
+    expect(()=>addDependency(tree,source,'a','gone')).toThrow();
+    expect(()=>addDependency(tree,{...source,customer:'foreign'},'a','t')).toThrow();
+    expect(()=>addDependency(tree,{...source,owner_id:'foreign'},'a','t')).toThrow();
+    expect(branchLinks(source,[{...tree,customer:'other'},{...tree,owner_id:'other'}])).toEqual([]);
+    expect(branchLinks({...source,plan:{...source.plan,actions:[]}},[tree]).map(l=>l.node.id)).toEqual(['c2']);
+    expect(tree.plan.dependencies).toHaveLength(2);
+  });
+  it('retains earlier private support without adding actions to the business plan',()=>{
+    const work={...source,plan:{...source.plan,supports:'quality/b'}};
+    expect(supportingWork(tree.plan,[work],tree.id)[0].node.key).toBe('2.1.1');
+    expect(supportingWork(tree.plan,[work],'other')).toEqual([]);
+    expect(supportingWork({...tree.plan,steps:[]},[work],tree.id)).toEqual([]);
+    expect(JSON.stringify(approved([tree,work],selected))).not.toContain('Sampling');
+  });
+  it('can restore a standalone tree without changing the source',()=>{
+    const removed={...tree,plan:changeTree(tree.plan,true)};
+    expect(branchLinks(source,[removed])).toEqual([]);
+    expect(()=>changeTree(removed.plan,true)).toThrow();
+    expect(()=>changeTree(tree.plan,false)).toThrow();
+    const restored=changeTree(JSON.parse(JSON.stringify(removed.plan)),false);
+    expect(restored.deletedOn).toBeUndefined();
+    expect(restored.dependencies).toEqual(tree.plan.dependencies);
+    expect(restored.steps).toEqual(tree.plan.steps);
+    expect(source.plan.actions[0].done).toBe(false);
+  });
+  it('archives only the tree in a combined legacy record and keeps later tracker edits',()=>{
+    const plan={...tree.plan,kind:'work' as const,actions:source.plan.actions,evidenceLinks:{work:['work-file'],b:['proof']}};
+    const hidden=changeTree(plan,true);
+    expect(hidden.conditions).toBeUndefined();
+    expect(hidden.outcome).toBeUndefined();
+    expect(hidden.steps).toEqual([]);
+    expect(hidden.actions).toEqual(source.plan.actions);
+    expect(hidden.evidenceLinks).toEqual({work:['work-file']});
+    const updated={...hidden,actions:[{...hidden.actions[0],done:true}],evidenceLinks:{work:['added-later']}};
+    const restored=changeTree(JSON.parse(JSON.stringify(updated)),false);
+    expect(restored.actions[0].done).toBe(true);
+    expect(restored.evidenceLinks).toEqual({work:['added-later'],b:['proof']});
+    expect(restored.dependencies).toEqual(plan.dependencies);
+    expect(restored.steps).toEqual(plan.steps);
+    expect(()=>changeTree({...hidden,outcome:'Another plan'},false)).toThrow();
+    expect(()=>changeTree(source.plan,true)).toThrow();
   });
 });

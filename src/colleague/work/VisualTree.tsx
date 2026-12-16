@@ -1,5 +1,5 @@
 import {Dependencies} from './DependencyPanel';
-import {linkedWork,progress} from './dependencies';
+import {linkedWork,progress,supportingWork} from './dependencies';
 import type {Stream} from './tracker';
 import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
@@ -24,8 +24,8 @@ function Words({label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
-  sources:Stream[];self?:string;
+export function VisualTree({initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  initialNode?:string;sources:Stream[];self?:string;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -34,17 +34,19 @@ export function VisualTree({sources,self,owner,history,setHistory,keep,setKeep,p
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
   const [chat,setChat]=useState(false);
-  const [dependencies,showDependencies]=useState(false);
+  const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
+  const support=supportingWork(plan,sources,self);
   const badge=(node:string,label:string)=>{
     const items=links.filter(i=>i.ref.node===node);
-    if(!items.length&&!dependencies)return null;
+    const count=support.filter(i=>i.node.id===node).length;
+    if(!items.length&&!count&&!dependencies)return null;
     return <button type="button" className="dep-badge" aria-pressed={dependencies&&selected===node} aria-label={'Dependencies for '+label}
       onClick={()=>{select(node);setChat(false);showDependencies(true);}}>
-      {items.length?progress(items):'+ Link work'}
+      {items.length?progress(items):count?count+' supporting':'+ Link work'}
     </button>;
   };
-  const [selected,select]=useState('');
+  const [selected,select]=useState(initialNode||'');
   useLayoutEffect(()=>{
     if(!dependencies||!selected)return;
     const node=Array.from(inner.current?.querySelectorAll<HTMLElement>('[data-vt-node]')||[]).find(el=>el.dataset.vtNode===selected);

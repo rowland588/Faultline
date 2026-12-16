@@ -35,3 +35,13 @@
  .mw .dep-panel label{margin:5px 0}
  .mw .dep-panel .dep-item button{min-height:44px}
 }
+.mw .dep-connect{padding:0 16px 12px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px;overflow-wrap:anywhere}
+.mw .dep-connect>*{min-width:0;max-width:100%}
+.mw .dep-connect .dep-target{display:grid;gap:4px;white-space:normal;text-align:left;border-left:3px solid var(--accent)}
+.mw .dep-target small{font-size:13px;color:var(--dim)}
+.mw .dep-connect .dep-picker{width:100%;box-sizing:border-box}
+.mw .dep-connect select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.mw .dep-support summary,.mw .dep-trash summary{cursor:pointer;padding:12px 0;color:var(--accent);font-weight:650}
+.mw .dep-support .dep-group{padding:10px;margin:8px 0}
+.mw .dep-trash p{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mw .dep-notes{white-space:pre-wrap;overflow-wrap:anywhere}

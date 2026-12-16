@@ -41,6 +41,7 @@ describe('Luna audience demonstration', () => {
   it('demonstrates dependencies without reading private work',async()=>{
     const state=await demoAnswer(startDemo(),'Show me the lever tree dependencies');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Condition','Complete','Waiting']);
+    expect(state?.words).toContain('Link to Lever Tree');
     expect(state?.words).toContain('You choose');
     expect(invokeColleague).not.toHaveBeenCalled();
   });

@@ -1,7 +1,7 @@
-import {AttachedWork} from './DependencyPanel';
-import {reviewDependencies,validLinks,workSources} from './dependencies';
+import {AttachedWork,ConnectWork,SupportingWork} from './DependencyPanel';
+import {addDependency,branchLinks,reviewDependencies,validLinks,workSources} from './dependencies';
 import {customerKey} from '../../lib/customers';
-import {DeleteButton,DeletedActions,deleteTask,moveStream} from './WorkBin';
+import {DeleteButton,DeletedActions,deleteTask,moveStream,moveTree} from './WorkBin';
 import {PrintWork,workPaper,selectionPaper,treePaper} from './PrintWork';
 import {DirectorReview} from './DirectorReview';
 import {TreeEvidence} from './EvidenceFiles';
@@ -58,6 +58,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [title,setTitle]=useState('');
   const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
   const returnTo=useRef('');
+  const [initialNode,focusBranch]=useState('');
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
   const [discuss,setDiscuss]=useState(false);
@@ -173,7 +174,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     return ()=>{current=false;};
   },[client,owner]);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
-    setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
+    focusBranch('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -204,15 +205,34 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     }catch(e){if(n===generation.current)setError(message(e));}
     finally{setBusy(false);}
   };
-  const move=async(row:Stream,remove:boolean)=>{
+  const connect=async(source:Stream,target:Stream,node:string,task?:string)=>{
+    if(busy)return false;
+    const n=generation.current;
+    setBusy(true);setError('');setNotice(undefined);
+    try{
+      const next=addDependency(target,source,node,task);
+      const saved=await saveWork(owner,client,target.title,record(next,'Linked work to branch'),target);
+      if(n!==generation.current)return false;
+      setRows(all=>all.map(s=>s.id===saved.id?saved:s));
+      setNotice({stream:source.id,text:'Dependency saved.'});
+      return true;
+    }catch(e){if(n===generation.current)setError(message(e));return false;}
+    finally{setBusy(false);}
+  };
+  const move=async(row:Stream,remove:boolean,asTree=false)=>{
     if(busy)return;
     const n=generation.current;
     setBusy(true);setError('');
     try{
-      const saved=await moveStream(owner,client,row,remove);
+      const saved=await (asTree?moveTree:moveStream)(owner,client,row,remove);
       if(n!==generation.current)return;
-      setRows(remove?rows.filter(s=>s.id!==row.id):[saved,...rows]);
-      setBin(remove?[saved,...bin]:bin.filter(s=>s.id!==row.id));
+      if(asTree&&saved.plan.kind!=='tree')setRows(all=>all.map(r=>r.id===saved.id?saved:r));
+      else{
+        setRows(remove?rows.filter(s=>s.id!==row.id):[saved,...rows]);
+        setBin(remove?[saved,...bin]:bin.filter(s=>s.id!==row.id));
+      }
+      setPicked(new Set());setReviewId('');setNotice(undefined);
+      if(asTree)setTab('plans');
       setFilter(!remove&&saved.plan.status==='Complete'?'Complete':'Open');
       setView('Workstreams');setCurrent(undefined);setPage('list');
     }catch(e){if(n===generation.current)setError(message(e));}
@@ -253,6 +273,17 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const link=links.find(l=>l.id===plan.dashboard);
   const personal=workSources(rows,owner,customerKey(client));
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
+  const removedTrees=[...bin.filter(s=>s.plan.kind==='tree'),...personal.filter(s=>s.plan.removedTree)];
+  const removedWork=bin.filter(s=>s.plan.kind!=='tree');
+  const deleteTree=(s:Stream)=><DeleteButton key={s.id+'-'+s.revision} label="Lever Tree"
+    detail={'Move “'+s.title+'” to Deleted Lever Trees? '+(s.plan.kind==='tree'?
+      'Its '+s.plan.actions.length+' meeting actions move with it. ':'The workstream and its actions stay in My work. ')+
+      'You can restore the tree and its links. Evidence files stay in place. Unsaved edits will be lost.'}
+    remove={()=>void move(s,true,true)}/>;
+  const openSource=(id:string)=>{
+    const row=personal.find(r=>r.id===id);
+    if(row)edit(row);
+  };
   const options=plans.flatMap(s=>(s.plan.steps||[]).map(a=>({key:s.id+'/'+a.id,label:[s.title,a.what,gradeLabel(gradeFor(s.plan,a.id))].filter(Boolean).join(' · ')})));
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const isWork=tab==='work'||tab==='home';
@@ -288,7 +319,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
 
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
-      {visual && page==='edit'?<VisualTree sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
+      {visual && page==='edit'?<VisualTree initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -331,6 +362,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           <div className="mw-tools"><button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
+          {!!removedTrees.length&&<details className="dep-trash"><summary>Deleted Lever Trees ({removedTrees.length})</summary>
+            {removedTrees.map(row=><p key={row.id}>{row.title}
+              <button type="button" disabled={busy} onClick={()=>void move(row,false,true)}>Restore Lever Tree</button></p>)}
+          </details>}
           {plans.map(s=><div className="mw-plan-page" key={s.id}>
             <div className="mw-tools"><button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
             {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
@@ -338,12 +373,11 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <button disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
               setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length?'select':'preview');
-            }}>Preview for client</button></div>
+            }}>Preview for client</button>{deleteTree(s)}</div>
             {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
-            <AttachedWork row={s} sources={personal} open={id=>{
-              const row=personal.find(r=>r.id===id);
-              if(row)edit(row);
-            }}/>
+            {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
+            <AttachedWork row={s} sources={personal} open={openSource}/>
+            <SupportingWork plan={s.plan} sources={personal} self={s.id} open={openSource}/>
             {s.plan.kind==='tree' && s.plan.actions.length>0 && <details className="mw-agreements">
               <summary>Meeting actions · {s.plan.actions.filter(a=>!a.done).length} open of {s.plan.actions.length}</summary>
               {s.plan.actions.map(a=>{
@@ -372,8 +406,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           </div>
           {view!=='Workstreams'?<Planner rows={personal} view={view} owner={owner} client={client}
             saved={row=>setRows(all=>all.map(s=>s.id===row.id?row:s))} edit={edit}/>:<>
-          {!!bin.length&&<details><summary>Deleted workstreams ({bin.length})</summary>
-            {bin.map(row=><p key={row.id}>{row.title} · {row.plan.actions.length} actions{' '}
+          {!!removedWork.length&&<details><summary>Deleted workstreams ({removedWork.length})</summary>
+            {removedWork.map(row=><p key={row.id}>{row.title} · {row.plan.actions.length} actions{' '}
               <button type="button" onClick={()=>void move(row,false)}>Restore workstream</button></p>)}
           </details>}
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
@@ -394,8 +428,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
               <label>Due date<input type="date" value={actionDraft.due} onChange={e=>setActionDraft({...actionDraft,due:e.target.value})}/></label>
               <button type="submit" className="mw-main" disabled={busy||!actionDraft.what.trim()}>Save action</button>
             </form>}
-            {plans.filter(tree=>tree.id!==s.id&&tree.plan.dependencies?.some(ref=>ref.stream===s.id)).map(tree=>
-              <button type="button" className="mw-linked-tree" key={tree.id} onClick={()=>{edit(tree,true);setVisual(true);}}>Dependency for {tree.title}</button>)}
+            <ConnectWork source={s} trees={plans} busy={busy}
+              save={(target,node,task)=>connect(s,target,node,task)}
+              open={(target,node)=>{edit(target,true);focusBranch(node);setVisual(true);}}/>
             {s.plan.supports&&plans.some(p=>p.id===s.plan.supports?.split('/')[0])&&<button type="button" className="mw-linked-tree" onClick={()=>{const linked=plans.find(p=>p.id===s.plan.supports?.split('/')[0]);if(linked){edit(linked,true);setVisual(true);}}}>Open linked Lever Tree</button>}
           </article>)}</div>}
           </>}
@@ -411,9 +446,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>
         {plan.kind!=='tree' && <div className="mw-tabs">
           <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>Action tracker</button>
-          <button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>
+          {!plan.removedTree&&<button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>}
         </div>}
-        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/></>:<>
+        {tree&&plan.kind!=='tree'&&!plan.conditions?.length&&!plan.outcome&&<p>This builds a new tree for this workstream. To use an existing one, save your work and choose Link to Lever Tree on the workstream.</p>}
+        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/>{current&&plans.some(s=>s.id===current.id)&&deleteTree(current)}</>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
         <PrintWork label="Print workstream" paper={()=>workPaper(client,'My work',[{title,plan}])}/>
         {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
@@ -423,6 +459,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           undo={before&&before.after===plan&&before.name===title&&before.progress===entry?()=>{
             setTitle(before.title);setPlan(before.plan);setEntry(before.entry);remember(undefined);
           }:undefined}/></div>}
+        {current&&branchLinks({...current,plan},plans).map(({tree,node,item})=>
+          <p className="dep-context" key={JSON.stringify([tree.id,node.id,item.ref.task])}>
+            <b>{tree.title} › {node.key} · {node.text}</b><br/>{item.ref.task?item.title:'Whole workstream'} · {item.state}
+          </p>)}
         <Materials items={plan.materials||[]}/>
         <div className="mw-pair"><label>Status<select value={plan.status} onChange={e=>patch({status:e.target.value as Plan['status']})}>{states.map(s=><option key={s}>{s}</option>)}</select></label>
         <label>Review date<input type="date" value={plan.review} onChange={e=>patch({review:e.target.value})}/></label></div>

@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Lever Trees from My work and recovery · 16 December 2026
+
+In My work, use Link to Lever Tree on a saved workstream. Select the tree, condition or step, and either the whole stream or one action. Save dependency updates the selected tree. The card shows the branch, work and current status. Open that row to go directly to the branch and use Unlink and Save tree to disconnect. Earlier private links from the business step field appear under Supporting work on the saved tree. Only selected dependencies enter a client review. Context and review notes stay in the workspace.
+
+Delete Lever Tree on a saved tree requires confirmation. Restore it under Deleted Lever Trees. A standalone tree takes its meeting actions with it. A tree built inside a workstream can be removed separately while personal actions, dates and work evidence remain available. Restore the workstream first if it was also removed.
+
 ## Lever Tree dependencies · 16 December 2026
 
 Open Client workspace → Lever Trees → Open visual tree → Dependencies. Choose a condition or any numbered step, then select a workstream or an individual action from My work. Link work and Save tree. A count on the branch opens the attached list. On a phone the list opens below the diagram. On a larger screen it sits beside it. Expand Dependencies on the saved page to see owners, dates and progress or to open the original work. Unlink and save to remove a reference. A printed A3 stays clear of private work. Use Preview for client, choose individual dependencies and print or present the selection for a separate list.

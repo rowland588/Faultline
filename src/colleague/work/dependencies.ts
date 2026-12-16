@@ -66,3 +66,38 @@ export function dueLabel(item:LinkedWork){
   return (item.ref.task?'Due ':'Review ')+(Number.isNaN(day.valueOf())?item.due:
     day.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}));
 }
+
+// A support link belongs to My work. Show it on the tree without silently
+// converting private follow-ups into formal dependencies or counting them twice.
+export function supportingWork(plan:Plan,sources:Stream[],self?:string){
+  if(!self)return [];
+  const nodes=outline(plan).slice(1);
+  return sources.flatMap(row=>{
+    const node=nodes.find(n=>row.plan.supports===self+'/'+n.id);
+    if(!node||row.id===self||row.plan.deletedOn||row.plan.collection||row.plan.kind==='tree')return [];
+    return [{node,row}];
+  });
+}
+
+export function branchLinks(source:Stream,trees:Stream[]){
+  if(!workSources([source],source.owner_id,source.customer).length)return [];
+  return trees.flatMap(tree=>{
+    const p=tree.plan;
+    if(tree.owner_id!==source.owner_id||tree.customer!==source.customer||p.deletedOn||p.collection||p.removedTree)return [];
+    const nodes=outline(p).slice(1);
+    return linkedWork(p,[source],tree.id).flatMap(item=>{
+      const node=nodes.find(n=>n.id===item.ref.node);
+      return node&&item.ref.stream===source.id&&item.state!=='Unavailable'?[{tree,node,item}]:[];
+    });
+  });
+}
+
+export function addDependency(tree:Stream,source:Stream,node:string,task?:string){
+  const ref={node,stream:source.id,...(task?{task}:{})};
+  const p=tree.plan;
+  if(p.collection||p.deletedOn||p.removedTree||!workSources([source],tree.owner_id,tree.customer).length||
+    !outline(p).slice(1).some(n=>n.id===node)||(task?!source.plan.actions.some(a=>a.id===task):tree.id===source.id))
+    throw Error('Select a current branch and work item in this workspace.');
+  if(p.dependencies?.some(r=>linkId(r)===linkId(ref)))throw Error('Already linked.');
+  return {...p,dependencies:[...(p.dependencies||[]),ref]};
+}
