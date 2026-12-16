@@ -1,3 +1,6 @@
+import {WorkspaceLuna,newSession} from './WorkspaceLuna';
+import {setting,readLayout} from './WorkspaceStudio';
+import {reviewWorkspace,sections,type Layout} from './workspaceReview';
 import {AttachedWork,ConnectWork,SupportingWork} from './DependencyPanel';
 import {addDependency,branchLinks,reviewDependencies,validLinks,workSources} from './dependencies';
 import {customerKey} from '../../lib/customers';
@@ -14,7 +17,7 @@ import {Findings} from './Findings';
 import type {Destination} from './briefing';
 import {TreeTalk} from './TreeTalk';
 import {Materials} from './Materials';
-import {useImperativeHandle,useEffect,useRef,useState} from 'react';
+import {useMemo,useImperativeHandle,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient,activeClientNow,PERSONAL,setActiveClient} from '../../lib/activeClient';
 import {nav} from '../../state/useRoute';
@@ -57,6 +60,25 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [plan,setPlan]=useState(emptyPlan);
   const [title,setTitle]=useState('');
   const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
+  const [assistant,setAssistant]=useState<'Ask'|'Briefing'>();
+  const [session,resetSession]=useState(newSession);
+  const [workDraft,resetDraft]=useState({input:''});
+  const [compact,setCompact]=useState(()=>window.matchMedia('(max-width:1049px)').matches);
+  const layoutKey=setting(owner,customerKey(client));
+  const [config,configure]=useState(()=>readLayout(layoutKey));
+  const launchLuna=useRef<HTMLButtonElement>(null);
+  const closeAssistant=()=>{setAssistant(undefined);requestAnimationFrame(()=>launchLuna.current?.focus());};
+  useEffect(()=>{
+    const media=window.matchMedia('(max-width:1049px)');
+    const sync=()=>setCompact(media.matches);
+    media.addEventListener('change',sync);
+    return ()=>media.removeEventListener('change',sync);
+  },[]);
+  useEffect(()=>{configure(readLayout(layoutKey));setAssistant(undefined);resetSession(newSession());},[layoutKey]);
+  const applyLayout=(l:Layout)=>{
+    try{localStorage.setItem(layoutKey,JSON.stringify(l));configure(l);return true;}
+    catch{return false;}
+  };
   const returnTo=useRef('');
   const [initialNode,focusBranch]=useState('');
   const [visual,setVisual]=useState(false);
@@ -98,7 +120,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
+    const close=()=>{setAssistant(undefined);resetSession(newSession());generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
@@ -114,6 +136,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   },[page,tab]);
   const back=()=>{
     if(busy)return;
+    if(page==='list'&&assistant){closeAssistant();return;}
     setError('');
     if(page==='select'&&reviewId){
       const row=rows.find(r=>r.id===reviewId);
@@ -128,7 +151,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     setNotice(undefined);
   };
   const open=(target?:Destination)=>{
-    setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setAssistant(undefined);resetSession(newSession());setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -174,7 +197,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     return ()=>{current=false;};
   },[client,owner]);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
-    focusBranch('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
+    setAssistant(undefined);resetDraft({input:''});focusBranch('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -260,7 +283,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   }}/>{text}</label>;
   const reviewLinks=useReviewEvidence(client,owner,(page==='select'||page==='preview')&&rows.some(s=>s.plan.evidenceLinks));
   const startBrief=()=>{
-    setReviewId('');setPicked(new Set());setPage('director');reload();
+    setAssistant(undefined);setReviewId('');setPicked(new Set());setPage('director');reload();
   };
   const items=approved(rows,picked,reviewLinks);
   const emptyTree=items.some(i=>i.outcome&&!i.branches.length);
@@ -286,6 +309,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   };
   const options=plans.flatMap(s=>(s.plan.steps||[]).map(a=>({key:s.id+'/'+a.id,label:[s.title,a.what,gradeLabel(gradeFor(s.plan,a.id))].filter(Boolean).join(' · ')})));
   const active=personal.filter(s=>s.plan.status!=='Complete');
+  const reviewNow=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
+  const firstAreas=[...areas].sort((a,b)=>Number(b[0]===config.first)-Number(a[0]===config.first));
   const isWork=tab==='work'||tab==='home';
   const openActions=active.reduce((count,row)=>count+row.plan.actions.filter(a=>!a.done).length,0);
   const dueCount=active.filter(r=>attention(r.plan)).length;
@@ -330,7 +355,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           if(n===generation.current)setRows(r=>[saved,...r]);
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
-      <header><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
+      <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
+      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():setAssistant('Ask')}>Luna</button>}
       {client&&page==='list'&&<button type="button" className="mw-switch" disabled={busy} onClick={chooseClients}>Switch client</button>}
       <button disabled={busy} onClick={back}>{page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
@@ -346,9 +372,16 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             setActiveClient(c);
           }}>{c}<Icon name="chevron" size={18}/></button>):!addingClient&&<p>Add a client to get started.</p>}
       </section>:page==='list'?<>
-        <div ref={el=>{if(el)el.inert=busy;}}>
+        {ready&&assistant&&<WorkspaceLuna key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
+          config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
+          open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
+        <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
+        {tab==='home'&&ready&&<div className="wa-pulse"><small>Private briefing</small>
+          {config.cards.slice(0,3).map(k=><button key={k} onClick={()=>setAssistant('Briefing')}><b>{reviewNow.buckets[k].length}</b>{sections[k]}</button>)}
+          <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
+        </div>}
         <nav className={tab==='home'?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
-          {areas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
+          {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
             aria-pressed={key==='work'?isWork:tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
             <Icon name={icon} size={17}/><span>{label}</span>
           </button>)}
@@ -452,7 +485,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/>{current&&plans.some(s=>s.id===current.id)&&deleteTree(current)}</>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
         <PrintWork label="Print workstream" paper={()=>workPaper(client,'My work',[{title,plan}])}/>
-        {discuss&&<div className="mw-discuss"><TreeTalk book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
+        {discuss&&<div className="mw-discuss"><TreeTalk draft={workDraft} book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}
           work={{entry,apply:(after,name,progress)=>{
             remember({plan,title,entry,after,name,progress});setPlan(after);setTitle(name);setEntry(progress);
           }}}

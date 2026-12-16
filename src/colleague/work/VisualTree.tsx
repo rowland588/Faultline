@@ -3,7 +3,8 @@ import {linkedWork,progress,supportingWork} from './dependencies';
 import type {Stream} from './tracker';
 import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
-import {TreeTalk} from './TreeTalk';
+import {branchContext} from './branchContext';
+import {TreeTalk,type TalkDraft} from './TreeTalk';
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {Plan} from './tracker';
 import {Sheet,pageFor} from './Sheet';
@@ -33,6 +34,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
 }){
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
+  const draft=useRef<TalkDraft>({input:''});
   const [chat,setChat]=useState(false);
   const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
@@ -116,6 +118,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
       <button className="mw-main" onClick={()=>{setPaper(false);showDependencies(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
       <button onClick={back} disabled={busy}>Back to editor</button>
       <button onClick={()=>{setChat(false);showDependencies(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
+      {chat&&<button className="vt-check-work" onClick={()=>{setChat(false);showDependencies(true);}}>Check linked work</button>}
       {reviewTree}
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
@@ -176,7 +179,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
     {dependencies&&<Dependencies key={selected} sources={sources} self={self} plan={plan} node={selected}
       select={id=>{select(id);if(id)setFold([]);}}
       patch={change} close={()=>showDependencies(false)}/>}
-    {chat&&<TreeTalk book={{client,patch:change,keep,setKeep}} plan={plan} title={title} selected={selected} privateWork={privateWork}
+    {chat&&<TreeTalk draft={draft.current} branches={branchContext(plan,selected,sources,self)} book={{client,patch:change,keep,setKeep}} plan={plan} title={title} selected={selected} privateWork={privateWork}
       undo={undo.length?revert:undefined} history={history} setHistory={setHistory}
       apply={(next,id)=>{setFold([]);select(id);if(id)focus(id);change(next);}}/>}
     </div>

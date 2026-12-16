@@ -4,7 +4,7 @@ import {date,memory,type Pin,type Reading,type Source} from './continuity';
 import type {Plan} from './tracker';
 
 export type Notebook={client:string;patch:(p:Partial<Plan>)=>void;keep:boolean;setKeep:(v:boolean)=>void};
-export function MemoryPanel({book,plan,node,history}:{book:Notebook;plan:Plan;node:string;history:string[]}){
+export function MemoryPanel({book,plan,node,history,linked}:{linked?:number;book:Notebook;plan:Plan;node:string;history:string[]}){
   const [open,toggle]=useState(false);
   const [items,set]=useState<Source[]|null>();
   const [index,choose]=useState('');
@@ -31,7 +31,7 @@ export function MemoryPanel({book,plan,node,history}:{book:Notebook;plan:Plan;no
   }
   const words=[...history].reverse().find(s=>s.startsWith('You · '));
   return <details className="luna-memory" onToggle={e=>toggle(e.currentTarget.open)}>
-    <summary>Memory &amp; evidence · {entries.length}</summary>
+    <summary>{linked?'Notes · '+entries.length+' / Evidence links · '+linked:'Memory & evidence · '+entries.length}</summary>
     <label><input type="checkbox" checked={book.keep} onChange={e=>book.setKeep(e.target.checked)}/> Keep last 8 messages on save</label>
     <small>Private to this {node?'selection':plan.kind==='tree'?'tree':'workstream'}. Save the draft to keep changes. Luna can use entries in your private briefing.</small>
     <select aria-label="Entry type" value={kind} onChange={e=>select(e.target.value as Pin['kind'])}>

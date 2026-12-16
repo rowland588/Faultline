@@ -286,6 +286,13 @@ export async function demoAnswer(
       {label:'Line B',value:'20 units short · 35 stop minutes'}
     ]},words:'The corrected workbook adds 15 units. That changes the figures, but we still need to test whether the adjustment worked. On Line B, compare output per running minute for the same product before and after the change.'};
   }
+  if (/\b(?:design my workspace|workspace briefing|private workspace assistant)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Review before a shift meeting',rows:[
+      {label:'Grade',value:'10% · In its infancy'},
+      {label:'Evidence',value:'One linked photo · contents unchecked'},
+      {label:'Next check',value:'Compare both shifts at the same pack weight'}
+    ]},words:'Open Luna inside your workspace and choose Briefing. I can take you to the branch behind a gap. A linked photo alone cannot establish the result. Design lets you preview a new briefing order and a calculator before you apply it. This is a fictional example.'};
+  }
   if (/\b(?:dependencies|what does this branch depend on)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Reliable pack weights',rows:[
       {label:'Condition',value:'Both shifts weigh packs consistently'},

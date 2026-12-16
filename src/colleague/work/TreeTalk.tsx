@@ -1,3 +1,4 @@
+import {inspectBranch,type BranchFacts} from './branchContext';
 import {MemoryPanel,type Notebook} from './MemoryPanel';
 import {quickAnswer,recall} from './continuity';
 import {dayPrompt} from './briefing';
@@ -10,12 +11,15 @@ import {outline,prompt,proposalFor} from './treeAdvice';
 import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
-export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+export type TalkDraft={input:string;top?:number;follow?:boolean};
+export function TreeTalk({draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  draft?:TalkDraft;branches?:BranchFacts;scope?:string;
   quickReview?:(command:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
-  const [input,setInput]=useState('');
+  const [input,write]=useState(draft?.input||'');
+  const setInput=(value:string)=>{if(draft)draft.input=value;write(value);};
   const latest=useRef(plan);latest.current=plan;
   const [pending,setPending]=useState<Suggestion>();
   const [busy,setBusy]=useState(false);
@@ -29,8 +33,14 @@ export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,t
   const request=useRef<AbortController>();
   const log=useRef<HTMLDivElement>(null);
   const current=work?undefined:outline(plan).find(n=>n.id===selected);
-  useEffect(()=>()=>{ear.current?.abort();ear.current=undefined;request.current?.abort();window.speechSynthesis?.cancel();},[]);
-  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[history,pending,partial]);
+
+  const follow=useRef(draft?.follow??true);
+  useEffect(()=>{
+    const el=log.current;
+    if(el)el.scrollTop=follow.current?el.scrollHeight:(draft?.top||0);
+  },[history,pending,partial,draft]);
+  useEffect(()=>()=>{request.current?.abort();ear.current?.abort();ear.current=undefined;window.speechSynthesis?.cancel();},[scope]);
+  useEffect(()=>{setListening(false);},[scope]);
   const say=(text:string)=>{
     if(!window.speechSynthesis)return;
     window.speechSynthesis.cancel();
@@ -54,6 +64,7 @@ export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,t
   const send=async(value:string,read=voice)=>{
     const question=value.trim();
     if(!question||busy||latest.current!==plan)return;
+    follow.current=true;
     setInfo('');
     const command=question.toLowerCase().replace(/[.!?]+$/,'').replace(/^luna,? +/,'');
     if(pending&&!pending.personal&&!stale&&/^(apply changes|apply the changes|apply it)$/.test(command)){
@@ -74,16 +85,17 @@ export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,t
     setBusy(true);setPending(undefined);
     try{
       if(checkSnapshot && !await checkSnapshot()){
-        setInfo('The evidence changed or is unavailable. Reopen the briefing to check it.');return;
+        setInfo(scope?'Saved work changed or is unavailable. Refresh before continuing.':'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
       }
       if(controller.signal.aborted)return;
-      const immediate=quickReview?.(command)||((book||daily)&&quickAnswer(command,daily??recall(plan,current?.id)));
+      const notes=(book||daily)?quickAnswer(command,daily??recall(plan,current?.id)):undefined;
+      const immediate=quickReview?.(command)||(branches&&inspectBranch(command,branches,notes))||notes;
       if(immediate){
         setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
         if(read&&!muted.current)say(immediate);
         return;
       }
-      const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question);
+      const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
       const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read},brief?(part)=>{
@@ -138,17 +150,21 @@ export function TreeTalk({quickReview,checkSnapshot,daily,book,brief,work,plan,t
   return <section className="vt-talk" aria-label={brief?'Discuss my day':work?'Discuss workstream':'Discuss tree'}>
     <b>Discuss with Luna</b>
     <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
-    <div className="vt-log" role="log" ref={log}>
-      {!history.length&&<p>{brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. Only this tree and our discussion go to Luna.'}</p>}
+    <div className="vt-log" role="log" ref={log} onScroll={e=>{
+      const el=e.currentTarget;
+      follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;
+      if(draft){draft.top=el.scrollTop;draft.follow=follow.current;}
+    }}>
+      {!history.length&&<p>{brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
       {partial&&<p>Luna · {partial}</p>}
     </div>
-    {book&&<MemoryPanel key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
+    {book&&<MemoryPanel linked={branches?.[0]?.fileLinks} key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={busy?!request.current:!listening&&!!input.trim()} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');muted.current=voice;setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
