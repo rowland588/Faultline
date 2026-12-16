@@ -235,7 +235,14 @@ export async function demoAnswer(
   if (/\b(?:compare (?:our |the |my )?(?:two |both |last two )?(?:walks|visits)|what changed between (?:the |our )?(?:two )?(?:walks|visits))\b/.test(s)) {
     const {visitChanges}=await import('./walkVisits');
     const reading=(day:string,n:number)=>[{day,text:'On the North wrapper I weighed '+n+' kg of bread waste over one hour.'}];
-    const [change]=visitChanges(reading('2026-12-14',16),reading('2026-12-15',12));
+    const before=reading('2026-12-14',16),after=reading('2026-12-15',12);
+    if(/different (?:lines|machines)|moved (?:line|machine)/.test(s)){
+      const changes=visitChanges(before.map(o=>({...o,location:'north-1'})),after.map(o=>({...o,location:'north-2'})));
+      if(!changes.length)return {...state,playing:false,view:'analysis',analysis:{question:'Example · Different wrappers',rows:[
+        {label:'Line 1 · one hour',value:'16 kg'},{label:'Line 2 · one hour',value:'12 kg'},{label:'Like-for-like change',value:'Not established'}
+      ]},words:'These are different wrappers. I cannot attribute a change to the adjustment. Repeat on the same line, with matched product and throughput.'};
+    }
+    const [change]=visitChanges(before,after);
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Two walks at the North wrapper',rows:[
       {label:'First hour · rye',value:change.from+' kg'},
       {label:'Second hour · different loaf',value:change.to+' kg'},

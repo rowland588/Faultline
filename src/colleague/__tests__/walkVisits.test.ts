@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest';
-import {referencesEarlierWalk,visitChanges} from '../walkVisits';
+import {referencesEarlierWalk,visitChanges,visitLocation} from '../walkVisits';
 import {skipWalkEvidence} from '../walkReport';
 import {discussWalk} from '../walkPartner';
+import {newConversation,type ColleagueTurn} from '../conversation';
 
 const reading=(text:string)=>({text,day:'2026-12-15'});
 const first=reading('On the North wrapper I weighed 16 kg of bread waste over one hour.');
@@ -18,6 +19,19 @@ it('does not merge uncertain observations, stations, repeated readings or incomp
   }
   expect(visitChanges([first,first],[again])).toEqual([]);
 });
+it('does not compare identical language recorded at different or unknown locations',()=>{
+  const generic=(n:number)=>reading('We weighed '+n+' kg of scrap over one hour.');
+  // A newer walk at a different location is not proof that the earlier machine improved.
+  expect(visitChanges([{...first,location:'line-A'}],[{...again,location:'line-B'}])).toEqual([]);
+  expect(visitChanges([{...first,location:'line-A'}],[again])).toEqual([]);
+  expect(visitChanges([generic(18)],[generic(12)])).toEqual([]);
+  expect(visitChanges([reading('At the wrapper I weighed 18 kg of scrap over one hour.')],[reading('At the wrapper I weighed 12 kg of scrap over one hour.')])).toEqual([]);
+  expect(visitChanges([{...generic(18),location:'line-A',stationKnown:true}],[{...generic(12),location:'line-A',stationKnown:true}])).toMatchObject([{difference:6,direction:'lower'}]);
+  expect(visitChanges([{...first,locationConflict:true}],[again])).toEqual([]);
+  const rack=(n:number,location:string)=>({...reading('We counted '+n+' racks of rework over one hour.'),location,stationKnown:true});
+  expect(visitChanges([rack(37,'anodising-1')],[rack(28,'anodising-1')])).toMatchObject([{difference:9,unit:'racks'}]);
+  expect(visitChanges([rack(37,'anodising-1'),rack(40,'anodising-2')],[rack(28,'anodising-1')])).toEqual([]);
+});
 it('does not verify a change when either visit contains an unresolved explicit correction',()=>{
   const uncertain=reading('Actually, I meant 10 kg, not 12.');
   expect(visitChanges([first],[again,uncertain])).toEqual([]);
@@ -30,4 +44,16 @@ it('allows a direct request during quiet capture and excludes it from observatio
     expect(skipWalkEvidence(q)).toBe(true);
   }
   expect(skipWalkEvidence('The team changed the rolls since our last visit.')).toBe(false);
+});
+
+it('uses the recorded stop at observation time, not the current place',()=>{
+  const walk=newConversation({id:'w',name:'walk',at:10,note:true,startedWalk:true});
+  const a={at:10,how:'picked' as const,lineId:'old',line:'Line A',machine:'Wrapper'};
+  const b={at:30,how:'picked' as const,lineId:'new',line:'Line B',machine:'Wrapper'};
+  walk.facts={...walk.facts,...{walk:[a,b],position:b}};
+  const turn=(at:number):ColleagueTurn=>({id:String(at),at,kind:'typed',text:'We measured scrap'});
+  expect(visitLocation(walk,turn(20))).toMatchObject({stationKnown:true,place:'Line A › Wrapper'});
+  expect(visitLocation(walk,turn(40))).toMatchObject({stationKnown:true,place:'Line B › Wrapper'});
+  expect(visitLocation(walk,turn(20)).location).not.toBe(visitLocation(walk,turn(40)).location);
+  expect(visitLocation(walk,turn(5))).toEqual({});
 });
