@@ -12,7 +12,9 @@ export type WorkspaceDraft={
   owner:string; customer:string; base?:Stream; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
+export type Choice={kind:string;ids:string[]};
 type Context={
+  choice?:Choice;choose?:(next?:Choice)=>void;
   owner:string;client:string;rows:Stream[];history:string[];current?:WorkspaceDraft;
   replace:(d?:WorkspaceDraft)=>void;
   persist:(draft:WorkspaceDraft)=>Promise<Stream>;
@@ -60,7 +62,20 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const stored=(base:Stream):WorkspaceDraft=>({base,owner,customer,title:base.title,plan:base.plan,dirty:false});
   const blocked='You have an unsaved draft. Save it or say “discard draft” before starting another.';
   const changed='The saved version has changed. Close this draft and reopen the latest version.';
+  // Resolve the answer locally against the exact offered records. A title
+  // can itself look like a command. Never treat a selection as a write.
+  if(ctx.choice&&!open){
+    const {kind,ids}=ctx.choice;
+    if(/^cancel$/i.test(cmd)){ctx.choose?.();return 'Cancelled.';}
+    const named=available.filter(r=>ids.includes(r.id)&&same(r.title,cmd.replace(/^["“]|["”]$/g,'')));
+    if(named.length>1){ctx.choose?.();return 'These titles are identical. Please check them in the editor.';}
+    if(!named.length)return 'Which '+kind+'? Say the full title or “cancel”.';
+    if(current?.dirty)return blocked;
+    ctx.choose?.();replace(stored(named[0]));
+    return 'Opened “'+named[0].title+'” here.';
+  }
   if(current&&dismiss.test(cmd)){
+    if(words.trim().endsWith('?'))return 'Your draft is still open.';
     if(current.dirty&&!/^discard/i.test(cmd))return blocked;
     replace();return current.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
@@ -82,7 +97,14 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const [,kind,name]=open;
     const matches=available.filter(r=>(r.plan.kind==='tree')===(kind.toLowerCase()==='lever tree')&&
       (!name||same(r.title,name.replace(/^["“]|["”]$/g,''))));
-    if(matches.length!==1)return matches.length?'Which one? Say its full title.':'I couldn’t find that in this workspace.';
+    ctx.choose?.();
+    if(!matches.length)return 'I couldn’t find that in this workspace.';
+    if(matches.length>1){
+      if(name)return 'Which one? These titles are identical. Please check them in the editor.';
+      replace();
+      ctx.choose?.({kind:kind.toLowerCase(),ids:matches.map(r=>r.id)});
+      return 'Which '+kind.toLowerCase()+'? Say the full title or “cancel”.';
+    }
     replace(stored(matches[0]));
     return 'Opened “'+matches[0].title+'” here.';
   }

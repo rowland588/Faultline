@@ -73,6 +73,11 @@ it('requires a specific customer and revision and never saves a question',async(
   const context={owner,client,current,rows:[base],history:[],replace:()=>{throw Error('unexpected change');},
     persist:async()=>{throw Error('unexpected save');}};
   const signal=new AbortController().signal;
+  expect(await compose(context,'Discard draft?',signal)).toMatch(/still open/);
+  const choose={...context,current:undefined,choice:{kind:'workstream',ids:['one']}};
+  expect(await compose({...choose,rows:[{...base,customer:'another'}]},'Verification',signal)).toMatch(/Which/);
+  expect(await compose({...choose,rows:[{...base,id:'new'}]},'Verification',signal)).toMatch(/Which/);
+  expect(await compose({...choose,rows:[{...base,title:'Save it'}],replace:()=>{}},'Save it',signal)).toMatch(/Opened/);
   expect(await compose(context,'Save it?',signal)).toMatch(/confirm/);
   expect(await compose(context,'Save the tree',signal)).toMatch(/different/);
   expect(await compose(context,'Open workstream Verification',signal)).toMatch(/unsaved/);

@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {compose,currentVersion,locationOf,type WorkspaceDraft} from './workspaceDraft';
+import {compose,currentVersion,locationOf,type Choice,type WorkspaceDraft} from './workspaceDraft';
 import {outline} from './branches';
 import {directorUpdate} from './DirectorReview';
 import {useReviewEvidence,showProof} from './reviewFiles';
@@ -16,7 +16,7 @@ import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focu
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
-export type WorkspaceSession={item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+export type WorkspaceSession={choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
@@ -27,12 +27,14 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
 }){
   const [history,setHistory]=useState(session.history);
+  const [choice,setChoice]=useState(session.choice);
+  const choose=(next?:Choice)=>{session.choice=next;setChoice(next);};
   const [item,focus]=useState(session.item);
   const [saving,lock]=useState(false);
   const replace=(next?:WorkspaceDraft)=>{session.item=next;focus(next);};
   const run=async(words:string,signal:AbortSignal)=>{
     try{
-      return await compose({owner,client,rows,history,current:item,replace,persist:async draft=>{
+      return await compose({owner,client,rows,history,choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
@@ -91,15 +93,18 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
     {feedback&&<p role="status">{feedback}</p>}
     {view==='Ask'?<>
       <div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
-      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];refresh();}}>Refresh</button></div>
+      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];choose();refresh();}}>Refresh</button></div>
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
-        item&&currentVersion(item,rows,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
+        choice?<article className="wa-result" aria-label="Choose saved work">
+          {rows.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&!r.plan.collection)
+            .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send('Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
+        </article>:item&&currentVersion(item,rows,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
           <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           <h3>{item.title}</h3>
           {item.changes?.map((line,i)=><div key={i}>{line}</div>)}
           {item.plan.kind==='tree'?<>
             <div>{item.plan.outcome}</div>
-            <details><summary>{item.plan.conditions?.length} conditions · {item.plan.steps?.length} proposed steps</summary>
+            <details><summary>{item.plan.conditions?.length??0} {item.plan.conditions?.length===1?'condition':'conditions'} · {item.plan.steps?.length??0} proposed {item.plan.steps?.length===1?'step':'steps'}</summary>
             {outline(item.plan).slice(1).map(n=><div key={n.id}><b>{n.key}</b> {n.text}</div>)}</details>
           </>:<>
             <div>{item.plan.status} · {item.plan.next||'No next step yet'}</div>

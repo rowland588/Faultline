@@ -498,7 +498,13 @@ try {
     assert.match(JSON.stringify(first),/Press 6/);
     const originalStep=first.plan.steps[0].id;
     await page.reload();await workspaceDoor(page);await click('Luna');
-    await ask('Reopen lever tree Release delays');
+    await ask('Reopen lever tree');
+    const choices=panel.getByLabel('Choose saved work');
+    await choices.waitFor({timeout:10000});
+    assert.match(await choices.textContent(),/Release delays/);
+    await ask('Release delays');
+    assert.equal(calls.length,4);
+    assert.match(await result.textContent(),/Release delays/);
     await ask('Add a check of release times on matched runs');
     assert.equal(first.plan.steps.length,1);
     await ask('Save the changes');
