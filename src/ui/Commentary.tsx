@@ -1,3 +1,4 @@
+import {FieldWriter} from './FieldWriter';
 /* COMMENTARY / NOTES ON A STUDY — one mechanism for every tool that keeps remarks (facts.remarks): written where the
  * work is done, kept with when and who, edited where it sits, taken off with Undo, and on the paper. Moved out of the
  * reliability screen on 2 November so the capability study (a live test) can carry notes too. */
@@ -83,6 +84,7 @@ function Notes({ s, canEdit, me, title = 'Commentary', hint, folded = false, ope
       {canEdit && (
         <form className="rl-note" onSubmit={e => { e.preventDefault(); add(); }}>
           <textarea className="text-input" rows={2} value={text} maxLength={2000} placeholder="Write what was seen, tried, or needs looking at" aria-label="Add to the commentary" onChange={e => setText(e.target.value)} />
+          <FieldWriter label="Progress comment" value={text} limit={2000} apply={setText}/>
           <button type="submit" className="btn" disabled={!text.trim()}>Add</button>
         </form>
       )}

@@ -1,3 +1,4 @@
+import { assignmentInstructions } from '../lib/data/assignmentPlan';
 import { standardForm } from './standardForm';
 import { capacityFieldStudy, operationsWorksheet } from './operationsWorksheets';
 import { analyse, blankStation, lineIfRaised } from '../tools/linebalance/capacity';
@@ -19,7 +20,7 @@ export interface DocumentDraft { form?: 'presentation'; title: string; sections:
 const section = (heading: string, text: string): Section => ({ kind: 'text', heading, text });
 const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
-const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|process confirmation|SPC sheet|SPC chart|control chart|check sheet|document|data collection form|tally sheet|capture sheet|recording sheet|observation sheet|field study|form|business case|proposal|options appraisal|decision paper|risk assessment|standard work|quick reference|specification|meeting minutes|one-pager|fact sheet|protocol|memo|letter|register|questionnaire|agenda|scorecard|logbook|brief|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|slide deck|presentation|slides|induction plan|work instructions?|standard operating procedure|SOP)\b/i;
+const formats = /\b(?:(?:training|learning)\s+(?:document|guide|manual|pack|material|course)|training|investigation pack|weekly brief|assignment brief|meeting agenda|engineering review|A3 brief|process confirmation|SPC sheet|SPC chart|control chart|check sheet|document|data collection form|tally sheet|capture sheet|recording sheet|observation sheet|field study|form|business case|proposal|options appraisal|decision paper|risk assessment|standard work|quick reference|specification|meeting minutes|one-pager|fact sheet|protocol|memo|letter|register|questionnaire|agenda|scorecard|logbook|brief|guide|manual|handout|checklist|report|course|workshop|exercise|lesson(?: plan)?|briefing|playbook|toolbox talk|job aid|worksheet|cheat sheet|slide deck|presentation|slides|induction plan|work instructions?|standard operating procedure|SOP)\b/i;
 
 export const presentationKind = (kind: string) => /^(?:slide deck|slides|presentation)$/i.test(kind);
 
@@ -201,7 +202,7 @@ export function writingGuidance(kind:string,brief='') {
   const teaching=documentPurpose(kind);
   const deck=presentationKind(kind);
   const full=/\b(?:full|comprehensive|detailed|in[- ]depth|course|workshop|manual|curriculum)\b/i.test(brief);
-  const lead=[visualStandard,agreement];
+  const lead=[visualStandard,agreement,deck||teaching?'':assignmentInstructions(brief)];
   if(deck) lead.push('This is a presentation. One clear message per slide. Make the title say what matters. Show a single useful comparison or process where supported. Close on the decision or next check. Leave background in a clearly labelled appendix. Only add learner exercises to training.');
   if(teaching||deck){
     const lesson=teaching||/\b(?:training|teach|lesson|induction|learners?)\b/i.test(brief);

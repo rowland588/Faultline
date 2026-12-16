@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 import {GradeControl} from './GradeControl';
 import {TreeEvidence} from './EvidenceFiles';
 import {branchRows} from './branches';
@@ -45,7 +46,9 @@ export function LeverPlan({owner,client,plan,patch}:{owner:string;client:string;
   const change=(fields:Partial<Plan>)=>{setSuggestions([]);setError('');patch(fields);};
   return <div className="mw-plan">
     <label>Where we are now<textarea maxLength={1800} disabled={waiting} value={plan.situation||''} onChange={e=>change({situation:e.target.value})}/></label>
+    <FieldWriter label="Current situation" value={plan.situation||''} apply={value=>change({situation:value})} limit={1800} disabled={waiting}/>
     <label>What we want to achieve<textarea maxLength={1200} disabled={waiting} value={plan.outcome||''} onChange={e=>change({outcome:e.target.value})}/></label>
+    <FieldWriter label="Purpose" value={plan.outcome||''} apply={value=>change({outcome:value})} limit={1200} disabled={waiting}/>
     <button type="button" disabled={waiting} onClick={()=>void ask()}>{waiting?'Drafting…':'Draft with Luna'}</button>
     {waiting && <button type="button" onClick={()=>req.current?.abort()}>Stop</button>}
     <p>Only the two descriptions above go to Luna for drafting. Review each suggestion before adding it.</p>
@@ -59,9 +62,11 @@ export function LeverPlan({owner,client,plan,patch}:{owner:string;client:string;
       const steps=branchRows(all,c.id);
       return <section key={c.id}>
         <label>Condition {i+1}<textarea required value={c.text} onChange={e=>patch({conditions:branches.map(b=>b===c?{...b,text:e.target.value}:b)})}/></label>
+        <FieldWriter label="Condition" value={c.text} apply={text=>patch({conditions:branches.map(b=>b===c?{...b,text}:b)})}/>
         <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={patch}/><TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={c.id}/>
         <small>Tangible steps</small>
-        {steps.map(({node:a,path,children})=> <div key={a.id}><label>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/></label>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}<GradeControl plan={plan} node={a.id} label={"Step "+(i+1)+"."+path} patch={patch}/><TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={a.id}/></div>)}
+        {steps.map(({node:a,path,children})=> <div key={a.id}><label>Step {path}<textarea required value={a.what} onChange={e=>patch({steps:all.map(v=>v.id===a.id?{...v,what:e.target.value}:v)})}/></label>
+        <FieldWriter label="Business step" value={a.what} apply={what=>patch({steps:all.map(v=>v.id===a.id?{...v,what}:v)})}/>{!children && <button type="button" onClick={()=>patch({steps:all.filter(v=>v.id!==a.id)})}>Remove step</button>}<GradeControl plan={plan} node={a.id} label={"Step "+(i+1)+"."+path} patch={patch}/><TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node={a.id}/></div>)}
         <button type="button" onClick={()=>patch({steps:[...all,{id:crypto.randomUUID(),condition:c.id,what:''}]})}>+ Add step</button>
         {!steps.length && !plan.actions.some(a=>a.condition===c.id) && <button type="button" onClick={()=>patch({conditions:branches.filter(b=>b!==c)})}>Remove condition</button>}
       </section>;

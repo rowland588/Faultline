@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../../ui/FieldWriter';
 /* THE A3 BOARD — Toyota's one sheet, two columns (docs/METHODS.md §16; knowledge/methods/rca/a3.md). Left: how it is now —
  * background, current condition, target. Right: what is to be done — analysis, countermeasures, plan, follow-up. It reads and writes
  * the same answers as the method's boxes (lib/methodSheets/a3), from the one model the paper takes (shapes/a3Model), so the page on
@@ -26,7 +27,7 @@ export function evidenceOf(s: ToolStudy | undefined, studies: readonly ToolStudy
 
 function Field({ fd, canEdit, save }: { fd: A3Field; canEdit: boolean; save: (id: string, v: string) => void }) {
   return (
-    <label className="a3-f">
+    <><label className="a3-f">
       <span className="a3-q">{fd.label}</span>
       {canEdit
         ? (fd.line
@@ -34,6 +35,7 @@ function Field({ fd, canEdit, save }: { fd: A3Field; canEdit: boolean; save: (id
           : <textarea className="text-input a3-in" rows={3} defaultValue={fd.value} key={fd.value} aria-label={fd.label} onBlur={e => save(fd.id, e.target.value.trim())} />)
         : <span className="a3-ro">{fd.value || 'Not written yet.'}</span>}
     </label>
+    {canEdit&&!fd.line&&<FieldWriter label={fd.label} value={fd.value} apply={v=>save(fd.id,v)} persists/>}</>
   );
 }
 

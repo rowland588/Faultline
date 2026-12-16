@@ -58,3 +58,26 @@ it('retains a useful concise draft and spots an instruction without a failure re
   expect(fit(steps + ' If different, hold the pack for review.')).toBe('');
   expect(fitDocumentSections('Write a shift briefing','briefing',[{text:'Priority for the shift is the coding change. Lead to check the first pack.'}]).gap).toBe('');
 });
+
+import {readWording,writingPrompt} from '../../ui/fieldWriting';
+
+it('checks an isolated writing suggestion before the author can accept it',()=>{
+  const source='We suspect the 12 kg loss was not recorded.';
+  const prompt=writingPrompt('Finding',source,'Simplify.',300);
+  expect(JSON.parse(prompt.split('\n').pop() ?? '')).toEqual({field:'Finding',original:source,instruction:'Simplify.'});
+  const check=(draft:string)=>readWording(JSON.stringify({draft}),source,300,'Simplify.');
+  expect(check('The 12 kg loss may not be in the log.')).toMatch(/may not/);
+  for(const text of ['It may not be 12 g.','It might not be 11 kg.','The loss was 12 kg.',
+    'We suspect 12 kg was recorded.','It was not 12 kg.','',source.repeat(20)])expect(()=>check(text)).toThrow();
+  expect(()=>readWording('{"draft":"Bread 5 kg and dough 7 kg."}','Bread 7 kg and dough 5 kg.',300,'')).toThrow();
+  expect(()=>readWording('I made it.',source,300,'')).toThrow();
+  expect(()=>readWording('{"draft":"Check 9 batches."}','',300,'Check 3 batches')).toThrow();
+  expect(readWording('{"draft":"Check 3 batches."}','',300,'Check 3 batches')).toBe('Check 3 batches.');
+});
+
+it('keeps an invitation distinct from the uncertainty in a finding',()=>{
+  const ask='could we maybe get the next check agreed';
+  expect(readWording('{"draft":"Can we agree the next check?"}',ask,300,'')).toBe('Can we agree the next check?');
+  expect(()=>readWording('{"draft":"Could we confirm the die failed?"}','Could we check if the die may have failed?',300,'')).toThrow();
+  expect(()=>readWording('{"draft":"The die failed."}','The die could have failed.',300,'')).toThrow();
+});

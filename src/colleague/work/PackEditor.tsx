@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 import {useEffect,useMemo,useState} from 'react';
 import {activeClientNow} from '../../lib/activeClient';
 import {supabase} from '../../cloud/client';
@@ -92,6 +93,7 @@ export function PackCover({pack}:{pack:Editor}){
     <label>Pack name<input maxLength={96} value={cover.title} onChange={e=>change({cover:{...cover,title:e.target.value}})}/></label>
     <label>Prepared for<input placeholder="Stakeholder or team" maxLength={120} value={cover.recipient} onChange={e=>change({cover:{...cover,recipient:e.target.value}})}/></label>
     <label className="dr-intro">Opening message<textarea rows={3} maxLength={1200} placeholder="What changed, why it matters and any decision you need" value={cover.message} onChange={e=>change({cover:{...cover,message:e.target.value}})}/></label>
+    <FieldWriter label="Opening message" value={cover.message} apply={message=>change({cover:{...cover,message}})} limit={1200}/>
   </fieldset>;
 }
 
@@ -121,6 +123,7 @@ export function workspaceChoices(pack:Editor,updates:Update[],choose:(id:string,
         return <div key={id}>
           {choose(id,item.status+' · '+s.name)}
           {included&&<><label>Takeaway for {s.name}<textarea rows={2} maxLength={1600} value={text} onChange={e=>update(e.target.value)}/></label>
+          <FieldWriter label="Takeaway" value={text} apply={update} limit={1600}/>
             {excerpt&&<button onClick={()=>update(excerpt)}>Use recorded figures</button>}</>}
         </div>;
       })}

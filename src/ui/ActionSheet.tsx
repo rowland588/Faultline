@@ -1,3 +1,4 @@
+import {FieldWriter} from './FieldWriter';
 import { ActionOutcomePanel } from './ActionOutcome';
 import { ActionSources } from './ActionFollowUp';
 /* THE ACTION, EDITED — the one editor, for the board, the list and a Case.
@@ -140,9 +141,11 @@ export function ActionSheet({ editing, lines, impact, onClose }: {
             <textarea rows={2} value={s.what} autoFocus={editing.isNew}
               placeholder="e.g. Train the night shift on the splice"
               onChange={e => set({ what: e.target.value })} /></label>
+              <FieldWriter label="Action" value={s.what} apply={value=>set({what:value})} disabled={ro}/>
           <label className="cw-f cw-f-wide"><span>WHY — WHAT IT FIXES</span>
             <textarea rows={2} value={s.why} placeholder="e.g. Film breaks at the splice, 20 min a shift"
               onChange={e => set({ why: e.target.value })} /></label>
+              <FieldWriter label="Reason for the action" value={s.why} apply={value=>set({why:value})} disabled={ro}/>
         </fieldset>
 
         {s.standalone && !s.projectId && <label className="cw-f"><span>LINE OR AREA <i className="cw-f-opt">optional</i></span><select aria-label="Action place" value={s.workspaceId ?? ''} disabled={ro} onChange={e=>{const place=places.find(w=>w.id===e.target.value);set({workspaceId:place?.id,clientName:place?.clientName || s.clientName});}}><option value="">Not on a line</option>{places.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}
@@ -223,6 +226,7 @@ export function ActionSheet({ editing, lines, impact, onClose }: {
           <label className="cw-f cw-f-wide"><span>WHAT HAPPENED <i className="cw-f-opt">optional</i></span>
             <textarea rows={2} value={s.notes ?? ''} placeholder="How the run went, the numbers, what we do next"
               onChange={e => set({ notes: e.target.value })} /></label>
+              <FieldWriter label="Progress" value={s.notes ?? ''} apply={value=>set({notes:value})} disabled={ro}/>
           <div className="ax-row">
             <span className="ax-k">STATE</span>
             <div className="cw-seg" role="group" aria-label="State">
@@ -235,10 +239,12 @@ export function ActionSheet({ editing, lines, impact, onClose }: {
             </div>
           </div>
           {(s.state === 'done' || !!s.outcome) && (
-            <label className="cw-f cw-f-wide"><span>HOW IT ENDED</span>
+            <><label className="cw-f cw-f-wide"><span>HOW IT ENDED</span>
               <textarea rows={2} value={s.outcome ?? ''}
                 placeholder={s.expect?.trim() ? `It was to change: ${s.expect.trim()} — did it?` : 'Worked / didn’t / needs another go'}
                 onChange={e => set({ outcome: e.target.value })} /></label>
+                <FieldWriter label="Action outcome" value={s.outcome ?? ''} apply={value=>set({outcome:value})} disabled={ro}/>
+                </>
           )}
           {/* THE DAY IT WAS DONE IS NOT LOCKED (Rowland, 6 October: "I make
               mistakes"). It was stamped on the save and only printed back;

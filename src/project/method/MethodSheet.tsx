@@ -1,3 +1,5 @@
+import {Fragment} from 'react';
+import {FieldWriter} from '../../ui/FieldWriter';
 /* THE METHOD'S OWN QUESTIONS, ANSWERED IN THE PROJECT (docs/METHODS.md §16; lib/methodSheet). One section's fields as boxes:
  * the question, what a good answer holds, the box; kept when the person leaves the box (a note scoped method:<method>:<field>),
  * so it is the project's and every device's. Where a tool answers the question it is offered beside it — "Use a tool" — and the
@@ -81,7 +83,7 @@ export function MethodSheet({ projectId, method, section, answers, items, canEdi
         const mark = luna.get(fl.id);
         const fromLuna = isLunaDraft(mark, value);
         return (
-          <label key={fl.id} className={'msheet-f' + (fromLuna ? ' is-luna' : '')} data-luna-answer={fromLuna ? fl.id : undefined}>
+          <Fragment key={fl.id}><label className={'msheet-f' + (fromLuna ? ' is-luna' : '')} data-luna-answer={fromLuna ? fl.id : undefined}>
             <span className="msheet-q">{fl.label}</span>
             <span className="msheet-hint">{fl.hint}</span>
             {fromLuna && <LunaMark mark={mark} canEdit={editable} onNot={() => save(fl.id, '')} />}
@@ -102,6 +104,8 @@ export function MethodSheet({ projectId, method, section, answers, items, canEdi
               </span>
             )}
           </label>
+          {editable&&!fl.line&&<FieldWriter label={fl.label} value={value} apply={v=>save(fl.id,v)} persists/>}
+          </Fragment>
         );
       })}
     </div>

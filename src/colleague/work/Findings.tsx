@@ -1,3 +1,4 @@
+import {FieldWriter} from '../../ui/FieldWriter';
 import {shareable,showProof,type Proof} from './reviewFiles';
 import {fileType,Original,Upload} from './EvidenceFiles';
 import {useEffect,useRef,useState} from 'react';
@@ -182,6 +183,7 @@ export function Findings({owner,client,presentations,go}:Props){
             {original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}</small>
               {editing?.key===f.key?<><label>Heading<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
                 <label>Finding<textarea rows={6} maxLength={1600} value={editing.excerpt} onChange={e=>edit({...editing,excerpt:e.target.value})}/></label>
+                <FieldWriter label="Finding" value={editing.excerpt} apply={excerpt=>edit({...editing,excerpt})} limit={1600} key={editing.key}/>
                 <button onClick={()=>edit(undefined)}>Cancel</button>
                 <button disabled={!editing.name.trim()||!editing.excerpt.trim()} onClick={()=>save(list.map(x=>x.key===f.key?editing:x),'Finding saved.')}>Save finding</button>
               </>:<>

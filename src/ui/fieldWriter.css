@@ -1,0 +1,31 @@
+button.luna-pen.luna-pen {
+  min-height:36px; width:fit-content; max-width:100%; padding:6px 9px;
+  color:#075e62; background:#ecf7f5; border:1px solid #c5e2de;
+  font:600 14px/1.3 system-ui,sans-serif; border-radius:8px; text-align:left;
+}
+.vt-tools .vt-writer {flex:none}
+.vt-tools .vt-writer:empty {display:none}
+dialog.luna-write {
+  box-sizing:border-box; width:min(32rem,94vw); max-height:90dvh; margin:auto;
+  overflow:auto; overscroll-behavior:contain; color:#163248; background:white;
+  padding:20px; border:0; border-radius:16px; box-shadow:0 10px 70px #09264040;
+  font:16px/1.42 system-ui,sans-serif;
+}
+dialog.luna-write::backdrop {background:#09264085}
+.luna-write h2 {font-size:21px; margin:0}
+.luna-write p {margin:5px 0 12px}
+.luna-write details {background:#eff5f6; padding:10px; border-radius:8px}
+.luna-write summary {cursor:pointer}
+.luna-write details div {margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:20dvh; overflow:auto}
+.luna-write label {display:block; margin-top:14px; font-weight:600}
+.luna-write textarea {display:block; box-sizing:border-box; width:100%; margin:5px 0; color:inherit; background:#fff; border:1px solid #92afba; border-radius:8px; padding:8px; font:400 16px/1.4 system-ui,sans-serif; resize:vertical}
+.luna-write small {display:block; color:#405769; margin-bottom:10px}
+.luna-write footer {display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:14px}
+.luna-write button {min-height:44px; font:600 15px system-ui,sans-serif; background:white; color:#163248; padding:8px 12px; border-radius:8px; border:1px solid #bfd3d9}
+.luna-write button:last-child {color:white; background:#00655e}
+.luna-write button:disabled {opacity:.55}
+.luna-write [role=alert] {color:#93321e}
+@media print { .luna-pen,dialog.luna-write {display:none!important} }
+.luna-pen .luna-field-name {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}

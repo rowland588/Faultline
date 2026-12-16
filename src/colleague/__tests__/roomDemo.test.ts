@@ -8,6 +8,13 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('previews a field assignment without reading or saving customer work', async () => {
+    const words='Show me an investigation pack';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const result=await demoAnswer(startDemo(),words);
+    expect(result?.analysis?.rows.map(r=>r.label)).toEqual(['Assignment','Observation record','3C review']);
+    expect(result?.words).toContain('preview');
+  });
   it('uses only the example lesson in the room film',async()=>{
     expect(demoVoiceChoice('Turn this training document into a video')).toBe(true);
     const result=await demoAnswer(startDemo(),'Turn this training document into a video');
@@ -23,6 +30,7 @@ describe('Luna audience demonstration', () => {
   it('shows a meeting tree with example department decisions',async()=>{
     const state=await demoAnswer(startDemo(),'Show me the meeting system');
     expect(state?.words).toContain('Create with Luna');
+    expect(state?.words).toContain('Improve with Luna');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Engineering','Dispatch','Feedback']);
   });
   it('explains the private workspace with a fictional example',async()=>{

@@ -106,3 +106,57 @@ it('emphasises the instruction, keeps its exception and does not reinterpret str
   expect(slides.flat().join(' ')).toBe(words);
   expect(slides[0][0]).toBe('Check against 1.25 kg.');
 });
+
+describe('Lean assignments for the floor', () => {
+  const section = (heading:string, text:string) => ({id:heading,kind:'text' as const,heading,text});
+  const purpose = section('Weekly brief','Choose a changeover to investigate.');
+  const tasks = section('Assembly','| Action | Evidence |\n| --- | --- |\n| Test a possible cause | Record start and finish |');
+  const review = section('Review','Test a suspected delay against the release log.');
+  const brief:ConvReport = {...report, title:'First order delay', form:'report', sections:[purpose,tasks,review]};
+  const sheet = section('Time one wait per row.','| Order | Wait (min) |\n| --- | --- |\n| ___ | ___ |');
+  const pack = [{...purpose,heading:'Investigation pack'},tasks,review,sheet];
+
+  it('keeps a short assignment on one landscape A3 with its review and edition', async () => {
+    const {jsPDF} = await import('jspdf');
+    const {assignmentPaper}=await import('../assignmentPaper');
+    const page=new jsPDF({orientation:'landscape',unit:'pt',format:'a3'});
+    expect(assignmentPaper(page,brief,'Monday')?.size).toBeGreaterThan(0);
+    expect(page.getNumberOfPages()).toBe(1);
+    expect(page.internal.pageSize.width).toBeCloseTo(1190.55,1);
+    expect(page.output()).toContain('(Test a suspected delay against the release log.)');
+    expect(page.output()).toContain('(EDITION 1)');
+  });
+  it('hands the whole job back to the standard report for evidence, photos or overflow',async()=>{
+    const {jsPDF}=await import('jspdf');
+    const {assignmentPaper}=await import('../assignmentPaper');
+    for(const extra of [{evidence:['R1']},{unbacked:['41']},{heading:'Assembly '.repeat(60)}]){
+      const page=new jsPDF({orientation:'landscape',unit:'pt',format:'a3'});
+      const sections=[...pack,{...tasks,...extra},review,sheet];
+      expect(assignmentPaper(page,{...brief,sections},'Monday')).toBeUndefined();
+      expect(page.output()).not.toContain('3C REVIEW');
+    }
+  });
+  it('refuses incomplete groups and never paints over a measurement', async()=>{
+    const {readAssignment,assignmentInstructions}=await import('../assignmentPlan');
+    expect(readAssignment(pack)?.groups[0].record?.headings).toEqual(['Order','Wait (min)']);
+    expect(readAssignment(pack.slice(0,-1))).toBeUndefined();
+    expect(readAssignment([...pack,tasks])).toBeUndefined();
+    expect(readAssignment([...pack.slice(0,-1),{...sheet,text:sheet.text.replace('___','actual')}])).toBeUndefined();
+    expect(assignmentInstructions('Make the weekly brief into slides')).toBe('');
+    expect(assignmentInstructions('Use A4 for a meeting agenda')).toBe('');
+  });
+  it('expands only the blank records in the editable copy and requests repair for a missing review',async()=>{
+    const {fitDocumentSections}=await import('../../../colleague/documentDesign');
+    const request='Make an investigation pack with 6 blank rows for each area';
+    const result=fitDocumentSections(request,'investigation pack',pack);
+    expect(result.gap).toBeFalsy();
+    const missing = fitDocumentSections(request,'investigation pack',[
+      ...pack,section('Next area',tasks.text.replace('Test a possible cause','Trace the order')),
+      section('Review','Check the records.'),sheet
+    ]);
+    expect(missing.gap).toMatch(/Next area.*explanation/);
+    expect(result.sections[1]).toEqual(tasks);
+    expect(result.sections[3].text?.split('\n')).toHaveLength(8);
+    expect(fitDocumentSections(request,'investigation pack',[pack[0],tasks,sheet]).gap).toMatch(/review/);
+  });
+});

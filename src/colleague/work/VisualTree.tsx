@@ -1,3 +1,5 @@
+import {createPortal} from 'react-dom';
+import {FieldWriter} from '../../ui/FieldWriter';
 import {Dependencies} from './DependencyPanel';
 import {linkedWork,progress,supportingWork} from './dependencies';
 import type {Stream} from './tracker';
@@ -10,17 +12,19 @@ import type {Plan} from './tracker';
 import {Sheet,pageFor} from './Sheet';
 import './visualTree.css';
 
-type NodeProps={label:string;value:string;placeholder:string;change:(v:string)=>void;another:()=>void};
-function Words({label,value,placeholder,change,another}:NodeProps){
+type NodeProps={writer:HTMLElement|null;label:string;value:string;placeholder:string;change:(v:string)=>void;another:()=>void};
+function Words({writer,label,value,placeholder,change,another}:NodeProps){
   const ref=useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(()=>{
     const t=ref.current;
     if(t){t.style.height='0px';t.style.height=Math.ceil(t.scrollHeight+3)+'px';}
   },[value]);
-  return <textarea ref={ref} aria-label={label} value={value} rows={1} placeholder={placeholder}
+  return <><textarea ref={ref} aria-label={label} value={value} rows={1} placeholder={placeholder}
     onChange={e=>change(e.target.value)} onKeyDown={e=>{
       if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();another();}
-    }}/>;
+    }}/>
+    {writer&&createPortal(<FieldWriter label={label} value={value} apply={change}/>,writer)}
+  </>;
 }
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
@@ -48,6 +52,9 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
       {items.length?progress(items):count?count+' supporting':'+ Link work'}
     </button>;
   };
+  // A single control in the toolbar. Focusing a field must never resize a
+  // branch beneath the pointer or move the user's next tap target.
+  const [host,mount]=useState<HTMLDivElement|null>(null);
   const [selected,select]=useState(initialNode||'');
   useLayoutEffect(()=>{
     if(!dependencies||!selected)return;
@@ -98,7 +105,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
       const children=steps.some(t=>t.parent===a.id);
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
-          <Words label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
+          <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
           <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
           {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
@@ -123,6 +130,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
     {!paper && <div className="vt-tools">
+      <div ref={mount} className="vt-writer"/>
       <button type="button" className="dep-toggle" aria-pressed={dependencies} onClick={()=>{
         setChat(false);showDependencies(!dependencies);
       }}>Dependencies</button>
@@ -154,7 +162,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
           <li className="lt-node">
             <div className="vt-box vt-purpose" data-vt-node="purpose">
               <small>Purpose</small>
-              <Words label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
+              <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               <button onClick={addCondition}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
@@ -162,7 +170,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
               return <li className="lt-node" key={c.id}>{arms}
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
-                  <Words label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
+                  <Words writer={selected===c.id?host:null} label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
                   <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
                   {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
