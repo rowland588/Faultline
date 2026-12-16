@@ -1,3 +1,4 @@
+import { leanReading } from '../lib/data/leanReading';
 import { lessonReading } from '../lib/data/learningMap';
 /* A CHART AND A REPORT IN THE CONVERSATION (10 November, docs/CONVERSATIONAL-DATA.md) — drawn where the step that made them is, from the
  * conversation's own results (lib/data/outputs), never a picture made up: the chart as the version that step made, with what it left
@@ -187,11 +188,16 @@ export function ReportCard({ documentView = false, report, version, latest, resu
   const [said, setSaid] = useState('');
   if (!latest) return <p className="sub ai-out-line" data-report-step={report.id}>{report.form === 'presentation' ? 'Presentation' : 'Report'} “{report.title}” — version {version} made here; the newest is further down.</p>;
   const printed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const make = async (as: 'pdf' | 'pptx' | 'html', output = report) => {
+  // Word is offered for prose that can be reproduced without losing visuals or warnings.
+  const editable=textDocument(report)&&!guideFigure(report)&&report.sections.every(s=>
+    leanReading(report,s)&&!s.unbacked?.length&&!guideSectionFigure(report,s));
+  const make = async (as: 'pdf' | 'pptx' | 'html' | 'docx', output = report) => {
     setBusy(as); setSaid('');
     try {
       const input = { report: output, results, charts, printed, ...(by ? { by } : {}) };
-      const blob = as === 'html'
+      const blob = as === 'docx'
+        ? (await import('../lib/data/reportDocx')).reportDocxBlob(output,new Map(),printed)
+        : as === 'html'
         ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output), ...(output.sections.some(s => s.photos?.length) ? { images: await (await import('../lib/data/reportPhotos')).reportPhotoImages(output, (await import('../lib/data/reportPhotos')).HTML_PHOTO_BUDGET) } : {}) })
         : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
       await deliverBlob(blob, `${safe(report.title)}.${as}`, { keep: as === 'pdf' });
@@ -201,7 +207,7 @@ export function ReportCard({ documentView = false, report, version, latest, resu
           await (await import('./htmlArtifacts')).saveHtmlArtifact(conversationId, report, await blob.text());
           setSaid('The HTML is downloaded and saved in Artifacts.');
         } catch { setSaid('The HTML downloaded, but could not be saved in Artifacts. Try again from this report.'); }
-      } else setSaid(as === 'pdf' ? 'The PDF is made — kept under Saved copies too.' : 'The slides are made.');
+      } else setSaid(as === 'pdf' ? 'The PDF is made — kept under Saved copies too.' : as === 'docx' ? 'The Word document is ready.' : 'The slides are made.');
     } catch (e) { setSaid(e instanceof Error ? e.message : 'It could not be made.'); } finally { setBusy(''); }
   };
   if (report.delivery === 'pack' && !documentView) return <AnalysisPack report={report} charts={charts} results={results} onPresent={onPresent} download={make} busy={busy} status={said} />;
@@ -253,6 +259,7 @@ export function ReportCard({ documentView = false, report, version, latest, resu
           <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy || !report.sections.length} onClick={() => void make('pdf')}>PDF handout</button>
         </> : <details className="ai-report-download"><summary className="btn btn-sm">Download</summary><div className="ai-report-download-options">
           <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy || !report.sections.length} onClick={() => void make('pdf')}>{busy === 'pdf' ? 'Making…' : 'PDF'}</button>
+          {editable&&<button type="button" className="btn btn-sm" data-report-docx disabled={!!busy} onClick={() => void make('docx')}>{busy==='docx'?'Making…':'Word'}</button>}
           <button type="button" className="btn btn-sm" data-report-pptx disabled={!!busy || !report.sections.length} onClick={() => void make('pptx')}>{busy === 'pptx' ? 'Making…' : 'Slides'}</button>
           <button type="button" className="btn btn-sm" data-report-html disabled={!!busy || !report.sections.length} onClick={() => void make('html')}>{busy === 'html' ? 'Making…' : 'HTML'}</button>
         </div></details>}
@@ -345,6 +352,8 @@ function DocumentWords({ report, section, present = false }: { report:ConvReport
   if (section.kind === 'process') return <div dangerouslySetInnerHTML={{ __html: processMedia(section.text ?? '') }} />;
   const table = section.kind === 'text' && comparisonTable(section.text);
   if (table) return <div dangerouslySetInnerHTML={{ __html: comparisonHtml(table) }} />;
+  const point=leanReading(report,section);
+  if(point)return <>{graphic}<p className={present?'ai-doc-p lr-present-p':'ai-doc-p'}><strong>{point.first}</strong>{point.detail&&<><br/>{point.detail}</>}</p></>;
   return <>{graphic}{section.text && <p className={present ? 'ai-doc-p lr-present-p' : 'ai-doc-p'}>{section.text}</p>}</>;
 }
 

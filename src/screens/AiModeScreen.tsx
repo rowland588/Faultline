@@ -21,7 +21,7 @@ import { draftsOf } from '../capabilities/draftStore';
 import { cardAnswer, documentPlace, meetingOpener, onlyAsksToDraft } from '../colleague/voiceBrief';
 import { standaloneForm, chatDocumentSources, allFilesSelected, hasSourceContent, namesFile, pickAuthorSources, requestedPhotoLabels, selectedRead, scopedOutput, selectPhotoTurns, sourceQuestion, type AuthorSource } from '../colleague/documentGrounding';
 import { chartNow, latestSaved, textDocument } from '../lib/data/outputs';
-import { presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
+import { visualDraftGap, discussionGap, presentationKind, documentPurpose, exportWrittenDocument, libraryDocument, reportTopicQuestion, trainingDraftGap, visualRevision, writeDocumentDraft, writingFromReply, writingGuidance, writingRequest } from '../colleague/knowledgeDocuments';
 
 import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
@@ -1545,7 +1545,12 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
       const asked = before.filter(t => t.id !== rid && !(retry && input.includes(t) && retryWords(t.text ?? t.heard ?? '')));
       const history = originalRequest ? asked.slice(0, asked.indexOf(originalRequest)) : asked;
       const wordsOf = (t: ColleagueTurn) => t.text ?? t.heard ?? '';
-      const single = originalRequest && (input.length === 1 || retry);
+      // Keep a short creation instruction separate from the preceding
+      // dictated evidence. All those turns still reach the same conversation.
+      const creationTurn = originalRequest && originalRequest.id===newest?.id &&
+        (brief?.output==='document'||brief?.output==='presentation') && !!writingRequest(wordsOf(originalRequest));
+      const discussionDraft = creationTurn && /\b(?:what we (?:agreed|discussed|decided|just covered)|our (?:discussion|conversation|agreement)|this (?:discussion|conversation|chat)|these notes)\b/i.test(wordsOf(originalRequest));
+      const single = originalRequest && (input.length === 1 || retry || creationTurn);
       const latestWords = single ? wordsOf(originalRequest) : input.map(wordsOf).join(' ');
       const reports = outputsOfConversation(chatBeforeAsk).reports;
       const artifacts = brief?.focus?.kind === 'artifact'
@@ -1667,6 +1672,14 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
       const earlierOnce = restricted || fastStart ? Promise.resolve([]) : earlierResults(cid);
       const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
       const sourcesUsed = new Set<string>();
+      const instructions = discussionDraft && writing && !site && !blank
+        ? history.filter(t=>!t.struck&&(t.kind==='said'||t.kind==='typed')).map(wordsOf).filter(s=>s.trim()) : undefined;
+      if (instructions) {
+        if(!instructions.length) {
+          return await pause('What did the team agree that I should include?');
+        }
+        sourcesUsed.add('Draft based on this conversation. Check the agreement before use.');
+      }
       if (blank) sourcesUsed.add('Blank form designed from your instructions.');
       if (site && note) sourcesUsed.add('Based on your description in this conversation.');
       if (site && images.length) sourcesUsed.add('Based on your attached photo ' + images.map(i=>i.photo).join(', ') + '.');
@@ -1755,7 +1768,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         },
         today: longDay(),
         conversationId: cid,
-        preferences: digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one teaching point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind,request), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one clear point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         savedDocument: writing && !writing.html && !revision && !site && !currentThread(factsBeforeAsk.threads??[])?.job &&
@@ -1797,13 +1810,15 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           if (site && !file && call.name !== 'method_knowledge' && !scopedOutput(call,briefOutputs)) return {ok:false,why:'This site brief uses only its selected sources. Ask the person to identify any other material.'};
           if (site && call.name === 'build_report' && !basis()) return {ok:false,why:sourceQuestion(site.subject)};
           if (writing && call.name === 'build_report') {
-            const data = call.input as {reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
+            const data = call.input as {title?:string;reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
+            if (instructions && data?.reportId) return {ok:false,why:'Create a separate draft from the discussion. Leave existing documents unchanged.'};
             if (data?.reportId && documentDesign(request,writing.kind).capture) return {ok:false,why:'Build the requested new form with its headings and blank grid.'};
             if (!data?.reportId) {
               const sections = data?.sections ?? (data?.section ? [data.section] : []);
               if (!Array.isArray(sections)) return {ok:false,why:'Supply the sections as a list.'};
               const fitted = fitDocumentSections(request, writing.kind, sections);
-              const gap = fitted.gap || trainingDraftGap(request, sections);
+              const gap = fitted.gap || visualDraftGap(request,sections) || trainingDraftGap(request, sections) ||
+                (instructions && discussionGap(instructions,fitted.sections,data?.title));
               if (gap) return {ok:false,why:gap};
               if (fitted.sections !== sections) {
                 call = {...call, input:{...data, ...(data?.sections ? {sections:fitted.sections} : {section:fitted.sections[0]})}};
@@ -1899,7 +1914,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);
-          if (draft && fitted && !fitted.gap && !trainingDraftGap(request,draft.sections)) {
+          if (draft && fitted && !fitted.gap && !visualDraftGap(request,draft.sections) && !trainingDraftGap(request,draft.sections) && !(instructions && discussionGap(instructions,fitted.sections,draft.title))) {
             draft.sections = fitted.sections.map((section,i) => ({...draft.sections[i],heading:section.heading ?? draft.sections[i].heading,text:section.text}));
             const written = await writeDocumentDraft({ ...ctx(), conversationId: cid, documentPurpose:documentPurpose(writing.kind), documentBasis:basis() || 'General operational guidance.' }, draft);
             await recordStep(cid, rid, steps, written.step);
@@ -2285,11 +2300,33 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const selectedWork = workOpen ? work : returnedChart.current?.cid === cid ? returnedChart.current.work : undefined;
     returnedChart.current = undefined;
     if (film) {
-      const selected = !film.ofThis ? {} : sourceTurn ? { turnId: sourceTurn }
+      let lessonRef:string|undefined;
+      const byReference=film.ofThis&&!film.subject&&!film.oneChart;
+      const reply=sourceTurn?turns.find(t=>!t.struck&&t.id===sourceTurn):undefined;
+      const refs=reply?.used?.filter(step=>step.status==='done').flatMap(step=>step.refs)??[];
+      const fromReport=sourceTurn?refs.some(r=>r.kind==='convreport')&&!refs.some(r=>r.kind==='chart'||r.kind==='result')
+        :selectedWork?.kind==='convreport';
+      if(film.document||(byReference&&fromReport)){
+        const {selectLesson}=await import('../colleague/documentFilm');
+        const current=await getStudy(cid);
+        const open=selectedWork?.kind==='artifact'?(await artifactsInHand({...ctx(),conversationId:cid},folderId))
+          .find(a=>a.id===selectedWork.id&&a.conversationId===cid&&!a.format&&!a.recipe):undefined;
+        const selection=sourceTurn?refs.filter(r=>r.kind==='convreport').map(r=>r.id)
+          :selectedWork?.kind==='convreport'?[selectedWork.id]
+          :selectedWork?(open?[open.reportId+'@'+open.reportVersion]:[]):undefined;
+        const chosen=current&&!current.deletedAt&&selectLesson(outputsOfConversation(current).reports,selection);
+        if(!chosen){
+          await saidByCode(cid,{words:'Which document should I use? Open its current edition in this chat.'},spokenNow,started);
+          return true;
+        }
+        lessonRef=chosen.id+'@'+chosen.version;
+      }
+      const selected = lessonRef||!film.ofThis ? {} : sourceTurn ? { turnId: sourceTurn }
         : selectedWork?.kind === 'chart' && !film.subject ? { chartId: selectedWork.id }
         : selectedWork?.kind === 'visuals' ? { turnId: selectedWork.id } : {};
       const call = { id: uid(), name: 'make_media', input: {
-        ...(film.ofThis ? { of: film.oneChart ? 'chart' : 'this' } : {}), ...selected,
+        ...(lessonRef?{report:lessonRef}:{}),
+        ...(!lessonRef&&film.ofThis ? { of: film.oneChart ? 'chart' : 'this' } : {}), ...selected,
         ...(film.subject ? { subject: film.subject } : {}),
       } } as CapCall;
       const cap = capabilityByName('make_media');

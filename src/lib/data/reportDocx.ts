@@ -1,3 +1,4 @@
+import { leanReading } from './leanReading';
 import { comparisonTable } from './guideFigures';
 import { comparisonProfile, comparisonScale } from './comparisonProfile';
 import { coverArt } from './investigation/drawings';
@@ -172,6 +173,7 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
   report.sections.forEach(s => {
     const sev = s.severity;
     if (look) blocks.push(paraF(runF(s.heading, { bold: true, colour: K.ink, size: 30 }), { fill: s.kind === 'finding' && sev ? hex(SEVERITY_SOFT[sev]) : K.canvas, left: sevHex(sev), indent: 160, before: 280, after: 100, keepNext: true, pageBreak: !!s.ownPage }));
+    else if(leanReading(report,s))blocks.push(paraF(runF(s.heading,{bold:true,colour:K.ink,size:26}),{style:'Heading1',fill:K.canvas,left:K.accent,before:180,after:90,keepNext:true}));
     else blocks.push(para(s.heading, 'Heading1'));
     /* a section's extras (lib/data/outputs ReportSectionExtras): plainer than the paper, the same facts */
     if (s.stage || s.severity) {
@@ -223,7 +225,9 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
       }
       const table = look ? pipeTable(said) : comparisonTable(said);
       if (table) { blocks.push(table.headings[0] === 'Measure' && table.rows.every(r => r.every(c => c.length < 240)) ? comparisonCardsWord(table) : themedTable(table)); return; }
-      for (const line of said.split('\n')) {
+      const reading=leanReading(report,s);
+      if(reading)blocks.push(paraF(runF(reading.first,{bold:true,colour:K.ink,size:23}),{after:80,keepNext:!!reading.detail}));
+      for (const line of (reading?.detail??said).split('\n')) {
         const item = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line);
         if (!look) { if (item) blocks.push(para('• ' + item[1])); else if (line.trim()) blocks.push(para(line.trim())); continue; }
         if (item) blocks.push(paraF(runF('• ', { bold: true, colour: K.accent }) + runF(item[1], { size: 19 }), { indent: 360, hanging: 220, after: 40 }));

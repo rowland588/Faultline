@@ -79,7 +79,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return briefingRequest(s) || !!filmRequest(s)?.ofThis || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -386,6 +386,22 @@ export async function demoAnswer(
   }
   const visibleLesson = state.view === 'tutorial' ? lessonAt(state.lesson).id : undefined;
   const measuredChapter = visibleLesson === 'followup';
+  if (/\b(?:training document (?:as|into) a (?:film|video)|film from a lesson|training film example)\b/.test(s)) {
+    const {documentScenes}=await import('./documentFilm');
+    const {filmHtml}=await import('./lessonFilm');
+    const report:ConvReport={id:state.session+'-handovers',version:1,form:'report',at:start,updated:start,
+      purpose:'training',title:'Example · Batch identity at handover',sections:[
+        {id:'pair',kind:'text',heading:'Match the batch ticket',text:'In this fictional exercise, each blue tub travels with its own batch ticket.'},
+        {id:'test',kind:'text',heading:'An unmatched ticket',text:'One ticket is left after the handover. What should you do?'},
+        {id:'answer',kind:'text',heading:'Check the pairing',text:'Keep the ticket separate. Ask the shift lead to check which batch it belongs to before using it.'}
+      ]};
+    const scenes=documentScenes(report);
+    if(!scenes)return null;
+    const artifact=filmHtml(report.title,scenes);
+    await saveRoomArtifact(report,artifact,'lesson-film');
+    return {...state,playing:false,view:'film',artifact,artifactTitle:report.title,interactiveArtifact:true,
+      words:'Here’s an example of a lesson made from a training document. Play it and try the question before revealing the answer.'};
+  }
   const film = filmRequest(s);
   const artifactOpen = state.view === 'film' || state.view === 'handover';
   const focusedBriefing = measuredChapter || visibleLesson === 'tools' ||

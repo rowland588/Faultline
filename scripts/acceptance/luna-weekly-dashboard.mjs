@@ -193,6 +193,7 @@ try {
   ]);
   const replace = async (file, mode = 'replace') => {
     const field = update.locator('fieldset').filter({has:page.locator('legend').getByText('Production',{exact:false})});
+    await field.locator('input').waitFor({state:'visible'});
     await field.locator('input').setInputFiles(file);
     await field.locator('select').selectOption(mode);
     await update.getByRole('button',{name:'Update dashboard'}).tap();
@@ -200,7 +201,13 @@ try {
     await status.filter({hasText:/updated|missing|does not cover/i}).waitFor({timeout:20000});
     return status.innerText();
   };
-  if (!await update.locator('form').isVisible()) await update.locator('summary').tap();
+  // Adding a subject rebuilds the toolbar. Wait for the new summary and
+  // its three bindings before interacting with the actual upload controls.
+  const sources=update.locator('summary').filter({hasText:'Data sources (3)'});
+  await sources.waitFor({state:'visible'});
+  await sources.scrollIntoViewIfNeeded();
+  if(!await update.evaluate(el=>el.open))await sources.tap();
+  await update.locator('form').waitFor({state:'visible'});
   const before = await check();
   const rejected = await replace(rollup([]));
   assert.match(rejected,/2026-06-08/, 'Missing the middle week must leave the corrected dashboard intact. Received '+rejected);

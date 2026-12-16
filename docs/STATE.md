@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## A lean first edition and the same lesson in another medium · 16 December 2026
+
+Rowland asked for lean manufacturing and visual management as defaults. A grouped spoken brief and correction could bypass writing controls, save a generic report and ask for the open document to be uploaded again. A simulated stale build followed by a corrected one left two documents. AiModeScreen now separates the creation request from its evidence and sends the discussion through knowledgeDocuments. Explicit short replacements in recent user turns can reject a stale draft before save. This check is deliberately narrow. It does not prove semantic correctness. Check the original against the draft.
+
+See leanReading, guideFigures, AiOutputs and the HTML, Word, PDF and slide renderers. Text remains editable. Short guides avoid an automatic recap and the slide renderer carries overflow forward. documentFilm selects one conversation edition and refuses unsafe omissions. lessonFilm re-reads its private saved artifact. The room demonstration uses a fictional batch handover.
+
+Rehearse luna-knowledge-documents with a spoken setup and typed correction. The first simulated tool call uses the old tray. Expect only the corrected lesson, the practice question in editable downloads and an unchanged source after playback. Repeat with LUNA_DOCUMENT_PHONE=1. Run lessonFilm, reportHtml, roomDemo and document grounding checks. These exercises use synthetic inputs. Check live authoring quality, headset narration, physical printing and Office rendering separately. No new provider run or settings change.
+
 ## Keeping each loss with its reading · 16 December 2026
 
 Priority 1. The walk could save a swapped result when two measured losses changed and the model used real numbers for the wrong loss. For multiple matched pairs walkDecision now constructs the comparison from the keyed amounts, shows opposing directions separately, handles a named measure and asks about ambiguous labels. No totals across streams. The observation window, unit and location rules still apply. Resolve a previous walk's explicit correction with the original turn sequence so a comparison reply between reading and correction is still recognised. Exclude the assistant reply itself from observations. Keep corrections and earlier advice in history.

@@ -82,8 +82,18 @@ try {
   const correction='Correction, 24 racks not 18.';
   await page.locator('.ai-box:visible').first().fill(correction);
   await page.getByRole('button',{name:'Send',exact:true}).click();
-  await page.getByText(correction,{exact:true}).last().waitFor({timeout:15000});
+  // Text in the composer can already match before Send has committed the turn.
+  const savedCorrection=page.locator('.ai-turn.is-person[data-kind="typed"]').filter({hasText:correction});
+  await savedCorrection.waitFor({timeout:15000});
+  const correctionId=await savedCorrection.getAttribute('data-turn');
+  const stored=async()=>page.evaluate(async id=>{
+    const db=await import('/src/db.ts');
+    return (await db.getStudy('finish-now')).facts.turns.filter(t=>t.id===id&&!t.struck).map(t=>t.text);
+  },correctionId);
+  assert.deepEqual(await stored(),[correction]);
   await page.reload();
+  await savedCorrection.waitFor({timeout:15000});
+  assert.deepEqual(await stored(),[correction]);
   await query('Luna, what changed since the previous walk and how would we check the cause?','3 racks higher');
   const turns=await page.evaluate(async()=> (await (await import('/src/db.ts')).getStudy('finish-now')).facts.turns);
   assert.equal(prompts.length,2);

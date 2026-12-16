@@ -52,6 +52,9 @@ function display(n) {
 }
 function advance() {
   if (!playing) return;
+  if(scenes[i].hasAttribute('data-question') && i+1<scenes.length){
+    playing=false; remaining=0; update(); return;
+  }
   if (i + 1 === scenes.length) { playing = false; finished = true; update(); return; }
   display(i + 1); schedule();
 }
@@ -105,11 +108,17 @@ update();
 
 export function filmDocument(title: string, scenes: FilmScene[]): string {
   const data = JSON.stringify({ title, scenes }).replace(/</g, '\\u003c');
-  const body = scenes.map((s, i) => '<section class="scene"' + (i ? ' hidden' : '') + '><p class="k">' + esc(s.kicker) + '</p><h1>' + esc(s.title) + '</h1>' +
+  const body = scenes.map((s, i) => '<section class="scene"' + (s.lesson?' data-lesson':'') + (s.pauseForAnswer?' data-question':'') + (i ? ' hidden' : '') + '><p class="k">' + esc(s.kicker) + '</p><h1>' + esc(s.title) + '</h1>' +
     (s.figure ? '<p class="fig">' + esc(s.figure) + '</p>' : '') + (s.body ? '<p>' + esc(s.body) + '</p>' : '') +
-    (s.chart ? chartScene(s.chart) : '') + '<p class="caption">' + esc(s.say) + '</p></section>').join('');
+    (s.chart ? chartScene(s.chart) : '') + '<p class="caption">' + esc(s.say) + '</p>' +
+    (s.pauseForAnswer && i+1<scenes.length?'<p class="prompt">Pause for the team. Choose Next when you are ready.</p>':'') + '</section>').join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${esc(title)}</title><style>
 *{box-sizing:border-box}body{margin:0;background:#091720;color:#eff7f7;font:1.05rem/1.5 system-ui,sans-serif}main{margin:auto;max-width:62rem;padding:clamp(1rem,4vw,3rem);overflow-wrap:anywhere}h1,.fig{line-height:1.12;margin:.35em 0;font-size:clamp(1.65rem,5vw,3rem)}.fig{font-size:clamp(1.4rem,4vw,2.2rem)}.k,figcaption,.note,summary{color:#a7ded4}.caption{border-top:1px solid #36525b;padding-top:.8rem}.controls{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin-bottom:1.4rem}.controls button,summary,.voice{min-height:44px}.controls button{border:1px solid #5b757d;color:inherit;background:transparent;border-radius:.5rem;padding:.4rem .75rem;font:inherit}.controls #play{background:#9ff0df;color:#0c2426;font-weight:700}.controls button:disabled{opacity:.42}.voice,summary{display:inline-flex;align-items:center;gap:.35em;cursor:pointer}.voice input{width:1.2rem;height:1.2rem}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffb457;outline-offset:2px}figure{margin:1rem 0}figure img{display:block;width:100%;height:auto;background:white}figcaption,.note,#voice-note{font-size:.9rem}.scroll{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #36525b;padding:.45em}.scene[hidden]{display:none}
+[data-lesson]{margin-top:1.5rem;padding:clamp(1rem,4vw,2.4rem);border:1px solid #2b6269;border-radius:1.25rem;background:linear-gradient(125deg,#163b46,#0b222e)}
+[data-lesson] .caption{font-size:clamp(1.1rem,2.7vw,1.7rem);line-height:1.5;color:#e9fffe}
+[data-lesson] .k{font-weight:650;letter-spacing:.03em}
+[data-question]{border-color:#e2ba6d}.prompt{color:#ffda91;font-weight:650}
+@media(prefers-reduced-motion:no-preference){[data-lesson]:not([hidden]){animation:arrive .3s ease-out}@keyframes arrive{from{opacity:.4;transform:translateY(.4rem)}}}
 </style></head><body><main><div class="controls" role="group" aria-label="Film controls"><button id="play" type="button">Play</button><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button><label class="voice"><input id="voice" type="checkbox">Narration</label><span id="count" aria-live="polite"></span></div><p id="voice-note" role="status"></p>${body}</main>${metadata}${data}</script><script>${controls}</script></body></html>`;
 }
 
@@ -121,6 +130,7 @@ const strings = (x: unknown) => Array.isArray(x) && x.every(text);
 const readings = (x: unknown, length: number) => Array.isArray(x) && x.length === length && x.every(v => v === null || number(v));
 function isScene(x: unknown): x is FilmScene {
   if (!object(x) || ![x.title,x.kicker,x.figure,x.body,x.say].every(text)) return false;
+  if (![x.lesson,x.pauseForAnswer].every(v=>v===undefined||typeof v==='boolean'))return false;
   if (x.chart === undefined) return true;
   if (!object(x.chart)) return false;
   const { spec, series, mainLabel, compareLabel, source } = x.chart;

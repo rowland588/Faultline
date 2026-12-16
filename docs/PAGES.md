@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## A lean first edition · 16 December 2026
+
+Ask in the conversation for a team brief, teaching document or management presentation. The normal writing route leads with the decision or action. Use the observable standard, abnormal signal, response and check where useful. Keep background separate and preserve source qualifications. A shift lesson needs a short practice question and answer. A full course can go deeper. A leadership deck should close on the next decision. Never infer a site limit, owner or approval from a design example.
+
+For a short plain-text guide, Download includes editable Word alongside PDF, Slides and HTML. The print layout measures the complete draft before using the numbered one-page format. Tables, charts, warnings, photos and longer pages keep their specialised layouts. Word is only offered from this menu when that path can reproduce the text without losing those elements.
+
+With the document in the same conversation say “Turn this training document into a video”. For eligible text Luna saves a separate captioned HTML lesson in Artifacts. Play with optional narration, discuss the practice question, then choose Next for the answer. The film shows the source edition. The document stays editable. This is a browser lesson. It does not make an MP4, upload a source, send it to anyone or present it to a customer automatically.
+
 ## Compare losses on a walk · 16 December 2026
 
 Ask about the previous walk for two recorded losses, then ask about either by name. Distinct matched pairs stay labelled in the private rechecked answer. When labels collide, clarify the equipment and time window. A later visit can use the corrected baseline even when the correction followed a comparison question. The original transcript stays intact. Reports still require deliberate inclusion of the advice.
