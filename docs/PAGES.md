@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Lever Tree lettering · 16 December 2026
+
+The visual Lever Tree keeps the selected zoom when adding or editing branches and returning from A3 preview. Fit tree and the zoom controls adjust the whole editor. On the A3 page, long actions and conditions wrap. A branch with more content gets more space. Preview, selection and print use the same lettering.
+
 ## Scheduled line briefings · 16 December 2026
 
 In a named customer workspace, Schedules lists daily and weekly jobs vertically in the drawer and in Set up. Read briefing opens the current scheduled edition when one is saved. Read current device view builds a separate view from local evidence. The private news card in chat names the check time. Show me explicitly saves the selected words into that customer conversation. OK dismisses the card. Personal work has no customer cards.

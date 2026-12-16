@@ -39,13 +39,14 @@ export function VisualTree({owner,history,setHistory,keep,setKeep,privateWork,re
   const drag=useRef<{x:number;y:number;left:number;top:number}|undefined>(undefined);
   const scale=useRef(1);
   useLayoutEffect(()=>{inner.current?.style.setProperty("zoom",String(zoom));},[zoom,paper]);
-  const focus=(id:string)=>{pending.current=id;if(zoom<.75)setZoom(1);};
+  const focus=(id:string)=>{pending.current=id;};
   const fit=()=>{
     const el=area.current,tree=inner.current;
     if(!el||!tree)return;
     setZoom(clamp(Math.min((el.clientWidth-36)/tree.offsetWidth,(el.clientHeight-52)/tree.offsetHeight,1.1)));
   };
-  useLayoutEffect(()=>{if(!paper && window.innerWidth>=800)fit();},[paper,chat]);
+  // Fit once on desktop. Adding a step or returning from preview must respect the chosen zoom.
+  useLayoutEffect(()=>{if(window.innerWidth>=800)fit();},[]);
   useLayoutEffect(()=>{
     if(!pending.current)return;
     const id=pending.current;

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Lever Tree lettering · 16 December 2026
+
+The visual editor reset 64% zoom to 100% on insertion. A3 preview and print squeezed each action to a different size. The editor now fits once, keeps manual zoom and uses the same font family as the sheet. The shared sheet sizes each row from the wrapped condition and numbered steps, reserving room for grades and evidence. The visual-tree acceptance test reproduces the old jump and mismatched sizes, checks the corrected preview and verifies a one-page A3 print with the complete nested action. No workflow, data or demo capability changes.
+
 ## Manufacturing intelligence · comparable locations · 16 December 2026
 
 Rowland's current priority order is intelligence, natural voice, long-term memory, proactive work, professional deliverables and commercial intelligence. The first gap is a numerical walk comparison across different physical lines: matching wording alone could previously produce a difference. Use the stop at the observation time or explicit saved line, refuse mismatched and ambiguous locations, and require a named station in legacy unlocated notes. A comparison of posted observations is not a verified improvement. Advice identifies a rival explanation, a matched test and the result that changes the decision. The original observations and issued reports are untouched. The room example “Compare our two walks on different lines” demonstrates why a comparison is withheld. Unit tests and the synthetic luna-walk-comparison browser journey cover the original matched comparison and changed physical line; no real model or provider call. Follow issue #221 for actual verification/deployment and remaining hypotheses, trial and evidence work.

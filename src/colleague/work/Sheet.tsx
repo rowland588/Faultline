@@ -19,8 +19,7 @@ export function drawSheet(d:Document,client:string,page:Page){
   const svg=d.createElementNS(ns,'svg');
   const ink='#163b4b',accent='#087b83',muted='#536a72';
   const attrs=(el:Element,a:Record<string,string|number>)=>Object.entries(a).forEach(([k,v])=>el.setAttribute(k,String(v)));
-  const h=Math.max(841.89,841.89+121*(branches.length-5));
-  attrs(svg,{viewBox:'0 0 1190.55 '+h,role:'img','aria-label':client+' · '+title,'font-family':'Arial, Liberation Sans, sans-serif','data-purpose-sheet':''});
+  attrs(svg,{role:'img','aria-label':client+' · '+title,'font-family':'Arial, Liberation Sans, sans-serif','data-purpose-sheet':''});
   const rect=(x:number,y:number,width:number,height:number,fill:string)=>{
     const r=d.createElementNS(ns,'rect');attrs(r,{x,y,width,height,fill});svg.append(r);
   };
@@ -53,19 +52,55 @@ export function drawSheet(d:Document,client:string,page:Page){
     g.onclick=()=>showProof(d,items);
     g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showProof(d,items);}};
   };
-  const wrap=(value:string,width:number,size:number,breaks?:number[])=>{
+  // Lay out whole rows before drawing. A crowded branch takes more space
+  // without changing the type of individual conditions, actions or grades.
+  const wrap=(value:string,width:number,size:number,breaks?:number[],bold=true)=>{
     const words=value.trim().split(/\s+/);
+    const fits=(s:string)=>measure(s,size,bold)<=width;
     if(breaks && breaks.reduce((n,v)=>n+v,0)===words.length){
-      const copy=words.slice();return breaks.map(n=>copy.splice(0,n).join(' '));
+      const copy=words.slice();
+      const lines=breaks.map(n=>copy.splice(0,n).join(' '));
+      if(lines.every(fits))return lines;
     }
     const lines:string[]=[];
+    let current='';
     for(const word of words){
-      const last=lines.length-1;
-      if(last<0 || measure(lines[last]+' '+word,size,true)>width)lines.push(word);
-      else lines[last]+=' '+word;
+      if(current && fits(current+' '+word)){current+=' '+word;continue;}
+      if(current)lines.push(current);
+      current='';
+      if(fits(word)){current=word;continue;}
+      for(const ch of word){
+        if(current && !fits(current+ch)){lines.push(current);current='';}
+        current+=ch;
+      }
     }
+    if(current)lines.push(current);
     return lines;
   };
+  const rows=branches.map((b,i)=>{
+    const has=b.proof?.length;
+    const labels=wrap(b.condition,has?190:280,20,has?undefined:layout?.breaks?.[i+1]);
+    const actions=b.steps.map((s,j)=>{
+      const numbered=/^\d+(?:\.\d+)+\s/.test(s)?s:(i+1)+'.'+(j+1)+' '+s;
+      const indent=Math.min(120,Math.max(0,(numbered.split(' ')[0].split('.').length-2)*18));
+      const proof=b.stepProof?.[j]||[];
+      const grade=b.stepGrades?.[j];
+      const end=proof.length?1048:1154;
+      const gradeWidth=grade?measure(grade,14,true)+12:0;
+      const x=660.38+indent;
+      const lines=wrap(numbered,end-x-gradeWidth-3,17,undefined,false);
+      return {x,lines,grade,gradeX:end-gradeWidth+6,proof,s,height:lines.length*21+8};
+    });
+    const actionHeight=actions.reduce((n,a)=>n+a.height,0);
+    const height=Math.max(92,labels.length*24+(b.grade?22:0)+16,actionHeight);
+    return {b,labels,actions,actionHeight,height};
+  });
+  const purpose=wrap(outcome,186,21,layout?.breaks?.[0]);
+  const purposeHeight=Math.max(274,purpose.length*26+44+(layout?.foot?48:0));
+  const space=rows.reduce((n,r)=>n+r.height+14,0);
+  const body=Math.max(604.58,space,purposeHeight+14);
+  const h=body+237.31;
+  svg.setAttribute('viewBox','0 0 1190.55 '+h);
   rect(0,0,1190.55,h,'#f3f8f8');
   text(37.2,42.86,client.toUpperCase(),22.32,accent,true);
   text(37.2,97.48,'Purpose to action: '+title.charAt(0).toLowerCase()+title.slice(1),37.2,ink,true);
@@ -73,42 +108,41 @@ export function drawSheet(d:Document,client:string,page:Page){
   text(37.2,181.75,'PURPOSE',18.6,accent,true);
   text(303.22,181.75,'WHAT NEEDS TO BE TRUE',18.6,accent,true);
   text(660.38,181.75,'TANGIBLE ACTIONS',18.6,accent,true);
-  const offset=(h-841.89)/2;
-  rect(37.2,330.19+offset,212.07,274.39,'#0b6670');
-  const purpose=wrap(outcome,186,21.39,layout?.breaks?.[0]);
-  const dy=Math.min(26.74,(layout?.foot?162:217)/purpose.length);
-  purpose.forEach((s,i)=>text(53.95,372.2+offset+i*dy,s,dy*.8,'white',true,188));
-  layout?.foot.split('\n').slice(0,2).forEach((s,i)=>text(53.95,565.05+offset+22.08*i,s,17.67,'white',false,190));
-  const pitch=(h-237.31)/Math.max(1,branches.length);
-  const centre=(i:number)=>197.18+(i+.5)*pitch;
-  if(branches.length){
-    line(249.27,466.92+offset,275.31,466.92+offset);
-    line(275.31,Math.min(centre(0),466.92+offset),275.31,Math.max(centre(branches.length-1),466.92+offset));
+  const mid=197.18+body/2;
+  const top=mid-purposeHeight/2;
+  rect(37.2,top,212.07,purposeHeight,'#0b6670');
+  purpose.forEach((s,i)=>text(53.95,top+42+i*26,s,21,'white',true,188));
+  layout?.foot.split('\n').slice(0,2).forEach((s,i)=>text(53.95,top+purposeHeight-39+i*22,s,17.67,'white',false,190));
+  const extra=(body-space)/Math.max(1,rows.length);
+  let cursor=197.18;
+  const centres=rows.map(r=>{
+    const pitch=r.height+14+extra;
+    const y=cursor+pitch/2;
+    cursor+=pitch;
+    return y;
+  });
+  if(rows.length){
+    line(249.27,mid,275.31,mid);
+    line(275.31,centres[0],275.31,centres[centres.length-1]);
   }
-  branches.forEach((b,i)=>{
-    const y=centre(i);
-    const height=Math.min(107,pitch-12);
-    line(275.31,y,303.22,y);rect(303.22,y-height/2+.47,318.1,height,'white');rect(303.22,y-height/2+.47,4.65,height,accent);
+  rows.forEach(({b,labels,height,actions,actionHeight},i)=>{
+    const y=centres[i];
+    line(275.31,y,303.22,y);
+    rect(303.22,y-height/2,318.1,height,'white');
+    rect(303.22,y-height/2,4.65,height,accent);
     line(621.32,y,647.36,y);
-    const has=b.proof?.length;
     if(b.proof?.length)badge(518,y,36,b.proof,b.condition);
-    const labels=wrap(b.condition,has?190:280,22.32,has?undefined:layout?.breaks?.[i+1]);
-    const gap=Math.min(27.9,(b.grade?68:89)/labels.length);
-    if(b.grade)text(320,y+42,b.grade,15,'#086860',true,280);
-    labels.forEach((s,k)=>text(319.96,y-17.61+k*gap-(27.9-gap),s,gap*.8,ink,true,has?190:288));
-    const stride=Math.min(29.764,91/Math.max(1,b.steps.length));
-    b.steps.forEach((s,j)=>{
-      const numbered=/^\d+(?:\.\d+)+\s/.test(s)?s.replace(/^(\d+(?:\.\d+)+)\s+/,'$1  '):(i+1)+'.'+(j+1)+'  '+s;
-      const indent=Math.min(120,Math.max(0,(numbered.split(' ')[0].split('.').length-2)*18));
-      const yy=y+(j-(b.steps.length-1)/2)*stride;
-      const proof=b.stepProof?.[j]||[];
-      const grade=b.stepGrades?.[j];
-      const end=proof.length?1048:1154;
-      const width=grade?Math.min(132,measure(grade,14,true)+12):0;
-      text(660.38+indent,yy+stride*.2,numbered,stride*.625,ink,false,end-661-indent-width);
-      if(grade)text(end-width+6,yy+stride*.17,grade,Math.min(14,stride*.54),'#086860',true,width-6);
-      badge(1059,yy,Math.max(2,stride-2),proof,s);
-    });
+    const first=y-(labels.length-1)*12-(b.grade?11:0)+7;
+    labels.forEach((s,k)=>text(319.96,first+k*24,s,20,ink,true));
+    if(b.grade)text(320,first+labels.length*24-2,b.grade,15,'#086860',true,280);
+    let start=y-actionHeight/2;
+    for(const a of actions){
+      const centre=start+a.height/2;
+      a.lines.forEach((s,k)=>text(a.x,start+21+k*21,s,17,ink));
+      if(a.grade)text(a.gradeX,centre+5,a.grade,14,'#086860',true);
+      badge(1059,centre,27,a.proof,a.s);
+      start+=a.height;
+    }
   });
   line(37.2,h-45,1153.35,h-45,2);
   text(37.2,h-17.1,'READ LEFT TO RIGHT: purpose → conditions for success → practical actions',13.95,muted);
