@@ -114,6 +114,12 @@ export function guideFigure(report: ConvReport): GuideFigure | undefined {
     return s && { label, detail: excerpt(s) };
   });
   if (method.every((p): p is GuidePanel => !!p?.detail)) return { kind: 'method', title: 'From inputs to interpretation', panels: method };
+  // A second copy of a short brief adds no information and can give
+  // away the answer before a team has seen its practice question.
+  if(sections.every(s=>s.kind==='text')&&(
+    sections.reduce((n,s)=>n+(s.text?.length??0),0)<=1200 ||
+    sections.some(s=>/\b(?:practi[cs]e|quiz|exercise|answers?|assessment)\b/i.test(s.heading))
+  ))return;
   const panels = sections.filter(s => !guideAside(s.heading))
     .slice(0, 4).map(s => ({label: s.heading, detail: excerpt(s)})).filter(p => p.detail);
   if (panels.length >= 2) return { kind:'overview', title:'At a glance', panels };

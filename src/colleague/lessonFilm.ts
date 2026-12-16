@@ -1,5 +1,6 @@
 /* A film from an ask. A named lesson uses that lesson. OEE uses the loss engine.
  * "Of this" uses the chart already in the conversation. Nothing else is swapped in. */
+import {documentFilmRequest,documentScenes} from './documentFilm';
 import { uid } from '../lib/ids';
 import { getStudy } from '../db';
 import { outputsOfConversation } from '../capabilities/data';
@@ -14,16 +15,19 @@ import { methodRecords } from '../catalogue/methodIndex';
 import { libraryDocument, writingRequest } from './knowledgeDocuments';
 import { findKept, mediaLibrary, type KeptMedia } from './mediaLibrary';
 import { findLibraryFilm } from './filmLibrary';
-import { saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
+import { getStandingArtifact, saveHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
 
 const command = (s: string) => s.trim().replace(/^(?:(?:hey\s+)?luna[, ]+)?(?:please[, ]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/i, '').replace(/[.!?]+$/, '').trim();
 
-export interface FilmAsk { subject: string; ofThis: boolean; oneChart?: boolean; turnId?: string; chartId?: string }
+export interface FilmAsk { document?:boolean; report?:string; subject: string; ofThis: boolean; oneChart?: boolean; turnId?: string; chartId?: string }
 
 /** A request to make a film. A film jam on a machine is not one. */
 export function filmRequest(words: string): FilmAsk | undefined {
   const input = command(words);
   if (/\b(?:film|video)\s+(?:jam|break|breaks|splice|tear|wrap|too thin)/i.test(input)) return;
+  if(/^(?:turn|convert|transform|make) (?:this|that|it) (?:into|to) (?:a |an )?(?:short )?(?:training )?(?:film|video)$/i.test(input))
+    return {subject:'',ofThis:true};
+  if(documentFilmRequest(input))return {subject:'',ofThis:false,document:true};
   const made = /^(?:make|create|build|produce|give)\s+(?:(?:me|us)\s+)?(?:a\s+|an\s+|the\s+)?(?:short\s+)?(?:educational\s+|training\s+)?(?:film|video|movie|animation)(?:\s+(?:on|about|of|explaining|for))?\s*(.*)$/i.exec(input);
   const animated = /^animate(?:\s+(.+))?$/i.exec(input);
   if (!made && !animated) return;
@@ -57,6 +61,7 @@ const num = (n: number) => n.toLocaleString('en-GB');
 const pct = (oee: number) => `${Math.round(oee * 1000) / 10}%`;
 
 export interface FilmScene {
+  lesson?:boolean; pauseForAnswer?:boolean;
   kicker: string; title: string; figure: string; body: string; say: string;
   chart?: { spec: ChartSpec; series: Series; mainLabel: string; compareLabel?: string; source?: string };
 }
@@ -246,6 +251,20 @@ export async function makeLessonFilm(conversationId: string, ask: FilmAsk): Prom
   let title = 'Teaching film · an example shift';
   let scenes: Scene[] | undefined;
   let calculated = false;
+  if(ask.document){
+    const report=study&&!study.deletedAt&&outputsOfConversation(study).reports.find(r=>r.id+'@'+r.version===ask.report);
+    if(!report)return {words:'I can’t verify that edition. Open the document you want me to use.'};
+    const lesson=documentScenes(report);
+    if(!lesson)return {words:'I can’t carry every part of that document into a narrated lesson safely. Can we use a short text version that includes the essential checks?'};
+    const name=('Training film · '+report.title).slice(0,100);
+    const at=Date.now();
+    const film:ConvReport={id:uid(),title:name,version:1,at,updated:at,sections:[],form:'presentation'};
+    const artifact=await saveHtmlArtifact(conversationId,film,filmHtml(name,lesson),undefined,undefined,'lesson-film');
+    const saved=await getStandingArtifact(artifact.id);
+    if(!saved||saved.deletedAt||saved.conversationId!==conversationId||saved.format!=='lesson-film'||saved.html!==artifact.html)
+      return {words:'I couldn’t verify the saved film. The original document is unchanged.'};
+    return {artifact,words:'I saved a playable HTML lesson in Artifacts from “'+report.title+'”, edition '+report.version+'. It has captions and optional device narration. The original is unchanged.'};
+  }
   if (ask.ofThis) {
     const outs = study ? outputsOfConversation(study) : { results: [], charts: [] };
     const plan = chartFilmPlan({ charts: outs.charts, results: outs.results, turns: study ? turnsOfConversation(factsOfConversation(study)) : [] }, ask);

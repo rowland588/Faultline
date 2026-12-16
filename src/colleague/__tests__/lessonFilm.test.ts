@@ -6,6 +6,7 @@ describe('a film from an ask', () => {
   it('hears a film ask and ignores a film jam', () => {
     expect(filmRequest('Luna, make me an educational video on OEE')?.subject).toBe('OEE');
     expect(filmRequest('Make an animation about 5S')?.subject).toBe('5S');
+    expect(filmRequest('Turn that into a training video')?.ofThis).toBe(true);
     expect(filmRequest('Animate this')?.ofThis).toBe(true);
     expect(filmRequest('Make a film of this')?.ofThis).toBe(true);
     expect(filmRequest('The film jammed on the wrapper')).toBeUndefined();
@@ -90,4 +91,59 @@ describe('films made from the selected work', () => {
     expect(await savedFilmPreview(html.replace('"say":"Listen"','"say":3'),'lesson-film')).toBeUndefined();
     expect(await savedFilmPreview('<script>dangerous()</script>','lesson-film')).toBeUndefined();
   });
+});
+
+import {documentScenes,selectLesson} from '../documentFilm';
+import type {ConvReport} from '../../lib/data/outputs';
+import {discussionGap,writingRequest,writingGuidance,visualDraftGap} from '../knowledgeDocuments';
+
+describe('The same brief through document and teaching film',()=>{
+  const report:ConvReport={id:'R',version:3,title:'A shift briefing',form:'report',purpose:'training',at:1,updated:2,sections:[
+    {id:'a',kind:'text',heading:'Match the label',text:'Check the product code. Do not release a mismatch.'},
+    {id:'b',kind:'text',heading:'Practice',text:'Which code should match?'},
+    {id:'c',kind:'text',heading:'Review',text:'Compare the product code with the approved label.'},
+  ]};
+  it('uses the current edition only, including the second sentence, and pauses for practice',async()=>{
+    expect(writingRequest("Turn what we agreed into training for tonight's shift.")?.kind).toBe('training');
+    for(const phrase of ['Turn this training document into a video','Make me a film from that handout','Convert the briefing to a short video'])
+      expect(filmRequest(phrase)?.document).toBe(true);
+    expect(filmRequest('Do not turn this training document into a video')).toBeUndefined();
+    const choice=selectLesson([report],['R@3']);
+    expect(choice).toEqual({id:'R',version:3});
+    const scenes=documentScenes(report)!;
+    expect(scenes[0].say).toContain('Do not release a mismatch.');
+    expect(scenes[1].pauseForAnswer).toBe(true);
+    expect(scenes[2].kicker).toContain('Edition 3');
+    const html=filmHtml(report.title,scenes);
+    expect(await savedFilmPreview(html,'lesson-film')).toBe(html);
+  });
+  it('does not guess at a source, substitute a newer document, or drop non-text evidence',()=>{
+    const reports=[report,{...report,id:'S'}];
+    expect(selectLesson(reports)).toBeUndefined();
+    for(const selection of [[],['R@2'],['outside'],['R','S']])expect(selectLesson(reports,selection)).toBeUndefined();
+    expect(documentScenes({...report,purpose:'sop'})).toBeUndefined();
+    for(const extra of [{unbacked:['200']},{text:'|this|is a table|'},{chartId:'chart'},{text:'O'.repeat(370)}])
+      expect(documentScenes({...report,sections:[{...report.sections[0],...extra}]})).toBeUndefined();
+  });
+});
+
+it('checks replaced instructions against recent user evidence and allows a later reversal',()=>{
+  const turns=['Quarantine racks go to bay four.','Replace bay four with bay six.'];
+  const old=[{text:'Take quarantine racks to bay four.'}];
+  expect(discussionGap(turns,old)).toMatch(/superseded/);
+  expect(discussionGap(turns,[{text:'Take quarantine racks to bay six.'}])).toBeUndefined();
+  expect(discussionGap([...turns,'Change bay six to bay four.'],old)).toBeUndefined();
+  expect(discussionGap(turns,[{text:'Count the racks in bay fourteen.'}])).toBeUndefined();
+  expect(discussionGap(['Should we replace bay four with bay six?'],old)).toBeUndefined();
+});
+
+it('uses lean guidance by default, separates shift needs from full courses and keeps source wording',()=>{
+  for(const kind of ['brief','document','training','presentation'])
+    expect(writingGuidance(kind)).toContain('lean manufacturing and visual management');
+  expect(writingGuidance('presentation','Management review')).toContain('next decision');
+  expect(writingGuidance('training','Tonight')).toContain('one usable page');
+  expect(writingGuidance('training','Full training manual')).toContain('complete method');
+  const dense=[{kind:'text' as const,text:'Long paragraph. '.repeat(60)}];
+  expect(visualDraftGap('Training guide',dense)).toMatch(/dense paragraph/);
+  expect(visualDraftGap('Verbatim copy',dense)).toBeUndefined();
 });

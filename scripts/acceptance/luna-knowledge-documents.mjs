@@ -261,7 +261,7 @@ try {
     await frame.locator('.lg-control-state').getByText(/asks quality to verify/).waitFor();
     assert.deepEqual(await barWidths(),[100,50]);
     console.log('PASS standard, abnormal signal, owner response and comparable measures rendered from an unrelated authored example.');
-    console.log('PASS custom Claude response fixture goes through the app’s authoring tool and preserves its specific instructions in HTML.');
+    console.log('PASS custom simulated response fixture goes through the app’s authoring tool and preserves its specific instructions in HTML.');
     scripted = [{ok:true,reply:'# Label-change briefing\n\n## Before the switch\nCompare the approved artwork with the next product.\n\n## At handover\nAsk the incoming operator to identify the correct label and record the handover.'}];
     await ask('I need an HTML briefing about artwork checks before a label change');
     await frame.getByRole('heading', { name:'Label-change briefing', exact:true }).waitFor();
@@ -371,6 +371,105 @@ try {
   await receipt('Shift handover worksheet').waitFor();
   assert.equal(calls.length, beforeWorksheet);
   console.log('PASS a blank shift handover worksheet is saved as HTML without an API request.');
+  if(!origin){
+    // A bespoke shift lesson must survive a change of medium in the same chat.
+    const session='paired-tubs-lesson';
+    await page.evaluate(async id=>{
+      const db=await import('/src/db.ts');
+      const {newConversation}=await import('/src/colleague/conversation.ts');
+      const chat=newConversation({id,name:'Night shift training',at:Date.now()});
+      chat.facts.turns=[
+        {id:'spoken',at:Date.now()-4000,kind:'said',heard:'For the night shift we agreed to pair each blue tub with a batch ticket. Use the red tray for unmatched tickets.'},
+        {id:'correction',at:Date.now()-2000,kind:'typed',text:'Correction. Use the amber tray instead of red. The lead checks the ticket at handover.'},
+      ];
+      await db.putStudy(chat);
+    },session);
+    await page.goto('about:blank');await t.go('#/ai?c='+session);
+    const lessonTitle='Keep the batch identity at handover';
+    const lessonSections=[
+      {kind:'text',heading:'Why pair them?',text:'Every blue tub needs a matching batch ticket so the incoming shift knows which batch it belongs to.'},
+      {kind:'text',heading:'Check at handover',text:'The shift lead compares the batch ticket with the blue tub. Put unmatched tickets in the amber tray.'},
+      {kind:'text',heading:'Practise',text:'A ticket is left over at handover. Where does it go and who checks the pairing?'},
+      {kind:'text',heading:'Check the answer',text:'The learner should identify the amber tray and ask the shift lead to check the pairing.'},
+    ];
+    const start=calls.length;
+    scripted=[
+      {ok:true,calls:[{id:'outdated',name:'build_report',input:{title:lessonTitle,sections:lessonSections.map(s=>({...s,text:s.text.replaceAll('amber tray','red tray')}))}}],assistant:{v:1,rounds:['outdated']}},
+      {ok:true,calls:[{id:'night',name:'build_report',input:{title:lessonTitle,sections:lessonSections}}],assistant:{v:1,rounds:['night']}},
+      {ok:true,reply:'I have drafted the handover lesson.'},
+    ];
+    await ask("Turn what we agreed into training for tonight's shift.");
+    await page.locator('.ai-turn.is-colleague [data-report]:visible').filter({hasText:lessonTitle}).first().waitFor({timeout:20000});
+    const payload=JSON.stringify(calls.slice(start));
+    assert.match(payload,/amber tray/);assert.match(payload,/blue tub/);
+    const readReport=()=>page.evaluate(async id=>{
+      const db=await import('/src/db.ts');
+      const {outputsOfConversation}=await import('/src/capabilities/data.ts');
+      return outputsOfConversation(await db.getStudy(id)).reports;
+    },session);
+    const original=await readReport();
+    assert.equal(original.length,1);
+    assert.equal(original[0].purpose,'training');
+    assert.match(original[0].sourceNote,/based on this conversation/);
+    assert.match(payload,/latest corrected agreement/);
+    assert.doesNotMatch(JSON.stringify(original[0].sections),/red tray/);
+    assert.match(JSON.stringify(original[0].sections),/amber tray/);
+    assert.match(payload,/superseded instruction/i);
+    assert.match(payload,/lean manufacturing and visual management/);
+    if (!phone) {
+      const doc=page.locator('[data-report-doc]:visible').first();
+      await doc.locator('.ai-report-download summary').click();
+      for(const format of ['docx','pptx','pdf']){
+        await doc.locator('[data-report-'+format+']').waitFor();
+        const pending=page.waitForEvent('download',{timeout:45000});
+        await doc.locator('[data-report-'+format+']').click();
+        const bytes=await readFile(await (await pending).path());
+        if(format==='pdf') assert.equal(bytes.subarray(0,4).toString(),'%PDF');
+        else {
+          const archive=unzipSync(new Uint8Array(bytes));
+          const content=Object.entries(archive).filter(([name])=>name==='word/document.xml'||/^ppt[/]slides[/]slide[0-9]+.xml$/.test(name)).map(([,data])=>new TextDecoder().decode(data)).join(' ');
+          assert.match(content,/amber tray/);
+          assert.doesNotMatch(content,/red tray/);
+          assert.match(content,/A ticket is left over/);
+        }
+      }
+    }
+    const downloadNotice=page.locator('.pdfr .pdfr-x:visible').first();
+    if(await downloadNotice.isVisible())await downloadNotice.click();
+    const back=page.locator('.ai-work.is-open .ai-work-back:visible');
+    if(await back.isVisible()) await back.click();
+    const writtenCalls=calls.length;
+    scripted=[{ok:true,reply:'I will make a film.'}];
+    await ask('Turn this training document into a video.');
+    await receipt('Training film').waitFor({timeout:15000});
+    if (!await page.locator('[data-artifact-preview]').isVisible()) await receipt('Training film').click();
+    const player=page.frameLocator('[data-artifact-preview]');
+    await player.locator('#play').waitFor({timeout:14000});
+    assert.equal(calls.length,writtenCalls);
+    const file=await page.locator('[data-artifact-preview]').getAttribute('data-artifact-preview');
+    const savedFilm=await page.evaluate(async id=>{
+      await import('/src/db.ts');
+      return (await import('/src/colleague/htmlArtifacts.ts')).getStandingArtifact(id);
+    },file);
+    assert.equal(savedFilm.format,'lesson-film');
+    assert.equal(savedFilm.conversationId,session);
+    assert.match(savedFilm.html,/amber tray/);
+    assert.doesNotMatch(savedFilm.html,/red tray|amber cabinet|example shift/i);
+    assert.deepEqual(await readReport(),original);
+    await page.locator('[data-artifact-preview]').evaluate(async frame=>{
+      for(let node=frame;node;node=node.parentElement)
+        await Promise.allSettled(node.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));
+    });
+    const captionOnly=player.locator('#voice');
+    if(await captionOnly.isChecked())await captionOnly.uncheck();
+    await player.locator('#play').click();
+    await player.locator('#play').getByText('Pause').waitFor({timeout:5000});
+    await player.locator('#play').click();
+    await player.locator('#play').getByText('Play',{exact:true}).waitFor();
+    await player.locator('#next').click();
+    await player.locator('.scene:visible').getByText(/amber tray/).first().waitFor();
+    console.log('PASS corrected spoken brief to editable training and playable film. Saved scene content, ownership, pause, next and unchanged source checked. Simulated model.');
+  }
   assert.deepEqual(t.errors, []);
 } catch (e) {
   console.error((await page.locator('body').innerText().catch(() => '')).slice(-1700));

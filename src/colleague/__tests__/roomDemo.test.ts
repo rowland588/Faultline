@@ -8,6 +8,18 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('uses only the example lesson in the room film',async()=>{
+    expect(demoVoiceChoice('Turn this training document into a video')).toBe(true);
+    const result=await demoAnswer(startDemo(),'Turn this training document into a video');
+    expect(result?.view).toBe('film');
+    expect(result?.artifact).toContain('An unmatched ticket');
+    expect(result?.artifact).toContain('data-question');
+  });
+  it('compares two losses without offsetting them',async()=>{
+    const state=await demoAnswer(startDemo(),'Compare our two walks for bread and dough waste');
+    expect(state?.analysis?.rows.map(r=>r.value)).toEqual(['16 → 12 kg · 4 kg lower','9 → 14 kg · 5 kg higher']);
+    expect(state?.words).toMatch(/opposite directions.*product mix/);
+  });
   it('shows a meeting tree with example department decisions',async()=>{
     const state=await demoAnswer(startDemo(),'Show me the meeting system');
     expect(state?.words).toContain('Create with Luna');

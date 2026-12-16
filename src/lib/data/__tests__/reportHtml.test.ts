@@ -84,3 +84,25 @@ describe('Luna standalone HTML', () => {
     expect(full).not.toContain('No data in this range.');
   });
 });
+
+import {leanReading,readingSlides} from '../leanReading';
+import {reportDocx} from '../reportDocx';
+import {unzipSync,strFromU8} from 'fflate';
+
+it('emphasises the instruction, keeps its exception and does not reinterpret structured evidence',async()=>{
+  const item={id:'item',heading:'Match the ticket',kind:'text' as const,text:'Compare the batch code. Hold <unmatched> tickets for review.'};
+  const brief:ConvReport={id:'signed',title:'Shift brief',sections:[item],at:3,updated:3,form:'report',purpose:'briefing',version:1};
+  const html=await reportHtml({report:brief,results:new Map(),charts:new Map(),printed:'Today'}).text();
+  expect(html).toContain('<strong>Compare the batch code.</strong>');
+  expect(html).toContain('Hold &lt;unmatched&gt; tickets for review.');
+  const xml=strFromU8(unzipSync(reportDocx(brief,new Map(),'Today'))['word/document.xml']);
+  expect(xml).toContain('Compare the batch code.');
+  expect(xml).toContain('Hold &lt;unmatched&gt; tickets for review.');
+  for (const text of ['Time | Code','1. Follow the approved method.','Code _____'])
+    expect(leanReading(brief,{...item,text})).toBeUndefined();
+  const words='Check against 1.25 kg. '+('Retain this instruction in the appendix. '.repeat(54))+'Exception at the end.';
+  const slides=readingSlides(leanReading(brief,{...item,text:words})!);
+  expect(slides.length).toBeGreaterThan(4);
+  expect(slides.flat().join(' ')).toBe(words);
+  expect(slides[0][0]).toBe('Check against 1.25 kg.');
+});

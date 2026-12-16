@@ -1,6 +1,7 @@
+import { leanReading, readingSlides } from './leanReading';
 import { paperPlots, limitsNote } from './paperPlots';
 import { comparisonScale } from './comparisonProfile';
-import { learningMapSvg, lessonReading } from './learningMap';
+import { learningMapSvg } from './learningMap';
 /* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Luna paper is poured
  * (lib/report/flow: blocks that measure themselves), or laid out as 16:9 slides (pptxgenjs, as the Story's deck). Each chart is the
  * conversation's own drawing (lib/data/chartSvg) made a picture; each table is the result's own groups; each finding carries its kind in
@@ -10,7 +11,7 @@ import { learningMapSvg, lessonReading } from './learningMap';
 import { comparisonTable, guideAside, guideFigure, guideSectionFigure, type GuideFigure } from './guideFigures';
 import { stationSvg } from './presentationMedia';
 import { chartSvg, svgToPng } from './chartSvg';
-import { documentLabel, chartNow, evidenceSaid, processSteps, seriesOf, textDocument, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
+import { documentLabel, chartNow, evidenceSaid, processSteps, seriesOf, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
 import { INK, INK2, LINE, MUTED, WARN, BRAND } from '../reportKit';
 
 export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string; /** The pictures of a report's photos; read from this device when not given (lib/data/reportPhotos). */ images?: ReadonlyMap<string, import('./reportPhotos').PhotoImage> }
@@ -78,6 +79,51 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   const images = i.images ?? (i.report.sections.some(s => s.photos?.length) ? await (await import('./reportPhotos')).reportPhotoImages(i.report, (await import('./reportPhotos')).FILE_PHOTO_BUDGET) : new Map());
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const PW = 595.28, PH = 841.89, M = 42, CW = PW - 2 * M;
+  // Size the whole paper before drawing. Anything complex or too large
+  // stays in the full flow below, including its evidence and figures.
+  const brief=i.report;
+  if(!brief.look&&!brief.cover&&!brief.delivery&&brief.sections.length>=2&&brief.sections.length<=6&&
+     !guideFigure(brief)&&brief.sections.every(s=>leanReading(brief,s)&&!s.unbacked?.length&&!guideSectionFigure(brief,s))){
+    const title=wrap(doc,brief.title,CW-46,24,'bold');
+    const note=wrap(doc,brief.sourceNote??'',CW,10);
+    const credit=wrap(doc,[i.by,i.printed].filter(Boolean).join('   /   '),CW-120,10);
+    const rows=brief.sections.map(s=>{
+      const head=wrap(doc,s.heading,CW-94,15,'bold');
+      const lines=wrap(doc,s.text??'',CW-94,13);
+      const question=s.text?.trim().endsWith('?');
+      return {head,lines,question,height:head.length*19+lines.length*17+40};
+    });
+    const band=60+title.length*29;
+    const top=M+band+note.length*13+25;
+    const total=rows.reduce((n,r)=>n+r.height,0);
+    const space=PH-M-42-top;
+    if(credit.length<=1&&total<=space){
+      const teal='#006B66';
+      doc.setFillColor('#132F48');doc.rect(M,M,CW,band,'F');
+      doc.setFillColor('#18B5A5');doc.rect(M,M,5,band,'F');
+      font(doc,10,'bold','#AAECE4');
+      doc.text(documentLabel(brief).toUpperCase(),M+22,M+26);
+      doc.text('EDITION '+brief.version,PW-M-22,M+26,{align:'right'});
+      font(doc,24,'bold','#FFFFFF');doc.text(title,M+22,M+59,{lineHeightFactor:29/24});
+      if(note.length){font(doc,10,'normal',INK2);doc.text(note,M,M+band+19,{lineHeightFactor:1.3});}
+      const extra=Math.min(28,(space-total)/rows.length);
+      let y=top;
+      for(const [index,r] of rows.entries()){
+        const pad=extra/2;
+        if(r.question){doc.setFillColor('#E2F5F2');doc.rect(M,y,CW,r.height+extra,'F');}
+        else {doc.setDrawColor(LINE);doc.line(M,y,PW-M,y);}
+        font(doc,14,'bold',teal);doc.text(String(index+1).padStart(2,'0'),M+14,y+pad+24);
+        font(doc,15,'bold',INK);doc.text(r.head,M+58,y+pad+24,{lineHeightFactor:19/15});
+        font(doc,13,'normal',INK2);doc.text(r.lines,M+58,y+pad+32+r.head.length*19,{lineHeightFactor:17/13});
+        y+=r.height+extra;
+      }
+      doc.setDrawColor(LINE);doc.line(M,PH-M-23,PW-M,PH-M-23);
+      font(doc,10,'normal',INK2);doc.text(credit,M,PH-M);
+      doc.text('1 / 1',PW-M,PH-M,{align:'right'});
+      kit.stampBrand(doc);
+      return doc.output('blob') as Blob;
+    }
+  }
   const out: import('../report/flow').Block[] = [];
   /* A REPORT WITH A LOOK (lib/data/reportLook — the trusted investigation report): its cover, card heads, worked figures, actions and
      drawings, poured by the same flow as every other report. Its drawings are the app's own SVG, made pictures once here. */
@@ -264,7 +310,12 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
           if (read) { font(f.doc, 9, 'normal', INK2); f.doc.text(wrap(f.doc, read, f.w, 9), f.x, top + 9 + l1.length * 12); }
         }));
       }
-    } else if (s.text) for (const para of s.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) out.push(text({ text: para, size: SIZE.body, after: 7, colour: s.kind === 'recommendation' ? INK2 : INK }));
+    } else if (s.text) {
+      const reading=leanReading(i.report,s);
+      if(reading)out.push(text({text:reading.first,size:11.5,style:'bold',colour:INK,after:reading.detail?4:9}));
+      for(const para of (reading?.detail??s.text).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean))
+        out.push(text({text:para,size:SIZE.body,after:7,colour:s.kind==='recommendation'?INK2:INK}));
+    }
     if (s.unbacked?.length) out.push(text({ text: `CHECK THIS — ${s.unbacked.join(', ')}: not in the results this rests on.`, size: SIZE.small, colour: WARN, style: 'bold', after: 7 }));
     if (s.kind === 'recommendation') out.push(text({ text: `A recommendation — ${s.by === 'person' ? 'the person’s' : 'Luna’s'} view, not a finding.`, size: SIZE.small, colour: MUTED, after: 7 }));
     if (s.kind === 'chart' && (s.chartId || (s.studyId && s.picture))) {
@@ -349,7 +400,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
     sl.addText('Made with Luna', { x: M, y: H - 0.38, w: 4, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED) });
     return sl;
   };
-  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText([i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.9, w: W - 2 * M, h: 0.4, fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
+  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText([i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.95, w: W - 2 * M, h: 1.2, fit: 'shrink', fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
   const addGuideFigure = async (guide: GuideFigure) => {
     const visual = slide(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined);
     if (guide.map) {
@@ -399,24 +450,26 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
   }
   const lead = guideFigure(i.report);
   if (lead) await addGuideFigure(lead);
-  const writeLesson = (heading: string, paras: string[], tag = 'LESSON') => {
-    let card = slide(heading, tag);
-    let y = 1.2;
-    for (const para of paras) {
-      const h = Math.min(3.2, 0.34 + Math.ceil(para.length / 90) * 0.26);
-      if (y + 0.9 > 5.05) { card = slide(heading, 'CONTINUED'); y = 1.2; }
-      card.addText(para, { x: M, y, w: W - 2 * M, h: Math.min(h, 5.05 - y), fontFace: 'Calibri', fontSize: 16, color: HEX(INK), valign: 'top' });
-      y += h + 0.1;
-    }
-  };
   for (const s of i.report.sections) {
     const inset = guideSectionFigure(i.report,s);
     if (inset) await addGuideFigure(inset);
     if (inset?.map && comparisonTable(s.text)) continue;
     const comparison = s.kind === 'text' && comparisonTable(s.text);
-    if (textDocument(i.report) && s.kind === 'text' && s.text && !comparison) {
-      const reading = lessonReading(i.report, s);
-      writeLesson(s.heading, reading ? [reading.lead, ...reading.detail.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)] : s.text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean), guideAside(s.heading) ? 'READING' : 'LESSON');
+    const reading=leanReading(i.report,s);
+    if(reading&&!comparison) {
+      const pages=readingSlides(reading);
+      const tag=guideAside(s.heading)?'READING':i.report.purpose==='training'?'LESSON':documentLabel(i.report).toUpperCase();
+      pages.forEach((lines,j)=>{
+        const card=slide(s.heading||i.report.title,tag+(pages.length>1?'   '+(j+1)+' / '+pages.length:''));
+        card.addShape(pptx.ShapeType.rect,{x:M,y:1.34,w:.065,h:3.02,fill:{color:HEX(BRAND)},line:{type:'none'}});
+        let top=1.34;
+        lines.forEach((line,k)=>{
+          const h=.15+Math.ceil(line.length/(k?66:52))*(k?.32:.42);
+          card.addText(line,{x:M+.26,y:top,w:W-2*M-.32,h,fontFace:'Calibri',fontSize:k?17:22,bold:!k,color:HEX(k?INK2:INK),valign:'top',fit:'shrink',margin:0});
+          top+=h+.12;
+        });
+        if(s.unbacked?.length)card.addText('Check this: '+s.unbacked.join(', '),{x:M,y:4.65,w:W-2*M,h:.4,fontSize:12,color:HEX(WARN),fit:'shrink'});
+      });
       continue;
     }
     const sl = slide(s.heading || SECTION_WORD[s.kind], kindSaid(s));
