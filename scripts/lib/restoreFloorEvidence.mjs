@@ -48,6 +48,8 @@ export async function restoreFloorEvidence(t, walkId, connect) {
     assert.deepEqual(await savedEvidence(page, walkId), expected);
     t.ok(true, 'A clean second device restores the same walk, original photo bytes, issued report and assigned action');
   } finally {
+    // Drain the restore device’s mock requests before disposing Playwright response bodies.
+    await fresh.unrouteAll({behavior: "wait"});
     await fresh.close();
   }
 }

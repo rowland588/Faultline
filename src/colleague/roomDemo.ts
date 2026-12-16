@@ -1,3 +1,4 @@
+import {meetingTree} from './work/treeDraft';
 import { asksWhichLoss, briefingRequest } from './presentAsk';
 import { conversationWindow } from './conversationWindow';
 import { attendanceQuestion } from './meetingMemory';
@@ -265,6 +266,14 @@ export async function demoAnswer(
       {label:'Next review',value:'15 December · sample both shifts'}
     ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Only scheduled actions get Gantt bars. Review reminders sit separately. You can restore deleted actions in the tracker. Print the filtered schedule for yourself. Choose which grades and evidence to present on the Lever Tree, then print the selected branches in A3 landscape.'};
   }
+  if (/\b(?:meeting (?:design )?system|department huddles)\b/.test(s)) {
+    const tree=meetingTree(['Engineering','Dispatch']);
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · '+tree.title,rows:[
+      {label:'Engineering',value:tree.branches[1].steps[1].split(' · ')[1]},
+      {label:'Dispatch',value:tree.branches[1].steps[2].split(' · ')[1]},
+      {label:'Feedback',value:tree.branches[3].steps[0]}
+    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In Lever Trees choose Create with Luna to draft your own meeting system. Review the departments, revise the tree and save when ready.'};
+  }
   if (/\b(?:director review|client pack)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Client pack',rows:[
       {label:'Need',value:'Consistent checks on both shifts'},
@@ -285,6 +294,13 @@ export async function demoAnswer(
       {label:'Corrected posting',value:'340 of 370 units'},
       {label:'Line B',value:'20 units short · 35 stop minutes'}
     ]},words:'The corrected workbook adds 15 units. That changes the figures, but we still need to test whether the adjustment worked. On Line B, compare output per running minute for the same product before and after the change.'};
+  }
+  if (/\b(?:design my workspace|workspace briefing|private workspace assistant)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Review before a shift meeting',rows:[
+      {label:'Grade',value:'10% · In its infancy'},
+      {label:'Evidence',value:'One linked photo · contents unchecked'},
+      {label:'Next check',value:'Compare both shifts at the same pack weight'}
+    ]},words:'Open Luna inside your workspace and choose Briefing. I can take you to the branch behind a gap. A linked photo alone cannot establish the result. Design lets you preview a new briefing order and a calculator before you apply it. This is a fictional example.'};
   }
   if (/\b(?:dependencies|what does this branch depend on)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Reliable pack weights',rows:[

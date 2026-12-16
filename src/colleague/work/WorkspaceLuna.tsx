@@ -1,0 +1,117 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {treeRequest} from './treeDraft';
+import {directorUpdate} from './DirectorReview';
+import {useReviewEvidence,showProof} from './reviewFiles';
+import {workSources} from './dependencies';
+import {activeClientNow} from '../../lib/activeClient';
+import {customerKey} from '../../lib/customers';
+import {customerFiles} from './CustomerFiles';
+import {shiftBriefs,type ShiftBrief} from './shiftBrief';
+import {ShiftReading} from './ShiftReading';
+import {dayContext,reviewAnswer,type Evidence} from './briefing';
+import {emptyPlan,loadWork,type Stream} from './tracker';
+import {TreeTalk,type TalkDraft} from './TreeTalk';
+import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focus} from './workspaceReview';
+import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
+import './workspaceLuna.css';
+
+export type WorkspaceSession={draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
+const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
+const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
+
+export function WorkspaceLuna({writeTree,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  writeTree:(request:string)=>void;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
+  config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
+  close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
+}){
+  const [history,setHistory]=useState(session.history);
+  const [view,show]=useState<'Ask'|'Briefing'|'Design'>(initial);
+  useEffect(()=>show(initial),[initial]);
+  const [reading,setReading]=useState<ShiftBrief>();
+  const [files,setFiles]=useState<Evidence[]|null>();
+  const [feedback,tell]=useState('');
+  const [draft]=useState(emptyPlan);
+  const rail=useRef<HTMLElement>(null);
+  const [design,setDesign]=useState(session.request||'');
+  useEffect(()=>{session.history=history;},[history,session]);
+  useEffect(()=>{rail.current?.focus();},[]);
+  useEffect(()=>{
+    let live=true;setFiles(undefined);setReading(undefined);
+    const load=async()=>{try{
+      const records=await customerFiles(client);
+      const verified=await shiftBriefs(owner,client,records).catch(()=>[]);
+      if(live){setFiles(records);setReading(verified[0]);}
+    }catch{if(live)setFiles(null);}};
+    void load();
+    return ()=>{live=false;};
+  },[client,owner,area,rows]);
+  const review=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
+  const findings=useReviewEvidence(client,owner,view==='Briefing');
+  const updates=useMemo(()=>workSources(rows,owner,customerKey(client))
+    .filter(row=>row.plan.finding?.trim())
+    .map(row=>({row,...directorUpdate(row,rows.filter(s=>!s.plan.deletedOn),findings)})),[owner,client,rows,findings]);
+  const meeting=updates.map(({summary,proof,missing,unlinked})=>({...summary,unlinked,evidenceLinks:proof.length+missing}));
+  const brief=JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
+    workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
+  const check=async()=>{
+    if(!files&&files!==null)return false;
+    const [saved,latest]=await Promise.all([loadWork(owner,client),files?customerFiles(client):null]);
+    if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
+    return (await activeClientNow()).client===client&&revision(rows)===revision(saved)&&(!latest||signature(latest)===signature(files||[]));
+  };
+  const answer=(command:string,raw?:string)=>{
+    if(raw&&treeRequest(raw)){writeTree(raw);return 'Opening a private Lever Tree draft.';}
+    const checked=reviewAnswer(command,reading);
+    if(checked)return checked;
+    if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
+    if(/\b(?:review|improve|redesign|change)\b.*\b(?:ux|ui|interface|layout|navigation)\b/.test(command)){
+      session.request=raw||command;session.proposal=undefined;session.view=undefined;setDesign(raw||command);show('Design');
+      return 'I’ve put your request in Design. Review it there before generating a proposal.';
+    }
+  };
+  return <aside className="wa-panel mw-discuss" tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
+    <div className="wa-row"><div><small>PRIVATE · {client}</small><h3>Luna</h3></div>
+      <button onClick={close} aria-label="Close workspace assistant">×</button></div>
+    <div className="wa-row">{(['Ask','Briefing','Design'] as const).map(k=>
+      <button key={k} aria-pressed={view===k} onClick={()=>{show(k);tell('');}}>{k}</button>)}</div>
+    {feedback&&<p role="status">{feedback}</p>}
+    {view==='Ask'?<>
+      <div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
+      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];refresh();}}>Refresh</button></div>
+      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
+        history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
+    </>:view==='Briefing'?<div className="wa-list">
+      <p>Private preparation · open a result to check the original.</p>
+      {updates.length>0&&<section aria-label="Meeting preparation">
+        <small>What we found · for your review</small>
+        {updates.map(({row,summary:s,proof,missing,unlinked})=><article key={row.id} className="wa-finding">
+          <h3>{s.title}</h3>
+          {s.need&&<small>{s.need}</small>}{s.progress&&<small>{s.progress}</small>}
+          <p>{s.finding}</p>
+          {unlinked&&<p>Business link unavailable</p>}
+          {proof.map(({key,file})=><button key={key} onClick={e=>showProof(e.currentTarget.ownerDocument,[file])}>Inspect · {file.name}</button>)}
+          {missing>0&&<small>{missing} evidence links to check</small>}
+          {!missing&&!proof.length&&<small>No file linked. Check the source.</small>}
+          <p><b>Next</b> {s.next||'Agree a check with the team.'}</p>
+          <button onClick={()=>open({row,label:s.title,detail:s.finding})}>Open workstream</button>
+        </article>)}
+      </section>}
+      {reading&&<ShiftReading entry={reading} go={go}/>}
+      {config.tool!=='none'&&<Calculator tool={config.tool}/>}
+      {config.cards.map(k=><Group key={k} section={k} items={review.buckets[k]} open={open}/>)}
+      <p>Grades are assessments. An attached file or completed action alone cannot establish impact.</p>
+    </div>:<WorkspaceStudio session={session} buckets={review.buckets} current={config} initial={design} client={client} create={create} area={area} areas={areas}
+      apply={next=>{if(apply(next)){session.view=undefined;tell('Layout saved on this device.');show('Briefing');}else tell('Could not save on this device. Check browser storage.');}}/>}
+  </aside>;
+}
+
+function Group({section,items,open}:{section:Section;items:Focus[];open:(item:Focus)=>void}){
+  const [limit,more]=useState(3);
+  return <section><h3>{sections[section]} · {items.length}</h3>
+    {items.slice(0,limit).map((item,i)=><button key={i} onClick={()=>open(item)}>
+      <b>{item.label}</b><small>{item.detail}{item.date?' · '+item.date:''}</small>
+    </button>)}
+    {items.length>limit&&<button onClick={()=>more(limit+10)}>Show more</button>}
+  </section>;
+}
