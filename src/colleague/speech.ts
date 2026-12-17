@@ -100,6 +100,17 @@ export const PAUSE_MS: Record<PauseLength, number> = { short: 1100, normal: 1800
 /** Words a sentence does not end on — a pause after one of these is a pause to think, so it is waited longer. */
 const CARRY_ON = /\b(and|but|or|so|because|then|the|a|an|to|of|with|on|in|at|for|from|that|which|um+|uh+|er+|erm+|like|if|when|while|is|are|was|were|it's|i'm|we're|let's|maybe)$/i;
 /** Short words that are a whole answer on their own — no need to wait. */
+// Match the entire recognised utterance. A greeting before a real
+// request must leave the question and its recording untouched.
+export function voiceOpening(text:string) {
+  if (text.length>120) return;
+  const question=text.toLowerCase().replace(/[,.!?…]+/g,' ').trim().replace(/\s+/g,' ')
+    .replace(/^(?:hello|hi|hey|hiya|good morning|good afternoon|good evening) /,'')
+    .replace(/^luna | luna$/g,'');
+  if (/^can you hear me(?: now| okay| ok)?$/.test(question)) return 'Yes, I can hear you.';
+  if (question==='are you there') return 'I’m here. Go ahead.';
+  if (/^how are you(?: today)?$/.test(question)) return 'I’m good, thanks. How are you?';
+}
 const GREETING = /^(?:hello|hi|hey|hiya|good (?:morning|afternoon|evening)|morning|afternoon|evening)(?:,?\s+luna)?$/i;
 const WHOLE = /^(yes|no|yeah|yep|nope|stop|cancel|okay|ok|thanks|thank you|yes do it|do it|go ahead|yes send it|send it|not now|carry on|go on|right)$/i;
 
@@ -113,7 +124,10 @@ export function turnEnd(heard: { final: string; interim: string }, quietMs: numb
   const base = PAUSE_MS[pause];
   // Only a final, complete greeting gets a shorter pause. Keep a deliberate
   // long pause, partial recognition and a greeting followed by work intact.
-  if (pause !== 'long' && GREETING.test(said)) return quietMs >= 600 ? 'end' : 'wait';
+  if (pause !== 'long' && (GREETING.test(said) || voiceOpening(said))) return quietMs >= 600 ? 'end' : 'wait';
+  // A recogniser-final question has an explicit end. Keep sentence
+  // fragments, deliberate long pauses and interim results on their own timers.
+  if (pause==='normal' && /\?\s*$/.test(heard.final) && !CARRY_ON.test(said)) return quietMs>=1000?'end':'wait';
   const need = WHOLE.test(said) ? Math.min(base, 900) : CARRY_ON.test(said) ? base + 1500 : base;
   return quietMs >= need ? 'end' : 'wait';
 }

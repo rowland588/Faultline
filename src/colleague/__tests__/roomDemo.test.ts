@@ -23,6 +23,7 @@ describe('Luna audience demonstration', () => {
     const answer=await demoAnswer(startDemo(),words);
     expect(answer?.words).toContain('Line two stopped for three minutes.');
     expect(answer?.analysis?.rows[1].value).toContain('speaker');
+    expect(answer?.analysis?.rows[2].value).toContain('glow to interrupt');
     expect(invokeColleague).not.toHaveBeenCalled();
   });
 

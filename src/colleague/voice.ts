@@ -47,7 +47,7 @@ export const prefersLunaVoice = (voiceURI?: string): boolean => !voiceURI || voi
 export type LunaSpeaker = (
   words: string,
   speed: number,
-  hooks: { onPulse: () => void },
+  hooks: { onPulse: () => void; localReady?: boolean },
 ) => { cancel: () => void; result: Promise<'done' | 'fail' | 'cut'> };
 
 let lunaSpeaker: LunaSpeaker | null = null;
@@ -146,13 +146,17 @@ export function speak(text: string, onDone?: (finished: boolean) => void): void 
 
 // A short social reply can use a voice that is already installed. Do not
 // change the saved selection, send an extra request or split the greeting.
+function installedVoice(): SpeechSynthesisVoice | undefined {
+  if (typeof SpeechSynthesisUtterance === 'undefined') return;
+  try {
+    const choices = synth()?.getVoices().filter(v => v.localService && /^en\b/i.test(v.lang) && !isMaleVoice(v.name)) ?? [];
+    return choices[pickVoice(choices)];
+  } catch { return; }
+}
+
 export function speakGreeting(text: string, onDone?: (finished: boolean) => void) {
-  if (prefersLunaVoice(chosen().voiceURI) && typeof SpeechSynthesisUtterance !== 'undefined') {
-    let installed: SpeechSynthesisVoice[] = [];
-    try {
-      installed = synth()?.getVoices().filter(v => v.localService && /^en\b/i.test(v.lang) && !isMaleVoice(v.name)) ?? [];
-    } catch { /* use normal speech if the browser cannot list installed voices */ }
-    const local = installed[pickVoice(installed)];
+  if (prefersLunaVoice(chosen().voiceURI)) {
+    const local = installedVoice();
     if (local) {
       stopSpeaking();
       sayOne(text, onDone, undefined, {deviceOnly:true, local});
@@ -163,7 +167,7 @@ export function speakGreeting(text: string, onDone?: (finished: boolean) => void
 }
 
 /** One piece said, cutting only the piece being said (never the queue) — the queue's own step. */
-function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }, opts?: { deviceOnly?: boolean; local?: SpeechSynthesisVoice }): void {
+function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }, opts?: { deviceOnly?: boolean; local?: SpeechSynthesisVoice; fallback?: SpeechSynthesisVoice }): void {
   playbackIssue('');
   const s = synth();
   /* the words as a person says them (colleague/delivery spokenForm): units, ranges, dates, the trade's abbreviations, LUNA */
@@ -186,7 +190,7 @@ function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind
   try { voices = s.getVoices(); } catch { /* use browser default */ }
   const mine = pref.voiceURI ? voices.findIndex(v => v.voiceURI === pref.voiceURI) : -1;
   const i = mine >= 0 ? mine : pickVoice(voices);
-  const selected = opts?.local ?? voices[i];
+  const selected = opts?.local ?? opts?.fallback ?? voices[i];
   if (selected) { u.voice = selected; u.lang = selected.lang; } else u.lang = 'en-GB';
   /* its pace and pitch, around the person's own: a phrase of figures slower, a short acknowledgement quicker, a question a touch
      higher (colleague/delivery deliveryOf) — a whole utterance at a time, all the Web Speech API allows */
@@ -246,13 +250,14 @@ function sayWithLuna(text: string, words: string, pref: { rate?: number; pitch?:
   current = mark;
   if (!speakingNow) { speakingNow = true; tell(true); }
   const d = deliveryOf(words, { rate: baseRate(pref), pitch: basePitch(pref), kind: how?.kind ?? 'conversation', last: how?.last ?? true });
-  const turn = speaker(words, d.rate, { onPulse: () => { for (const f of pulses) f(); } });
+  const fallback = installedVoice();
+  const turn = speaker(words, d.rate, { localReady: !!fallback, onPulse: () => { for (const f of pulses) f(); } });
   cutShort = () => { dropped = true; turn.cancel(); end(false); };
   void turn.result.then(status => {
     if (dropped || done) return;
     if (status === 'fail') {
       if (current === mark) { current = null; cutShort = null; }
-      sayOne(text, onDone, how, { deviceOnly: true });
+      sayOne(text, onDone, how, { deviceOnly: true, fallback });
       return;
     }
     if (status === 'cut') playbackIssue(playbackHelp);

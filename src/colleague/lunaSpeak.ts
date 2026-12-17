@@ -36,7 +36,9 @@ export const playLuna: LunaSpeaker = (words, speed, hooks) => {
   let source: AudioBufferSourceNode | undefined;
   let pulse: ReturnType<typeof setInterval> | undefined;
   let timedOut = false;
-  const startup = setTimeout(() => { timedOut = true; ac.abort(); }, 8000);
+  // Bound the wait for sound when an installed English voice can take
+  // over. Never time out audio once it has started, or race two voices.
+  const startup = setTimeout(() => { timedOut = true; ac.abort(); }, hooks.localReady ? 2200 : 8000);
   const stopped = new Promise<'fail' | 'cut'>(resolve => {
     ac.signal.addEventListener('abort', () => resolve(timedOut ? 'fail' : 'cut'), { once: true });
   });

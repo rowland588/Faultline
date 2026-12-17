@@ -141,6 +141,52 @@ export function VoiceMode(p: VoiceModeProps) {
       document.body,
     );
   }
+  // Talk keeps the globe in place across turns. The walk still needs
+  // its running record and camera, even when entered from a typed chat.
+  if (!p.takingDown && !partnerOn(p.turns || [])) {
+    const action = speaking ? 'Interrupt Luna' : muted ? 'Talk' :
+      live && p.heard.trim() ? 'Done — answer' : live ? 'Luna is listening' : said;
+    const caption = live ? p.heard.trim() : '';
+    const toChat = () => { if (p.bar && full) setFull(false); else p.onChat(); };
+    return wrap((
+      <div className="vm vm-focus" data-voice-mode data-voice-state={p.state} role="dialog" aria-modal="true" aria-label="Voice conversation with Luna">
+        <button type="button" className="vf-options" aria-label="Voice settings" aria-haspopup="dialog"
+          title="Photos, conversation and voice settings" onClick={() => setSettings(true)}>
+          <Icon name="more" size={24}/>
+        </button>
+        <div className="vf-stage">
+          <button type="button" className="vm-orb-b" data-voice-orb data-voice-main aria-label={action}
+            disabled={p.state==='processing'} onClick={speaking?p.onInterrupt:muted?p.onMute:p.onTap}>
+            <LunaGlobe className="vm-orb" size="stage" state={p.state} globeRef={orb}/>
+          </button>
+          <div className="vf-feedback">
+            <p className="vm-state" role="status" aria-live="polite" data-voice-said>{said}</p>
+            {note ? <p className="vm-note" role="alert" data-voice-note>{note}</p> :
+              <p className="vf-caption" data-voice-words>{caption || (speaking ? 'Tap to interrupt' : '')}</p>}
+          </div>
+        </div>
+        <footer className="vf-actions">
+          <button type="button" onClick={toChat} data-voice-chat aria-label="Text — read and type the conversation" title="Back to chat">
+            <Icon name="list" size={23}/>
+          </button>
+          <button type="button" onClick={p.onMute} aria-pressed={muted} data-voice-mute aria-label={muted?'Resume microphone':'Mute'} title={muted?'Resume microphone':'Mute'}>
+            <Icon name="mic" size={23}/>
+          </button>
+          <button type="button" className="vf-end" onClick={end.press} data-voice-end aria-label={end.armed?'Tap again to end the voice conversation':'End the voice conversation'} title={end.label}>
+            <Icon name="close" size={24}/>
+            {end.armed && <span role="status">{end.label}</span>}
+          </button>
+        </footer>
+        <Sheet open={settings} onClose={()=>setSettings(false)} title="Voice settings">
+          {p.walkCamera}
+          {!!recent?.length && <details className="vf-recent"><summary>Recent conversation</summary>
+            <VoiceThread turns={recent}/>
+          </details>}
+          <VoiceSettings prefs={p.prefs} setPrefs={p.setPrefs} route={p.route}/>
+        </Sheet>
+      </div>
+    ));
+  }
   return wrap((
     <div className={recent?.length ? "vm vm-thread":"vm"} data-voice-mode data-voice-state={p.state} role="dialog" aria-modal="true" aria-label="Voice conversation with Luna">
       <header className="vm-top">

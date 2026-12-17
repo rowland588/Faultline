@@ -3,7 +3,7 @@
  * fake speech synthesis: pieces said in order, one Stop cutting every one. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { wordCount } from '../job';
-import { afterProgress, forSpeech, isEcho, nextChunks, speechChunks, SPOKEN_WORD_CAP, turnEnd, turnWait, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
+import { afterProgress, forSpeech, isEcho, nextChunks, speechChunks, SPOKEN_WORD_CAP, turnEnd, turnWait, voiceOpening, voiceCommand, voiceStep, VOICE_STATES, type VoiceEvent, type VoiceState } from '../speech';
 
 describe('forSpeech — the words a person hears, nothing of how the app works inside', () => {
   it('takes out markdown, ids, links, JSON, the Suggestions line and thread tags; a list item a sentence', () => {
@@ -62,6 +62,20 @@ describe('the ear cap — eighty words, the screen keeps the rest', () => {
 });
 
 describe('turnEnd — a pause to think is not the end of a turn', () => {
+  it('only answers complete spoken checks locally and keeps unfinished questions open',()=>{
+    for(const text of ['Hello Luna, can you hear me?', 'Can you hear me now, Luna?', 'Hey, Luna. Are you there?', 'Hi Luna, how are you today?']){
+      expect(voiceOpening(text)).toBeTruthy();
+      expect(turnWait({final:text,interim:''},0)).toBe(600);
+      expect(turnWait({final:text,interim:''},0,'long')).toBe(3000);
+    }
+    for(const text of ['Hello Luna, are you there for the night shift?', 'Can you hear me over the motor?', 'How are you calculating waste?', 'Can you hear me? Make the plan.']){
+      expect(voiceOpening(text)).toBeUndefined();
+    }
+    expect(turnWait({final:'What changed on the press?',interim:''},0)).toBe(1000);
+    expect(turnWait({final:'What changed on the press?',interim:''},0,'long')).toBe(3000);
+    expect(turnEnd({final:'What changed on the press?',interim:'after'},1200)).toBe('wait');
+    expect(turnEnd({final:'What changed at the?',interim:''},1200)).toBe('wait');
+  });
   it('waits while words are still forming, ends after the pause chosen, longer after "and", shorter after "yes"', () => {
     expect(turnEnd({ final: 'Line four', interim: 'has' }, 3000)).toBe('wait');
     expect(turnEnd({ final: 'Look at line four', interim: '' }, 1700)).toBe('wait');
