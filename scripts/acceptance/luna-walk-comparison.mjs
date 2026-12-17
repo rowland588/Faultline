@@ -163,8 +163,8 @@ try {
     return r.fulfill({json:{ok:true,reply:'Dough waste fell from 32 kg to 25 kg, 7 kg lower. Bread waste rose from 9 kg to 14 kg, 5 kg higher.'}});
   });
   await page.goto('about:blank');await t.go('#/ai?c=mix-now');
-  const compare=async question=>{
-    const read=()=>page.evaluate(async()=> (await (await import('/src/db.ts')).getStudy('mix-now')).facts.turns);
+  const compare=async (question,id="mix-now")=>{
+    const read=()=>page.evaluate(async key=> (await (await import('/src/db.ts')).getStudy(key)).facts.turns,id);
     const prior=(await read()).length;
     await page.locator('.ai-box:visible').first().fill(question);
     await page.getByRole('button',{name:'Send',exact:true}).click();
@@ -192,4 +192,48 @@ try {
   assert.doesNotMatch(single.text,/bread waste|32 kg|25 kg/i);
   assert.doesNotMatch(mixed.join(''),/PRIVATE-MILL|Ash Vale|Juniper/);
   console.log('PASS two waste streams stay distinct in the saved decision and a focused follow-up');
+  // A fall in the reject count can hide a worse rejection rate. The same
+  // instruction must give a different decision after the denominator is fixed.
+  await page.evaluate(async()=>{
+    const db=await import('/src/db.ts');
+    const {newConversation}=await import('/src/colleague/conversation.ts');
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    const client='Fictional Alloy Works';
+    await addCustomer(client);setActiveClient(client);
+    const now=Date.now();
+    for(const [id,at,rejected,inspected] of [['forge-prev',now-86400000,20,1000],['forge-now',now-30000,12,400]]){
+      const s=newConversation({id,at,client,name:'Raven blanks',startedWalk:true});
+      const lines=['At press Raven we counted '+rejected+' pieces rejected in 30 minutes.',
+        'At press Raven we counted '+inspected+' pieces inspected in 30 minutes.'];
+      if(id==='forge-now')lines.unshift('The supervisor says the new setting fixed our rejects.');
+      s.facts.turns=lines.map((text,i)=>({id:id+i,kind:'said',who:'acceptance',at:at+1000*i,text}));
+      await db.putStudy(s);
+    }
+  });
+  await page.goto('about:blank');await t.go('#/ai?c=forge-now');
+  const requests=mixed.length;
+  const q='Luna, how did our reject rate change since the last walk?';
+  const firstRate=await compare(q,'forge-now');
+  console.log('First rate',firstRate.text);
+  assert.match(firstRate.text,/20 of 1000.*2%.*12 of 400.*3%.*1 percentage point higher/);
+  assert.match(firstRate.text,/reported|team’s account/i);
+  assert.match(firstRate.text,/inspection|classification/i);
+  assert.doesNotMatch(firstRate.text,/fixed it|roll out|bread waste/i);
+  const revisedVolume='Correction, 1200 pieces, not 400.';
+  await page.locator('.ai-box:visible').first().fill(revisedVolume);
+  await page.getByRole('button',{name:'Send',exact:true}).click();
+  await page.locator('.ai-turn.is-person[data-kind="typed"]').filter({hasText:revisedVolume}).waitFor({timeout:15000});
+  await page.reload();
+  const fixedRate=await compare('Luna, what about now?','forge-now');
+  assert.match(fixedRate.text,/12 of 1200.*1%.*1 percentage point lower/);
+  assert.equal(mixed.length,requests);
+  assert.ok(firstRate.byCode&&fixedRate.byCode);
+  assert.equal(fixedRate.timing?.rounds??0,0);
+  const storedRates=await page.evaluate(async()=>(await (await import('/src/db.ts')).getStudy('forge-now')).facts.turns);
+  assert.ok(storedRates.some(t=>t.text===firstRate.text&&t.walkAdvice&&!t.walkIncluded));
+  assert.ok(storedRates.some(t=>t.text?.includes('400 pieces inspected')));
+  assert.equal(storedRates.filter(t=>t.text===revisedVolume).length,1);
+  assert.doesNotMatch(fixedRate.text,/400|Orchard|Juniper/);
+  console.log('PASS reject counts fell but the rate rose, then reversed on corrected inspection volume without model calls');
 }catch(e){console.error((await page.locator('body').innerText()).slice(-760));throw e;}finally{await t.browser.close();}

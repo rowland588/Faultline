@@ -1,4 +1,5 @@
-import {expect,it} from 'vitest';
+import {describe,expect,it} from 'vitest';
+import {inspectionReview,rateQuestion} from '../walkRate';
 import {referencesEarlierWalk,visitChanges,visitLocation} from '../walkVisits';
 import {skipWalkEvidence} from '../walkReport';
 import {discussWalk} from '../walkPartner';
@@ -105,4 +106,48 @@ it('does not silently collapse two assets or treat two unchanged readings as evi
   const values=[first,reading(first.text.replace('bread','dough'))];
   const same={earlier:values,current:values,verifiedChanges:visitChanges(values,values)};
   expect(checkDecision(same,'Both improved.')).toContain('show no change');
+});
+
+describe('Reject rate decisions',()=>{
+  const batch=(bad:number,total:number)=>[
+    reading('At packing North we counted '+bad+' rejected packs over one hour.'),
+    reading('At packing North we inspected '+total+' packs in an hour.')
+  ];
+  it('checks the inspection basis before crediting a change to the sealer',()=>{
+    const a=batch(15,500), b=batch(10,200);
+    const result=inspectionReview(a,[...b,reading('The lead says the sealer fixed it.')]);
+    expect(result).toMatch(/3%.*5%.*2 percentage points higher.*opposite directions/);
+    expect(result).toMatch(/reported improvement conflicts.*classification differences.*process records/);
+    expect(inspectionReview(a,batch(10,1000),true)).toMatch(/1%.*2 percentage points lower/);
+    expect(inspectionReview(a,batch(30,1000))).toContain('unchanged');
+    expect(inspectionReview(a,batch(0,50))).toContain('0%');
+    expect(rateQuestion('What proportion of packs were rejected?')).toBe(true);
+    expect(rateQuestion('Did the production rate change?')).toBe(false);
+  });
+  it('handles a paired reading and keeps defects, output and reported totals separate',()=>{
+    const paired=[reading('At press H we recorded 7 rejected pieces out of 1,400 inspected pieces in 30 minutes.')];
+    expect(inspectionReview(paired,paired)).toContain('7 of 1400 (0.5%)');
+    for(const text of ['The lead says we inspected 500 packs in an hour.','At packing North we counted 500 packs made in an hour.',
+      'At packing North we inspected roughly 500 packs in an hour.','At packing North we inspected 9 packs in an hour.',
+      'At packing North we inspected 0 packs in an hour.','At packing South we inspected 500 packs in an hour.',
+      'At packing North we inspected 500 pieces in an hour.','At packing North we inspected 500 packs in 30 minutes.']){
+      expect(inspectionReview(batch(12,300),[batch(11,300)[0],reading(text)])).not.toContain('%');
+    }
+    expect(inspectionReview(batch(10,500),[...batch(9,600),...batch(8,600)])).not.toContain('%');
+    expect(inspectionReview(batch(10,500),[...batch(8,600),reading('Correction, 10 packs not 20.')])).toContain('original reading');
+    expect(inspectionReview(batch(10,500),batch(9,400).map(o=>({...o,locationConflict:true})))).not.toContain('%');
+  });
+});
+
+it('requires an immediate correction by the same speaker to recover the question',async()=>{
+  const {inspectionFollowUp}=await import('../walkPartner');
+  const history:ColleagueTurn[]=[
+    {kind:'said',text:'Luna, how did the reject rate change since our last visit?',at:1,id:'a',who:'A'},
+    {kind:'reply',text:'Review',walkAdvice:true,byCode:true,at:2,id:'r',who:'Luna'},
+    {kind:'typed',text:'Correction, 1200 pieces not 400.',at:3,id:'c',who:'A'}
+  ];
+  expect(inspectionFollowUp(history,'Luna, what about now?')).toBe(history[0].text);
+  expect(inspectionFollowUp(history,'How about the packing rate?')).toBeUndefined();
+  for(const change of [{struck:true},{who:'B'},{text:'A new shift has started.'}])
+    expect(inspectionFollowUp([...history.slice(0,2),{...history[2],...change}],'And now?')).toBeUndefined();
 });

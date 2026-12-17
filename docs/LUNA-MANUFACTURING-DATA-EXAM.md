@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## 17 December · inspection log with intermittent weights
+
+Run `LUNA_DENSE_REWORK=1 node scripts/acceptance/luna-weekly-dashboard.mjs` with the usual isolated local browser fixture. Retain the default short case for regression. One new synthetic delivery adds 48,000 dated inspection rows with batch IDs, sparse comments and no Line. Independently, one in four rows records half a kilogram, so 12,000 × 0.5 gives 6,000 kg. Expect 106 of 120 after a weekly correction and 136 of 160 (85%) after the valid cumulative replacement. Downtime stays at 35 minutes. Preserve the three source bindings, the prior dashboard ID and the overview's exclusion of count controls. Reject both an unsupported filter and the missing line even where totals match.
+
+The first local replay passed. One workflow using a new inspection delivery on familiar production data. Scripted tool choices, generated Excel bytes and UI assertions are correlated checks. No paid turn, independent model score or reliability estimate. See #221 for release verification.
+
 ## Filtered customer handover · 14 December 2026
 
 The 5c88d7b2 public bundles failed a new scope check on two fictional workbooks. The selected line showed 810 of 820 without labelling the selection, against a corrected overall 1,280 of 1,300. One failed workflow. The neighbouring deterministic replay on the development branch used 325/370, corrected 340/370 and filtered 105/120. Compare approved summary HTML byte for byte with the download. Read the printed summary and check private markers are absent. Preserve the first edition when reopening after correction. These are related regression checks, with no new independent model score. See [the ledger](https://github.com/rowland588/Faultline/issues/221) for release evidence.

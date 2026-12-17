@@ -216,3 +216,8 @@ describe('Luna audience demonstration', () => {
     }
   });
 });
+
+it('uses the same inspection calculation in the room and after a correction',async()=>{
+  const state=await demoAnswer(startDemo(),'Compare our two walks for the reject rate');
+  expect(state?.words).toMatch(/3%.*higher.*corrected.*1%.*lower/);
+});

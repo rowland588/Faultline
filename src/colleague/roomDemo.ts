@@ -238,6 +238,16 @@ export async function demoAnswer(
     const {visitChanges}=await import('./walkVisits');
     const reading=(day:string,n:number)=>[{day,text:'On the North wrapper I weighed '+n+' kg of bread waste over one hour.'}];
     const before=reading('2026-12-14',16),after=reading('2026-12-15',12);
+    if(/\b(?:reject(?:ion)? rate|inspection counts)\b/.test(s)){
+      const {inspectionReview}=await import('./walkRate');
+      const check=(n:number,total:number)=>[
+        {day:'2026-12-16',text:'At press Raven we counted '+n+' rejected pieces in 30 minutes.'},
+        {day:'2026-12-16',text:'At press Raven we inspected '+total+' pieces in 30 minutes.'}];
+      const baseline=check(20,1000);
+      return {...state,playing:false,view:'analysis',analysis:{question:'Example · Fewer rejects, better quality?',rows:[
+        {label:'Before',value:'20 of 1000'},{label:'First return',value:'12 of 400'},{label:'Corrected sample',value:'12 of 1200'}
+      ]},words:inspectionReview(baseline,check(12,400),true)+' After the inspection total is corrected, '+inspectionReview(baseline,check(12,1200),true)};
+    }
     if(/\b(?:bread and dough|both losses|two waste streams)\b/.test(s)){
       const {comparisonFallback}=await import('./walkDecision');
       const dough=(day:string,n:number)=>({day,text:'On the North wrapper I weighed '+n+' kg of dough waste over one hour.'});
