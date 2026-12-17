@@ -101,3 +101,25 @@ export function addDependency(tree:Stream,source:Stream,node:string,task?:string
   if(p.dependencies?.some(r=>linkId(r)===linkId(ref)))throw Error('Already linked.');
   return {...p,dependencies:[...(p.dependencies||[]),ref]};
 }
+
+export type BranchChange={node:string;stream?:string;revision?:number;task?:string;title:string;
+  what:string;who:string;start:string;due:string;done:boolean};
+
+export function dateText(day:string){
+  return day?'Due '+new Date(day+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+}
+
+// Bind consent to the exact label, branch, source and task. Never transfer the
+// private workstream title or notes. Recalculate the path after branch selection.
+export function reviewBranchWork(tree:Stream,rows:Stream[],picked:Set<string>){
+  if(!picked.has(tree.id)||!picked.has(tree.id+'-tree')||!tree.plan.outcome||tree.plan.deletedOn||tree.plan.removedTree)return [];
+  const conditions=tree.plan.conditions?.filter(c=>picked.has(tree.id+'-branch-'+c.id));
+  const sources=workSources(rows,tree.owner_id,tree.customer);
+  return supportingWork({...tree.plan,conditions},sources,tree.id).flatMap(({row,node})=>
+    row.plan.actions.flatMap(task=>{
+      if(tree.plan.dependencies?.some(d=>d.node===node.id&&d.stream===row.id&&d.task===task.id))return [];
+      const label=node.key+' '+node.text+' — '+[task.what,task.who,dateText(task.due),
+        task.done?'Complete':row.plan.status==='Waiting'?'Waiting':'Open'].filter(Boolean).join(' · ');
+      return [{key:JSON.stringify(['branch-work',tree.id,node.id,row.id,task.id,label]),label}];
+    }));
+}

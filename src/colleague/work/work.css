@@ -247,3 +247,13 @@ dialog.mw.mw-space[open] {
 .mw .mw-picker .mw-approve{position:sticky;bottom:0;margin-bottom:-18px;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
 .mw .mw-picker .mw-approve button:disabled{opacity:.55}
 @media(max-width:540px){.mw dialog.mw-picker{width:100vw;height:100dvh;max-height:100dvh;padding:20px 16px 0;border-radius:0;border:none}}
+
+.mw .mw-options summary,.mw details>summary{cursor:pointer}
+.mw .mw-options summary{padding:12px 16px;color:var(--accent);font-weight:650}
+.mw .mw-options[open]{flex-basis:100%}
+.mw .mw-options button{margin:4px}
+.mw-space .mw-row>span:empty{display:none}
+@media(min-width:380px) and (max-width:700px){
+ .mw-space .mw-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mw-space .mw-pair :is(label,input,select){min-width:0;max-width:100%}
+}

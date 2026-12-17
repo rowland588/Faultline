@@ -1,10 +1,8 @@
 # Faultline — page contracts
 
-## Main chat → Talk · 17 December 2026
+## Client workspace → Lever Trees → Work · 17 December 2026
 
-Open Talk with an empty chat or a long conversation. The glow keeps its size while Luna listens and responds. Tap the glow to finish an utterance or interrupt a reply. Use the bottom controls for Text, Mute and End. End asks for a second tap. The three dots open photos, Recent conversation and Voice settings. A walk keeps its running notes and camera visible. In the room, ask for a sound check to rehearse these controls.
-
-Check “Hello Luna, can you hear me?” and then “Hello Luna, which records should we compare for yesterday’s packing trial?” Only the microphone check can be answered locally. A clear final question can move sooner. Interim speech, unfinished phrases and long-pause preference retain their extra time. An installed English voice can take over if cloud playback stalls before sound starts. Explicit device voice choices remain in force.
+A workspace with trees opens on them. Open visual tree and choose **+ Work** or the existing work count on any saved condition or step. Create a workstream with an action, add another owner’s action or edit a date. Open linked Lever Tree in My work returns to the branch. My actions, Calendar and Gantt use the original records. More holds print and client review options on the workstream list. Select actions individually for Work by branch in a client preview, print or approved meeting. The standalone tree print remains the strategy sheet.
 
 ## Client workspace → Luna → saved lever tree · 17 December 2026
 

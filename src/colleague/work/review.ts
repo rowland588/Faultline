@@ -1,4 +1,5 @@
-import {reviewDependencies} from './dependencies';
+import {outline} from './branches';
+import {reviewBranchWork,reviewDependencies} from './dependencies';
 import {gradeFor,gradeLabel} from './grade';
 import {approvedFiles,type Proof} from './reviewFiles';
 import {branchRows} from './branches';
@@ -10,9 +11,9 @@ import type {Stream} from './tracker';
 // Only the chosen step text crosses into the meeting, never its id or private context.
 export function supportText(rows:Stream[],row:Stream){
   if(!row.plan.supports)return '';
-  const matches=rows.filter(r=>r.customer===row.customer&&r.owner_id===row.owner_id&&!r.plan.collection)
-    .flatMap(r=>(r.plan.steps||[]).filter(a=>r.id+'/'+a.id===row.plan.supports));
-  return matches.length===1?matches[0].what:'';
+  const matches=rows.filter(r=>r.customer===row.customer&&r.owner_id===row.owner_id&&!r.plan.collection&&!r.plan.deletedOn&&!r.plan.removedTree)
+    .flatMap(r=>outline(r.plan).slice(1).filter(a=>r.id+'/'+a.id===row.plan.supports));
+  return matches.length===1?matches[0].text:'';
 }
 
 export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,Proof>()){
@@ -21,6 +22,7 @@ export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,P
     const outcome=picked.has(s.id+'-tree')?p.outcome||'':'';
     const conditions=outcome?(p.conditions||[]).filter(c=>picked.has(s.id+'-branch-'+c.id)):[];
     const grade=(id:string)=>picked.has(s.id+'-grade-'+id)?gradeLabel(gradeFor(p,id)):'';
+    const branchWork=reviewBranchWork(s,rows,picked).filter(w=>picked.has(w.key)).map(w=>w.label);
     const dependencies=reviewDependencies(s,rows,picked).filter(d=>picked.has(d.key)).map(d=>d.label);
     const shown=p.actions.filter(a=>picked.has(s.id+'-'+a.id));
     const label=(a:typeof shown[number])=>[a.what,a.who,a.start&&'From '+a.start,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ');
@@ -33,8 +35,12 @@ export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,P
         ...(p.grades?{grade:grade(c.id),stepGrades:branchRows(p.steps||[],c.id).map(({node})=>grade(node.id))}:{}),steps:branchLabels(p.steps||[],c.id,i),
         ...(p.evidenceLinks?{proof:approvedFiles(s,c.id,picked,links),
           stepProof:branchRows(p.steps||[],c.id).map(({node})=>approvedFiles(s,node.id,picked,links))}:{})})),
+      ...(branchWork.length?{branchWork}:{}),
       ...(dependencies.length?{dependencies}:{}),
-      actions:shown.map(label)
+      actions:shown.map(a=>{
+        const condition=conditions.find(c=>c.id===a.condition);
+        return (condition?condition.text+' — ':'')+label(a);
+      })
     };
   });
 }
@@ -87,6 +93,11 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     }else{add('small',item.status,card);add('h2',item.title,card);}
     if(item.supports)add('p','Supports · '+item.supports,card);
     if(item.next) add('p','Next step · '+item.next,card);
+    if(item.branchWork?.length){
+      const panel=add('section','',card);
+      add('h3','Work by branch',panel);
+      for(const entry of item.branchWork)add('p',entry,panel);
+    }
     if(item.dependencies?.length){
       const panel=add('details','',card);
       panel.setAttribute('open','');

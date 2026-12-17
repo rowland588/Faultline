@@ -11,8 +11,8 @@ import './director.css';
 // Follow only explicit links to a matching record. Never look up a customer by display title.
 export function directorUpdate(row:Stream,rows:Stream[],files:Map<string,Proof>){
   const p=row.plan;
-  const linked=rows.filter(s=>s.customer===row.customer&&s.owner_id===row.owner_id&&!s.plan.collection)
-    .flatMap(s=>(s.plan.steps||[]).filter(a=>s.id+'/'+a.id===p.supports).map(a=>({s,a})));
+  const linked=rows.filter(s=>s.customer===row.customer&&s.owner_id===row.owner_id&&!s.plan.collection&&!s.plan.deletedOn&&!s.plan.removedTree)
+    .flatMap(s=>[...s.plan.steps||[],...(s.plan.conditions||[]).map(c=>({id:c.id,condition:c.id,what:''}))].filter(a=>s.id+'/'+a.id===p.supports).map(a=>({s,a})));
   const source=linked.length===1?linked[0]:undefined;
   const step=source?.a;
   const condition=source?.s.plan.conditions?.find(c=>c.id===step?.condition);

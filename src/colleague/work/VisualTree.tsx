@@ -1,5 +1,6 @@
 import {createPortal} from 'react-dom';
 import {FieldWriter} from '../../ui/FieldWriter';
+import type {BranchSave} from './BranchWork';
 import {Dependencies} from './DependencyPanel';
 import {linkedWork,progress,supportingWork} from './dependencies';
 import type {Stream} from './tracker';
@@ -29,8 +30,8 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
-  initialNode?:string;sources:Stream[];self?:string;
+export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -46,10 +47,11 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
   const badge=(node:string,label:string)=>{
     const items=links.filter(i=>i.ref.node===node);
     const count=support.filter(i=>i.node.id===node).length;
-    if(!items.length&&!count&&!dependencies)return null;
+    const agreed=plan.kind==='tree'?plan.actions.filter(a=>a.condition===node).length:0;
+    if(!items.length&&!count&&!agreed&&!dependencies&&!self)return null;
     return <button type="button" className="dep-badge" aria-pressed={dependencies&&selected===node} aria-label={'Dependencies for '+label}
       onClick={()=>{select(node);setChat(false);showDependencies(true);}}>
-      {items.length?progress(items):count?count+' supporting':'+ Link work'}
+      {[count?count+' workstream'+(count===1?'':'s'):'',agreed?agreed+' agreed':'',items.length?progress(items):''].filter(Boolean).join(' · ')||'+ Work'}
     </button>;
   };
   // A single control in the toolbar. Focusing a field must never resize a
@@ -184,7 +186,7 @@ export function VisualTree({initialNode,sources,self,owner,history,setHistory,ke
         </ul>
       </div>
     </div>}
-    {dependencies&&<Dependencies key={selected} sources={sources} self={self} plan={plan} node={selected}
+    {dependencies&&<Dependencies saveBranch={saveBranch} key={selected} sources={sources} self={self} plan={plan} node={selected}
       select={id=>{select(id);if(id)setFold([]);}}
       patch={change} close={()=>showDependencies(false)}/>}
     {chat&&<TreeTalk draft={draft.current} branches={branchContext(plan,selected,sources,self)} book={{client,patch:change,keep,setKeep}} plan={plan} title={title} selected={selected} privateWork={privateWork}

@@ -1,6 +1,6 @@
 import {changeTree} from '../work/WorkBin';
 import {describe,expect,it} from 'vitest';
-import {branchLinks,addDependency,supportingWork,linkedWork,progress,reviewDependencies,validLinks,workSources} from '../work/dependencies';
+import {reviewBranchWork,branchLinks,addDependency,supportingWork,linkedWork,progress,reviewDependencies,validLinks,workSources} from '../work/dependencies';
 import {approved} from '../work/review';
 import {emptyPlan,type Stream} from '../work/tracker';
 
@@ -103,4 +103,24 @@ describe('Workstream and tree share a single dependency',()=>{
     expect(()=>changeTree({...hidden,outcome:'Another plan'},false)).toThrow();
     expect(()=>changeTree(source.plan,true)).toThrow();
   });
+});
+
+it('only presents the exact approved task on its selected condition, with no private context',()=>{
+  const work=structuredClone(source);
+  work.plan.supports='quality/c2';
+  const rows=[tree,work];
+  const [item]=reviewBranchWork(tree,rows,selected);
+  expect(item.label).toMatch(/Calibrated.*Check scale.*Sam.*2 Jan 2027.*Waiting/);
+  expect(approved(rows,selected)[0].branchWork).toBeUndefined();
+  const yes=new Set([...selected,item.key]);
+  expect(approved(rows,yes)[0].branchWork).toEqual([item.label]);
+  expect(JSON.stringify(approved(rows,yes))).not.toMatch(/Sampling|Private remark/);
+  for(const patch of [{customer:'other'},{owner_id:'other'},{plan:{...work.plan,deletedOn:'2026-12-17'}}]){
+    expect(reviewBranchWork(tree,[{...work,...patch}],yes)).toEqual([]);
+  }
+  expect(reviewBranchWork(tree,rows,new Set(['quality','quality-tree','quality-branch-c1']))).toEqual([]);
+  work.plan.actions[0].who='Pat';
+  expect(approved(rows,yes)[0].branchWork).toBeUndefined();
+  work.plan.supports='quality/b';
+  expect(reviewBranchWork(tree,rows,yes)).toEqual([]);
 });

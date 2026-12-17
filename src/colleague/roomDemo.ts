@@ -360,7 +360,7 @@ export async function demoAnswer(
       {label:'Condition',value:'Both shifts weigh packs consistently'},
       {label:'Complete',value:'Check the sample scales'},
       {label:'Waiting',value:'Agree the night shift sampling time'}
-    ]},words:'This branch depends on two pieces of work. The scale check is complete. We still need the night shift sampling time. In My work, choose Link to Lever Tree, pick the branch and save the dependency. The same action updates in both places. Deleted trees can be restored. You choose which ones the customer sees.'};
+    ]},words:'Sam checked the scales. Jo still needs to agree the sampling time with nights. Open Work on a condition or step to add an action, owner and dates. It appears in My work too. For existing work, choose Link to Lever Tree. You choose which actions the customer sees.'};
   }
   if (/\b(?:evidence folder|client workspace|evidence on (?:a |the )?(?:lever )?tree)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Bakery team review',rows:[
