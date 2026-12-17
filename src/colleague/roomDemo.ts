@@ -348,15 +348,15 @@ export async function demoAnswer(
       {label:'Line B',value:'Seal check completed. No follow-up shift measured.'},
     ]},words:movement+' The seal check is complete. Compare stop minutes per scheduled hour on matched shifts with the same product before crediting the change.'};
   }
-  if (/^(?:what did we say about downtime on our last walk|show (?:me|us) a previous walk)$/.test(s)) {
+  if (/^(?:what did we say about downtime on (?:our last|yesterday['’]s) walk|show (?:me|us) a previous walk)$/.test(s)) {
     // Exercise the same filters against an isolated example. Never look up a real walk in the room.
     const { newConversation } = await import('./conversation');
     const { conversationsInScope } = await import('../capabilities/recallScope');
     const { describePriorWalk } = await import('../capabilities/memory');
-    const at = Date.UTC(2026, 10, 2, 11);
+    const at = new Date(2026, 10, 2, 23, 59, 50).getTime();
     const sample = (client: string, id: string, words: string[]) => {
       const chat = newConversation({id, at, name:'Line 2', client, startedWalk:true});
-      chat.facts.turns = words.map((text, i) => ({id:id+i, kind:'said' as const, text, at:at+i}));
+      chat.facts.turns = words.map((text, i) => ({id:id+i, kind:'said' as const, text, at:at+i*15000}));
       return chat;
     };
     const original = 'The wrapper stopped for 18 minutes.';
@@ -365,13 +365,15 @@ export async function demoAnswer(
     const clientOf = () => undefined;
     const projectLines = () => [];
     const studies = conversationsInScope(chats,undefined,{client:'Moor Bakery',archived:new Set(),lineClient:clientOf,projectLines});
-    const question = 'What did we say about downtime on our last walk?';
-    const found = describePriorWalk({studies,clientOf,projectLines},question,at+10);
-    if (!found.includes(original) || !found.includes(correction) || found.includes('93 minutes')) return null;
+    const question = s.includes('yesterday') ? 'What did we say about downtime on yesterday’s walk?' :
+      'What did we say about downtime on our last walk?';
+    const found = describePriorWalk({studies,clientOf,projectLines},question,at+60000);
+    if (!found.includes(original) || !found.includes('"correctedReading":"The wrapper stopped for 12 minutes."') ||
+        !found.includes(new Date(at+15000).toISOString()) || found.includes('93 minutes')) return null;
     return {...state,playing:false,view:'analysis',analysis:{question,rows:[
       {label:'Example walk',value:'Moor Bakery · Line 2'},
-      {label:'First observation',value:original},
-      {label:'Correction',value:correction},
+      {label:'23:59:50 · First observation',value:original},
+      {label:'00:00:05 · Correction',value:correction},
     ]},words:'On the example walk, the team corrected the wrapper stop from 18 to 12 minutes. I would use 12 minutes and keep the original observation. We still need evidence of the cause.'};
   }
   if (/compare .*?(?:file|export|workbook).*?(?:timed stops|stopwatch)/.test(s)) {

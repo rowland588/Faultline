@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Prior walk recall at shift change · 17 December 2026
+
+Previous-walk context cut the transcript at midnight before resolving readings. A 23:59:50 wrapper stop of 18 minutes lost a 00:00:05 correction to 12 when asked about yesterday. Resolve on the source sequence up to the question time, respecting speaker, withdrawn-turn and photo boundaries. Select the dated observation and include the matched revision timestamp. The original transcript stays unchanged. A separate scope check identified three owner-stamped records returned with no viewer id. An account-bound conversation or folder now needs a matching viewer id. Legacy ownerless records still follow customer, folder and archival rules. These are browser-side context controls. Server permissions remain independently necessary.
+
+Repeat scripts/acceptance/luna-previous-walk.mjs at 390 and 1440. Inspect the simulated request for 18 → 12 minutes and 47 → 37 racks with revision time, exclude the unrelated shift, archive, foreign user and other customer, then confirm the untouched source and no actions. Unit tests cover late, withdrawn and other-speaker corrections. No model quality or real-tenant claim.
+
 ## Unsent photo questions · 17 December 2026
 
 On 9fb3dc8 the gallery retained a guide-rail photo while reload lost its unfinished question. Native photo selection now uses the same focus guard as picker cancellation. src/lib/photoDraft.ts keeps only typed wording in tab session storage, scoped to viewer, conversation, owner, customer, folder, current subject and the last live photo. Recovery needs that same context. It never copies image bytes or sends a turn. Expiry is 12 hours from edit. Sign-out clears the dedicated keys. A blocked store leaves typing and sending available without reload recovery.

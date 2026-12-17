@@ -105,6 +105,8 @@ describe('Luna audience demonstration', () => {
     expect(show?.words).toContain('from 18 to 12 minutes');
     expect(show?.analysis?.rows[2].value).toContain('12 minutes not 18');
     expect(JSON.stringify(show)).not.toMatch(/93 minutes|Other site/);
+    const later=await demoAnswer(startDemo(),'What did we say about downtime on yesterday’s walk?');
+    expect(later?.analysis?.rows[2]).toEqual({label:'00:00:05 · Correction',value:'Correction, 12 minutes not 18.'});
   });
   it('shows the original machine definition in the long-chat demonstration', async () => {
     const state = await demoAnswer(startDemo(), 'Show us a long chat');

@@ -215,6 +215,9 @@ it('does not reopen a parked foreign thread, archived customer or a different us
   const all=[here,mixed,folder,child,other,personal];
   const scope={client:'Moor',userId:'u',lineClient:(id:string)=>id==='a'?'Moor':'Vale',projectLines:()=>[],archived:new Set<string>()};
   expect(conversationsInScope(all,here,scope)).toEqual([child]);
+  expect(conversationsInScope(all,undefined,{...scope,userId:undefined})).toEqual([]);
+  expect(conversationsInScope(all,here,{...scope,userId:undefined})).toEqual([]);
+  expect(conversationsInScope(all,undefined,{...scope,userId:undefined,client:''})).toEqual([personal]);
   expect(conversationsInScope(all,here,{...scope,archived:new Set(['moor'])})).toEqual([]);
   expect(conversationsInScope(all,undefined,{...scope,client:''})).toEqual([personal]);
   expect(conversationsInScope(all,mixed,scope)).toEqual([]);

@@ -26,18 +26,22 @@ for (const [width,customer,reading,correction,topic] of [
         await db.updateWorkspace({...w,clientName});
       }
       setActiveClient(customer);
-      const yesterday=new Date(); yesterday.setDate(yesterday.getDate()-1);yesterday.setHours(11,0,0,0);
+      const yesterday=new Date(); yesterday.setDate(yesterday.getDate()-1);yesterday.setHours(23,59,50,0);
       const at=+yesterday;
       await db.putStudy(newLunaFolder({id:'other-folder',name:'Private project',at,client:'Other site'}));
       for(const [id,client,words,folderId] of [
-        ['prior',customer,[reading,correction,'End of inspection.']],
+        ['prior',customer,[reading,correction,'NEW-SHIFT-MARKER. End of inspection.']],
         ['foreign','Other site',['OTHER-MARKER']],
         ['personal','',['PERSONAL-MARKER']],
         ['conflicted',customer,['CONFLICT-MARKER'],'other-folder'],
+        ['archived',customer,['ARCHIVE-MARKER']],
+        ['other-owner',customer,['OWNER-MARKER']],
         ['here',customer,[]],
       ]) {
         const s=newConversation({id,name:id,at,client,folderId,startedWalk:id!=='here'});
-        s.facts.turns=words.map((text,i)=>({id:id+i,at:at+i+1000*(id==='prior'?0:1),kind:i===0?'said':'typed',text}));
+        s.facts.turns=words.map((text,i)=>({id:id+i,at:at+i*15000+1000*(id==='prior'?0:1),kind:i===0?'said':'typed',text}));
+        if(id==='archived')s.facts.archivedChat=true;
+        if(id==='other-owner')s.ownerId='22222222-2222-2222-2222-222222222222';
         await db.putStudy(s);
       }
       return (await db.getStudy('prior')).facts;
@@ -50,7 +54,7 @@ for (const [width,customer,reading,correction,topic] of [
       await page.getByRole('button',{name:'Send',exact:true}).click();
       await page.getByText('Synthetic reply '+(n+1)+'.',{exact:false}).last().waitFor({timeout:20000});
       assert.equal(requests.length,n+1);
-      assert.doesNotMatch(JSON.stringify(requests[n]),/OTHER-MARKER|PERSONAL-MARKER|CONFLICT-MARKER/);
+      assert.doesNotMatch(JSON.stringify(requests[n]),/OTHER-MARKER|PERSONAL-MARKER|CONFLICT-MARKER|ARCHIVE-MARKER|OWNER-MARKER/);
       assert.equal(new URL(page.url()).hash,'#/ai?c=here');
       return requests[n].focus;
     };
@@ -58,6 +62,11 @@ for (const [width,customer,reading,correction,topic] of [
     assert.ok(focus.includes(reading) && focus.includes(correction),'Prior observation and its correction must reach the same request');
     assert.ok(focus.indexOf(reading)<focus.indexOf(correction));
     assert.match(focus,/"correctedReading":"[^"]*(?:12 minutes|37 racks)/,'The code must project the corrected reading while retaining audit words');
+    const overnight=await ask('What did we say about '+topic+' on yesterday’s walk?');
+    assert.ok(overnight.includes(reading));
+    assert.match(overnight,/"correctedReading":"[^"]*(?:12 minutes|37 racks)/,'Midnight must not undo a confirmed correction');
+    assert.match(overnight,/"correctedAt":/);
+    assert.doesNotMatch(overnight,/NEW-SHIFT-MARKER/);
     const gap=await ask('What did we say about humidity on yesterday’s walk?');
     assert.match(gap,/no matching/i);
     assert.ok(!gap.includes(reading));
@@ -67,7 +76,7 @@ for (const [width,customer,reading,correction,topic] of [
       return [(await db.getStudy('prior')).facts,(await db.getStudy('here')).facts];
     });
     assert.deepEqual(saved[0],originals);
-    assert.equal(saved[1].turns.length,6);
+    assert.equal(saved[1].turns.length,8);
     assert.equal(saved[1].actions.length,0);
     assert.deepEqual(t.errors,[]);
     console.log('PASS',width,'prior walk, correction, missing reading, customer isolation, original records intact');

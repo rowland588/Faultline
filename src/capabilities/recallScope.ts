@@ -18,7 +18,7 @@ interface Scope {
 // attribution before ranking, even when a title or a single note is the match.
 export function conversationsInScope(studies: ToolStudy[], here: ToolStudy | undefined, scope: Scope): ToolStudy[] {
   const folders = new Map(studies.filter(isLunaFolder).map(s => [s.id, s]));
-  const sameUser = (s: ToolStudy) => !s.ownerId || !scope.userId || s.ownerId === scope.userId;
+  const sameUser = (s: ToolStudy) => !s.ownerId || s.ownerId === scope.userId;
   const owner = (s: ToolStudy): string | undefined => {
     const f = s.facts as {client?: string; threads?: ColleagueThread[]; archivedChat?: boolean};
     if (s.tool !== 'talk' || !f || s.deletedAt || f.archivedChat || isLunaFolder(s) || !sameUser(s)) return;
