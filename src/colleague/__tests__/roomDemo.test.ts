@@ -8,6 +8,14 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows only the selected client material in the room',async()=>{
+    const words='Show the client copy';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.analysis?.rows[0].value).toBe('9 of 180 panels');
+    expect(JSON.stringify(answer?.analysis)).not.toMatch(/Private notes|Trainer key/);
+  });
+
   it('keeps a scheduled check separate from a later incomplete file read', async () => {
     const answer = await demoAnswer(startDemo(), 'Show the scheduled briefing');
     expect(answer?.words).toContain('two synced lines');

@@ -10,7 +10,7 @@ function add<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,tex
 }
 
 // Print from a fresh document with no chat, editor, form controls or hidden records.
-export function PrintWork({label,paper}:{label:string;paper:()=>Paper}){
+export function PrintWork({label,paper,previewOnly}:{label:string;paper:()=>Paper;previewOnly?:boolean}){
   const [error,set]=useState('');
   function open(){
     set('');
@@ -45,7 +45,7 @@ export function PrintWork({label,paper}:{label:string;paper:()=>Paper}){
       add(nav,'button','Print or save PDF').onclick=()=>view.print();
       add(nav,'button','Close').onclick=()=>view.close();
       draw(d);
-      view.focus();view.print();
+      view.focus();if(!previewOnly)view.print();
     }catch{view.close();set('Could not prepare the print preview. Reopen the item and try again.');}
   }
   return <><button type="button" onClick={open}>{label}</button>{error&&<span role="alert">{error}</span>}</>;

@@ -80,7 +80,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\bclient copy\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -300,6 +300,18 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\bclient copy\b/.test(s)) {
+    const {clientCopy}=await import('./work/publication');
+    const example=clientCopy({id:'a3355cc2-3310',title:'Training',pages:[
+      {heading:'Coating defects',body:'9 of 180 panels',question:'Are the lots comparable?',answer:'Trainer key'},
+      {heading:'Preparation',body:'Private notes',question:'',answer:''}
+    ]},'Coating review',[0]);
+    if(!example)return null;
+    return {...state,playing:false,view:'analysis',analysis:{question:example.title,rows:[
+      {label:example.pages[0].heading,value:example.pages[0].body},
+      {label:'Check',value:example.pages[0].question},
+    ]},words:'This example includes the selected coating result and the check for the team. The trainer answer and preparation page stay private.'};
   }
   if (/\b(?:scheduled briefing|phone (?:is |was )?off|overnight briefing)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Scheduled briefing',rows:[

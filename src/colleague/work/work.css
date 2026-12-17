@@ -229,3 +229,21 @@ dialog.mw.mw-space[open] {
 .mw-space .mw-work-actions .mw-check>span{display:flex;flex:1;justify-content:space-between;align-items:center;gap:12px;}
 .mw-space .mw-work-actions>button{justify-self:start;}
 @media(max-width:700px){.mw-space .mw-work-actions .mw-check>span{display:block;}.mw-space .mw-work-nav button svg{display:none;}}
+
+.mw .mw-pack{min-width:0;overflow-wrap:anywhere}
+.mw .mw-pack>small{display:block;margin:6px 0 10px}
+.mw .mw-pack button{min-height:44px;max-width:100%;white-space:normal}
+.mw .mw-issue label{display:block;margin:14px 0;line-height:1.45}
+.mw .mw-issue input:not([type=checkbox]){display:block;width:100%;min-width:0;min-height:44px;margin-top:5px}
+.mw .mw-issue .mw-choice{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer}
+.mw .mw-choice:has(:checked){background:#e8f6f4;border-color:#10766f;color:#143944}
+.mw .mw-issue .mw-choice input{flex:0 0 22px;width:22px;height:22px;margin:0;accent-color:#10766f}
+.mw .mw-choice span span,.mw .mw-choice em{display:block;white-space:pre-line;font-weight:400;margin-top:5px}
+
+.mw dialog.mw-picker{padding:24px 24px 0;max-width:100%;width:min(700px,96vw);height:auto;max-height:92dvh;border:1px solid var(--line);border-radius:18px;background:#fff;color:var(--ink);overscroll-behavior:contain;overflow:auto;scroll-padding-bottom:84px}
+.mw .mw-picker::backdrop{background:#112536b3}
+.mw .mw-picker h3{font-size:23px;outline:none}
+.mw .mw-picker .mw-issue{padding-bottom:18px}
+.mw .mw-picker .mw-approve{position:sticky;bottom:0;margin-bottom:-18px;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+.mw .mw-picker .mw-approve button:disabled{opacity:.55}
+@media(max-width:540px){.mw dialog.mw-picker{width:100vw;height:100dvh;max-height:100dvh;padding:20px 16px 0;border-radius:0;border:none}}
