@@ -595,7 +595,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           detail={'Move “'+current.title+'” and its '+current.plan.actions.length+' actions to Deleted workstreams? Unsaved edits will be lost. Its own tree moves with it. Separate trees and evidence stay in place.'}
           remove={()=>void move(current,true)}/>}</>}
         <button type="submit" className="mw-main">{busy?'Saving…':plan.kind==='tree'?'Save Lever Tree':'Save workstream'}</button>
-        {!!plan.history.length && <details><summary>Activity</summary>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</details>}
+        {!!plan.history.length && <><h3>Activity</h3>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</>}
         </fieldset>
       </form>:page==='select'?<>
         {reviewId?<p>Choose the evidence, grades, actions and dependencies to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>}
