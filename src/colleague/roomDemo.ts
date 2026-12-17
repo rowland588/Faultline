@@ -305,8 +305,8 @@ export async function demoAnswer(
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Scheduled briefing',rows:[
       {label:'07:00 London',value:'2 synced lines'},
       {label:'Open problem',value:'Wrapper seal drift'},
-      {label:'Outside this check',value:'Local shift workbook'}
-    ]},words:'At seven I checked the two synced lines. The wrapper seal problem was still open. My saved review keeps that reading if the team closes it later. The shift workbook was only on the phone, so I would check the device view before reporting the shift loss.'};
+      {label:'Device check',value:'Shift workbook · interrupted'}
+    ]},words:'At seven I checked the two synced lines. The wrapper seal problem was still open. My saved review keeps that reading if the team closes it later. The shift workbook was only on the phone. The device view shows its latest read was interrupted. Read it again and check the shift dates before using a loss figure.'};
   }
   if (/\b(?:morning briefing|daily briefing|where are we today)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Morning production review',rows:[

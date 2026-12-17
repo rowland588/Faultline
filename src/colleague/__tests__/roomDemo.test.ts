@@ -8,6 +8,13 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('keeps a scheduled check separate from a later incomplete file read', async () => {
+    const answer = await demoAnswer(startDemo(), 'Show the scheduled briefing');
+    expect(answer?.words).toContain('two synced lines');
+    expect(answer?.words).toContain('interrupted');
+    expect(answer?.words).toContain('check the shift dates');
+  });
+
   it('previews a field assignment without reading or saving customer work', async () => {
     const words='Show me an investigation pack';
     expect(demoVoiceChoice(words)).toBe(true);

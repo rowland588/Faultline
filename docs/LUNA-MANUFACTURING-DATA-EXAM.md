@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## 17 December · interrupted trim loss refresh during meeting preparation
+
+Synthetic register-level case in standing-job.mjs and src/lib/standingJob/digest.test.ts. The old linked result is 812 kg. An interrupted replacement has a provisional 415 kg. A second customer holds 972 kg at the same URL. Expect no trim figure until the correct replacement finishes. A complete replacement should give 415 once and preserve a separate 273 kg upload with the same name. Prioritise a failed read even behind seven valid files.
+
+Six correlated unit assertions failed before the fix. Retain the failures as one register scenario. The additional assignment case checks mixed attributions and unfiled sources. The browser uses synthetic saved snapshots and a simulated private endpoint. This does not measure connector reliability, workbook parsing, model performance or independent accuracy. Track release evidence in #221 separately.
+
 ## 17 December · inspection log with intermittent weights
 
 Run `LUNA_DENSE_REWORK=1 node scripts/acceptance/luna-weekly-dashboard.mjs` with the usual isolated local browser fixture. Retain the default short case for regression. One new synthetic delivery adds 48,000 dated inspection rows with batch IDs, sparse comments and no Line. Independently, one in four rows records half a kilogram, so 12,000 × 0.5 gives 6,000 kg. Expect 106 of 120 after a weekly correction and 136 of 160 (85%) after the valid cumulative replacement. Downtime stays at 35 minutes. Preserve the three source bindings, the prior dashboard ID and the overview's exclusion of count controls. Reject both an unsupported filter and the missing line even where totals match.

@@ -1448,7 +1448,8 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const [chat, active, workspaces] = await Promise.all([getStudy(cid), activeClientNow(), listWorkspaces()]);
     const key = customerKey(client);
     const lineClient = (line?: string) => workspaces.find(w => w.id === line)?.clientName || '';
-    if (!chat || chat.deletedAt || active.personal || !key || customerKey(active.client) !== key ||
+    if (!chat || chat.deletedAt || (chat.facts as { archivedChat?: boolean }).archivedChat ||
+        (chat.ownerId && chat.ownerId !== session?.user.id) || active.personal || !key || customerKey(active.client) !== key ||
         customerKey(customerOfChat(chat, lineClient)) !== key || sid.current !== cid) return false;
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text, byCode: true } as ColleagueTurn);
     return true;

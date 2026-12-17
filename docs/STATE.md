@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Opening a current private briefing · 17 December 2026
+
+On e4c77ea, simulated withdrawal of permission between the invitation and Show me still saved the original scheduled text. The invitation now withholds its contents. At open, check active customer, schedule, owner, period and the owner-only edition. If the result has changed, ask for a fresh tap. Keep failed attempts unread. Rebuild device figures separately and filter variance through the same conversation permissions as recall. A linked file contributes only its latest reading. Name interrupted or incomplete reads before reporting figures. Leave unassigned and conflicting sources outside the customer review.
+
+Exercise scripts/acceptance/standing-job.mjs on desktop and mobile. Inspect stored turns, shared runs, retry and double tap. Try “Show the scheduled briefing” in the room. No real scheduler, handset, delivery or live permissions proof from a simulated endpoint. The database remains responsible for access control.
+
 ## Prior walk recall at shift change · 17 December 2026
 
 Previous-walk context cut the transcript at midnight before resolving readings. A 23:59:50 wrapper stop of 18 minutes lost a 00:00:05 correction to 12 when asked about yesterday. Resolve on the source sequence up to the question time, respecting speaker, withdrawn-turn and photo boundaries. Select the dated observation and include the matched revision timestamp. The original transcript stays unchanged. A separate scope check identified three owner-stamped records returned with no viewer id. An account-bound conversation or folder now needs a matching viewer id. Legacy ownerless records still follow customer, folder and archival rules. These are browser-side context controls. Server permissions remain independently necessary.
