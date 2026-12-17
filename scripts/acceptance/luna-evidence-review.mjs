@@ -471,6 +471,80 @@ try {
     await page.route('**/functions/v1/assist',route);
     const workAtStart=rows.length;
     await click('Luna');
+    // A late answer or an interrupted microphone must not erase a typed question.
+    const question='Which operation is holding up release?';
+    const endpoint='**/functions/v1/assist';
+    const interrupt=async()=>{
+      let release;
+      const hold=new Promise(resolve=>{release=resolve;});
+      const slow=async r=>{
+        if(r.request().method()==='OPTIONS')return r.fulfill({status:204});
+        await hold;
+        await r.fulfill({json:{ok:true,reply:'Obsolete release advice'}}).catch(()=>{});
+      };
+      await page.route(endpoint,slow);
+      try{
+        await requestTree.fill(question);
+        const asked=page.waitForRequest(r=>r.url().endsWith('/functions/v1/assist')&&r.method()==='POST',{timeout:10000});
+        await requestTree.press('Enter');await asked;
+        await click('Interrupt');
+      }finally{release();await page.unroute(endpoint,slow);}
+    };
+    await page.evaluate(()=>{
+      for(const key of ['SpeechRecognition','webkitSpeechRecognition']){
+        Object.defineProperty(window,key,{value:undefined,configurable:true,writable:true});
+      }
+    });
+    await interrupt();
+    await panel.getByText(/Use the microphone on your keyboard/).waitFor();
+    assert.equal(await requestTree.inputValue(),question);
+    await page.evaluate(()=>{
+      window.SpeechRecognition=class{
+        start(){window.testMic=this;}
+        stop(){this.onend?.();}
+        abort(){this.onend?.();}
+      };
+      window.spokenReplies=[];
+      window.speechSynthesis.speak=s=>window.spokenReplies.push(s.text);
+    });
+    await interrupt();
+    await click('Stop & send');
+    await panel.getByText(/Nothing heard/).waitFor();
+    assert.equal(await requestTree.inputValue(),question);
+    await interrupt();
+    await page.evaluate(()=>window.testMic.onresult({results:[{0:{transcript:'save'},isFinal:false,length:1}]}));
+    await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Ask about this workspace"]')?.value==='save');
+    await page.evaluate(()=>window.testMic.onerror({error:'network'}));
+    await panel.getByText(/original question/).waitFor();
+    assert.equal(await requestTree.inputValue(),question);
+    await click('Close workspace assistant');await click('Luna');
+    assert.equal(await requestTree.inputValue(),question);
+    await interrupt();
+    await page.evaluate(()=>window.testMic.onresult({results:[{0:{transcript:'Compare the late shift only.'},isFinal:true,length:1}]}));
+    const replacements=[];
+    const replace=async r=>{
+      replacements.push(r.request().postDataJSON().turns);
+      await r.fulfill({json:{ok:true,reply:'Late shift only.'}});
+    };
+    await page.route(endpoint,replace);
+    await click('Mute');
+    await click('Stop & send');
+    await panel.getByRole('log').getByText('Luna · Late shift only.',{exact:true}).waitFor();
+    await page.unroute(endpoint,replace);
+    assert.equal(replacements.length,1);
+    assert.match(JSON.stringify(replacements),/Compare the late shift only/);
+    assert.doesNotMatch(JSON.stringify(replacements),/Obsolete release advice|Which operation is holding up release/);
+    assert.equal(await requestTree.inputValue(),'');
+    assert.doesNotMatch(await panel.getByRole('log').innerText(),/Obsolete release advice|Which operation is holding up release/);
+    await click('Talk');
+    await click('Speak reply');
+    await click('Mute');
+    await click('Stop & send');
+    await panel.getByText(/Nothing heard/).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.spokenReplies),[]);
+    assert.equal(rows.length,workAtStart);
+    console.log('PASS failed interruptions preserve the question across reopen, successful speech replaces it once');
+
     const result=panel.locator('.wa-result');
     const ask=async text=>{
       await requestTree.fill(text);await requestTree.press('Enter');

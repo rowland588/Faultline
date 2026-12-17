@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Interrupt a workspace answer · 17 December 2026
+
+Interrupt stops the current response. Replacement speech appears in the input while Luna listens. If the microphone is unavailable or drops out, the previous question stays editable. Stop & send with a new question replaces it. Mute keeps replies silent through further dictation. Speak reply during recording enables the next reply without playing an earlier one into the microphone.
+
 ## Walk comparison · inspection rates · 17 December 2026
 
 During a line walk, record rejected units and the total inspected. Include the station, product unit and length of the inspection window in both readings. Ask “Luna, how did our reject rate change since the last walk?” The answer gives both fractions, percentages and the change in percentage points. A lower reject count can coincide with a higher rate. A missing or impossible denominator requires clarification. After an immediate correction, ask “Luna, what about now?” to recompute against the same earlier visit. The original record and earlier advice remain separate. The result is private advice unless explicitly included in the report. Issued reports are unchanged.

@@ -27,11 +27,15 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
   const [pending,setPending]=useState<Suggestion>();
   const [busy,setBusy]=useState(false);
   const [listening,setListening]=useState(false);
+  // During an interruption keep the original draft until Stop & send succeeds.
+  const [preview,setPreview]=useState<string>();
   const [partial,stream]=useState('');
   const muted=useRef(false);
   const target=useRef(selected);target.current=selected;
   const [info,setInfo]=useState('');
-  const [voice,setVoice]=useState(false);
+  // Speech defaults to a spoken reply. An explicit mute survives the next dictation.
+  const [readChoice,setVoice]=useState<boolean>();
+  const voice=readChoice??listening;
   const ear=useRef<Ear>();
   const request=useRef<AbortController>();
   const log=useRef<HTMLDivElement>(null);
@@ -137,18 +141,28 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
       if(ear.current!==e)return;
       ear.current=undefined;setListening(false);
       if(heard.trouble||!heard.words.trim()){setInfo(heard.trouble?troubleSaid(heard.trouble):'Nothing heard. Try again or type.');return;}
-      setInput(heard.words);await send(heard.words,true);return;
+      setVoice(voice);setInput(heard.words);await send(heard.words,voice);return;
     }
     if(request.current){
       request.current.abort();request.current=undefined;
-      setBusy(false);stream('');setInput('');
+      setBusy(false);stream('');
     }
     const Rec=recognitionOf(window);
     if(!Rec){setInfo('Use the microphone on your keyboard or type here.');return;}
-    window.speechSynthesis?.cancel();setInfo('');setVoice(true);
+    window.speechSynthesis?.cancel();setInfo('');setPreview(undefined);
+    const replacing=!!input.trim();
     const e:Ear=new Ear(Rec,{
-      onWords:h=>{if(ear.current===e)setInput(joinWords(h.final,h.interim));},
-      onTrouble:t=>{if(ear.current===e){ear.current=undefined;e.abort();setListening(false);setInfo(troubleSaid(t));}}
+      onWords:h=>{
+        if(ear.current!==e)return;
+        const words=joinWords(h.final,h.interim);
+        if(replacing)setPreview(words);
+        else setInput(words);
+      },
+      onTrouble:t=>{
+        if(ear.current!==e)return;
+        ear.current=undefined;e.abort();setListening(false);
+        setInfo(replacing&&t==='network'?'Speech lost connection. Your original question is still here. Edit or send it again.':troubleSaid(t));
+      }
     });
     ear.current=e;setListening(true);e.start();
   };
@@ -171,10 +185,15 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={input} readOnly={busy||listening} placeholder={compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
-      <button type="button" onClick={()=>{window.speechSynthesis?.cancel();if(!voice&&history.length)say(history[history.length-1]||'');muted.current=voice;setVoice(!voice);}}>{voice?'Mute':'Read aloud'} </button>
+      <button type="button" onClick={()=>{
+        window.speechSynthesis?.cancel();
+        if(!listening&&!busy&&!voice&&history.length)say(history[history.length-1]||'');
+        muted.current=voice;
+        setVoice(!voice);
+      }}>{voice?'Mute':listening?'Speak reply':'Read aloud'}</button>
       {saving?<span role="status">Saving…</span>:busy?<button type="button" disabled={!request.current} onClick={()=>request.current?.abort()}>Working… Stop</button>:<button type="button" className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
     </div>
   </section>;

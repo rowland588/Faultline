@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Interruption recovery · 17 December 2026
+
+Reproduced at 390 and 1360 pixels on the inspection comparison branch. In the customer workspace, ask which operation holds up release and choose Interrupt before the response arrives. Unsupported recognition replaced the question with an empty string. TreeTalk now previews replacement speech separately from the shared draft until Stop & send returns words. A revoked microphone, no words or a network failure leaves the original recoverable. Explicit mute survives dictation. Enabling voice during recording no longer replays the previous answer.
+
+The workspace journey in scripts/acceptance/luna-evidence-review.mjs checks a delayed request, missing speech support, silence, lost interim recognition, reopening the assistant, a successful replacement and mute. Responses and speech are simulated. Physical Android acoustics, real recognition and live response times still require separate evidence.
+
 ## Inspection rates across two walks · 17 December 2026
 
 On 9d97e43 the spoken inspection figures led to two falling counts with no answer about the rate. walkRate matches explicit unit counts on the same recorded station and time basis, using the corrected walk projection. Rejects divided by inspected units is a sample proportion. Compare these in percentage points. Demand direct evidence and separate claims from measurements. Don't treat a defect count, production output, time or an estimate as the number inspected. Missing or conflicting counts require clarification. Equal window lengths alone cannot prove the same batch, product, sampling method or a process effect.
