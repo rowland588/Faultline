@@ -144,8 +144,26 @@ export function speak(text: string, onDone?: (finished: boolean) => void): void 
   queueClose();
 }
 
+// A short social reply can use a voice that is already installed. Do not
+// change the saved selection, send an extra request or split the greeting.
+export function speakGreeting(text: string, onDone?: (finished: boolean) => void) {
+  if (prefersLunaVoice(chosen().voiceURI) && typeof SpeechSynthesisUtterance !== 'undefined') {
+    let installed: SpeechSynthesisVoice[] = [];
+    try {
+      installed = synth()?.getVoices().filter(v => v.localService && /^en\b/i.test(v.lang) && !isMaleVoice(v.name)) ?? [];
+    } catch { /* use normal speech if the browser cannot list installed voices */ }
+    const local = installed[pickVoice(installed)];
+    if (local) {
+      stopSpeaking();
+      sayOne(text, onDone, undefined, {deviceOnly:true, local});
+      return;
+    }
+  }
+  speak(text, onDone);
+}
+
 /** One piece said, cutting only the piece being said (never the queue) — the queue's own step. */
-function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }, opts?: { deviceOnly?: boolean }): void {
+function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind: DeliveryKind; last: boolean; more?: boolean }, opts?: { deviceOnly?: boolean; local?: SpeechSynthesisVoice }): void {
   playbackIssue('');
   const s = synth();
   /* the words as a person says them (colleague/delivery spokenForm): units, ranges, dates, the trade's abbreviations, LUNA */
@@ -168,7 +186,8 @@ function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind
   try { voices = s.getVoices(); } catch { /* use browser default */ }
   const mine = pref.voiceURI ? voices.findIndex(v => v.voiceURI === pref.voiceURI) : -1;
   const i = mine >= 0 ? mine : pickVoice(voices);
-  if (i >= 0) { u.voice = voices[i]; u.lang = voices[i].lang; } else u.lang = 'en-GB';
+  const selected = opts?.local ?? voices[i];
+  if (selected) { u.voice = selected; u.lang = selected.lang; } else u.lang = 'en-GB';
   /* its pace and pitch, around the person's own: a phrase of figures slower, a short acknowledgement quicker, a question a touch
      higher (colleague/delivery deliveryOf) — a whole utterance at a time, all the Web Speech API allows */
   const d = deliveryOf(words, { rate: baseRate(pref), pitch: basePitch(pref), kind: how?.kind ?? 'conversation', last: how?.last ?? true });
@@ -189,8 +208,19 @@ function sayOne(text: string, onDone?: (finished: boolean) => void, how?: { kind
   current = u;
   cutShort = () => end(false);
   if (!speakingNow) { speakingNow = true; tell(true); }
+  let started = false;
+  u.onstart = () => { started = true; };
   u.onend = () => end(current === u);
   const failed = () => {
+    // Some desktops still list a removed voice. Retry only before audio
+    // starts and never once an interrupt has released this utterance.
+    if (opts?.local && !started && !done && current === u && lunaSpeaker) {
+      done = true;
+      current = null;
+      cutShort = null;
+      sayWithLuna(text, words, pref, onDone, how);
+      return;
+    }
     if (!done && current === u) playbackIssue(playbackHelp);
     end(false);
   };

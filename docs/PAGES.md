@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Main chat → Talk and Client workspace → Luna · 17 December 2026
+
+Try “Hello” and then “Hello Luna, which records should we compare?” A complete greeting can use an installed voice straight away. The second turn must keep the whole question and use normal speech. Long pauses remain available in Voice settings.
+
+In workspace Luna discuss an observation, correct it, then ask “Turn that into a client brief with a plan and a check sheet.” Review the private draft before saving to Documents. A separate client copy still requires a selection and approval. A standalone request starts with its own instructions. In the demo try “Prepare a client brief”.
+
 ## Talk → Voice settings → Hear her with these settings · 17 December 2026
 
 A quiet cloud sentence receives a limited lift automatically. A missing or silent reply can use the device voice. Stop must end both speech and pending playback. If playback fails, the words remain available and the warning points to the tab and output device. Workspace Read aloud and Read slide use device speech and keep trainer answers off the spoken slide. In the demonstration, ask for a sound check and compare the spoken line with the text on screen.

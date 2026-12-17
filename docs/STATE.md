@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## From a spoken hello to a client decision · 17 December 2026
+
+On f6e6e19 a completed “Hello” in main Talk took 10.345 seconds to start device speech with the synthetic audio endpoint stalled. No reasoning request was involved. A short, final greeting now waits 600 ms by default. Long-pause preference, unfinished speech and work requests keep their usual timing. An available local English voice can handle brief social replies and meeting openers without a network trip. The normal speaker still handles work. The same delayed fixture reached device speech in 1.316 seconds. These are simulated timings, measured from final recognition to speech dispatch, excluding physical output and recognition delay.
+
+“Turn that into a client brief” omitted both a Press 12 observation and its correction. New workspace drafts can use the consultant’s recent words in order on an explicit reference, without importing assistant guesses or closed drafts. Strategy, investigation and client writing guidance now covers priorities, practical check sheets and the decision to make. Check the request and draft separately. Model writing quality still needs real provider evidence. Rehearse cloud-voice-playback and luna-thread-voice on desktop and phone. In the room, “Prepare a client brief” uses the logged jams to explain which event to time before recommending a repair.
+
 ## Hearing Luna on desktop · 17 December 2026
 
 The synthetic quiet MP3 reached the browser output at 0.030 peak on 0aa5e0f. A silent file could finish as a successful reply. Luna now measures each decoded sentence and lifts low levels up to fourfold with peak headroom. Silence uses the existing device fallback once. Stopping during loading or playback cancels the reply. Workspace reading stays on browser speech, resumes a paused engine at full utterance volume and reports playback errors.

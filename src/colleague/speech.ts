@@ -100,6 +100,7 @@ export const PAUSE_MS: Record<PauseLength, number> = { short: 1100, normal: 1800
 /** Words a sentence does not end on — a pause after one of these is a pause to think, so it is waited longer. */
 const CARRY_ON = /\b(and|but|or|so|because|then|the|a|an|to|of|with|on|in|at|for|from|that|which|um+|uh+|er+|erm+|like|if|when|while|is|are|was|were|it's|i'm|we're|let's|maybe)$/i;
 /** Short words that are a whole answer on their own — no need to wait. */
+const GREETING = /^(?:hello|hi|hey|hiya|good (?:morning|afternoon|evening)|morning|afternoon|evening)(?:,?\s+luna)?$/i;
 const WHOLE = /^(yes|no|yeah|yep|nope|stop|cancel|okay|ok|thanks|thank you|yes do it|do it|go ahead|yes send it|send it|not now|carry on|go on|right)$/i;
 
 /** Whether the person has finished: nothing still forming, and quiet for long enough for what they said — longer after a word a
@@ -110,6 +111,9 @@ export function turnEnd(heard: { final: string; interim: string }, quietMs: numb
   const said = heard.final.trim().replace(/[.,!?…]+$/, '');
   if (!said) return 'wait';
   const base = PAUSE_MS[pause];
+  // Only a final, complete greeting gets a shorter pause. Keep a deliberate
+  // long pause, partial recognition and a greeting followed by work intact.
+  if (pause !== 'long' && GREETING.test(said)) return quietMs >= 600 ? 'end' : 'wait';
   const need = WHOLE.test(said) ? Math.min(base, 900) : CARRY_ON.test(said) ? base + 1500 : base;
   return quietMs >= need ? 'end' : 'wait';
 }

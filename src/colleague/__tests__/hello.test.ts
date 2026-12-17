@@ -13,6 +13,9 @@ const ask = (text: string) => {
 describe('helloSaid — first words in the app, no gateway', () => {
   it('a hello, hi or good morning is answered at once — name when known, never a figure', () => {
     expect(helloSaid('Hello Luna', { hour: 10, name: 'Rowland' })).toBe("Morning, Rowland — good to see you. I'm Luna.");
+    expect(helloSaid('Hello.', { hour: 15, spoken: true, name:'Rowland' })).toBe('Hello, Rowland. What’s first?');
+    expect(helloSaid('Hello, I am Alex', { hour: 15, spoken: true })).toContain('Alex');
+    expect(helloSaid('Hello, help me plan the trial', { hour: 15, spoken: true })).toBeNull();
     expect(helloSaid('Hi', { hour: 15 })).toBe("Hello — good to meet you. I'm Luna.");
     expect(helloSaid('Good evening', { hour: 10, name: 'Rowland' })).toBe("Evening, Rowland — good to see you. I'm Luna.");
     expect(helloSaid('Thanks', { hour: 10, name: 'Rowland' })).toBe('Anytime.');
