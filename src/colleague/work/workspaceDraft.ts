@@ -155,6 +155,14 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace(stored(matches[0]));
     return 'Opened “'+matches[0].title+'” here.';
   }
+  if(current?.plan.kind==='tree'&&/^draft (?:a )?strategy brief$/i.test(cmd)&&!words.trim().endsWith('?')){
+    if(!current.plan.outcome?.trim()||!current.plan.conditions?.length)return 'What is the purpose and what needs to be true? Add these before drafting a strategy brief.';
+    if(current.dirty)return 'Save the tree first so the brief refers to the right revision.';
+    const draft=await extend(current,JSON.stringify({combine:'Strategy brief · '+current.title.slice(0,78)}));
+    if(!await active())return changed;
+    replace(draft);
+    return 'Review the conditions, assessments and decisions below. Say “save it” to keep this edition in Documents.';
+  }
   if(tree?.question)return tree.question;
   if(current?.dirty&&(tree?.request||fresh))return blocked;
   if(fresh){

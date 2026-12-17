@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## From strategy to the next shop-floor check · 17 December 2026
+
+On 3c850e8 the synthetic Press 12 brief described a check sheet but the HTML had zero writing cells and the slides had zero editable tables. Workspace material pages now accept either a short sequence or a set of recording fields. Review the labels in chat and again when selecting pages. Approved copies carry visible labels only and keep the edition reference. Print the sequence and ten-row sheet on separate A3 pages. The slide has four editable rows. Older explicit recording headings with pipe-separated field names can supply a grid. Room demo request “client brief” uses shared recording labels.
+
+The lever tree can anchor a strategy review without making a project compulsory. In workspace Luna reopen a saved tree and choose Draft strategy brief. Check the dated assessment against its original subject. Keep outstanding dependencies, evidence links and actual outcomes distinct. Save a private edition or discard. Private tasks, owners and filenames stay out. Changed or missing references block the draft. New results never rewrite issued editions.
+
+Run scripts/acceptance/luna-thread-voice.mjs on desktop and phone widths. Verify the saved tree and separate workstream, correction from 48 to 28 minutes, reload, page selection, two A3 pages, 70 blank writing cells and a native slide table with 35 cells. Check for excluded trainer answers and withdrawal. Fixtures simulate model replies and voice. Physical printing, headset behaviour and open-ended model quality need separate evidence.
+
 ## From a spoken hello to a client decision · 17 December 2026
 
 On f6e6e19 a completed “Hello” in main Talk took 10.345 seconds to start device speech with the synthetic audio endpoint stalled. No reasoning request was involved. A short, final greeting now waits 600 ms by default. Long-pause preference, unfinished speech and work requests keep their usual timing. An available local English voice can handle brief social replies and meeting openers without a network trip. The normal speaker still handles work. The same delayed fixture reached device speech in 1.316 seconds. These are simulated timings, measured from final recognition to speech dispatch, excluding physical output and recognition delay.

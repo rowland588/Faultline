@@ -304,12 +304,15 @@ export async function demoAnswer(
   if (/\bclient brief\b/.test(s)) {
     const jams=entries('Jams');
     const lost=jams.reduce((total,stop)=>total+minutes(stop),0);
+    const {visualText}=await import('./work/pageVisual');
+    const fields=visualText({heading:'Stop log',body:'',columns:['product','first alarm','discharge state','stop time','restart time']});
     const finding=jams.length+' bagger jams cost '+lost+' logged minutes.';
     return {...state,playing:false,view:'analysis',analysis:{question:'Packing · agree the next check',rows:[
       {label:'Finding',value:finding},
       {label:'Still open',value:'Did the bagger stop first or was its discharge blocked?'},
-      {label:'Observe',value:'One row per stop. Record product, first alarm, discharge state, stop and restart times.'},
-      {label:'Decision',value:'Compare matched runs. If the exit blocks first, trace downstream. Otherwise review the bagger alarms.'}
+      {label:'Observe',value:'One row per stop. '+fields+'.'},
+      {label:'Decision',value:'Compare matched runs. If the exit blocks first, trace downstream. Otherwise review the bagger alarms.'},
+      {label:'Take to the line',value:'Ask workspace Luna for a plan and check sheet. Review the fields, then print the approved A3.'}
     ]},words:finding+' Check which machine stops first before recommending a repair.'};
   }
   if (/\b(?:sound check|voice check|audio check)\b/.test(s)) {

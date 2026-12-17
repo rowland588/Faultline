@@ -1,3 +1,4 @@
+import {VisualKey} from './VisualKey';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Connections} from './WorkspaceOutputs';
 import {LinkError} from './workspaceLinks';
@@ -120,11 +121,13 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
           {item.plan.materials?.length?<details key={item.plan.materials[0].id}>
             <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}</summary>
             {item.dirty?item.plan.materials[0].pages.map((p,i)=><div key={i}>
-              <b>{p.heading}</b><p>{p.body}</p>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
+              <b>{p.heading}</b><p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
           </details>:null}
           <div className="wa-row">
             {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
               item.plan.collection?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+            {!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
+              <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}
             <button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>
           </div>
         </article>:null} draft={session.draft} plan={draft} title={area} brief={brief} selected=""

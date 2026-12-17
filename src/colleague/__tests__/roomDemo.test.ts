@@ -15,6 +15,7 @@ describe('Luna audience demonstration', () => {
     expect(answer?.words).toContain('2 bagger jams cost 33 logged minutes');
     expect(answer?.analysis?.rows[2].value).toContain('first alarm');
     expect(answer?.analysis?.rows[3].value).toContain('downstream');
+    expect(answer?.analysis?.rows[4].value).toContain('check sheet');
   });
   it('offers a short sound check without claiming the speaker works',async()=>{
     const words='Run a sound check';

@@ -1,5 +1,13 @@
 # Luna’s product direction
 
+## Design decision · 17 December 2026
+
+**The lever tree anchors a customer’s strategy. Any piece of work can start independently.** Rowland chooses the purpose, what needs to be true, the proposed steps and the evidence that would change his judgement. Preserve the landscape view. Let him start with a question, a walk, a tool, a document or data without first opening a tree. Keep general work unassigned until he chooses a customer. Multiple trees can coexist. Clarify an ambiguous destination before linking.
+
+Keep the method consistent as Luna adapts the interface and outputs. Use walks for observations, data for measurements, tools for tests, Evidence for findings and Documents for communicating decisions. Luna can suggest how a finding supports or challenges a condition. Preserve the original source, the date of an assessment and earlier editions. A link or completed task alone cannot prove a result.
+
+Workspace chat and manual controls operate on the same records. My work manages Rowland’s time and commitments. A proposed business step creates no personal task by default. Keep private preparation separate and require affirmative selection before presenting to a customer. Test both a strategy-led review and an independent discovery when changing this flow.
+
 ## Current vision · 2 December 2026
 
 Luna is the colleague you speak to when you want to understand something, improve it or create something new. She works from the knowledge and evidence available, brings in the right tools, creates work you can use, and follows up on the outcome when you ask her to.

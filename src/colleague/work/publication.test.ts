@@ -1,5 +1,9 @@
 import {describe,expect,it} from 'vitest';
 import {clientCopy,edition,sheets,trainerCopy} from './publication';
+import {pageVisual,visualText} from './pageVisual';
+import {workProposal} from './workAdvice';
+import {combined} from './workspaceLinks';
+import {emptyPlan,type Stream} from './tracker';
 
 const page={heading:'Check the batch',body:'Compare like for like.',question:'What changed?',answer:'TRAINER ONLY',detail:'HIDDEN'};
 const original={id:'a3355cc2-af34',title:'INTERNAL',origin:{title:'SECRET',revision:2,at:'2026-12-17T15:27:00Z',links:3},
@@ -29,5 +33,69 @@ describe('Workspace editions for a meeting',()=>{
       expect(groups.every(g=>g.pages.length<=4 && (n===1||g.pages.length>=2))).toBe(true);
       expect(groups.flatMap(g=>g.pages)).toEqual(pages);
     }
+  });
+});
+
+
+describe('A plan and a writable floor check',()=>{
+  const plan={...page,steps:['Match the lot','Time the release','Verify on the next shift']};
+  const sheet={...page,columns:['Run','Speed (packs/min)','Waste (kg)']};
+  it('preserves editions, isolates label arrays and gives each visual its own A3',()=>{
+    const item={...original,pages:[page,plan,sheet,page,{...sheet,columns:['Secret','Unapproved']}]};
+    const client=clientCopy(item,'Release study',[3,2,1,0])!;
+    expect(sheets(client).map(s=>s.from)).toEqual([0,1,2,3]);
+    expect(visualText(client.pages[1])).toContain('Verify on the next shift');
+    expect(visualText(client.pages[2])).toContain('Waste (kg)');
+    expect(JSON.stringify(client)).not.toMatch(/Unapproved|Secret|TRAINER|HIDDEN/);
+    client.pages[2].columns![0]='Different';
+    expect(sheet.columns[0]).toBe('Run');
+    expect(clientCopy(item,'Review',[1])?.pages[0].columns).toBeUndefined();
+  });
+  it('reads a previous recording header, without interpreting measurements or ordinary prose as a table',()=>{
+    const old={...page,heading:'Record one row per run',body:'Line | Speed (rpm) | Waste (kg). Use one clock.'};
+    expect(pageVisual(old).columns).toEqual(['Line','Speed (rpm)','Waste (kg)']);
+    expect(pageVisual({...old,heading:'Plan'})).toEqual({});
+    expect(pageVisual({...old,body:'A | 1 | 2'})).toEqual({});
+    expect(pageVisual({...old,body:'We recorded the first event.'})).toEqual({});
+  });
+  it('accepts structured labels through the workstream writer without creating tasks',()=>{
+    const p=emptyPlan();
+    const propose=(value:unknown)=>workProposal(p,'Check','',JSON.stringify({
+      reply:'Draft',changes:{material:{title:'Timing',pages:[value]}}
+    }));
+    const built=propose(sheet).next;
+    expect(built.materials?.[0].pages[0].columns).toEqual(sheet.columns);
+    expect(built.actions).toEqual([]);
+    for(const columns of [['Date'],['Time',' time '],['Shift',{}],['a','b'.repeat(33)],Array.from({length:9},(_,i)=>String(i))]){
+      expect(()=>propose({...page,columns})).toThrow();
+    }
+    expect(()=>propose({...sheet,steps:plan.steps})).toThrow();
+    expect(p.materials?.length??0).toBe(0);
+  });
+});
+
+describe('Strategy brief from the saved lever tree',()=>{
+  const tree:Stream={id:'tree',owner_id:'owner',customer:'client',title:'Release',revision:1,
+    plan:{...emptyPlan(),kind:'tree',outcome:'Reduce delays',conditions:[{id:'a',text:'Parts are ready'},{id:'b',text:'Checks are timely'}],
+      grades:{a:{subject:'Parts are ready',day:'2026-12-16',stage:'In place'},b:{subject:'Old title',day:'2026-12-15',percent:80}},
+      note:'PRIVATE',dependencies:[{node:'a',stream:'s'}]}};
+  const work:Stream={...tree,id:'s',title:'PRIVATE',plan:{...emptyPlan(),status:'Waiting'}};
+  it('keeps a dated judgement distinct from proof and a blocked dependency',()=>{
+    const brief=combined(tree,{rows:[tree,work],findings:[],sources:[]},'Review');
+    const [,a,b]=brief.pages;
+    expect(a.body).toContain('In place · 2026-12-16');
+    expect(a.body).toContain('No finding linked');
+    expect(a.question).toContain('unblock');
+    expect(b.body).toContain('No assessment recorded');
+    expect(b.question).toContain('measure first');
+    expect(JSON.stringify(brief)).not.toMatch(/PRIVATE|80%|Old title/);
+    expect(tree.plan.materials).toBeUndefined();
+  });
+  it('keeps a completed task distinct from evidence and rejects lost links',()=>{
+    expect(()=>combined(tree,{rows:[tree],findings:[],sources:[]},'Review')).toThrow(/unavailable/);
+    const done:Stream={...work,plan:{...work.plan,status:'Complete'}};
+    const brief=combined(tree,{rows:[tree,done],findings:[],sources:[]},'Review');
+    expect(brief.pages[1].body).toContain('Outstanding dependencies · 0 of 1');
+    expect(brief.pages[1].question).toContain('measure first');
   });
 });

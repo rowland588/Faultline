@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Client workspace → Luna → saved lever tree · 17 December 2026
+
+Open an existing tree with a purpose and conditions. Choose **Draft strategy brief** or say it. Review the purpose and each condition, proposed steps, dated assessment, evidence coverage, outstanding dependencies and decision. The draft uses the saved tree and resolved links locally. Save explicitly for a new Documents edition or discard. In Documents each edition has its own title and reference. Open the earlier edition directly to compare what the team saw. The tree anchors this review only. A walk, tool study, spreadsheet or conversation can still stand alone. Link it when it helps test a condition. Keep private scheduling in My work.
+
+For a bespoke investigation ask Luna for a plan and a recording sheet. Review the steps and field headings. In Documents choose **Prepare client copy**, give the pack a title, select only the intended pages and approve. Use **Open client view**, **Print A3** or **Client PowerPoint**. Leave the full private edition off the meeting screen. The sheet is for recording observations. Results still need to be checked.
+
 ## Main chat → Talk and Client workspace → Luna · 17 December 2026
 
 Try “Hello” and then “Hello Luna, which records should we compare?” A complete greeting can use an installed voice straight away. The second turn must keep the whole question and use normal speech. Long pauses remain available in Voice settings.
