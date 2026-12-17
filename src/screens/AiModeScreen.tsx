@@ -1,3 +1,4 @@
+import { photoDraft, keepQuestion, recoverQuestion } from '../lib/photoDraft';
 import {filingRequest,fileFromChat} from '../colleague/work/collection';
 import {manufacturingBrief} from '../colleague/manufacturing';
 import {VoicePhoto} from '../colleague/VoiceThread';
@@ -886,7 +887,45 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
   const [typing, setTyping] = useState('');
   const typingRef = useRef('');
   const spoken = useRef(false);
-  const setBox = (text: string) => { typingRef.current = text; if (!text.trim()) spoken.current = false; setTyping(text); };
+  const typedQuestion = useRef(false);
+  const photoQuestion = useRef<ReturnType<typeof photoDraft>>();
+  const setBox = (text: string, typed = false) => {
+    typedQuestion.current = typed && !!text.trim();
+    typingRef.current = text;
+    if (!text.trim()) spoken.current = false;
+    if (photoQuestion.current && (typed || !text.trim())) keepQuestion(photoQuestion.current, text);
+    setTyping(text);
+  };
+  // Photo writes and the first chat id arrive asynchronously. Use the most
+  // recent typed text, never an interim recognition, suggestion or model reply.
+  const viewer = session?.user.id;
+  const customer = study ? customerOfChat(study, id => lines.find(l => l.id === id)?.clientName ?? '') : '';
+  useLayoutEffect(() => {
+    const next = photoDraft(viewer, study, customer, (study && folderIdOf(study)) || '', cur?.id || '', turns[turns.length - 1]);
+    const before = photoQuestion.current;
+    if (before?.key === next?.key && before?.scope === next?.scope && before?.photo === next?.photo) return;
+    photoQuestion.current = next?.photo ? next : undefined;
+    if (before) {
+      keepQuestion(before, '');
+      // A new turn can end the photo draft without clearing unrelated typing.
+      // A change of account, customer or subject must release the old text.
+      if (typedQuestion.current && (!next || before.key !== next.key || before.scope !== next.scope)) {
+        typedQuestion.current = false;
+        typingRef.current = '';
+        setTyping('');
+      }
+    }
+    if (!next?.photo) return;
+    if (typedQuestion.current) keepQuestion(next, typingRef.current);
+    else if (!typingRef.current) {
+      const saved = recoverQuestion(next);
+      if (saved) {
+        typedQuestion.current = true;
+        typingRef.current = saved;
+        setTyping(saved);
+      }
+    }
+  }, [viewer, study, customer, cur?.id, turns]);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { try { sessionStorage.removeItem('faultline.ai-compose-open'); } catch { /* fine */ } }, []);
   const [said, setSaid] = useState<Said>(null);
@@ -3407,8 +3446,9 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const chat = sid.current;
     const editor = box.current;
     const trigger = document.activeElement;
-    el.oncancel = () => {
+    const resumeEditor = () => {
       el.oncancel = null;
+      el.onchange = null;
       if (!editor?.isConnected || editor !== box.current || chat !== sid.current ||
           !shownNow.current || voiceOn.current || !editor.value.trim()) return;
       const active = document.activeElement;
@@ -3416,6 +3456,8 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         editor.focus({ preventScroll: true });
       }
     };
+    el.oncancel = resumeEditor;
+    if (el === photoIn.current || el === camIn.current) el.onchange = resumeEditor;
     el.click();
   };
   /* THE LIVE CAMERA ON A WALK (10 November, docs/FACTORY-WALK.md): the app's own camera full screen (tools/video/VideoRecorder, as the
@@ -3803,7 +3845,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
             <div className="ai-box-wrap">
               <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
                 placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
-                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); spoken.current = false; setBox(e.target.value); }}
+                onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); spoken.current = false; setBox(e.target.value, true); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
             </div>
             <div className="ai-tools">

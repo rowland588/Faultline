@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Unsent photo questions · 17 December 2026
+
+On 9fb3dc8 the gallery retained a guide-rail photo while reload lost its unfinished question. Native photo selection now uses the same focus guard as picker cancellation. src/lib/photoDraft.ts keeps only typed wording in tab session storage, scoped to viewer, conversation, owner, customer, folder, current subject and the last live photo. Recovery needs that same context. It never copies image bytes or sends a turn. Expiry is 12 hours from edit. Sign-out clears the dedicated keys. A blocked store leaves typing and sending available without reload recovery.
+
+scripts/acceptance/luna-context-recall.mjs includes the synthetic photo in a long conversation, cancel and selection, editing before leaving, return, the saved media key, delivery and reload after sending. Recognition and replies are simulated. Test physical Android camera return, app suspension and audio separately.
+
 ## Interruption recovery · 17 December 2026
 
 Reproduced at 390 and 1360 pixels on the inspection comparison branch. In the customer workspace, ask which operation holds up release and choose Interrupt before the response arrives. Unsupported recognition replaced the question with an empty string. TreeTalk now previews replacement speech separately from the shared draft until Stop & send returns words. A revoked microphone, no words or a network failure leaves the original recoverable. Explicit mute survives dictation. Enabling voice during recording no longer replays the previous answer.

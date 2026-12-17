@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Unsent photo questions · 17 December 2026
+
+In Luna chat, type part of a question and pick a photo. The picker returns focus and the selected words to the editor unless you moved elsewhere. When the last saved turn is the photo, the same signed-in account can reopen this chat in this browser tab and finish typing for up to 12 hours after the last edit. The draft stays on this tab and requires available session storage. Sending, clearing the box or signing out removes it. A reload does not send anything. No draft is added to a report, shared across customers or synced to another device.
+
 ## Interrupt a workspace answer · 17 December 2026
 
 Interrupt stops the current response. Replacement speech appears in the input while Luna listens. If the microphone is unavailable or drops out, the previous question stays editable. Stop & send with a new question replaces it. Mute keeps replies silent through further dictation. Speak reply during recording enables the next reply without playing an earlier one into the microphone.

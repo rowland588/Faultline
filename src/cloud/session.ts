@@ -1,3 +1,4 @@
+import { clearPhotoQuestions } from '../lib/photoDraft';
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, cloudConfigured } from './client';
@@ -11,7 +12,7 @@ export function useSession(): { session: Session | null; loading: boolean } {
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     void supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); if (data.session) startSync(); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (s) { startSync(); void syncNow(); } });
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { if (_e === 'SIGNED_OUT') clearPhotoQuestions(); setSession(s); if (s) { startSync(); void syncNow(); } });
     return () => data.subscription.unsubscribe();
   }, []);
   return { session, loading };
