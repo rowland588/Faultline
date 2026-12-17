@@ -211,7 +211,7 @@ export async function slides(m:Publication){
     }
     if(p.columns){
       const head=p.columns.map(text=>({text,options:{bold:true,color:'FFFFFF',fill:{color:'16465A'}}}));
-      const rows=Array.from({length:4},()=>head.map(()=>''));
+      const rows=Array.from({length:4},()=>head.map(()=>({text:''})));
       s.addTable([head,...rows],{x:.66,y:2.84,w:12,h:2.12,rowH:[.64,.37,.37,.37,.37],autoPage:false,
         fontFace:'Arial',fontSize:11,margin:.055,valign:'middle',border:{color:'90ABB4',pt:.7}});
     }
