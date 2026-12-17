@@ -134,7 +134,7 @@ import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRec
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
 import { fastChatKind } from '../tools/colleague/colleagueAssist';
 import { aiModeOn, useAiMode, useDeviceFlag } from '../colleague/aiMode';
-import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, stopSpeaking, warmVoice } from '../colleague/voice';
+import { CONVERSATION_KEY, SPEAK_KEY, canSpeak, inEchoWindow, isSpeaking, onSpeaking, saidLately, queueActive, queueClose, queuePush, queueStart, speak, speakGreeting, stopSpeaking, warmVoice } from '../colleague/voice';
 import { conversationAct, discussionOnly, reportInputOf } from '../colleague/acts';
 import { VoiceMode } from '../colleague/VoiceMode';
 import { ConversationMode } from '../colleague/ConversationMode';
@@ -2108,7 +2108,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
-  const saidByCode = async (cid: string, wr: { words: string; walkOrigin?:ColleagueTurn['walkOrigin']; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
+  const saidByCode = async (cid: string, wr: { words: string; greeting?:boolean; walkOrigin?:ColleagueTurn['walkOrigin']; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
     const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, ...(wr.walkOrigin?{walkOrigin:wr.walkOrigin}:{byCode:true}), ...(wr.walkPhotoId?{walkPhotoId:wr.walkPhotoId}:{}), ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:wr.walkOrigin?1:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
     if (wr.artifact && shownNow.current && deskWide()) showWork(artifactRef(wr.artifact.id, wr.artifact.title), { made: true });
@@ -2116,7 +2116,8 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     if (canSpeak() && (voiceOn.current || spokenNow)) {
       cutSpeech();
       if (voiceOn.current) { vMove({ type: 'reply-words' }); setSaying(wr.words); }
-      speak(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      const read = wr.greeting ? speakGreeting : speak;
+      read(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
     }
   };
   const answeredInCode = async (cid: string, text: string, prepared: PreparedWork, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
@@ -2133,7 +2134,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
         return true;
       }
       if (meetingOpener(text)) {
-        await saidByCode(cid, { words: 'I’m ready. What’s first?' }, spokenNow, started);
+        await saidByCode(cid, { words: 'I’m ready. What’s first?', greeting:true }, spokenNow, started);
         return true;
       }
       const place = documentPlace(text);
@@ -2418,18 +2419,19 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
     const room = checkIn ? [] : conversationFacts.room;
     if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
-    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
+    const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { spoken:spokenNow, name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
     const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
     if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
     const immediate = attendance?.words ?? hello;
     if (immediate) {
+      const read = !attendance && fastChatKind(text) ? speakGreeting : speak;
       const ms = Math.max(0,Math.round(performance.now()-started));
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: ms, completeMs: ms, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);
       if (spokenNow && voiceOn.current) {
         vMove({ type: 'reply-words' }); setSaying(immediate);
-        speak(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-      } else if (voiceRef.current.speakOn) speak(immediate, reopen);
+        read(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+      } else if (voiceRef.current.speakOn) read(immediate, reopen);
       return true;
     }
     const edition = directed && !waits.current.size ? creation.edition : undefined;

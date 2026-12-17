@@ -68,6 +68,10 @@ describe('turnEnd — a pause to think is not the end of a turn', () => {
     expect(turnEnd({ final: 'Look at line four', interim: '' }, 1800)).toBe('end');
     expect(turnEnd({ final: 'Look at line four and', interim: '' }, 2500)).toBe('wait');
     expect(turnEnd({ final: 'Look at line four and', interim: '' }, 3300)).toBe('end');
+    expect(turnWait({ final: 'Hello, Luna!', interim: '' }, 0)).toBe(600);
+    expect(turnWait({ final: 'Hi.', interim: '' }, 0, 'long')).toBe(3000);
+    expect(turnEnd({ final: 'Hello', interim: 'can you' }, 700)).toBe('wait');
+    expect(turnEnd({ final: 'Hello Luna, check the line', interim: '' }, 700)).toBe('wait');
     expect(turnEnd({ final: 'yes', interim: '' }, 900)).toBe('end');
     expect(turnEnd({ final: 'Look at line four', interim: '' }, 1200, 'short')).toBe('end');
     expect(turnEnd({ final: 'Look at line four', interim: '' }, 2500, 'long')).toBe('wait');

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lunaSpeechBody } from '../../lib/openaiAudio';
 import { speechGain } from '../speechLevel';
-import { canSpeak, onPlaybackIssue, playbackHelp, prefersLunaVoice, setLunaSpeaker, speak, stopSpeaking } from '../voice';
+import { canSpeak, onPlaybackIssue, playbackHelp, prefersLunaVoice, setLunaSpeaker, speak, speakGreeting, stopSpeaking } from '../voice';
 
 describe('Luna’s own voice', () => {
   afterEach(() => { setLunaSpeaker(null); stopSpeaking(); vi.unstubAllGlobals(); });
@@ -40,6 +40,37 @@ describe('Luna’s own voice', () => {
     expect(prefersLunaVoice('')).toBe(true);
     expect(prefersLunaVoice('xai:luna')).toBe(true);
     expect(prefersLunaVoice('Microsoft Hazel')).toBe(false);
+  });
+
+  it('uses installed speech for a greeting only and respects explicit selection', async () => {
+    const installed = {name:'Hazel', voiceURI:'local',lang:'en-GB',localService:true};
+    const remote = {...installed,voiceURI:'chosen',localService:false};
+    let pref = '{}';
+    const spoken: SpeechSynthesisUtterance[] = [];
+    const synth = {speaking:false,cancel:vi.fn(),getVoices:()=>[remote,installed],speak:(u:SpeechSynthesisUtterance)=>spoken.push(u)};
+    vi.stubGlobal('window',{speechSynthesis:synth});
+    vi.stubGlobal('SpeechSynthesisUtterance',class {constructor(public text:string){}});
+    vi.stubGlobal('localStorage',{getItem:()=>pref});
+    const cloud=vi.fn(()=>({cancel:vi.fn(),result:Promise.resolve('done' as const)}));
+    setLunaSpeaker(cloud);
+    speakGreeting('Hello. What’s first?');
+    expect(spoken[0].voice).toBe(installed);
+    stopSpeaking();
+    spoken[0].onerror?.({} as SpeechSynthesisErrorEvent);
+    expect(cloud).not.toHaveBeenCalled();
+    speak('Check the seal.');
+    expect(cloud).toHaveBeenCalledTimes(1);
+    speakGreeting('Morning.');
+    spoken[1].onerror?.({} as SpeechSynthesisErrorEvent);
+    expect(cloud).toHaveBeenCalledTimes(2);
+    synth.getVoices=()=>[remote];
+    speakGreeting('Good evening.');
+    expect(cloud).toHaveBeenCalledTimes(3);
+    pref=JSON.stringify({voiceURI:'chosen'});
+    synth.getVoices=()=>[remote,installed];
+    speakGreeting('Hi.');
+    expect(spoken[2].voice).toBe(remote);
+    expect(cloud).toHaveBeenCalledTimes(3);
   });
 
   it('says a sentence with the armed speaker, not the phone', async () => {

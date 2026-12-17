@@ -8,6 +8,14 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('turns the demo log into a decision and a test for the client',async()=>{
+    const words='Prepare a client brief';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.words).toContain('2 bagger jams cost 33 logged minutes');
+    expect(answer?.analysis?.rows[2].value).toContain('first alarm');
+    expect(answer?.analysis?.rows[3].value).toContain('downstream');
+  });
   it('offers a short sound check without claiming the speaker works',async()=>{
     const words='Run a sound check';
     expect(demoVoiceChoice(words)).toBe(true);

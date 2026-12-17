@@ -80,7 +80,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -300,6 +300,17 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\bclient brief\b/.test(s)) {
+    const jams=entries('Jams');
+    const lost=jams.reduce((total,stop)=>total+minutes(stop),0);
+    const finding=jams.length+' bagger jams cost '+lost+' logged minutes.';
+    return {...state,playing:false,view:'analysis',analysis:{question:'Packing · agree the next check',rows:[
+      {label:'Finding',value:finding},
+      {label:'Still open',value:'Did the bagger stop first or was its discharge blocked?'},
+      {label:'Observe',value:'One row per stop. Record product, first alarm, discharge state, stop and restart times.'},
+      {label:'Decision',value:'Compare matched runs. If the exit blocks first, trace downstream. Otherwise review the bagger alarms.'}
+    ]},words:finding+' Check which machine stops first before recommending a repair.'};
   }
   if (/\b(?:sound check|voice check|audio check)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Sound check',rows:[

@@ -10,12 +10,13 @@ const t = await openApp({ mobile, width: mobile?390:1360, height: mobile?844:900
 const { page, ok } = t;
 // Exercise decoded audio, including the level that reaches the output graph.
 const tone=level=>execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=1.1','-af','volume='+level,'-f','mp3','pipe:1']);
-let pendingDownload, audio=tone(.25);
+let speechRequests=0, pendingDownload, audio=tone(.25);
 await page.route('**/cloud-voice-fixture', route => route.fulfill({
   contentType: 'text/html', body: '<button>Start voice</button>',
 }));
 await page.route('**/api/luna-speak', async route => {
   if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true } });
+  speechRequests++;
   await pendingDownload;
   await route.fulfill({ ...(audio?{body:audio}:{path:fixture}), contentType: 'audio/mpeg' }).catch(() => undefined);
 });
@@ -85,18 +86,27 @@ await page.evaluate(()=>window.playback.stop());
 await t.seed();
 await page.setViewportSize({width:1360,height:900});
 await page.addInitScript(syntheticVoice);
-await page.route('**/functions/v1/assist',r=>r.fulfill({
+let questions=0;
+await page.route('**/functions/v1/assist',r=>{questions++;return r.fulfill({
   headers:{'access-control-allow-origin':'*'},
   json:{ok:true,reply:'Check the changeover timestamps.'}
-}));
+});});
 audio=tone(.25);
 await page.goto('about:blank');
 await t.go('#/ai');
 await page.locator('[data-voice-open]').click();
 await page.waitForFunction(()=>window.__ear?.running);
-await page.evaluate(()=>window.__say('Which records should we compare for yesterday’s packing trial?'));
+const beforeHello=speechRequests;
+const started=Date.now();
+await page.evaluate(()=>window.__say('Hello.'));
+await page.waitForFunction(()=>window.__spoken.length>0,null,{timeout:4500});
+const elapsed=Date.now()-started;
+ok(elapsed<2500 && questions===0 && beforeHello===speechRequests && await page.evaluate(()=>/first/i.test(window.__spoken[0])),
+  'Talk starts the installed greeting in '+elapsed+' ms without either network call');
+await page.waitForFunction(()=>window.__ear?.running&&!window.speechSynthesis.speaking);
+await page.evaluate(()=>window.__say('Hello Luna, which records should we compare for yesterday’s packing trial?'));
 await page.waitForFunction(()=>window.playback.peak>.09,null,{timeout:20000});
 await page.waitForFunction(()=>window.__ear?.running);
-ok(await page.evaluate(()=>window.playback.peak<.15 && !window.__spoken.length),
+ok(questions===1 && await page.evaluate(()=>window.playback.peak<.15 && window.__spoken.length===1),
   'Main chat Talk plays the first quiet answer and returns to listening');
 await t.finish('Verified cloud voice levels, silence and cancellation.');

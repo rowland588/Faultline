@@ -33,7 +33,7 @@ export function helloGuest(said: string, room?: readonly string[]): string | und
 }
 
 /** The reply, or null — classified chit-chat only; anything else goes to Luna. */
-export function helloSaid(said: string, o: { name?: string; hour: number; room?: readonly string[]; job?: ColleagueJob }): string | null {
+export function helloSaid(said: string, o: { name?: string; hour: number; room?: readonly string[]; job?: ColleagueJob; spoken?: boolean }): string | null {
   const words = said.trim().toLowerCase().replace(/’/g, "'").replace(/^luna[, ]+/, '').replace(/[?.!]+$/, '').trim();
   if (o.job && jobOpen(o.job) && /^(how(?:'s| is) it going|how are we doing|how is it coming along|any progress|where are we up to)$/.test(words)) {
     const step = o.job.steps[nextOf(o.job) - 1];
@@ -48,6 +48,7 @@ export function helloSaid(said: string, o: { name?: string; hour: number; room?:
     if (guest) return `Hello, ${guest} — good to meet you. I'm ${COLLEAGUE.name}.`;
     const lead = helloLead(said, o.hour);
     const name = o.name?.trim();
+    if (o.spoken) return (name ? lead + ', ' + name : lead) + '. What’s first?';
     return name ? `${lead}, ${name} — good to see you. I'm ${COLLEAGUE.name}.` : `${lead} — good to meet you. I'm ${COLLEAGUE.name}.`;
   }
   const you = o.name?.trim();

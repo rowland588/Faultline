@@ -208,6 +208,31 @@ try {
     assert.equal(lesson.plan.materials[1].pages[0].body,'Compare handover times.');
     // A new subject, an explicit correction, an unselected page and a trainer key.
     await ask('Close draft');
+    {
+    replies.push('An unsupported diagnosis needs checking.','Compare the event order.',{reply:'Draft',material:{title:'Die release decision',pages:[
+      {heading:'Compare before replacing the clamp',body:'Press 12 lost 28 minutes. The reported clamp issue is unconfirmed.'},
+      {heading:'Record one row per comparable release',body:'Die ID | request time | sign-off time | clamp cycle start and end | first good part. Check the sequence before changing settings.'}
+    ]}});
+    const beforeStudy=JSON.stringify(rows);
+    await ask('Press 12 lost 48 minutes at die release. The team suspects a slow clamp. How should I investigate?');
+    await ask('Correction, the stop log shows 28 minutes. We waited for a signed release. Compare the sign-off with the clamp cycle.');
+    await ask('Turn that into a client brief with a plan and a simple check sheet.');
+    const handoff=calls.at(-1)[0].text;
+    assert.match(handoff,/Press 12 lost 48 minutes[\s\S]*Correction, the stop log shows 28 minutes/);
+    assert.match(handoff,/one row per observation/);
+    assert.match(handoff,/corrected finding/);
+    assert.doesNotMatch(handoff.split("\n").at(-1),/unsupported diagnosis|trainer key|PRIVATE|coating|handover lesson/i);
+    assert.equal(JSON.stringify(rows),beforeStudy);
+    await ask('Save the document');
+    await result.getByText('Documents · Saved').waitFor({timeout:12000});
+    const pack=rows.find(s=>s.title==='Die release decision');
+    assert.equal(pack.plan.actions.length,0);
+    assert.match(pack.plan.materials[0].pages[0].body,/28 minutes/);
+    assert.doesNotMatch(JSON.stringify(pack.plan.materials),/48 minutes|unsupported diagnosis/);
+    assert.match(pack.plan.materials[0].pages[1].body,/clamp cycle/);
+    console.log('PASS discussion to corrected client brief with a usable check, no automatic actions');
+    await ask('Close draft');
+    }
     const title='Coating trial · trainer briefing';
     const coating=[
       {heading:'Pinholes on booth 4',body:'9 of 180 panels showed pinholes. The prior log recorded 3 of 180.',question:'Were the two lots comparable?',answer:'FACILITATOR ONLY · Confirm the lot identifiers.'},
@@ -217,6 +242,7 @@ try {
     ];
     replies.push({reply:'Proposed lesson',material:{title,pages:coating}});
     await ask('Prepare a training document on coating pinholes for the shift handover. Keep my preparation on a separate page.');
+    assert.doesNotMatch(calls.at(-1)[0].text,/Press 12|clamp cycle|signed release/);
     await ask('Save the document');
     await result.getByText('Documents · Saved').waitFor({timeout:12000});
     const study=rows.find(s=>s.title===title);
