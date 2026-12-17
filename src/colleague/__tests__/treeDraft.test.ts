@@ -106,6 +106,13 @@ it('resolves a compound draft against current local references and keeps private
   expect(()=>connect(tree,{...index,rows:[{...work,owner_id:'other'}]},steps)).toThrow();
   expect(()=>connect(tree,{...index,rows:[work,{...work,id:'copy'}]},steps)).toThrow();
   expect(()=>connect(tree,index,[...steps,{kind:'finding',name:'Other site',at:'1'}])).toThrow();
+  const finding={key:'photo',kind:'Upload',name:'Shift photograph',excerpt:'',at:10};
+  const available={...index,findings:[finding]};
+  const goal={kind:'finding',name:finding.name,at:'purpose'};
+  expect(connect(tree,available,[goal,goal]).plan.evidenceLinks).toEqual({purpose:['photo']});
+  expect(()=>connect(tree,{...index,findings:[finding,{...finding,key:'other'}]},[goal])).toThrow();
+  expect(()=>connect(work,available,[goal])).toThrow();
+  expect(connect(work,index,[{kind:'supports',at:'1',name:tree.title}]).plan.supports).toBe('A/'+plan.conditions?.[0].id);
   const changed={...index,sources:[{...source,at:11}]};
   expect(stamp(plan,index)).not.toEqual(stamp(plan,changed));
   expect(()=>combined({...tree,plan},changed,'Team brief')).toThrow();

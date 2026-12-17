@@ -33,6 +33,7 @@ export function approved(rows:Stream[],picked:Set<string>,links=new Map<string,P
       ...(picked.has(s.id+'-supports')?{supports:supportText(rows,s)}:{}),
       title:s.title,status:p.status,next:picked.has(s.id+'-next')?p.next:'',
       situation:outcome && picked.has(s.id+'-now')?p.situation||'':'',outcome,
+      ...(outcome && p.evidenceLinks?.purpose?{goalProof:approvedFiles(s,'purpose',picked,links)}:{}),
       ...(outcome && p.layout ? {layout:p.layout} : {}),
       branches:conditions.map((c,i)=>({condition:c.text,
         ...(p.grades?{grade:grade(c.id),stepGrades:branchRows(p.steps||[],c.id).map(({node})=>grade(node.id))}:{}),steps:branchLabels(p.steps||[],c.id,i),

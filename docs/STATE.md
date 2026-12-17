@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Link a finding from Evidence · 17 December 2026
+
+Use the same evidenceLinks keys in both directions. Use purpose for the goal and stable node IDs for conditions and steps. A private saved sheet resolves current customer files separately from the approved page builder. The evidence journey exercises an uploaded clip on a step and the goal, the original capacity snapshot after the source changed, a second tree, reload and a meeting showing only the goal clip. See scripts/acceptance/luna-evidence-review.mjs. Synthetic storage only. The pack and direct A3 print still require their own checks. No storage or schema change.
+
 ## Branch work and owners · 17 December 2026
 
 The customer workspace opens on available Lever Trees. The Work control on a saved branch uses the existing private workstream support reference and revision checks. Conditions and nested steps share this route. Separate dependencies and meeting agreements retain their identities. Selection depends on the visible action, owner, due date, state and branch. Recheck in scripts/acceptance/luna-visual-tree.mjs with two owners, reload, completion, a date correction, a printed selection and the approved popup. Exercise the separate schedule in luna-planner.mjs. Synthetic browser fixtures do not prove real multi-device sync. No schema change.

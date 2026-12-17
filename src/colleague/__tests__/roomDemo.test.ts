@@ -119,6 +119,7 @@ describe('Luna audience demonstration', () => {
     const state=await demoAnswer(startDemo(),'Show me the client workspace');
     expect(state?.words).toContain('return to the same customer');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Line walks','Evidence','Client review']);
+    expect(state?.words).toContain('Attach to Lever Tree');
     expect(state?.words).toContain('open Evidence on the tree');
   });
   it('shows the floor measurements and the selected line in a sample export separately', async () => {
