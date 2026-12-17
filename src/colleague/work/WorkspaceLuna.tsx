@@ -1,4 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {Connections} from './WorkspaceOutputs';
+import {LinkError} from './workspaceLinks';
+import {Materials} from './Materials';
 import {compose,currentVersion,locationOf,type Choice,type WorkspaceDraft} from './workspaceDraft';
 import {outline} from './branches';
 import {directorUpdate} from './DirectorReview';
@@ -10,7 +13,7 @@ import {customerFiles} from './CustomerFiles';
 import {shiftBriefs,type ShiftBrief} from './shiftBrief';
 import {ShiftReading} from './ShiftReading';
 import {dayContext,reviewAnswer,type Evidence} from './briefing';
-import {emptyPlan,loadWork,type Stream} from './tracker';
+import {emptyPlan,workspaceRows,type Stream} from './tracker';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
 import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focus} from './workspaceReview';
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
@@ -21,11 +24,12 @@ export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
-  persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
+export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  studio:Stream[];persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
 }){
+  const savedItems=useMemo(()=>[...rows,...studio],[rows,studio]);
   const [history,setHistory]=useState(session.history);
   const [choice,setChoice]=useState(session.choice);
   const choose=(next?:Choice)=>{session.choice=next;setChoice(next);};
@@ -34,11 +38,12 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
   const replace=(next?:WorkspaceDraft)=>{session.item=next;focus(next);};
   const run=async(words:string,signal:AbortSignal)=>{
     try{
-      return await compose({owner,client,rows,history,choice,choose,current:item,replace,persist:async draft=>{
+      return await compose({owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
-    }catch{
+    }catch(e){
+      if(e instanceof LinkError)return e.message+' No changes applied.';
       return 'I couldn’t confirm that. Your current version is intact. Refresh before retrying a save.';
     }
   };
@@ -72,9 +77,9 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
     workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
   const check=async()=>{
     if(!files&&files!==null)return false;
-    const [saved,latest]=await Promise.all([loadWork(owner,client),files?customerFiles(client):null]);
+    const [saved,latest]=await Promise.all([workspaceRows(owner,client),files?customerFiles(client):null]);
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
-    return (await activeClientNow()).client===client&&revision(rows)===revision(saved)&&(!latest||signature(latest)===signature(files||[]));
+    return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
     const checked=reviewAnswer(command,reading);
@@ -96,13 +101,13 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
       <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];choose();refresh();}}>Refresh</button></div>
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
         choice?<article className="wa-result" aria-label="Choose saved work">
-          {rows.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&!r.plan.collection)
+          {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send('Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
-        </article>:item&&currentVersion(item,rows,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
+        </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
           <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           <h3>{item.title}</h3>
           {item.changes?.map((line,i)=><div key={i}>{line}</div>)}
-          {item.plan.kind==='tree'?<>
+          {item.plan.collection?null:item.plan.kind==='tree'?<>
             <div>{item.plan.outcome}</div>
             <details><summary>{item.plan.conditions?.length??0} {item.plan.conditions?.length===1?'condition':'conditions'} · {item.plan.steps?.length??0} proposed {item.plan.steps?.length===1?'step':'steps'}</summary>
             {outline(item.plan).slice(1).map(n=><div key={n.id}><b>{n.key}</b> {n.text}</div>)}</details>
@@ -111,9 +116,15 @@ export function WorkspaceLuna({persist,go,initial,rows,client,owner,area,areas,c
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
           </>}
+          <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
+          {item.plan.materials?.length?<details key={item.plan.materials[0].id}>
+            <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}</summary>
+            {item.dirty?item.plan.materials[0].pages.map((p,i)=><div key={i}>
+              <b>{p.heading}</b><p>{p.body}</p>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
+          </details>:null}
           <div className="wa-row">
             {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
-              <button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+              item.plan.collection?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
             <button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>
           </div>
         </article>:null} draft={session.draft} plan={draft} title={area} brief={brief} selected=""

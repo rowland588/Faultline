@@ -161,7 +161,7 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
       follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;
       if(draft){draft.top=el.scrollTop;draft.follow=follow.current;}
     }}>
-      {!history.length&&<p>{compose?'Discuss an idea, draft a lever tree or open a workstream by name. I’ll show changes here before saving.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
+      {!history.length&&<p>{compose?'Talk through an idea or tell me what to make. I can draft a tree, link work and findings, or bring them together in a brief. You review before saving.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
       {partial&&<p>Luna · {partial}</p>}
       {card?.(text=>void send(text),busy||listening||!!input.trim())}

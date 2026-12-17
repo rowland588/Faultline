@@ -84,3 +84,32 @@ it('requires a specific customer and revision and never saves a question',async(
   expect(await compose({...context,current:undefined,rows:[{...base,customer:'other'}]},'Open workstream Verification',signal)).toMatch(/find that/);
   expect(await compose({...context,current:undefined,rows:[base,{...base,id:'two'}]},'Open workstream Verification',signal)).toMatch(/Which/);
 });
+
+it('resolves a compound draft against current local references and keeps private details out of the edition',async()=>{
+  const {combined,connect,stamp}=await import('../work/workspaceLinks');
+  const {keyOf}=await import('../work/collection');
+  const owner_id='me',customer='plant';
+  const tree={owner_id,customer,id:'A',revision:1,title:'Reducing waits',plan:populate({...emptyPlan(),kind:'tree'},{
+    title:'Reducing waits',purpose:'Check like for like',branches:[{condition:'The check is repeatable',steps:['Check at handover']}]
+  })};
+  const work={owner_id,customer,id:'B',revision:3,title:'Investigation',plan:{...emptyPlan(),note:'private',
+    actions:[{id:'task',what:'Check handover',done:false,who:'Private owner',due:''}]}};
+  const source={name:'Line overview',href:'#/ai/test',at:10,kind:'Dashboard',workId:'board'};
+  const index={rows:[tree,work,{...work,id:'other',customer:'other'}],sources:[source],findings:[]};
+  const steps=[{kind:'dependency',name:work.title,at:'1.1',action:1},{kind:'dashboard',name:source.name,at:'1'}];
+  const plan=connect(tree,index,steps).plan;
+  expect(plan.sourceRefs).toEqual([{node:plan.conditions?.[0].id,key:keyOf(source),at:10}]);
+  expect(connect({...tree,plan},index,steps).plan.dependencies).toHaveLength(1);
+  expect(tree.plan.dependencies).toBeUndefined();
+  expect(connect(work,index,[{kind:'supports',at:'1.1',name:tree.title}]).plan.supports).toBe('A/'+plan.steps?.[0].id);
+  expect(connect(work,index,[{kind:'dashboard',at:'work',name:source.name}]).plan.dashboard).toBe('board');
+  expect(()=>connect(tree,{...index,rows:[{...work,owner_id:'other'}]},steps)).toThrow();
+  expect(()=>connect(tree,{...index,rows:[work,{...work,id:'copy'}]},steps)).toThrow();
+  expect(()=>connect(tree,index,[...steps,{kind:'finding',name:'Other site',at:'1'}])).toThrow();
+  const changed={...index,sources:[{...source,at:11}]};
+  expect(stamp(plan,index)).not.toEqual(stamp(plan,changed));
+  expect(()=>combined({...tree,plan},changed,'Team brief')).toThrow();
+  const output=JSON.stringify(combined({...tree,plan},index,'Team brief'));
+  expect(output).toContain('1 of 1');
+  expect(output).not.toMatch(/Private owner|private|Line overview|Investigation/);
+});

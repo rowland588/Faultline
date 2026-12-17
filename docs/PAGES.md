@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## One conversation for connected work · 17 December 2026
+
+Start in a customer workspace under **Luna → Ask**. Open a saved tree or design one. For example, “Add a handover condition. Attach delivery.png to it. Link action 1 from Verify release to its first step and pull it together into a brief.” Use the exact finding and workstream titles in this customer. Review the branch, references and draft before saying “save it”. If a link cannot be resolved, the proposal stays unapplied. Conditions stay proposals. Work remains under My work.
+
+The same edition appears in Documents, Artifacts and the private Presentations area. Open it to review, present or export HTML, PowerPoint or a browser-recorded WebM where supported. A standalone lesson can be created without a workstream. Say “Reopen document” followed by its name to revise it. For a brief attached to a tree, reopen the tree. Saved editions stay separate. Source links identify records. Luna cannot infer measurements from a filename or confirm the contents of a video from its title.
+
 ## Chat inside the customer workspace · 16 December 2026
 
 Open **Luna** inside a customer workspace. Discuss a problem, correct the scope and ask “Make that lever tree”. Check the private draft in chat. Ask for changes, then say “Save it”. Reopen by title to continue after a reload. A saved tree lives in Lever Trees and its steps stay proposals. To track your own activity, start a named workstream, describe a task and confirm the draft. It appears in My work. Open editor is optional. Closing the whole workspace ends the temporary chat and discards unsaved work. The client pack and presentation approvals remain separate.

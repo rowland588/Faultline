@@ -44,3 +44,7 @@
 .mw .wa-result summary{cursor:pointer;font-weight:600;padding:10px 0}
 .mw .wa-result details div{padding:6px 0;border-bottom:1px solid var(--line)}
 .mw .wa-result .wa-row{margin-top:12px;flex-wrap:wrap}
+.mw .wa-library{margin-block:1em;padding:1em;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.mw .wa-library summary{padding:14px 0;cursor:pointer;font-weight:600}
+.mw .wa-result nav,.mw .wa-library nav{display:flex;gap:6px;flex-wrap:wrap}
+.mw .wa-result details p{white-space:pre-line}
