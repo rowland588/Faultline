@@ -27,6 +27,9 @@ async function exercise(width,source,correction,question){
         ...Array.from({length:84},(_,i)=>i%2?'Acknowledged.':'Routine inspection logged.')];
       s.facts.turns=texts.map((text,i)=>({id:'entry-'+i,at:at+i,kind:i%2?'reply':'typed',text}));
       await db.putStudy(s);
+      const other=newConversation({id:'other-'+id,at,name:'Separate line',client:'Synthetic Tools'});
+      other.facts.turns=[{id:'other',at,kind:'typed',text:'Separate press handover.'}];
+      await db.putStudy(other);
       return texts;
     },{id,source,correction});
     await t.go('#/ai?c='+id);
@@ -77,6 +80,59 @@ async function exercise(width,source,correction,question){
     console.log('Simulated delivery',result);
     assert.ok(match>=0 && update>match,'Original and correction must reach the model in order');
     assert.ok(retained && focused && result.requests===1 && result.overflow<=1,'Voice handover must preserve the draft and return focus');
+    const note='Compare the guide rail in this photo with the previous run. Keep this private until I finish.';
+    await box.fill(note);
+    await box.evaluate(el=>el.setSelectionRange(12,22));
+    const png=await page.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=160;c.height=90;
+      const ctx=c.getContext('2d');ctx.fillStyle='#225566';ctx.fillRect(0,0,160,90);ctx.fillStyle='white';ctx.fillText('Guide rail',20,40);
+      return c.toDataURL().split(',')[1];
+    });
+    await page.locator('.ai-plus:visible').click();
+    const [photos]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('menuitem',{name:/^Photos/}).click()]);
+    await photos.setFiles({name:'guide.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+    const picture=page.locator('img.ai-photo').last();
+    await picture.waitFor({timeout:12000});
+    const state=()=>box.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,el===document.activeElement]);
+    assert.deepEqual(await state(),[note,12,22,true]);
+    const revised=note.replace('guide rail','right guide rail');
+    await box.fill(revised);
+    const photoState=()=>page.evaluate(async id=>{
+      const {getStudy}=await import('/src/db.ts');
+      const {turns}= (await getStudy(id)).facts;
+      return {photos:turns.filter(t=>t.kind==='photo').map(t=>t.media.blobKey),sent:turns.filter(t=>t.kind==='typed').map(t=>t.text)};
+    },id);
+    const first=await photoState();
+    assert.equal(first.photos.length,1);
+    assert.ok(first.photos[0]);
+    assert.ok(!first.sent.includes(revised));
+    if(width===1440){
+      await t.go('#/ai?c=other-'+id);
+      await page.getByText('Separate press handover.',{exact:false}).last().waitFor({timeout:8000});
+      assert.equal(await box.inputValue(),'');
+      assert.equal(await page.locator('img.ai-photo:visible').count(),0);
+      await t.go('#/ai?c='+id);
+    }else await page.reload();
+    await picture.waitFor({timeout:12000});
+    await page.waitForFunction(text=>document.querySelector('.ai-box')?.value===text,revised,{timeout:7000});
+    await picture.evaluate(el=>el.decode());
+    assert.equal(await picture.evaluate(el=>el.naturalWidth),160);
+    assert.deepEqual(await photoState(),first);
+    assert.equal(requests.length,count+1);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByText('Fixture response '+(count+2)+'.',{exact:false}).last().waitFor({timeout:14000});
+    assert.equal(requests.length,count+2);
+    assert.equal(requests[count+1].images?.length,1);
+    assert.ok(requests[count+1].turns.some(t=>t.text.includes(revised)));
+    const answered=await photoState();
+    assert.deepEqual(answered.photos,first.photos);
+    assert.equal(answered.sent.filter(s=>s===revised).length,1);
+    await page.reload();
+    await picture.waitFor({timeout:12000});
+    assert.equal(await box.inputValue(),'');
+    assert.equal(requests.length,count+2);
+    assert.deepEqual(await photoState(),answered);
+    console.log('PASS',width,'saved photo, focused selection, edited draft restored, one send, no resurrection');
     assert.deepEqual(t.errors,[]);
   }finally{await t.browser.close();}
 }
