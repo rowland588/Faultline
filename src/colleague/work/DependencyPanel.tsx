@@ -1,6 +1,7 @@
+import {BranchWork,type BranchSave} from './BranchWork';
 import {useState} from 'react';
 import {outline} from './branches';
-import {branchLinks,supportingWork,dueLabel,linkId,linkedWork,progress,type WorkLink,type LinkedWork} from './dependencies';
+import {branchLinks,supportingWork,dateText,dueLabel,linkId,linkedWork,progress,type WorkLink,type LinkedWork} from './dependencies';
 import type {Plan,Stream} from './tracker';
 import './dependencies.css';
 
@@ -36,14 +37,16 @@ export function AttachedWork({row,sources,open}:{row:Stream;sources:Stream[];ope
   </details>;
 }
 
-type Props={plan:Plan;sources:Stream[];self?:string;node:string;select:(id:string)=>void;
+type Props={saveBranch?:BranchSave;plan:Plan;sources:Stream[];self?:string;node:string;select:(id:string)=>void;
   patch:(changes:Partial<Plan>)=>void;close:()=>void};
 
-export function Dependencies({plan,sources,self,node,select,patch,close}:Props){
+export function Dependencies({saveBranch,plan,sources,self,node,select,patch,close}:Props){
   const [source,choose]=useState('');
   const [task,pick]=useState('');
   const nodes=outline(plan).slice(1);
   const current=nodes.find(n=>n.id===node);
+  const agreed=current&&plan.kind==='tree'?plan.actions.filter(a=>a.condition===current.id):[];
+  const behind=supportingWork(plan,sources,self).filter(i=>i.node.id===node).map(i=>i.row);
   const all=linkedWork(plan,sources,self);
   const items=current?all.filter(i=>i.ref.node===node):all;
   const options=sources.filter(s=>s.id!==self||plan.actions.length);
@@ -54,17 +57,24 @@ export function Dependencies({plan,sources,self,node,select,patch,close}:Props){
   const valid=current&&stream&&(task?actions.some(a=>a.id===task):source!==self)&&!duplicate;
   const reset=()=>{choose('');pick('');};
   return <aside role="region" className="dep-panel" aria-label="Tree dependencies">
-    <div className="dep-header"><div><small>My work · Private</small><h3>Dependencies</h3></div>
+    <div className="dep-header"><div><small>My work · Private</small><h3>Branch work</h3></div>
       <button type="button" aria-label="Close dependencies" onClick={close}>Close</button></div>
     <label>Branch<select aria-label="Branch" value={current?.id||''} onChange={e=>{reset();select(e.target.value);}}>
       <option value="">All branches</option>
       {nodes.map(n=><option key={n.id} value={n.id}>{n.key} · {n.text||'Untitled'}</option>)}
     </select></label>
+    {!!agreed.length&&<section className="bw-stream"><b>Meeting actions</b>
+      {agreed.map(a=><div className="bw-line" key={a.id}><div>{a.what}
+        <small>{[a.who||'Unassigned',dateText(a.due),a.done?'Complete':'Open'].filter(Boolean).join(' · ')}</small>
+      </div></div>)}
+    </section>}
+    {current&&<BranchWork key={current.id} rows={behind} node={current.id} save={saveBranch}/>}
+    <h4>Dependencies</h4>
     <p role="status">{items.length?progress(items):current?'No dependencies linked':''}</p>
     <Groups plan={plan} items={items} remove={ref=>patch({dependencies:plan.dependencies?.filter(i=>linkId(i)!==linkId(ref))})}/>
-    <SupportingWork plan={plan} sources={sources} self={self} node={current?.id}/>
-    {!current?<p>{nodes.length?'Choose a condition or step to link work.':'Add a condition to your tree first.'}</p>:
-      !options.length?<p>Create a workstream in My work first. Linking it here will keep its existing status and dates.</p>:
+    {!current&&<SupportingWork plan={plan} sources={sources} self={self}/>}
+    {!current?<p>{nodes.length?'Choose a condition or step to add work or link a dependency.':'Add a condition to your tree first.'}</p>:
+      !options.length?<p>Existing work can also be linked here.</p>:
       <div className="dep-picker">
         <label>Workstream<select aria-label="Workstream" value={stream?.id||''} onChange={e=>{choose(e.target.value);pick('');}}>
           <option value="">Choose from My work</option>
@@ -96,7 +106,7 @@ export function SupportingWork({plan,sources,self,node,open}:{
         <small>{row.plan.actions.length?row.plan.actions.filter(a=>a.done).length+' of '+row.plan.actions.length+' actions complete':'No actions'}</small></div>
         {open&&<button type="button" onClick={()=>open(row.id)}>Open work</button>}</div>
     </section>)}
-    <small>These private links are managed in My work.</small>
+    <small>Edit actions on the branch or in My work. Choose what to show in Client review.</small>
   </details>;
 }
 

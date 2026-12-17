@@ -7,7 +7,8 @@ import {WorkspaceLuna,newSession} from './WorkspaceLuna';
 import {setting,readLayout} from './WorkspaceStudio';
 import {reviewWorkspace,sections,type Layout} from './workspaceReview';
 import {AttachedWork,ConnectWork,SupportingWork} from './DependencyPanel';
-import {addDependency,branchLinks,reviewDependencies,validLinks,workSources} from './dependencies';
+import type {BranchSave} from './BranchWork';
+import {addDependency,branchLinks,reviewBranchWork,supportingWork,reviewDependencies,validLinks,workSources} from './dependencies';
 import {customerKey} from '../../lib/customers';
 import {DeleteButton,DeletedActions,deleteTask,moveStream,moveTree} from './WorkBin';
 import {PrintWork,workPaper,selectionPaper,treePaper} from './PrintWork';
@@ -318,11 +319,12 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     const row=personal.find(r=>r.id===id);
     if(row)edit(row);
   };
-  const options=plans.flatMap(s=>(s.plan.steps||[]).map(a=>({key:s.id+'/'+a.id,label:[s.title,a.what,gradeLabel(gradeFor(s.plan,a.id))].filter(Boolean).join(' · ')})));
+  const options=plans.flatMap(s=>[...s.plan.steps||[],...(s.plan.conditions||[]).map(c=>({id:c.id,what:c.text}))].map(a=>({key:s.id+'/'+a.id,label:[s.title,a.what,gradeLabel(gradeFor(s.plan,a.id))].filter(Boolean).join(' · ')})));
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const reviewNow=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
+  const strategyHome=tab==='home'&&plans.length>0;
   const firstAreas=[...areas].sort((a,b)=>Number(b[0]===config.first)-Number(a[0]===config.first));
-  const isWork=tab==='work'||tab==='home';
+  const isWork=tab==='work'||(tab==='home'&&!strategyHome);
   const openActions=active.reduce((count,row)=>count+row.plan.actions.filter(a=>!a.done).length,0);
   const dueCount=active.filter(r=>attention(r.plan)).length;
   const togglePrivateAction=async(row:Stream,id:string,done:boolean)=>{
@@ -337,6 +339,32 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
       if(n===generation.current){setRows(all=>all.map(r=>r.id===saved.id?saved:r));setNotice({stream:row.id,text:done?'Action completed.':'Action reopened.'});}
     }catch(e){if(n===generation.current){setNotice(undefined);setError(message(e));}}
     finally{setBusy(false);}
+  };
+  const saveBranch:BranchSave=async change=>{
+    if(busy||!current||current.plan!==plan||title!==current.title||!outline(plan).slice(1).some(n=>n.id===change.node))
+      throw Error('Save the tree first, then reopen this branch.');
+    if(!change.title.trim()||!change.what.trim())throw Error('Give the workstream and the action a name.');
+    if(change.start&&change.due&&change.start>change.due)throw Error('Check the start and due dates.');
+    const supports=current.id+'/'+change.node;
+    const n=generation.current;
+    setBusy(true);
+    try{
+      const fresh=await workspaceRows(owner,client);
+      if(n!==generation.current||!fresh.some(t=>t.id===current.id&&t.revision===current.revision&&!t.plan.deletedOn))
+        throw Error('The tree has changed. Reopen it to check the branch.');
+      const candidates=workSources(fresh,owner,customerKey(client)).filter(s=>s.id!==current.id&&s.plan.supports===supports);
+      const row=candidates.find(s=>s.id===change.stream);
+      if(change.stream&&(!row||row.revision!==change.revision))throw Error('The workstream changed. Reopen to check it.');
+      const base=row?.plan??{...emptyPlan(),supports};
+      const prior=base.actions.find(a=>a.id===change.task);
+      if(change.task&&!prior)throw Error('Reopen to check the action.');
+      if(!row&&candidates.some(r=>r.title.toLowerCase()===change.title.toLowerCase()))throw Error('Use the existing workstream above.');
+      const updated={...(prior||newTask()),what:change.what,who:change.who,start:change.start,due:change.due,done:change.done};
+      const actions=prior?base.actions.map(a=>a.id===prior.id?updated:a):[...base.actions,updated];
+      const status=base.status==='Complete'&&!updated.done?'Active':base.status;
+      const saved=await saveWork(owner,client,change.title,record({...base,status,actions},(prior?'Updated':'Added')+' action · '+updated.what),row);
+      if(n===generation.current)setRows(all=>[saved,...all.filter(s=>s.id!==saved.id)]);
+    }finally{setBusy(false);}
   };
   const visible=personal.filter(s=>filter==='Open'?s.plan.status!=='Complete':filter==='Due'?!!attention(s.plan):s.plan.status===filter);
   const addInlineAction=async(row:Stream)=>{
@@ -355,7 +383,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
 
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
-      {visual && page==='edit'?<VisualTree initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
+      {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -405,7 +433,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </div>}
         <nav className={tab==='home'?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
           {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
-            aria-pressed={key==='work'?isWork:tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
+            aria-pressed={key==='work'?isWork:key==='plans'&&strategyHome||tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
             <Icon name={icon} size={17}/><span>{label}</span>
           </button>)}
         </nav>
@@ -415,9 +443,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
         </div><Findings key={tab} owner={owner} client={client}
-          presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
-          onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'?<>
-          <div className="mw-tools"><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
+          presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !strategyHome && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
+          onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'||strategyHome?<>
+          <div className="mw-tools">{strategyHome&&<><h3>Lever Trees</h3><button onClick={startBrief}>Client pack</button></>}<button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
             <button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
@@ -431,7 +459,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
             <button disabled={!s.plan.outcome} onClick={()=>{
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-              setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length?'select':'preview');
+              setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
             }}>Preview for client</button>{deleteTree(s)}</div>
             {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
             {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
@@ -454,14 +482,14 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           <div className="mw-delivery-heading"><div><h3>My work</h3><p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}{dueCount?' · '+dueCount+' need attention':''}</p></div>
             <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
           </div>
-          <div className="mw-strategy-strip"><Icon name="route" size={20}/><div><b>Business priorities</b><span>{plans.length?plans.length+' Lever Tree'+(plans.length===1?'':'s')+' · connect your work to a tangible business step':'Define your purpose and conditions for success'}</span></div><button onClick={()=>{setTab('plans');if(!plans.length)edit(undefined,true);}}>{plans.length?'View Lever Trees':'Create a Lever Tree'}</button></div>
           <div className="mw-delivery-bar">
             <div role="group" aria-label="My work view" className="mw-views">
               {(['Workstreams','Calendar','Gantt'] as const).map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
             </div>
             {view==='Workstreams'&&<div className="mw-delivery-controls"><label className="mw-status-filter">Status<select aria-label="Workstream status" value={filter} onChange={e=>setFilter(e.target.value)}>{['Open','Due','Waiting','Complete'].map(f=><option key={f} value={f}>{f} ({f==='Open'?active.length:f==='Due'?dueCount:personal.filter(r=>r.plan.status===f).length})</option>)}</select></label>
+            <details className="mw-options"><summary>More</summary>
             {visible.length>0&&<PrintWork label="Print workstreams" paper={()=>workPaper(client,'My work · '+filter,visible)}/>}
-            {!!personal.length&&<button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>}
+            {!!personal.length&&<button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</details></div>}
           </div>
           {view!=='Workstreams'?<Planner rows={personal} view={view} owner={owner} client={client}
             saved={row=>setRows(all=>all.map(s=>s.id===row.id?row:s))} edit={edit}/>:<>
@@ -469,12 +497,13 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             {removedWork.map(row=><p key={row.id}>{row.title} · {row.plan.actions.length} actions{' '}
               <button type="button" onClick={()=>void move(row,false)}>Restore workstream</button></p>)}
           </details>}
+          {!personal.length&&!plans.length&&<div className="mw-strategy-strip"><Icon name="route" size={20}/><div><b>Business priorities</b><span>Define your purpose and conditions for success</span></div><button onClick={()=>{setTab('plans');edit(undefined,true);}}>Create a Lever Tree</button></div>}
           {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
           <div className="mw-list">{visible.map(s=><article className="mw-work-card" key={s.id}>
             <button className="mw-row" onClick={()=>edit(s)}>
               <span><small>{s.plan.status} <strong>{attention(s.plan)}</strong></small><b>{s.title}</b></span>
-              <span>{s.plan.next||'Add next step'}{s.plan.supports && <small>{options.find(o=>o.key===s.plan.supports)?.label}</small>}</span>
-              <span>{s.plan.review?'Review '+date(s.plan.review):'No review date'}<small>{s.plan.actions.length} {s.plan.actions.length===1?'action':'actions'} · {s.plan.actions.filter(a=>!a.done).length} open · {s.plan.actions.filter(a=>a.done).length} done</small></span>
+              <span>{s.plan.next}{s.plan.supports && <small>{options.find(o=>o.key===s.plan.supports)?.label}</small>}</span>
+              <span>{s.plan.review?'Review '+date(s.plan.review):''}<small>{!s.plan.actions.length?'No actions':<>{s.plan.actions.length} {s.plan.actions.length===1?'action':'actions'} · {s.plan.actions.filter(a=>!a.done).length} open · {s.plan.actions.filter(a=>a.done).length} done</>}</small></span>
             </button>
             <div className="mw-work-actions">
               {s.plan.actions.map(a=><label className="mw-check" key={a.id}><input type="checkbox" checked={a.done} disabled={busy} onChange={e=>void togglePrivateAction(s,a.id,e.target.checked)}/><span>{a.what}<small>{[a.who,a.due&&date(a.due)].filter(Boolean).join(' · ')}</small></span></label>)}
@@ -491,7 +520,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <ConnectWork source={s} trees={plans} busy={busy}
               save={(target,node,task)=>connect(s,target,node,task)}
               open={(target,node)=>{edit(target,true);focusBranch(node);setVisual(true);}}/>
-            {s.plan.supports&&plans.some(p=>p.id===s.plan.supports?.split('/')[0])&&<button type="button" className="mw-linked-tree" onClick={()=>{const linked=plans.find(p=>p.id===s.plan.supports?.split('/')[0]);if(linked){edit(linked,true);setVisual(true);}}}>Open linked Lever Tree</button>}
+            {s.plan.supports&&plans.some(p=>p.id===s.plan.supports?.split('/')[0])&&<button type="button" className="mw-linked-tree" onClick={()=>{const linked=plans.find(p=>p.id===s.plan.supports?.split('/')[0]);if(linked){edit(linked,true);focusBranch(s.plan.supports?.split('/')[1]||'');setVisual(true);}}}>Open linked Lever Tree</button>}
           </article>)}</div>}
           </>}
         </>}
@@ -508,7 +537,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {plan.kind==='tree'&&!current&&!title&&!plan.situation&&!plan.outcome&&!plan.conditions?.length&&<button type="button" onClick={()=>writeTree()}>Create with Luna</button>}
         <label>{plan.kind==='tree'?'Plan name':'Workstream name'}<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Dough weights"/></label>
         {plan.kind!=='tree' && <div className="mw-tabs">
-          <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>Action tracker</button>
+          <button type="button" aria-pressed={!tree} onClick={()=>setTree(false)}>My actions</button>
           {!plan.removedTree&&<button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>}
         </div>}
         {tree&&plan.kind!=='tree'&&!plan.conditions?.length&&!plan.outcome&&<p>This builds a new tree for this workstream. To use an existing one, save your work and choose Link to Lever Tree on the workstream.</p>}
@@ -527,6 +556,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <b>{tree.title} › {node.key} · {node.text}</b><br/>{item.ref.task?item.title:'Whole workstream'} · {item.state}
           </p>)}
         <Materials items={plan.materials||[]}/>
+        <label>My next step<input value={plan.next} onChange={e=>patch({next:e.target.value})}/></label>
+        <FieldWriter label="Next step" value={plan.next} apply={next=>patch({next})}/>
         <div className="mw-pair"><label>Status<select value={plan.status} onChange={e=>patch({status:e.target.value as Plan['status']})}>{states.map(s=><option key={s}>{s}</option>)}</select></label>
         <label>Review date<input type="date" value={plan.review} onChange={e=>patch({review:e.target.value})}/></label></div>
         {(!!options.length || plan.supports) && <label>Business step this work supports (private link)<select value={plan.supports||''} onChange={e=>patch({supports:e.target.value})}>
@@ -534,17 +565,6 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           {plan.supports && !options.some(o=>o.key===plan.supports) && <option value={plan.supports}>Step unavailable</option>}
           {options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
         </select></label>}
-        <label>Finding<textarea value={plan.finding||''} placeholder="What did you establish?" onChange={e=>patch({finding:e.target.value})}/></label>
-        <FieldWriter label="Finding" value={plan.finding||''} apply={finding=>patch({finding})}/>
-        <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node="work"/>
-        <label>My next step<input value={plan.next} onChange={e=>patch({next:e.target.value})}/></label>
-        <FieldWriter label="Next step" value={plan.next} apply={next=>patch({next})}/>
-        <label>Progress update<textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What happened today?"/></label>
-        <FieldWriter label="Progress update" value={entry} apply={setEntry}/>
-        <label>Private notes<textarea value={plan.note} onChange={e=>patch({note:e.target.value})}/></label>
-        <label>Linked dashboard<select value={plan.dashboard} onChange={e=>patch({dashboard:e.target.value})}>
-        <option value="">No dashboard</option>{plan.dashboard && !link && <option value={plan.dashboard}>Dashboard unavailable</option>}{links.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label>
-        {link && <button type="button" onClick={()=>{if(!current || title!==current.title || entry || plan!==current.plan){setError('Save changes before opening the dashboard.');return;}dialog.current?.close();nav(link.href);}}>Open dashboard</button>}
         <h3>Actions</h3>
         {!plan.actions.length&&<p>No actions added.{plan.review?' The review on '+date(plan.review)+' is a calendar reminder.':''}</p>}
         {plan.actions.map(a=><section key={a.id}>
@@ -562,6 +582,15 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         <button type="button" onClick={()=>patch({actions:[...plan.actions,newTask()]})}>+ Add action</button>
         <DeletedActions plan={plan} restore={setPlan}/>
         <p>Owners are recorded here. Nobody is notified.</p>
+        <label>Finding<textarea value={plan.finding||''} placeholder="What did you establish?" onChange={e=>patch({finding:e.target.value})}/></label>
+        <FieldWriter label="Finding" value={plan.finding||''} apply={finding=>patch({finding})}/>
+        <TreeEvidence owner={owner} client={client} plan={plan} patch={patch} node="work"/>
+        <label>Progress update<textarea value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What happened today?"/></label>
+        <FieldWriter label="Progress update" value={entry} apply={setEntry}/>
+        <label>Private notes<textarea value={plan.note} onChange={e=>patch({note:e.target.value})}/></label>
+        <label>Linked dashboard<select value={plan.dashboard} onChange={e=>patch({dashboard:e.target.value})}>
+        <option value="">No dashboard</option>{plan.dashboard && !link && <option value={plan.dashboard}>Dashboard unavailable</option>}{links.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label>
+        {link && <button type="button" onClick={()=>{if(!current || title!==current.title || entry || plan!==current.plan){setError('Save changes before opening the dashboard.');return;}dialog.current?.close();nav(link.href);}}>Open dashboard</button>}
         {current&&<DeleteButton key={current.id} label="workstream"
           detail={'Move “'+current.title+'” and its '+current.plan.actions.length+' actions to Deleted workstreams? Unsaved edits will be lost. Its own tree moves with it. Separate trees and evidence stay in place.'}
           remove={()=>void move(current,true)}/>}</>}
@@ -569,8 +598,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {!!plan.history.length && <><h3>Activity</h3>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</>}
         </fieldset>
       </form>:page==='select'?<>
-        {reviewId?<p>Choose the evidence, grades and dependencies to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>}
-        {(reviewId?rows.filter(r=>r.id===reviewId):tab==='plans'?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{reviewId?<h3>{s.title}</h3>:choice(s.id,s.title+' · '+s.plan.status)}
+        {reviewId?<p>Choose the evidence, grades, actions and dependencies to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>}
+        {(reviewId?rows.filter(r=>r.id===reviewId):tab==='plans'||strategyHome?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{reviewId?<h3>{s.title}</h3>:choice(s.id,s.title+' · '+s.plan.status)}
           {picked.has(s.id) && <>{!!s.plan.outcome && (reviewId?<p>{s.plan.outcome}</p>:choice(s.id+'-tree','Lever Tree · '+s.plan.outcome))}
           {s.plan.outcome && picked.has(s.id+'-tree') && <div>
             {s.plan.situation && choice(s.id+'-now','Now · '+s.plan.situation)}
@@ -584,6 +613,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             {reviewId&&<><h3>Linked evidence</h3>
               {!Object.values(s.plan.evidenceLinks||{}).some(keys=>keys.length)&&<p>No evidence linked yet. Go back and open Evidence on a condition or step to link a file.</p>}
             </>}
+            {reviewBranchWork(s,rows,picked).map(w=>choice(w.key,'Show work · '+w.label))}
             {reviewDependencies(s,rows,picked).map(dep=>choice(dep.key,'Show dependency · '+dep.label))}
             <ReviewChoices row={s} links={reviewLinks} picked={picked} choice={choice}/>
           </div>}{supportText(rows,s)&&choice(s.id+'-supports','Supports · '+supportText(rows,s))}{s.plan.next && choice(s.id+'-next','Next step · '+s.plan.next)}{s.plan.actions.map(a=>choice(s.id+'-'+a.id,[a.what,a.who,a.start&&'From '+a.start,a.due,a.done?'Complete':'Open'].filter(Boolean).join(' · ')))}</>}
@@ -593,7 +623,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         <button className="mw-main" disabled={!items.length||emptyTree||titleOnly} onClick={()=>setPage('preview')}>Preview selection</button>
       </>:<>
         <PrintWork label="Print selection" paper={()=>selectionPaper(client,items)}/>
-        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{!!item.dependencies?.length&&<div className="dep-approved"><h4>Dependencies</h4>{item.dependencies.map((a,i)=><p key={i}>{a}</p>)}</div>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
+        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{!!item.branchWork?.length&&<div className="dep-approved"><h4>Work by branch</h4>{item.branchWork.map((a,i)=><p key={i}>{a}</p>)}</div>}{!!item.dependencies?.length&&<div className="dep-approved"><h4>Dependencies</h4>{item.dependencies.map((a,i)=><p key={i}>{a}</p>)}</div>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
         <button className="mw-main" onClick={()=>{
           if(review.current && !review.current.closed)review.current.close();
           const meetingRows=new Map(rows.filter(s=>picked.has(s.id)).map(s=>[s.title,s]));

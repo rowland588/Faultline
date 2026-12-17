@@ -73,7 +73,7 @@ try {
   await panel.getByLabel('Condition 2').fill('The process follows an agreed standard');
   await panel.locator('.mw-branches section').last().getByText('+ Add step').click();
   await panel.getByLabel('Step 1').last().fill('Confirm the signed standard');
-  await click('Action tracker');
+  await click('My actions');
   assert.equal(await panel.getByLabel('Action',{exact:true}).count(),1);
   await click('Save workstream');
   await panel.getByText('Overdue').waitFor({timeout:12000});

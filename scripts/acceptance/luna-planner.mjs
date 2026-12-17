@@ -121,7 +121,8 @@ try {
   assert.equal(requests,0);
   await click('Workstreams');
   assert.match(await panel.locator('.mw-row').filter({hasText:'Blend checks'}).innerText(),/1 action · 0 open · 1 done/);
-  assert.match(await panel.locator('.mw-row').filter({hasText:'Team mission'}).innerText(),/0 actions · 0 open · 0 done/);
+  assert.match(await panel.locator('.mw-row').filter({hasText:'Team mission'}).innerText(),/No actions/);
+  await panel.locator('.mw-options summary').click();
   await printCopy(page,click,'Print workstreams',/Blend checks/,/Business agreements|Other customer/);
   await panel.locator('.mw-row').filter({hasText:'Blend checks'}).click();
   await printCopy(page,click,'Print workstream',/Weigh rejects/,/Cycle study|Other customer/);

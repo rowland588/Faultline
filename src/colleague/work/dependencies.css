@@ -45,3 +45,11 @@
 .mw .dep-support .dep-group{padding:10px;margin:8px 0}
 .mw .dep-trash p{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .mw .dep-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.mw .bw {padding:8px 0 14px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.mw .bw-stream {border-left:3px solid var(--accent);padding:8px 12px;margin:0 0 12px;background:var(--surface);overflow-wrap:anywhere}
+.mw .bw-line {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mw .bw-line small,.mw .bw form small {margin:4px 0;color:var(--dim)}
+.mw .bw button {max-width:100%;min-height:44px;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
+.mw .bw form {display:block;padding:0;margin:0}
+.mw .bw form strong {color:var(--ink)}

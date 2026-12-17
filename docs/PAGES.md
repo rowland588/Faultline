@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Client workspace → Lever Trees → Work · 17 December 2026
+
+A workspace with trees opens on them. Open visual tree and choose **+ Work** or the existing work count on any saved condition or step. Create a workstream with an action, add another owner’s action or edit a date. Open linked Lever Tree in My work returns to the branch. My actions, Calendar and Gantt use the original records. More holds print and client review options on the workstream list. Select actions individually for Work by branch in a client preview, print or approved meeting. The standalone tree print remains the strategy sheet.
+
 ## Main chat → Talk · 17 December 2026
 
 Open Talk with an empty chat or a long conversation. The glow keeps its size while Luna listens and responds. Tap the glow to finish an utterance or interrupt a reply. Use the bottom controls for Text, Mute and End. End asks for a second tap. The three dots open photos, Recent conversation and Voice settings. A walk keeps its running notes and camera visible. In the room, ask for a sound check to rehearse these controls.

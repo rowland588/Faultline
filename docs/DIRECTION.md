@@ -1,5 +1,9 @@
 # Luna’s product direction
 
+## The Lever Tree is the work surface · 17 December 2026
+
+Rowland plans from a business condition or step. Show the saved trees on entering that customer. Let him open the work behind each branch, name the people doing it and set dates there. My work is a second view of those same commitments across branches, including independent work. Keep its calendar and Gantt. A proposal alone never creates a task. Completion of a task does not prove a condition. Keep unrelated starts available and require an explicit choice for every private action shown to a client.
+
 ## Design decision · 17 December 2026
 
 **The lever tree anchors a customer’s strategy. Any piece of work can start independently.** Rowland chooses the purpose, what needs to be true, the proposed steps and the evidence that would change his judgement. Preserve the landscape view. Let him start with a question, a walk, a tool, a document or data without first opening a tree. Keep general work unassigned until he chooses a customer. Multiple trees can coexist. Clarify an ambiguous destination before linking.

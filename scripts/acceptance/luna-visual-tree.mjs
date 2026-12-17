@@ -253,6 +253,7 @@ try {
   assert.deepEqual(business.plan.actions,[agreed]);
   await reopenPlan();
   await click('Preview for client');
+  assert.equal(await panel.getByRole('checkbox',{name:/Show work.*Prepare the sample log/}).isChecked(),false);await click('Preview selection');
   assert.doesNotMatch(await panel.innerText(),/Private check|Personal draft only|Prepare the sample log/);
   console.log('PASS approved agreement retained across reload, completion and reopening without copying the proposal into My work');
 
@@ -366,5 +367,62 @@ try {
   await click('My work');await target.waitFor();
   assert.equal(rows.length,3);
   console.log('PASS link from My work, jump to branch, cancel, delete, reload and restore with dependencies and actions intact');
+
+  await page.setViewportSize({width:390,height:844});
+  await page.reload();await workspaceDoor(page);
+  await click('Open visual tree');
+  await click('Dependencies for condition 1');
+  const work=deps.locator('.bw');
+  await deps.getByText(/Repeat check at handover/).waitFor();
+  assert.match(await deps.innerText(),/Sam.*Open/);
+  await click('+ New workstream here');
+  const write=async(name,owner,due)=>{
+    await work.locator('[name=what]').fill(name);
+    await work.locator('[name=who]').fill(owner);
+    await work.locator('[name=start]').fill('2028-02-15');
+    await work.locator('[name=due]').fill(due);
+    await click('Save action');
+    await work.getByText('Saved on this branch and in My work.').waitFor({timeout:7000});
+  };
+  await work.locator('[name=title]').fill('Private handover design');
+  await write('Draft handover standard','Rowland','2028-02-18');
+  await click('+ Action in Private handover design');
+  await write('Trial with nights','Jo','2028-02-21');
+  assert.equal(rows.length,4);
+  const stream=rows.find(s=>s.title==='Private handover design');
+  const firstId=stream.plan.actions[0].id;
+  assert.equal(stream.plan.supports,business.id+'/'+business.plan.conditions[0].id);
+  assert.deepEqual(stream.plan.actions.map(a=>[a.what,a.who,a.due]),[
+    ['Draft handover standard','Rowland','2028-02-18'],['Trial with nights','Jo','2028-02-21']]);
+  assert.deepEqual(business.plan.actions,[agreed]);
+  assert.ok(await work.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.reload();await workspaceDoor(page);await click('My work');
+  const handover=panel.locator('.mw-work-card').filter({hasText:'Private handover design'});
+  await handover.getByRole('checkbox',{name:/Draft handover standard/}).click();
+  await handover.getByText('Action completed.').waitFor();
+  await handover.getByRole('button',{name:'Open linked Lever Tree'}).click();
+  await work.waitFor();
+  assert.equal(await deps.getByLabel('Branch',{exact:true}).inputValue(),business.plan.conditions[0].id);
+  assert.match(await work.innerText(),/Rowland.*Complete/);
+  await click('Edit Trial with nights');
+  await write('Trial with nights','Jo','2028-02-22');
+  const updated=rows.find(s=>s.id===stream.id);
+  assert.equal(updated.plan.actions[0].id,firstId);
+  assert.equal(updated.plan.actions[0].done,true);
+  assert.equal(updated.plan.actions[1].due,'2028-02-22');
+  assert.equal(updated.plan.actions.length,2);
+  await page.setViewportSize({width:1360,height:880});
+  await reopenPlan();await click('Preview for client');
+  const consent=panel.getByRole('checkbox',{name:/Show work.*Trial with nights/});
+  assert.equal(await consent.isChecked(),false);
+  await consent.check();await click('Preview selection');
+  assert.doesNotMatch(await panel.innerText(),/Private handover design|Draft handover standard/);
+  await printCopy(page,click,'Print selection',/Work by branch.*Trial with nights.*Jo.*22 Feb 2028/,/Private handover design|Draft handover standard/);
+  const screen=page.waitForEvent('popup');await click('Approve and present');
+  const clientView=await screen;
+  await clientView.getByText(/Trial with nights.*Jo.*22 Feb 2028/).waitFor();
+  assert.doesNotMatch(await clientView.content(),/Private handover design|Draft handover standard|Private check/);
+  await clientView.close();
+  console.log('PASS two owners behind one condition, live completion, date change, reload and selective presentation');
 } catch(e){console.error((await page.locator('dialog.mw').innerText().catch(()=> 'no workspace')).slice(-850));throw e;}
 finally{await t.browser.close();}

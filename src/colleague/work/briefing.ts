@@ -18,7 +18,10 @@ export function requestDay(text:string){
 export function picture(rows:Stream[],today=todayISO()){
   const trees=rows.filter(s=>s.plan.kind==='tree');
   const work=rows.filter(s=>s.plan.kind!=='tree'&&s.plan.status!=='Complete');
-  const edges=new Map(trees.flatMap(s=>(s.plan.steps||[]).map(a=>[s.id+'/'+a.id,s.title+' · '+a.what] as const)));
+  const edges=new Map(rows.filter(s=>!s.plan.deletedOn&&!s.plan.removedTree&&!s.plan.collection).flatMap(s=>[
+    ...(s.plan.steps||[]).map(a=>[s.id+'/'+a.id,s.title+' · '+a.what] as const),
+    ...(s.plan.conditions||[]).map(c=>[s.id+'/'+c.id,s.title+' · '+c.text] as const)
+  ]));
   const queue=rows.flatMap(s=>{
     const p=s.plan,tree=p.kind==='tree';
     const tasks=p.actions.filter(a=>!a.done).map(a=>({id:s.id,title:s.title,tree,what:a.what,who:a.who,due:a.due,review:false}));
