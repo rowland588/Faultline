@@ -1,7 +1,7 @@
 import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {unzipSync,strFromU8} from 'fflate';
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
 
@@ -92,7 +92,6 @@ try {
     await speak('Save it');
     await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
     await result.locator('summary').click();
-    await page.locator('.wa-panel').screenshot({path:'/workspace/Luna-tree-in-chat-'+width+'.png'});
     await ask('Save the tree');
     assert.equal(rows.length,workAtStart+1);
     const first=rows.find(s=>s.title==='Release delays');
@@ -160,17 +159,14 @@ try {
     assert.doesNotMatch(JSON.stringify(pack),/Morgan|delivery.png|upload\||PRIVATE|Nonexistent/);
     await result.locator('summary').filter({hasText:'Release review'}).click();
     await result.evaluate(el=>el.scrollIntoView({block:'start'}));
-    await page.locator('.wa-panel').screenshot({path:'/workspace/Luna-linked-brief-'+width+'.png'});
     const downloading=page.waitForEvent('download');
     await result.getByRole('button',{name:'Document',exact:true}).click();
     const doc=await readFile(await (await downloading).path(),'utf8');
-    if(width===1360)await writeFile('/workspace/Luna-release-review.html',doc);
     assert.match(doc,/Shift handover is verified/);
     assert.doesNotMatch(doc,/Morgan|delivery.png|upload\||PRIVATE/);
     const powerpoint=page.waitForEvent('download');
     await result.getByRole('button',{name:'PowerPoint',exact:true}).click();
     const ppt=await readFile(await (await powerpoint).path());
-    if(width===1360)await writeFile('/workspace/Luna-release-review.pptx',ppt);
     const deck=unzipSync(new Uint8Array(ppt));
     assert.match(strFromU8(deck['ppt/slides/slide3.xml']),/Shift handover is verified/);
     await ask('Close draft');
