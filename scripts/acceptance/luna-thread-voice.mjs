@@ -188,6 +188,22 @@ try {
     const ppt=await readFile(await (await powerpoint).path());
     const deck=unzipSync(new Uint8Array(ppt));
     assert.match(strFromU8(deck['ppt/slides/slide3.xml']),/Shift handover is verified/);
+    const beforeBrief=calls.length;
+    await result.getByRole('button',{name:'Draft strategy brief'}).click();
+    await result.getByText(/Strategy brief .*Review draft/).waitFor({timeout:10000});
+    assert.equal(first.revision,3);
+    await ask('Save it');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    assert.equal(calls.length,beforeBrief);
+    assert.equal(first.revision,4);
+    const strategy=first.plan.materials[0];
+    assert.equal(strategy.origin.revision,4);
+    assert.equal(first.plan.materials[1].id,pack.id);
+    assert.match(strategy.pages[2].body,/No assessment recorded\n1 finding link\nOutstanding dependencies · 1 of 1/);
+    assert.match(strategy.pages[2].question,/outstanding step/);
+    assert.doesNotMatch(JSON.stringify(strategy),/Morgan|delivery.png|upload\||PRIVATE/);
+    assert.equal(first.plan.actions.length,0);
+    console.log('PASS strategy from saved tree, no model call, no implied progress or new actions');
     await ask('Close draft');
     const pages=[{heading:'Look at the release',body:'Compare handover times.',question:'Who confirms the check?'}];
     replies.push({reply:'Draft',material:{title:'Handover lesson',pages}});
@@ -210,8 +226,16 @@ try {
     await ask('Close draft');
     {
     replies.push('An unsupported diagnosis needs checking.','Compare the event order.',{reply:'Draft',material:{title:'Die release decision',pages:[
-      {heading:'Compare before replacing the clamp',body:'Press 12 lost 28 minutes. The reported clamp issue is unconfirmed.'},
-      {heading:'Record one row per comparable release',body:'Die ID | request time | sign-off time | clamp cycle start and end | first good part. Check the sequence before changing settings.'}
+      {heading:'Check the release delay before replacing the clamp',
+       body:'Press 12 lost 28 minutes at die release. The team suspects a slow clamp. A wait for sign-off was also reported. The log does not separate those intervals.',
+       steps:['Match the die and product','Time the sign-off wait','Time the clamp cycle','Compare the same events'],
+       question:'Does the delay occur before sign-off or during the clamp cycle? Verify the event order before recommending a change.'},
+      {heading:'Record one row per comparable release',
+       body:'Use one clock. Record the sign-off and the start and end of the clamp cycle separately. Leave unobserved times blank. Keep all approved controls in place.',
+       columns:['Die ID','Product','Request time','Sign-off time','Clamp start','Clamp end','First good part'],
+       question:'Compare matching runs only. Check overlapping intervals before adding any lost time.',
+       answer:'TRAINER RESPONSE ONLY'},
+      {heading:'Private preparation',body:'For internal review',columns:['PRIVATE FIELD','Note']}
     ]}});
     const beforeStudy=JSON.stringify(rows);
     await ask('Press 12 lost 48 minutes at die release. The team suspects a slow clamp. How should I investigate?');
@@ -230,6 +254,57 @@ try {
     assert.match(pack.plan.materials[0].pages[0].body,/28 minutes/);
     assert.doesNotMatch(JSON.stringify(pack.plan.materials),/48 minutes|unsupported diagnosis/);
     assert.match(pack.plan.materials[0].pages[1].body,/clamp cycle/);
+    assert.match(handoff,/"steps"/);
+    assert.match(handoff,/"columns"/);
+    assert.equal(pack.plan.materials[0].pages[1].columns.length,7);
+    const saved=JSON.stringify(rows);
+    await page.reload();await workspaceDoor(page);await click('Luna');
+    await ask('Reopen document Die release decision');
+    await result.locator('summary').filter({hasText:'Die release decision'}).click();
+    const press=name=>result.getByRole('button',{name,exact:true}).click();
+    await press('Prepare client copy');
+    await result.getByLabel('Client title').fill('Press 12  ·  Die release study');
+    const choose=n=>result.getByRole('checkbox',{name:new RegExp('Include '+n+' ·')});
+    await choose(1).check();await choose(2).check();
+    const confirm=result.getByRole('button',{name:/Approve client copy/});
+    assert.match(await result.getByRole('dialog').innerText(),/Clamp start/);
+    await confirm.click();
+    const popup=page.waitForEvent('popup');
+    await press('Open client view');
+    const view=await popup;
+    await view.locator('table').waitFor();
+    assert.equal(await view.locator('ol li').count(),4);
+    assert.equal(await view.locator('tbody td').count(),70);
+    assert.equal(await view.locator('tbody td').evaluateAll(cells=>cells.every(c=>!c.textContent)),true);
+    assert.equal(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.doesNotMatch(await view.content(),/PRIVATE FIELD|TRAINER RESPONSE ONLY|48 minutes/);
+    const {PDFDocument}=await import('pdf-lib');
+    const paper=await view.pdf({preferCSSPageSize:true,printBackground:true});
+    const pdf=await PDFDocument.load(paper);
+    assert.equal(pdf.getPageCount(),2);
+    assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-1191)<3 && Math.abs(p.getHeight()-842)<3));
+    await view.close();
+    const download=async name=>{
+      const event=page.waitForEvent('download');
+      await press(name);
+      return readFile(await (await event).path());
+    };
+    const html=(await download('Client document')).toString();
+    assert.match(html,/<table>/);
+    assert.doesNotMatch(html,/PRIVATE FIELD|TRAINER RESPONSE ONLY/);
+    const presentation=await download('Client PowerPoint');
+    const archive=unzipSync(new Uint8Array(presentation));
+    const xml=n=>strFromU8(archive['ppt/slides/slide'+n+'.xml']);
+    assert.match(xml(1),/Time the sign-off wait/);
+    assert.match(xml(2),/<a:tbl>/);
+    assert.equal(xml(2).match(/<a:tc>/g)?.length,35);
+    assert.match(xml(2),/First good part/);
+    for(const bytes of Object.values(archive))assert.doesNotMatch(strFromU8(bytes),/PRIVATE FIELD|TRAINER RESPONSE ONLY/);
+    await press('Change selection');await choose(2).uncheck();await confirm.click();
+    assert.doesNotMatch((await download('Client document')).toString(),/<table>|Clamp start/);
+    await press('Back to private edition');
+    assert.equal(JSON.stringify(rows),saved);
+    console.log('PASS approved strategy, ten writing rows and editable table, withdrawn page excluded');
     console.log('PASS discussion to corrected client brief with a usable check, no automatic actions');
     await ask('Close draft');
     }
@@ -309,7 +384,13 @@ try {
     console.log('PASS revised client edition, isolated A3 page, editable slides without private notes, original preserved');
     await page.reload();await workspaceDoor(page);await click('Documents');
     const creations=panel.getByLabel('Workspace creations');
-    await creations.getByText(/Release review · Release delays/).waitFor({timeout:12000});
+    const earlier=creations.locator('details').filter({has:page.locator('summary').filter({hasText:/Release review · Release delays/})});
+    await earlier.locator(':scope > summary').click({timeout:12000});
+    await earlier.getByRole('button',{name:'Prepare client copy'}).waitFor({timeout:10000});
+    assert.match(await earlier.textContent(),/Revision 3/);
+    const current=creations.locator('summary').filter({hasText:/Strategy brief · Release delays/});
+    await current.waitFor({timeout:10000});
+    assert.match(await current.textContent(),/Revision 4/);
     assert.match(await creations.textContent(),/Check the log with the next shift/);
     console.log('PASS atomic tree, finding, action, combined brief, HTML and PowerPoint download, standalone document editions and Documents reload');
     assert.equal(replies.length,0);

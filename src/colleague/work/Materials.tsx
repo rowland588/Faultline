@@ -1,3 +1,5 @@
+import {VisualKey} from './VisualKey';
+import {visualText} from './pageVisual';
 import {useDeviceReader} from '../deviceReader';
 import {useEffect,useRef,useState} from 'react';
 import type {Material} from './workAdvice';
@@ -36,7 +38,7 @@ function ClientEdition({item,close}:{item:Material;close:()=>void}){
     {item.pages.map((p,i)=><label className="mw-choice" key={i}>
       <input type="checkbox" checked={selected.includes(i)} aria-label={'Include '+(i+1)+' · '+p.heading}
         onChange={e=>select(e.target.checked?[...selected,i]:selected.filter(n=>n!==i))}/>
-      <span><b>{i+1} · {p.heading}</b><span>{p.body}</span>{p.question&&<em>{p.question}</em>}</span>
+      <span><b>{i+1} · {p.heading}</b><span>{p.body}</span><VisualKey page={p}/>{p.question&&<em>{p.question}</em>}</span>
     </label>)}
     <nav className="mw-approve">
       <button className="mw-main" type="button" disabled={!copy} onClick={()=>approve(copy)}>Approve client copy ({selected.length})</button>
@@ -74,7 +76,7 @@ function Pack({item}:{item:Material}){
     <dialog className="mw-picker" ref={picker} aria-label="Client copy" onClose={()=>choose(false)}>
       {choosing&&<ClientEdition item={item} close={()=>picker.current?.close()}/>}
     </dialog>
-    <details><summary>Review content</summary>{item.pages.map((p,i)=><article key={i}><h4>{p.heading}</h4><p>{p.body}</p><b>{p.question}</b><p>{p.answer}</p></article>)}</details>
+    <details><summary>Review content</summary>{item.pages.map((p,i)=><article key={i}><h4>{p.heading}</h4><p>{p.body}</p><VisualKey page={p}/><b>{p.question}</b><p>{p.answer}</p></article>)}</details>
     <small>Full private edition · all pages{item.pages.some(p=>p.answer)?' including trainer answers in PowerPoint notes and the document':''}</small>
     <nav>
       <button type="button" onClick={()=>{move(0);dialog.current?.showModal();}}>Private preview</button>
@@ -89,13 +91,13 @@ function Pack({item}:{item:Material}){
       if(e.key==='ArrowLeft')move(index-1);
     }}>
       <nav><span>{item.title}</span><button type="button" onClick={()=>dialog.current?.close()}>End presentation</button></nav>
-      <article><small>{index+1} / {item.pages.length}</small><h2>{page.heading}</h2><p>{page.body}</p>
+      <article><small>{index+1} / {item.pages.length}</small><h2>{page.heading}</h2><p>{page.body}</p><VisualKey page={page}/>
         {page.question&&<h3>{page.question}</h3>}
         {page.answer&&(answer?<p>{page.answer}</p>:<button type="button" onClick={()=>reveal(true)}>Reveal answer</button>)}
       </article>
       <nav>
         <button type="button" disabled={!index} onClick={()=>move(index-1)}>Previous</button>
-        <button type="button" onClick={()=>reader.say([page.heading,page.body,page.question,answer?page.answer:''].join('. '))}>Read slide</button>
+        <button type="button" onClick={()=>reader.say([page.heading,page.body,visualText(page),page.question,answer?page.answer:''].join('. '))}>Read slide</button>
         {reader.issue&&<span role="alert">{reader.issue}</span>}
         <button type="button" onClick={()=>move((index+1)%item.pages.length)}>{index+1===item.pages.length?'Restart':'Next'}</button>
       </nav>

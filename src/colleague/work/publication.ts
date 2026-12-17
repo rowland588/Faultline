@@ -1,3 +1,4 @@
+import {pageVisual} from './pageVisual';
 import type {Material} from './workAdvice';
 
 type Page = Material['pages'][number];
@@ -18,7 +19,7 @@ export function edition(item: Material) {
 }
 
 export function trainerCopy(item: Material): Publication {
-  return {title:item.title, reference:edition(item), audience:'private', pages:item.pages};
+  return {title:item.title, reference:edition(item), audience:'private', pages:item.pages.map(p=>({...p,...pageVisual(p)}))};
 }
 
 // Construct a standalone value, with no reference back to a workstream,
@@ -27,16 +28,29 @@ export function clientCopy(item: Material, title: string, selected: readonly num
   const name = title.trim();
   if (!name || name.length>95 || !selected.length ||
       selected.some(i=>!Number.isInteger(i)||!item.pages[i])) return;
-  const pages = item.pages.flatMap(({heading,body,question}, i) =>
-    selected.includes(i) ? [{heading,body,question,answer:''}] : []);
+  const pages = item.pages.flatMap((p,i) => selected.includes(i) ?
+    [{heading:p.heading,body:p.body,question:p.question,answer:'',...pageVisual(p)}] : []);
   return {title:name,reference:edition(item),audience:'client',pages};
 }
 
 export function sheets(copy: Publication) {
-  const count = Math.ceil(copy.pages.length / 4);
-  const pages = copy.pages;
-  return Array.from({length:count},(_,i)=>{
-    const from = Math.ceil(i * pages.length/count);
-    return {from, pages:pages.slice(from,Math.ceil((i+1)*pages.length/count))};
+  const groups:{from:number;pages:Page[]}[]=[];
+  // Keep the whole writable table or visual sequence on one physical page.
+  // Balance consecutive text-only pages as before.
+  let start=0;
+  function flush(end:number){
+    const count=Math.ceil((end-start)/4);
+    for(let i=0;i<count;i++){
+      const from=start+Math.ceil(i*(end-start)/count);
+      groups.push({from,pages:copy.pages.slice(from,start+Math.ceil((i+1)*(end-start)/count))});
+    }
+  }
+  copy.pages.forEach((p,i)=>{
+    if(!p.columns&&!p.steps)return;
+    flush(i);
+    groups.push({from:i,pages:[p]});
+    start=i+1;
   });
+  flush(copy.pages.length);
+  return groups;
 }

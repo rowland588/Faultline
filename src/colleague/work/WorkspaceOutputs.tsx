@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {customerKey} from '../../lib/customers';
+import {edition} from './publication';
 import {Materials} from './Materials';
 import {indexFor,references} from './workspaceLinks';
 import type {Stream,Plan} from './tracker';
@@ -12,10 +13,10 @@ export function WorkspaceOutputs({rows,owner,client}:Scope){
   return <section aria-label="Workspace creations" className="wa-library">
     <h3>Created with Luna</h3>
     <small>Private editions · review before presenting</small>
-    {matches.map(row=><details key={row.id}>
-      <summary>{row.plan.materials?.[0]?.title}{row.plan.collection?'':' · '+row.title}</summary>
-      <Materials items={row.plan.materials||[]}/>
-    </details>)}
+    {matches.flatMap(row=>(row.plan.materials||[]).map(item=><details key={row.id+'/'+item.id}>
+      <summary>{item.title}{row.plan.collection?'':' · '+row.title} <small>{edition(item)}</small></summary>
+      <Materials items={[item]}/>
+    </details>))}
   </section>;
 }
 export function Connections({rows,owner,client,plan}:Scope&{plan:Plan}){

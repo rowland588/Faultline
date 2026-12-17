@@ -48,3 +48,6 @@
 .mw .wa-library summary{padding:14px 0;cursor:pointer;font-weight:600}
 .mw .wa-result nav,.mw .wa-library nav{display:flex;gap:6px;flex-wrap:wrap}
 .mw .wa-result details p{white-space:pre-line}
+
+.wa-visual-key { display: block; overflow-wrap: anywhere; margin-block: var(--space-2, .5rem); }
+.wa-visual-key > span { display: block; }

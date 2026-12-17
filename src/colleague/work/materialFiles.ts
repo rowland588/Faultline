@@ -1,3 +1,4 @@
+import {pageVisual,visualText} from './pageVisual';
 import type {Material} from './workAdvice';
 import {sheets,type Publication} from './publication';
 
@@ -65,6 +66,61 @@ export function publicationPaper(m:Publication) {
         .rows p{margin:0}.rows p:last-child{grid-column:2/-1}
         .rows aside{margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
       }
+
+      .sheet.visual{display:flex;flex-direction:column}
+      .visual header{background:#132f44;color:white;border-top:0;border-left:7px solid #169787}
+      .visual header small{color:#92e1d7;letter-spacing:.075em}
+      .visual section{display:block}
+      .visual article{border:none;padding:0}
+      .visual h2{color:#153b51;font-size:clamp(22px,2.3vw,34px)}
+      .visual h2 span{display:none}
+      .visual aside{margin-top:15px}
+      .visual ol{display:flex;gap:22px;list-style:none;margin:12px 0 18px;padding:0}
+      .visual li{position:relative;flex:1;min-width:0;border-top:5px solid #148574;background:#ebf5f4;padding:20px;font:bold 21px/1.25 Arial,sans-serif;color:#12384a}
+      .visual li b{display:block;color:#087669;font-size:1.45em;margin-bottom:1em}
+      .visual li+li:before{position:absolute;content:'';top:50%;left:-16px;border:6px solid transparent;border-right:0;border-left:9px solid #126d74}
+      .visual footer{margin-top:auto}
+      .write{display:flex;gap:24px;margin:4px 0 16px}
+      .write span{flex:1;border-bottom:1px solid #668693;color:#34566b;font-size:.86em;padding-bottom:12px}
+      .grid-window{overflow:auto}
+      .visual table{border-collapse:collapse;table-layout:fixed;width:100%;font:16px/1.2 Arial,sans-serif;margin:0}
+      .visual :is(td,th){border:1px solid #90abb4;padding:9px 10px;vertical-align:middle}
+      .visual th{background:#16465a;color:white;text-align:left}
+      .visual tbody th,.visual tr>:first-child{width:46px;text-align:center}
+      .visual tbody th{background:#e6f2f1;color:#105954}
+      .visual td{height:44px}
+      @media screen{
+        .visual table{min-width:760px}
+        .visual li{padding:15px;font-size:clamp(16px,1.6vw,21px)}
+      }
+      @media screen and (max-width:800px){
+        .visual ol{flex-direction:column;gap:8px}
+        .visual li{display:flex;align-items:baseline;gap:15px;border:0;border-left:4px solid #148574}
+        .visual li b{font-size:1em;margin:0}
+        .visual li+li:before{display:none}
+        .write{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      }
+      @media print{
+        main.visual{min-height:266mm;line-height:1.24}
+        .visual header{padding:4mm 6mm;background:#eef7f8;color:#132f44}
+        .visual header small{color:#105954}
+        .visual thead th{background:#d9ecee;color:#12384a}
+        .visual h1{font-size:23pt;margin:2mm 0 0}.visual h2{font-size:18pt;margin:0 0 2mm}
+        .visual p{white-space:normal;margin:0 0 3mm}
+        .visual section{margin:5mm 0}
+        .visual small,.visual footer{font-size:11pt}
+        .visual aside{margin-top:4mm}
+        .visual .grid-window{overflow:visible}
+        .visual table{min-width:0;font-size:12pt}
+        .visual td{height:13mm}
+        .visual :is(td,th){padding:2mm}
+        .visual ol{gap:7mm;margin:12mm 0}
+        .visual li{padding:6mm;min-height:64mm;font-size:18pt}
+        .visual.path h2{font-size:25pt;margin:3mm 0}
+        .visual.path p{font-size:17pt}
+        .visual.path aside{font-size:17pt;padding:4mm 6mm}
+        .visual.path li+li:before{left:-5mm}
+      }
     `);
     const groups=sheets(m);
     groups.forEach(({from,pages},i)=>{
@@ -76,14 +132,44 @@ export function publicationPaper(m:Publication) {
       add(top,'span',label(m)+'   ·   '+(i+1)+' / '+groups.length);
       add(header,'h1',m.title);
       const grid=add(sheet,'section');
+      const special=pages[0];
+      if(special.steps||special.columns){
+        sheet.className='sheet visual'+(special.steps?' path':'');
+        if(top.firstChild)top.firstChild.textContent='LUNA   /   '+(special.steps?'PLAN OF WORK':'OBSERVATION SHEET');
+      }
       pages.forEach((p,j)=>{
         const block=add(grid,'article'), h=add(block,'h2');
         add(h,'span',String(from+j+1).padStart(2,'0'));
         h.append(p.heading);
         add(block,'p',p.body);
+        if(p.steps){
+          const list=add(block,'ol');
+          p.steps.forEach((step,n)=>{
+            const card=add(list,'li');
+            add(card,'b',String(n+1).padStart(2,'0'));
+            card.append(step);
+          });
+        }
+        if(p.columns){
+          const context=add(block,'div');context.className='write';
+          for(const name of ['Date','Area / line','Shift','Observer'])add(context,'span',name);
+          const wrapper=add(block,'div');wrapper.className='grid-window';
+          wrapper.tabIndex=0;
+          wrapper.setAttribute('role','region');
+          wrapper.setAttribute('aria-label','Recording sheet');
+          const table=add(wrapper,'table');
+          const tr=add(add(table,'thead'),'tr');
+          for(const name of ['No.',...p.columns])add(tr,'th',name).setAttribute('scope','col');
+          const rows=add(table,'tbody');
+          for(let row=1;row<=10;row++){
+            const r=add(rows,'tr');
+            add(r,'th',String(row)).setAttribute('scope','row');
+            for(const _ of p.columns)add(r,'td');
+          }
+        }
         if(p.question){
           const call=add(block,'aside');
-          add(call,'b','CHECK');call.append(p.question);
+          add(call,'b',p.steps?'DECISION CHECK':'CHECK');call.append(p.question);
         }
         if(p.answer && m.audience==='private'){
           const detail=add(block,'details');detail.setAttribute('open','');
@@ -116,8 +202,29 @@ export async function slides(m:Publication){
     bar(0,0,13.33,.92,'EAF5F6');bar(0,0,13.33,.065,'0C7489');
     line(m.title,.66,.18,10.4,.59,16,'135869',true);
     line((i+1)+' / '+m.pages.length,11.75,.18,1,.59,15,'135869',true);
-    line(p.heading,.66,1.1,12,1.16,32,'163747',true);
-    line(p.body,.66,2.4,12,2.54,21,'223E4B');
+    if(p.columns||p.steps){
+      line(p.heading,.66,.98,12,.68,24,'163747',true);
+      line(p.body,.66,1.7,12,1,15,'223E4B');
+    }else{
+      line(p.heading,.66,1.1,12,1.16,32,'163747',true);
+      line(p.body,.66,2.4,12,2.54,21,'223E4B');
+    }
+    if(p.columns){
+      const head=p.columns.map(text=>({text,options:{bold:true,color:'FFFFFF',fill:{color:'16465A'}}}));
+      const rows=Array.from({length:4},()=>head.map(()=>({text:''})));
+      s.addTable([head,...rows],{x:.66,y:2.84,w:12,h:2.12,rowH:[.64,.37,.37,.37,.37],autoPage:false,
+        fontFace:'Arial',fontSize:11,margin:.055,valign:'middle',border:{color:'90ABB4',pt:.7}});
+    }
+    if(p.steps){
+      const width=12/p.steps.length;
+      p.steps.forEach((text,n)=>{
+        const left=.66+n*width;
+        bar(left,2.91,width-.14,2,'EAF5F4');
+        bar(left,2.91,width-.14,.055,'148574');
+        line(String(n+1).padStart(2,'0'),left+.15,3.08,width-.44,.43,19,'087669',true);
+        line(text,left+.15,3.56,width-.44,1.18,16,'163747',true);
+      });
+    }
     if(p.question){
       bar(.66,5.16,12,1.29,'E8F6F3');bar(.66,5.16,.06,1.29,'167770');
       line('CHECK',.93,5.27,11.5,.23,11,'185E59',true);
@@ -141,7 +248,10 @@ export async function film(m:Material,signal:AbortSignal,progress:(s:string)=>vo
       recorder.onstop=()=>resolve(new Blob(parts,{type:'video/webm'}));
       recorder.onerror=()=>reject(Error('Recording failed.'));
     });
-    const frames=m.pages.flatMap(p=>[p,...(p.question&&p.answer?[{heading:p.question,body:p.answer,question:''}]:[])]);
+    const frames=m.pages.flatMap(p=>{
+      const visual=visualText(p);
+      return [p,...(visual?[{heading:pageVisual(p).steps?'Plan of work':'What to record',body:visual,question:''}]:[]),...(p.question&&p.answer?[{heading:p.question,body:p.answer,question:''}]:[])];
+    });
     function block(text:string,y:number,height:number,size:number,colour:string,bold=false){
       if(!ctx)return;
       let lines:string[]=[];
