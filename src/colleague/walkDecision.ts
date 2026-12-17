@@ -3,7 +3,7 @@
 export function evidenceKind(text:string){
   if(/\b(?:said|says?|told|tells?|reported(?:ly)?|according to|heard|claims?|believes?|thinks?|advised|reckons?)\b/i.test(text))return 'reported';
   if(/\b(?:estimat\w*|guess\w*|perhaps|possibly|probably|roughly|around|about|could|might|would|assume\w*|if|should|expect\w*|target|approx\w*|nearly|almost|suspect\w*|projected|predict\w*|forecast\w*|likely)\b|[~≈]/i.test(text))return 'estimate or hypothesis';
-  if(!/\b(?:not|never|no|didn['’]?t)\b|\?/i.test(text)&&/\b(?:i|we)\s+(?:weighed|measured|timed|counted|recorded)\b/i.test(text))return 'direct reading';
+  if(!/\b(?:not|never|no|didn['’]?t)\b|\?/i.test(text)&&/\b(?:i|we)\s+(?:weighed|measured|timed|counted|recorded|(?:inspected|rejected|checked)(?=\s+\d))\b/i.test(text))return 'direct reading';
   return 'observation';
 }
 

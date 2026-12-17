@@ -1,3 +1,4 @@
+import {inspectionReview,rateQuestion} from './walkRate';
 import {evidenceKind,trialCheck} from './walkDecision';
 import {recallHistory} from '../capabilities/recallScope';
 import {listAllStudies} from '../db';
@@ -15,7 +16,7 @@ export function referencesEarlierWalk(text:string){
   return walkReference.test(text)||/\b(?:last visit|previous visit|last round|prior walk|last time (?:we were here|around)|when we were here last|yesterday(?:['’]s)? (?:visit|round))\b/i.test(text);
 }
 
-type Observation={day:string;text:string;location?:string;stationKnown?:boolean;locationConflict?:boolean;place?:string};
+export type Observation={day:string;text:string;location?:string;stationKnown?:boolean;locationConflict?:boolean;place?:string};
 const amount=/\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?|packs?|units?|pieces?|cases?|bottles?|racks?|trays?|pallets?|minutes?|mins?|seconds?|secs?|mm)\b/gi;
 const windowOf=/\b(?:over|during|in|for) (?:a |an )?(?:one|\d+) (?:hours?|minutes?|mins?|seconds?|secs?)\b|\b(?:over|during|in|for) an? (?:hour|minute|second)\b/i;
 
@@ -116,7 +117,11 @@ export async function visitContext(cid:string,userId:string|undefined,question:s
   const conflict=(o:Observation)=>[...o.text.matchAll(/\b(?:walk date|today is|this visit is dated|visit date)[: ]+(\d{4}-\d{2}-\d{2})\b/gi)].some(m=>m[1]!==o.day);
   const mixed=dates.size!==1||new Set(current.all.map(x=>x.day)).size>1||[...earlier.all,...current.all].some(conflict);
   const changes=mixed?[]:visitChanges(earlier.all,current.all).slice(0,8);
-  return {earlier:earlier.sample,current:current.sample,
+  const conflictMessage='The recorded dates conflict. Which two inspection periods should I compare?';
+  const rate=!rateQuestion(question)?undefined:mixed?{full:conflictMessage,short:conflictMessage}:{
+    full:inspectionReview(earlier.all,current.all),short:inspectionReview(earlier.all,current.all,true)
+  };
+  return {earlier:earlier.sample,current:current.sample,rate,
     trial:changes.length?trialCheck({earlier:earlier.sample,current:current.sample}):undefined,
     dateCheck:mixed?'Conflicting dates in a walk. Clarify which window before comparing.':undefined,
     correctionCheck:[...earlier.all,...current.all].some(o=>unresolvedWalkCorrection(o.text))?

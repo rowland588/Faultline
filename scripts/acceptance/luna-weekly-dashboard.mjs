@@ -15,7 +15,8 @@ const stops = (n,minutes)=>fixtures('Downtime '+n+'.xlsx',[['Day','Line','Reason
 const first = [production(1,90,100),stops(1,[['Feed',10],['Film',20]])];
 const t = await openApp({width:390,height:844,mobile:true,args:['--disable-gpu','--disable-webgl']});
 const {page} = t;
-page.setDefaultTimeout(18000);
+const dense=process.env.LUNA_DENSE_REWORK==='1';
+page.setDefaultTimeout(dense?55000:18000);
 try {
   await t.seed();
   const cid = 'fixture-weekly-operations';
@@ -149,7 +150,10 @@ try {
   await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
-  const inspections=fixtures('Rework checks.xlsx',[
+  const inspections=fixtures('Rework checks.xlsx',dense?[
+    ['Day','Inspection area','Waste kg','Batch reference','Comment'],
+    ...Array.from({length:48000},(_,i)=>[day(i%2?8:9),i%2?'Trimming':'Blanking',i%4===0?0.5:0,'B-'+i,i%71?'':'Recheck label']),
+  ]:[
     ['Day','Inspection area','Waste kg'],[day(8),'Sealing',7],[day(9),'Checking',11],
   ]);
   await page.getByRole('button',{name:'Add data',exact:true}).click();
@@ -164,7 +168,7 @@ try {
   await form.getByText('Ready · Uploaded on this device',{exact:true}).waitFor();
   await form.getByRole('button',{name:'Add to dashboard'}).click();
   await views.getByLabel('Waste',{exact:true}).check();
-  await value('Waste kg','18');
+  await value('Waste kg',dense?'6,?000':'18');
   await ask('Filter Line to P1');
   await page.getByText(/Rework checks.xlsx.*no column matching “Line”/).first().waitFor();
   await views.getByLabel('Full analysis',{exact:true}).check();
@@ -173,7 +177,7 @@ try {
   await value('Minutes','35');
   await value('rows','2');
   await value('count of Planned units','2');
-  await value('Waste kg','18');
+  await value('Waste kg',dense?'6,?000':'18');
   const ledger=await page.evaluate(async id=>{
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const a=await getStandingArtifact(id);
@@ -220,7 +224,7 @@ try {
   await value('Planned units','160');
   await value('Attainment','85.*%');
   await value('Minutes','35');
-  await value('Waste kg','18');
+  await value('Waste kg',dense?'6,?000':'18');
   const complete = await check();
   assert.match(await replace(rollup([]),'correct'),/2026-06-08/);
   assert.deepEqual(await check(),complete);
@@ -239,7 +243,7 @@ try {
   },id);
   assert.equal(history.active.length,1);
   assert.equal(history.retired.length,3);
-  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with 18 kg on the original dashboard',id);
+  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(dense?'6000':'18')+' kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

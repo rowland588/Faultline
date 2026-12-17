@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Inspection rates across two walks · 17 December 2026
+
+On 9d97e43 the spoken inspection figures led to two falling counts with no answer about the rate. walkRate matches explicit unit counts on the same recorded station and time basis, using the corrected walk projection. Rejects divided by inspected units is a sample proportion. Compare these in percentage points. Demand direct evidence and separate claims from measurements. Don't treat a defect count, production output, time or an estimate as the number inspected. Missing or conflicting counts require clarification. Equal window lengths alone cannot prove the same batch, product, sampling method or a process effect.
+
+Exercise luna-walk-comparison and the room demo. In the fictional press example the first sample is 20/1000. The second is 12/400 and is subsequently corrected to 12/1200. Verify both saved answers, the original counts and the scoped follow-up after reload. The local inspection answer has no model round. Other browser replies and voice events use synthetic fixtures. Real-device, provider and cross-shift field quality remain separate checks. The dense Excel rework variant is documented in LUNA-MANUFACTURING-DATA-EXAM.
+
 ## Connected workspace drafts · 17 December 2026
 
 workspaceDraft and workspaceLinks validate a single proposed plan revision in memory before the usual explicit save. Resolve links locally by scoped, unique title against live work, Evidence, and the user's saved workspace files. Recheck versions on save. Work / action links use their original IDs. Source references include edition time and are distinct from filed evidence. An assembled brief uses conditions, proposal text and aggregate counts. Keep names of linked files and private task details out of that brief. The author must review wording before client display. Generated text requires human verification.

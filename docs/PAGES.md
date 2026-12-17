@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Walk comparison · inspection rates · 17 December 2026
+
+During a line walk, record rejected units and the total inspected. Include the station, product unit and length of the inspection window in both readings. Ask “Luna, how did our reject rate change since the last walk?” The answer gives both fractions, percentages and the change in percentage points. A lower reject count can coincide with a higher rate. A missing or impossible denominator requires clarification. After an immediate correction, ask “Luna, what about now?” to recompute against the same earlier visit. The original record and earlier advice remain separate. The result is private advice unless explicitly included in the report. Issued reports are unchanged.
+
+In the room demonstration, ask “Compare our two walks for the reject rate” to see the conclusion reverse after the inspection count changes.
+
 ## One conversation for connected work · 17 December 2026
 
 Start in a customer workspace under **Luna → Ask**. Open a saved tree or design one. For example, “Add a handover condition. Attach delivery.png to it. Link action 1 from Verify release to its first step and pull it together into a brief.” Use the exact finding and workstream titles in this customer. Review the branch, references and draft before saying “save it”. If a link cannot be resolved, the proposal stays unapplied. Conditions stay proposals. Work remains under My work.
