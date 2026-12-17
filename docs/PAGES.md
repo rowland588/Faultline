@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Previous walk across midnight · 17 December 2026
+
+Ask “What did we say about downtime on yesterday’s walk?” A measurement taken just before midnight can have an explicit correction just after midnight. Luna retains the original, the corrected figure and the revision time. The original observation date determines which walk answers the question. A subsequent shift’s independent observations remain outside that dated answer. Try the same question in the room example to see the 18-minute stop corrected to 12.
+
 ## Unsent photo questions · 17 December 2026
 
 In Luna chat, type part of a question and pick a photo. The picker returns focus and the selected words to the editor unless you moved elsewhere. When the last saved turn is the photo, the same signed-in account can reopen this chat in this browser tab and finish typing for up to 12 hours after the last edit. The draft stays on this tab and requires available session storage. Sending, clearing the box or signing out removes it. A reload does not send anything. No draft is added to a report, shared across customers or synced to another device.

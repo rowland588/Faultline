@@ -31,7 +31,7 @@ function corrected(before:string, prefix:string, to:string, u:string, from:strin
 // remains evidence to clarify, not a second measurement.
 export const unresolvedWalkCorrection=(text:string)=>!text.includes('?')&&correction.test(text.trim());
 export const correctionReview=(text:string)=>'Unresolved correction — review the original reading: '+text;
-export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
+export function walkReadings<T extends Line>(turns:readonly T[], onCorrection?:(reading:T,revision:T)=>void):T[]{
   const out:T[]=[];
   for(const [index,t] of turns.entries()){
     const raw=words(t);
@@ -75,6 +75,7 @@ export function walkReadings<T extends Line>(turns:readonly T[]):T[]{
           prev.who===t.who && t.at>=prev.at && t.at-prev.at<=120000 && (!oldUnit || unit(oldUnit)===unit(u))){
         const text=corrected(inline?part.trim():words(prev),prefix,to,u,from);
         if(text){
+          onCorrection?.(prev,t);
           if(inline)out.push({...prev,text});
           else out[position]={...prev,text};
           continue;

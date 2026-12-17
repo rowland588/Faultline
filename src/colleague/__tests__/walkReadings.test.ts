@@ -93,6 +93,29 @@ describe('walk readings',()=>{
     expect(answer()).toContain('Unresolved correction');
     expect(answer()).not.toContain('"correctedReading":');
   });
+  it('recalls an overnight correction by observation date without including the next shift',()=>{
+    const midnight=new Date(2026,11,15).getTime();
+    const walk=newConversation({id:'overnight',name:'Sealer',at,note:true,startedWalk:true});
+    const memory={studies:[walk],clientOf:()=>undefined,projectLines:()=>[]};
+    const initial={...before,at:midnight-10000};
+    const revised={...correction,at:midnight+5000};
+    const later={...said('Private sealer downtime on the next shift.',20000),at:midnight+10000};
+    const answer=(turns:ColleagueTurn[])=>{
+      factsOfConversation(walk).turns=turns;
+      return describePriorWalk(memory,'What downtime did we see on yesterday’s walk?',midnight+3600000);
+    };
+    const text=answer([initial,revised,later]);
+    expect(text).toContain('18 minutes');
+    expect(text).toContain(current);
+    expect(text).toContain('"correctedAt":"'+new Date(revised.at).toISOString()+'"');
+    expect(text).not.toContain('Private sealer');
+    for(const turn of [{...revised,who:'Another operator'},{...revised,struck:true},
+        {...revised,at:midnight+180000},{...revised,at:midnight+7200000}]){
+      expect(answer([initial,turn])).not.toContain('"correctedReading":');
+    }
+    const barrier={...said('A different observation.',1),at:midnight-5000,struck:true};
+    expect(answer([initial,barrier,revised])).not.toContain('"correctedReading":');
+  });
   it('keeps the time and unit of the original weighed sample',()=>{
     const result=walkReadings([said('Bread waste 14.5 kg.'),said('Correction, 13.2 kilograms, not 14.5 kg.',1)]);
     expect(result).toHaveLength(1);
