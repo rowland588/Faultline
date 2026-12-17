@@ -31,6 +31,8 @@ describe('Luna audience demonstration', () => {
     const state=await demoAnswer(startDemo(),'Show me the meeting system');
     expect(state?.words).toContain('Create with Luna');
     expect(state?.words).toContain('Improve with Luna');
+    expect(state?.words).toContain('Make that lever tree');
+    expect(state?.words).toContain('save it');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Engineering','Dispatch','Feedback']);
   });
   it('explains the private workspace with a fictional example',async()=>{

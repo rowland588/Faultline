@@ -137,14 +137,26 @@ ok(REP, `3 build_report made report ${REP}`);
 
 const presentBtn = page.locator('[data-put-on-screen], [data-report-present]').last();
 ok((await presentBtn.count()) >= 1 && /Put on screen/.test(await presentBtn.innerText()), '3 the report card offers Put on screen');
+// The shell mounts before the conversation is read from storage.
+await page.evaluate(() => {
+  window.reportMessages = [];
+  const watch = new MutationObserver(() => {
+    const el = document.querySelector('[data-luna-present]');
+    if (!el) return;
+    if (el.hasAttribute('data-report-present')) { watch.disconnect(); return; }
+    window.reportMessages.push(el.querySelector('p')?.textContent);
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+});
 await presentBtn.click();
 await page.waitForFunction(() => location.hash.startsWith('#/ai/present'), { timeout: 8000 });
 const cid = (await outs()).id;
 const hash = await page.evaluate(() => location.hash);
 ok(hash.includes(`reportId=${REP}`) && hash.includes(`c=${encodeURIComponent(cid)}`), `4 Present opens #/ai/present — ${hash}`);
 
-const stage = page.locator('[data-luna-present]');
+const stage = page.locator('[data-luna-present][data-report-present]');
 await stage.waitFor({ state: 'visible', timeout: 8000 });
+ok(await page.evaluate(() => window.reportMessages.every(s => s === 'Opening report…')), '4 no missing conversation warning during load');
 ok((await stage.getAttribute('data-report-present')) === REP, '4 fullscreen names the report on screen');
 const img = stage.locator('.ai-chart-img').first();
 ok((await img.count()) === 1 && /September downtime/.test(await img.getAttribute('alt') ?? ''), '4 September chart readable at distance');
@@ -216,5 +228,10 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
 const clipped = await page.$$eval('[data-voice-mic-present], .lr-present-exit', els => els.filter(e => e.getBoundingClientRect().width < 44 || e.getBoundingClientRect().height < 44).map(e => e.hasAttribute('data-voice-mic-present') ? 'Talk' : 'Exit'));
 ok(clipped.length === 0, `6 on a phone Talk and Exit are 44px — ${clipped.join(', ')}`);
+
+await page.evaluate(() => { location.hash = '#/ai/present?c=missing-study&reportId=unknown'; });
+await page.locator('[data-luna-present-missing]').waitFor({ state: 'visible', timeout: 8000 });
+ok((await page.locator('[data-luna-present]').innerText()).includes('That conversation is not here.') &&
+   await stage.count() === 0, '7 a genuinely missing conversation shows no previous report');
 
 await t.finish('Luna in the room: workbook, voice, report on screen for TV, patch_report October while Present stays up.');

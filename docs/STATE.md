@@ -1,5 +1,21 @@
 # Luna — current state, 2 December 2026
 
+## Connected workspace drafts · 17 December 2026
+
+workspaceDraft and workspaceLinks validate a single proposed plan revision in memory before the usual explicit save. Resolve links locally by scoped, unique title against live work, Evidence, and the user's saved workspace files. Recheck versions on save. Work / action links use their original IDs. Source references include edition time and are distinct from filed evidence. An assembled brief uses conditions, proposal text and aggregate counts. Keep names of linked files and private task details out of that brief. The author must review wording before client display. Generated text requires human verification.
+
+Studio collections hold standalone editions inside the existing private records, outside workstreams and client packs. Documents, Artifacts and private Presentations read the same materials. Test via luna-evidence-review. It covers missing attachment, related edits, downloads, private scopes, reopen and edition preservation using a scripted gateway. Also run luna-room for a workbook report, loading state and spoken revision. Outstanding gates include unscripted model selection, physical voice, persistent chat continuity, arbitrary dashboard redesign, reading arbitrary attachments and atomic updates spanning independent records.
+
+## Presenting a report from chat · 17 December 2026
+
+The initial read could briefly say a valid conversation was missing. Show loading until the scoped read resolves and ignore superseded reads. The room test checks the initial message, exact report ID, matching chart and corrected figures, then switches to a missing conversation.
+
+## Chat inside the customer workspace · 16 December 2026
+
+Previously the writer received only “Make that lever tree” even after a press and shift correction. Workspace chat now keeps a current private draft, applies existing tree and workstream proposal validators and uses the same owner, customer and revision checks as the editors. Explicit save is the only persistence step for these proposals. Tree handoff takes up to five recent author turns within 1,800 characters. Fresh briefs start independently. User corrections are passed in order and the author checks the generated draft. A scoped all-department meeting proposal can use the existing roster and design locally.
+
+Synthetic regression in luna-evidence-review covers discussion, correction, revision, explicit save, no duplicate, reload, same-ID update and a distinct personal action. These are scripted answers. General chat, private workspace discussion and other editors still have separate histories. Drafts are in-session. Other deliverable types, phone speech quality and live authoring are separate gates.
+
 ## Shared writing assistance · 16 December 2026
 
 FieldWriter pairs with selected editable text in plans and visual trees, My work, findings, client packs, actions, commentary, document fields, walk document sections and points, A3 and method sections. Explicit draft or rewrite uses the existing colleague gateway. A late reply cannot apply after cancellation. Reject tool calls, malformed suggestions, changed numeric tokens and missing uncertainty or negation cues. These checks cannot establish semantic equivalence. The author reviews and accepts the wording.

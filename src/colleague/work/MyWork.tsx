@@ -1,3 +1,5 @@
+import {WorkspaceOutputs} from './WorkspaceOutputs';
+import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
@@ -27,7 +29,7 @@ import {nav} from '../../state/useRoute';
 import {addCustomer} from '../../lib/customers';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
-import {attention,changeAgreement,emptyPlan,workWithBin,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
+import {attention,changeAgreement,emptyPlan,workspaceRows,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
 import {approved,present,supportText} from './review';
 import {Sheet,pageFor} from './Sheet';
 import {CustomerFiles,belongsTo} from './CustomerFiles';
@@ -53,6 +55,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [bin,setBin]=useState<Stream[]>([]);
+  const [studio,setStudio]=useState<Stream[]>([]);
   const [rows,setRows]=useState<Stream[]>([]);
   const [links,setLinks]=useState<Link[]>([]);
   const [error,setError]=useState('');
@@ -106,10 +109,11 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     const n=++generation.current;
     setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
-    void workWithBin(owner,client).then(all=>{
+    void workspaceRows(owner,client).then(all=>{
       if(n!==generation.current)return;
-      const list=all.filter(r=>!r.plan.deletedOn);
-      setBin(all.filter(r=>r.plan.deletedOn));setRows(list);setReady(true);
+      const list=all.filter(r=>!r.plan.deletedOn&&!r.plan.collection);
+      setStudio(all.filter(r=>!r.plan.deletedOn&&r.plan.collection?.type==='studio'));
+      setBin(all.filter(r=>r.plan.deletedOn&&!r.plan.collection));setRows(list);setReady(true);
       if(!target)return;
       if(target.kind==='new'){edit(undefined,false,true);return;}
       const row=list.find(r=>r.id===target.id);
@@ -379,7 +383,19 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             setActiveClient(c);
           }}>{c}<Icon name="chevron" size={18}/></button>):!addingClient&&<p>Add a client to get started.</p>}
       </section>:page==='list'?<>
-        {ready&&assistant&&<WorkspaceLuna writeTree={writeTree} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
+        {ready&&assistant&&<WorkspaceLuna studio={studio} persist={async draft=>{
+          if(busy)throw Error('Save in progress.');
+          const n=generation.current;
+          setBusy(true);
+          try{
+            const saved=await saveDraft(owner,client,draft);
+            if(n===generation.current){
+              const update=saved.plan.collection?setStudio:setRows;
+              update(all=>[saved,...all.filter(s=>s.id!==saved.id)]);
+            }
+            return saved;
+          }finally{if(n===generation.current)setBusy(false);}
+        }} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
@@ -393,6 +409,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             <Icon name={icon} size={17}/><span>{label}</span>
           </button>)}
         </nav>
+        {ready&&(tab==='documents'||tab==='artifacts'||tab==='presentations')&&
+          <WorkspaceOutputs rows={[...studio,...rows]} owner={owner} client={client}/>}
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>

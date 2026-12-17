@@ -19,8 +19,9 @@ function Pack({item}:{item:Material}){
     catch(e){report(e instanceof Error?e.message:'Could not record.');}
     finally{if(recordingRef.current===c){record(false);recordingRef.current=undefined;}}
   };
-  return <section className="mw-pack"><small>WORKSTREAM MATERIAL · {item.pages.length} PAGES</small>
+  return <section className="mw-pack"><small>{item.origin?'WORKSPACE':'WORKSTREAM'} MATERIAL · {item.pages.length} {item.pages.length===1?'PAGE':'PAGES'}</small>
     <h3>{item.title}</h3>
+    {item.origin&&<small>Private · {item.origin.title} · revision {item.origin.revision} · {item.origin.at.slice(0,10)} · {item.origin.links} links at creation</small>}
     <details><summary>Review content</summary>{item.pages.map((p,i)=><article key={i}><h4>{p.heading}</h4><p>{p.body}</p><b>{p.question}</b><p>{p.answer}</p></article>)}</details>
     <nav>
       <button type="button" className="mw-main" onClick={()=>{move(0);dialog.current?.showModal();}}>Present</button>

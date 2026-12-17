@@ -54,14 +54,19 @@ export function LunaReportPresent() {
   const route = useRoute();
   const cid = route.query.get('c') ?? '';
   const reportId = route.query.get('reportId') ?? '';
-  const [study, setStudy] = useState<ToolStudy | null>(null);
+  const [loaded, setLoaded] = useState<{ cid: string; study: ToolStudy | null; failed?: boolean }>();
   const dataGen = useSyncExternalStore(onDataChange, dataVersion, () => 0);
-  const load = useCallback(async () => {
-    if (!cid) { setStudy(null); return; }
-    const s = await getStudy(cid);
-    setStudy(s && isConversation(s) ? s : null);
-  }, [cid]);
-  useEffect(() => { void load(); }, [load, dataGen]);
+  const study = loaded?.cid === cid ? loaded.study : undefined;
+  useEffect(() => {
+    if (!cid) return;
+    let current = true;
+    void getStudy(cid).then(s => {
+      if (current) setLoaded({ cid, study: s && isConversation(s) ? s : null });
+    }).catch(() => {
+      if (current) setLoaded({ cid, study: null, failed: true });
+    });
+    return () => { current = false; };
+  }, [cid, dataGen]);
 
   const outs = useMemo(() => {
     if (!study) return null;
@@ -129,9 +134,11 @@ export function LunaReportPresent() {
 
   if (!study || !report || !outs) {
     return (
-      <div className="lr-present" data-luna-present data-luna-present-loading>
+      <div className="lr-present" data-luna-present data-luna-present-loading={study === undefined || undefined} data-luna-present-missing={study !== undefined || undefined}>
         <button type="button" className="lr-present-exit" onClick={exit} aria-label="Back to Luna">×</button>
-        <p className="sub lr-present-none">{!study ? 'That conversation is not here.' : 'That report is not in this conversation.'}</p>
+        <p className="sub lr-present-none" role="status">{study === undefined ? 'Opening report…'
+          : loaded?.failed ? 'Couldn’t open this report. Go back to Luna and try again.'
+          : !study ? 'That conversation is not here.' : 'That report is not in this conversation.'}</p>
         <button type="button" className="btn" onClick={exit}>Back to Luna</button>
       </div>
     );

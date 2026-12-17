@@ -9,7 +9,7 @@ export type Condition={id:string;text:string};
 export type Task={start?:string;condition?:string;id:string;what:string;who:string;due:string;done:boolean};
 export type Step={parent?:string;id:string;condition:string;what:string};
 type RemovedTree=Pick<Plan,'outcome'|'conditions'|'steps'|'layout'|'grades'|'situation'|'dependencies'|'evidenceLinks'> & {at:string};
-export type Plan={removedTree?:RemovedTree;dependencies?:import('./dependencies').WorkLink[];deletedOn?:string;deletedActions?:Task[];finding?:string;grades?:Record<string,import("./grade").Grade>;evidenceLinks?:Record<string,string[]>;collection?:import('./collection').Collection;pins?:import('./continuity').Pin[];discussion?:string[];materials?:import('./workAdvice').Material[];supports?:string;kind?:'tree'|'work';layout?:import('./Sheet').Layout;steps?:Step[];situation?:string;outcome?:string;conditions?:Condition[];status:typeof states[number];next:string;review:string;note:string;dashboard:string;actions:Task[];history:{at:string;text:string}[]};
+export type Plan={sourceRefs?:import('./workspaceLinks').SourceRef[];removedTree?:RemovedTree;dependencies?:import('./dependencies').WorkLink[];deletedOn?:string;deletedActions?:Task[];finding?:string;grades?:Record<string,import("./grade").Grade>;evidenceLinks?:Record<string,string[]>;collection?:import('./collection').Collection;pins?:import('./continuity').Pin[];discussion?:string[];materials?:import('./workAdvice').Material[];supports?:string;kind?:'tree'|'work';layout?:import('./Sheet').Layout;steps?:Step[];situation?:string;outcome?:string;conditions?:Condition[];status:typeof states[number];next:string;review:string;note:string;dashboard:string;actions:Task[];history:{at:string;text:string}[]};
 export type Stream={id:string;owner_id:string;customer:string;title:string;revision:number;plan:Plan};
 export const emptyPlan=():Plan=>({kind:'work',steps:[],status:'Active',next:'',review:'',note:'',dashboard:'',actions:[],history:[]});
 export const record=(plan:Plan,text:string):Plan=>({...plan,history:[{at:new Date().toISOString(),text},...plan.history]});
@@ -51,11 +51,14 @@ export function workWithBin(owner:string,client:string){
 export async function loadCollections(owner:string,client:string) {
   return readStreams(owner,client,true);
 }
-async function readStreams(owner:string,client:string,collections:boolean):Promise<Stream[]> {
+export function workspaceRows(owner:string,client:string){
+  return readStreams(owner,client,'workspace');
+}
+async function readStreams(owner:string,client:string,collections:boolean|'workspace'):Promise<Stream[]> {
   const db=await guard(owner,client);
   const {data,error}=await db.from(table).select('*').eq('owner_id',owner).eq('customer',customerKey(client)).order('updated_at',{ascending:false});
   if(error || !data) throw Error('Could not load My Work. Check your connection and retry.');
-  return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client) && !!s.plan.collection===collections).map(s=>({...s,plan:separate(s.plan)}));
+  return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client) && (collections==='workspace'?(!s.plan.collection||s.plan.collection.type==='studio'):!!s.plan.collection===collections)).map(s=>({...s,plan:separate(s.plan)}));
 }
 export async function saveWork(owner:string,client:string,title:string,plan:Plan,previous?:Stream) {
   const db=await guard(owner,client);

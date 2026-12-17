@@ -1,8 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {listWorkspaces} from '../../db';
-import {listDepartments} from '../../db/departments';
-import {productionLines} from '../../lib/lines';
-import {customerKey} from '../../lib/customers';
+import {departmentNames} from './departmentNames';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
@@ -26,11 +23,7 @@ export function TreeWriter({client,request,apply}:{client:string;request:string;
   const areas=distinct(names.split(/[,;\n]+/));
   useEffect(()=>{
     let live=true;
-    void Promise.all([listDepartments(),listWorkspaces()]).then(async([departments,lines])=>{
-      const same=(name?:string)=>!!client&&!!name&&customerKey(name)===customerKey(client);
-      const label=(area?:string,site?:string)=>area?.trim()?[site?.trim(),area.trim()].filter(Boolean).join(' / '):'';
-      const items=distinct([...departments.filter(d=>same(d.facts.client)).map(d=>label(d.facts.area,d.facts.site)),
-        ...productionLines(lines).filter(w=>same(w.clientName)&&!w.archived&&!('deletedAt' in w&&w.deletedAt)).map(w=>label(w.areaName,w.siteName))]);
+    void departmentNames(client).then(async items=>{
       if((await activeClientNow()).client!==client||!live)return;
       roster(items);edit(items.join('\n'));
       if(meetingRequest(request)){

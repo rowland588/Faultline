@@ -450,6 +450,147 @@ try {
   });
   await page.goto('about:blank');await t.go('#/ai');await workspaceDoor(page);
   await page.setViewportSize({width:390,height:844});
+  {
+    const requestTree=panel.getByLabel('Ask about this workspace');
+    const calls=[];
+    const replies=[
+      'We can compare the two shift handovers.',
+      'Use the release checklist for the second shift.',
+      {title:'Release delays',purpose:'Reduce late shift waits',branches:[
+        {condition:'Press 6 release checks are complete',steps:['Late shift lead verifies the release checklist']},
+      ]},
+      {reply:'Propose a signed check.',edits:[{op:'rename',at:'1.1',text:'Late shift lead signs the release checklist'}]},
+      {reply:'Propose a matching check.',edits:[{op:'add',at:'1',text:'Compare the release times on matched runs'}]},
+      {reply:'Proposed follow up.',changes:{actions:[{what:'Observe a matched run',who:'Morgan'}]}},
+    ];
+    const route=async r=>{
+      calls.push(r.request().postDataJSON().turns);
+      const reply=replies.shift();
+      await r.fulfill({json:{ok:true,reply:typeof reply==='string'?reply:JSON.stringify(reply)}});
+    };
+    await page.route('**/functions/v1/assist',route);
+    const workAtStart=rows.length;
+    await click('Luna');
+    const result=panel.locator('.wa-result');
+    const ask=async text=>{
+      await requestTree.fill(text);await requestTree.press('Enter');
+      await panel.getByRole('log').getByText('You · '+text,{exact:true}).last().waitFor({timeout:15000});
+    };
+    await ask('Help me think through a lever tree for release delays on Press 4. Do not create anything yet.');
+    await ask('Correction, Press 6. Only the late shift. Use the release checklist.');
+    assert.equal(rows.length,workAtStart);
+    await ask('Make that lever tree.');
+    assert.equal(calls.length,3);
+    const brief=calls[2][0].text;
+    assert.match(brief,/release delays[\s\S]+Press 6.*late shift/);
+    assert.doesNotMatch(brief,/second shift|PRIVATE|SECRET PRESS/);
+    assert.match(await result.textContent(),/Press 6 release checks/);
+    await ask('Change the first step to signing the checklist');
+    assert.match(await result.textContent(),/signs the release checklist/);
+    assert.equal(rows.length,workAtStart);
+    await ask('Save it');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    await ask('Save the tree');
+    assert.equal(rows.length,workAtStart+1);
+    const first=rows.find(s=>s.title==='Release delays');
+    assert.deepEqual(first.plan.actions,[]);
+    assert.doesNotMatch(JSON.stringify(first),/Press 4|Make that lever tree|second shift/);
+    assert.match(JSON.stringify(first),/Press 6/);
+    const originalStep=first.plan.steps[0].id;
+    await page.reload();await workspaceDoor(page);await click('Luna');
+    await ask('Reopen lever tree');
+    const choices=panel.getByLabel('Choose saved work');
+    await choices.waitFor({timeout:10000});
+    assert.match(await choices.textContent(),/Release delays/);
+    await ask('Release delays');
+    assert.equal(calls.length,4);
+    assert.match(await result.textContent(),/Release delays/);
+    await ask('Add a check of release times on matched runs');
+    assert.equal(first.plan.steps.length,1);
+    await ask('Save the changes');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    assert.equal(first.plan.steps[0].id,originalStep);
+    assert.equal(first.plan.steps.length,2);
+    assert.equal(first.revision,2);
+    assert.equal(rows.length,workAtStart+1);
+    await ask('Create a workstream called Verify release');
+    await ask('Ask Morgan to observe a matched run');
+    assert.equal(rows.length,workAtStart+1);
+    assert.match(await result.textContent(),/Morgan/);
+    await ask('Save the workstream');
+    await result.getByText('My work · Saved').waitFor({timeout:12000});
+    assert.equal(rows.length,workAtStart+2);
+    assert.equal(rows.find(s=>s.title==='Verify release').plan.actions[0].who,'Morgan');
+    assert.equal(first.plan.actions.length,0);
+    await ask('Reopen lever tree Release delays');
+    const compound={reply:'Proposed second condition',edits:[
+      {op:'add',at:'root',text:'Shift handover is verified',children:['Check the release checklist together']}
+    ],links:[{kind:'finding',name:'delivery.png',at:'2'},{kind:'dependency',name:'Verify release',at:'2.1',action:1}],combine:'Release review'};
+    replies.push({...compound,links:[...compound.links,{kind:'finding',name:'Nonexistent.png',at:'2'}]});
+    await ask('Add the second condition and attach delivery.png and Nonexistent.png.');
+    assert.match(await panel.getByRole('log').textContent(),/couldn’t match/);
+    assert.doesNotMatch(await result.textContent(),/Shift handover is verified/);
+    assert.equal(first.revision,2);
+    replies.push(compound);
+    await ask('Add a handover condition. Attach delivery.png to it, link action 1 from Verify release to its step and make a brief from it all.');
+    assert.match(await result.textContent(),/Shift handover is verified/);
+    assert.match(await result.textContent(),/Release review/);
+    assert.equal(first.revision,2);
+    await ask('Save it.');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    assert.equal(first.revision,3);
+    const second=first.plan.conditions[1];
+    assert.equal(first.plan.evidenceLinks[second.id].length,1);
+    const file=rows.flatMap(r=>r.plan.collection?.type==='evidence'?r.plan.collection.entries:[]).find(f=>f.name==='delivery.png');
+    assert.deepEqual(first.plan.evidenceLinks[second.id],[file.key]);
+    const dependency=rows.find(s=>s.title==='Verify release');
+    assert.deepEqual(first.plan.dependencies,[{node:first.plan.steps.find(s=>s.condition===second.id).id,stream:dependency.id,task:dependency.plan.actions[0].id}]);
+    assert.equal(first.plan.actions.length,0);
+    const pack=first.plan.materials[0];
+    assert.equal(pack.origin.links,2);
+    assert.equal(pack.pages[2].heading,second.text);
+    assert.doesNotMatch(JSON.stringify(pack),/Morgan|delivery.png|upload\||PRIVATE|Nonexistent/);
+    await result.locator('summary').filter({hasText:'Release review'}).click();
+    const downloading=page.waitForEvent('download');
+    await result.getByRole('button',{name:'Document',exact:true}).click();
+    const doc=await readFile(await (await downloading).path(),'utf8');
+    assert.match(doc,/Shift handover is verified/);
+    assert.doesNotMatch(doc,/Morgan|delivery.png|upload\||PRIVATE/);
+    const powerpoint=page.waitForEvent('download');
+    await result.getByRole('button',{name:'PowerPoint',exact:true}).click();
+    const deck=unzipSync(new Uint8Array(await readFile(await (await powerpoint).path())));
+    assert.match(strFromU8(deck['ppt/slides/slide3.xml']),/Shift handover is verified/);
+    await ask('Close draft');
+    const pages=[{heading:'Look at the release',body:'Compare handover times.',question:'Who confirms the check?'}];
+    replies.push({reply:'Draft',material:{title:'Handover lesson',pages}});
+    await ask('Make a standalone training document for handovers');
+    await ask('Save the document');
+    await result.getByText('Documents · Saved').waitFor({timeout:12000});
+    const lesson=rows.find(s=>s.plan.collection?.type==='studio');
+    assert.equal(lesson.plan.actions.length,0);
+    await page.reload();await workspaceDoor(page);await click('Luna');
+    await ask('Reopen document Handover lesson');
+    replies.push({reply:'Update',material:{title:'Handover lesson',pages:[{...pages[0],body:'Check the log with the next shift.'}]}});
+    await ask('Use the log from the next shift instead');
+    assert.match(calls.at(-1)[0].text,/Compare handover times/);
+    await ask('Save the changes');
+    await result.getByText('Documents · Saved').waitFor({timeout:12000});
+    assert.equal(lesson.revision,2);
+    assert.equal(lesson.plan.materials.length,2);
+    assert.equal(lesson.plan.materials[1].pages[0].body,'Compare handover times.');
+    await page.reload();await workspaceDoor(page);await click('Documents');
+    const creations=panel.getByLabel('Workspace creations');
+    await creations.getByText(/Release review · Release delays/).waitFor({timeout:12000});
+    assert.match(await creations.textContent(),/Check the log with the next shift/);
+    console.log('PASS atomic tree, finding, action, combined brief, HTML and PowerPoint download, standalone document editions and Documents reload');
+    assert.equal(replies.length,0);
+    assert.ok(await t.wide()<=0);
+    await page.unroute('**/functions/v1/assist',route);
+    await page.reload();await workspaceDoor(page);await click('Lever Trees');
+    await panel.getByRole('img',{name:/Release delays/}).waitFor({timeout:12000});
+    console.log('PASS chat-only discussion, correction, draft, revision, save, reopen and edit in place. Separate private workstream. Simulated replies.');
+  }
+  await page.reload();await workspaceDoor(page);
   const beforeWrite=rows.length;
   const inputs=[];
   await page.route('**/functions/v1/assist',async r=>{
@@ -470,7 +611,19 @@ try {
   await click('Luna');
   const requestTree=panel.getByLabel('Ask about this workspace');
   await requestTree.fill('Luna make me a full lever tree meeting design system for all departments');await requestTree.press('Enter');
+  const inChat=panel.locator('.wa-result');
+  await inChat.getByText('Daily management · meeting system',{exact:true}).waitFor({timeout:12000});
+  assert.match(await inChat.textContent(),/Engineering · Review repeat/);
+  assert.match(await inChat.textContent(),/Dispatch · Review stock/);
+  assert.doesNotMatch(await inChat.textContent(),/SECRET PRESS/);
+  assert.equal(inputs.length,0);
+  await click('Discard draft');
+  await inChat.waitFor({state:'detached'});
+  await click('Close workspace assistant');
+  await click('Lever Trees');
+  await click('Create with Luna');
   const writer=panel.locator('.wa-writer');
+  await click('Use meeting design');
   await writer.getByText(/Engineering · Review repeat/).waitFor({timeout:10000});
   assert.match(await writer.innerText(),/Dispatch · Review stock/);
   assert.doesNotMatch(await writer.innerText(),/SECRET PRESS/);
