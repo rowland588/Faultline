@@ -318,7 +318,8 @@ export async function demoAnswer(
   if (/\b(?:sound check|voice check|audio check)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Sound check',rows:[
       {label:'Listen for',value:'Line two stopped for three minutes.'},
-      {label:'If silent',value:'Check the tab is unmuted and the right speaker or headset is selected.'}
+      {label:'If silent',value:'Check the tab is unmuted and the right speaker or headset is selected.'},
+      {label:'In Talk',value:'Tap Luna’s glow to interrupt. Open the three dots for photos, the conversation and voice settings.'}
     ]},words:'This is Luna. Line two stopped for three minutes.'};
   }
   if (/\bclient copy\b/.test(s)) {

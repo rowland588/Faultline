@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Main chat Talk · 17 December 2026
+
+On a831271 the synthetic phone test “Hello Luna, can you hear me?” used a reasoning request and waited for a deliberately stalled audio response. The device started after 10,663 ms. The first reply also shrank the globe and opened the transcript. Talk now keeps the full globe, status and essential controls across turns. Photos, transcript and settings are under the three dots. Text returns to the original chat. Keep the walk, room and docked controls distinct.
+
+Use scripts/acceptance/cloud-voice-playback.mjs with SMOKE_MOBILE=1 and 0. Exercise the local voice check, a real question with simulated answer, the original audio level and cancellation checks, then stall delivery. With an installed English fallback the startup deadline is 2.2 seconds after requesting speech. Without it retain 8 seconds. This deadline does not time out the model or cut off speech already playing. The early phone rehearsal started device speech in 851 ms for the check. These are synthetic timings, independent of real microphone recognition and provider speed.
+
 ## From strategy to the next shop-floor check · 17 December 2026
 
 On 3c850e8 the synthetic Press 12 brief described a check sheet but the HTML had zero writing cells and the slides had zero editable tables. Workspace material pages now accept either a short sequence or a set of recording fields. Review the labels in chat and again when selecting pages. Approved copies carry visible labels only and keep the edition reference. Print the sequence and ten-row sheet on separate A3 pages. The slide has four editable rows. Older explicit recording headings with pipe-separated field names can supply a grid. Room demo request “client brief” uses shared recording labels.

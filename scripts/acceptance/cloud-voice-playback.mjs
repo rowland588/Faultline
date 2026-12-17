@@ -84,7 +84,7 @@ ok(!silent.finished && silent.fallback===1,'Silent MP3 does not complete as an a
 await page.evaluate(()=>window.playback.stop());
 // Exercise the first answer from the normal Talk button, with no paid requests.
 await t.seed();
-await page.setViewportSize({width:1360,height:900});
+await page.setViewportSize(mobile?{width:390,height:844}:{width:1360,height:900});
 await page.addInitScript(syntheticVoice);
 let questions=0;
 await page.route('**/functions/v1/assist',r=>{questions++;return r.fulfill({
@@ -96,6 +96,12 @@ await page.goto('about:blank');
 await t.go('#/ai');
 await page.locator('[data-voice-open]').click();
 await page.waitForFunction(()=>window.__ear?.running);
+const talk=page.locator('.vm-focus');
+const globe=talk.locator('[data-voice-orb]');
+const openingSize=await globe.boundingBox();
+ok(openingSize.width>=200 && await talk.locator('button:visible').count()===5 &&
+   await talk.locator('.voice-thread:visible,.voice-photo:visible,.vm-wave:visible').count()===0,
+   'Talk opens on the glow with three bottom controls and one options button');
 const beforeHello=speechRequests;
 const started=Date.now();
 await page.evaluate(()=>window.__say('Hello.'));
@@ -109,4 +115,34 @@ await page.waitForFunction(()=>window.playback.peak>.09,null,{timeout:20000});
 await page.waitForFunction(()=>window.__ear?.running);
 ok(questions===1 && await page.evaluate(()=>window.playback.peak<.15 && window.__spoken.length===1),
   'Main chat Talk plays the first quiet answer and returns to listening');
+await page.waitForFunction(()=>!window.speechSynthesis.speaking&&window.__ear?.running);
+const soundCheck=Date.now();
+await page.evaluate(()=>window.__say('Hello Luna, can you hear me?'));
+await page.waitForFunction(()=>window.__spoken.length===2,null,{timeout:4500});
+const heard=Date.now()-soundCheck;
+ok(heard<2500 && questions===1 && await page.evaluate(()=>/can hear you/i.test(window.__spoken[1])),
+  'Spoken microphone check starts in '+heard+' ms with no second model request');
+await page.waitForFunction(()=>window.__ear?.running&&!window.speechSynthesis.speaking);
+ok(Math.abs((await globe.boundingBox()).width-openingSize.width)<1 && !await talk.locator('.voice-thread:visible').count(),
+   'Reply keeps the glow at full size');
+await talk.getByRole('button',{name:'Voice settings'}).click();
+await page.getByRole('button',{name:'Photo',exact:true}).waitFor();
+await page.getByText('Recent conversation',{exact:true}).click();
+await page.locator('.voice-thread').getByText(/Check the changeover timestamps/).waitFor();
+await page.keyboard.press('Escape');
+await talk.locator('[data-voice-mute]').click();
+await page.waitForFunction(()=>!window.__ear?.running);
+await globe.click();
+await page.waitForFunction(()=>window.__ear?.running);
+let release;
+pendingDownload=new Promise(resolve=>{release=resolve;});
+const beforeStall=speechRequests;
+await page.evaluate(()=>window.__say('Which record should I check next?'));
+await page.waitForFunction(()=>window.__spoken.length>=3,null,{timeout:12000});
+release();
+await page.waitForFunction(()=>window.__ear?.running);
+ok(questions===2&&speechRequests===beforeStall+1&&await page.evaluate(()=>window.__spoken.length===3&&/changeover timestamps/.test(window.__spoken[2])),
+   'Stalled cloud speech yields one device reply to a normal question');
+await talk.locator('[data-voice-chat]').click();
+await page.locator('.ai-box:visible').first().waitFor();
 await t.finish('Verified cloud voice levels, silence and cancellation.');

@@ -141,7 +141,7 @@ import { ConversationMode } from '../colleague/ConversationMode';
 import { ConversationArtifactCard } from '../colleague/ConversationArtifact';
 import { artifactRefs } from '../colleague/conversationArtifact';
 import { enterConversationMode } from '../colleague/lunaPanel';
-import { afterProgress, forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceStep } from '../colleague/speech';
+import { afterProgress, forSpeech, isEcho, isEchoTail, nextChunks, TAKING_DOWN, turnEnd, turnWait, voiceCommand, voiceOpening, voiceStep } from '../colleague/speech';
 import { handoverRequest, savedHandover, handoverScopeQuestion, actionScopeQuestion } from '../colleague/savedHandover';
 import { navigationIntent, recordMatches } from '../colleague/voiceNavigation';
 import { resumeIntent } from '../colleague/resume';
@@ -2422,9 +2422,10 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { spoken:spokenNow, name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
     const attendance = checkIn ? attendanceReply(text, returningRoom) : undefined;
     if (attendance) await patchStudy(cid, cur => ({ facts: { ...cur.facts, room: attendance.room, previousMeetingRoom: returningRoom } }));
-    const immediate = attendance?.words ?? hello;
+    const opening = spokenNow && !docIntent && !checkIn ? voiceOpening(text) : undefined;
+    const immediate = attendance?.words ?? opening ?? hello;
     if (immediate) {
-      const read = !attendance && fastChatKind(text) ? speakGreeting : speak;
+      const read = !attendance && (opening || fastChatKind(text)) ? speakGreeting : speak;
       const ms = Math.max(0,Math.round(performance.now()-started));
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: ms, completeMs: ms, rounds: 0 } } as ColleagueTurn);
       if (hall) setHallGlass(immediate);

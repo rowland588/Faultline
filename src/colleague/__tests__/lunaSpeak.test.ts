@@ -73,6 +73,27 @@ describe('Luna’s own voice', () => {
     expect(cloud).toHaveBeenCalledTimes(3);
   });
 
+  it('offers fast fallback only with installed English speech, using the same voice after a stall',async()=>{
+    const local={name:'Hazel',lang:'en-GB',voiceURI:'device',localService:true};
+    const remote={...local,voiceURI:'online',localService:false};
+    const speakOnDevice=vi.fn();
+    let voices=[remote,local];
+    vi.stubGlobal('window',{speechSynthesis:{speaking:false,cancel:vi.fn(),getVoices:()=>voices,speak:speakOnDevice}});
+    vi.stubGlobal('SpeechSynthesisUtterance',class {});
+    vi.stubGlobal('localStorage',{getItem:()=>'{}'});
+    const speaker=vi.fn(()=>({cancel:vi.fn(),result:Promise.resolve('fail' as const)}));
+    setLunaSpeaker(speaker);
+    speak('Compare the stops.');
+    await vi.waitFor(()=>expect(speakOnDevice).toHaveBeenCalledTimes(1));
+    expect(speaker).toHaveBeenCalledWith(expect.any(String),expect.any(Number),expect.objectContaining({localReady:true}));
+    expect(speakOnDevice.mock.calls[0][0].voice).toBe(local);
+    stopSpeaking();
+    voices=[remote];
+    speak('Follow the same batch.');
+    await Promise.resolve();
+    expect(speaker).toHaveBeenLastCalledWith(expect.any(String),expect.any(Number),expect.objectContaining({localReady:false}));
+  });
+
   it('says a sentence with the armed speaker, not the phone', async () => {
     const said: string[] = [];
     const synth = { speaking: false, cancel: vi.fn(), getVoices: () => [], speak: vi.fn() };
