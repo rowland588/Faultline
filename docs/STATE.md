@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## A3 and slide editions from workspace chat · 17 December 2026
+
+On 5a2de19 the private training document and slide deck had no edition reference or separate selection path. The deck included the trainer key in notes. Workspace chat and Documents now offer Prepare client copy. Review the title and exact text, choose pages, approve, then open the separate A3 view or export editable slides. The private source stays intact. Changing the selection requires fresh approval. This is a local export with no sending, server permission changes or shared workspace access.
+
+Rehearse scripts/acceptance/luna-thread-voice.mjs on desktop and phone. Revise nine panels to six of 180, preserve the earlier edition and inspect the A3 PDF, HTML and all PowerPoint parts for the omitted preparation page, trainer answer and old value. The private PowerPoint retains trainer notes. Ask the room example “Show the client copy”. Synthetic author replies exercise the delivery path. Real provider judgement and physical print quality need separate evidence.
+
 ## Opening a current private briefing · 17 December 2026
 
 On e4c77ea, simulated withdrawal of permission between the invitation and Show me still saved the original scheduled text. The invitation now withholds its contents. At open, check active customer, schedule, owner, period and the owner-only edition. If the result has changed, ask for a fresh tap. Keep failed attempts unread. Rebuild device figures separately and filter variance through the same conversation permissions as recall. A linked file contributes only its latest reading. Name interrupted or incomplete reads before reporting figures. Leave unassigned and conflicting sources outside the customer review.

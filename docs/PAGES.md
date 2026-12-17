@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Workspace → Luna or Documents → Prepare client copy · 17 December 2026
+
+Open a saved edition. Full private exports include all pages and any trainer notes. Choose Prepare client copy to review the title and select individual pages. Nothing is selected initially. Approval covers only that selection. Open client view in its own tab before displaying it, or print A3 landscape, save PDF, download the standalone document or edit the PowerPoint. The reference matches the saved edition. No unselected page, private source title field or answer key is copied. Check the visible text and editable title for sensitive details before approving. A downloaded file is independent and stays unchanged if the workspace moves on.
+
 ## Schedules and Chat · 17 December 2026
 
 A scheduled invitation names the customer and check time. Show me rechecks the private edition before filing it in that conversation. If it changed while waiting, review the new time and tap again. If access fails, restore the connection or check permission before retrying. Schedules → Read current device view is a separate calculation. Follow the named file exceptions before using a figure in a meeting. A read time tells you when the file came in. Use its production dates for the period covered.
