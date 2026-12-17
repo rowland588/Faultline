@@ -1,9 +1,9 @@
 /* Weekly briefing when a standing job has run — said above Luna's conversation (G7). */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useClientScope } from '../lib/activeClient';
 import { useRoute } from '../state/useRoute';
 import { onDataChange } from '../db';
-import { ackDigest, digestAcked, runDueStandingJobs, type PendingDigest } from '../lib/standingJob/run';
+import { ackDigest, digestAcked, openDigest, runDueStandingJobs, type PendingDigest } from '../lib/standingJob/run';
 
 import { customerKey } from '../lib/customers';
 import type { ToolStudy } from '../lib/study';
@@ -33,7 +33,12 @@ export function StandingDigestNews({ chat, lineId, folderId, owner, onShow }: Pr
 
 function ClientDigest({ client, owner, onShow }: Pick<Props,'owner'|'onShow'> & {client: string}) {
   const [pending, setPending] = useState<PendingDigest[]>([]);
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState<{id:string; text:string}>();
+  const opening = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     let generation = 0;
     const run = async () => {
       const request = ++generation;
@@ -46,8 +51,45 @@ function ClientDigest({ client, owner, onShow }: Pick<Props,'owner'|'onShow'> & 
     };
     void run();
     const unsubscribe = onDataChange(() => void run());
-    return () => { generation++; unsubscribe(); };
+    return () => { mounted.current = false; generation++; unsubscribe(); };
   }, [client, owner]);
+
+  function dismiss(p: PendingDigest) {
+    ackDigest(p.job.id, p.run.periodKey);
+    setPending(list => list.filter(q => q.run.id !== p.run.id));
+  }
+
+  function finishOpening() {
+    opening.current = false;
+    if (mounted.current) setBusy('');
+  }
+
+  async function show(p: PendingDigest) {
+    if (opening.current) return;
+    opening.current = true;
+    const id = p.run.id;
+    setBusy(id);
+    setNotice(undefined);
+    try {
+      const fresh = await openDigest(p, owner);
+      if (!mounted.current) return;
+      if (!fresh) {
+        setNotice({id, text:'I couldn’t verify this briefing. Check your access or connection and try again.'});
+        return;
+      }
+      if (p.scheduled && (fresh.at !== p.run.at || fresh.digest !== p.run.digest)) {
+        setPending(list => list.map(q => q.run.id === id ? {...q, run:fresh} : q));
+        setNotice({id, text:'The saved briefing changed. Choose Show me to open the updated version.'});
+        return;
+      }
+      if (await onShow(fresh.digest, client)) dismiss(p);
+      else setNotice({id, text:'Reopen this customer’s conversation to read the briefing.'});
+    } catch {
+      setNotice({id, text:'I couldn’t open this briefing. Check your connection and try again.'});
+    } finally {
+      finishOpening();
+    }
+  }
 
   if (!pending.length) return null;
 
@@ -57,10 +99,10 @@ function ClientDigest({ client, owner, onShow }: Pick<Props,'owner'|'onShow'> & 
         <section key={p.run.id} className="keep-up-card">
           <h3 className="keep-up-h">{p.job.schedule === 'daily' ? 'Daily' : 'Weekly'} briefing · {p.job.client}</h3>
           <p className="sub">{p.scheduled ? p.run.sections[0].title : 'From this device'}</p>
-          <p>{p.run.sections[0]?.lines[0]?.slice(0, 220) ?? 'Ready.'}</p>
+          {notice?.id === p.run.id && <p role="status">{notice.text}</p>}
           <div className="row-inline">
-            <button type="button" className="btn btn-primary btn-sm" onClick={async () => { if (!await onShow(p.run.digest, client)) return; ackDigest(p.job.id, p.run.periodKey); setPending(x => x.filter(q => q.run.id !== p.run.id)); }}>Show me</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { ackDigest(p.job.id, p.run.periodKey); setPending(x => x.filter(q => q.run.id !== p.run.id)); }}>OK</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => void show(p)}>{busy === p.run.id ? 'Checking…' : 'Show me'}</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => dismiss(p)}>OK</button>
           </div>
         </section>
       ))}

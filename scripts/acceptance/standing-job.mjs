@@ -76,6 +76,28 @@ await selectClient(null);
 await card.waitFor({state:'detached'});
 await page.waitForTimeout(3000);
 if (await card.count()) throw Error('A customer briefing returned in personal chat.');
+// A newer interrupted read of a link must not promote last week's result.
+// Another customer's link and an archived analysis are also out of scope.
+await page.evaluate(async owner=>{
+  const {putStudy}=await import('/src/db.ts');
+  const now=Date.now();
+  for (const [id,client,status,total,at] of [
+    ['trim-old','Branston','ready',812,now-604800000],
+    ['trim-new','Branston','interrupted',415,now-5000],
+    ['other-trim','Other Mill','ready',972,now-1000],
+  ]) {
+    const name='Trim loss.xlsx';
+    const source={name,named:'file',fileId:id,fileName:name,client,kind:'workbook',status,at,bytes:4096,
+      origin:{kind:'link',service:'web',url:'https://example.test/trim.xlsx',hash:id},
+      look:{snap:{at,name,fileId:id,sheet:'Press',rows:2000,headings:['Trim kg'],headline:'Trim kg',total,months:[],splits:[]}}};
+    await putStudy({id,tool:'source',ownerId:owner,name,createdAt:at,updatedAt:at,facts:{source}});
+  }
+  for (const id of ['current','archived','foreign']) {
+    await putStudy({id:'variance-'+id,tool:'talk',name:'Review',ownerId:id==='foreign'?'another-user':owner,
+      createdAt:now,updatedAt:now,facts:{client:'Branston',colleague:true,archivedChat:id==='archived',
+        results:[{id,title:id+' variance headline',query:{variance:true}}]}});
+  }
+},owner);
 await selectClient('Branston');
 await card.getByRole('heading',{name:/Branston/}).waitFor();
 
@@ -95,6 +117,7 @@ const saved = await page.evaluate(async text => {
     .map(() => customerOfChat(s)));
 },digest);
 fail('Briefing filed once with its customer', saved.length === 1 && saved[0] === 'Branston', JSON.stringify(saved));
+fail('The invitation refreshes local file coverage before saving',digest.includes('Trim loss.xlsx') && digest.includes('interrupted') && !digest.includes('Trim kg'),digest);
 fail('No assist asks', asks.length === 0, `${asks.length} asks`);
 
 // The phone was off. The scheduled job has synced back, but its private
@@ -110,16 +133,38 @@ const sample = await page.evaluate(async owner => {
   return {job_id:'oven',owner_id:owner,client:'Branston',period_key:period,captured_at:t,
     digest:'Active lines (1): Bakery oven\n\nOpen problems: 1\n\nSeal drift reported'};
 },owner);
-let reads=0;
+let reads=0, mode='ready';
 await page.route('**/rest/v1/luna_briefing_editions*',async r=>{
   const q=new URL(r.request().url()).searchParams;
   if(r.request().method()!=='GET'||['job_id','owner_id','client','period_key'].some(k=>q.get(k)!=='eq.'+sample[k])) throw Error('Unscoped snapshot read');
   reads++;
-  await r.fulfill({json:[sample]});
+  const result = mode === 'denied' ? [] : [{...sample, digest: mode === 'corrected' ? 'Updated oven reading' : sample.digest}];
+  await r.fulfill({json:result});
 });
 await selectClient('Branston');
 const scheduled = page.locator('[data-standing-digest]').filter({hasText:'Synced lines and open problems checked'});
-await scheduled.getByRole('button',{name:'Show me'}).click();
+const show = scheduled.getByRole('button',{name:'Show me'});
+await show.waitFor();
+fail('Private contents stay off the invitation', !(await scheduled.innerText()).includes('Bakery oven'), '');
+const initialReads = reads;
+mode='denied';
+await show.click();
+await scheduled.getByRole('status').filter({hasText:'verify this briefing'}).waitFor();
+mode='corrected';
+await show.click();
+await scheduled.getByRole('status').filter({hasText:'briefing changed'}).waitFor();
+const rejected = await page.evaluate(async period => {
+  const {listAllStudies} = await import('/src/db.ts');
+  return {acked:localStorage.getItem('faultline.standing.digest.oven.'+period),
+    wrote:(await listAllStudies()).some(s=>(s.facts.turns??[]).some(t=>/Seal drift reported|Updated oven reading/.test(t.text)))};
+},sample.period_key);
+fail('Denied and replaced editions stay out of chat and remain unread', reads>=initialReads+2 && !rejected.acked && !rejected.wrote, JSON.stringify(rejected));
+// The original becomes available again. Review its changed timestamp/content before accepting it.
+mode='ready';
+await show.click();
+await show.waitFor();
+await scheduled.getByRole('status').filter({hasText:'briefing changed'}).waitFor();
+await show.evaluate(button=>{button.click();button.click();});
 await page.locator('.ai-turn.is-colleague').filter({hasText:'Seal drift reported'}).waitFor();
 const proof = await page.evaluate(async()=>{
   const {listAllStudies,listStandingRuns}=await import('/src/db.ts');
@@ -138,6 +183,9 @@ await row.getByText('Seal drift reported',{exact:true}).waitFor();
 await row.getByRole('button',{name:'Read current device view'}).click();
 await row.getByText(/Device view ·/).waitFor();
 fail('Device view stays separate from the scheduled review',!(await row.innerText()).includes('Seal drift reported') && asks.length===0,'');
+const device = await row.innerText();
+fail('File exception and in-scope variance only',device.includes('Trim loss.xlsx') && device.includes('interrupted') &&
+  device.includes('current variance headline') && !/Trim kg|archived variance headline|foreign variance headline/.test(device), device);
 console.log('\nstanding-job — briefing, email settings, pause and resume passed');
 await t.browser?.close?.();
 process.exit(0);

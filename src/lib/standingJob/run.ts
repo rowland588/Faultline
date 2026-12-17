@@ -2,7 +2,7 @@ import { readEdition, savedEdition } from './edition';
 import { buildWeeklyDigest, digestDataFor } from './digest';
 import { periodKey, scheduleDue } from './schedule';
 import type { StandingJobRow, StandingJobRunRow } from './types';
-import { listStandingJobs, listStandingRuns, putStandingJob, putStandingRun } from '../../db/standingJobs';
+import { getStandingJob, listStandingJobs, listStandingRuns, putStandingJob, putStandingRun } from '../../db/standingJobs';
 import { saveDevicePreview, devicePreview } from '../../db/standingJobs';
 import { now } from '../ids';
 import { activeClientNow } from '../activeClient';
@@ -51,7 +51,7 @@ export async function runStandingJob(job: StandingJobRow, t = Date.now(), owner?
   const email = job.scope.email;
   const built = email?.message
     ? { title: email.subject || 'Scheduled message', text: email.message, sections: [{ title: 'Message', lines: [email.message] }] }
-    : buildWeeklyDigest({ ...await digestDataFor(job.client, t), scope: job.scope, now: t, schedule: job.schedule });
+    : buildWeeklyDigest({ ...await digestDataFor(job.client, t, job.ownerId), scope: job.scope, now: t, schedule: job.schedule });
   const run: StandingJobRunRow = {
     id: existing?.id ?? job.id + ':' + period,
     ownerId: job.ownerId,
@@ -107,4 +107,38 @@ export async function runDueStandingJobs(clientInHand: string, t = Date.now(), o
     out.push({ job: { ...job, lastPeriodKey: period, lastRunAt: t }, run });
   }
   return out;
+}
+
+
+// The card is an invitation. Only open a still-authorised edition for
+// the same customer and period. Keep the action read-only until accepted.
+export async function openDigest(p: PendingDigest, owner?: string): Promise<StandingJobRunRow | undefined> {
+  const { job, run } = p;
+  const current = async () => {
+    const [j, active] = await Promise.all([getStandingJob(job.id), activeClientNow()]);
+    const key = customerKey(job.client);
+    return j?.enabled && !active.personal && key && !active.archived.has(key) &&
+      customerKey(active.client) === key && j.client === job.client && j.ownerId === job.ownerId &&
+      (!j.ownerId || j.ownerId === owner) && j.updatedAt === job.updatedAt &&
+      periodKey(j.schedule, Date.now()) === run.periodKey && !digestAcked(j.id,run.periodKey) &&
+      savedEdition(j,run.periodKey) === !!p.scheduled ? j : undefined;
+  };
+  const j = await current();
+  if (!j) return;
+  if (p.scheduled) {
+    const fresh = await readEdition(j, run.periodKey, owner);
+    if (fresh && await current()) return fresh;
+    return;
+  }
+  if (j.ownerId) {
+    const preview = await devicePreview(j,run.periodKey);
+    if (!preview) return;
+    if (j.scope.email?.message) return preview;
+    const now = Date.now();
+    const built = buildWeeklyDigest({ ...await digestDataFor(j.client, now, j.ownerId), scope:j.scope, now, schedule:j.schedule });
+    if (await current()) return { ...preview, digest:built.text, sections:built.sections, at:now };
+    return;
+  }
+  return (await listStandingRuns(j.id)).find(r => r.id === run.id && r.periodKey === run.periodKey &&
+    r.client === j.client && !r.ownerId && r.digest === run.digest);
 }

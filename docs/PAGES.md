@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Schedules and Chat · 17 December 2026
+
+A scheduled invitation names the customer and check time. Show me rechecks the private edition before filing it in that conversation. If it changed while waiting, review the new time and tap again. If access fails, restore the connection or check permission before retrying. Schedules → Read current device view is a separate calculation. Follow the named file exceptions before using a figure in a meeting. A read time tells you when the file came in. Use its production dates for the period covered.
+
 ## Previous walk across midnight · 17 December 2026
 
 Ask “What did we say about downtime on yesterday’s walk?” A measurement taken just before midnight can have an explicit correction just after midnight. Luna retains the original, the corrected figure and the revision time. The original observation date determines which walk answers the question. A subsequent shift’s independent observations remain outside that dated answer. Try the same question in the room example to see the 18-minute stop corrected to 12.
