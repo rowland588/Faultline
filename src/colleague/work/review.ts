@@ -1,4 +1,3 @@
-import {outline} from './branches';
 import {reviewBranchWork,reviewDependencies} from './dependencies';
 import {gradeFor,gradeLabel} from './grade';
 import {approvedFiles,type Proof} from './reviewFiles';
@@ -12,7 +11,11 @@ import type {Stream} from './tracker';
 export function supportText(rows:Stream[],row:Stream){
   if(!row.plan.supports)return '';
   const matches=rows.filter(r=>r.customer===row.customer&&r.owner_id===row.owner_id&&!r.plan.collection&&!r.plan.deletedOn&&!r.plan.removedTree)
-    .flatMap(r=>outline(r.plan).slice(1).filter(a=>r.id+'/'+a.id===row.plan.supports));
+    // Older workstreams can point at a step without a saved condition list.
+    .flatMap(r=>[
+      ...(r.plan.steps||[]).map(a=>({id:a.id,text:a.what})),
+      ...(r.plan.conditions||[])
+    ].filter(a=>r.id+'/'+a.id===row.plan.supports));
   return matches.length===1?matches[0].text:'';
 }
 
