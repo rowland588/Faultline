@@ -73,7 +73,15 @@ try {
   await panel.locator('.mw-row').first().click();
   assert.equal(rows[0].plan.materials.length,1);assert.equal(rows[0].plan.actions.length,1);
   assert.equal(rows[0].plan.history[0].text,'Line visited');
-  await click('Ask Luna');await click('Present');
+  await click('Ask Luna');await click('Private preview');
+  await page.evaluate(()=>{
+    window.speechSynthesis.speak=u=>{window.slideSpeech={text:u.text,volume:u.volume};u.onend?.();};
+  });
+  await click('Read slide');
+  const slide=await page.evaluate(()=>window.slideSpeech);
+  assert.equal(slide.volume,1);
+  assert.match(slide.text,/Weigh at the point of loss/);
+  assert.doesNotMatch(slide.text,/The same sample/);
   await click('Reveal answer');await panel.getByText('The same sample.',{exact:true}).last().waitFor();
   await click('Next');await click('End presentation');
   for(const [button,ext] of [['Document','html'],['PowerPoint','pptx'],['Video · WebM','webm']]){

@@ -80,7 +80,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\bclient copy\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -300,6 +300,12 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\b(?:sound check|voice check|audio check)\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Sound check',rows:[
+      {label:'Listen for',value:'Line two stopped for three minutes.'},
+      {label:'If silent',value:'Check the tab is unmuted and the right speaker or headset is selected.'}
+    ]},words:'This is Luna. Line two stopped for three minutes.'};
   }
   if (/\bclient copy\b/.test(s)) {
     const {clientCopy}=await import('./work/publication');

@@ -1,3 +1,4 @@
+import {useDeviceReader} from '../deviceReader';
 import {useEffect,useRef,useState} from 'react';
 import type {Material} from './workAdvice';
 import {documentFile,slides,film,publicationPaper} from './materialFiles';
@@ -54,7 +55,8 @@ function Pack({item}:{item:Material}){
   const picker=useRef<HTMLDialogElement>(null);
   const [choosing,choose]=useState(false);
   const page=item.pages[index];
-  const move=(i:number)=>{if(item.pages[i]){show(i);reveal(false);window.speechSynthesis?.cancel();}};
+  const reader=useDeviceReader(item.id);
+  const move=(i:number)=>{if(item.pages[i]){show(i);reveal(false);reader.stop();}};
   useEffect(()=>()=>{recordingRef.current?.abort();},[]);
   const video=async()=>{
     if(recordingRef.current){recordingRef.current.abort();return;}
@@ -82,7 +84,7 @@ function Pack({item}:{item:Material}){
       <button type="button" onClick={()=>void video()}>{recording?'Cancel video':'Video · WebM'}</button>
     </nav>
     {message&&<p role="status">{message}</p>}
-    <dialog ref={dialog} className="mw-stage" aria-label="Presentation" onClose={()=>window.speechSynthesis?.cancel()} onKeyDown={e=>{
+    <dialog ref={dialog} className="mw-stage" aria-label="Presentation" onClose={()=>reader.stop()} onKeyDown={e=>{
       if(e.key==='ArrowRight')move(index+1);
       if(e.key==='ArrowLeft')move(index-1);
     }}>
@@ -93,9 +95,8 @@ function Pack({item}:{item:Material}){
       </article>
       <nav>
         <button type="button" disabled={!index} onClick={()=>move(index-1)}>Previous</button>
-        {window.speechSynthesis&&<button type="button" onClick={()=>{
-          window.speechSynthesis.cancel();const speech=new SpeechSynthesisUtterance([page.heading,page.body,page.question,answer?page.answer:''].join('. '));speech.lang='en-GB';window.speechSynthesis.speak(speech);
-        }}>Read slide</button>}
+        <button type="button" onClick={()=>reader.say([page.heading,page.body,page.question,answer?page.answer:''].join('. '))}>Read slide</button>
+        {reader.issue&&<span role="alert">{reader.issue}</span>}
         <button type="button" onClick={()=>move((index+1)%item.pages.length)}>{index+1===item.pages.length?'Restart':'Next'}</button>
       </nav>
     </dialog>

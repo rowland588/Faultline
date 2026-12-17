@@ -1,3 +1,4 @@
+import {useDeviceReader} from '../deviceReader';
 import {inspectBranch,type BranchFacts} from './branchContext';
 import {MemoryPanel,type Notebook} from './MemoryPanel';
 import {quickAnswer,recall} from './continuity';
@@ -46,15 +47,9 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
     const el=log.current;
     if(el)el.scrollTop=follow.current?el.scrollHeight:(draft?.top||0);
   },[history,pending,partial,draft]);
-  useEffect(()=>()=>{request.current?.abort();ear.current?.abort();ear.current=undefined;window.speechSynthesis?.cancel();},[scope]);
+  useEffect(()=>()=>{request.current?.abort();ear.current?.abort();ear.current=undefined;},[scope]);
   useEffect(()=>{setListening(false);},[scope]);
-  const say=(text:string)=>{
-    if(!window.speechSynthesis)return;
-    window.speechSynthesis.cancel();
-    const speech=new SpeechSynthesisUtterance(text);
-    speech.lang='en-GB';
-    window.speechSynthesis.speak(speech);
-  };
+  const {say,stop,issue}=useDeviceReader(scope);
   const stale=pending&&(pending.base!==plan||pending.title!==title||pending.entry!==work?.entry);
   const accept=async()=>{
     if(!pending||stale||busy||latest.current!==plan)return;
@@ -149,7 +144,7 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
     }
     const Rec=recognitionOf(window);
     if(!Rec){setInfo('Use the microphone on your keyboard or type here.');return;}
-    window.speechSynthesis?.cancel();setInfo('');setPreview(undefined);
+    stop();setInfo('');setPreview(undefined);
     const replacing=!!input.trim();
     const e:Ear=new Ear(Rec,{
       onWords:h=>{
@@ -183,13 +178,14 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
     {book&&<MemoryPanel linked={branches?.[0]?.fileLinks} key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
+    {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
     <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{
-        window.speechSynthesis?.cancel();
+        stop();
         if(!listening&&!busy&&!voice&&history.length)say(history[history.length-1]||'');
         muted.current=voice;
         setVoice(!voice);

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Talk → Voice settings → Hear her with these settings · 17 December 2026
+
+A quiet cloud sentence receives a limited lift automatically. A missing or silent reply can use the device voice. Stop must end both speech and pending playback. If playback fails, the words remain available and the warning points to the tab and output device. Workspace Read aloud and Read slide use device speech and keep trainer answers off the spoken slide. In the demonstration, ask for a sound check and compare the spoken line with the text on screen.
+
 ## Workspace → Luna or Documents → Prepare client copy · 17 December 2026
 
 Open a saved edition. Full private exports include all pages and any trainer notes. Choose Prepare client copy to review the title and select individual pages. Nothing is selected initially. Approval covers only that selection. Open client view in its own tab before displaying it, or print A3 landscape, save PDF, download the standalone document or edit the PowerPoint. The reference matches the saved edition. No unselected page, private source title field or answer key is copied. Check the visible text and editable title for sensitive details before approving. A downloaded file is independent and stays unchanged if the workspace moves on.

@@ -1,18 +1,42 @@
 /* Complements the spoken-interruption journey in voice.mjs with real AudioContext playback. */
+import { syntheticVoice } from '../lib/syntheticVoice.mjs';
+import {execFileSync} from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openApp, BASE } from '../lib/tocBrowser.mjs';
 
 const fixture = fileURLToPath(new URL('../fixtures/cloud-voice-silence.mp3', import.meta.url));
-const t = await openApp({ mobile: true, width: 390, height: 844, args: ['--disable-gpu'] });
+const mobile=process.env.SMOKE_MOBILE!=='0';
+const t = await openApp({ mobile, width: mobile?390:1360, height: mobile?844:900, args: ['--disable-gpu'] });
 const { page, ok } = t;
-let pendingDownload;
+// Exercise decoded audio, including the level that reaches the output graph.
+const tone=level=>execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=1.1','-af','volume='+level,'-f','mp3','pipe:1']);
+let pendingDownload, audio=tone(.25);
 await page.route('**/cloud-voice-fixture', route => route.fulfill({
   contentType: 'text/html', body: '<button>Start voice</button>',
 }));
 await page.route('**/api/luna-speak', async route => {
   if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true } });
   await pendingDownload;
-  await route.fulfill({ path: fixture, contentType: 'audio/mpeg' }).catch(() => undefined);
+  await route.fulfill({ ...(audio?{body:audio}:{path:fixture}), contentType: 'audio/mpeg' }).catch(() => undefined);
+});
+// Only measure decoded speech. The microphone chime is a separate oscillator.
+await page.addInitScript(()=>{
+  window.playback={peak:0};
+  const connect=AudioNode.prototype.connect;
+  AudioNode.prototype.connect=function(...args){
+    const result=connect.apply(this,args);
+    if(this instanceof AudioBufferSourceNode && args[0]===this.context.destination){
+      const meter=this.context.createAnalyser();
+      connect.call(this,meter);
+      const values=new Float32Array(meter.fftSize);
+      const id=setInterval(()=>{
+        meter.getFloatTimeDomainData(values);
+        for(const x of values)window.playback.peak=Math.max(window.playback.peak,Math.abs(x));
+      },15);
+      setTimeout(()=>clearInterval(id),1600);
+    }
+    return result;
+  };
 });
 await page.goto(BASE + '/cloud-voice-fixture');
 await page.evaluate(async () => {
@@ -24,7 +48,7 @@ await page.evaluate(async () => {
   window.speechSynthesis.speak = () => playback.fallback++;
   document.querySelector('button').onclick = () => {
     warmLunaAudio();
-    playback.finished = undefined;
+    playback.peak=0;playback.finished = undefined;
     voice.speak('A synthetic voice check.', finished => { playback.finished = finished; });
   };
 });
@@ -45,4 +69,34 @@ for (const stage of ['loading', 'playing']) {
     return playback.finished === false && !playback.speaking() && playback.pulses === count && playback.fallback === 0;
   }, pulses), 'Cloud speech stops during ' + stage + ' with no late audio or device fallback');
 }
-await t.finish('Verified cloud voice cancellation.');
+async function sample(bytes){
+  audio=bytes;
+  await page.getByRole('button',{name:'Start voice'}).click();
+  await page.waitForFunction(()=>window.playback.finished!==undefined||window.playback.fallback>0,null,{timeout:9500});
+  return page.evaluate(()=>{const {peak,finished,fallback}=window.playback;return {peak,finished,fallback};});
+}
+const soft=await sample(tone(.25)),normal=await sample(tone(5)),silent=await sample(null);
+console.log('Measured audio peaks', {soft,normal,silent});
+ok(soft.finished && soft.peak>.09 && soft.peak<.15,'Quiet MP3 is lifted without clipping');
+ok(normal.finished && normal.peak>.50 && normal.peak<.68,'Normal MP3 is left at its original level');
+ok(!silent.finished && silent.fallback===1,'Silent MP3 does not complete as an audible reply');
+await page.evaluate(()=>window.playback.stop());
+// Exercise the first answer from the normal Talk button, with no paid requests.
+await t.seed();
+await page.setViewportSize({width:1360,height:900});
+await page.addInitScript(syntheticVoice);
+await page.route('**/functions/v1/assist',r=>r.fulfill({
+  headers:{'access-control-allow-origin':'*'},
+  json:{ok:true,reply:'Check the changeover timestamps.'}
+}));
+audio=tone(.25);
+await page.goto('about:blank');
+await t.go('#/ai');
+await page.locator('[data-voice-open]').click();
+await page.waitForFunction(()=>window.__ear?.running);
+await page.evaluate(()=>window.__say('Which records should we compare for yesterday’s packing trial?'));
+await page.waitForFunction(()=>window.playback.peak>.09,null,{timeout:20000});
+await page.waitForFunction(()=>window.__ear?.running);
+ok(await page.evaluate(()=>window.playback.peak<.15 && !window.__spoken.length),
+  'Main chat Talk plays the first quiet answer and returns to listening');
+await t.finish('Verified cloud voice levels, silence and cancellation.');

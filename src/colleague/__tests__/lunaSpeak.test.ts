@@ -1,9 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lunaSpeechBody } from '../../lib/openaiAudio';
-import { prefersLunaVoice, setLunaSpeaker, speak, stopSpeaking } from '../voice';
+import { speechGain } from '../speechLevel';
+import { canSpeak, onPlaybackIssue, playbackHelp, prefersLunaVoice, setLunaSpeaker, speak, stopSpeaking } from '../voice';
 
 describe('Luna’s own voice', () => {
-  afterEach(() => { setLunaSpeaker(null); stopSpeaking(); });
+  afterEach(() => { setLunaSpeaker(null); stopSpeaking(); vi.unstubAllGlobals(); });
+
+  it('can play Luna without browser speech and reports a failed fallback', async () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', { getItem: () => '{}' });
+    const issue = vi.fn();
+    const off = onPlaybackIssue(issue);
+    try {
+      const finished = vi.fn();
+      setLunaSpeaker(() => ({cancel: vi.fn(), result: Promise.resolve('done')}));
+      expect(canSpeak()).toBe(true);
+      speak('Line two.', finished);
+      await vi.waitFor(() => expect(finished).toHaveBeenCalledWith(true));
+      expect(issue).not.toHaveBeenCalledWith(playbackHelp);
+      setLunaSpeaker(() => ({cancel: vi.fn(), result: Promise.resolve('fail')}));
+      speak('Line three.', finished);
+      await vi.waitFor(() => expect(finished).toHaveBeenLastCalledWith(false));
+      expect(issue).toHaveBeenLastCalledWith(playbackHelp);
+    } finally { off(); }
+  });
 
   it('asks the speech API for the OpenAI voice and nothing else', () => {
     const body = lunaSpeechBody('Line 10 is where the money sits.', 0.5);
@@ -36,5 +56,31 @@ describe('Luna’s own voice', () => {
     await vi.waitFor(() => expect(finished).toBe(true));
     expect(said[0]).toMatch(/^Line 10\./);
     expect(synth.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sentence level', () => {
+  const gain = (...channels: Float32Array<ArrayBuffer>[]) => speechGain({
+    numberOfChannels: channels.length, sampleRate: 1000, getChannelData: i => channels[i]
+  });
+  const level = (x: number) => new Float32Array(1000).fill(x);
+  it('rejects silence, noise below threshold and invalid samples', () => {
+    expect(gain(level(0))).toBe(0);
+    expect(gain(level(.0001))).toBe(0);
+    expect(gain(level(.03),level(NaN))).toBe(0);
+  });
+  it('limits the lift and ignores pauses and empty channels', () => {
+    expect(gain(level(.02))).toBe(4);
+    expect(gain(level(.2))).toBe(1);
+    const padded = level(0);
+    padded.fill(.0625, 40, 80);
+    expect(gain(padded, level(0))).toBe(2);
+  });
+  it('leaves headroom for isolated peaks across both channels', () => {
+    const second = level(.01);
+    second[20] = .72;
+    expect(gain(level(.01), second)).toBeCloseTo(.89/.72);
+    second[20] = .98;
+    expect(gain(level(.01), second)).toBe(1);
   });
 });

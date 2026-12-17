@@ -5,6 +5,7 @@
  * Playback goes through an AudioContext resumed on the first tap, so a reply
  * that arrives after the network round-trip is still allowed to play. */
 import { useEffect, useState } from 'react';
+import { speechGain } from './speechLevel';
 import { supabase } from '../cloud/client';
 import { setLunaSpeaker, type LunaSpeaker } from './voice';
 
@@ -17,14 +18,16 @@ function audioCtx(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined;
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return undefined;
-  if (!ctx) ctx = new Ctor();
+  if (!ctx || ctx.state === 'closed') {
+    try { ctx = new Ctor(); } catch { return; }
+  }
   return ctx;
 }
 
 /** Call from a tap so later sentences are allowed to play. Safe to call often. */
 export function warmLunaAudio(): void {
   const c = audioCtx();
-  if (c && c.state === 'suspended') void c.resume().catch(() => undefined);
+  if (c && c.state !== 'running') void c.resume().catch(() => undefined);
 }
 
 export const playLuna: LunaSpeaker = (words, speed, hooks) => {
@@ -50,9 +53,18 @@ export const playLuna: LunaSpeaker = (words, speed, hooks) => {
     const bytes = await res.arrayBuffer();
     const c = audioCtx();
     if (!c || !bytes.byteLength || ac.signal.aborted) return 'fail';
-    if (c.state === 'suspended') await c.resume();
+    if (c.state !== 'running') await c.resume();
+    if (ac.signal.aborted || c.state !== 'running') return 'fail';
     const buffer = await c.decodeAudioData(bytes);
     if (ac.signal.aborted) return 'cut';
+    const gain = speechGain(buffer);
+    if (!gain || c.state !== 'running') return 'fail';
+    if (gain > 1) {
+      for (let i=0; i<buffer.numberOfChannels; i++) {
+        const samples = buffer.getChannelData(i);
+        for (let j=0; j<samples.length; j++) samples[j] *= gain;
+      }
+    }
     const node = c.createBufferSource();
     source = node;
     node.buffer = buffer;
@@ -61,7 +73,15 @@ export const playLuna: LunaSpeaker = (words, speed, hooks) => {
       node.onended = () => resolve();
       node.start();
       clearTimeout(startup);
-      pulse = setInterval(hooks.onPulse, 180);
+      pulse = setInterval(() => {
+        if (c.state !== 'running') {
+          // Never replay a partially spoken sentence after the output drops.
+          ac.abort();
+          try { node.stop(); } catch { /* ended */ }
+          return;
+        }
+        hooks.onPulse();
+      }, 180);
     });
     return 'done';
   };
