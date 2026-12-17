@@ -66,7 +66,7 @@ try {
         stop(){this.onend?.();}
         abort(){this.onend?.();}
       };
-      window.speechSynthesis.speak=()=>{};
+      window.speechSynthesis.speak=u=>{u.onend?.();};
     });
     const speak=async transcript=>{
       const rail=panel.locator('.wa-panel');
@@ -76,6 +76,25 @@ try {
       await rail.getByRole('log').getByText('You · '+(transcript==='Save it'?'Save it.':transcript),{exact:true}).waitFor({timeout:12000});
     };
     await ask('Help me think through a lever tree for release delays on Press 4. Do not create anything yet.');
+    // The browser may leave the synthesis engine paused after a previous session.
+    await page.evaluate(()=>{
+      const synth=window.speechSynthesis;
+      Object.defineProperty(synth,'paused',{configurable:true,get:()=>!window.audioResumed});
+      synth.resume=()=>{window.audioResumed=true;};
+      synth.speak=u=>{
+        window.workspaceVolume=u.volume;
+        if (window.audioResumed)u.onerror?.({error:'audio-busy'});
+      };
+    });
+    const rail=panel.locator('.wa-panel');
+    await rail.getByRole('button',{name:'Read aloud',exact:true}).click();
+    await rail.getByText(/Voice playback failed/).waitFor({timeout:5000});
+    assert.equal(await page.evaluate(()=>window.workspaceVolume),1);
+    await rail.getByRole('button',{name:'Mute',exact:true}).click();
+    await page.evaluate(()=>{window.speechSynthesis.speak=u=>{u.onend?.();};});
+    await rail.getByRole('button',{name:'Read aloud',exact:true}).click();
+    await rail.getByText(/Voice playback failed/).waitFor({state:'hidden'});
+    console.log('PASS browser voice resumes at full level, reports failure and retries');
     await speak('Correction, Press 6. Only the late shift. Use the release checklist.');
     assert.equal(rows.length,workAtStart);
     await ask('Make that lever tree.');

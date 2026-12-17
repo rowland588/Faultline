@@ -18,14 +18,18 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
-import { onPulse, speak, prefersLunaVoice } from './voice';
+import { onPlaybackIssue, onPulse, speak, prefersLunaVoice } from './voice';
 import { armLunaVoice, useLunaReady, warmLunaAudio } from './lunaSpeak';
 import { voiceHeardHint, voiceStatus, type VoiceState } from './speech';
 import { useConfirmEnd, useLastHeard } from './endConfirm';
 
 /** A sample in her settings — units, a range, a figure and a question, said the way she says them (colleague/delivery). */
 const SAMPLE = 'Line 2A ran at 58 ppm for 42 min, about 3 short of target. The film jams cost us £1,273 last week. Shall I time the next stops with you?';
-const speakSample = () => speak(SAMPLE);
+function usePlaybackIssue() {
+  const [issue, setIssue] = useState('');
+  useEffect(() => onPlaybackIssue(setIssue), []);
+  return issue;
+}
 import { ON_DEVICE_SAID, installOnDevice, isNatural, onDeviceStatus, recommendedVoiceUri, useDeviceVoices, type AudioRoute, type OnDevice, type VoicePrefs } from './voicePrefs';
 
 export interface VoiceModeProps {
@@ -62,6 +66,7 @@ export interface VoiceModeProps {
 const BARS = 28;
 
 export function VoiceMode(p: VoiceModeProps) {
+  const note = usePlaybackIssue() || p.note;
   const orb = useRef<HTMLSpanElement>(null);
   const bars = useRef<HTMLDivElement>(null);
   const level = useRef(0);
@@ -122,7 +127,7 @@ export function VoiceMode(p: VoiceModeProps) {
         <div className="vm-bar-w">
           <p className="vm-bar-s" role="status" aria-live="polite" data-voice-said>{said}</p>
           <p className={'vm-bar-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : p.title)}</p>
-          {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
+          {note && <p className="vm-note" role="alert" data-voice-note>{note}</p>}
         </div>
         <div className="vm-bar-acts">
           {!muted && <button type="button" className="vm-bar-b" onClick={p.onMute} aria-pressed={false} data-voice-mute aria-label="Mute" title="Mute"><Icon name={muteIcon} size="1.15em" /></button>}
@@ -157,7 +162,7 @@ export function VoiceMode(p: VoiceModeProps) {
         {recent&&<VoiceThread turns={recent}/>}
         <p hidden={duplicate} className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
         {!live && !recent?.length && lastHeard && <p className="vm-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
-        {p.note && <p className="vm-note" role="alert" data-voice-note>{p.note}</p>}
+        {note && <p className="vm-note" role="alert" data-voice-note>{note}</p>}
       </div>
 
       {p.walkCamera}
@@ -183,6 +188,7 @@ export function VoiceMode(p: VoiceModeProps) {
 
 /** The few settings that matter, each saying what this phone offers. */
 export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; setPrefs: (p: Partial<VoicePrefs>) => void; route: AudioRoute }) {
+  const issue = usePlaybackIssue();
   const voices = useDeviceVoices();
   const [local, setLocal] = useState<OnDevice>('unknown');
   useEffect(() => { void onDeviceStatus().then(setLocal); }, []);
@@ -212,9 +218,10 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
         <input type="range" min={0.9} max={1.1} step={0.02} value={prefs.pitch} onChange={e => setPrefs({ pitch: Number(e.target.value) })} data-voice-pitch />
       </label>
       <div className="vm-set-row">
-        <button type="button" className="btn" onClick={() => speakSample()} data-voice-sample>Hear her with these settings</button>
+        <button type="button" className="btn" onClick={() => { warmLunaAudio(); speak(SAMPLE); }} data-voice-sample>Hear her with these settings</button>
+        {issue && <p role="alert">{issue}</p>}
         <span className="sub">{hers
-          ? 'This is Luna’s own voice — patient, and the same on every phone. Speed still applies. If it cannot be reached, she uses the phone’s voice. Pick one of those to stay on the device.'
+          ? 'Quiet replies are boosted automatically. If Luna’s voice is unavailable, she tries the device voice.'
           : 'The voice itself is your device’s — its engine decides how human it sounds. British English female voices are listed first; the one marked recommended is what Luna picks when you leave the choice on her default.'}</span>
       </div>
       <div className="vm-set-row" role="group" aria-label="How long it waits when you pause">
@@ -238,7 +245,7 @@ export function VoiceSettings({ prefs, setPrefs, route }: { prefs: VoicePrefs; s
       </div>
       <div className="vm-set-row">
         <span className="vm-set-k">Where you hear Luna</span>
-        <span className="sub" data-voice-route>{route.headset ? `Through ${route.name ?? 'your headset'} — the phone sends Luna’s voice to it.` : route.known ? 'Through the phone — connect a Bluetooth headset and the phone sends Luna’s voice to it.' : 'Through whatever the phone is playing to — a Bluetooth headset when one is connected.'} A web page cannot pick the speaker; the phone decides, as it does for music.</span>
+        <span className="sub" data-voice-route>{route.headset ? `Through ${route.name ?? 'your headset'} — check your device output.` : route.known ? 'Check your selected audio output.' : 'Check the selected output and make sure your browser tab is unmuted.'} Luna cannot pick the speaker. Check your device sound settings.</span>
       </div>
       {/Android/i.test(navigator.userAgent) && prefs.talkOver === 'on' && <p className="sub">On speaker, say “Luna, stop” to interrupt. When she finishes, speak normally.</p>}
       <p className="sub vm-set-limit">Luna listens only while this screen is on and in front. Nothing of your voice is recorded or kept — only the words, in the conversation.</p>

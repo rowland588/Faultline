@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Hearing Luna on desktop · 17 December 2026
+
+The synthetic quiet MP3 reached the browser output at 0.030 peak on 0aa5e0f. A silent file could finish as a successful reply. Luna now measures each decoded sentence and lifts low levels up to fourfold with peak headroom. Silence uses the existing device fallback once. Stopping during loading or playback cancels the reply. Workspace reading stays on browser speech, resumes a paused engine at full utterance volume and reports playback errors.
+
+Rehearse “Run a sound check” in the room. Run scripts/acceptance/cloud-voice-playback.mjs with SMOKE_MOBILE=0 and again with 1. The quiet tone reached 0.121, the normal tone stayed at 0.595 and silence triggered one fallback in both. Exercise Read aloud and Read slide with synthetic workspace records. These checks measure browser output only. Hardware routing, room acoustics, real voice levels and headset behaviour need separate verification.
+
 ## A3 and slide editions from workspace chat · 17 December 2026
 
 On 5a2de19 the private training document and slide deck had no edition reference or separate selection path. The deck included the trainer key in notes. Workspace chat and Documents now offer Prepare client copy. Review the title and exact text, choose pages, approve, then open the separate A3 view or export editable slides. The private source stays intact. Changing the selection requires fresh approval. This is a local export with no sending, server permission changes or shared workspace access.
