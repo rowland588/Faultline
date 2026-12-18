@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {type CSSProperties,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
 import {emptyPlan,loadCollections,loadWork,saveWork,type Stream} from './tracker';
@@ -33,6 +33,12 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
   function point(id:string,node:string){
     return cards.get(id)?.tree.points.find(n=>n.id===node)?.text||'';
   }
+  // The layout supplies geometry. The stylesheet controls presentation.
+  const geometry={
+    '--map-width':width+'px','--map-height':height+'px','--map-scale':ratio,
+    '--map-split':(split??0)+'px','--card-width':W+'px','--card-height':H+'px',
+  } as CSSProperties;
+  const position=(x:number,y:number)=>({'--card-x':x+'px','--card-y':y+'px'} as CSSProperties);
   const via=(e:RouteLink)=>open([{id:e.parent,focus:e.branch},{id:e.child,via:e,focus:e.focus}]);
   return <div className="sm-overview">
     <div className="sm-head">
@@ -45,9 +51,9 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
       </div>
     </div>
     <div className="sm-network" ref={monitor} role="region" aria-label="Connected trees" tabIndex={0}>
-      <div style={{width:width*ratio,height:height*ratio,position:'relative',margin:'auto',overflow:'hidden'}}>
-        <div style={{position:'absolute',width,height,transform:'scale('+ratio+')',transformOrigin:'top left'}}>
-          {split!==undefined&&<strong className="sm-independent" style={{top:split}}>Independent trees</strong>}
+      <div className="sm-frame" style={geometry}>
+        <div className="sm-plane">
+          {split!==undefined&&<strong className="sm-independent">Independent trees</strong>}
           <svg width={width} height={height} aria-hidden="true">
             {map.links.map((e,i)=>{
               const parent=cards.get(e.parent),child=cards.get(e.child);
@@ -56,7 +62,7 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
               const hot=edges.includes(e);
               // Across multiple levels, travel in the outer margin instead of behind cards.
               const cross=Y-y>100;
-              const gutter=x<width/2?9:width-9;
+              const gutter=x<width/2?14:width-14;
               const d=cross?'M'+x+' '+y+'v25 H'+gutter+' V'+(Y-25)+' H'+X+' V'+Y:
                 'M'+x+' '+y+' C'+x+' '+(y+53)+' '+X+' '+(Y-53)+' '+X+' '+Y;
               const repeated=map.links.filter(l=>l.parent===e.parent&&l.child===e.child);
@@ -70,7 +76,7 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
             })}
           </svg>
           {[...cards.values()].map(({tree,x,y,section})=><button key={tree.id} type="button"
-            style={{left:x,top:y,width:W,height:H,opacity:selected&&tree.id!==active&&!related.has(tree.id)?.58:1}}
+            style={position(x,y)} data-muted={!!selected&&tree.id!==active&&!related.has(tree.id)}
             className={'sm-card'+(tree.id===map.master?' sm-master':'')} aria-label={'Open tree · '+tree.title}
             onClick={()=>open(start(tree.id))}>
             <small>{tree.id===map.master?'Master tree':section}</small>
