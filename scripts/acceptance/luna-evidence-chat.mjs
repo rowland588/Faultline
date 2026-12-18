@@ -282,6 +282,7 @@ try {
   await press('Close map');
   await click('My work');
   const priorities=panel.getByRole('region',{name:'Private priorities'});
+  await priorities.getByRole('heading',{name:'Review what’s in the way'}).waitFor();
   assert.doesNotMatch(await priorities.innerText(),/Private concern/);
   await priorities.getByRole('button',{name:/Waste control.*1 blocker/}).click();
   await heading('Waste control');

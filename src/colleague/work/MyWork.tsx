@@ -575,7 +575,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             </details>}
           </section>)}
         </>:<>
-          <div className="mw-delivery-heading"><div><h3>My work</h3><p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}{dueCount?' · '+dueCount+' need attention':''}</p></div>
+          <div className="mw-delivery-heading"><div><h3>My work</h3>{personal.length>0&&<p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}</p>}</div>
             <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
           </div>
           {view==='Workstreams'&&filter==='Open'&&<WorkFocus personal={personal} trees={plans} edit={s=>edit(s)}

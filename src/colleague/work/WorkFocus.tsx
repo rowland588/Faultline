@@ -30,6 +30,9 @@ export function WorkFocus({personal,trees,edit,open,show,busy,done}:Props){
   const queue=priorities(personal,today);
   const item=queue[0];
   const urgent=queue.filter(i=>i.date&&i.date<=today);
+  const reviews=urgent.filter(i=>i.review).length;
+  const actions=urgent.length-reviews;
+  const due=[actions?actions+' action'+(actions===1?'':'s'):'',reviews?reviews+' review'+(reviews===1?'':'s'):''].filter(Boolean).join(' + ');
   const row=item?.row;
   const links=row?branchLinks(row,trees).filter(l=>!l.item.ref.task||l.item.ref.task===item.action?.id):[];
   const supported=row?.plan.supports&&trees.find(s=>s.id===row.plan.supports?.split('/')[0]);
@@ -43,15 +46,15 @@ export function WorkFocus({personal,trees,edit,open,show,busy,done}:Props){
   </button>;
   return <div className="wf" aria-label="Private priorities" role="region">
     <div className="wf-first">
-      <small>{urgent.length?urgent.length+' due or past due':item?'Next up':'Your next step'} · {day(today)}</small>
+      <small>{due?due+' due':item?'Next up':'Your next step'} · {day(today)}</small>
       {item?<><h4>{item.what}</h4>
         <p>{[row.title,item.review?'Review':item.action?.who,row.plan.status==='Waiting'?'Waiting':'',when].filter(Boolean).join(' · ')}</p>
         <div>{item.action&&<button type="button" disabled={busy} onClick={()=>{if(item.action)done(row,item.action);}}>Mark done</button>}
           <button type="button" onClick={()=>edit(row)}>Open workstream</button>
           {related&&<button type="button" onClick={()=>open(related.tree,related.node.id)}>View branch · {related.node.text}</button>}
         </div></>:<>
-        <h4>{personal.length?'No open actions or reviews.':'What are you working on?'}</h4>
-        <p>{personal.length?'Add your next step to a workstream below.':'Start with one piece of work. Your follow-ups and dates live here. Business proposals stay on the Lever Tree.'}</p>
+        <h4>{updates[0]?.count?'Review what’s in the way':personal.length?'No open actions or reviews.':'What are you working on?'}</h4>
+        <p>{updates[0]?.count?'Open a blocked tree below to see the affected branches. No personal action has been assigned.':personal.length?'Add your next step to a workstream below.':'Start with one piece of work. Your follow-ups and dates live here. Business proposals stay on the Lever Tree.'}</p>
       </>}
     </div>
     {!!updates.length&&<aside><b>On the Lever Trees</b>
