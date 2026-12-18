@@ -11,33 +11,36 @@ concurrency:
   cancel-in-progress: ${{ github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' || github.head_ref == 'codex/investigation-location-proof' }}
 jobs:
   core:
-    if: github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements' || github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' || github.head_ref == 'codex/investigation-location-proof'
+    if: &release_requested github.event_name != 'pull_request' || github.head_ref == 'codex/ui-review-improvements' || github.head_ref == 'codex/workspace-flow-v2' || github.head_ref == 'codex/walk-correction-context' || github.head_ref == 'codex/investigation-location-proof'
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: core
+  # Browser jobs build their own fixtures and never consume a core artifact.
+  # Keep at most 12 matrix jobs plus core (then sync) on the existing runners.
+  # The final verdict still requires all three groups to succeed.
   verify:
-    needs: core
+    if: *release_requested
     strategy:
       fail-fast: false
       max-parallel: 12
       matrix:
         include:
-          - { phase: smoke, shard: 0 }
-          - { phase: inventory, shard: 0 }
-          - { phase: structure, shard: 0 }
-          - { phase: journeys, shard: 0 }
-          - { phase: papers, shard: 0 }
           - { phase: acceptance, shard: 0 }
           - { phase: acceptance, shard: 1 }
           - { phase: acceptance, shard: 2 }
           - { phase: acceptance, shard: 3 }
           - { phase: acceptance, shard: 4 }
           - { phase: acceptance, shard: 5 }
+          - { phase: inventory, shard: 0 }
           - { phase: fuzz, shard: 0 }
           - { phase: fuzz, shard: 1 }
           - { phase: fuzz, shard: 2 }
           - { phase: fuzz, shard: 3 }
+          - { phase: smoke, shard: 0 }
+          - { phase: papers, shard: 0 }
+          - { phase: structure, shard: 0 }
           - { phase: solo, shard: 0 }
+          - { phase: journeys, shard: 0 }
     uses: ./.github/workflows/release-gate-part.yml
     with:
       phase: ${{ matrix.phase }}
