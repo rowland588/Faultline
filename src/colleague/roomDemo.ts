@@ -304,12 +304,15 @@ export async function demoAnswer(
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
   }
   if (/\border economics\b/.test(s)) {
-    const checks= commercialChecks('900 crates per week. 20 washing hours per week. We charge £2 per accepted crate and need 40p contribution per accepted crate.');
+    const brief='900 crates per week. 20 washing hours per week. We charge £2 per accepted crate and need 40p contribution per accepted crate.';
+    const checks=commercialChecks(brief);
+    const correction=commercialChecks('The selling price has been withdrawn.',['You · '+brief]);
     if(checks.rate&&checks.ceiling&&checks.contribution)
       return {...state,playing:false,view:'analysis',analysis:{question:'Example · Can we take the order?',rows:[
         {label:'Throughput',value:checks.rate},{label:'Variable cost',value:checks.ceiling},
-        {label:'Contribution',value:checks.contribution}
-      ]},words:[checks.rate,checks.ceiling,checks.contribution,'Time the full service and check rejected crates, transport costs and when customers pay before committing.'].join(' ')};
+        {label:'Contribution',value:checks.contribution},
+        {label:'If the price is withdrawn',value:correction.question||'Check the selling price.'}
+      ]},words:[checks.rate,checks.ceiling,checks.contribution,'If the price is withdrawn, set the cost ceiling aside.',correction.question,'Time the full service and check rejected crates, transport costs and when customers pay before committing.'].join(' ')};
   }
   if (/\breturned waste sheet\b/.test(s)) {
     const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));

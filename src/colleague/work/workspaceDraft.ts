@@ -1,3 +1,4 @@
+import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
 import type {Finding} from './collection';
 import {studyMethod} from './studyDesign';
 import {previewExplanation,draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
@@ -43,7 +44,7 @@ export function briefDiscussion(request:string, history:string[]){
   for(let i=history.length-1;i>=0&&discussion.length<5;i--){
     if(!history[i].startsWith('You · '))continue;
     const words=normal(history[i].slice('You · '.length));
-    if(dismiss.test(words)||reopen.test(words)||save.test(words)||
+    if(dismiss.test(words)||reopen.test(words)||save.test(words)||privateBoundary(words)||
       /\b(?:off the record|private|confidential|between us|new topic|different subject|do not include|don['’]t include)\b/i.test(words))break;
     discussion.unshift(history[i]);
   }
@@ -125,6 +126,9 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     ctx.choose?.();replace(stored(named[0]));
     return 'Opened “'+named[0].title+'” here.';
   }
+  if(otherCustomer.test(words)){
+    return 'Open the other customer’s workspace before using their figures. This workspace and draft are unchanged.';
+  }
   if(current&&dismiss.test(cmd)){
     if(words.trim().endsWith('?'))return 'Your draft is still open.';
     if(current.dirty&&!/^discard/i.test(cmd))return blocked;
@@ -194,6 +198,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const reply=standard?'':await ask(writePrompt(request,all?roster:[],undefined,'')+'\n'+linkGuide,ctx.preview,true);
     if(!standard&&!reply)return 'I couldn’t draft the tree. Try again with a shorter brief. Nothing saved.';
     const draft=standard?meetingTree(roster):readDraft(reply||'',all?roster:[],request);
+    const stale=supersededThreshold(request,JSON.stringify(draft));
+    if(stale)return 'The proposed tree still used the old '+stale+'. Nothing saved. Please give me a fresh tree brief with only the confirmed figures.';
     const plan=populate({...emptyPlan(),kind:'tree'},draft);
     const item={owner,customer,plan,title:draft.title,dirty:true};
     replace(reply?await extend(item,reply):item);

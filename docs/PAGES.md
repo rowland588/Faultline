@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Workspace discussion and new Lever Trees · 18 December 2026
+
+A correction in the creation request takes precedence over earlier discussion. Withdraw the price and the decision check asks for the confirmed price while keeping any independently supported throughput requirement. If a new proposal repeats a recognised superseded threshold, the chat requests a fresh brief before a new draft can be saved. Existing saved editions stay intact. Use the customer picker to work with another client.
+
 ## Commercial decisions in workspace chat · 18 December 2026
 
 In private workspace discussion, supported numbers appear under Decision checks while Luna prepares her answer. A quoted machine speed is separate from the required rate. Compare on-time accepted output in the same period and verify actual variable costs and cash timing independently. The checks use explicit user amounts in sterling and a single product basis. They do not establish realised savings. Reconcile ambiguous inputs before relying on a requirement.

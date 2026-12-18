@@ -35,7 +35,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   const [asked,showAsked]=useState('');
   const lastQuestion=history.length>=2&&history[history.length-2].startsWith('You · ')?history[history.length-2].slice(6):'';
   const checkFor=busy?asked:lastQuestion;
-  const calculation=scope&&brief&&/\d/.test(checkFor)?commercialChecks(checkFor,busy?history:history.slice(0,-2)):undefined;
+  const calculation=scope&&brief&&checkFor?commercialChecks(checkFor,busy?history:history.slice(0,-2)):undefined;
   const muted=useRef(false);
   const target=useRef(selected);target.current=selected;
   const [info,setInfo]=useState('');

@@ -1,4 +1,4 @@
-import {commercialChecks,commercialPrompt} from './commercial';
+import {commercialChecks,commercialPrompt,privateBoundary} from './commercial';
 import type {Plan} from './tracker';
 
 type Branch={condition:string;steps:string[]};
@@ -27,6 +27,7 @@ export function treeHandoff(raw:string,history:readonly string[]) {
   const direct=treeRequest(raw);
   const short=/^(?:luna[, ]+)?(?:please )?(?:make|build|draft|create) (?:that|it)[.!]?$/i.test(raw.trim());
   if(!direct&&!short)return;
+  if(privateBoundary(raw)&&continuation.test(raw))return {question:'Which outcome should I use for a fresh tree in this workspace?'};
   if(direct&&(!continuation.test(raw)||/\b(?:start (?:fresh|again)|from scratch|ignore (?:our|the) discussion)\b/i.test(raw)))
     return {request:raw};
 
@@ -35,7 +36,7 @@ export function treeHandoff(raw:string,history:readonly string[]) {
   for(const line of [...history].reverse()){
     if(!line.startsWith('You · '))continue;
     const words=line.slice(6).trim();
-    if(!words||treeRequest(words)||/\b(?:new topic|separate question|keep (?:it|this) private|off the record|private note|do not use)\b/i.test(words))break;
+    if(!words||treeRequest(words)||privateBoundary(words))break;
     if(!topic.test(words)&&/\b(?:presentation|dashboard|document|slide deck|video|action tracker|report|workbook)\b/i.test(words))break;
     if(turns.length===5){overflow=true;break;}
     turns.unshift(words);
@@ -43,7 +44,7 @@ export function treeHandoff(raw:string,history:readonly string[]) {
   }
   if(short&&(!turns.length||!topic.test(turns[0])))return;
   if(!turns.length)return {question:'What should the lever tree help the team achieve?'};
-  const request=(short?'Draft the lever tree.':raw.trim())+'\n\nYour earlier words, oldest first\n'+turns.join('\n\n');
+  const request='Your earlier words, oldest first\n'+turns.join('\n\n')+'\n\nLatest request\n'+(short?'Draft the lever tree.':raw.trim());
   if(overflow||request.length>1800)return {question:'Which outcome and corrections should I keep in the tree? The discussion is too long for one brief.'};
   return {request};
 }

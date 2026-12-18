@@ -440,6 +440,43 @@ try {
     assert.match(bottled.plan.steps[1].what,/£2\.25/);
     assert.ok(await t.wide()<=0);
     console.log('PASS decision checks before reply and on saved commercial tree');
+    await ask('Close draft');
+    await page.unroute('**/functions/v1/assist');
+    const sent=[];
+    await page.route('**/functions/v1/assist',async r=>{
+      const body=r.request().postDataJSON();
+      sent.push(body.turns.map(t=>t.text).join(''));
+      const reply=body.workspace==='tree'?JSON.stringify({title:'Revised supply',purpose:'Verify the revised order',branches:[
+        {condition:'Output is sustainable',steps:['Measure the trial.']},
+        {condition:'Contribution meets target',steps:[sent.length===3?'Maximum variable cost is £1.60.':'Check costs.']}
+      ]}):'Review the new basis.';
+      await r.fulfill({json:{ok:true,reply}});
+    });
+    await ask('Different customer. We have 8 hours a week.');
+    assert.equal(sent.length,0);
+    assert.equal(rows.length,prior+1);
+    await ask('Discuss a lever tree for filling. We have orders for 900 tins a week. We have 20 hours a week. We charge £2 per tin and need 40p contribution per tin.');
+    assert.match(await checks.innerText(),/£1\.60 maximum/);
+    assert.doesNotMatch(sent[0],/600 bottles per shift/);
+    await ask('The selling price has been withdrawn.');
+    assert.match(await checks.innerText(),/What selling price/);
+    assert.doesNotMatch(await checks.innerText(),/£1\.60/);
+    await ask('Make that lever tree. Correction, 600 tins a week.');
+    assert.equal(sent.length,3);
+    assert.match(sent[2],/30 accepted tins/);
+    assert.doesNotMatch(sent[2],/45 accepted tins|£1\.60/);
+    assert.equal(rows.length,prior+1);
+    await panel.getByRole('log').getByText(/proposed tree still used the old variable cost ceiling/).waitFor({timeout:7000});
+    await ask('Make a lever tree for filling. We need 600 tins a week. We have 20 hours a week. Leave the price open.');
+    assert.equal(sent.length,4);
+    await ask('Save it');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    const revisedSupply=rows.find(r=>r.title==='Revised supply');
+    assert.match(revisedSupply.plan.steps[0].what,/30 accepted tins/);
+    assert.equal(revisedSupply.plan.steps[1].what,'Check costs.');
+    assert.deepEqual(revisedSupply.plan.actions,[]);
+    assert.match(bottled.plan.steps[1].what,/£2\.25/);
+    console.log('PASS customer change stays local, price withdrawal and final volume correction reach only the new tree');
     console.log('PASS chat-only discussion, correction, draft, revision, save, reopen and edit in place. Separate private workstream. Simulated replies.');
     console.log('PASS simulated speech correction, tentative question, voice approval and typed resumption');
   }

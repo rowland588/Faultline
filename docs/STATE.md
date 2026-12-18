@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Corrections before a client meeting · 18 December 2026
+
+A later instruction in “make that tree” previously lost to older figures. Withdrawing a price could leave a stale cost ceiling in a proposed step. The commercial check now processes the brief in time order and withdraws dependent calculations. A clear change of customer in workspace chat gets a local reply. It does not reassign the open draft or pass those figures to the model. This is separate from storage permissions.
+
+Exercise “Show order economics” in the room demo. In scripts/acceptance/luna-thread-voice.mjs the original bottling plan stays intact when the user withdraws a second product’s price and corrects 900 to 600 tins over 20 hours. A simulated stale threshold must stop the proposal. The fresh brief yields 30 accepted tins per available hour and no private tasks. Checks cover explicit inputs and recognised rate and ceiling wording. Review still matters for free prose, edited trees and other measures. No real provider run or data migration.
+
 ## Commercial decisions in workspace chat · 18 December 2026
 
 The 18 December Northbank live test took 22.8 s, 24.5 s and 23.6 s (run 50375844455). The first two initial text deltas arrived at 18.6 s and 17.5 s. With default settings those text-only briefs carried 165 tools on the exam path although the UI refuses capability calls. Explicit discussion, objective draft and tree modes on OpenAI now retain the configured work model at low effort and omit tools and search. The normal agent, workbook, image and ongoing tool routes keep their own settings. This is a request-size improvement. Actual new provider response times require a separately authorised trial.
