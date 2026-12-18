@@ -143,7 +143,7 @@ try {
   await click('Close workspace assistant');
   await page.setViewportSize({width:390,height:844});await page.reload();await workspaceDoor(page);
   assert.equal(await panel.locator('.mw-nav button').first().getAttribute('data-area'),'plans');
-  await click('Open briefing →');await rail.getByText('Good output / input').waitFor();
+  await click('Lever Trees');await click('Open briefing →');await rail.getByText('Good output / input').waitFor();
   assert.ok(await rail.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   await click('Close workspace assistant');
   assert.equal(uploads.length,3);assert.equal(rows.length,2);
@@ -497,7 +497,7 @@ try {
   await page.locator('dialog video').waitFor();
   await page.getByText('Close evidence').click();
   await page.reload();await workspaceDoor(page);
-  await panel.getByRole('button',{name:'Evidence for Variation is measured'}).click({timeout:12000});
+  await click('Lever Trees');await panel.getByRole('button',{name:'Evidence for Variation is measured'}).click({timeout:12000});
   await page.locator('dialog').getByText(/48 .*12 short of 60/).first().waitFor();
   await page.locator('dialog dialog,body>dialog:not(.mw)').getByRole('button',{name:'Open original'}).first().waitFor({timeout:7000});
   await page.getByText('Close evidence').click();

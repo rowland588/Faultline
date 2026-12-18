@@ -8,7 +8,7 @@ export async function workspaceDoor(page,customer='Sample Bakery'){
   await space.waitFor();
   if(await space.locator('.mw-choose').count())await space.getByRole('button',{name:customer,exact:true}).click();
   await space.locator('.mw-home').waitFor();
-  await space.locator('button.wa-launch:enabled').waitFor();
+  await space.getByText('Loading workspace…',{exact:true}).waitFor({state:'hidden'});
   const browse=space.locator('details.wa-browse:not([open]) > summary');
   if(await browse.isVisible()){
     assert.equal(await browse.innerText(),'Browse workspace');
