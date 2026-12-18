@@ -796,7 +796,7 @@ try {
   await click('Save tree');
   async function checkMeeting(){
     const compact=panel.getByRole('group',{name:/Meeting design for every shift/});
-    await compact.getByText('Every shift knows the risks',{exact:true}).waitFor({timeout:10000});
+    await compact.getByRole('button',{name:/Every shift knows the risks/}).waitFor({timeout:10000});
     await compact.getByText('View A3 layout',{exact:true}).click();
     await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
   }

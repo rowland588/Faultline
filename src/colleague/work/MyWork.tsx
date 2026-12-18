@@ -55,6 +55,14 @@ const areas=[
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
+function PaperPreview({children}:{children:React.ReactNode}){
+  const [visible,show]=useState(false);
+  return <details className="mw-paper-copy" onToggle={e=>show(e.currentTarget.open)}>
+    <summary>View A3 layout</summary>
+    {visible&&children}
+  </details>;
+}
+
 export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
@@ -534,10 +542,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
                     {linked.length} {linked.length===1?'finding':'findings'}</button>}
                 </div>;
               })}
-              {s.plan.outcome&&!!s.plan.conditions?.length&&<details className="mw-paper-copy">
-                <summary>View A3 layout</summary>
+              {s.plan.outcome&&!!s.plan.conditions?.length&&<PaperPreview>
                 <Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>
-              </details>}
+              </PaperPreview>}
             </div>:s.plan.outcome&&!!s.plan.conditions?.length&&<Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>}
             {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
             <AttachedWork row={s} sources={personal} open={openSource}/>
