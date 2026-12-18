@@ -1,3 +1,4 @@
+import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
 import {ObjectiveEvidence} from './ObjectiveEvidence';
 import type {Finding} from './collection';
@@ -42,6 +43,8 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const [excerpts,selectFindings]=useState<Finding[]>([]);
   const [include,selectEdition]=useState<string>();
   const objective=session.objective&&session.objective===item?.base?.id&&item.plan.objective?item:undefined;
+  const [returning,receive]=useState(false);
+  const accepts=objective?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
   const [node,setNode]=useState(session.node||'purpose');
   const [thinking,wait]=useState(false);
   const point=(id:string)=>{session.node=id;setNode(id);};
@@ -52,6 +55,12 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const run=async(words:string,signal:AbortSignal)=>{
     wait(true);
     try{
+      if(accepts&&objective&&!objective.dirty&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
+        /\b(?:returned|filled (?:in|out)|handed (?:it )?back|completed (?:form|sheet|study|document)|sheet (?:is )?back)\b/i.test(words)&&
+        /\b(?:photo|page|sheet|document|form|study|paper|this|it)\b/i.test(words)){
+        receive(true);
+        return 'Choose the full page. I’ll check the printed edition and show you the entries before filing.';
+      }
       return await compose({node,point,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
@@ -108,7 +117,26 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const desk=view==='Ask'&&objective?.base&&currentVersion(objective,savedItems,owner,client)?objective:undefined;
   return <aside className={'wa-panel mw-discuss'+(desk?' od-full':'')} tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
     <div className="wa-row"><div><small>PRIVATE · {client}</small><h3>Luna</h3></div>
+      {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}
       <button onClick={close} aria-label="Close workspace assistant">×</button></div>
+    {returning&&desk?.base&&<ReturnedSheet row={desk.base} owner={owner} client={client} check={check} close={()=>receive(false)}
+      link={async (finding,r)=>{
+        const base=desk.base;
+        if(!base||desk.dirty||base.id!==r.tree||!base.plan.materials?.some(m=>m.id===r.document&&m.origin?.node===r.node))throw Error();
+        const p=base.plan;
+        const previous=p.handoffs?.find(h=>h.document===r.document&&h.node===r.node);
+        const links=p.evidenceLinks||{};
+        const plan={...p,evidenceLinks:{...links,[r.node]:[...new Set([...links[r.node]||[],finding.key])]}};
+        if(previous&&previous.status!=='Returned')plan.handoffs=[{...previous,status:'Returned',at:new Date().toISOString()},...p.handoffs||[]];
+        lock(true);
+        try{
+          const saved=await persist({...desk,plan,dirty:true,progress:'Completed sheet filed in Evidence'});
+          if(!saved.plan.evidenceLinks?.[r.node]?.includes(finding.key))throw Error();
+          point(r.node);replace({...desk,base:saved,plan:saved.plan});receive(false);
+          const path=outline(saved.plan).find(n=>n.id===r.node)?.key;
+          setHistory(h=>[...h,'Luna · Original and checked readings filed in Evidence and linked to '+(path==='root'?'the goal':'branch '+path)+'.']);
+        }finally{lock(false);}
+      }}/>}
     {!desk&&<div className="wa-row">{(['Ask','Briefing','Design'] as const).map(k=>
       <button key={k} aria-pressed={view===k} onClick={()=>{show(k);tell('');}}>{k}</button>)}</div>}
     {feedback&&<p role="status">{feedback}</p>}
@@ -147,7 +175,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
           </>}
-          {objective?.base&&<ObjectiveEvidence key={objective.base.id} owner={owner} client={client} row={{...objective.base,plan:objective.plan}}
+          {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} row={{...objective.base,plan:objective.plan}}
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
           {item.plan.materials?.length&&(!desk||item.dirty||item.plan.materials[0]===edition)?<details key={item.plan.materials[0].id}>

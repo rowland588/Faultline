@@ -355,10 +355,10 @@ try {
     const words=r.request().postDataJSON().turns.map(turn=>turn.text).join('');
     calls.push(words);
     const duration=calls.length===5?'Six':calls.length===4?'Eight':'Ten';
-    const result=calls.length>=7?{material:{title:'Line study',pages:[{heading:'Line record',body:'Match the product and shift.',
+    const result=calls.length>=9?{material:{title:'Waste check',pages:[{heading:'Recording sheet',body:'Use one row per location and type.',columns:['Location','Waste type','Waste (kg)']}]}}:calls.length>=7?{material:{title:'Line study',pages:[{heading:'Line record',body:'Match the product and shift.',
       columns:['Run','Product','Shift','Gap',calls.length===7?'Stop':'Stop time (min)']}]}}:calls.length===6?{links:[{kind:'finding',at:'1',name:folder.plan.collection.entries[0].name}],
       material:{title:'Escalation check',pages:[{heading:'Belt stop',body:'The report records a 12 minute stop. Confirm the cause before agreeing a fix.'}]}}:calls.length===1?{title:'Tier meeting design',purpose:'Return decisions to the teams',branches:[
-      {condition:'T1 has an escalation route',steps:['Trace a decision back to the line']},
+      {condition:'T1 has an escalation route',steps:['Trace a decision back to the line','Record waste by location']},
       {condition:'A shift can see the gap',steps:['Check the board with a team leader']}
     ]}:calls.length===2?{reply:'What does T1 mean on this site?'}:
       {reply:'Review this proposed board.',material:{title:'Shift huddle',pages:[
@@ -482,6 +482,110 @@ try {
   await study.locator(':scope > summary').getByText(/In progress · Synthetic lead/).waitFor();
   assert.doesNotMatch(await desk.locator('.od-study').first().innerText(),/Shift huddle/);
   console.log('PASS branch 1.1, revised study, separate handover and return after reload');
+  if(await toggle.isVisible())await toggle.click();
+  await sayObjective('Branch 1.2, make me a waste check for the team. Keep it simple, location and kg.');
+  await assistant.getByText('Waste check · Review draft').waitFor();
+  await sayObjective('Put that in documents and I’ll print it off');
+  await assistant.getByText('Waste check · Document, slides or video').waitFor();
+  const issuedSheet=newPlan().materials[0],ref=issuedSheet.id.replaceAll('-','').slice(0,8).toUpperCase();
+  const branchId=issuedSheet.origin.node;
+  assert.equal(branchId,newPlan().steps[1].id);
+  await seeTree();
+  const issuedStudy=desk.locator('.od-study').filter({hasText:'Waste check'}).first();
+  await issuedStudy.locator(':scope > summary').click();
+  await issuedStudy.getByRole('button',{name:'Prepare client copy'}).click();
+  const sheetPicker=issuedStudy.getByRole('dialog',{name:'Client copy'});
+  await sheetPicker.getByLabel(/Include 1/).check();
+  await sheetPicker.getByRole('button',{name:/Approve client copy/}).click();
+  const [issuedDownload]=await Promise.all([page.waitForEvent('download'),sheetPicker.getByRole('button',{name:'Client document'}).click()]);
+  const issuedHtml=await readFile(await issuedDownload.path(),'utf8');
+  assert.ok(issuedHtml.includes(ref)&&issuedHtml.includes('Waste (kg)')&&issuedHtml.includes('<table'));
+  await sheetPicker.getByRole('button',{name:'Back to private edition'}).click();
+  await issuedStudy.getByText('Record handover').click();
+  await issuedStudy.getByLabel('Who is doing this?').fill('Sample observer');
+  await issuedStudy.getByLabel('Return date').fill('2027-02-05');
+  await issuedStudy.getByLabel('Handover status').selectOption('In progress');
+  await issuedStudy.getByRole('button',{name:'Save handover'}).click();
+  await issuedStudy.locator(':scope > summary').getByText(/In progress · Sample observer/).waitFor();
+  if(await toggle.isVisible())await toggle.click();
+  await assistant.getByLabel(/Use the pages of/).check();
+  await sayObjective('Make a different edition for the next shift');
+  await assistant.getByText('Waste check · Review draft').waitFor();
+  await assistant.getByRole('button',{name:'Save it',exact:true}).click();
+  await assistant.getByText('Waste check · Document, slides or video').waitFor();
+  assert.notEqual(newPlan().materials[0].id,issuedSheet.id);
+  const printed=await page.evaluate(ref=>{
+    const canvas=document.createElement('canvas');canvas.width=900;canvas.height=420;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,900,420);
+    ctx.fillStyle='black';ctx.font='30px monospace';
+    ['Waste check','No.  Location     Waste type     Waste (kg)','1    Packing      Bread          2.4','2    Sealer       Dough          1.1','3    Infeed       Bread          0','Revision 4 · 2026-12-18 · '+ref].forEach((s,i)=>ctx.fillText(s,24,50+i*62));
+    return canvas.toDataURL().split(',')[1];
+  },ref);
+  const returnPhoto=Buffer.from(printed,'base64');
+  let uploads=0,transcriptions=0;
+  await page.route('**/storage/v1/object/**',async r=>{
+    const req=r.request();
+    assert.match(req.url(),/consultant-evidence/);
+    if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    if(req.method()==='POST'){
+      uploads++;
+      assert.ok(req.postDataBuffer().includes(returnPhoto));
+      return r.fulfill({json:{Key:new URL(req.url()).pathname,Id:randomUUID()}});
+    }
+    return r.fulfill({body:returnPhoto,contentType:'image/png'});
+  });
+  await page.route('**/functions/v1/assist',async r=>{
+    const data=r.request().postDataJSON();
+    assert.equal(data.images?.length,1);
+    assert.ok(data.images[0].data.length>100);
+    assert.equal(data.turns[0].photo,'P1');
+    const input=JSON.stringify(data.turns);
+    assert.ok(!input.includes(ref));assert.doesNotMatch(input,/Shift log|Synthetic lead|Oven study/);
+    transcriptions++;
+    await r.fulfill({json:{ok:true,reply:JSON.stringify({reference:transcriptions===1?'WRONG':ref,
+      fields:['','','',''],columns:['Location','Waste type','Waste (kg)'],rows:[[1,'Packing','Bread','2.4'],[2,'Sealer','Dough','?'],[3,'Infeed','Bread','0']]})}});
+  });
+  await page.reload();await workspaceDoor(page);await click('My work');
+  await card.getByRole('button',{name:'Work with Luna'}).click();
+  await sayObjective('This is the document the shift lead has returned');
+  const scan=assistant.getByRole('dialog',{name:'Return a study sheet'});
+  const loadImage=async()=>{
+    await scan.getByLabel('Photo of completed sheet').setInputFiles({name:'study.png',mimeType:'image/png',buffer:returnPhoto});
+    await scan.getByRole('button',{name:'Read photo with Luna'}).click();
+  };
+  await loadImage();
+  await scan.getByText(/doesn’t match a unique document/).waitFor();
+  assert.equal(uploads,0);
+  await scan.getByRole('button',{name:'Read photo with Luna'}).click();
+  await scan.getByText(/1.2 · Record waste by location/).waitFor();
+  const confirmReturn=scan.getByLabel(/I checked the photo/);
+  assert.equal(await confirmReturn.isDisabled(),true);
+  await scan.getByLabel('Row 2 Waste (kg)').fill('1.1');
+  await scan.getByText(/3.5 kg recorded .3.3 rows./).waitFor();
+  await confirmReturn.check();
+  assert.equal(uploads,0);
+  await scan.getByRole('button',{name:'File in Evidence and link to branch'}).click();
+  await assistant.getByText(/checked readings filed in Evidence and linked to branch 1.2/).waitFor({timeout:12000});
+  const returned=folder.plan.collection.entries.find(f=>f.receipt?.document===issuedSheet.id);
+  assert.equal(returned.receipt.node,branchId);
+  assert.equal(returned.receipt.original[1].cells[2],'?');
+  assert.equal(returned.receipt.rows[1].cells[2],'1.1');
+  assert.match(returned.excerpt,/3.5 kg recorded/);
+  assert.deepEqual(newPlan().evidenceLinks[branchId],[returned.key]);
+  assert.equal(newPlan().materials[1].id,issuedSheet.id);
+  assert.equal(newPlan().handoffs[0].status,'Returned');
+  assert.equal(newPlan().handoffs[0].document,issuedSheet.id);
+  assert.equal(newPlan().handoffs.find(h=>h.document===sheet.id).status,'In progress');
+  assert.deepEqual(newPlan().actions,[]);
+  await assistant.getByRole('button',{name:'Return a sheet'}).click();
+  await loadImage();
+  await scan.getByText(/already in Evidence and linked/).waitFor();
+  assert.equal(uploads,1);assert.equal(transcriptions,2);
+  await scan.getByRole('button',{name:'Close',exact:true}).click();
+  await page.reload();await workspaceDoor(page);await click('Evidence');
+  await panel.getByText(/3.5 kg recorded/).first().waitFor();
+  await click('My work');await card.getByRole('button',{name:'Work with Luna'}).click();
+  console.log('PASS return on 1.2, original, version mismatch, corrected kg, no duplicate photo or reading, evidence on reload');
   await assistant.getByLabel('Close workspace assistant').click();
   await click('Documents');
   await panel.locator('.wa-library summary').filter({hasText:'Shift huddle'}).first().waitFor();

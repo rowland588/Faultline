@@ -406,3 +406,11 @@ dialog.mw.mw-space[open] {
  .mw .od-full:has(.od-expanded)>:is(.vt-talk,.obj-context){display:none}
 }
 
+.mw .rs{position:fixed;inset:0;width:min(800px,96vw);max-height:94dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;background:Canvas;color:CanvasText;padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:18px;margin:auto;overflow-wrap:anywhere}
+.mw .rs::backdrop{background:color-mix(in srgb,CanvasText 50%,transparent)}
+.mw .rs img{display:block;max-width:100%;margin:1rem auto}
+.mw .rs label{display:block;margin:.6rem 0}
+.mw .rs input:not([type=checkbox]){display:block;width:100%;min-height:44px;max-width:100%;box-sizing:border-box}
+.mw .rs input[aria-invalid=true]{outline:2px solid currentColor;background:color-mix(in srgb,orange 22%,Canvas)}
+.mw .rs fieldset{min-width:0;padding:.8rem;border:1px solid var(--line)}
+.mw .rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.5rem}

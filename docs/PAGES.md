@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work · Work with Luna · Return a sheet
+
+Save a study with a recording table, print it with the revision footer, then reopen the objective. Ask Luna about the returned sheet or use Return a sheet. Choose the full photo, read it and compare every entry. Check the matched branch and edition, then file in Evidence. Returned studies retains the original photo, the reading and corrections. A matching private handover updates on confirmation. No automatic issue to a client. A missing reference or ambiguous table needs a clearer page. Use the same original for an interrupted branch link. The integrated packing example includes a returned waste check.
+
 ## Customer workspace · My work · My objectives
 
 In an empty workspace or My work, describe one outcome and choose Draft Lever Tree. Edit and save the visual, or use an existing tree. Each objective opens its tree, suggests a point to check and offers Work with Luna. Discuss the local meaning, request a design, review it and save. Documents holds the private editions. Choose a saved document’s pages explicitly for revision. In the assistant’s Evidence list, select excerpts for Luna and name a branch to propose a link. Linked findings are marked on return. Work with Luna opens the tree next to the conversation. On a phone use Tree & documents to choose a step. Each study stays on a stable branch ID with its original wording. Record handover explicitly for a saved edition. The private branch view shows the owner, status and return date. Removing the objective leaves the tree and its documents in place. The integrated packing example has an Example T1 board beside the strategy map.

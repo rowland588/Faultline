@@ -519,6 +519,10 @@ export function StrategyExample(){
         <p><b>What needs to be true?</b> The team can see who will act on a repeat stop and when they will hear back.</p>
         <p><b>What does T1 mean here?</b> The shift lead’s eight-minute huddle at the packing board.</p>
         <h3>At each shift change</h3>
+        <details><summary>What comes back from a study?</summary>
+          <p>Example · A printed waste check reports 2.4 kg at the sealer and 1.1 kg at packing. Compare both rows with the photo before using the 3.5 kg recorded.</p>
+          <p>The printed reference leads to the original branch. Keep the photo and checked rows in Evidence. A returned sheet alone cannot prove the cause.</p>
+        </details>
         <ol><li>2 min · Check the last commitment against the shift log.</li>
           <li>3 min · Mark repeat stops. Separate symptoms from suspected causes.</li>
           <li>3 min · Agree one owner and return time. Take unresolved access requests to the next tier.</li></ol>

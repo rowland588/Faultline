@@ -128,7 +128,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace();return current.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
   if(current&&!currentVersion(current,rows,owner,client))return changed;
-  if(save.test(cmd)){
+  const fileDocument=current?.materialDraft&&/^(?:ok(?:ay)?[, ]+)?(?:please )?(?:save|put|file|keep) (?:that|it|this|the (?:sheet|document)) (?:in|into|to) (?:my )?documents(?: and i(?:’ll|'ll| will) (?:print|send|share)\b.*)?$/i.test(cmd);
+  if(save.test(cmd)||fileDocument){
     if(words.trim().endsWith('?'))return 'Say “save it” to confirm. I haven’t saved anything yet.';
     if(!current)return 'There is no open draft to save.';
     if(/tree/i.test(cmd)&&current.plan.kind!=='tree'||/workstream/i.test(cmd)&&locationOf(current.plan)!=='My work'||/document/i.test(cmd)&&!current.plan.materials?.length)

@@ -1,5 +1,9 @@
 # Luna’s product direction
 
+## Bring the paper back to the decision
+
+Keep a paper study attached to the objective, branch and edition the team used. Confirm the reading before treating it as evidence. Blank, unclear and measured zero are different. A returned document establishes that the work came back. The cause and the effect of any change still need testing.
+
 ## Start with Rowland’s objectives
 
 Ask what Rowland is here to achieve when a customer starts. A saved Lever Tree can already be the answer. My work brings chosen trees to the front and uses the same branches and records. Ask what local terms mean before building a system around them. Translate the agreed purpose into something the team can use, such as an agenda, a board and a decision route. Preserve the distinction between a proposal, a private commitment and an approved client copy.
