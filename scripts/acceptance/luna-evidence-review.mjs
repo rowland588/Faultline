@@ -384,6 +384,26 @@ try {
   await treeScreen.getByText('Close evidence').click();
   await treeScreen.getByText('End review').click();
   console.log('PASS director preview matches selected business condition, grade, proposed step and evidence independently of private actions');
+  await click('Change selection');
+  const delivery=panel.locator('.dr-delivery').filter({hasText:'different check weight'});
+  assert.equal(await delivery.getByRole('checkbox').count(),3);
+  assert.equal(await delivery.locator('input:checked').count(),0);
+  await delivery.getByLabel(/Finding .*different check weight/).check();
+  await delivery.getByLabel(/Next check .*same weight/).check();
+  assert.equal(await delivery.getByLabel(/PRIVATE call supplier/).isChecked(),false);
+  await click('Save pack');await panel.getByText('Pack saved',{exact:true}).waitFor();
+  assert.equal(packs[0].plan.collection.pack.selection.filter(v=>v.startsWith('["delivery"')).length,2);
+  await click('Preview updates (1)');
+  await board.getByText(/The night shift used/).waitFor();
+  await board.getByText(/Run the same weight/).waitFor();
+  const resultPack=unzipSync((await download()).bytes);
+  const conditionPage=strFromU8(resultPack['index.html']);
+  assert.match(conditionPage,/Variation is measured/);
+  assert.match(conditionPage,/The night shift used/);
+  assert.match(conditionPage,/Run the same weight/);
+  assert.deepEqual(Buffer.from(resultPack['Evidence/1-scales.webm']),video);
+  assert.doesNotMatch(conditionPage,/PRIVATE|Operations delivery goals|check-weight.png|delivery.png|consultant-evidence/);
+  console.log('PASS one condition update with approved finding, next check and original clip, no private task or workstream name');
   const standardId=await page.evaluate(async()=>{
     const db=await import('/src/db.ts');
     const {addLineToFactory}=await import('/src/lib/lines.ts');

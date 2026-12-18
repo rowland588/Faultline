@@ -397,7 +397,7 @@ try {
     assert.ok(await t.wide()<=0);
     await page.unroute('**/functions/v1/assist',route);
     await page.reload();await workspaceDoor(page);await click('Lever Trees');
-    await panel.getByRole('img',{name:/Release delays/}).waitFor({timeout:12000});
+    await panel.getByRole('group',{name:/Release delays/}).getByRole('button',{name:/Evidence for/}).waitFor({timeout:12000});
     console.log('PASS chat-only discussion, correction, draft, revision, save, reopen and edit in place. Separate private workstream. Simulated replies.');
     console.log('PASS simulated speech correction, tentative question, voice approval and typed resumption');
   }

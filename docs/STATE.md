@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Client pack from branch work · 17 December 2026
+
+The director update can draw from the saved condition, its selected steps and their scoped work. The selection is bound to both revisions. A single dependency offers only that action. Notes, workstream titles and unselected fields stay out of the resulting condition update. Recheck the saved choices and unzip the synthetic client package in luna-evidence-review.mjs. No outbound delivery or customer changes.
+
 ## Link a finding from Evidence · 17 December 2026
 
 Use the same evidenceLinks keys in both directions. Use purpose for the goal and stable node IDs for conditions and steps. A private saved sheet resolves current customer files separately from the approved page builder. The evidence journey exercises an uploaded clip on a step and the goal, the original capacity snapshot after the source changed, a second tree, reload and a meeting showing only the goal clip. See scripts/acceptance/luna-evidence-review.mjs. Synthetic storage only. The pack and direct A3 print still require their own checks. No storage or schema change.
