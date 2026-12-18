@@ -8,7 +8,7 @@ import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
 import {emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './tracker';
-import {meetingRequest,meetingTree,populate,readDraft,treeHandoff,writePrompt} from './treeDraft';
+import {meetingRequest,meetingTree,populate,readDraft,treeHandoff,treeProgress,writePrompt} from './treeDraft';
 import {departmentNames} from './departmentNames';
 import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal} from './workAdvice';
@@ -77,10 +77,11 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const work=parseWork(words);
   const fresh=work?.kind==='create';
   const active=async()=>!signal.aborted&&(await activeClientNow()).client===client&&!signal.aborted;
-  const ask=async(text:string,preview?:(message:string)=>void)=>{
+  const ask=async(text:string,preview?:(message:string)=>void,building=false)=>{
     if(text.length>11000||!await active())return;
-    const result=await invokeColleague({task:'colleague',today:todayISO(),
-      turns:[{role:'person',text,at:new Date().toISOString()}]},preview?raw=>preview(previewExplanation(raw)):undefined,signal,45000,false);
+    const workspace=building?'tree':preview?'objective':undefined;
+    const result=await invokeColleague({task:'colleague',today:todayISO(),workspace,
+      turns:[{role:'person',text,at:new Date().toISOString()}]},preview?raw=>preview(building?treeProgress(raw):previewExplanation(raw)):undefined,signal,45000,false);
     if(!await active()||!result.ok||result.calls?.length)return;
     return result.reply;
   };
@@ -189,9 +190,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     // A full standard meeting request can use the same local design as the
     // manual editor. Bespoke requests must retain their constraints.
     const standard=all&&!request.includes('\n')&&!/\d|\b(?:include|except|without|only|night|late|each shift|custom|specific|link|attach|merge|brief|presentation|combine|document)\b/i.test(request);
-    const reply=standard?'':await ask(writePrompt(request,all?roster:[],undefined,'')+'\n'+linkGuide);
+    if(!standard)ctx.preview?.(treeProgress(''));
+    const reply=standard?'':await ask(writePrompt(request,all?roster:[],undefined,'')+'\n'+linkGuide,ctx.preview,true);
     if(!standard&&!reply)return 'I couldn’t draft the tree. Try again with a shorter brief. Nothing saved.';
-    const draft=standard?meetingTree(roster):readDraft(reply||'',all?roster:[]);
+    const draft=standard?meetingTree(roster):readDraft(reply||'',all?roster:[],request);
     const plan=populate({...emptyPlan(),kind:'tree'},draft);
     const item={owner,customer,plan,title:draft.title,dirty:true};
     replace(reply?await extend(item,reply):item);

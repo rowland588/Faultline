@@ -1,3 +1,4 @@
+import {commercialChecks,figures} from './commercial';
 import {useDeviceReader} from '../deviceReader';
 import {inspectBranch,type BranchFacts} from './branchContext';
 import {MemoryPanel,type Notebook} from './MemoryPanel';
@@ -31,6 +32,10 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   // During an interruption keep the original draft until Stop & send succeeds.
   const [preview,setPreview]=useState<string>();
   const [partial,stream]=useState('');
+  const [asked,showAsked]=useState('');
+  const lastQuestion=history.length>=2&&history[history.length-2].startsWith('You · ')?history[history.length-2].slice(6):'';
+  const checkFor=busy?asked:lastQuestion;
+  const calculation=scope&&brief&&/\d/.test(checkFor)?commercialChecks(checkFor,busy?history:history.slice(0,-2)):undefined;
   const muted=useRef(false);
   const target=useRef(selected);target.current=selected;
   const [info,setInfo]=useState('');
@@ -46,7 +51,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   useEffect(()=>{
     const el=log.current;
     if(el)el.scrollTop=follow.current?el.scrollHeight:(draft?.top||0);
-  },[history,pending,partial,draft]);
+  },[history,pending,partial,draft,busy]);
   useEffect(()=>()=>{request.current?.abort();ear.current?.abort();ear.current=undefined;},[scope]);
   useEffect(()=>{setListening(false);},[scope]);
   const {say,stop,issue}=useDeviceReader(scope);
@@ -84,6 +89,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
     }
     muted.current=false;
     const controller=new AbortController();request.current=controller;
+    showAsked(question);
     setBusy(true);setPending(undefined);
     try{
       if(checkSnapshot && !await checkSnapshot()){
@@ -103,9 +109,9 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
       const text=brief?dayPrompt(brief,modelHistory??history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
-      const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read},brief?(part)=>{
+      const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read,...(brief&&scope?{workspace:'discussion' as const}:{})},brief?(part)=>{
         if(!controller.signal.aborted&&!/^[`{[]/.test(part.trim()))stream(part);
-      }:undefined,controller.signal);
+      }:undefined,controller.signal,45000,!(brief&&scope));
       if(controller.signal.aborted)return;
       if(latest.current!==plan||target.current!==selected){setInfo('The draft changed while Luna was answering. Ask again.');return;}
       if(!result.ok||result.calls?.length){setInfo('Luna could not answer. Try again. No changes made.');return;}
@@ -174,6 +180,10 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
     }}>
       {!history.length&&<p>{compose?'Talk through an idea or tell me what to make. I can draft a tree, link work and findings, or bring them together in a brief. You review before saving.':brief&&selected?'Ask what changed or which explanation to test. Linked extracts and readings stay local unless you include them.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
+      {calculation&&figures(calculation)&&<section className="mw-checks" aria-label="Decision checks">
+        <b>From your figures · {calculation.rate||calculation.ceiling||calculation.comparison?'requirements to verify':'check the basis'}</b>
+        {[calculation.rate,calculation.ceiling,calculation.contribution,calculation.comparison,calculation.question].map(line=>line&&<div key={line}>{line}</div>)}
+      </section>}
       {partial&&<p>Luna · {partial}</p>}
       {card?.(text=>void send(text),busy||listening||!!input.trim())}
     </div>

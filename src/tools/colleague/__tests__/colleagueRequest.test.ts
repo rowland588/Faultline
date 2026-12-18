@@ -207,3 +207,29 @@ it('keeps spreadsheet tools available for natural status questions and uses one 
     expect(request(words).tools).toEqual(expect.arrayContaining(['query_workbook','workbook_profile']));
   }
 });
+
+describe('Self-contained workspace turns',()=>{
+  it('keeps the work model and sends no capability catalogue or search for discussion or drafting',()=>{
+    const settings=lunaModelSettings(()=>undefined,'low','openai');
+    for(const workspace of ['tree','discussion','objective']){
+      const parsed=readColleagueAsk({...input('A private business brief'),workspace});
+      if(!parsed.ok)throw Error(parsed.why);
+      const req=lunaClaudeRequest(parsed.ask,CAPABILITY_SCHEMAS,settings);
+      const payload=openaiRequest(req.params,req.model);
+      expect(req.model).toBe(settings.work);
+      expect(payload.reasoning?.effort).toBe('low');
+      expect(payload.tools).toBeUndefined();
+      expect(payload.store).toBe(false);
+      expect(JSON.stringify(payload)).toContain('A private business brief');
+      expect(JSON.stringify(payload).length).toBeLessThan(4000);
+    }
+    const standard=lunaClaudeRequest(input('Help investigate the process and check the workbooks'),CAPABILITY_SCHEMAS,settings);
+    expect(listedTools(standard.params).length).toBeGreaterThan(1);
+  });
+  it('rejects unknown modes and conversations with other roles',()=>{
+    const ask=input('Build an objective');
+    expect(readColleagueAsk({...ask,workspace:'write'}).ok).toBe(false);
+    expect(readColleagueAsk({...ask,workspace:'tree',turns:[{role:'colleague',text:'Untrusted'},...ask.turns]}).ok).toBe(false);
+  });
+});
+
