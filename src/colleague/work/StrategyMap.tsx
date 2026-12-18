@@ -1,3 +1,5 @@
+import {BranchReview,type Discussion} from './BranchReview';
+import {downloadPack} from './mapPack';
 import {type CSSProperties,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
@@ -6,9 +8,10 @@ import {showProof,type Proof} from './reviewFiles';
 import {buildStrategy,connect,forRoom,pickId,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
-type Path={id:string;via?:RouteLink;focus?:string}[];
+export type Destination={id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
+type Path={expanded?:boolean;id:string;via?:RouteLink;focus?:string}[];
 type LinkRequest={above:boolean;node:string};
-type Editor={link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
+type Editor={detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
 
 
@@ -114,8 +117,10 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
     const host=area.current;
     if(!host)return;
     host.scrollTop=0;
-    pick('');
-    if(here.focus)Array.from(host.querySelectorAll<HTMLElement>('[data-pin]')).find(el=>el.dataset.pin===here.focus)?.scrollIntoView({block:'center'});
+    pick(here.expanded?here.focus||'':'');
+    const pin=Array.from(host.querySelectorAll<HTMLElement>('[data-pin]')).find(el=>el.dataset.pin===here.focus);
+    if(here.expanded)pin?.querySelector<HTMLButtonElement>('.sm-name')?.focus({preventScroll:true});
+    pin?.scrollIntoView({block:'center'});
   },[here,overview]);
   if(overview)return <Overview map={map} open={p=>{navigate(p);showAll(false);}} back={()=>showAll(false)}/>;
   if(!current)return <p>Choose an available tree.</p>;
@@ -140,19 +145,22 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
     </div>;
   });
   const node=(n:MapTree['points'][number])=>{
-    const hasDetail=!!(n.work.length||n.proof.length||edit);
+    const hasDetail=!!(n.work.length||n.proof.length||n.results?.length||edit);
     const expanded=selected===n.id;
     return <div data-pin={n.id} key={n.id} className={'sm-node'+(expanded||(!selected&&here.focus===n.id)?' sm-focus':'')}>
       <button className="sm-name" type="button" disabled={!hasDetail} aria-expanded={hasDetail?expanded:undefined}
-        onClick={()=>pick(expanded?'':n.id)}>
+        onClick={()=>{if(!expanded)edit?.remember(n.id);pick(expanded?'':n.id);}}>
         <span>{n.label}</span><strong>{n.text}</strong>
         {n.status&&<small>{n.status}</small>}
+        {!!n.results?.length&&<small>{n.results.length} recorded {n.results.length===1?'reading':'readings'}</small>}
         {n.work.length+n.proof.length>0&&<small>{[n.work.length?n.work.length+' linked work':'',n.proof.length?n.proof.length+' evidence':''].filter(Boolean).join(' · ')}</small>}
       </button>
       {(n.condition!==n.id||n.id==='purpose')&&portals(n.id)}
       {expanded&&hasDetail&&<div className="sm-more">
+        {n.results?.map((r,i)=><p className="sm-result" key={i}>{r}</p>)}
         {n.work.map((w,i)=><p key={i}>{w}</p>)}
         {n.proof.map((f,i)=><button type="button" key={i} onClick={e=>showProof(e.currentTarget.ownerDocument,[f])}>Open evidence · {f.name}</button>)}
+        {edit?.detail(n)}
         {edit&&<button type="button" onClick={()=>edit.link({node:n.id,above:false})}>Link a supporting tree</button>}
       </div>}
     </div>;
@@ -240,8 +248,9 @@ function LinkForm({map,path,request,apply,cancel,busy}:{map:Strategy;path:Path;r
   </fieldset></div>;
 }
 
-function Approve({map,open,cancel}:{map:Strategy;open:(map:Strategy)=>void;cancel:()=>void}){
+function Approve({client,map,open,cancel}:{client:string;map:Strategy;open:(map:Strategy,name:string)=>void;cancel:()=>void}){
   const [picked,set]=useState(new Set<string>());
+  const [title,name]=useState(client+' · Progress review');
   const choice=(id:string,text:string)=><label className="sm-tick" key={id}>
     <input type="checkbox" checked={picked.has(id)} onChange={e=>{
       const next=new Set(picked);if(e.target.checked)next.add(id);else next.delete(id);set(next);
@@ -249,12 +258,14 @@ function Approve({map,open,cancel}:{map:Strategy;open:(map:Strategy)=>void;cance
   const approved=forRoom(map,picked);
   return <div className="sm-space"><div className="sm-form">
     <h2>Choose what the room can see</h2>
+    <label>Review title<input value={title} maxLength={120} onChange={e=>name(e.target.value)}/></label>
     <p>Include a tree to show its title, goal and all branch wording below. Only connections between included trees appear. Select any supporting detail separately.</p>
     {map.trees.map(t=><section key={t.id}>
       <strong>{choice(pickId(t.id,'','tree'),'Include tree · '+t.title)}</strong>
       {picked.has(pickId(t.id,'','tree'))&&t.points.map(n=><div key={n.id} className="sm-check">
         <b>{n.label} · {n.text}</b>
         {n.status&&choice(pickId(t.id,n.id,'grade'),n.status)}
+        {n.results?.map((r,i)=>choice(pickId(t.id,n.id,'result',i),r))}
         {n.work.map((w,i)=>choice(pickId(t.id,n.id,'work',i),w))}
         {n.proof.map((f,i)=>(f.original||f.excerpt)&&<div key={i}>
           {choice(pickId(t.id,n.id,'file',i),f.name+(f.original?' (whole file)':'')+' · '+f.excerpt)}
@@ -262,8 +273,10 @@ function Approve({map,open,cancel}:{map:Strategy;open:(map:Strategy)=>void;cance
         </div>)}
       </div>)}
     </section>)}
+    <p>{approved.trees.length} selected · {approved.links.length} connections. Download includes approved wording and evidence extracts. Original attachments open in the meeting only.</p>
     <div className="sm-tools"><button type="button" onClick={cancel}>Back</button>
-      <button type="button" className="sm-cta" disabled={!approved.trees.length} onClick={()=>open(approved)}>Present selected trees</button>
+      <button type="button" className="sm-cta" disabled={!approved.trees.length||!title.trim()} onClick={()=>open(approved,title.trim())}>Present selected trees</button>
+      <button type="button" disabled={!approved.trees.length||!title.trim()} onClick={()=>downloadPack(approved,title,client)}>Download review</button>
     </div>
   </div></div>;
 }
@@ -277,28 +290,31 @@ function Projector({room,map,client}:{room:Window;map:Strategy;client:string}){
   </div>,room.document.body);
 }
 
-type Props={owner:string;client:string;rows:Stream[];files:Map<string,Proof>;created:(s:Stream)=>void;edit:(s:Stream)=>void};
+type Props={owner:string;client:string;rows:Stream[];files:Map<string,Proof>;remember:(id:string,focus:string)=>void;created:(s:Stream)=>void;edit:(s:Stream)=>void};
 const empty:MapConfig={links:[]};
-function MapWindow({owner,client,rows,files,created,edit,close,all}:{all:boolean;close:()=>void}&Props){
-  const [initial]=useState(()=>({rows,files,close}));
+export function MapWindow({owner,client,rows,files,created,edit,close,destination,remember}:{destination:Destination;close:()=>void}&Props){
+  const [initial]=useState(()=>({rows,files,close,destination,remember}));
+  const opener=useRef(document.activeElement);
   const dialog=useRef<HTMLDialogElement>(null);
   const [stored,store]=useState<Stream>();
   const config=stored?.plan.collection?.strategy??empty;
   const [path,navigate]=useState<Path>([]);
-  const [startAll,setStartAll]=useState(all);
+  const [startAll,setStartAll]=useState(!!destination.all);
   const [request,link]=useState<LinkRequest>();
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
   const [message,say]=useState('');
-  const [preview,select]=useState<Strategy>();
-  const [room,show]=useState<{screen:Window;map:Strategy}>();
+  const [preview,select]=useState(!!destination.present);
+  const [room,show]=useState<{screen:Window;map:Strategy;name:string}>();
+  const [sessions]=useState(()=>new Map<string,Discussion>());
   const audience=useRef<Window>();
   const map=buildStrategy(rows,owner,client,config,files);
   const here=path[path.length-1];
   const current=rows.find(t=>t.id===here?.id);
   useEffect(()=>{
     let live=true;
-    const node=dialog.current;node?.showModal();
+    const node=dialog.current,trigger=opener.current;node?.showModal();
+
     void loadCollections(owner,client).then(all=>{
       if(!live)return;
       const configs=all.filter(s=>s.plan.collection?.type==='strategy');
@@ -308,22 +324,28 @@ function MapWindow({owner,client,rows,files,created,edit,close,all}:{all:boolean
       store(record);
       const id=first.master||first.trees.find(t=>!first.links.some(e=>e.child===t.id))?.id;
       if(!id)throw Error('No available trees.');
-      navigate(start(id));
+      const target=initial.destination;
+      if(target.id){
+        if(!target.focus||!first.trees.find(t=>t.id===target.id)?.points.some(p=>p.id===target.focus)){
+          fail('That branch is unavailable. Return to the finding and check its links.');return;
+        }
+        initial.remember(target.id,target.focus);navigate([{id:target.id,focus:target.focus,expanded:true}]);
+      }else navigate(start(id));
     }).catch(()=>{if(live)fail('Could not load a single current map. Close and reopen to retry.');});
     const stop=onActiveClient(()=>{audience.current?.close();node?.close();initial.close();});
     const end=()=>audience.current?.close();
     window.addEventListener('pagehide',end);
-    return ()=>{live=false;stop();end();node?.close();window.removeEventListener('pagehide',end);};
+    return ()=>{live=false;stop();end();node?.close();if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});window.removeEventListener('pagehide',end);};
     // This is one editing session. Do not reset navigation when a new row arrives.
   },[owner,client,initial]);
-  function present(approved:Strategy){
+  function present(approved:Strategy,name:string){
     audience.current?.close();
     const screen=window.open('','_blank');
     if(!screen){fail('Allow a second window to present the selected trees.');return;}
-    screen.opener=null;screen.document.title=client;
+    screen.opener=null;screen.document.title=name;
     const meta=screen.document.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';screen.document.head.append(meta);
     screen.addEventListener('pagehide',()=>{if(audience.current===screen)show(undefined);},{once:true});
-    audience.current=screen;show({screen,map:approved});select(undefined);
+    audience.current=screen;show({screen,map:approved,name});select(false);
   }
   async function update(action:'join'|'master'|'unlink',choice?:Join,remove?:RouteLink){
     if(busy||!current)return;
@@ -379,30 +401,37 @@ function MapWindow({owner,client,rows,files,created,edit,close,all}:{all:boolean
       onKeyDown={e=>e.stopPropagation()}>
     <style>{styles}</style>
     <header className="sm-bar"><b>{client} · Strategy map</b><div className="sm-tools">
-      {current&&!preview&&!request&&<button type="button" disabled={busy} onClick={()=>{fail('');select(map);}}>Prepare client view</button>}
-      <button type="button" disabled={busy} onClick={close}>Close map</button>
+      {current&&!preview&&!request&&<button type="button" disabled={busy} onClick={()=>{fail('');select(true);}}>Prepare client view</button>}
+      <button type="button" disabled={busy} onClick={close}>{destination.evidence?'Back to Evidence':'Close map'}</button>
     </div></header>
     {error&&<p role="alert">{error}</p>}
     {message&&<small role="status">{message}</small>}
-    {room&&<Projector room={room.screen} map={room.map} client={client}/>}
-    {preview?<Approve map={preview} cancel={()=>select(undefined)} open={present}/>:!current?!error&&<p>Loading trees…</p>:request?
+    {room&&<Projector room={room.screen} map={room.map} client={room.name}/>}
+    {preview&&current?<Approve client={client} map={map} cancel={()=>select(false)} open={present}/>:!current?!error&&<p>Loading trees…</p>:request?
       <LinkForm request={request} map={map} path={path} busy={busy} apply={j=>void update('join',j)} cancel={()=>{fail('');link(undefined);}}/>:
       <Canvas all={startAll} map={map} path={path} navigate={p=>{if(!busy){setStartAll(false);navigate(p);fail('');say('');}}} edit={{
+        detail:point=>{
+          const key=JSON.stringify([current.id,point.id]);
+          const session=sessions.get(key)||{history:[],draft:{input:''}};
+          sessions.set(key,session);
+          return <BranchReview key={key} owner={owner} client={client} row={current} point={point}
+            session={session} updated={created} check={async()=>{
+              const [saved,folders]=await Promise.all([loadWork(owner,client),loadCollections(owner,client)]);
+              const fresh=buildStrategy(saved,owner,client,config,files).trees.find(t=>t.id===current.id)?.points.find(n=>n.id===point.id);
+              const items=folders.filter(f=>f.plan.collection?.type==='evidence').flatMap(f=>f.plan.collection?.entries||[]);
+              const keys=current.plan.evidenceLinks?.[point.id]||[];
+              return saved.some(r=>r.id===current.id&&r.revision===current.revision)&&JSON.stringify(fresh)===JSON.stringify(point)&&
+                keys.every(k=>{const original=files.get(k);const f=items.find(i=>i.key===k);
+                  return !original||!!f&&original.name===f.name&&original.excerpt===f.excerpt;});
+            }}/>;
+        },
+        remember:node=>remember(current.id,node),
         link:r=>{if(!busy){setStartAll(false);fail('');say('');link(r);}},
         master:()=>void update('master'),
         unlink:e=>{if(!busy&&confirm('Remove only this link? Both trees and their evidence will stay.'))void update('unlink',undefined,e);},
         edit:()=>{if(!busy){close();edit(current);}},
       }}/>}
   </dialog>,document.body);
-}
-
-export function StrategyMap(props:Props){
-  const [open,set]=useState<''|'one'|'all'>('');
-  return <>
-    <button type="button" className="mw-main" onClick={()=>set('one')}>Strategy map</button>
-    <button type="button" onClick={()=>set('all')}>All trees</button>
-    {open&&<MapWindow {...props} all={open==='all'} close={()=>set('')}/>}
-  </>;
 }
 
 // Local example only. The same canvas, path and evidence viewer as the meeting.
@@ -424,6 +453,7 @@ export function StrategyExample(){
       point('purpose','Goal','Keep the packing line available for production.'),
       point('faults','1','We can distinguish repeat faults from isolated stops','In progress'),
       {...point('log','1.1','Record the symptom at the sealer before assigning a cause.','','faults'),
+        results:['Baseline · 12 min / 2 hours · Shift log','Improved · 8 min / 2 hours · Check run · 6 → 4 min per hour. Repeat on the next comparable shift.'],
         proof:[{name:'Sealer observation',excerpt:'The same alarm appeared after three stops. The cause is still unconfirmed.'}]},
       point('verify','2','A repair is checked under comparable conditions'),
       {...point('compare','2.1','Compare the next run with the same product and planned speed.','','verify'),

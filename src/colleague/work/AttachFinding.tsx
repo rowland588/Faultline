@@ -6,7 +6,7 @@ import type {Stream} from './tracker';
 export type TreeTarget={
   plans:Stream[];
   attach:(row:Stream,node:string,item:Finding)=>Promise<void>;
-  openTree:(row:Stream)=>void;
+  openTree:(row:Stream,node:string)=>void;
 };
 
 function places(tree:Stream){
@@ -32,8 +32,9 @@ export function AttachFinding({item,plans,attach,openTree}:TreeTarget & {item:Fi
       const links=places(tree).filter(n=>linked(tree,n.id));
       return links.length>0&&<div key={tree.id} className="mw-linked-proof">
         <b>{tree.title}</b>
-        {links.map(n=><span key={n.id}>{n.label}</span>)}
-        <button type="button" disabled={busy} onClick={()=>openTree(tree)}>Open linked tree</button>
+        {links.map(n=><button type="button" key={n.id} disabled={busy} onClick={()=>openTree(tree,n.id)}>
+          Open linked tree · {n.label}
+        </button>)}
       </div>;
     })}
     {choosing?<div className="mw-link-picker">

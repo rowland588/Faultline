@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## From Evidence to a decision · 18 December 2026
+
+Open a saved finding from the chat receipt or follow its named link from Evidence. Back to Evidence returns to the original filters and focus. In Lever Trees, choose the title or a phone branch to open the map. Resume returns to the last selected point for this customer in this browser tab. Print A3 remains beside Open visual tree. More holds briefing, composition and legacy review actions. Tree options holds the individual edit, preview and removal controls.
+
+From an expanded point, Check impact records a dated baseline, unit, total exposure, operating basis, direction and source. Reopen for a comparable trial and record the change. Ask Luna works with that branch. Including measurement details and finding extracts in a model request requires a private choice. Original attachments stay out. Review and edit the reply before saving a one-page brief to Documents.
+
+Present opens a private selection with no preselected trees. Review the branch wording and individually select any results, status, evidence and work. The named printable HTML download uses the same approved text and excerpts as the meeting. Original attachments are available in the interactive meeting only when selected. No client messages are sent.
+
 ## Strategy map · 18 December 2026
 
 All trees shows one card per tree, numbered connections and the two exact branch phrases in the side list. Independent trees remain visible. Fit all for an overview, enlarge for detail, trace a tree or open a connection. A presentation containing multiple selected trees opens on their filtered overview. Returning to All trees preserves the approved set.

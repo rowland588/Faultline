@@ -1,6 +1,7 @@
 import {MarkPhoto} from '../ui/PhotoTool';
 import { photoDraft, keepQuestion, recoverQuestion } from '../lib/photoDraft';
-import {filingRequest,fileFromChat} from '../colleague/work/collection';
+import {showProof} from '../colleague/work/reviewFiles';
+import {filingRequest,fileFromChat,filedProof} from '../colleague/work/collection';
 import {manufacturingBrief} from '../colleague/manufacturing';
 import {VoicePhoto} from '../colleague/VoiceThread';
 import {opensPartnerWalk,startPartner} from '../colleague/walkPartner';
@@ -2109,6 +2110,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
      line's own machine and a reason, "running again", "undo that" — run the same capability Luna would have asked for, and its own
      sentence is the answer. Nothing is sent to the AI service. Anything else, or a capability that refuses, goes to Luna as before. */
   /* WHAT THE APP ANSWERED ITSELF (walk report, hand over): kept as her reply, shown beside on a desk, and said when the person is talking */
+  const [receipt,setReceipt]=useState<{owner:string;client:string;key:string;cid:string;words:string}>();
   const saidByCode = async (cid: string, wr: { words: string; greeting?:boolean; walkOrigin?:ColleagueTurn['walkOrigin']; walkAdvice?:boolean; walkPhotoId?:string; documentPlace?:string; trial?: TrialReading; artifact?: { id: string; title: string } }, spokenNow: boolean, started?:number) => {
     const ms = started === undefined ? undefined : Math.max(0,Math.round(performance.now()-started));
     await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: wr.words, ...(wr.walkOrigin?{walkOrigin:wr.walkOrigin}:{byCode:true}), ...(wr.walkPhotoId?{walkPhotoId:wr.walkPhotoId}:{}), ...(wr.walkAdvice?{walkAdvice:true}:{}), ...(ms !== undefined ? {timing:{firstTextMs:ms,completeMs:ms,rounds:wr.walkOrigin?1:0}} : {}), ...(wr.documentPlace ? {documentPlace:wr.documentPlace} : {}), ...(wr.trial ? { trial:wr.trial } : {}), ...(wr.artifact ? { artifactId: wr.artifact.id } : {}) } as ColleagueTurn);
@@ -2130,7 +2132,10 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
       const filing=filingRequest(text);
       if(filing){
         const focus=workOpen && (work?.kind==='artifact'||work?.kind==='convreport')?work.id:undefined;
-        const words=await fileFromChat(filing,session?.user.id||'',cid,focus);
+        const owner=session?.user.id||'';
+        let result:{client:string;key:string}|undefined;
+        const words=await fileFromChat(filing,owner,cid,focus,(client,key)=>{result={client,key};});
+        setReceipt(result?{...result,owner,cid,words}:undefined);
         await saidByCode(cid,{words},spokenNow,started);
         return true;
       }
@@ -3773,6 +3778,14 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
             : <PersonTurn cid={sid.current} key={t.id} t={t} label={labels.get(t.id)} />))}
+          {receipt&&receipt.cid===sid.current&&receipt.owner===session?.user.id&&receipt.client===dashboardCustomer&&
+            turns[turns.length-1]?.text===receipt.words&&<li><button type="button" className="btn" onClick={async e=>{
+              const source=e.currentTarget;
+              const proof=await filedProof(receipt.owner,receipt.client,receipt.key).catch(()=>undefined);
+              if(!source.isConnected)return;
+              if(proof)showProof(document,[proof]);
+              else showProof(document,[{name:'Finding unavailable',excerpt:'Reopen Evidence and check the current customer.'}]);
+            }}>Open saved finding</button></li>}
         </ol>
 
         <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>

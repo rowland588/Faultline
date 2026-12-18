@@ -51,7 +51,7 @@ export function filingRequest(words:string):FileTo|undefined{
   if(/^[\p{L}\p{N} ’'-]+ (?:review|presentation|meeting)$/iu.test(target))return draft(target);
 }
 
-export async function fileFromChat(to:FileTo,owner:string,cid?:string,focus?:string){
+export async function fileFromChat(to:FileTo,owner:string,cid?:string,focus?:string,receipt?:(client:string,key:string)=>void){
   try{
     const client=(await activeClientNow()).client;
     if(!client||!owner)return 'Choose the customer first. Nothing filed.';
@@ -63,6 +63,17 @@ export async function fileFromChat(to:FileTo,owner:string,cid?:string,focus?:str
     if(unique.length!==1)return unique.length?'Which one? Open the one you want, then ask me again.':'Open a saved document or dashboard for '+client+' first. Nothing filed.';
     const s=unique[0];
     const result=await fileItem(owner,client,to,s);
+    if(to.type==='evidence')receipt?.(client,keyOf(s));
     return '“'+s.name+'” '+(result.existing?'is already in ':'saved in ')+client+' · '+to.title+'. '+(to.type==='presentation'?'Private draft. Nothing presented.':'The original stays where it was.');
   }catch(e){return e instanceof Error?e.message:'Could not confirm filing. Check the workspace.';}
+}
+
+// Resolve by identity again at open time. Never put finding content into the transcript.
+export async function filedProof(owner:string,client:string,key:string){
+  if(!owner||!client||(await activeClientNow()).client!==client)return;
+  const {customerFiles}=await import('./CustomerFiles');
+  const [rows,files]=await Promise.all([loadCollections(owner,client),customerFiles(client,false,true)]);
+  const entry=findCollection(rows,evidence)?.plan.collection?.entries.find(f=>f.key===key);
+  if(!entry||!files.some(f=>keyOf(f)===key)||(await activeClientNow()).client!==client)return;
+  return {name:entry.name,excerpt:entry.excerpt};
 }

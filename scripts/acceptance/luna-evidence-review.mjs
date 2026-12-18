@@ -31,7 +31,15 @@ try {
 
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
-  const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
+  const click=async name=>{
+    const button=panel.getByRole('button',{name,exact:true});
+    if(['Client review','Client pack','Strategy map','Open briefing →','Create with Luna','Preview for client','Delete Lever Tree'].includes(name)&&!await button.first().isVisible()){
+      const group=['Preview for client','Delete Lever Tree'].includes(name)?'.mw-tree-heading':'.mw-launch';
+      const more=panel.locator(group+' details.mw-options:not([open]) summary').first();
+      if(await more.isVisible())await more.click();
+    }
+    await button.click({timeout:15000});
+  };
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
@@ -481,6 +489,9 @@ try {
   assert.ok(saved.plan.evidenceLinks[saved.plan.conditions[0].id].includes(snapshot.key));
   assert.equal(uploads.length,uploadCount);
   await capacityLinks.getByRole('button',{name:'Open linked tree'}).click();
+  const jump=page.getByRole('dialog',{name:'Strategy map'});
+  await jump.getByRole('button',{name:'Back to Evidence'}).click();
+  await click('Lever Trees');
   const goalBadge=panel.getByRole('button',{name:'Evidence for Reduce giveaway'});
   await goalBadge.click({timeout:12000});
   await page.locator('dialog video').waitFor();
@@ -492,6 +503,7 @@ try {
   await page.getByText('Close evidence').click();
   await page.setViewportSize({width:1360,height:880});
   const strategy=panel.locator('.mw-plan-page').filter({has:page.getByRole('button',{name:'Evidence for Reduce giveaway'})});
+  await strategy.getByText('Tree options',{exact:true}).click();
   await strategy.getByRole('button',{name:'Preview for client'}).click();
   const goalConsent=panel.getByLabel(/Show evidence on goal .*scales.webm/);
   await goalConsent.waitFor();
