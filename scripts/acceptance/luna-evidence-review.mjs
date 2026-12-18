@@ -794,14 +794,20 @@ try {
   await click('Apply changes');await click('Hide Luna');
   assert.equal(rows.length,beforeWrite);
   await click('Save tree');
-  await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  async function checkMeeting(){
+    const compact=panel.getByRole('group',{name:/Meeting design for every shift/});
+    await compact.getByText('Every shift knows the risks',{exact:true}).waitFor({timeout:10000});
+    await compact.getByText('View A3 layout',{exact:true}).click();
+    await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  }
+  await checkMeeting();
   const written=rows.find(s=>s.title==='Meeting design for every shift').plan;
   assert.equal(written.kind,'tree');assert.equal(written.conditions.length,5);
   assert.equal(written.conditions[0].text,'Every shift knows the risks');
   assert.equal(written.actions.length,0);
   for(const step of ['Engineering ·','Dispatch ·','Night lead verifies'])assert.ok(written.steps.some(s=>s.what.startsWith(step)));
   await page.reload();await workspaceDoor(page);await click('Lever Trees');
-  await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  await checkMeeting();
   await page.setViewportSize({width:1366,height:900});
   await click('Create with Luna');
   await writer.getByLabel('What does the business need?').fill('Build a lever tree for dispatch accuracy');

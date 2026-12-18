@@ -534,6 +534,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
                     {linked.length} {linked.length===1?'finding':'findings'}</button>}
                 </div>;
               })}
+              {s.plan.outcome&&!!s.plan.conditions?.length&&<details className="mw-paper-copy">
+                <summary>View A3 layout</summary>
+                <Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>
+              </details>}
             </div>:s.plan.outcome&&!!s.plan.conditions?.length&&<Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>}
             {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
             <AttachedWork row={s} sources={personal} open={openSource}/>

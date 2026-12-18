@@ -295,3 +295,4 @@ dialog.mw.mw-space[open] {
  .mw-space .mw-tree-heading{padding:12px 4px}
 }
 .mw-space .mw-read-tree button strong{color:var(--ink)}
+.mw-space .mw-paper-copy summary{cursor:pointer;min-height:44px;padding:12px;color:var(--accent);font-weight:650}

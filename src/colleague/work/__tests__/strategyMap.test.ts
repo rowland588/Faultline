@@ -81,7 +81,7 @@ it('lays out a shared child once below both parents and independent work apart',
 import {compareReadings,appendReading,resultLines,type Reading} from '../branchResults';
 import {packHtml} from '../mapPack';
 
-const base:Reading={id:'a',date:'2026-07-01',at:1,node:'sample',subject:'Sample weights',metric:'Rejects',unit:'kg',per:'tonne',
+const base:Reading={id:'a',date:'2026-07-01',at:'2026-07-01T09:00:00Z',node:'sample',subject:'Sample weights',metric:'Rejects',unit:'kg',per:'tonne',
   higher:false,amount:12,exposure:2,source:'Weigher',basis:'SKU 31',change:''};
 const after:Reading={...base,id:'b',baseline:'a',date:'2026-07-02',amount:8,exposure:1,source:'Recheck',change:'New feeder'};
 it('normalises before evaluating impact and retains failures and improved trials',()=>{
