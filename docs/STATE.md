@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Choosing a study and reviewing the return · 18 December 2026
+
+My work recommends a study method for the selected decision and requests a short first reply on the existing OpenAI stream. Completed explanations can appear before the document. Stop preserves the request and interrupted streams do not automatically repeat the call. This improves feedback and makes no promise about provider latency.
+
+A checked sheet gets a private local review in Evidence and on its original branch. The review uses corrected cells, checks for incomplete rows and totals, distinguishes a weight share from a rate and gives a specific follow-up. Say “Show the returned waste sheet” in the room demo. The synthetic example gives Packing 2.4 of 3.5 kg, or 68.6%. Check where the material arose and match throughput before making a change. Automated coverage includes the room demo, stream interruption and the mobile correction and follow-up journey in luna-evidence-chat. The recorded replies from 50362369289 support replay only. No further provider trials or physical handwriting claims.
+
 ## Study drafts and paper layout · 18 December 2026
 
 The live OpenAI test in run 50362369289 matched all 13 entries and the edition on one digitally filled example. The chat dropped the explanation and the printed sheet repeated header fields. This change uses the draft reply in chat, removes duplicate destination lines on revision and separates blank run details on print. The recorded replies support local regression checks without a new provider request. No evidence yet for handwriting, a physical printer or shorter provider latency.

@@ -1,3 +1,4 @@
+import {reviewStudy} from './work/studyReview';
 import {meetingTree} from './work/treeDraft';
 import { asksWhichLoss, briefingRequest } from './presentAsk';
 import { conversationWindow } from './conversationWindow';
@@ -80,7 +81,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -300,6 +301,15 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\breturned waste sheet\b/.test(s)) {
+    const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));
+    const review=reviewStudy({tree:'demo',node:'sample',document:'example',page:0,digest:'example',
+      columns:['Location','Waste type','Waste (kg)'],fields:[],rows,original:rows});
+    if(review)return {...state,playing:false,view:'analysis',analysis:{question:'Example · Returned waste sheet',rows:[
+      {label:'Checked entries',value:review.finding},{label:'Other explanations',value:review.limit},
+      {label:'Next check',value:review.next}
+    ]},words:[review.finding,review.limit,review.next].join(' ')};
   }
   if (/\bclient brief\b/.test(s)) {
     const jams=entries('Jams');

@@ -67,6 +67,15 @@ describe('invokeColleague, as a stream', () => {
   beforeEach(() => { invoke.mockReset(); vi.stubGlobal('navigator', { onLine: true }); });
   const body = { task: 'colleague' as const, turns: [{ role: 'person' as const, text: 'What is open?', at: 'now' }], today: 'today' };
 
+  it('can stop after a broken draft stream without a second request', async () => {
+    invoke.mockResolvedValueOnce({data:new Response(streamOf([ev({delta:'Partial.'})],true)),error:null});
+    const seen:string[]=[];
+    const result=await invokeColleague(body,text=>seen.push(text),undefined,45000,false);
+    expect(result.ok).toBe(false);
+    expect(seen).toEqual(['Partial.','']);
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('accepts a completed turn once even when the connection breaks after its final event', async () => {
     invoke.mockResolvedValueOnce({data:new Response(streamOf([ev(FINAL)],true)),error:null});
     const result = await invokeColleague(body, vi.fn());

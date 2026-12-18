@@ -14,7 +14,7 @@ import type {Plan} from './tracker';
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;top?:number;follow?:boolean};
 export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  modelHistory?:string[];compose?:(words:string,signal:AbortSignal)=>Promise<string|undefined>;
+  modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
   draft?:TalkDraft;branches?:BranchFacts;scope?:string;
@@ -91,7 +91,9 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
       }
       if(controller.signal.aborted)return;
       const notes=(book||daily)?quickAnswer(command,daily??recall(plan,current?.id)):undefined;
-      const immediate=quickReview?.(command,question)||await compose?.(question,controller.signal)||(branches&&inspectBranch(command,branches,notes))||notes;
+      const immediate=quickReview?.(command,question)||await compose?.(question,controller.signal,message=>{
+        if(!controller.signal.aborted&&request.current===controller)stream(message);
+      })||(branches&&inspectBranch(command,branches,notes))||notes;
       if(controller.signal.aborted)return;
       if(immediate){
         setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');

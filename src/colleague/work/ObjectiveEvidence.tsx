@@ -1,3 +1,5 @@
+import {branchReturns} from './studyReview';
+import {StudyReview} from './StudyReviewPanel';
 import {useState,useEffect} from 'react';
 import type {Stream} from './tracker';
 import type {Finding} from './collection';
@@ -6,8 +8,8 @@ import {findingBranches} from './objectives';
 
 // Titles and excerpts are displayed locally. Selection is temporary and
 // distinct from a saved link, proof of an outcome or consent to present.
-export function ObjectiveEvidence({owner,client,row,selected,choose,disabled}:{
-  owner:string;client:string;row:Stream;selected:Finding[];choose:(next:Finding[])=>void;disabled:boolean;
+export function ObjectiveEvidence({owner,client,row,node,selected,choose,disabled}:{
+  owner:string;client:string;row:Stream;node:string;selected:Finding[];choose:(next:Finding[])=>void;disabled:boolean;
 }){
   const [available,show]=useState<Finding[]>();
   const [query,search]=useState('');
@@ -26,7 +28,17 @@ export function ObjectiveEvidence({owner,client,row,selected,choose,disabled}:{
   if(!available.length&&!missing)return null;
   const list=[...linked,...available.filter(f=>!attached.includes(f.key))].filter(f=>
     (f.name+' '+(f.folder||'')).toLowerCase().includes(query.toLowerCase()));
-  return <details className="obj-proof">
+  const returns=branchReturns(row,node,linked);
+  const latest=returns[0];
+  const using=latest&&selected.some(f=>f.key===latest.key);
+  return <>{latest?.receipt&&<section className="study-follow" aria-label="Latest returned study">
+    <small>{returns.length>1?'Most recently filed · ':''}{latest.name}</small>
+    <StudyReview receipt={latest.receipt}/>
+    <button type="button" disabled={disabled||(!using&&selected.length>=3)} aria-pressed={using}
+      onClick={()=>choose(using?selected.filter(x=>x.key!==latest.key):[...selected,latest])}>
+      {using?'Remove from chat context':'Use these readings in chat'}</button>
+  </section>}
+  <details className="obj-proof">
     <summary>Evidence · {linked.length} linked{selected.length?' · '+selected.length+' selected':''}</summary>
     {missing&&<p>A linked finding is unavailable. Check the saved evidence.</p>}
     <p>Choose excerpts to use with Luna. To link one, tell Luna which branch it supports. Review before saving.</p>
@@ -44,5 +56,5 @@ export function ObjectiveEvidence({owner,client,row,selected,choose,disabled}:{
     {list.length>20&&<small>Showing the first 20. Search to narrow the list.</small>}
     {!list.length&&<small>No available findings match.</small>}
     {!!selected.length&&<button type="button" disabled={disabled} onClick={()=>choose([])}>Clear selection</button>}
-  </details>;
+  </details></>;
 }

@@ -38,11 +38,15 @@ export function readPhoto(reply:string,row:Stream,digest:string):Receipt{
 export const fieldNames=['Date','Area / line','Shift','Observer'];
 export const isKg=(title:string)=>/\bkg\b/i.test(title)&&!/(?:\/|\bper\b|%)/i.test(title);
 export const unclear=(value:string,column='')=>/[?？]/.test(value)||!!value&&isKg(column)&&!/^\d{1,8}(?:\.\d{1,3})?$/.test(value);
+export const hasTotalRow=(r:Receipt)=>r.rows.some(v=>v.cells.some(s=>
+  /^(?:(?:grand|sub)[- ]?)?totals?(?: waste)?[:.]?$/i.test(s.trim())));
 export function summary(r:Receipt){
   if(r.fields.some(s=>unclear(s))||r.rows.some(v=>v.cells.some((s,i)=>unclear(s,r.columns[i]))))
     return {error:'Check the highlighted entries. Enter weights as numbers in kg or leave unreadable cells blank.'};
   if(!r.rows.some(v=>v.cells.some(s=>s.trim())))return {error:'No readings to file.'};
-  const totals=r.columns.flatMap((title,i)=>{
+  const totals=hasTotalRow(r)&&r.columns.some(isKg)
+    ?['Check the total row against individual entries. No weights have been added.']
+    :r.columns.flatMap((title,i)=>{
     if(!isKg(title))return [];
     const cells=r.rows.map(v=>v.cells[i]).filter(Boolean);
     const grams=cells.reduce((a,v)=>a+Math.round(Number(v)*1000),0);

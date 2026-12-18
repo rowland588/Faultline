@@ -52,16 +52,17 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
   const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
     session.item=next;selectEdition(undefined);focus(next);};
-  const run=async(words:string,signal:AbortSignal)=>{
+  const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     wait(true);
     try{
-      if(accepts&&objective&&!objective.dirty&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
+      if(accepts&&objective&&!objective.dirty&&!excerpts.length&&
+        !/\b(?:what|which|why|how|when|where|explain|analyse|analyze|compare|interpret|summari[sz]e|findings|results|recommend|review|next)\b/i.test(words)&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
         /\b(?:returned|filled (?:in|out)|handed (?:it )?back|completed (?:form|sheet|study|document)|sheet (?:is )?back)\b/i.test(words)&&
         /\b(?:photo|page|sheet|document|form|study|paper|this|it)\b/i.test(words)){
         receive(true);
         return 'Choose the full page. I’ll check the printed edition and show you the entries before filing.';
       }
-      return await compose({node,point,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
+      return await compose({node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
@@ -176,7 +177,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
           </>}
-          {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} row={{...objective.base,plan:objective.plan}}
+          {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} node={node} row={{...objective.base,plan:objective.plan}}
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
           {item.plan.materials?.length&&(!desk||item.dirty||item.plan.materials[0]===edition)?<details key={item.plan.materials[0].id}>

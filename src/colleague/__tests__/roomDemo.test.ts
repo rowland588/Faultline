@@ -8,6 +8,14 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('reviews a returned waste sheet using checked entries',async()=>{
+    const words='Show the returned waste sheet';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.words).toContain('Packing recorded 2.4 kg of 3.5 kg (68.6%)');
+    expect(answer?.analysis?.rows[1].value).toContain('transferred');
+    expect(answer?.analysis?.rows[2].value).toContain('per tonne');
+  });
   it('turns the demo log into a decision and a test for the client',async()=>{
     const words='Prepare a client brief';
     expect(demoVoiceChoice(words)).toBe(true);

@@ -1,5 +1,6 @@
 import type {Finding} from './collection';
-import {draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
+import {studyMethod} from './studyDesign';
+import {previewExplanation,draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
 import {manufacturingBrief} from '../manufacturing';
 import {connect,combined,indexFor,stamp,linkGuide,materialGuide,LinkError} from './workspaceLinks';
 import {customerKey} from '../../lib/customers';
@@ -18,6 +19,7 @@ export type WorkspaceDraft={
 };
 export type Choice={kind:string;ids:string[]};
 type Context={
+  preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
   choice?:Choice;choose?:(next?:Choice)=>void;
   owner:string;client:string;rows:Stream[];history:string[];current?:WorkspaceDraft;
@@ -75,10 +77,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const work=parseWork(words);
   const fresh=work?.kind==='create';
   const active=async()=>!signal.aborted&&(await activeClientNow()).client===client&&!signal.aborted;
-  const ask=async(text:string)=>{
+  const ask=async(text:string,preview?:(message:string)=>void)=>{
     if(text.length>11000||!await active())return;
     const result=await invokeColleague({task:'colleague',today:todayISO(),
-      turns:[{role:'person',text,at:new Date().toISOString()}]},undefined,signal);
+      turns:[{role:'person',text,at:new Date().toISOString()}]},preview?raw=>preview(previewExplanation(raw)):undefined,signal,45000,false);
     if(!await active()||!result.ok||result.calls?.length)return;
     return result.reply;
   };
@@ -230,7 +232,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'The finding changed. Refresh the workspace and check the excerpt before continuing.';
     const text=objectiveMessage({...current.base,plan:current.plan},words,history,recent,selected,point.id);
     if(text.length>11000)return 'This tree and discussion are too long to send together. Open the relevant branch and ask about it directly.';
-    const raw=await ask(text);
+    const method=studyMethod(words,point.text,recent?JSON.stringify(recent):'');
+    const hint=method?'Suggested method · '+method.name+'. '+method.reason:'';
+    if(hint)ctx.preview?.(hint);
+    const raw=await ask(text,ctx.preview?reply=>ctx.preview?.(reply||hint):undefined);
     if(!raw)return 'I couldn’t complete that request. The saved objective is unchanged.';
     const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
     const material=data.material??data.changes?.material;
@@ -243,6 +248,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const d=material&&current.materialDraft?{...current,plan:{...current.plan,materials:current.base.plan.materials},
       changes:current.changes?.filter(c=>!c.startsWith('Documents · ')&&!c.startsWith('Save to '))}:current;
     const next=await extend(d,JSON.stringify({material,links}));
+    if(!await active())return changed;
     const origin=material&&next.plan.materials?.[0]?.origin;
     if(origin){
       origin.node=point.id;origin.subject=point.text;

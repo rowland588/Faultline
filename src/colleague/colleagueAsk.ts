@@ -182,7 +182,7 @@ export async function readColleagueStream(body: ReadableStream<Uint8Array> | nul
 
 /** THE GATEWAY ASKED — its answer read, every failure said in words. With `onText`, asked as a stream and the round's words
  *  handed on as they are written; a stream that fails (cut off, unreadable, no final answer) is asked once more whole. */
-export async function invokeColleague(body: ColleagueBody, onText?: (soFar: string) => void, signal?: AbortSignal, silenceMs = 45000): Promise<GatewayAnswer> {
+export async function invokeColleague(body: ColleagueBody, onText?: (soFar: string) => void, signal?: AbortSignal, silenceMs = 45000, retryStream = true): Promise<GatewayAnswer> {
   if (!supabase) return { ok: false, off: true, why: NO_CLOUD };
   if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true, why: NO_SIGNAL };
   if (signal?.aborted) return { ok: false, why: STOPPED };
@@ -211,14 +211,14 @@ export async function invokeColleague(body: ColleagueBody, onText?: (soFar: stri
       if (text && text !== previous) reset();
       previous = text;
       onText(text);
-    } : undefined,active.signal)]);
+    } : undefined,active.signal,retryStream)]);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort',stop);
   }
 }
 
-async function requestRound(body: ColleagueBody,onText?: (soFar:string)=>void,signal?:AbortSignal):Promise<GatewayAnswer> {
+async function requestRound(body: ColleagueBody,onText?: (soFar:string)=>void,signal?:AbortSignal,retryStream=true):Promise<GatewayAnswer> {
   const { stream: _s, ...plain } = body; void _s;
   if (onText) {
     const streamed = await askStreamed(plain, onText, signal);
@@ -226,6 +226,7 @@ async function requestRound(body: ColleagueBody,onText?: (soFar:string)=>void,si
     if (streamed) return streamed;
     /* the stream failed: what it showed is taken back, and the same round asked whole, once */
     onText('');
+    if (!retryStream) return { ok:false, why:'The answer was interrupted. Review the draft and try again.' };
     if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true, why: NO_SIGNAL };
   }
   return askWhole(plain, signal);

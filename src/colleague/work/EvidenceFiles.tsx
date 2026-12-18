@@ -1,3 +1,4 @@
+import {StudyReview} from './StudyReviewPanel';
 import {MarkPhoto} from '../../ui/PhotoTool';
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../cloud/client';
@@ -72,6 +73,7 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   if(!file||!mime)return null;
   return <div className="mw-original">
     {item.receipt&&<details><summary>Checked readings · {item.receipt.rows.length} rows</summary>
+      <StudyReview receipt={item.receipt}/>
       {item.receipt.rows.map(r=><p key={r.run}><b>Row {r.run}</b> · {r.cells.map((s,i)=>item.receipt?.columns[i]+' '+(s||'—')).join(' · ')}</p>)}
     </details>}
     <small>{file.name} · {(file.size/1048576).toFixed(2)} MB</small>
