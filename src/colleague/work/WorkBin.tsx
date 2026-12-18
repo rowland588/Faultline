@@ -50,11 +50,11 @@ export function changeTree(plan:Plan,remove:boolean):Plan{
   const message=remove?'Moved to deleted Lever Trees':'Lever Tree restored';
   if(standalone)return record({...plan,deletedOn:remove?new Date().toISOString():undefined},message);
   if(remove){
-    const {outcome,conditions,steps,layout,grades,situation,dependencies,evidenceLinks,...work}=plan;
+    const {outcome,conditions,steps,layout,grades,situation,dependencies,readings,evidenceLinks,...work}=plan;
     const files={...evidenceLinks};
     delete files.work;
     return record({...work,steps:[],evidenceLinks:evidenceLinks?.work?{work:evidenceLinks.work}:undefined,
-      removedTree:{at:new Date().toISOString(),outcome,conditions,steps,layout,grades,situation,dependencies,evidenceLinks:files}},message);
+      removedTree:{at:new Date().toISOString(),outcome,conditions,steps,layout,grades,situation,dependencies,readings,evidenceLinks:files}},message);
   }
   const {removedTree,...work}=plan;
   if(!removedTree)throw Error('No saved tree to restore.');

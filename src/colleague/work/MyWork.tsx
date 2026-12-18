@@ -1,4 +1,4 @@
-import {StrategyMap} from './StrategyMap';
+import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
@@ -21,7 +21,7 @@ import {outline} from './branches';
 import {Planner} from './Planner';
 import {evidence,findCollection,type Finding} from './collection';
 import {loadCollections} from './tracker';
-import {ReviewChoices,useReviewEvidence} from './reviewFiles';
+import {ReviewChoices,showProof,useReviewEvidence} from './reviewFiles';
 import {Findings} from './Findings';
 import type {Destination} from './briefing';
 import {TreeTalk} from './TreeTalk';
@@ -55,6 +55,14 @@ const areas=[
 type Link={id:string;title:string;href:string};
 const date=(value:string)=>value?new Date(value+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const message=(e:unknown)=>e instanceof Error?e.message:'Could not complete this request.';
+function PaperPreview({children}:{children:React.ReactNode}){
+  const [visible,show]=useState(false);
+  return <details className="mw-paper-copy" onToggle={e=>show(e.currentTarget.open)}>
+    <summary>View A3 layout</summary>
+    {visible&&children}
+  </details>;
+}
+
 export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
@@ -135,7 +143,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{setAssistant(undefined);resetSession(newSession());generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
+    const close=()=>{visit(undefined);setAssistant(undefined);resetSession(newSession());generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
@@ -297,8 +305,19 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     const next=new Set(picked);if(next.has(id))next.delete(id);else next.add(id);setPicked(next);
   }}/>{text}</label>;
   const openPrivateSource=useCallback((href:string)=>{dialog.current?.close();nav(href);},[]);
-  const [focusTree,setFocusTree]=useState('');
-  const privateFiles=useReviewEvidence(client,owner,page==='list'&&(tab==='plans'||tab==='home')&&rows.some(s=>s.plan.evidenceLinks),openPrivateSource);
+  const [destination,visit]=useState<MapTarget>();
+  const [recent,setRecent]=useState<{key:string;id:string;focus:string}>();
+  const last=recent?.key===layoutKey&&rows.find(r=>r.id===recent.id);
+  const resume=last&&outline(last.plan).find(n=>n.id===recent?.focus&&n.text.trim());
+  const openBranch=(row:Stream,node:string)=>visit({id:row.id,focus:node,evidence:tab==='evidence'});
+  useEffect(()=>{
+    visit(undefined);setRecent(undefined);
+    try{
+      const [id,focus]=JSON.parse(sessionStorage.getItem(layoutKey+'.place')||'[]');
+      if(id&&focus)setRecent({key:layoutKey,id,focus});
+    }catch{ /* Private browsing can disable session storage. */ }
+  },[layoutKey]);
+  const privateFiles=useReviewEvidence(client,owner,page==='list'&&(tab==='plans'||tab==='home'||!!destination)&&rows.some(s=>s.plan.evidenceLinks),openPrivateSource);
   const attachFinding=async(row:Stream,node:string,item:Finding)=>{
     if(busy||!plans.includes(row)||row.plan.deletedOn||row.plan.removedTree||!outline(row.plan).some(n=>n.id===node&&n.text.trim()))
       throw Error('Reopen this workspace to check the branch.');
@@ -434,6 +453,13 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             setActiveClient(c);
           }}>{c}<Icon name="chevron" size={18}/></button>):!addingClient&&<p>Add a client to get started.</p>}
       </section>:page==='list'?<>
+        {ready&&destination&&<MapWindow key={layoutKey} destination={destination} remember={(id,focus)=>{
+            setRecent({key:layoutKey,id,focus});
+            try{sessionStorage.setItem(layoutKey+'.place',JSON.stringify([id,focus]));}catch{ /* Keep it for this session. */ }
+          }} owner={owner} client={client}
+          rows={rows} files={privateFiles} close={()=>visit(undefined)}
+          created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
+          edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
         {ready&&assistant&&<WorkspaceLuna studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
@@ -450,7 +476,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
-        {tab==='home'&&ready&&<div className="wa-pulse"><small>Private briefing</small>
+        {tab==='home'&&ready&&!strategyHome&&<div className="wa-pulse"><small>Private briefing</small>
           {config.cards.slice(0,3).map(k=><button key={k} onClick={()=>setAssistant('Briefing')}><b>{reviewNow.buckets[k].length}</b>{sections[k]}</button>)}
           <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
         </div>}
@@ -465,28 +491,61 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
-        </div><Findings plans={plans} attach={attachFinding} openTree={row=>{setTab('plans');setFocusTree(row.id);}} key={tab} owner={owner} client={client}
+        </div><Findings plans={plans} attach={attachFinding} openTree={openBranch} key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !strategyHome && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
           onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'||strategyHome?<>
-          <div className="mw-tools">{strategyHome&&<h3>Lever Trees</h3>}{!!plans.length&&<StrategyMap key={layoutKey} owner={owner} client={client} rows={rows} files={privateFiles} created={fresh=>setRows(old=>[fresh,...old])} edit={s=>{edit(s,true);setVisual(true);}}/>}<button onClick={startBrief}>Client pack</button><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
+          <div className="mw-launch">
+            {plans.length>0&&<>
+              <button type="button" className="mw-main" onClick={()=>visit({all:true})}>All trees</button>
+              <button type="button" onClick={()=>visit({present:true})}>Present</button>
+            </>}
+            {!plans.length&&<button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>}
             <button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
-            {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
+            {plans.length>0&&<details className="mw-options"><summary>More</summary><div className="mw-tools">
+              <button type="button" onClick={()=>visit({})}>Strategy map</button>
+              <button onClick={()=>writeTree()}>Create with Luna</button>
+              <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
+              <button onClick={startBrief}>Client pack</button>
+              <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>
+            </div></details>}
+          </div>
+          {last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>}
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
           {!!removedTrees.length&&<details className="dep-trash"><summary>Deleted Lever Trees ({removedTrees.length})</summary>
             {removedTrees.map(row=><p key={row.id}>{row.title}
               <button type="button" disabled={busy} onClick={()=>void move(row,false,true)}>Restore Lever Tree</button></p>)}
           </details>}
-          {plans.map(s=><div className="mw-plan-page" key={s.id} tabIndex={-1} ref={el=>{
-            if(el&&focusTree===s.id){el.focus({preventScroll:true});el.scrollIntoView({block:'center'});setFocusTree('');}
-          }}>
-            <div className="mw-tools"><button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
-            {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
-            <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
-            <button disabled={!s.plan.outcome} onClick={()=>{
-              setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-              setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
-            }}>Preview for client</button>{deleteTree(s)}</div>
-            {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>:<h3>{s.title} · Tree in progress</h3>}
+          {plans.map(s=><section className="mw-plan-page" key={s.id} tabIndex={-1}>
+            <div className="mw-tree-heading">
+              <div><small>Lever Tree</small><h3><button type="button" disabled={!s.plan.outcome?.trim()} onClick={()=>openBranch(s,'purpose')}>{s.title}</button></h3><p>{s.plan.outcome||'Tree in progress'}</p></div>
+              <div className="mw-tools">
+                <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
+                {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
+                <details className="mw-options"><summary>Tree options</summary><div className="mw-tools">
+                  <button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
+                  <button disabled={!s.plan.outcome} onClick={()=>{
+                    setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
+                    setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
+                  }}>Preview for client</button>
+                  {deleteTree(s)}
+                </div></details>
+              </div>
+            </div>
+            {compact?<div className="mw-read-tree" role="group" aria-label={s.title}>
+              {outline(s.plan).filter(n=>n.text.trim()).map(n=>{
+                const linked=(s.plan.evidenceLinks?.[n.id]||[]).flatMap(key=>privateFiles.get(key)??[]);
+                return <div key={n.id} className={n.key.includes('.')?'mw-subpoint':''}>
+                  <button type="button" onClick={()=>openBranch(s,n.id)}>
+                    <span>{n.id==='purpose'?'Goal':n.key}</span><strong>{n.id==='purpose'?'Review purpose':n.text}</strong><span aria-hidden="true">›</span>
+                  </button>
+                  {!!linked.length&&<button className="mw-proof" type="button" aria-label={'Evidence for '+n.text} onClick={()=>showProof(document,linked)}>
+                    {linked.length} {linked.length===1?'finding':'findings'}</button>}
+                </div>;
+              })}
+              {s.plan.outcome&&!!s.plan.conditions?.length&&<PaperPreview>
+                <Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>
+              </PaperPreview>}
+            </div>:s.plan.outcome&&!!s.plan.conditions?.length&&<Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>}
             {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
             <AttachedWork row={s} sources={personal} open={openSource}/>
             <SupportingWork plan={s.plan} sources={personal} self={s.id} open={openSource}/>
@@ -502,7 +561,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
               })}
               {notice?.stream===s.id && <p role="status">{notice.text}</p>}
             </details>}
-          </div>)}
+          </section>)}
         </>:<>
           <div className="mw-delivery-heading"><div><h3>My work</h3><p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}{dueCount?' · '+dueCount+' need attention':''}</p></div>
             <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>

@@ -77,3 +77,38 @@ it('lays out a shared child once below both parents and independent work apart',
   expect(layout.cards.get('C')?.y).toBeGreaterThan(layout.cards.get('B')?.y??0);
   expect(strategyLayout(forRoom(model,new Set([pickId('A','','tree')]))).cards.size).toBe(1);
 });
+
+import {compareReadings,appendReading,resultLines,type Reading} from '../branchResults';
+import {packHtml} from '../mapPack';
+
+const base:Reading={id:'a',date:'2026-07-01',at:'2026-07-01T09:00:00Z',node:'sample',subject:'Sample weights',metric:'Rejects',unit:'kg',per:'tonne',
+  higher:false,amount:12,exposure:2,source:'Weigher',basis:'SKU 31',change:''};
+const after:Reading={...base,id:'b',baseline:'a',date:'2026-07-02',amount:8,exposure:1,source:'Recheck',change:'New feeder'};
+it('normalises before evaluating impact and retains failures and improved trials',()=>{
+  const series=[base,after];
+  const rows=appendReading(series,{...after,id:'c',exposure:4},'2026-07-03');
+  expect(rows).toHaveLength(3);
+  expect(series).toHaveLength(2);
+  expect(compareReadings(base,after)).toMatchObject({before:6,after:8,direction:'Worse'});
+  expect(compareReadings(base,rows[2])).toMatchObject({before:6,after:2,direction:'Improved'});
+  expect(compareReadings({...base,amount:0},after)?.percent).toBeUndefined();
+  expect(compareReadings({...base,higher:true},{...after,higher:true})?.direction).toBe('Improved');
+  expect(resultLines(rows,'sample','Changed subject').join('')).not.toContain('Improved');
+  expect(resultLines(rows,'other','Sample weights')).toEqual([]);
+});
+it('rejects mismatched or indeterminate comparisons',()=>{
+  for(const patch of [{basis:'Other'}, {date:'2026-07-16'}, {date:'2026-06-31'}, {node:'other'}, {baseline:'missing'},
+    {exposure:0},{exposure:NaN},{amount:Infinity},{amount:-1},{source:''},{unit:'g'},{metric:'Cost'},{per:'shift'},{id:'a'}]){
+    expect(()=>appendReading([base],{...after,...patch},'2026-07-05')).toThrow();
+  }
+});
+it('exports the approved projection with escaped wording and without private details',()=>{
+  const map=buildStrategy([make('A',{readings:[base,after]}),make('Hidden')],'owner','Mill',empty,new Map());
+  const approved=new Set([pickId('A','','tree')]);
+  const html=()=>packHtml(forRoom(map,approved),'One <script>','Mill','2026-07-03');
+  expect(html()).not.toMatch(/Hidden|Recheck|<script>|private notes/);
+  approved.add(pickId('A','sample','result',1));
+  expect(html()).toContain('One &lt;script&gt;');
+  expect(html()).toContain('Worse · New feeder');
+  expect(html()).not.toContain('Baseline ·');
+});

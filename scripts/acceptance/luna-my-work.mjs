@@ -33,7 +33,15 @@ try {
   });
   await t.go('#/ai');
   const panel=page.getByRole('dialog',{name:'Client workspace',exact:true});
-  const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
+  const click=async name=>{
+    const button=panel.getByRole('button',{name,exact:true});
+    if(['Client review','Client pack','Strategy map','Open briefing →','Create with Luna','Preview for client','Delete Lever Tree'].includes(name)&&!await button.first().isVisible()){
+      const group=['Preview for client','Delete Lever Tree'].includes(name)?'.mw-tree-heading':'.mw-launch';
+      const more=panel.locator(group+' details.mw-options:not([open]) summary').first();
+      if(await more.isVisible())await more.click();
+    }
+    await button.click({timeout:15000});
+  };
   const open=async()=>{await page.locator('.associate-date').getByText('Sample Bakery').waitFor();await workspaceDoor(page);await panel.getByText('Sample Bakery',{exact:true}).waitFor({timeout:12000});};
   const say=async words=>{
     await page.locator('textarea[placeholder^="Ask Luna"]:visible').first().fill(words,{timeout:8000});

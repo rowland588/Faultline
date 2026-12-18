@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Workspace continuity and impact · 18 December 2026
+
+Replay scripts/acceptance/luna-evidence-chat.mjs plus the existing evidence review, visual tree and My work journeys. Check exact finding return, folder and focus, saved master, selective client view and a named HTML edition. Synthetic reference rates are 12 / 2 = 6, then 8 / 1 = 8 (worse) and 12 / 3 = 4 (improved). Reopen the saved readings and brief. Check that a hidden trial, conversation, independent tree and other customer never enter the presentation. See the release ledger in #221 for deployment and verification.
+
+Readings are additive within the version-checked plan. No migration or automatic task. Moving a tree off a workstream keeps its readings with the archived tree. Surface changed branch wording for review. The demo’s Engineering condition opens the Sealer observation alongside example normalised readings. Typed and spoken provider tests use isolated fixtures. They cannot certify live model judgement, hardware response time or plant-floor audio.
+
 ## Strategy map · 18 December 2026
 
 All trees computes levels from the current references and shows each shared tree once. The client overview is recomputed after selection, so counts, labels, links and levels reveal no omitted trees. Exercise the private overview, trace filter, saved master and the client map with an unselected independent tree in luna-evidence-chat.

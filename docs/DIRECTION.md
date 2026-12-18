@@ -1,5 +1,9 @@
 # Luna’s product direction
 
+## Follow a finding through to the client decision · 18 December 2026
+
+Open on the work. Let Rowland start anywhere and keep the exact place when he follows a finding to a branch. Show the question, what is known, what to test and what changed. Commitments and the measured outcome answer different questions. Keep both a failed trial and a revised one. Match the measurement basis and normalise by exposure before comparing. Let the customer see only the wording and details Rowland explicitly selected. A branch conversation is private. A saved brief is an edition in Documents. Neither is a client approval.
+
 ## The Lever Tree is the work surface · 17 December 2026
 
 Rowland plans from a business condition or step. Show the saved trees on entering that customer. Let him open the work behind each branch, name the people doing it and set dates there. My work is a second view of those same commitments across branches, including independent work. Keep its calendar and Gantt. A proposal alone never creates a task. Completion of a task does not prove a condition. Keep unrelated starts available and require an explicit choice for every private action shown to a client.

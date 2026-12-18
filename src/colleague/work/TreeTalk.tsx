@@ -13,8 +13,8 @@ import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;top?:number;follow?:boolean};
-export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  compose?:(words:string,signal:AbortSignal)=>Promise<string|undefined>;
+export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  modelHistory?:string[];compose?:(words:string,signal:AbortSignal)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
   draft?:TalkDraft;branches?:BranchFacts;scope?:string;
@@ -98,7 +98,7 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
         if(read&&!muted.current)say(immediate);
         return;
       }
-      const text=brief?dayPrompt(brief,history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
+      const text=brief?dayPrompt(brief,modelHistory??history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
       const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read},brief?(part)=>{
@@ -170,7 +170,7 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
       follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;
       if(draft){draft.top=el.scrollTop;draft.follow=follow.current;}
     }}>
-      {!history.length&&<p>{compose?'Talk through an idea or tell me what to make. I can draft a tree, link work and findings, or bring them together in a brief. You review before saving.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
+      {!history.length&&<p>{compose?'Talk through an idea or tell me what to make. I can draft a tree, link work and findings, or bring them together in a brief. You review before saving.':brief&&selected?'Ask what changed or which explanation to test. Linked extracts and readings stay local unless you include them.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
       {history.map((s,i)=><p key={i}>{s}</p>)}
       {partial&&<p>Luna · {partial}</p>}
       {card?.(text=>void send(text),busy||listening||!!input.trim())}
@@ -181,7 +181,7 @@ export function TreeTalk({compose,card,saving,draft,branches,scope,quickReview,c
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{

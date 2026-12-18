@@ -1,3 +1,4 @@
+import {resultLines} from './branchResults';
 import {customerKey} from '../../lib/customers';
 import {outline} from './branches';
 import {gradeFor,gradeLabel} from './grade';
@@ -10,7 +11,7 @@ import type {Stream} from './tracker';
 export type RouteLink={parent:string;branch:string;child:string;focus:string};
 export type MapConfig={master?:string;links:RouteLink[]};
 export const routeKey=(e:RouteLink)=>JSON.stringify([e.parent,e.branch,e.child,e.focus]);
-export type MapPoint={id:string;label:string;text:string;condition:string;status:string;work:string[];proof:Proof[]};
+export type MapPoint={id:string;label:string;text:string;condition:string;status:string;work:string[];results?:string[];proof:Proof[]};
 export type MapTree={id:string;title:string;points:MapPoint[]};
 export type Strategy={trees:MapTree[];links:RouteLink[];master?:string};
 
@@ -52,7 +53,7 @@ export function buildStrategy(rows:Stream[],owner:string,client:string,config:Ma
   const trees=activeTrees(rows,owner,client).map(row=>{
     const work=linkedWork(row.plan,personal,row.id);
     return {id:row.id,title:row.title,points:points(row).map(n=>({
-      ...n,status:gradeLabel(gradeFor(row.plan,n.id)),
+      ...n,results:resultLines(row.plan.readings||[],n.id,n.text),status:gradeLabel(gradeFor(row.plan,n.id)),
       work:work.filter(w=>w.ref.node===n.id&&w.state!=='Unavailable').map(describe),
       proof:(row.plan.evidenceLinks?.[n.id]||[]).flatMap(k=>files.get(k)??[]),
     }))};
@@ -88,6 +89,7 @@ export function forRoom(map:Strategy,picked:Set<string>):Strategy{
     id:t.id,title:t.title,points:t.points.map(n=>({
       id:n.id,label:n.label,text:n.text,condition:n.condition,
       status:picked.has(pickId(t.id,n.id,'grade'))?n.status:'',
+      results:(n.results||[]).filter((_,i)=>picked.has(pickId(t.id,n.id,'result',i))),
       work:n.work.filter((_,i)=>picked.has(pickId(t.id,n.id,'work',i))),
       proof:n.proof.flatMap((f,i)=>picked.has(pickId(t.id,n.id,'file',i))?
         [{name:f.name,excerpt:f.excerpt,original:f.original}]:[]),

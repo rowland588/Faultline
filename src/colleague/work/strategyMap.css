@@ -98,3 +98,12 @@
  .sm-shell .sm-index-list select{margin:0;max-width:55%}
  .sm-shell .sm-overview .sm-tools button{padding:.45rem .7rem;min-width:44px}
 }
+.sm-shell .sm-more .sm-result{border-left:4px solid #187970;padding:.6rem;background:#edf7f6;font-size:.95rem;white-space:normal}
+.sm-shell .sm-review{flex-basis:100%;width:100%;min-width:0}
+.sm-shell .sm-review fieldset{min-width:0;border:0;padding:0;margin:.7rem 0}
+.sm-shell .sm-review label{display:block;margin:.65rem 0}
+.sm-shell .sm-review input:not([type=checkbox]),.sm-shell .sm-review select,.sm-shell .sm-review textarea{width:100%;display:block;font:inherit;border:1px solid #9ebac5;padding:.6rem;background:white;color:#132d40;border-radius:8px}
+.sm-shell .sm-review input[type=checkbox]{vertical-align:middle}
+.sm-shell .sm-review .vt-talk{display:block;padding:.7rem;background:white;color:#123247;max-width:none;width:100%}
+.sm-shell .sm-review .vt-log{max-height:32vh;overflow:auto;white-space:pre-wrap}
+.sm-shell .sm-review button[aria-pressed=true]{background:#12655f;color:white}

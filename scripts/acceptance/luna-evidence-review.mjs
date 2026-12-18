@@ -31,7 +31,15 @@ try {
 
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
-  const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
+  const click=async name=>{
+    const button=panel.getByRole('button',{name,exact:true});
+    if(['Client review','Client pack','Strategy map','Open briefing →','Create with Luna','Preview for client','Delete Lever Tree'].includes(name)&&!await button.first().isVisible()){
+      const group=['Preview for client','Delete Lever Tree'].includes(name)?'.mw-tree-heading':'.mw-launch';
+      const more=panel.locator(group+' details.mw-options:not([open]) summary').first();
+      if(await more.isVisible())await more.click();
+    }
+    await button.click({timeout:15000});
+  };
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
@@ -481,6 +489,9 @@ try {
   assert.ok(saved.plan.evidenceLinks[saved.plan.conditions[0].id].includes(snapshot.key));
   assert.equal(uploads.length,uploadCount);
   await capacityLinks.getByRole('button',{name:'Open linked tree'}).click();
+  const jump=page.getByRole('dialog',{name:'Strategy map'});
+  await jump.getByRole('button',{name:'Back to Evidence'}).click();
+  await click('Lever Trees');
   const goalBadge=panel.getByRole('button',{name:'Evidence for Reduce giveaway'});
   await goalBadge.click({timeout:12000});
   await page.locator('dialog video').waitFor();
@@ -492,6 +503,7 @@ try {
   await page.getByText('Close evidence').click();
   await page.setViewportSize({width:1360,height:880});
   const strategy=panel.locator('.mw-plan-page').filter({has:page.getByRole('button',{name:'Evidence for Reduce giveaway'})});
+  await strategy.getByText('Tree options',{exact:true}).click();
   await strategy.getByRole('button',{name:'Preview for client'}).click();
   const goalConsent=panel.getByLabel(/Show evidence on goal .*scales.webm/);
   await goalConsent.waitFor();
@@ -782,14 +794,20 @@ try {
   await click('Apply changes');await click('Hide Luna');
   assert.equal(rows.length,beforeWrite);
   await click('Save tree');
-  await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  async function checkMeeting(){
+    const compact=panel.getByRole('group',{name:/Meeting design for every shift/});
+    await compact.getByRole('button',{name:/Every shift knows the risks/}).waitFor({timeout:10000});
+    await compact.getByText('View A3 layout',{exact:true}).click();
+    await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  }
+  await checkMeeting();
   const written=rows.find(s=>s.title==='Meeting design for every shift').plan;
   assert.equal(written.kind,'tree');assert.equal(written.conditions.length,5);
   assert.equal(written.conditions[0].text,'Every shift knows the risks');
   assert.equal(written.actions.length,0);
   for(const step of ['Engineering ·','Dispatch ·','Night lead verifies'])assert.ok(written.steps.some(s=>s.what.startsWith(step)));
   await page.reload();await workspaceDoor(page);await click('Lever Trees');
-  await panel.getByRole('img',{name:/Meeting design for every shift/}).waitFor({timeout:10000});
+  await checkMeeting();
   await page.setViewportSize({width:1366,height:900});
   await click('Create with Luna');
   await writer.getByLabel('What does the business need?').fill('Build a lever tree for dispatch accuracy');
