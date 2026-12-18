@@ -4,6 +4,7 @@ import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
 import {loadWork} from './tracker';
+import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
@@ -226,6 +227,27 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     setAssistant(undefined);resetDraft({input:''});focusBranch('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
+  const chooseObjective=async(row:Stream,chosen:boolean)=>{
+    if(busy||row.plan.kind!=='tree'||row.plan.deletedOn||row.plan.collection)throw Error('Check the active tree.');
+    const n=generation.current;
+    setBusy(true);setError('');
+    try{
+      const saved=await saveWork(owner,client,row.title,{...row.plan,objective:chosen||undefined},row);
+      if(n!==generation.current)return;
+      if(!!saved.plan.objective!==chosen)throw Error('Reopen the workspace to verify the objective.');
+      setRows(all=>[saved,...all.filter(s=>s.id!==saved.id)]);
+      if(chosen){setTab('work');setView('Workstreams');setFilter('Open');}
+    }catch(e){if(n===generation.current)setError(message(e));throw e;}
+    finally{if(n===generation.current)setBusy(false);}
+  };
+  const discussObjective=(row:Stream)=>{
+    if(session.objective===row.id&&session.item?.base?.revision===row.revision){setAssistant('Ask');return;}
+    if(session.item?.dirty||session.draft.input.trim()){
+      setError('Save or discard the current draft in Luna before changing objectives.');setAssistant('Ask');return;
+    }
+    resetSession({...newSession(),objective:row.id,item:{base:row,owner,customer:customerKey(client),title:row.title,plan:row.plan,dirty:false}});
+    setAssistant('Ask');
+  };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
   const task=(id:string,changes:Partial<Task>)=>patch({actions:plan.actions.map(a=>a.id===id?{...a,...changes}:a)});
   const prepareTree=(row:Stream)=>{
@@ -250,7 +272,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
       if(n!==generation.current) return;
       setRows([saved,...rows.filter(r=>r.id!==saved.id)]);
       if(forReview){prepareTree(saved);return;}
-      setVisual(false);setTab(saved.plan.kind==='tree'?'plans':'work');setPage('list');
+      setVisual(false);setTab(saved.plan.kind==='tree'&&!saved.plan.objective?'plans':'work');if(saved.plan.objective)setView('Workstreams');setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');
     }catch(e){if(n===generation.current)setError(message(e));}
     finally{setBusy(false);}
@@ -480,10 +502,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             }
             return saved;
           }finally{if(n===generation.current)setBusy(false);}
-        }} key={layoutKey} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
+        }} key={JSON.stringify([layoutKey,session.objective])} initial={assistant} go={href=>{setAssistant(undefined);dialog.current?.close();nav(href);}} session={session} areas={areas} rows={rows} client={client} owner={owner} area={areas.find(a=>a[0]===tab)?.[1]||(tab==='presentations'?'Presentations':'Overview')}
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
-        <div ref={el=>{if(el)el.inert=busy||!!assistant&&compact&&ready;}}>
+        <div ref={el=>{if(el)el.inert=busy||!!assistant&&(compact||!!session.objective)&&ready;}}>
         {tab==='home'&&ready&&!strategyHome&&<div className="wa-pulse"><small>Private briefing</small>
           {config.cards.slice(0,3).map(k=><button key={k} onClick={()=>setAssistant('Briefing')}><b>{reviewNow.buckets[k].length}</b>{sections[k]}</button>)}
           <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
@@ -539,6 +561,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
                     setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
                     setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
                   }}>Preview for client</button>
+                  {s.plan.kind==='tree'&&<button type="button" disabled={busy} onClick={()=>void chooseObjective(s,!s.plan.objective).catch(()=>{})}>{s.plan.objective?'Remove from My objectives':'Add to My objectives'}</button>}
                   {deleteTree(s)}
                 </div></details>
               </div>
@@ -575,12 +598,18 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             </details>}
           </section>)}
         </>:<>
-          <div className="mw-delivery-heading"><div><h3>My work</h3>{personal.length>0&&<p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}</p>}</div>
-            <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
-          </div>
+          {view==='Workstreams'&&filter==='Open'&&isWork&&<Objectives key={layoutKey} client={client}
+            trees={plans.filter(s=>s.plan.kind==='tree')} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective}
+            draft={proposal=>{
+              edit(undefined,true);setTitle(proposal.title);
+              setPlan(populate({...emptyPlan(),kind:'tree',objective:true},proposal));setVisual(true);
+            }}/>}
           {view==='Workstreams'&&filter==='Open'&&<WorkFocus personal={personal} trees={plans} edit={s=>edit(s)}
             busy={busy} done={(s,a)=>void togglePrivateAction(s,a.id,true)} open={openBranch}
             show={(tree,blocked)=>visit({id:tree.id,blocked,maturity:!blocked})}/>}
+          <div className="mw-delivery-heading"><div><h3>My work</h3>{personal.length>0&&<p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}</p>}</div>
+            <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
+          </div>
           <div className="mw-delivery-bar">
             <div role="group" aria-label="My work view" className="mw-views">
               {(['Workstreams','Calendar','Gantt'] as const).map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}

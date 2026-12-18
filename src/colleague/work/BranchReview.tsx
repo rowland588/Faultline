@@ -56,7 +56,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       try{
         if(!await check())throw Error('This branch changed. Reopen it before saving.');
         const item={id:crypto.randomUUID(),title:paper.title.trim(),pages:[{heading:paper.title.trim(),body:paper.body.trim(),question:'',answer:''}],
-          origin:{title:row.title+' / '+point.label,at:new Date().toISOString(),revision:row.revision,links:point.proof.length}};
+          origin:{node:point.id,subject:point.text,title:row.title+' / '+point.label,at:new Date().toISOString(),revision:row.revision,links:point.proof.length}};
         const plan=record({...row.plan,materials:[item,...row.plan.materials||[]]},'Branch brief · '+point.text);
         const saved=await saveWork(owner,client,row.title,plan,row);
         if(!saved.plan.materials?.some(m=>m.id===item.id))throw Error('Check Documents before trying again.');
@@ -74,6 +74,13 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       </fieldset>
     </form>}
     {mode==='talk'&&document&&!paper&&<details><summary>Saved in Documents · {document.title}</summary><Materials items={[document]}/></details>}
+    {row.plan.materials?.filter(m=>m.origin?.node===point.id&&!(mode==='talk'&&document===m&&!paper)).map(m=>{
+      const hand=row.plan.handoffs?.find(h=>h.document===m.id&&h.node===point.id);
+      return <details key={m.id}><summary>Branch document · {m.title}</summary>
+        {hand&&<p>{hand.status} · {hand.who} · Return {hand.due}</p>}
+        {m.origin?.subject!==point.text&&<p>Created for an earlier wording · {m.origin?.subject}</p>}
+        <Materials items={[m]}/></details>;
+    })}
     {mode==='measure'&&<form onSubmit={async e=>{
       e.preventDefault();if(busy)return;
       const data=new FormData(e.currentTarget);
