@@ -49,7 +49,7 @@ export function ObjectiveDesk({plan,title,node,select,edit,busy,save}:{
   return <section className="od-tree" aria-label="Objective Lever Tree">
     <button type="button" className="od-toggle" onClick={()=>toggle(!expanded)} aria-expanded={expanded}>
       <b>{point.id==='purpose'?title:point.key+' · '+point.text}</b>
-      <span>{expanded?'Back to chat':'Tree & documents'} {docs.length||''}</span>
+      <span>{expanded?'Back to chat':'Tree & documents'+(docs.length?' · '+docs.length:'')}</span>
     </button>
     <div className={'od-content'+(expanded?' od-expanded':'')}>
       <div className="wa-row"><strong>{title}</strong><button type="button" disabled={busy} onClick={edit}>Edit tree</button></div>

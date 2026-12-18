@@ -194,3 +194,15 @@ it('keeps focus on a stable step and distinguishes readings from explicit branch
   expect(sameFindings([finding],[])).toBe(false);
   expect(sameFindings([finding],[finding])).toBe(true);
 });
+
+import {readPhoto,summary} from '../returnedStudy';
+it('checks the edition, headings and runs independently, accepts zero and never imputes missing weights',()=>{
+  const row=make('study',{materials:[{title:'Waste',id:'abcdef12-123',origin:{node:'condition',title:'Waste',at:'today',links:0,revision:4},
+    pages:[{heading:'Table',body:'',question:'',answer:'',columns:['Location','Waste (kg)']}]}]});
+  const data={fields:['','','',''],reference:'ABCDEF12',columns:['Location','Waste (kg)'],rows:[[1,'A','0'],[3,'B',''],[4,'C','2.4'],[5,'D','1.1']]};
+  const read=(changes:object)=>readPhoto(JSON.stringify({...data,...changes}),row,'photo');
+  expect(summary(read({})).totals).toEqual(['Waste (kg) · 3.5 kg recorded (3/4 rows)']);
+  expect(summary(read({rows:[[1,'X','?']]})).error).toBeTruthy();
+  for(const bad of [{reference:'ABCD0000'},{columns:['Location','Waste (g)']},{rows:[[1,'A','1'],[1,'B','1']]},{rows:[[2,'B']]},{rows:[[11,'X','2']]}])
+    expect(()=>read(bad)).toThrow();
+});

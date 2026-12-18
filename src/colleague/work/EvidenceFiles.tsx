@@ -14,7 +14,7 @@ async function storage({client,owner}:Account){
     (await supabase.auth.getSession()).data.session?.user.id!==owner)throw Error('Reopen this customer to continue.');
   return supabase.storage.from(bucket);
 }
-export async function upload(account:Account,file:File,details?:import('./collection').FilingDetails){
+export async function upload(account:Account,file:File,details?:import('./collection').FilingDetails & Pick<Finding,'receipt'>){
   const mime=fileType(file.name);
   if(!mime||!file.size)throw Error('Choose a photo, video, PDF, Office document or text file with content.');
   if(file.size>50*1024*1024)throw Error('Choose a file under 50 MB or shorten the clip.');
@@ -71,6 +71,9 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
   if(!file||!mime)return null;
   return <div className="mw-original">
+    {item.receipt&&<details><summary>Checked readings · {item.receipt.rows.length} rows</summary>
+      {item.receipt.rows.map(r=><p key={r.run}><b>Row {r.run}</b> · {r.cells.map((s,i)=>item.receipt?.columns[i]+' '+(s||'—')).join(' · ')}</p>)}
+    </details>}
     <small>{file.name} · {(file.size/1048576).toFixed(2)} MB</small>
     {url?<>{mime.startsWith('image/')?<><img alt={file.name} src={url}/><MarkPhoto src={url}/></>:mime.startsWith('video/')?<video controls playsInline src={url}/>:null}
       <a download={file.name} href={url}>Download original</a>{' '}
