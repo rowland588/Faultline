@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../../ui/PhotoTool';
 /* In-app rapid video capture. The old flow round-tripped to the OS camera app
  * for every single clip (tap, leave the app, film, return, wait, repeat) — slow,
  * and on some phones (notably iOS Safari once the app is installed to the home
@@ -56,6 +57,8 @@ export function VideoRecorder({ onCapture, onPhoto, start: startMode = 'video', 
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [clips, setClips] = useState(0);
+  const [still,setStill]=useState('');
+  useEffect(()=>()=>{if(still)URL.revokeObjectURL(still);},[still]);
   const [photos, setPhotos] = useState(0);
   const [mode, setMode] = useState<'photo' | 'video'>(onPhoto ? startMode : 'video');
   const [flash, setFlash] = useState(0);
@@ -120,7 +123,7 @@ export function VideoRecorder({ onCapture, onPhoto, start: startMode = 'video', 
     const c = document.createElement('canvas');
     c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d')?.drawImage(v, 0, 0);
-    c.toBlob(b => { if (b && b.size > 0) { onPhoto(b); setPhotos(n => n + 1); setFlash(n => n + 1); } }, 'image/jpeg', 0.9);
+    c.toBlob(b => { if (b && b.size > 0) { onPhoto(b); setStill(URL.createObjectURL(b)); setPhotos(n => n + 1); setFlash(n => n + 1); } }, 'image/jpeg', 0.9);
   };
   const saved = [photos ? `${photos} photo${photos === 1 ? '' : 's'}` : '', clips ? `${clips} clip${clips === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
 
@@ -136,6 +139,7 @@ export function VideoRecorder({ onCapture, onPhoto, start: startMode = 'video', 
 
       {recording && <div className="rec-badge"><span className="rec-dot" aria-hidden />REC {fmtElapsed(elapsed)}</div>}
       {!recording && saved && <div className="rec-tally">{saved} saved{capped ? ' — that clip stopped at 4 minutes, the longest a clip can be' : ''} — keep going or tap Done</div>}
+      {still&&!recording&&<div className="mark-last-shot"><MarkPhoto src={still}/></div>}
       {flash > 0 && <span key={flash} className="rec-flash" aria-hidden />}
 
       {onPhoto && !photoOnly && !error && !recording && (

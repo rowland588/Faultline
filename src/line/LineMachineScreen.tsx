@@ -1,5 +1,6 @@
 import { useCanStartProjects } from '../cloud/access';
 import { removeLineMachine } from '../db/lineRecords';
+import { labelFor, labelRoute } from '../lib/labelMachines';
 import { machineKey } from '../lib/lineRecords';
 import { offerUndo } from '../ui/Undo';
 /* A MACHINE — ITS ONE PAGE, ON ITS LINE (docs/STAGEGATE-RESEARCH.md §5, slice 4; the one page since 27 October).
@@ -132,6 +133,8 @@ export function LineMachineScreen({ wsId, name, inProject }: { wsId: string; nam
       {said && <p className="tc-ok" role="status">{said}</p>}
 
       {/* ITS PICTURE — the machine itself, which the line's strip shows (Rowland, 3 November) */}
+      <a className="btn btn-sm" href={'#' + (v.record ? labelFor(v.record.id) :
+        labelRoute + '&line=' + encodeURIComponent(wsId) + '&name=' + encodeURIComponent(v.name))}>Videos, documents and QR label</a>
       <MachinePicture wsId={wsId} name={v.name} record={v.record} />
 
       {/* WHAT IT IS — kind, model, serial, each with how it is known; what it replaced (docs/FACTORY-KNOWLEDGE.md F1) */}

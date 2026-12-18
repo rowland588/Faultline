@@ -1,5 +1,17 @@
 # Faultline — page contracts
 
+## Organising customer evidence · 18 December 2026
+
+Save to Evidence files the chosen version of a walk report, a workspace item or a customer tool result. Review the customer, title, folder and finding first. A line is enough for an independent study. The record stays in its original place. The saved finding links back to it and identifies subsequent changes. A marked JPEG or printable QR label is a separate file copy. The QR itself always points to the authorised machine, whose attachments may change.
+
+Under Evidence search by words, filter by folder or link status and use Edit or move (Write finding for a blank item) to set the folder. Attach to Lever Tree offers a goal, condition or step. Links use the original key, so moving a finding keeps the branch intact. Presentation drafts stay separate and require an explicit selection.
+
+## Machine labels and photo notes · 18 December 2026
+
+Tools → Mark a photo opens the camera or a local picture. Tap a spot and save the note. Select a number to move, edit or remove it. Download marked copy makes a separate JPEG with a numbered key. In chat, line walks and machine files, Save changes also keeps the editable pins with the record. Copy-only views explain how to keep the result. Editing a picture does not publish a finding.
+
+Tools → Machine labels opens a machine by record ID. Choose the machine, upload its files or print its label. A scan requires the existing account, workspace and synchronised files. The QR contains a route only. A replacement machine with the same name cannot inherit the old code. Existing project labels still open their original machine, with a route to its files. The room example shows a sample instruction and training clip.
+
 ## Incomplete Excel readings · 18 December 2026
 
 Dashboard summaries flag exclusions before the user opens the source detail. Open the card to see the query notes. For a calculated KPI the warning names the affected inputs separately because two exclusions may refer to one row. Untouched figures keep their own status. In the Room, record an extra Good output week before its downtime log, then open the handover dashboard. The missing week should be unrecorded and the earlier total visibly partial.

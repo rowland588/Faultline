@@ -9,6 +9,7 @@
  * same rules the gates do. */
 import { useState } from 'react';
 import { useProject } from '../lib/useProjects';
+import { labelFor } from '../lib/labelMachines';
 import { printLabels } from './printLabels';
 import { climbsOf } from '../lib/rampUp';
 import { Climbs } from './Climb';
@@ -83,6 +84,7 @@ export function MachinePanel({ asset, projectId, tt, programs, can, onOpen, onCl
         <div><dt>Still open</dt><dd>{m.open.length ? m.open.join(' · ') : <span className="sub">nothing</span>}</dd></div>
       </dl>
 
+      {!page && <a className="btn btn-sm" href={'#' + labelFor(asset.id)}>Videos, documents and QR label</a>}
       {/* ITS GATES, IN THE ORDER IT GOES THROUGH THEM — every stage and test,
           each a door to its record. A gate's name goes to the gate's page,
           where its grid works every machine at once. */}
@@ -170,6 +172,7 @@ export function MachineItself({ asset, projectId, tt, can, onClose }: { asset: A
       </div>
       {climbs.length > 0 && <Climbs cs={climbs} heading={false} />}
       <MachineLabelButton asset={asset} projectId={projectId} />
+      <a className="btn btn-sm" href={'#' + labelFor(asset.id)}>Videos and documents</a>
       {can.edit && <MachineCard a={asset} ran={ran} save={tt.saveAsset} />}
     </section>
   );

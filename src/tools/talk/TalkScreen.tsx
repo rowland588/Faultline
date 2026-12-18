@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../../ui/PhotoTool';
 import { launchPlacement } from '../../lib/methodPlacement';
 import type { ReactNode } from 'react';
 import {LocationControl} from '../../ui/LocationPicker';
@@ -561,7 +562,7 @@ function Talk({ s, can }: { s: ToolStudy; can: ReturnType<typeof canAt> }) {
             onStrike={struck => void strike(t, struck)}
             followUp={live && !t.answering && (t.text || t.doc) ? <CreateAction sources={[{...studyActionSource(s),part:t.id,href:t.doc ? `/talk/${s.id}?doc=${t.id}` : `/talk/${s.id}`,label:t.doc?.title || s.name,excerpt:(t.text || t.doc?.title || '').slice(0,1200)}]} context={{workspaceId:s.workspaceId,projectId:s.projectId,machine:s.machine}} /> : undefined} />
         ) : (
-          <TurnRow key={t.id} t={t} live={live} label={labels.get(t.id)}
+          <TurnRow savePins={async pins=>{await patchTurn(t.id,{pins});}} key={t.id} t={t} live={live} label={labels.get(t.id)}
             fixing={fixing?.id === t.id ? fixing.text : undefined}
             onFix={text => setFixing(text === undefined ? null : { id: t.id, text })}
             onSaveFix={async text => {
@@ -671,8 +672,9 @@ function ReplyRow({ t,current, live, answeringHere, writing, onAskAgain, onOpen,
   );
 }
 
-function TurnRow({ t, live, label, fixing, onFix, onSaveFix, onStrike }: {
+function TurnRow({ t, savePins, live, label, fixing, onFix, onSaveFix, onStrike }: {
   t: TalkTurn; live: boolean; label?: string; fixing?: string;
+  savePins:(pins:import('../../types').MediaPin[])=>Promise<void>;
   onFix: (text: string | undefined) => void; onSaveFix: (text: string) => Promise<void>; onStrike: (struck: boolean) => void;
 }) {
   const url = useBlobUrl(t.media?.blobKey);
@@ -681,6 +683,7 @@ function TurnRow({ t, live, label, fixing, onFix, onSaveFix, onStrike }: {
     <li className={`tk-turn is-${t.kind}${t.struck ? ' is-struck' : ''}`} data-turn={t.id} data-kind={t.kind}>
       <span className="tk-meta">{t.who ?? 'Said'} · {hhmm(t.at)}{t.kind === 'said' && t.media?.durationS ? ` · ${clock(t.media.durationS)}` : ''}{t.kind === 'photo' && label ? <> · <b className="tk-label">{label}</b></> : null}{t.struck ? ' · struck' : ''}</span>
       {t.kind === 'photo' && (url ? <img className="tk-photo-i" src={url} alt={t.text || 'A photo taken in the talk'} /> : <span className="sub">The photo is on another device — it comes here once that device has synced.</span>)}
+      {url && t.kind==='photo' && !t.struck && <MarkPhoto src={url} pins={t.pins} save={live?savePins:undefined}/>}
       {t.kind === 'said' && t.media && (url ? <audio className="tk-audio" controls preload="none" src={url} aria-label="The recording" /> : <span className="sub">The recording is on another device — it comes here once that device has synced.</span>)}
       {fixing !== undefined ? (
         <form className="tk-fix" onSubmit={e => { e.preventDefault(); void onSaveFix(fixing); }}>

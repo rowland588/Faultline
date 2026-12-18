@@ -1,3 +1,4 @@
+import {SaveEvidence} from './SaveEvidence';
 import {registeredSource} from '../../lib/data/sources';
 import {WorkbookRow,type BookEntry} from './WorkbookRow';
 import type {FilingSource} from './collection';
@@ -57,9 +58,9 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
     const name=[s.product,line].filter(Boolean).join(' · ');
     if(s.capacity){
       const excerpt=shortSays(analyse(s.capacity));
-      items.push({kind:'Line capacity',name,at:s.updatedAt,href:standardHref(s,'balance'),excerpt});
+      items.push({studyKey:'capacity:'+s.id,kind:'Line capacity',name,at:s.updatedAt,href:standardHref(s,'balance'),excerpt});
     }
-    if(s.marks.length||!s.capacity)items.push({kind:'Line standard',name,at:s.updatedAt,href:standardHref(s,'map')});
+    if(s.marks.length||!s.capacity)items.push({studyKey:'standard:'+s.id,kind:'Line standard',name,at:s.updatedAt,href:standardHref(s,'map')});
   }
   for(const s of live){
     const folderOwners=folders.get(s.id);
@@ -74,7 +75,7 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
     const stamp=(s.facts as {client?:unknown}).client;
     if(!placed(s,typeof stamp==='string'?stamp:undefined))continue;
     const href=studyHref(s);
-    if(href)items.push({kind:s.tool==='doc'?'Document':s.facts.video?'Video':'Study',name:s.name||s.tool,at:s.updatedAt,href});
+    if(href)items.push({studyKey:'study:'+s.id,kind:s.tool==='doc'?'Document':s.facts.video?'Video':'Study',name:s.name||s.tool,at:s.updatedAt,href});
   }
   for(const p of projects)if(!p.deletedAt && !p.archivedAt && !projectIds.has(p.id) && belongsTo(client,...projectNames(p.id)))
     items.push({kind:'Project',name:p.name,at:p.updatedAt,href:'/project/'+encodeURIComponent(p.id)});
@@ -121,7 +122,7 @@ export async function customerFiles(client:string,includeRemoved=false,filing=fa
     for(const r of o.reports){
       const excerpt=filing?r.sections?.filter(s=>s.text?.trim() && !s.id.endsWith('-about')).map(s=>s.heading+' — '+s.text).join('\n').slice(0,1600):undefined;
       items.push({kind:'Report',name:r.title,at:r.updated||r.at||c.updatedAt,href:path(c.id,'convreport:'+r.id),
-        ...(filing?{cid:c.id,workId:r.id,excerpt}:{} )});
+        ...(filing?{cid:c.id,workId:r.id,edition:r.version,excerpt}:{} )});
     }
     for(const r of o.results)if(r.source&&belongsTo(client,client,scope.lineClient(resultLineId(r))))items.push({figures:figures(r),kind:'Analysis',name:r.title,at:r.at,href:path(c.id,'result:'+r.id)});
     for(const r of o.charts)items.push({kind:'Chart',name:r.versions[r.versions.length-1]?.title||'Chart',at:r.at,href:path(c.id,'chart:'+r.id)});
@@ -196,7 +197,8 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
       return group.length>0 && <section key={title}><h3>{bin?'Workbook bin':title}</h3>{group.map(i=>i.book?
         <WorkbookRow key={i.book.id} book={i.book} check={async()=> (await customerFiles(client,true)).some(current=>
           current.book?.id===i.book?.id && current.book?.fileId===i.book?.fileId && current.removed===i.removed)} client={client} owner={owner} name={i.name} href={i.href} removed={!!i.removed} go={go} say={say}/>:
-        <button key={i.href||i.name} className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{tab==='documents'&&i.paper?'Form':i.kind}</small><b>{i.name}{i.excerpt&&tab==='site'&&<small>{i.excerpt}</small>}</b><span>{tab==='walks'||tab==='site'?new Date(i.at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · Open →':i.href?'Open →':'Source only'}</span></button>)}</section>;
+        <div key={i.href||i.name}><button className="mw-file" disabled={!i.href} onClick={()=>go(i.href)}><small>{tab==='documents'&&i.paper?'Form':i.kind}</small><b>{i.name}{i.excerpt&&tab==='site'&&<small>{i.excerpt}</small>}</b><span>{tab==='walks'||tab==='site'?new Date(i.at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' · Open →':i.href?'Open →':'Source only'}</span></button>
+        {i.href && !['Line','Project','Chat'].includes(i.kind)&&<SaveEvidence title={i.name} client={client} source={i}/>}</div>)}</section>;
     })}
   </>;
 }

@@ -37,6 +37,7 @@ export interface TalkMedia {
 export type TalkKind = 'said' | 'typed' | 'photo' | 'reply';
 
 export interface TalkTurn {
+  pins?: import('../../types').MediaPin[];
   id: string;
   at: number;
   who?: string;

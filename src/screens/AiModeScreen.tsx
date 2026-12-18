@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../ui/PhotoTool';
 import { photoDraft, keepQuestion, recoverQuestion } from '../lib/photoDraft';
 import {filingRequest,fileFromChat} from '../colleague/work/collection';
 import {manufacturingBrief} from '../colleague/manufacturing';
@@ -3771,7 +3772,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           )}
           {turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{workspaceId:t.actionScope ? t.actionScope.lineId : study?.workspaceId,projectId:t.actionScope ? t.actionScope.projectId : study?.projectId}} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}
+            : <PersonTurn cid={sid.current} key={t.id} t={t} label={labels.get(t.id)} />))}
         </ol>
 
         <div className={'ai-compose' + (listening ? ' is-on' : '')} data-ai-compose role="group" aria-label={takingDown ? 'Note' : 'Ask Luna'}>
@@ -3942,11 +3943,14 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
           } : undefined}
           thread={<ol className="ai-turns" aria-label="The conversation">{turns.flatMap((t, i) => withNoteDay(turns, takingDown, i, t.kind === 'reply'
             ? <ReplyTurn key={t.id} request={requests.get(t.id) ?? ''} conversationId={sid.current} actionContext={{ workspaceId: t.actionScope ? t.actionScope.lineId : study?.workspaceId, projectId: t.actionScope ? t.actionScope.projectId : study?.projectId }} outs={outs} onTrack={yes => void send(yes ? 'Track this dashboard' : 'Keep a snapshot', t.id)} onDashboard={document => void send(document ? 'Save HTML' : 'Turn these visuals into an HTML dashboard', t.id)} activeGallery={workOpen && work?.kind === 'visuals' && work.id === t.id && !hall} onPresent={presentReport} onShow={r => { setCtxSheet(false); showWork(r); }} hallThread t={t} here={asking === t.id} words={asking === t.id ? words : ''} {...(asking === t.id && cur?.job ? { job: cur.job } : {})} live={waits.current} hands={talkOn} onCard={(c, y) => answerCard(c, y)} onMakerRate={onMaker} onSuggest={x => chooseSuggestion(t, x)} onAgain={() => sid.current && void ask(sid.current)} />
-            : <PersonTurn key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
+            : <PersonTurn cid={sid.current} key={t.id} t={t} label={labels.get(t.id)} />))}</ol>}
           onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} />
       ) : (
-        <VoiceMode turns={turns} walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos} pause={pauseForPhoto} resume={resumeForPhoto}/>)} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
+        <VoiceMode turns={turns} saveMarks={async(id,pins)=>{
+          const conversation=await ensure();
+          await changeTurn(patchStudy,conversation,id,row=>({...row,pins}));
+        }} walkCamera={walkCamera || (!takingDown&&<VoicePhoto save={addPhotos} pause={pauseForPhoto} resume={resumeForPhoto}/>)} takingDown={takingDown} state={vState} title={title} heard={listening ? typing : ''} saying={saying} note={vNote} route={route} prefs={vPrefs} setPrefs={setVPrefs}
           heardTick={heardTick} cardWaiting={waitingCard} onTap={voiceTap} onInterrupt={voiceInterrupt} onMute={voiceMute}
           onChat={() => void closeVoice(true)} onEnd={takingDown ? endNote : () => void closeVoice()} bar={!!dock || !shown} />
       ))}
@@ -3999,7 +4003,7 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
   );
 }
 
-function PersonTurn({ t, label }: { t: ColleagueTurn; label?: string }) {
+function PersonTurn({ t, label, cid }: { cid?:string | null; t: ColleagueTurn; label?: string }) {
   const url = useBlobUrl(t.media?.blobKey);
   const wt = t as WalkTurn;
   const w = (t.text ?? t.heard ?? '').trim();
@@ -4008,6 +4012,8 @@ function PersonTurn({ t, label }: { t: ColleagueTurn; label?: string }) {
       <span className="ai-meta">{t.who ?? 'You'} · {hhmm(t.at)}{t.kind === 'said' ? ' · said' : ''}{label ? <> · <b>{label}</b></> : null}</span>
       <div className="ai-bubble">
         {t.kind === 'photo' && (url ? <img className="ai-photo" src={url} alt={t.text || `Photo ${label ?? ''}`} /> : <span className="sub">The photo is on another device.</span>)}
+        {url && t.kind==='photo' && !t.struck && <MarkPhoto src={url} pins={t.pins}
+          save={cid ? pins=>changeTurn(patchStudy,cid,t.id,row=>({...row,pins})) : undefined}/>}
         {w && <p>{w}</p>}
         {/* where it was taken and what it is filed to (10 November, docs/FACTORY-WALK.md) */}
         {t.kind === 'photo' && (wt.where || wt.filed?.length) ? (

@@ -63,3 +63,23 @@ describe('the header', () => {
     expect(codeHeader({ ...o, link: jobLink(BASE, 'p1') }, 'comfortable').length).toBe(1);
   });
 });
+
+import {labelFor, labelMachines} from '../labelMachines';
+import {clientScope} from '../activeClient';
+import type {Workspace} from '../../types';
+
+describe('Machine labels in Tools',()=>{
+  const lines=['North','South'].map(clientName=>({id:clientName,name:'Line one',clientName,assets:['Packer']} as Workspace));
+  const scope=clientScope(lines,[],'North');
+  const view=(machines:Asset[])=>labelMachines({machines,lines,jobs:[],jobLines:[]},scope);
+  const north=a({projectId:'',workspaceId:'North',name:'Packer',id:'m&1'});
+  it('uses the current customer and the stable machine id',()=>{
+    expect(view([north,{...north,id:'second',workspaceId:'South'}]).map(m=>m.asset?.id)).toEqual(['m&1']);
+    expect(labelFor(north.id)).toBe('/tools?view=machine-labels&machine=m%261');
+  });
+  it('does not resolve old codes to another machine sharing its name',()=>{
+    expect(view([{...north,replacedBy:'new'},{...north,id:'new'}]).map(m=>m.asset?.id)).toEqual(['new']);
+    expect(view([{...north,deletedAt:100}]).some(m=>m.asset)).toBe(false);
+    expect(view([]).map(m=>m.lineId)).toEqual(['North']);
+  });
+});

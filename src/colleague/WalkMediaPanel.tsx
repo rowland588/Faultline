@@ -3,7 +3,7 @@ import type {ColleagueTurn} from './conversation';
 import {galleryRequest,transcriptRequest,walkTranscript} from './walkMedia';
 import {VoiceImage} from './VoiceThread';
 
-export function WalkMediaPanel({turns}:{turns:ColleagueTurn[]}){
+export function WalkMediaPanel({turns,saveMarks}:{turns:ColleagueTurn[];saveMarks:import('./VoiceThread').SavePhotoMarks}){
   const log=useRef<HTMLDetailsElement>(null);
   const gallery=useRef<HTMLDetailsElement>(null);
   const field=useRef<HTMLTextAreaElement>(null);
@@ -30,7 +30,7 @@ export function WalkMediaPanel({turns}:{turns:ColleagueTurn[]}){
       <summary>Photo groups · {groups.length}</summary>
       {view&&<div className="walk-groups">{groups.map(group=><section key={group}><b>{group}</b>
         {photos.map((t,i)=>t.walkGroup===group&&<figure key={t.id}>
-          {t.media&&<VoiceImage blobKey={t.media.blobKey}/>}
+          {t.media&&<VoiceImage key={t.media.blobKey} turn={t} saveMarks={saveMarks}/>}
           <figcaption>Photo {i+1}{t.text?' · '+t.text:''}</figcaption>
         </figure>)}
       </section>)}</div>}

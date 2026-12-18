@@ -4,7 +4,8 @@ import { withActionSources } from '../lib/actionSources';
 import type { ID } from '../types';
 import type { Asset, Test, TestItem } from '../lib/testing';
 import type { ProvingTest } from '../lib/programs';
-import { now } from '../lib/ids';
+import { fileType } from '../lib/machineFileType';
+import { now, uid } from '../lib/ids';
 import { getDB, signalWrite } from './core';
 import { recordTombstones, restoreRows, type Restore } from './sync';
 import { getBlob, putBlob } from './blobs';
@@ -41,6 +42,46 @@ export async function listAllAssets(): Promise<Asset[]> {
 
 export async function putAsset(a: Asset): Promise<void> {
   await (await getDB()).put('commission_assets', { ...a, updatedAt: now() });
+  signalWrite();
+}
+
+// Keep the originals and their references in the same transaction. In
+// particular, a file picker that closes late must not revive a removed asset.
+export async function attachMachineFiles(asset: Asset, files: File[]) {
+  if (!files.length) return;
+  const savedAt = now();
+  const entries = files.map(file => {
+    const mime = fileType(file.name);
+    if (!mime || !file.size) throw Error('Choose a video, photo or document with content.');
+    if (file.size > 50 * 1024 * 1024) throw Error('Choose files up to 50 MB each or shorten the video.');
+    const doc = {id:uid(),name:file.name,blobKey:'doc-'+uid(),mime,bytes:file.size,savedAt};
+    return {doc, blob:file.slice(0,file.size,mime)};
+  });
+  const db = await getDB();
+  const tx = db.transaction(['commission_assets','media'], 'readwrite');
+  const assets = tx.objectStore('commission_assets');
+  const current = await assets.get(asset.id);
+  if (!current || current.deletedAt || current.mergedInto || current.replacedBy ||
+      current.projectId !== asset.projectId || current.workspaceId !== asset.workspaceId || current.name !== asset.name) {
+    await tx.done;
+    throw Error('The machine has changed. Reopen it to attach files.');
+  }
+  const docs = [...(current.docs ?? []), ...entries.map(e => e.doc)];
+  await Promise.all([tx.done, assets.put({...current,docs,updatedAt:now()}),
+    ...entries.map(e => tx.objectStore('media').put(e.blob,e.doc.blobKey))]);
+  signalWrite();
+}
+
+export async function setMachineFileMarks(asset:Asset, fileId:string, pins:import('../types').MediaPin[]) {
+  const tx=(await getDB()).transaction('commission_assets','readwrite');
+  const row=await tx.store.get(asset.id);
+  if (!row || row.deletedAt || row.mergedInto || row.replacedBy || row.workspaceId!==asset.workspaceId ||
+      row.projectId!==asset.projectId || !row.docs?.some(d=>d.id===fileId && d.mime.startsWith('image/'))) {
+    await tx.done;
+    throw Error('Reopen the machine before editing the photo.');
+  }
+  await tx.store.put({...row,docs:row.docs.map(d=>d.id===fileId?{...d,pins}:d),updatedAt:now()});
+  await tx.done;
   signalWrite();
 }
 

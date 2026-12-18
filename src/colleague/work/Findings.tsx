@@ -1,3 +1,4 @@
+import {outline} from './branches';
 import {AttachFinding,type TreeTarget} from './AttachFinding';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {shareable,showProof,type Proof} from './reviewFiles';
@@ -8,7 +9,7 @@ import {onDataChange} from '../../db';
 import {loadCollections,type Stream} from './tracker';
 import {date} from './continuity';
 import {customerFiles} from './CustomerFiles';
-import {draft,evidence,fileItem,findCollection,keyOf,writeCollection,type FilingSource,type Finding,type FileTo} from './collection';
+import {draft,evidence,fileItem,findCollection,foldersOf,keyOf,writeCollection,type FilingSource,type Finding,type FileTo} from './collection';
 
 // Use the original file identity even after the consultant retitles a finding.
 const isVideo=(item:Finding)=>item.kind==='Video'||!!(item.file && fileType(item.file.name)?.startsWith('video/'));
@@ -67,6 +68,9 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
   const [name,setName]=useState('');
   const [filter,search]=useState('');
   const [picking,pick]=useState(false);
+  const [words,find]=useState('');
+  const [folder,group]=useState('');
+  const [links,linked]=useState('');
   const [clipsOnly,showClips]=useState(false);
   const [busy,setBusy]=useState(false);
   const [selected,select]=useState<string[]>([]);
@@ -96,6 +100,15 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
   const row=findCollection(rows,target);
   const list=row?.plan.collection?.entries||[];
   const saved=findCollection(rows,evidence)?.plan.collection?.entries||[];
+  const folders=foldersOf(list);
+  const keys=new Set(targetTrees.plans.filter(t=>!t.plan.removedTree&&!t.plan.deletedOn)
+    .flatMap(t=>outline(t.plan).filter(n=>n.text.trim()).flatMap(n=>t.plan.evidenceLinks?.[n.id]??[])));
+  const shown=list.filter(item=>presentations||(
+    (!clipsOnly||isVideo(item))&&(!links||keys.has(item.key)===(links==='linked'))&&
+    (!folder||(item.folder?'folder:'+item.folder:'none')===folder)&&
+    [item.kind,item.folder,item.file?.name,item.name,item.excerpt].join(' ').toLowerCase().includes(words.toLowerCase().trim())
+  ));
+  const clear=()=>{find('');group('');linked('');showClips(false);};
   const match=(f:Finding)=>f.file?saved.find(item=>item.key===f.key&&item.file?.id===f.file?.id):sources.find(s=>keyOf(s)===f.key);
   const reset=()=>{select([]);setPreview([]);edit(undefined);pick(false);search('');say('');fail('');};
   const run=async(fn:()=>Promise<Stream>,note:string)=>{
@@ -104,7 +117,7 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
     try{
       const result=await fn();
       setRows(old=>[result,...old.filter(s=>s.id!==result.id)]);
-      reset();say(note);
+      reset();clear();say(note);
     }catch(e){fail(e instanceof Error?e.message:'Could not confirm the change.');}
     finally{setBusy(false);}
   };
@@ -144,7 +157,7 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
         catch(e){fail(e instanceof Error?e.message:'Unable to open the presentation.');}
       }}>Present selection</button>
     </>:<>
-      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Upload a file or video, then write what it shows. Nothing is shared automatically.'}</p>
+      <p>{presentations?'Private draft. Edit each finding and select what the room should see.':'Add customer work or upload a file. Use a folder to keep findings together. Only you see them until you choose to present them.'}</p>
       <Upload owner={owner} client={client} label={presentations?'Upload to presentation':'Upload evidence'} pending={setBusy} done={async f=>{
         const fresh=await loadCollections(owner,client);
         setRows(fresh);
@@ -155,7 +168,7 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
           setRows(prev=>[result,...prev.filter(r=>r.id!==result.id)]);
         }
         if(!isVideo(f))showClips(false);
-        reset();say(f.name+' saved.');
+        clear();reset();say(f.name+' saved.');
       }}/>
       <fieldset disabled={busy}>
         <div className="mw-tools">
@@ -172,28 +185,41 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
           {!eligible.length&&<p>No further matches.</p>}
           {eligible.length>60&&<p>Showing the latest 60. Search by name for older work.</p>}
         </section>}
+        {!presentations&&list.length>0&&<div className="ev-folder-filter">
+          <label>Search evidence<input type="search" disabled={!!editing} value={words} onChange={e=>find(e.target.value)} placeholder="Name, finding or file"/></label>
+          <label>Folder<select disabled={!!editing} value={folder} onChange={e=>group(e.target.value)}>
+            <option value="">All folders</option><option value="none">Unfiled ({list.filter(f=>!f.folder).length})</option>
+            {folders.map(f=><option key={f} value={'folder:'+f}>{f} ({list.filter(i=>i.folder===f).length})</option>)}
+          </select></label>
+          <label>Lever Tree links<select disabled={!!editing} value={links} onChange={e=>linked(e.target.value)}>
+            <option value="">Any</option><option value="linked">Linked</option><option value="loose">Not linked yet</option>
+          </select></label>
+          {(folder||links||words)&&<button type="button" disabled={!!editing} onClick={clear}>Clear filters</button>}
+          <datalist id="ev-saved-folders">{folders.map(f=><option key={f} value={f}/>)}</datalist>
+        </div>}
         {!presentations&&<div className="mw-tools" role="group" aria-label="Filter findings">
           <button disabled={!!editing} aria-pressed={!clipsOnly} onClick={()=>showClips(false)}>All findings ({list.length})</button>
           <button disabled={!!editing} aria-pressed={clipsOnly} onClick={()=>showClips(true)}>Videos ({list.filter(isVideo).length})</button>
         </div>}
         {clipsOnly&&!list.some(isVideo)&&<p>No video findings yet. Use Upload evidence to add a clip.</p>}
-        {list.map((f,i)=>{
-          if(clipsOnly&&!isVideo(f))return null;
+        {!!list.length&&!shown.length&&(!clipsOnly||list.some(isVideo))&&<p>No matching findings.</p>}
+        {shown.map((f,i)=>{
           const original=match(f);
           return <section key={f.key}>
-            {original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}</small>
+            {original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}{!presentations&&f.folder?' · '+f.folder:''}</small>
               {editing?.key===f.key?<><label>Heading<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
+                {!presentations&&<label>Folder (optional)<input list="ev-saved-folders" value={editing.folder||''} maxLength={72} placeholder="Choose or type a folder" onChange={e=>edit({...editing,folder:e.target.value})}/></label>}
                 <label>Finding<textarea rows={6} maxLength={1600} value={editing.excerpt} onChange={e=>edit({...editing,excerpt:e.target.value})}/></label>
                 <FieldWriter label="Finding" value={editing.excerpt} apply={excerpt=>edit({...editing,excerpt})} limit={1600} key={editing.key}/>
                 <button onClick={()=>edit(undefined)}>Cancel</button>
-                <button disabled={!editing.name.trim()||!editing.excerpt.trim()} onClick={()=>save(list.map(x=>x.key===f.key?editing:x),'Finding saved.')}>Save finding</button>
+                <button disabled={!editing.name.trim()||(presentations&&!editing.file&&!editing.excerpt.trim())} onClick={()=>save(list.map(x=>x.key===f.key?{...editing,folder:editing.folder?.trim()}:x),'Finding saved.')}>Save finding</button>
               </>:<>
                 <h4>{f.name}</h4>
                 {f.excerpt&&<p>{f.excerpt}</p>}
                 <div className="mw-tools">
                   {'href' in original?<button onClick={()=>go(original.href)}>Open original</button>:<Original owner={owner} client={client} item={f}/>}
-                  <button onClick={()=>edit(f)}>{f.excerpt?'Edit finding':'Write finding'}</button>
-                  {!clipsOnly&&i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
+                  <button onClick={()=>edit(f)}>{f.excerpt?(presentations?'Edit finding':'Edit or move'):'Write finding'}</button>
+                  {shown.length===list.length&&i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
                 </div>
                 {!presentations&&!editing&&<AttachFinding {...targetTrees} item={f}/>}
                 {presentations&&(!!f.file||!!f.excerpt.trim())&&<label className="mw-approve"><input type="checkbox" checked={selected.includes(f.key)}

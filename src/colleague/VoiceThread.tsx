@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../ui/PhotoTool';
 import {VoicePicker} from './VoicePicker';
 import {getBlob} from '../db/blobs';
 import {useEffect,useRef,useState} from 'react';
@@ -6,19 +7,22 @@ import {WalkLens} from './WalkLens';
 import {Icon} from '../ui/Icon';
 import './voiceThread.css';
 
-export function VoiceImage({blobKey}:{blobKey:string}){
+export type SavePhotoMarks=(turnId:string,pins:import('../types').MediaPin[])=>Promise<void>;
+export function VoiceImage({turn,saveMarks}:{turn:ColleagueTurn;saveMarks?:SavePhotoMarks}){
+  const blobKey=turn.media?.blobKey;
   const [src,set]=useState('');
   useEffect(()=>{
     let url='',active=true;
+    if(!blobKey)return;
     void getBlob(blobKey).then(blob=>{
       if(active&&blob?.type.startsWith('image/'))set(url=URL.createObjectURL(blob));
     }).catch(()=>{});
     return ()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[blobKey]);
-  return src?<img src={src} width={142} height={94} alt="Attached photograph"/>:null;
+  return src?<><img src={src} width={142} height={94} alt="Attached photograph"/><MarkPhoto src={src} pins={turn.pins} save={saveMarks?pins=>saveMarks(turn.id,pins):undefined}/></>:null;
 }
 
-export function VoiceThread({turns}:{turns:readonly ColleagueTurn[]}){
+export function VoiceThread({turns,saveMarks}:{turns:readonly ColleagueTurn[];saveMarks?:SavePhotoMarks}){
   const scroll=useRef<HTMLDivElement>(null);
   const follow=useRef(true);
   const visible=turns.filter(t=>!t.struck&&!t.answering).slice(-24);
@@ -36,7 +40,7 @@ export function VoiceThread({turns}:{turns:readonly ColleagueTurn[]}){
       if(!text&&!photo)return null;
       return <div key={t.id} className={t.kind==='reply'?'vt-luna':'vt-me'}>
         <b>{photo?'Photo saved':t.kind==='reply'?'Luna':'You'}</b>
-        {photo&&t.media&&<VoiceImage key={t.media.blobKey} blobKey={t.media.blobKey}/>}
+        {photo&&t.media&&<VoiceImage key={t.media.blobKey} turn={t} saveMarks={saveMarks}/>}
         {text&&<p>{text}</p>}
       </div>;
     })}

@@ -33,6 +33,7 @@ function usePlaybackIssue() {
 import { ON_DEVICE_SAID, installOnDevice, isNatural, onDeviceStatus, recommendedVoiceUri, useDeviceVoices, type AudioRoute, type OnDevice, type VoicePrefs } from './voicePrefs';
 
 export interface VoiceModeProps {
+  saveMarks?:import('./VoiceThread').SavePhotoMarks;
   turns?:readonly ColleagueTurn[];
   walkCamera?: React.ReactNode;
   state: VoiceState;
@@ -180,7 +181,7 @@ export function VoiceMode(p: VoiceModeProps) {
         <Sheet open={settings} onClose={()=>setSettings(false)} title="Voice settings">
           {p.walkCamera}
           {!!recent?.length && <details className="vf-recent"><summary>Recent conversation</summary>
-            <VoiceThread turns={recent}/>
+            <VoiceThread turns={recent} saveMarks={p.saveMarks}/>
           </details>}
           <VoiceSettings prefs={p.prefs} setPrefs={p.setPrefs} route={p.route}/>
         </Sheet>
@@ -205,7 +206,7 @@ export function VoiceMode(p: VoiceModeProps) {
         <div className={'vm-wave' + (live ? ' is-in' : speaking ? ' is-out' : '')} ref={bars} aria-hidden>
           {Array.from({ length: BARS }, (_, i) => <span key={i} />)}
         </div>
-        {recent&&<VoiceThread turns={recent}/>}
+        {recent&&<VoiceThread turns={recent} saveMarks={p.saveMarks}/>}
         <p hidden={duplicate} className={'vm-words' + (live ? ' is-heard' : '')} data-voice-words>{words || (live ? hint : '')}</p>
         {!live && !recent?.length && lastHeard && <p className="vm-last sub" data-voice-last-heard>Luna heard: “{lastHeard}”</p>}
         {note && <p className="vm-note" role="alert" data-voice-note>{note}</p>}

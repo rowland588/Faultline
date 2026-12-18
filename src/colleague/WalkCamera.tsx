@@ -1,3 +1,4 @@
+import {MarkStoredPhoto} from '../ui/PhotoTool';
 import {WalkMediaPanel} from './WalkMediaPanel';
 import {partnerOn} from './walkPartner';
 import {WalkLens} from './WalkLens';
@@ -114,6 +115,8 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
       {listening&&quiet&&<small>Listening, not replying</small>}
     </>}
     {selected&&<>
+      {selected.media && <MarkStoredPhoto key={selected.id} blobKey={selected.media.blobKey} pins={selected.pins}
+        save={async pins=>{const cid=await ensure();await changeTurn(patchStudy,cid,selected.id,row=>({...row,pins}));}}/>}
       <select aria-label="Saved walk photos" value={selected.id} disabled={busy} onChange={e=>{pick(e.target.value);say('');}}>
         {photos.map((t,i)=><option key={t.id} value={t.id}>Photo {i+1} of {photos.length} · {new Date(t.at).toLocaleTimeString('en-GB')}{t.walkApproved?' ✓':''}</option>)}
       </select>
@@ -127,7 +130,7 @@ export function WalkCamera({chosen,pick,auto,enable,talk,turns,ensure,save,pause
       {expanded&&story.evidence.map((e,i)=><p key={i}>{e}</p>)}
       {photos.length>1&&<p>Say “Luna, compare photos one and two” using the numbers you want.</p>}
     </details>}
-    {!!turns.length&&<WalkMediaPanel turns={turns}/>}
+    {!!turns.length&&<WalkMediaPanel turns={turns} saveMarks={async(id,pins)=>{const cid=await ensure();await changeTurn(patchStudy,cid,id,row=>({...row,pins}));}}/>}
     {selected?.walkPair&&photos.some(t=>t.id===selected.walkPair?.first)&&<>
       <p>Comparison with photo {photos.findIndex(t=>t.id===selected.walkPair?.first)+1} · {selected.walkPair.text}</p>
       <button type="button" className="btn" disabled={busy} onClick={()=>void approve(selected.id,selected.walkPair?.text||'',true)}>{selected.walkPair.approved?'Remove comparison from report':'Use comparison in report'}</button>

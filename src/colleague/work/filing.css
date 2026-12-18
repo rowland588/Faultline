@@ -1,0 +1,10 @@
+.ev-file-dialog{background:var(--paper,#fff);color:var(--ink,#172e46);width:min(92vw,30rem);padding:1.2rem;max-height:88dvh;overflow:auto;border:0;border-radius:1rem;overflow-wrap:anywhere}
+.ev-file-dialog::backdrop{background:#091e36a8}
+.ev-file-dialog h2{margin:0;font-size:1.25rem}
+.ev-file-dialog p{margin:.8rem 0;font-size:.94rem}
+.ev-file-dialog label,.ev-folder-filter label{display:grid;gap:.3rem;margin:.6rem 0;font-size:.9rem;font-weight:600}
+.ev-file-dialog input,.ev-file-dialog textarea,.ev-folder-filter select,.ev-folder-filter input{width:100%;min-width:0;min-height:44px;padding:.55rem;font:400 1rem/1.4 system-ui;border:1px solid #9cabb9;background:white;color:#183450;border-radius:.45rem}
+.ev-file-dialog button{margin:.25rem .5rem .25rem 0}
+.ev-folder-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.5rem}
+.ev-file-action.btn{white-space:normal;min-height:44px}
+.line-use-rows .ev-file-action{margin:0 .6rem .5rem}

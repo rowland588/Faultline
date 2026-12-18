@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../../ui/PhotoTool';
 import {FieldWriter} from '../../ui/FieldWriter';
 /* A DOCUMENT'S BOXES — one editor for every definition (knowledge/specs/FC-240-documents.md). Each section says what it is for; each box
  * says what it is, whether it is needed, what to put in and where on the floor to find it; a list is a stack of rows with the same named
@@ -120,6 +121,7 @@ function Photo({ ph, p }: { ph: DocPhoto; p: FormProps }) {
   return (
     <figure className="doc-photo" data-photo={ph.id}>
       {url ? <img className="doc-photo-i" src={url} alt={ph.caption || 'A photo kept with this document'} /> : <span className="sub doc-photo-gone">The photo is on another device — it comes here once that device has synced.</span>}
+      {url && <MarkPhoto src={url}/>}
       <input className="text-input doc-cap" value={ph.caption ?? ''} disabled={p.disabled} maxLength={160} placeholder="What it shows" aria-label="Photo caption" onChange={e => p.onCaption(ph.id, e.target.value)} />
       {!p.disabled && <button type="button" className="cw-link" data-remove-photo={ph.id} onClick={() => p.onRemovePhoto(ph.id)}>Remove photo</button>}
     </figure>

@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../../ui/PhotoTool';
 import { ActionsFromSource, CreateAction } from '../../ui/ActionFollowUp';
 import type { ActionSource } from '../../lib/actionSources';
 /* THE LINE STANDARD — who stands where, on each product. See lib/standard.ts.
@@ -752,7 +753,7 @@ function MapEditor({ home, s, all, can }: { home: StdHome; s: Standard; all: Sta
           </button>
         </>}
       </div>
-      <p className="sub ls-tools-say">{say}</p>
+      <p className="sub ls-tools-say">{say}</p>{url && <MarkPhoto src={url}/>}
       </>}
 
       <div className="ls-body">
