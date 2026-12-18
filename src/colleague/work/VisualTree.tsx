@@ -165,6 +165,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
             <div className="vt-box vt-purpose" data-vt-node="purpose">
               <small>Purpose</small>
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
+              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change}/>
               <button onClick={addCondition}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{

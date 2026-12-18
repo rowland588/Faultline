@@ -53,3 +53,5 @@
 .mw .bw button {max-width:100%;min-height:44px;margin-top:6px;white-space:normal;overflow-wrap:anywhere}
 .mw .bw form {display:block;padding:0;margin:0}
 .mw .bw form strong {color:var(--ink)}
+.mw .bw-line>div {min-width:0;overflow-wrap:anywhere}
+.mw .bw .bw-line button {flex:none;white-space:nowrap}

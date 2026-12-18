@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Client pack from branch work · 17 December 2026
+
+In Lever Trees open Client pack. Choose a condition and, where relevant, its proposed step. Work behind this condition offers findings, next checks, meeting agreements and linked actions separately. Only selected items go on the condition update. Pick evidence separately, inspect the private preview and approve the presentation or download.
+
+## Evidence → Attach to Lever Tree · 17 December 2026
+
+In the private customer workspace choose Evidence → Findings. A current finding has **Attach to Lever Tree**. Select a saved tree, then its goal, condition or numbered step. **Attach evidence** saves a reference. Existing links are listed and disabled in the picker. **Open linked tree** goes back to the saved sheet. Its Evidence markers open the filed finding or original upload. The editor also supports uploading and unlinking at the goal. For a meeting, preview the tree and opt in to each finding. A customer sees only approved markers.
+
 ## Client workspace → Lever Trees → Work · 17 December 2026
 
 A workspace with trees opens on them. Open visual tree and choose **+ Work** or the existing work count on any saved condition or step. Create a workstream with an action, add another owner’s action or edit a date. Open linked Lever Tree in My work returns to the branch. My actions, Calendar and Gantt use the original records. More holds print and client review options on the workstream list. Select actions individually for Work by branch in a client preview, print or approved meeting. The standalone tree print remains the strategy sheet.

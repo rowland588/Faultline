@@ -1,3 +1,4 @@
+import {AttachFinding,type TreeTarget} from './AttachFinding';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {shareable,showProof,type Proof} from './reviewFiles';
 import {fileType,Original,Upload} from './EvidenceFiles';
@@ -57,8 +58,8 @@ function showOnly(client:string,title:string,slides:Slide[]){
   return screen;
 }
 
-type Props={owner:string;client:string;presentations:boolean;go:(url:string)=>void};
-export function Findings({owner,client,presentations,go}:Props){
+type Props=TreeTarget & {owner:string;client:string;presentations:boolean;go:(url:string)=>void};
+export function Findings({owner,client,presentations,go,...targetTrees}:Props){
   const [sources,setSources]=useState<FilingSource[]>([]);
   const [rows,setRows]=useState<Stream[]>([]);
   const [ready,setReady]=useState(false);
@@ -194,6 +195,7 @@ export function Findings({owner,client,presentations,go}:Props){
                   <button onClick={()=>edit(f)}>{f.excerpt?'Edit finding':'Write finding'}</button>
                   {!clipsOnly&&i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
                 </div>
+                {!presentations&&!editing&&<AttachFinding {...targetTrees} item={f}/>}
                 {presentations&&(!!f.file||!!f.excerpt.trim())&&<label className="mw-approve"><input type="checkbox" checked={selected.includes(f.key)}
                   onChange={e=>select(e.target.checked?[...selected,f.key]:selected.filter(k=>k!==f.key))}/>Include in preview{f.file?' (whole file)':''}</label>}
               </>}

@@ -1,3 +1,4 @@
+import {branchUpdate} from '../work/branchUpdate';
 import {changeTree} from '../work/WorkBin';
 import {describe,expect,it} from 'vitest';
 import {reviewBranchWork,branchLinks,addDependency,supportingWork,linkedWork,progress,reviewDependencies,validLinks,workSources} from '../work/dependencies';
@@ -123,4 +124,39 @@ it('only presents the exact approved task on its selected condition, with no pri
   expect(approved(rows,yes)[0].branchWork).toBeUndefined();
   work.plan.supports='quality/b';
   expect(reviewBranchWork(tree,rows,yes)).toEqual([]);
+});
+
+it('assembles only selected evidence of delivery and expires approval after a correction',()=>{
+  const strategy=structuredClone(tree);
+  strategy.plan.dependencies=[];
+  strategy.plan.actions=[{id:'agreement',condition:'c2',what:'Check baseline',who:'Jo',due:'2027-01-04',done:false}];
+  const work=structuredClone(source);
+  work.plan.supports='quality/b';
+  work.plan.finding='Two shifts used different weights';
+  work.plan.next='Repeat with the same weight';
+  const rows=[work,{...work,id:'other',customer:'mill'},{...work,id:'archived',plan:{...work.plan,deletedOn:'2026-12-17'}}];
+  const prep=(steps:string[],picked=new Set<string>())=>branchUpdate(strategy,rows,'c2',steps,picked);
+  const first=prep(['b']);
+  expect(first.choices).toHaveLength(4);
+  expect(first.update).toEqual({finding:'',next:'',actions:[]});
+  const picked=new Set(first.choices.filter(c=>!c.text.includes('baseline')).map(c=>c.id));
+  const page=prep(['b'],picked).update;
+  expect(page.finding).toContain('different weights');
+  expect(page.next).toContain('Repeat with the same weight');
+  expect(page.actions).toEqual(['Audit the log — Check scale · Sam · Due 2027-01-02 · Waiting']);
+  expect(JSON.stringify(page)).not.toMatch(/Sampling|Private remark|Jo|baseline/);
+  expect(prep([],picked).update).toEqual(first.update);
+  work.revision++;
+  work.plan.finding='Correction';
+  expect(prep(['b'],picked).update).toEqual(first.update);
+});
+
+it('offers only the linked action for an individual dependency',()=>{
+  const work=structuredClone(source);
+  work.plan.finding='Internal';
+  work.plan.actions.push({...work.plan.actions[0],id:'internal',what:'Private follow-up'});
+  const strategy={...tree,plan:{...tree.plan,dependencies:tree.plan.dependencies?.slice(0,1)}};
+  const {choices}=branchUpdate(strategy,[work],'c2',['b'],new Set());
+  expect(choices).toHaveLength(1);
+  expect(choices[0].text).toContain('Check scale');
 });

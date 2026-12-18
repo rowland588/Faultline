@@ -18,12 +18,14 @@ import {Icon} from '../../ui/Icon';
 import {gradeFor,gradeLabel} from './grade';
 import {outline} from './branches';
 import {Planner} from './Planner';
+import {evidence,findCollection,type Finding} from './collection';
+import {loadCollections} from './tracker';
 import {ReviewChoices,useReviewEvidence} from './reviewFiles';
 import {Findings} from './Findings';
 import type {Destination} from './briefing';
 import {TreeTalk} from './TreeTalk';
 import {Materials} from './Materials';
-import {useMemo,useImperativeHandle,useEffect,useRef,useState} from 'react';
+import {useCallback,useMemo,useImperativeHandle,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient,activeClientNow,PERSONAL,setActiveClient} from '../../lib/activeClient';
 import {nav} from '../../state/useRoute';
@@ -293,6 +295,26 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const choice=(id:string,text:string)=><label className="mw-check" key={id}><input type="checkbox" checked={picked.has(id)} onChange={()=>{
     const next=new Set(picked);if(next.has(id))next.delete(id);else next.add(id);setPicked(next);
   }}/>{text}</label>;
+  const openPrivateSource=useCallback((href:string)=>{dialog.current?.close();nav(href);},[]);
+  const [focusTree,setFocusTree]=useState('');
+  const privateFiles=useReviewEvidence(client,owner,page==='list'&&(tab==='plans'||tab==='home')&&rows.some(s=>s.plan.evidenceLinks),openPrivateSource);
+  const attachFinding=async(row:Stream,node:string,item:Finding)=>{
+    if(busy||!plans.includes(row)||row.plan.deletedOn||row.plan.removedTree||!outline(row.plan).some(n=>n.id===node&&n.text.trim()))
+      throw Error('Reopen this workspace to check the branch.');
+    const n=generation.current;
+    setBusy(true);
+    try{
+      const folder=findCollection(await loadCollections(owner,client),evidence);
+      const match=folder?.plan.collection?.entries.find(f=>f.key===item.key);
+      if(n!==generation.current||!match||match.file?.id!==item.file?.id||match.at!==item.at||match.name!==item.name||match.excerpt!==item.excerpt)
+        throw Error('This finding changed. Reopen Evidence and check it.');
+      const existing=row.plan.evidenceLinks?.[node]||[];
+      if(existing.includes(item.key))return;
+      const next={...row.plan,evidenceLinks:{...row.plan.evidenceLinks,[node]:[...existing,item.key]}};
+      const saved=await saveWork(owner,client,row.title,record(next,'Linked evidence'),row);
+      if(n===generation.current)setRows(all=>all.map(s=>s.id===row.id?saved:s));
+    }finally{setBusy(false);}
+  };
   const reviewLinks=useReviewEvidence(client,owner,(page==='select'||page==='preview')&&rows.some(s=>s.plan.evidenceLinks));
   const startBrief=()=>{
     setAssistant(undefined);setReviewId('');setPicked(new Set());setPage('director');reload();
@@ -442,10 +464,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
-        </div><Findings key={tab} owner={owner} client={client}
+        </div><Findings plans={plans} attach={attachFinding} openTree={row=>{setTab('plans');setFocusTree(row.id);}} key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !strategyHome && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
           onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'||strategyHome?<>
-          <div className="mw-tools">{strategyHome&&<><h3>Lever Trees</h3><button onClick={startBrief}>Client pack</button></>}<button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
+          <div className="mw-tools">{strategyHome&&<h3>Lever Trees</h3>}<button onClick={startBrief}>Client pack</button><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
             <button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
@@ -453,7 +475,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             {removedTrees.map(row=><p key={row.id}>{row.title}
               <button type="button" disabled={busy} onClick={()=>void move(row,false,true)}>Restore Lever Tree</button></p>)}
           </details>}
-          {plans.map(s=><div className="mw-plan-page" key={s.id}>
+          {plans.map(s=><div className="mw-plan-page" key={s.id} tabIndex={-1} ref={el=>{
+            if(el&&focusTree===s.id){el.focus({preventScroll:true});el.scrollIntoView({block:'center'});setFocusTree('');}
+          }}>
             <div className="mw-tools"><button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
             {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
             <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
@@ -461,7 +485,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
               setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
               setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
             }}>Preview for client</button>{deleteTree(s)}</div>
-            {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan)}/>:<h3>{s.title} · Tree in progress</h3>}
+            {s.plan.outcome&&s.plan.conditions?.length?<Sheet client={client} page={pageFor(s.title,s.plan,privateFiles)}/>:<h3>{s.title} · Tree in progress</h3>}
             {s.plan.situation&&<details className="dep-support"><summary>Context and review notes</summary><p className="dep-notes">{s.plan.situation}</p></details>}
             <AttachedWork row={s} sources={personal} open={openSource}/>
             <SupportingWork plan={s.plan} sources={personal} self={s.id} open={openSource}/>

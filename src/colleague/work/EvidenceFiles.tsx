@@ -120,6 +120,7 @@ export function TreeEvidence({owner,client,plan,patch,node}:Account & {plan:Plan
     {ids.map(id=>{
       const item=files.find(f=>f.key===id);
       return <div key={id}><b>{item?.name||'Linked evidence'}</b>
+        {item?.excerpt&&<p>{item.excerpt}</p>}
         {item?.file&&<Original item={item} owner={owner} client={client}/>}
         <button type="button" disabled={busy} onClick={()=>update(ids.filter(x=>x!==id))}>Unlink</button></div>;
     })}

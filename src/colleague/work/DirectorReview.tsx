@@ -1,3 +1,4 @@
+import {branchUpdate} from './branchUpdate';
 import {useState} from 'react';
 import {PackCover,PackDownload,usePack,workspaceChoices} from './PackEditor';
 import {gradeFor,gradeLabel} from './grade';
@@ -85,19 +86,24 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
         const steps=branchRows(p.steps||[],c.id).filter(r=>r.node.what.trim());
         const selected=steps.filter(({node})=>picked.has(key(s,'step',node.id)));
         const grade=(id:string)=>gradeLabel(gradeFor(p,id));
+        const delivery=included?branchUpdate(s,rows,c.id,selected.map(({node})=>node.id),picked):undefined;
         const proofKeys=[...new Set(['purpose',c.id,...selected.map(({node})=>node.id)].flatMap(id=>p.evidenceLinks?.[id]||[]))];
         const evidence=proofKeys.flatMap(k=>{
           const file=files.get(k);
           return file?[{file,id:key(s,'condition-file',JSON.stringify([c.id,k]))}]:[];
         });
-        if(included)updates.push({title:c.text,status:'Business condition',need:p.outcome||'',progress:grade(c.id),
-          finding:'',next:'',review:'',actions:[],steps:selected.map(({node})=>({label:node.what,progress:grade(node.id)})),
+        if(delivery)updates.push({title:c.text,status:'Business condition',need:p.outcome||'',progress:grade(c.id),
+          ...delivery.update,review:'',steps:selected.map(({node})=>({label:node.what,progress:grade(node.id)})),
           proof:evidence.filter(e=>picked.has(e.id)).map(e=>e.file)});
         return <div className="dr-branch" key={c.id}>
           {choose(key(s,'condition',c.id),[c.text,grade(c.id)].filter(Boolean).join(' · '))}
           {included&&<div>
             {steps.length>0&&<h4>Proposed steps</h4>}
             {steps.map(({node,path})=>choose(key(s,'step',node.id),[path+' '+node.what,grade(node.id)].filter(Boolean).join(' · ')))}
+            {delivery&&delivery.choices.length>0&&<div className="dr-delivery">
+              <h4>Work behind this condition</h4>
+              {delivery.choices.map(item=>choose(item.id,({finding:'Finding',next:'Next check',action:'Action'})[item.field]+' · '+item.text))}
+            </div>}
             {!!proofKeys.length&&<h4>Evidence for this selection</h4>}
             {evidence.map(({file,id})=>choose(id,'Show '+file.name+(file.original?' (whole file)':'')))}
             {evidence.length<proofKeys.length&&<p>Some linked evidence is unavailable and will be excluded.</p>}
@@ -138,8 +144,8 @@ export function DirectorReview({rows,client,owner,show,tree,edit}:{
     <p>Choose the work, business conditions and evidence to show. Notes and unselected actions stay private.</p>
     {!trees.length&&!work.length&&!library.length&&!pack.sources.length&&<p>No updates available yet. Build a Lever Tree, save a finding in Evidence or add a workstream.</p>}
     <div className="dr-columns">
-      {!!work.length&&<div data-pack="Workstreams"><h4>My work</h4>{cards}</div>}
       {!!trees.length&&<div data-pack="Lever Trees"><h4>Business conditions</h4>{branches}</div>}
+      {!!work.length&&<div data-pack="Workstreams"><h4>My work</h4>{cards}</div>}
     </div>
     {!!library.length&&<section data-pack="Evidence & presentations"><h4>Evidence & presentations</h4>
       {standalone}

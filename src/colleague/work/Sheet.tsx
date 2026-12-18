@@ -5,9 +5,13 @@ import {useLayoutEffect,useRef} from 'react';
 import type {Plan} from './tracker';
 
 export type Layout={subtitle:string;foot:string;date:string;breaks?:number[][]};
-export type Page={title:string;outcome:string;branches:{condition:string;steps:string[];grade?:string;stepGrades?:string[];proof?:Proof[];stepProof?:Proof[][]}[];layout?:Layout};
-export function pageFor(title:string,p:Plan):Page {
-  return {title,outcome:p.outcome||'',layout:p.layout,branches:(p.conditions||[]).map((c,i)=>({
+export type Page={goalProof?:Proof[];title:string;outcome:string;branches:{condition:string;steps:string[];grade?:string;stepGrades?:string[];proof?:Proof[];stepProof?:Proof[][]}[];layout?:Layout};
+export function pageFor(title:string,p:Plan,privateFiles?:Map<string,Proof>):Page {
+  // Only the signed-in workspace supplies this map. Print and client selection
+  // construct their own pages and cannot inherit private files.
+  const at=(node:string)=>p.evidenceLinks?.[node]?.flatMap(k=>privateFiles?.get(k)||[])||[];
+  return {title,outcome:p.outcome||'',layout:p.layout,...(privateFiles?{goalProof:at('purpose')}:{}),branches:(p.conditions||[]).map((c,i)=>({
+    ...(privateFiles?{proof:at(c.id),stepProof:branchRows(p.steps||[],c.id).map(({node})=>at(node.id))}:{}),
     condition:c.text,grade:gradeLabel(gradeFor(p,c.id)),stepGrades:branchRows(p.steps||[],c.id).map(({node})=>gradeLabel(gradeFor(p,node.id))),steps:branchLabels(p.steps||[],c.id,i)
   }))};
 }
@@ -44,9 +48,9 @@ export function drawSheet(d:Document,client:string,page:Page){
     const g=d.createElementNS(ns,'g');
     attrs(g,{role:'button',tabindex:0,'aria-label':'Evidence for '+label});
     const r=d.createElementNS(ns,'rect');
-    attrs(r,{x,y:y-height/2,width:95,height,rx:5,fill:'#086860'});
+    attrs(r,{x,y:y-height/2,width:95,height,rx:5,fill:items===page.goalProof?'#fff':'#086860'});
     const t=d.createElementNS(ns,'text');
-    attrs(t,{x:x+47.5,y:y+height*.18,'text-anchor':'middle','font-size':Math.min(14,height*.62),fill:'white','font-weight':700});
+    attrs(t,{x:x+47.5,y:y+height*.18,'text-anchor':'middle','font-size':Math.min(14,height*.62),fill:items===page.goalProof?'#07565a':'white','font-weight':700});
     t.textContent='Evidence '+items.length;
     g.append(r,t);g.style.cursor='pointer';svg.append(g);
     g.onclick=()=>showProof(d,items);
@@ -96,7 +100,7 @@ export function drawSheet(d:Document,client:string,page:Page){
     return {b,labels,actions,actionHeight,height};
   });
   const purpose=wrap(outcome,186,21,layout?.breaks?.[0]);
-  const purposeHeight=Math.max(274,purpose.length*26+44+(layout?.foot?48:0));
+  const purposeHeight=Math.max(274,purpose.length*26+44+(page.goalProof?.length?50:0)+(layout?.foot?48:0));
   const space=rows.reduce((n,r)=>n+r.height+14,0);
   const body=Math.max(604.58,space,purposeHeight+14);
   const h=body+237.31;
@@ -112,6 +116,7 @@ export function drawSheet(d:Document,client:string,page:Page){
   const top=mid-purposeHeight/2;
   rect(37.2,top,212.07,purposeHeight,'#0b6670');
   purpose.forEach((s,i)=>text(53.95,top+42+i*26,s,21,'white',true,188));
+  if(page.goalProof?.length)badge(54,top+purposeHeight-(layout?.foot?84:32),36,page.goalProof,outcome);
   layout?.foot.split('\n').slice(0,2).forEach((s,i)=>text(53.95,top+purposeHeight-39+i*22,s,17.67,'white',false,190));
   const extra=(body-space)/Math.max(1,rows.length);
   let cursor=197.18;

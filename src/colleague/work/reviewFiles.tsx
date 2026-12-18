@@ -4,26 +4,34 @@ import {loadCollections,type Stream} from './tracker';
 import {outline} from './branches';
 import {downloadEvidence,fileType} from './EvidenceFiles';
 
-export type Proof={name:string;excerpt:string;original?:{name:string;mime:string;read:()=>Promise<Blob>}};
+export type Proof={name:string;excerpt:string;openPrivate?:()=>void;original?:{name:string;mime:string;read:()=>Promise<Blob>}};
 export function shareable(owner:string,client:string,item:Finding):Proof {
   const file=item.file;
   return {name:item.name,excerpt:item.excerpt,...(file?{original:{
     name:file.name,mime:fileType(file.name)||'',read:()=>downloadEvidence(owner,client,item)
   }}:{})};
 }
-export function useReviewEvidence(client:string,owner:string,active:boolean){
-  const [links,set]=useState<Map<string,Proof>>(new Map());
+export function useReviewEvidence(client:string,owner:string,active:boolean,openSource?:(href:string)=>void){
+  const [loaded,set]=useState<{client:string;owner:string;links:Map<string,Proof>}>();
   useEffect(()=>{
     let live=true;
-    set(new Map());
+    set(undefined);
     if(active)void Promise.all([loadCollections(owner,client),import('./CustomerFiles').then(m=>m.customerFiles(client)).catch(()=>[])]).then(([rows,files])=>{
-      const keys=new Set(files.filter(s=>s.href).map(keyOf));
+      const originals=new Map(files.filter(s=>s.href).map(s=>[keyOf(s),s.href]));
       const list=findCollection(rows,evidence)?.plan.collection?.entries||[];
-      if(live)set(new Map(list.filter(f=>f.file||(keys.has(f.key)&&f.excerpt)).map(f=>[f.key,shareable(owner,client,f)])));
-    }).catch(()=>{if(live)set(new Map());});
+      const links=new Map<string,Proof>();
+      for(const item of list){
+        const href=originals.get(item.key);
+        if(!item.file&&(!href||(!item.excerpt&&!openSource)))continue;
+        const proof=shareable(owner,client,item);
+        if(openSource&&href)proof.openPrivate=()=>openSource(href);
+        links.set(item.key,proof);
+      }
+      if(live)set({client,owner,links});
+    }).catch(()=>{if(live)set(undefined);});
     return ()=>{live=false;};
-  },[active,client,owner]);
-  return links;
+  },[active,client,owner,openSource]);
+  return active&&loaded?.owner===owner&&loaded.client===client?loaded.links:new Map<string,Proof>();
 }
 const tag=(row:Stream,node:string,key:string)=>JSON.stringify(['proof',row.id,node,key]);
 export function approvedFiles(row:Stream,node:string,picked:Set<string>,links:Map<string,Proof>){
@@ -37,10 +45,10 @@ export function ReviewChoices({row,links,picked,choice}:{row:Stream;links:Map<st
   const branches=new Set(row.plan.conditions?.filter(c=>picked.has(row.id+'-branch-'+c.id)).map(c=>c.id));
   return <>{outline(row.plan).map(node=>{
     const branch=row.plan.steps?.find(s=>s.id===node.id)?.condition||node.id;
-    if(!branches.has(branch))return null;
+    if(node.id==='purpose'?!picked.has(row.id+'-tree'):!branches.has(branch))return null;
     return (row.plan.evidenceLinks?.[node.id]||[]).map(k=>{
       const file=links.get(k);
-      return file?choice(tag(row,node.id,k),'Show evidence on '+node.key+' · '+file.name+(file.original?' (whole file)':'')):
+      return file?choice(tag(row,node.id,k),'Show evidence on '+(node.id==='purpose'?'goal':node.key)+' · '+file.name+(file.original?' (whole file)':'')):
         <small key={k}>Evidence unavailable for {node.key}. Excluded from this review.</small>;
     });
   })}</>;
@@ -62,6 +70,10 @@ export function showProof(d:Document,items:Proof[]){
   for(const item of items){
     const heading=d.createElement('h2');heading.textContent=item.name;dialog.append(heading);
     if(item.excerpt){const text=d.createElement('p');text.textContent=item.excerpt;text.style.whiteSpace='pre-wrap';dialog.append(text);}
+    if(item.openPrivate&&d===document){
+      const button=d.createElement('button');button.textContent='Open original';
+      button.onclick=()=>{dialog.close();item.openPrivate?.();};dialog.append(button);
+    }
     const file=item.original;
     if(!file)continue;
     const status=d.createElement('p');status.textContent='Opening…';dialog.append(status);
