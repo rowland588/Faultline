@@ -1,0 +1,70 @@
+import {describe,it,expect} from 'vitest';
+import {activeTrees,buildStrategy,connect,forRoom,pickId,routeKey,type MapConfig} from '../strategyMap';
+import type {Plan,Stream} from '../tracker';
+
+const make=(id:string,extra:Partial<Plan>={}):Stream=>({
+  id,customer:'mill',owner_id:'owner',revision:1,title:id,
+  plan:{kind:'tree',next:'',status:'Active',note:'private notes',actions:[],history:[],dashboard:'',review:'',
+    outcome:'Protect quality',conditions:[{id:'condition',text:'Consistent weight'}],
+    steps:[{id:'sample',condition:'condition',what:'Sample weights'}],...extra},
+});
+const work=make('Private task',{kind:'work',outcome:undefined,conditions:[],steps:[]});
+const rows=['A','B','C','D'].map(id=>make(id));
+const empty={links:[]};
+const graph=(config:MapConfig)=>buildStrategy(rows,'owner','Mill',config,new Map());
+const trees=graph(empty).trees;
+const edge=(parent:string,child:string)=>({parent,branch:'sample',child,focus:'condition'});
+describe('Customer strategy',()=>{
+  it('can start in the middle and insert a wider goal on just one route',()=>{
+    const shared=connect({master:'B',links:[edge('D','B')]},trees,edge('A','B'),undefined,true);
+    expect(shared.master).toBe('A');
+    const middle=connect(shared,trees,edge('C','B'),edge('A','B'),true);
+    expect(middle.master).toBe('A');
+    expect(middle.links).toEqual([edge('D','B'),{...edge('A','C'),focus:'purpose'},edge('C','B')]);
+    expect(shared.links).toHaveLength(2);
+    expect(rows.map(r=>r.revision)).toEqual([1,1,1,1]);
+  });
+  it('rejects duplicate, missing and cyclic references at any depth',()=>{
+    const chain={links:[edge('B','C'),edge('A','B')]};
+    for(const e of [edge('B','C'),edge('Z','C'),edge('C','A'),edge('A','A'),{...edge('A','C'),branch:'missing'}]){
+      expect(()=>connect(chain,trees,e)).toThrow();
+    }
+    expect(()=>connect(chain,trees,edge('D','C'),edge('A','C'),true)).toThrow();
+  });
+  it('retains links by identity after renaming and hides unavailable endpoints',()=>{
+    const e=edge('A','B');
+    const cfg={links:[e]};
+    const changed=rows.map(s=>s.id==='A'?{...s,title:'Renamed'}:s);
+    expect(buildStrategy(changed,'owner','Mill',cfg,new Map()).links.map(routeKey)).toEqual([routeKey(e)]);
+    expect(buildStrategy([rows[0],make('B',{conditions:[],steps:[]})],'owner','Mill',cfg,new Map()).links).toEqual([]);
+    expect(cfg.links).toHaveLength(1);
+  });
+  it('excludes another customer, owner, bin, collection and ordinary tasks',()=>{
+    const all=[...rows,work,{...make('X'),customer:'elsewhere'},{...make('Y'),owner_id:'other'},
+      make('Z',{deletedOn:'2026-09-11'}),make('P',{collection:{type:'presentation',entries:[],title:'Draft'}})];
+    expect(activeTrees(all,'owner','Mill')).toEqual(rows);
+    expect(activeTrees(all,'','')).toEqual([]);
+  });
+  it('publishes only chosen trees and individual details, with no private callbacks',()=>{
+    const a=make('A',{dependencies:[{node:'condition',stream:work.id}],evidenceLinks:{condition:['photo']},
+      grades:{condition:{subject:'Consistent weight',day:'2026-09-11',percent:75}}});
+    const data=buildStrategy([a,work,rows[1]],'owner','Mill',{master:'B',links:[edge('A','B')]},
+      new Map([['photo',{name:'Scale',excerpt:'Finding',openPrivate:()=>{throw Error();}}]]));
+    const yes=new Set([pickId('A','','tree')]);
+    expect(forRoom(data,new Set()).trees).toHaveLength(0);
+    const first=forRoom(data,yes);
+    expect(first.master).toBeUndefined();
+    expect(first.links).toHaveLength(0);
+    expect(JSON.stringify(first)).not.toMatch(/private notes|Scale|Private task|75%/);
+    yes.add(pickId('A','condition','file'));
+    yes.add(pickId('A','condition','grade'));
+    yes.add(pickId('B','','tree'));
+    const approved=forRoom(data,yes);
+    expect(approved.links).toHaveLength(1);
+    const n=approved.trees[0].points[1];
+    expect(n.status).toBe('75%');
+    expect(n.work).toEqual([]);
+    expect(n.proof[0].name).toBe('Scale');
+    expect(n.proof[0]).not.toHaveProperty('openPrivate');
+  });
+});
