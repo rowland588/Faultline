@@ -135,13 +135,19 @@ export function savedTrackerData(html: string) {
 /** The room example uses the same renderer and the same readings as the editable tracker. */
 export async function handoverBoard(readings: TrackerReadings) {
   const {Downtime:minutes}=readings;
+  // The tracker keeps the two weekly series independently. A posted output
+  // without the corresponding downtime return does not mean zero stops.
+  const weeks = Math.max(minutes.length, readings['Good output'].length);
+  const missing = weeks - minutes.length;
   const id='demo-stops';
   const result:import('../lib/data/outputs').DataResult={
     id,title:'Recorded downtime',at:0,source:{id,kind:'workbook',name:'Sample shift log'},
     query:{groupBy:['Week'],measures:[{column:'Downtime minutes',op:'sum'},{op:'count'}]},
     result:{sheet:'Weekly stops',groupBy:['Week'],measures:['sum of Downtime minutes','rows'],
-      totals:[minutes.reduce((sum,n)=>sum+n,0),minutes.length],rowsMatched:minutes.length,rowsScanned:minutes.length,
-      groupsTotal:minutes.length,groups:minutes.map((n,i)=>({key:['Week '+(i+1)],values:[n,1],rows:1,refs:[]})),notes:[],skipped:[]}
+      totals:[minutes.reduce((sum,n)=>sum+n,0),weeks],rowsMatched:weeks,rowsScanned:weeks,
+      groupsTotal:weeks,groups:Array.from({length:weeks},(_,i)=>({key:['Week '+(i+1)],values:[minutes[i] ?? null,1],rows:1,refs:[]})),
+      notes:missing ? ['Check the weeks with recorded output and no stop log.'] : [],
+      skipped:missing ? [{measure:'sum of Downtime minutes',count:missing,refs:[]}] : []}
   };
   return reportHtmlDocument({dashboard:true,printed:'Room demonstration',charts:new Map(),results:new Map([[id,result]]),
     report:{id:'demo-handover',title:'Weekly downtime review',at:0,updated:0,version:1,form:'report',

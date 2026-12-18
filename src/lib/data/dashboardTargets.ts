@@ -1,3 +1,4 @@
+import { dashboardGap } from './dashboardAnalysis';
 import { derivedAt, derivedSaid } from '../workbook/derive';
 import { productionComparisons } from './operationsReview';
 import type { DataResult } from './outputs';
@@ -18,8 +19,7 @@ export function validDashboardTarget(target:DashboardTarget) {
 function usable(r: DataResult, index: number) {
   const q=r.result;
   return q.rowsMatched > 0 && typeof q.totals[index] === 'number' && Number.isFinite(q.totals[index])
-    && !q.skipped.some(skip=>skip.count && skip.measure===q.measures[index])
-    && !q.notes.some(note=>/rest were not counted/i.test(note));
+    && !dashboardGap(r, index);
 }
 
 export function dashboardStatuses(results: readonly DataResult[], targets: DashboardTargets = {}) {

@@ -1,6 +1,31 @@
 import type { DataResult } from './outputs';
 import { derivedAt, derivedSaid } from '../workbook/derive';
 
+/** Follow the named inputs of this figure only. Two missing inputs can be
+ * on the same row, so never add their exclusion counts together. */
+export function dashboardGap(r: DataResult, index: number): string | undefined {
+  const q = r.result;
+  if (q.notes.some(n => /rest were not counted/i.test(n))) return 'Partial · group limit reached';
+  if (!q.skipped.length) return;
+  const derived = derivedAt(q, index);
+  const inputs = new Set([q.measures[index]]);
+  for (let i = index; i >= 0; i--) {
+    if (!inputs.has(q.measures[i])) continue;
+    const calculation = derivedAt(q, i);
+    if (!calculation) continue;
+    inputs.add(calculation.a);
+    if (calculation.b) inputs.add(calculation.b);
+  }
+  const gaps = q.skipped.filter(s => s.count > 0 && inputs.has(s.measure));
+  if (!gaps.length) return;
+  const size = (n: number) => n.toLocaleString('en-GB');
+  const missing = gaps.map(s => {
+    const count = size(s.count) + ' of ' + size(q.rowsMatched) + ' excluded';
+    return derived ? s.measure.replace(/^sum of /i, '') + ' · ' + count : count;
+  });
+  return 'Partial · ' + missing.join(' / ');
+}
+
 export function dashboardValue(r: DataResult, index: number, raw: string | number | null | undefined): string {
   if (!r.result.rowsMatched) return 'No matching rows';
   if (raw == null) return 'Not recorded';
@@ -41,7 +66,7 @@ export function dashboardCoverageKeys(results: readonly DataResult[]): Set<strin
 // describe the same shift at different grains, so never add or correlate their totals here.
 export function dashboardFinding(r: DataResult, index: number): string | undefined {
   const q = r.result;
-  if (q.notes.some(note => /rest were not counted/i.test(note)) || q.groupBy.length !== 1 || q.groups.length < 2 || q.groups.length !== q.groupsTotal || q.only || q.top) return;
+  if (dashboardGap(r, index) || q.groupBy.length !== 1 || q.groups.length < 2 || q.groups.length !== q.groupsTotal || q.only || q.top) return;
   const points = q.groups.flatMap(group => {
     const value = group.values[index];
     return typeof value === 'number' && Number.isFinite(value) && group.key[0] != null

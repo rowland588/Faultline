@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { dashboardGap, dashboardFinding } from '../dashboardAnalysis';
+import { dashboardStatuses } from '../dashboardTargets';
 import { reportHtml } from '../reportHtml';
 import type { Chart, ConvReport, DataResult } from '../outputs';
 
@@ -24,6 +26,26 @@ const report: ConvReport = {
 };
 
 describe('Luna standalone HTML', () => {
+  it('marks incomplete measures and dependent ratios before drill-through, preserving valid zeros',async()=>{
+    const mixed:DataResult = {...result,result:{...result.result,groupsTotal:3,
+      measures:['sum of Minutes','sum of Hours','Rate','Adjusted'], totals:[20,40,0.5,10],
+      derived:[{as:'Rate',op:'ratio',a:'sum of Minutes',b:'sum of Hours'},
+        {as:'Adjusted',op:'product',a:'Rate',b:'sum of Hours'}],
+      skipped:[{measure:'sum of Minutes',count:1,refs:['Stops!A5']}]}};
+    const html=await reportHtml({report,dashboard:true,printed:'Today',results:new Map([[mixed.id,mixed]]),charts:new Map()}).text();
+    expect(html).toMatch(/<strong>20<.strong>.*?data-coverage-warning>Partial · 1 of 4 excluded<.small>.*?<.summary>/);
+    expect(dashboardGap(mixed,1)).toBeUndefined();
+    expect(dashboardFinding(mixed,0)).toBeUndefined();
+    const targets = dashboardStatuses([mixed],{'R1/3':{direction:'at-most',value:15},'R1/1':{direction:'at-most',value:45}});
+    expect(targets.get('R1/3')?.tone).toBe('neutral');
+    expect(targets.get('R1/1')?.tone).toBe('good');
+    mixed.result.skipped.push({measure:'sum of Hours',count:2,refs:[]});
+    expect(dashboardGap(mixed,3)).toBe('Partial · Minutes · 1 of 4 excluded / Hours · 2 of 4 excluded');
+    mixed.result.skipped=[];
+    mixed.result.totals[0]=0;
+    expect(dashboardGap(mixed,0)).toBeUndefined();
+  });
+
   it('keeps supporting counts in Full analysis and promotes counts with their own target or count-only brief', async () => {
     const mixed: DataResult = { ...result,
       query: {measures:[{op:'count'},{op:'sum',column:'Planned units'},{op:'count',column:'Planned units'}]},

@@ -14,7 +14,7 @@ import { dashboardStatuses, type DashboardTargets } from './dashboardTargets';
 import { dashboardViews, dashboardSectionResults } from './dashboardViews';
 import dashboardViewStyles from './dashboardViews.css?inline';
 import { operationsReview } from './operationsReview';
-import { dashboardCoverageKeys, dashboardMeasures, dashboardFinding, dashboardValue, lossContribution } from './dashboardAnalysis';
+import { dashboardGap, dashboardCoverageKeys, dashboardMeasures, dashboardFinding, dashboardValue, lossContribution } from './dashboardAnalysis';
 import { chartSvg } from './chartSvg';
 import type { PhotoImage } from './reportPhotos';
 import { calcsHtml, extrasHtml, lookStyles, severityHtml } from './reportLookHtml';
@@ -177,10 +177,12 @@ function metricExplorer(sources: readonly DataResult[], targets: DashboardTarget
     const omitted = q.groupsTotal > rows.length
       ? `<p>Showing ${rows.length} of ${q.groupsTotal} groups.</p>` : '';
     const caveats = q.notes.map(note => `<p class="note">${esc(note)}</p>`).join('');
+    const gap = dashboardGap(result, index);
+    const coverageNote = gap ? '<small data-coverage-warning>' + esc(gap) + '</small>' : '';
     const status=statuses.get(metric.key);
     const signal=status ? `<span class="kpi-signal" data-tone="${status.tone}"><i aria-hidden="true"></i>${esc(status.label)}</span>` : '';
     const benchmark=status?.detail ? '<span class="kpi-basis">'+esc(status.detail)+'</span>' : '';
-    return `<details class="metric-drill" data-topics="${topics.find(t=>t.metrics.has(metric.key))?.id ?? ''}"${leads.has(metric.key)?'':' data-secondary'} data-tone="${status?.tone ?? 'neutral'}" data-result="${esc(result.id)}" data-measure="${index}"><summary><span>${esc(metric.metric)}</span><strong>${esc(metric.value)}</strong>${signal}${benchmark}<small>${esc(metric.source)}</small></summary><div class="metric-detail"><h3>${esc(result.title)}</h3>${insight ? '<p>' + esc(insight) + '</p>' : ''}<p>${q.rowsMatched.toLocaleString('en-GB')} matched rows · ${esc(q.measures[index])}</p>${rows.length ? table([...q.groupBy, 'Value', 'Example source cells'], rows) : ''}${omitted}${caveats}</div></details>`;
+    return `<details class="metric-drill" data-topics="${topics.find(t=>t.metrics.has(metric.key))?.id ?? ''}"${leads.has(metric.key)?'':' data-secondary'} data-tone="${status?.tone ?? 'neutral'}" data-result="${esc(result.id)}" data-measure="${index}"><summary><span>${esc(metric.metric)}</span><strong>${esc(metric.value)}</strong>${signal}${benchmark}${coverageNote}<small>${esc(metric.source)}</small></summary><div class="metric-detail"><h3>${esc(result.title)}</h3>${insight ? '<p>' + esc(insight) + '</p>' : ''}<p>${q.rowsMatched.toLocaleString('en-GB')} matched rows · ${esc(q.measures[index])}</p>${rows.length ? table([...q.groupBy, 'Value', 'Example source cells'], rows) : ''}${omitted}${caveats}</div></details>`;
   }));
   return cards.length ? '<section class="metric-overview" aria-label="Explore measures">' + cards.join('') + '</section>' : '';
 }
@@ -263,7 +265,7 @@ export function reportHtmlDocument(i: HtmlReportInputs): string {
   .dashboard .wrap{max-width:1400px}.dashboard .hero{padding:clamp(20px,4vw,52px) 0 12px}.dashboard .hero h1{font-size:clamp(30px,5vw,62px);margin:.25em 0;overflow-wrap:anywhere}
   .dashboard .contents{display:flex;flex-wrap:wrap;gap:.4em}.dashboard .contents a{padding:.5em .85em;border-radius:2em}
   .dashboard [data-operations-review]{min-height:0;margin:1rem 0;padding:clamp(1rem,3vw,2rem)}.dashboard [data-operations-review] h2{font-size:clamp(1.25rem,3vw,2rem)}.dashboard [data-operations-review] summary{cursor:pointer;padding:.65rem 0}
-  .metric-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:.75rem;margin:1rem 0}.metric-drill{min-width:0;overflow-wrap:anywhere;background:white;border:1px solid var(--line);border-radius:12px}.metric-drill summary{position:relative;list-style:none;cursor:pointer;padding:1rem 2.6rem 1rem 1rem;display:grid;gap:.2rem;min-height:48px}.metric-drill summary::after{content:"+";position:absolute;right:1rem;top:1rem;color:var(--blue);font-size:1.5rem}.metric-drill[open] summary::after{content:"−"}.metric-drill summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.metric-drill summary strong{font-size:clamp(1.5rem,4vw,2.5rem);line-height:1.15}.metric-drill summary small{color:var(--muted)}.metric-drill[open]{grid-column:1/-1}.metric-detail{padding:0 1rem 1rem}.metric-detail h3{margin:.3rem 0}.metric-detail .table-scroll{max-height:18rem}
+  .metric-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:.75rem;margin:1rem 0}.metric-drill{min-width:0;overflow-wrap:anywhere;background:white;border:1px solid var(--line);border-radius:12px}.metric-drill summary{position:relative;list-style:none;cursor:pointer;padding:1rem 2.6rem 1rem 1rem;display:grid;gap:.2rem;min-height:48px}.metric-drill summary::after{content:"+";position:absolute;right:1rem;top:1rem;color:var(--blue);font-size:1.5rem}.metric-drill[open] summary::after{content:"−"}.metric-drill summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.metric-drill summary strong{font-size:clamp(1.5rem,4vw,2.5rem);line-height:1.15}.metric-drill summary small{color:var(--muted)}.metric-drill summary [data-coverage-warning]{font-weight:700;color:#864600;background:#fff1d4;padding:.3rem .45rem;border-radius:4px;overflow-wrap:anywhere}.metric-drill[open]{grid-column:1/-1}.metric-detail{padding:0 1rem 1rem}.metric-detail h3{margin:.3rem 0}.metric-detail .table-scroll{max-height:18rem}
   .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:1rem;align-items:start}
   .dashboard-grid .slide{min-width:0;min-height:0;margin:0;padding:clamp(14px,2vw,25px)}.dashboard-grid h2{font-size:clamp(20px,2.6vw,33px);overflow-wrap:anywhere}
   .dashboard-grid .slide-foot{display:none}.dashboard-grid .lm-scene{max-width:100%}.dashboard-grid .slide:target{outline:2px solid var(--blue)}

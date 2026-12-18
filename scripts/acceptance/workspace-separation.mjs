@@ -5,7 +5,7 @@ import { openFold } from '../lib/folds.mjs';
 const t = await openApp(); const { page: p, ok } = t;
 const shots = process.env.UI_REVIEW_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-await t.seed();
+const {wsId} = await t.seed();
 await t.go('#/room');
 ok(JSON.stringify((await p.locator('.nv-rail .nv-ri .nv-ri-l').allInnerTexts()).map(s=>s.trim())) === JSON.stringify(['Luna','Tools','Actions','Projects']), 'four distinct workspaces, including delivery through Actions; no duplicate Today or Testing destinations in the sidebar');
 ok(await p.locator('.nv-rail').count() === 1 && await p.locator('.nv-rail .nv-ri').filter({ hasText: /^Tools$/ }).count() === 1, 'the factory keeps direct access to the app workspaces');
@@ -53,8 +53,13 @@ await p.getByRole('button', { name: 'New line capacity', exact: true }).click();
 await openFold(p, 'new-line-tool-project');
 ok(await p.getByRole('dialog').getByLabel('Attach to a project').inputValue() === '', 'each new tool use starts without a previous optional project selection');
 await p.keyboard.press('Escape'); await p.getByRole('dialog').waitFor({ state: 'hidden' });
-await t.go(`#/programs?line=${record.workspaceId}`);
+// A project study can be unassigned. Use the actual seeded line and allow
+// the capacity dialog's history.back() to finish before changing the URL.
+await p.waitForFunction(() => !history.state?.flPanel);
+const line = await p.evaluate(async id => (await import('/src/db.ts')).getWorkspace(id), wsId);
+await t.go(`#/programs?line=${wsId}`);
 await p.getByRole('heading', { name: 'Programs', exact: true }).waitFor();
+ok(!!line?.name && (await p.locator('.lp .pace-eyebrow').first().innerText()).includes(line.name.toUpperCase()), 'Programs opens the requested line, never the factory fallback');
 ok(await p.locator('.nv-tabs .nv-tab.is-on').filter({hasText:/^Programs$/}).count() === 1 && await p.locator('.lp-lines').count() === 0, 'verification stays in the line Programs page without an all-lines selector');
 await t.go('#/programs?workspace=testing');
 ok(await p.getByRole('heading',{name:'Programs',exact:true}).isVisible() && await p.locator('.nv-rail .nv-ri').filter({hasText:/^Testing$/}).count() === 0, 'old Testing links open compatible Programs without restoring a duplicate workspace');

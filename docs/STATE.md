@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Incomplete Excel readings · 18 December 2026
+
+The dashboard now puts a partial-data warning on the affected figure and carries it into the displayed context for Luna. Skipped inputs propagate through calculations. A partial result cannot earn a target colour or a highest/lowest claim. The total still covers recorded entries, including measured zeros and signed adjustments. Existing saved HTML stays as issued until the board is refreshed.
+
 ## Weigh the full shift history · 18 December 2026
 
 Luna checks all eligible follow-ups on the saved action before describing the result. The latest pair still shows the size of the change. A second line reports how often the direction improved and flags the most recent exception. The project reader, walk recall, room demonstration and three report paths use the same calculation. A different project, intervention date, baseline, product or metric starts a separate comparison. A corrected edition never gets a second vote.
