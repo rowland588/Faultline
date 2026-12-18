@@ -43,10 +43,11 @@ for (const width of [390,1440]){
    const ms=Date.now()-begin;
    const list=page.locator('.ai-turns:visible').first();
    const metrics=()=>list.evaluate(el=>[el.scrollTop,el.scrollHeight-el.clientHeight]);
-   const atEnd=()=>page.waitForFunction(()=>{
+   const atEnd=(previous=500)=>page.waitForFunction(limit=>{
      const el=[...document.querySelectorAll('.ai-turns')].find(el=>el.clientHeight>0);
-     return el && el.scrollHeight>el.clientHeight+500 && el.scrollHeight-el.clientHeight-el.scrollTop<=48;
-   },null,{timeout:5000});
+     return el && el.scrollHeight>el.clientHeight+limit && el.scrollHeight-el.clientHeight-el.scrollTop<=48;
+   },previous,{timeout:5000});
+   await page.evaluate(()=>document.fonts.ready.then(()=>true));
    await atEnd();
    const initial=await metrics();
    await list.evaluate(el=>{el.scrollTo({top:172,behavior:'instant'})});
@@ -61,9 +62,9 @@ for (const width of [390,1440]){
    // Record the settled height immediately before adding more lines. Loading
    // fonts and the initial composer resize can shrink the first measurement.
    const baseline=await metrics();
-   await page.evaluate(()=>window.part({delta:' Check the burner settings.'.repeat(38)}));
+   await page.evaluate(()=>window.part({delta:' Check the burner settings.'.repeat(85)}));
    await page.getByText('Check the burner settings.',{exact:false}).last().waitFor({timeout:5000});
-   await atEnd();
+   await atEnd(Math.max(baseline[1],initial[1]));
    const resumed=await metrics();
    await list.evaluate(el=>el.scrollTo({top:172,behavior:'instant'}));
    await page.waitForTimeout(150);

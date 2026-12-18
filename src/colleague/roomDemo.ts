@@ -82,7 +82,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -302,6 +302,13 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\bedit a saved tree\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[
+      {label:'Request',value:'Add a weekly spares check to branch 1 on the Engineering Lever Tree.'},
+      {label:'Proposed step',value:'Engineering checks critical spares against physical stock each week.'},
+      {label:'Review',value:'Confirm the tree and wording. Say “save the changes” to update the existing tree.'}
+    ]},words:'Start in workspace chat. Name the tree, branch and change. Review the private proposal before saving. This example changes no records.'};
   }
   if (/\border economics\b/.test(s)) {
     const brief='900 crates per week. 20 washing hours per week. We charge £2 per accepted crate and need 40p contribution per accepted crate.';

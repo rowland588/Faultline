@@ -129,7 +129,7 @@ try {
   assert.doesNotMatch(requests[1],/PRIVATE\.png|Sample Produce/);
   await ask.fill('Check next shift');await click('My work');
   assert.equal(await ask.inputValue(),'Check next shift');
-  await click('Design');
+  await rail.getByRole('button',{name:'Options',exact:true}).click();await click('Edit layout');
   await rail.getByLabel('Design request').fill('Review the UX and put evidence gaps first');
   await click('Propose a design');
   await rail.getByText(/Preview ready/).waitFor({timeout:12000});
@@ -139,7 +139,7 @@ try {
   assert.equal(await panel.locator('.mw-nav button').first().getAttribute('data-area'),'plans');
   await rail.getByLabel('Good kg').fill('225');await rail.getByLabel('Input kg').fill('250');
   await rail.getByText('90% yield',{exact:true}).waitFor();
-  await click('Ask');assert.equal(await ask.inputValue(),'Check next shift');
+  await click('← Back to chat');assert.equal(await ask.inputValue(),'Check next shift');
   await click('Close workspace assistant');
   await page.setViewportSize({width:390,height:844});await page.reload();await workspaceDoor(page);
   assert.equal(await panel.locator('.mw-nav button').first().getAttribute('data-area'),'plans');
@@ -280,7 +280,7 @@ try {
   assert.match(requests.at(-1),/The night shift used/);
   assert.match(requests.at(-1),/Run the same weight/);
   assert.doesNotMatch(requests.at(-1),/PRIVATE PLAN|scales.webm|PRIVATE.png|upload\|/);
-  await click('Briefing');
+  await rail.getByRole('button',{name:'Options',exact:true}).click();await click('Work summary');
   await rail.getByText(/The night shift used/).waitFor();
   await rail.getByText(/Run the same weight/).waitFor();
   await rail.getByRole('button',{name:'Inspect · scales.webm'}).click();

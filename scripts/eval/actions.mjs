@@ -24,7 +24,11 @@ export async function actionsExam(t) {
     await page.getByRole('button', {name:'Send', exact:true}).click();
     let kept, cards = 0, approved = false, unchangedBeforeApproval = false;
     for (const deadline = start + 120_000; Date.now() < deadline;) {
-      const card = page.locator('[data-card-status="waiting"]').first();
+      // Count only live offers. A historical card can still be labelled
+      // waiting during reload. A click also takes time to settle.
+      const card = page.locator('[data-card-status="waiting"]').filter({
+        has:page.getByRole('button',{name:/^(Do it|Not now)$/})
+      }).first();
       if (await card.isVisible()) {
         cards++;
         const label = await card.innerText();
@@ -35,6 +39,7 @@ export async function actionsExam(t) {
           approved = unchangedBeforeApproval;
         }
         await card.getByRole('button', {name:matches && approved ? 'Do it' : 'Not now', exact:true}).click();
+        await card.waitFor({state:'hidden',timeout:10000});
       }
       kept = await page.evaluate(async ({cid,say}) => {
         const db = await import('/src/db.ts');

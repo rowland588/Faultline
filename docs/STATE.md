@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## From discussion to a saved change · 18 December 2026
+
+The workspace used to answer a direct named edit using its read-only summary. Explicit changes now use the same editor as a manually opened draft. Resolve only eligible saved titles and clarify missing, partial or ambiguous titles. Recheck revision on selection. No edits on advice alone. The room example is “Edit a saved tree”. The Engineering exercise uses synthetic replies and checks the same record after approval and reload. No real account or model trial. The chat scrolling gate waits for actual content growth after fonts settle and the tracker exam waits for a live approval to settle before counting another. All original assertions remain.
+
 ## Corrections before a client meeting · 18 December 2026
 
 A later instruction in “make that tree” previously lost to older figures. Withdrawing a price could leave a stale cost ceiling in a proposed step. The commercial check now processes the brief in time order and withdraws dependent calculations. A clear change of customer in workspace chat gets a local reply. It does not reassign the open draft or pass those figures to the model. This is separate from storage permissions.

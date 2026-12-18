@@ -477,6 +477,27 @@ try {
     assert.deepEqual(revisedSupply.plan.actions,[]);
     assert.match(bottled.plan.steps[1].what,/£2\.25/);
     console.log('PASS customer change stays local, price withdrawal and final volume correction reach only the new tree');
+    await page.reload();await workspaceDoor(page);await click('Luna');
+    await page.unroute('**/functions/v1/assist');
+    let proposals=0;
+    await page.route('**/functions/v1/assist',async r=>{
+      const body=r.request().postDataJSON();
+      proposals++;
+      assert.equal(body.workspace,'tree');
+      assert.doesNotMatch(JSON.stringify(body),/Revised supply|900 tins|PRIVATE SENTINEL/);
+      await r.fulfill({json:{ok:true,reply:JSON.stringify({reply:'Proposed check',edits:[{op:'add',at:'1',text:'Check release with Engineering weekly.'}]})}});
+    });
+    const baseline=first.revision;
+    await ask('Please add a weekly check to the Release delays lever tree under branch 1.');
+    await result.getByText(/Check release with Engineering weekly/).first().waitFor({state:'attached',timeout:9000});
+    assert.equal(proposals,1);
+    assert.equal(first.revision,baseline);
+    await ask('Save the changes');
+    await result.getByText('Lever Trees · Saved').waitFor({timeout:12000});
+    assert.equal(first.revision,baseline+1);
+    assert.ok(first.plan.steps.some(s=>s.what==='Check release with Engineering weekly.'));
+    assert.equal(revisedSupply.revision,1);
+    console.log('PASS named edit without opening an editor, approval updates only the selected revision');
     console.log('PASS chat-only discussion, correction, draft, revision, save, reopen and edit in place. Separate private workstream. Simulated replies.');
     console.log('PASS simulated speech correction, tentative question, voice approval and typed resumption');
   }
