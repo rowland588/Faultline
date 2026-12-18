@@ -96,3 +96,50 @@ export function forRoom(map:Strategy,picked:Set<string>):Strategy{
   const ids=new Set(trees.map(t=>t.id));
   return {trees,links:map.links.filter(e=>ids.has(e.parent)&&ids.has(e.child)),master:map.master&&ids.has(map.master)?map.master:undefined};
 }
+
+// Longest ancestry determines the level. A shared tree occupies one card,
+// even when two routes meet it at different depths. No per-path expansion.
+export function strategyLayout(map:Strategy){
+  const levels=new Map<string,number>();
+  const children=new Map<string,string[]>();
+  const parents=new Map<string,string[]>();
+  for(const e of map.links){
+    children.set(e.parent,[...(children.get(e.parent)||[]),e.child]);
+    parents.set(e.child,[...(parents.get(e.child)||[]),e.parent]);
+  }
+  const remaining=new Map(map.trees.map(t=>[t.id,parents.get(t.id)?.length||0]));
+  const queue=map.trees.filter(t=>!remaining.get(t.id)).map(t=>t.id);
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i];
+    for(const other of children.get(id)||[]){
+      levels.set(other,Math.max(levels.get(other)||0,(levels.get(id)||0)+1));
+      const n=(remaining.get(other)||1)-1;
+      remaining.set(other,n);
+      if(!n)queue.push(other);
+    }
+  }
+  const groups:MapTree[][]=[];
+  const separate:MapTree[]=[];
+  for(const tree of map.trees){
+    if(!parents.has(tree.id)&&!children.has(tree.id)&&tree.id!==map.master){separate.push(tree);continue;}
+    const level=levels.get(tree.id)||0;
+    (groups[level]??=[]).push(tree);
+  }
+  const W=288,H=124,dx=332,dy=210;
+  const columns=Math.max(1,...groups.map(row=>row.length),Math.min(3,separate.length));
+  const width=columns*dx;
+  const cards=new Map<string,{x:number;y:number;tree:MapTree;section:string}>();
+  function add(row:MapTree[],y:number,section:string){
+    const weight=(tree:MapTree)=>{
+      const upstream=parents.get(tree.id)||[];
+      return upstream.reduce((sum,id)=>sum+(cards.get(id)?.x||0),0)/Math.max(upstream.length,1);
+    };
+    row.sort((a,b)=>weight(a)-weight(b)||Number(b.id===map.master)-Number(a.id===map.master)||a.title.localeCompare(b.title));
+    row.forEach((tree,i)=>cards.set(tree.id,{tree,x:(width-row.length*dx)/2+i*dx+(dx-W)/2,y,section}));
+  }
+  groups.forEach((row,i)=>add(row,20+i*dy,i?'Supporting tree':'Top level'));
+  const split=groups.length?groups.length*dy-22:0;
+  for(let i=0;i<separate.length;i+=3)add(separate.slice(i,i+3),split+50+Math.floor(i/3)*(H+22),'Independent');
+  const height=Math.max(1,...[...cards.values()].map(c=>c.y+H+20));
+  return {cards,width,height,W,H,split:separate.length?split:undefined};
+}

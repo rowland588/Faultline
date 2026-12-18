@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
 import {emptyPlan,loadCollections,loadWork,saveWork,type Stream} from './tracker';
 import {showProof,type Proof} from './reviewFiles';
-import {buildStrategy,connect,forRoom,pickId,routeKey,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
+import {buildStrategy,connect,forRoom,pickId,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
 type Path={id:string;via?:RouteLink;focus?:string}[];
@@ -11,7 +11,93 @@ type LinkRequest={above:boolean;node:string};
 type Editor={link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
 
-function Canvas({map,path,navigate,edit}:{map:Strategy;path:Path;navigate:(p:Path)=>void;edit?:Editor}){
+
+function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>void}){
+  const {cards,width,height,W,H,split}=strategyLayout(map);
+  const monitor=useRef<HTMLDivElement>(null);
+  const [size,resize]=useState({w:0,h:0});
+  const [zoom,scale]=useState<number>();
+  const [active,pick]=useState('');
+  const selected=cards.get(active);
+  const edges=map.links.filter(e=>!selected||e.parent===active||e.child===active);
+  const related=new Set(edges.flatMap(e=>[e.parent,e.child]));
+  const fit=Math.min(1.15,(size.w||width)/width,(size.h||height)/height);
+  const ratio=zoom??Math.max(fit,.68);
+  useEffect(()=>{
+    const host=monitor.current;
+    if(!host)return;
+    const ob=new ResizeObserver(()=>resize({w:host.clientWidth,h:host.clientHeight}));
+    ob.observe(host);
+    return ()=>ob.disconnect();
+  },[]);
+  function point(id:string,node:string){
+    return cards.get(id)?.tree.points.find(n=>n.id===node)?.text||'';
+  }
+  const via=(e:RouteLink)=>open([{id:e.parent,focus:e.branch},{id:e.child,via:e,focus:e.focus}]);
+  return <div className="sm-overview">
+    <div className="sm-head">
+      <div><small>{map.trees.length} {map.trees.length===1?'tree':'trees'} · {map.links.length} {map.links.length===1?'connection':'connections'}</small><h1>All trees</h1></div>
+      <div className="sm-tools" aria-label="Map scale">
+        <button type="button" aria-label="Reduce map" onClick={()=>scale(Math.max(.15,ratio/1.25))}>−</button>
+        <button type="button" onClick={()=>scale(fit)}>Fit all</button>
+        <button type="button" aria-label="Enlarge map" onClick={()=>scale(Math.min(2,ratio*1.25))}>+</button>
+        <button type="button" onClick={back}>Tree view</button>
+      </div>
+    </div>
+    <div className="sm-network" ref={monitor} role="region" aria-label="Connected trees" tabIndex={0}>
+      <div style={{width:width*ratio,height:height*ratio,position:'relative',margin:'auto',overflow:'hidden'}}>
+        <div style={{position:'absolute',width,height,transform:'scale('+ratio+')',transformOrigin:'top left'}}>
+          {split!==undefined&&<strong className="sm-independent" style={{top:split}}>Independent trees</strong>}
+          <svg width={width} height={height} aria-hidden="true">
+            {map.links.map((e,i)=>{
+              const parent=cards.get(e.parent),child=cards.get(e.child);
+              if(!parent||!child)return null;
+              const x=parent.x+W/2,y=parent.y+H,X=child.x+W/2,Y=child.y;
+              const hot=edges.includes(e);
+              // Across multiple levels, travel in the outer margin instead of behind cards.
+              const cross=Y-y>100;
+              const gutter=x<width/2?9:width-9;
+              const d=cross?'M'+x+' '+y+'v25 H'+gutter+' V'+(Y-25)+' H'+X+' V'+Y:
+                'M'+x+' '+y+' C'+x+' '+(y+53)+' '+X+' '+(Y-53)+' '+X+' '+Y;
+              const repeated=map.links.filter(l=>l.parent===e.parent&&l.child===e.child);
+              const mid=cross?gutter:(x+X)/2+(repeated.indexOf(e)-(repeated.length-1)/2)*30;
+              return <g key={routeKey(e)} opacity={hot?1:.2}>
+                <path d={d} fill="none" stroke="#298077" strokeWidth="2.5"/>
+                <path d={'M'+X+' '+Y+'l-6 -11h12z'} fill="#298077"/>
+                <circle cx={mid} cy={(y+Y)/2} r="12" fill="#165b5c"/>
+                <text x={mid} y={(y+Y)/2+4} textAnchor="middle" fill="white" fontSize="12">{i+1}</text>
+              </g>;
+            })}
+          </svg>
+          {[...cards.values()].map(({tree,x,y,section})=><button key={tree.id} type="button"
+            style={{left:x,top:y,width:W,height:H,opacity:selected&&tree.id!==active&&!related.has(tree.id)?.58:1}}
+            className={'sm-card'+(tree.id===map.master?' sm-master':'')} aria-label={'Open tree · '+tree.title}
+            onClick={()=>open(start(tree.id))}>
+            <small>{tree.id===map.master?'Master tree':section}</small>
+            <b>{tree.title}</b>
+            <span>{point(tree.id,'purpose')||'Goal pending'}</span>
+          </button>)}
+        </div>
+      </div>
+    </div>
+    <aside className="sm-index-list">
+      <label>Trace connections<select aria-label="Trace connections" value={active} onChange={e=>pick(e.target.value)}>
+        <option value="">All trees</option>{map.trees.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
+      </select></label>
+      {selected&&<button type="button" onClick={()=>open(start(active))}>Open {selected.tree.title}</button>}
+      {!edges.length&&<p>No connections yet. {selected?.tree.title||'Each tree'} can stand alone.</p>}
+      {edges.map(e=><button className="sm-edge" type="button" key={routeKey(e)} onClick={()=>via(e)}>
+        <b>{map.links.indexOf(e)+1}</b>
+        <span><strong>{cards.get(e.parent)?.tree.title}</strong>{point(e.parent,e.branch)}</span>
+        <span aria-hidden="true">→</span>
+        <span><strong>{cards.get(e.child)?.tree.title}</strong>{point(e.child,e.focus)}</span>
+      </button>)}
+    </aside>
+  </div>;
+}
+
+function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Path;navigate:(p:Path)=>void;edit?:Editor}){
+  const [overview,showAll]=useState(!!all);
   const tree=(id:string)=>map.trees.find(t=>t.id===id);
   const here=path[path.length-1];
   const current=tree(here.id);
@@ -24,7 +110,8 @@ function Canvas({map,path,navigate,edit}:{map:Strategy;path:Path;navigate:(p:Pat
     host.scrollTop=0;
     pick('');
     if(here.focus)Array.from(host.querySelectorAll<HTMLElement>('[data-pin]')).find(el=>el.dataset.pin===here.focus)?.scrollIntoView({block:'center'});
-  },[here]);
+  },[here,overview]);
+  if(overview)return <Overview map={map} open={p=>{navigate(p);showAll(false);}} back={()=>showAll(false)}/>;
   if(!current)return <p>Choose an available tree.</p>;
   const parents=map.links.filter(e=>e.child===current.id);
   const point=(id:string)=>current.points.find(n=>n.id===id);
@@ -67,10 +154,11 @@ function Canvas({map,path,navigate,edit}:{map:Strategy;path:Path;navigate:(p:Pat
   const goal=point('purpose');
   const groups=current.points.filter(n=>n.condition===n.id&&n.id!=='purpose');
   return <>
-    {(map.trees.length>1||path.length>1)&&<nav className="sm-crumb" aria-label="Strategy path">
+    {map.trees.length>0&&<nav className="sm-crumb" aria-label="Strategy path">
+      <button type="button" className="sm-all" onClick={()=>showAll(true)}>All trees</button>
       {map.master&&map.master!==here.id&&<button type="button" onClick={()=>navigate(start(map.master||''))}>Master tree</button>}
       {path.length>1&&<button type="button" aria-label="Zoom out" onClick={()=>up(path.length-2)}>↖ Zoom out</button>}
-      {path.length===1?<span className="sm-index">Choose a tree</span>:path.map((step,i)=>i===path.length-1?<b key={step.id}>{current.title}</b>:
+      {path.length===1?null:path.map((step,i)=>i===path.length-1?<b key={step.id}>{current.title}</b>:
         <button type="button" key={step.id} onClick={()=>up(i)}>{tree(step.id)?.title} ›</button>)}
       {map.trees.length>1&&<select aria-label="Go to tree" value={here.id} onChange={e=>navigate(start(e.target.value))}>{options}</select>}
     </nav>}
@@ -179,18 +267,19 @@ function Projector({room,map,client}:{room:Window;map:Strategy;client:string}){
   return createPortal(<div className="sm-shell sm-room">
     <style>{styles}</style>
     <div className="sm-bar"><b>{client}</b><button type="button" onClick={()=>room.close()}>End presentation</button></div>
-    <Canvas map={map} path={path} navigate={navigate}/>
+    <Canvas all={map.trees.length>1} map={map} path={path} navigate={navigate}/>
   </div>,room.document.body);
 }
 
 type Props={owner:string;client:string;rows:Stream[];files:Map<string,Proof>;created:(s:Stream)=>void;edit:(s:Stream)=>void};
 const empty:MapConfig={links:[]};
-function MapWindow({owner,client,rows,files,created,edit,close}:{close:()=>void}&Props){
+function MapWindow({owner,client,rows,files,created,edit,close,all}:{all:boolean;close:()=>void}&Props){
   const [initial]=useState(()=>({rows,files,close}));
   const dialog=useRef<HTMLDialogElement>(null);
   const [stored,store]=useState<Stream>();
   const config=stored?.plan.collection?.strategy??empty;
   const [path,navigate]=useState<Path>([]);
+  const [startAll,setStartAll]=useState(all);
   const [request,link]=useState<LinkRequest>();
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
@@ -292,8 +381,8 @@ function MapWindow({owner,client,rows,files,created,edit,close}:{close:()=>void}
     {room&&<Projector room={room.screen} map={room.map} client={client}/>}
     {preview?<Approve map={preview} cancel={()=>select(undefined)} open={present}/>:!current?!error&&<p>Loading trees…</p>:request?
       <LinkForm request={request} map={map} path={path} busy={busy} apply={j=>void update('join',j)} cancel={()=>{fail('');link(undefined);}}/>:
-      <Canvas map={map} path={path} navigate={p=>{if(!busy){navigate(p);fail('');say('');}}} edit={{
-        link:r=>{if(!busy){fail('');say('');link(r);}},
+      <Canvas all={startAll} map={map} path={path} navigate={p=>{if(!busy){setStartAll(false);navigate(p);fail('');say('');}}} edit={{
+        link:r=>{if(!busy){setStartAll(false);fail('');say('');link(r);}},
         master:()=>void update('master'),
         unlink:e=>{if(!busy&&confirm('Remove only this link? Both trees and their evidence will stay.'))void update('unlink',undefined,e);},
         edit:()=>{if(!busy){close();edit(current);}},
@@ -302,10 +391,11 @@ function MapWindow({owner,client,rows,files,created,edit,close}:{close:()=>void}
 }
 
 export function StrategyMap(props:Props){
-  const [open,set]=useState(false);
+  const [open,set]=useState<''|'one'|'all'>('');
   return <>
-    <button type="button" className="mw-main" onClick={()=>set(true)}>Strategy map</button>
-    {open&&<MapWindow {...props} close={()=>set(false)}/>}
+    <button type="button" className="mw-main" onClick={()=>set('one')}>Strategy map</button>
+    <button type="button" onClick={()=>set('all')}>All trees</button>
+    {open&&<MapWindow {...props} all={open==='all'} close={()=>set('')}/>}
   </>;
 }
 

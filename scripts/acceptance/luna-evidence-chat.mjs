@@ -63,7 +63,7 @@ try {
   const folder=rows.find(r=>r.plan.collection.type==='evidence');
   const tree={...folder,id:randomUUID(),title:'Waste control',plan:{kind:'tree',status:'Active',steps:[],actions:[],history:[],
     next:'',review:'',note:'',dashboard:'',outcome:'Recover lost time',conditions:[{id:'belt',text:'The conveyor runs reliably'}]}};
-  rows.push(tree);
+  rows.push(tree,{...tree,title:'Independent programme',id:randomUUID(),plan:{...tree.plan,outcome:'PRIVATE other work',conditions:[]}});
   await page.goto('about:blank');await t.go('#/ai');
   await workspaceDoor(page);
   const panel=page.locator('dialog.mw');
@@ -79,6 +79,7 @@ try {
   await panel.getByRole('combobox',{name:'Folder',exact:true}).selectOption({label:'Line 2 losses (1)'});
   await panel.getByRole('searchbox',{name:'Search evidence'}).fill('12 minutes');
   await click('Attach to Lever Tree');
+  await panel.getByRole('combobox',{name:'Lever Tree',exact:true}).selectOption(tree.id);
   await panel.getByLabel('Goal, condition or step').selectOption('belt');
   await click('Attach evidence');
   await panel.getByText(/Linked to Waste control/).waitFor();
@@ -96,7 +97,7 @@ try {
   // The initial diagnosis is a perfectly usable tree before a broader programme exists.
   const original=JSON.stringify(tree);
   await click('Lever Trees');
-  await click('Strategy map');
+  await click('All trees');
   const map=page.getByRole('dialog',{name:'Strategy map'});
   const press=name=>map.getByRole('button',{name,exact:true}).click();
   const heading=name=>map.getByRole('heading',{name,exact:true}).waitFor();
@@ -110,6 +111,8 @@ try {
     await press('Create and connect');
     await heading(title);
   };
+  await heading('All trees');
+  await press('Open tree · Waste control');
   await heading('Waste control');
   await press('Set as master');
   await map.getByText('Master tree saved.').waitFor();
@@ -140,9 +143,25 @@ try {
   await page.reload();await workspaceDoor(page);
   await click('Lever Trees');await click('Strategy map');
   await heading('Stable operations');
+  await press('All trees');
+  await heading('All trees');
+  await press('Fit all');
+  assert.equal(await map.locator('.sm-card').count(),4);
+  assert.equal(await map.locator('.sm-edge').count(),2);
+  await map.getByLabel('Trace connections').selectOption(tree.id);
+  assert.equal(await map.locator('.sm-edge').count(),1);
+  await map.locator('.sm-edge').first().click();
+  await heading('Waste control');
+  await press('Zoom out');await heading('Engineering');
+  await press('All trees');
   await press('Prepare client view');
   for(const name of ['Stable operations','Engineering'])await map.getByLabel('Include tree · '+name).check();
   const [room]=await Promise.all([page.waitForEvent('popup'),press('Present selected trees')]);
+  await room.getByRole('heading',{name:'All trees',exact:true}).waitFor();
+  assert.equal(await room.locator('.sm-card').count(),2);
+  assert.equal(await room.locator('.sm-edge').count(),1);
+  assert.doesNotMatch(await room.content(),/Independent programme|PRIVATE other work|Waste control|Oven study/);
+  await room.getByRole('button',{name:'Open tree · Stable operations'}).click();
   await room.getByRole('button',{name:'Explore Engineering',exact:true}).click();
   await room.getByRole('heading',{name:'Engineering',exact:true}).waitFor();
   assert.doesNotMatch(await room.content(),/Waste control|belt stopped|Private observation|Oven study|Add above|Workspace · Strategy map/);
@@ -150,7 +169,7 @@ try {
   await room.getByRole('heading',{name:'Stable operations',exact:true}).waitFor();
   await room.close();
   await press('Close map');
-  console.log('PASS grew above a saved diagnosis, inserted a level, reopened master, retained evidence, refused a loop, isolated the selected client route');
+  console.log('PASS all trees, shared route, private and meeting maps, grew above a saved diagnosis, inserted a level, reopened master, retained evidence, refused a loop, isolated the selected client route');
   await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.goto('about:blank');await t.go('#/ai');
   await workspaceDoor(page);await click('Evidence');

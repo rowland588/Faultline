@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {activeTrees,buildStrategy,connect,forRoom,pickId,routeKey,type MapConfig} from '../strategyMap';
+import {activeTrees,buildStrategy,connect,forRoom,pickId,strategyLayout,routeKey,type MapConfig} from '../strategyMap';
 import type {Plan,Stream} from '../tracker';
 
 const make=(id:string,extra:Partial<Plan>={}):Stream=>({
@@ -67,4 +67,13 @@ describe('Customer strategy',()=>{
     expect(n.proof[0].name).toBe('Scale');
     expect(n.proof[0]).not.toHaveProperty('openPrivate');
   });
+});
+
+it('lays out a shared child once below both parents and independent work apart',()=>{
+  const model=graph({master:'A',links:[edge('A','B'),edge('A','C'),edge('B','C')]});
+  const layout=strategyLayout(model);
+  expect(layout.cards.size).toBe(4);
+  expect(layout.cards.get('D')?.section).toBe('Independent');
+  expect(layout.cards.get('C')?.y).toBeGreaterThan(layout.cards.get('B')?.y??0);
+  expect(strategyLayout(forRoom(model,new Set([pickId('A','','tree')]))).cards.size).toBe(1);
 });
