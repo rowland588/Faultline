@@ -85,12 +85,16 @@ try {
   assert.equal(await panel.getByLabel('Action',{exact:true}).count(),1);
   await click('Save workstream');
   await panel.getByText('Overdue').waitFor({timeout:12000});
+  const focus=panel.getByRole('region',{name:'Private priorities'});
+  await focus.getByRole('heading',{name:'Review sample'}).waitFor();
+  assert.match(await focus.innerText(),/Past due/);
   assert.equal(rows[0].plan.steps.length,2);
   assert.equal(rows[0].plan.actions.length,1);
   const inline=panel.locator('.mw-work-actions').getByRole('checkbox',{name:/Review sample/});
   await inline.click();
   await panel.locator('.mw-work-actions input[type=checkbox]:checked').waitFor();
   assert.equal(rows[0].plan.actions[0].done,true);
+  await focus.getByRole('heading',{name:'Compare batches'}).waitFor();
   await inline.click();
   await panel.locator('.mw-work-actions input[type=checkbox]:not(:checked)').waitFor();
   assert.equal(rows[0].plan.actions[0].done,false);

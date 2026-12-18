@@ -107,3 +107,6 @@
 .sm-shell .sm-review .vt-talk{display:block;padding:.7rem;background:white;color:#123247;max-width:none;width:100%}
 .sm-shell .sm-review .vt-log{max-height:32vh;overflow:auto;white-space:pre-wrap}
 .sm-shell .sm-review button[aria-pressed=true]{background:#12655f;color:white}
+.sm-shell .sm-card small .tp-alert,.sm-shell .sm-name small.tp-alert{background:#fff0df;color:#8b3218;font-weight:700;border-radius:.35rem;padding:.2rem}
+.sm-shell .sm-space>p.tp-level{max-width:1440px;margin:.6rem auto;color:#116358;font-weight:650}
+.sm-shell .sm-index-list summary{cursor:pointer;min-height:44px;font-weight:650}

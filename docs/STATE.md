@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Optional blockers, progression and My work · 18 December 2026
+
+Use luna-evidence-chat to replay the private reason, optional meeting text, named download, status change, dated Level 2 record, retained original and editable successor across reload. Use luna-my-work for the private priority and inline completion, luna-visual-tree for A3 and branch regressions, and the room demo for the fictional Basics and Engineering example. See #221 for release evidence.
+
+The owner-scoped revision-checked plan JSON stores obstacle references and event history, an optional target, dated achievement snapshots with the agreed wording, check notes and evidence keys, and a predecessor reference on the new tree. The original files stay in Evidence. A snapshot records the judgement and reference, not an archive of file bytes. Client projections allow only a separately chosen level and separately written and selected blocker wording. No schema change, paid inference or production customer data required.
+
 ## Workspace continuity and impact · 18 December 2026
 
 Replay scripts/acceptance/luna-evidence-chat.mjs plus the existing evidence review, visual tree and My work journeys. Check exact finding return, folder and focus, saved master, selective client view and a named HTML edition. Synthetic reference rates are 12 / 2 = 6, then 8 / 1 = 8 (worse) and 12 / 3 = 4 (improved). Reopen the saved readings and brief. Check that a hidden trial, conversation, independent tree and other customer never enter the presentation. See the release ledger in #221 for deployment and verification.

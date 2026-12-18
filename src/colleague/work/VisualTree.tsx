@@ -1,3 +1,6 @@
+import {Obstacles} from './TreeProgress';
+import {openBlocks} from './treeProgress';
+import {outline} from './branches';
 import {createPortal} from 'react-dom';
 import {FieldWriter} from '../../ui/FieldWriter';
 import type {BranchSave} from './BranchWork';
@@ -39,8 +42,9 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
 }){
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
-  const draft=useRef<TalkDraft>({input:''});
-  const [chat,setChat]=useState(false);
+  const draft=useRef<TalkDraft>({input:plan.predecessor&&!self?
+    'Draft the next stage of this tree. These conditions were the baseline at Level '+plan.predecessor.level+'. Propose specific changes and observable checks to build on it. Keep what should be sustained.':''});
+  const [chat,setChat]=useState(!!plan.predecessor&&!self);
   const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
   const support=supportingWork(plan,sources,self);
@@ -109,6 +113,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
           <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
+          {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
           {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
           <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
@@ -120,7 +125,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
     })}</ul>;
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  const revert=()=>{patch({grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
+  const revert=()=>{patch({obstacles:undefined,grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
   return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
       <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
@@ -136,7 +141,9 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
       <button type="button" className="dep-toggle" aria-pressed={dependencies} onClick={()=>{
         setChat(false);showDependencies(!dependencies);
       }}>Dependencies</button>
-      <button aria-label="Zoom out" onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
+      {outline(plan).some(n=>n.id===(selected||'purpose')&&n.text.trim())&&
+        <Obstacles key={selected} plan={plan} node={selected||'purpose'} draft apply={async patch=>change(patch)}/>}
+      <button aria-label="Zoom out"  onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
       <button onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
       <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
       <button onClick={fit}>Fit tree</button>
@@ -165,7 +172,8 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
             <div className="vt-box vt-purpose" data-vt-node="purpose">
               <small>Purpose</small>
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
-              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change}/>
+              {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
+              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose"  patch={change}/>
               <button onClick={addCondition}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
@@ -175,6 +183,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
                   <small>{i+1} · What needs to be true</small>
                   <Words writer={selected===c.id?host:null} label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
                   <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
+                  {!!openBlocks(plan,c.id).length&&<b className="tp-alert">Blocked</b>}
                   {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:

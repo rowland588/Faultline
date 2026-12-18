@@ -1,3 +1,4 @@
+import {levelText,openBlocks} from './treeProgress';
 import {resultLines} from './branchResults';
 import {customerKey} from '../../lib/customers';
 import {outline} from './branches';
@@ -11,8 +12,8 @@ import type {Stream} from './tracker';
 export type RouteLink={parent:string;branch:string;child:string;focus:string};
 export type MapConfig={master?:string;links:RouteLink[]};
 export const routeKey=(e:RouteLink)=>JSON.stringify([e.parent,e.branch,e.child,e.focus]);
-export type MapPoint={id:string;label:string;text:string;condition:string;status:string;work:string[];results?:string[];proof:Proof[]};
-export type MapTree={id:string;title:string;points:MapPoint[]};
+export type MapPoint={blocked?:boolean;lines?:string[];id:string;label:string;text:string;condition:string;status:string;work:string[];results?:string[];proof:Proof[]};
+export type MapTree={level?:string;id:string;title:string;points:MapPoint[]};
 export type Strategy={trees:MapTree[];links:RouteLink[];master?:string};
 
 export function points(row:Stream){
@@ -52,8 +53,9 @@ export function buildStrategy(rows:Stream[],owner:string,client:string,config:Ma
   const personal=workSources(rows,owner,customerKey(client));
   const trees=activeTrees(rows,owner,client).map(row=>{
     const work=linkedWork(row.plan,personal,row.id);
-    return {id:row.id,title:row.title,points:points(row).map(n=>({
-      ...n,results:resultLines(row.plan.readings||[],n.id,n.text),status:gradeLabel(gradeFor(row.plan,n.id)),
+    return {id:row.id,title:row.title,level:levelText(row.plan,false),points:points(row).map(n=>({
+      ...n,blocked:openBlocks(row.plan,n.id).length>0,
+      lines:[...new Set(openBlocks(row.plan,n.id).flatMap(b=>b.publicLine?[b.publicLine]:[]))],results:resultLines(row.plan.readings||[],n.id,n.text),status:gradeLabel(gradeFor(row.plan,n.id)),
       work:work.filter(w=>w.ref.node===n.id&&w.state!=='Unavailable').map(describe),
       proof:(row.plan.evidenceLinks?.[n.id]||[]).flatMap(k=>files.get(k)??[]),
     }))};
@@ -86,8 +88,9 @@ export const pickId=(tree:string,node:string,type:string,i=0)=>JSON.stringify([t
 // finding cannot carry a callback to its private source into the room.
 export function forRoom(map:Strategy,picked:Set<string>):Strategy{
   const trees=map.trees.filter(t=>picked.has(pickId(t.id,'','tree'))).map(t=>({
-    id:t.id,title:t.title,points:t.points.map(n=>({
+    id:t.id,title:t.title,level:t.level&&picked.has(pickId(t.id,t.level,'level'))?t.level:undefined,points:t.points.map(n=>({
       id:n.id,label:n.label,text:n.text,condition:n.condition,
+      lines:n.lines?.filter(line=>picked.has(pickId(t.id,JSON.stringify([n.id,line]),'obstacle'))),
       status:picked.has(pickId(t.id,n.id,'grade'))?n.status:'',
       results:(n.results||[]).filter((_,i)=>picked.has(pickId(t.id,n.id,'result',i))),
       work:n.work.filter((_,i)=>picked.has(pickId(t.id,n.id,'work',i))),
