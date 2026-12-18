@@ -159,7 +159,8 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
         {edition&&<label><input type="checkbox" checked={include===edition.id} onChange={e=>selectEdition(e.target.checked?edition.id:undefined)}/> Use the pages of “{edition.title}” for revisions</label>}
       </div>}
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
-        choice?<article className="wa-result" aria-label="Choose saved work">
+        <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
+        {choice?<article className="wa-result" aria-label="Choose saved work">
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send('Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
@@ -190,7 +191,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}
             {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
           </div>
-        </article>:null} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
+        </article>:null}</>} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
         history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Private preparation · open a result to check the original.</p>

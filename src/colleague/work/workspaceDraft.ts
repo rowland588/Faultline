@@ -1,5 +1,5 @@
 import type {Finding} from './collection';
-import {objectiveMessage,requestedPoint,sameFindings} from './objectives';
+import {draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
 import {manufacturingBrief} from '../manufacturing';
 import {connect,combined,indexFor,stamp,linkGuide,materialGuide,LinkError} from './workspaceLinks';
 import {customerKey} from '../../lib/customers';
@@ -241,7 +241,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!material&&!links.length)return typeof data.reply==='string'?data.reply:'Which decision should this help you make?';
     // Replacing a proposed board keeps any proposed links and every saved edition.
     const d=material&&current.materialDraft?{...current,plan:{...current.plan,materials:current.base.plan.materials},
-      changes:current.changes?.filter(c=>!c.startsWith('Documents · '))}:current;
+      changes:current.changes?.filter(c=>!c.startsWith('Documents · ')&&!c.startsWith('Save to '))}:current;
     const next=await extend(d,JSON.stringify({material,links}));
     const origin=material&&next.plan.materials?.[0]?.origin;
     if(origin){
@@ -251,7 +251,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     }
     replace({...next,used,materialDraft:!!material||current.materialDraft});
     if(!material)return 'Check the proposed links below. Say “save it” to keep them on this tree.';
-    return 'Draft ready for review. Tell me what to change or say “save it” to keep it with the objective and in Documents.';
+    return draftExplanation(data.reply);
   }
   const rename=/^rename (?:it|this|the draft|the tree|the workstream) (?:to )?(.+)$/i.exec(cmd);
   if(rename){

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Study drafts and paper layout · 18 December 2026
+
+The live OpenAI test in run 50362369289 matched all 13 entries and the edition on one digitally filled example. The chat dropped the explanation and the printed sheet repeated header fields. This change uses the draft reply in chat, removes duplicate destination lines on revision and separates blank run details on print. The recorded replies support local regression checks without a new provider request. No evidence yet for handwriting, a physical printer or shorter provider latency.
+
 ## Returned study sheets · 18 December 2026
 
 My work accepts a full-page photo against a saved recording table on the active objective. A scaled JPEG goes through the existing vision gateway. Match the printed edition, stable node, exact headings and numbered rows. The consultant checks readings against the photo before filing the original in Evidence and linking it back to the branch. A checked handover can be marked returned, never verified or complete by inference. The synthetic UI test uses a 1.2 sheet, rejects the wrong reference, corrects uncertain ink, includes zero and checks the 3.5 kg total, storage, duplicate retry and isolation. AI transcription is simulated. Real handwriting quality and physical camera testing are outstanding.

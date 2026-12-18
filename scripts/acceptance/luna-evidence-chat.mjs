@@ -355,7 +355,7 @@ try {
     const words=r.request().postDataJSON().turns.map(turn=>turn.text).join('');
     calls.push(words);
     const duration=calls.length===5?'Six':calls.length===4?'Eight':'Ten';
-    const result=calls.length>=9?{material:{title:'Waste check',pages:[{heading:'Recording sheet',body:'Use one row per location and type.',columns:['Location','Waste type','Waste (kg)']}]}}:calls.length>=7?{material:{title:'Line study',pages:[{heading:'Line record',body:'Match the product and shift.',
+    const result=calls.length>=9?{reply:'Keep bread and dough separate. Use one row per collection.',material:{title:'Waste check',pages:[{heading:'Recording sheet',body:'Run ID: ___ Line: ___ Shift: ___\nUse one row per location and type.',columns:['Location','Waste type','Waste (kg)']}]}}:calls.length>=7?{material:{title:'Line study',pages:[{heading:'Line record',body:'Match the product and shift.',
       columns:['Run','Product','Shift','Gap',calls.length===7?'Stop':'Stop time (min)']}]}}:calls.length===6?{links:[{kind:'finding',at:'1',name:folder.plan.collection.entries[0].name}],
       material:{title:'Escalation check',pages:[{heading:'Belt stop',body:'The report records a 12 minute stop. Confirm the cause before agreeing a fix.'}]}}:calls.length===1?{title:'Tier meeting design',purpose:'Return decisions to the teams',branches:[
       {condition:'T1 has an escalation route',steps:['Trace a decision back to the line','Record waste by location']},
@@ -485,6 +485,7 @@ try {
   if(await toggle.isVisible())await toggle.click();
   await sayObjective('Branch 1.2, make me a waste check for the team. Keep it simple, location and kg.');
   await assistant.getByText('Waste check · Review draft').waitFor();
+  await assistant.getByText('Luna · Keep bread and dough separate. Use one row per collection.',{exact:true}).waitFor();
   await sayObjective('Put that in documents and I’ll print it off');
   await assistant.getByText('Waste check · Document, slides or video').waitFor();
   const issuedSheet=newPlan().materials[0],ref=issuedSheet.id.replaceAll('-','').slice(0,8).toUpperCase();
@@ -499,6 +500,7 @@ try {
   await sheetPicker.getByRole('button',{name:/Approve client copy/}).click();
   const [issuedDownload]=await Promise.all([page.waitForEvent('download'),sheetPicker.getByRole('button',{name:'Client document'}).click()]);
   const issuedHtml=await readFile(await issuedDownload.path(),'utf8');
+  assert.ok(issuedHtml.includes('class="run-fields"><span>Run ID</span>')&&!issuedHtml.includes('Shift: ___'));
   assert.ok(issuedHtml.includes(ref)&&issuedHtml.includes('Waste (kg)')&&issuedHtml.includes('<table'));
   await sheetPicker.getByRole('button',{name:'Back to private edition'}).click();
   await issuedStudy.getByText('Record handover').click();

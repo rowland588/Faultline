@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Study drafts and paper layout · 18 December 2026
+
+My work shows the design explanation with a proposed document and identifies the active branch while waiting. Review before saving. A3 observation sheets place recognised blank run details above the table. Keep the entire sheet including its reference when photographing a return. Additional run details stay on the original image. The checked fields remain date, area or line, shift, observer and the table.
+
 ## My work · Work with Luna · Return a sheet
 
 Save a study with a recording table, print it with the revision footer, then reopen the objective. Ask Luna about the returned sheet or use Return a sheet. Choose the full photo, read it and compare every entry. Check the matched branch and edition, then file in Evidence. Returned studies retains the original photo, the reading and corrections. A matching private handover updates on confirmation. No automatic issue to a client. A missing reference or ambiguous table needs a clearer page. Use the same original for an interrupted branch link. The integrated packing example includes a returned waste check.
