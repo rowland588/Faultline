@@ -46,7 +46,10 @@ const RUNS = Number(process.argv[process.argv.indexOf('--runs') + 1]) > 0 && pro
 fs.mkdirSync(OUT, { recursive: true });
 const provider = process.env.LUNA_EXAM_PROVIDER || 'configured';
 if (!['configured', 'grok', 'openai'].includes(provider)) throw new Error('Unsupported exam provider: ' + provider);
-const selectedProvider = provider === 'configured' ? undefined : provider;
+const study=SUITE==='northbank-tree';
+if(study && (RUNS!==1 || provider!=='configured')) throw Error('One study only, using OpenAI.');
+let attempts=0;
+const selectedProvider = study?'openai':provider === 'configured' ? undefined : provider;
 if (SUITE.startsWith('grok-') && selectedProvider === 'openai') throw new Error('Choose a Grok provider for a Grok probe.');
 const matchesProvider = (name, model) => (name === 'grok' ? /^grok[-.]/i : /^(?:gpt-|o[0-9])/i).test(model ?? '');
 const CORS = { 'access-control-allow-origin': '*' };
@@ -67,6 +70,14 @@ async function freshDevice() {
     const body = r.request().postDataJSON();
     if (body?.task !== 'colleague') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ off: true, why: 'Not part of the evaluation.' }) });
     if (allowanceRefusal) return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify(allowanceRefusal) });
+    if(study){
+      const n=attempts+1;
+      const words=body.turns?.map(t=>t.text).join(' ')||'';
+      const expected=['starting Northbank Crates','I checked the orders','Give me five things that must be true'][n-1];
+      if(n>3||!words.includes(expected)||body.images?.length||body.pending)
+        return r.fulfill({json:{ok:false,why:'Outside the authorised tree exercise.'}});
+      attempts++;
+    }
     const t0 = Date.now();
     let status = 0, text = '', type = 'application/json', firstMs = null;
     // A lost paid response may already have been generated. Record the failure without replaying the turn.
@@ -91,6 +102,11 @@ async function freshDevice() {
     try {
       const answer = answerOf();
       model = answer.model;
+      if(study){
+        const result={model,ms:Date.now()-t0,ok:answer.ok,reply:answer.reply,why:answer.why,code:answer.code,tools:answer.calls?.map(c=>c.name)};
+        fs.writeFileSync(path.join(OUT,'response-'+attempts+'.json'),JSON.stringify(result,null,2));
+        console.log('Study response',attempts,JSON.stringify(result));
+      }
       if (selectedProvider && (!answer.ok || !matchesProvider(selectedProvider, model))) {
         allowanceRefusal = {ok:false, why:answer.why || 'The exam could not verify a response from ' + selectedProvider + '.'};
         text = JSON.stringify(allowanceRefusal);
@@ -132,6 +148,20 @@ if (SUITE === 'grok-access') {
   fs.writeFileSync(path.join(OUT,'grok-access.json'), JSON.stringify(result,null,2));
   console.log('Grok model catalogue:', JSON.stringify(result));
   process.exit(verified ? 0 : 2);
+}
+
+// No paid greeting. Each actual response is checked by the same provider guard above.
+if(study){
+  try{
+    await freshDevice();
+    await (await import('./northbank.mjs')).runTree(t,OUT);
+    if(attempts!==3 || allowanceRefusal)throw Error('Study incomplete');
+  }finally{
+    console.log('Study attempts',attempts);
+    fs.writeFileSync(path.join(OUT,'calls.json'),JSON.stringify(asks,null,2));
+    await t?.browser?.close();
+  }
+  process.exit(0);
 }
 
 // Confirm the live route and its reported model before paying for a multi-turn fixture.
