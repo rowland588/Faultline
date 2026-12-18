@@ -1,5 +1,13 @@
 # Luna’s product direction
 
+## The consultant’s method · 18 December 2026
+
+Use the same Lever Tree to define the purpose, what needs to be true, the work behind it and the evidence. A dependency says what the work relies on. A blocker names an actual obstacle and can be cultural, personal or procedural, with no task or dependency. Rowland’s diagnosis is private. Only separate wording deliberately selected for the meeting may cross into the client copy.
+
+Maturity is optional. Achieving Basics may establish Level 2. It never presumes the starting level. Confirm performance against each condition, keep a dated record, and use that baseline to draft a new, separate successor when useful. Engineering under Basics is a different relationship from a tree after Basics. Independent problem trees need neither.
+
+My work opens on the next private commitment. A tree with a target or obstruction can be reached from the same page without converting it to a task. Never automatically grade a business, assign a proposal or send a review.
+
 ## Follow a finding through to the client decision · 18 December 2026
 
 Open on the work. Let Rowland start anywhere and keep the exact place when he follows a finding to a branch. Show the question, what is known, what to test and what changed. Commitments and the measured outcome answer different questions. Keep both a failed trial and a revised one. Match the measurement basis and normalise by exposure before comparing. Let the customer see only the wording and details Rowland explicitly selected. A branch conversation is private. A saved brief is an edition in Documents. Neither is a client approval.

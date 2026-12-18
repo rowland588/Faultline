@@ -2,6 +2,9 @@ import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
+import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
+import {loadWork} from './tracker';
+import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
 import {WorkspaceLuna,newSession} from './WorkspaceLuna';
@@ -241,6 +244,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
       if(plan.actions.some(a=>a.start&&a.due&&a.start>a.due))throw Error('A start date cannot be after its due date.');
       if(plan.actions.some(a=>!a.what.trim())) throw Error('Describe the action or remove the empty row.');
       if(plan.status==='Complete' && plan.actions.some(a=>!a.done)) throw Error('Finish outstanding actions before completing this workstream.');
+      if(!current&&plan.predecessor)checkPredecessor(plan,await loadWork(owner,client));
       const links=validLinks(plan);
       const saved=await saveWork(owner,client,title,record({...plan,dependencies:links.length?links:undefined,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
@@ -458,6 +462,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             try{sessionStorage.setItem(layoutKey+'.place',JSON.stringify([id,focus]));}catch{ /* Keep it for this session. */ }
           }} owner={owner} client={client}
           rows={rows} files={privateFiles} close={()=>visit(undefined)}
+          successor={s=>{
+            const draft=nextStage(s);
+            setTab('plans');edit(undefined,true);setTitle(s.title.slice(0,96)+' · Next stage');setPlan(draft);setVisual(true);
+          }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
           edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
         {ready&&assistant&&<WorkspaceLuna studio={studio} persist={async draft=>{
@@ -517,12 +525,16 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           </details>}
           {plans.map(s=><section className="mw-plan-page" key={s.id} tabIndex={-1}>
             <div className="mw-tree-heading">
-              <div><small>Lever Tree</small><h3><button type="button" disabled={!s.plan.outcome?.trim()} onClick={()=>openBranch(s,'purpose')}>{s.title}</button></h3><p>{s.plan.outcome||'Tree in progress'}</p></div>
+              <div><small>Lever Tree</small><h3><button type="button" disabled={!s.plan.outcome?.trim()} onClick={()=>openBranch(s,'purpose')}>{s.title}</button></h3><p>{s.plan.outcome||'Tree in progress'}</p>
+                {s.plan.target&&<button type="button" onClick={()=>visit({id:s.id,maturity:true})}>{levelText(s.plan)}</button>}
+                {!!openBlocks(s.plan).length&&<button className="tp-alert" type="button" onClick={()=>visit({id:s.id,blocked:true})}>Show blockers · {openBlocks(s.plan).length}</button>}</div>
               <div className="mw-tools">
                 <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
                 {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
                 <details className="mw-options"><summary>Tree options</summary><div className="mw-tools">
                   <button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
+                  <button type="button" onClick={()=>visit({id:s.id,maturity:true})}>Maturity goal</button>
+                  <button type="button" onClick={()=>visit({id:s.id,blocked:true})}>Manage blockers</button>
                   <button disabled={!s.plan.outcome} onClick={()=>{
                     setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
                     setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
@@ -536,7 +548,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
                 const linked=(s.plan.evidenceLinks?.[n.id]||[]).flatMap(key=>privateFiles.get(key)??[]);
                 return <div key={n.id} className={n.key.includes('.')?'mw-subpoint':''}>
                   <button type="button" onClick={()=>openBranch(s,n.id)}>
-                    <span>{n.id==='purpose'?'Goal':n.key}</span><strong>{n.id==='purpose'?'Review purpose':n.text}</strong><span aria-hidden="true">›</span>
+                    <span>{n.id==='purpose'?'Goal':n.key}</span><strong>{n.id==='purpose'?'Review purpose':n.text}{!!openBlocks(s.plan,n.id).length&&<small className="tp-alert"> · Blocked</small>}</strong><span aria-hidden="true">›</span>
                   </button>
                   {!!linked.length&&<button className="mw-proof" type="button" aria-label={'Evidence for '+n.text} onClick={()=>showProof(document,linked)}>
                     {linked.length} {linked.length===1?'finding':'findings'}</button>}
@@ -563,9 +575,12 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
             </details>}
           </section>)}
         </>:<>
-          <div className="mw-delivery-heading"><div><h3>My work</h3><p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}{dueCount?' · '+dueCount+' need attention':''}</p></div>
+          <div className="mw-delivery-heading"><div><h3>My work</h3>{personal.length>0&&<p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}</p>}</div>
             <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
           </div>
+          {view==='Workstreams'&&filter==='Open'&&<WorkFocus personal={personal} trees={plans} edit={s=>edit(s)}
+            busy={busy} done={(s,a)=>void togglePrivateAction(s,a.id,true)} open={openBranch}
+            show={(tree,blocked)=>visit({id:tree.id,blocked,maturity:!blocked})}/>}
           <div className="mw-delivery-bar">
             <div role="group" aria-label="My work view" className="mw-views">
               {(['Workstreams','Calendar','Gantt'] as const).map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}
@@ -582,7 +597,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
               <button type="button" onClick={()=>void move(row,false)}>Restore workstream</button></p>)}
           </details>}
           {!personal.length&&!plans.length&&<div className="mw-strategy-strip"><Icon name="route" size={20}/><div><b>Business priorities</b><span>Define your purpose and conditions for success</span></div><button onClick={()=>{setTab('plans');edit(undefined,true);}}>Create a Lever Tree</button></div>}
-          {!personal.length?<p>Start with one piece of work. Add your next step, who you’re waiting for and when to follow up. No project needed.</p>:!visible.length?<p>No matching workstreams.</p>:
+          {!personal.length?null:!visible.length?<p>No matching workstreams.</p>:
           <div className="mw-list">{visible.map(s=><article className="mw-work-card" key={s.id}>
             <button className="mw-row" onClick={()=>edit(s)}>
               <span><small>{s.plan.status} <strong>{attention(s.plan)}</strong></small><b>{s.title}</b></span>

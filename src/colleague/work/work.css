@@ -296,3 +296,40 @@ dialog.mw.mw-space[open] {
 }
 .mw-space .mw-read-tree button strong{color:var(--ink)}
 .mw-space .mw-paper-copy summary{cursor:pointer;min-height:44px;padding:12px;color:var(--accent);font-weight:650}
+
+/* Private tree controls. In the separate meeting window only the approved projection is rendered. */
+.tp-modal{width:min(30rem,92vw);max-height:85dvh;overflow:auto;border:0;border-radius:1rem;padding:1.1rem;margin:auto;background:white;color:#153447;box-shadow:0 10px 48px #132e4652}
+.tp-modal::backdrop{background:#102c4188}
+.tp-modal .tp-panel,.tp-level .tp-panel,.tp-panel form{display:grid;gap:.75rem;min-width:0;text-align:left;overflow-wrap:anywhere}
+.tp-panel section{border-block-start:1px solid #ccdae1;padding-top:.65rem}
+.tp-panel :is(input:not([type=checkbox]),textarea){display:block;width:100%;max-width:100%;box-sizing:border-box;background:white;color:#153447;margin:.4rem 0;padding:.7rem;font:inherit;border-radius:.45rem;border:1px solid #7993a3}
+.tp-panel label{display:block;font-weight:500;margin:.5rem 0}
+.tp-panel button,.tp-panel summary,.tp-panel input{min-height:44px}
+.tp-panel summary{cursor:pointer;color:#07665f;font-weight:650;padding:.55rem 0}
+.tp-panel button[type=submit]{background:#116960;color:white}
+.tp-panel button{padding:.55rem .8rem;max-width:100%;white-space:normal}
+.tp-panel details{min-width:0}
+.tp-panel input[type=checkbox]{min-height:0;width:1.15em;height:1.15em;vertical-align:middle}
+.tp-panel p{white-space:pre-wrap}
+.mw .tp-alert,.sm-shell .tp-alert,.sm-shell .sm-name small.tp-alert{color:#8b3218;background:#fff0df;border-radius:.45rem;font-weight:700;padding:.25rem .45rem}
+.tp-progress{max-width:1440px;margin:0 auto 1rem;display:flex;align-items:start;flex-wrap:wrap;gap:.6rem}
+.tp-level{color:#135952;font-weight:650;max-width:100%;min-width:0}
+.tp-level>summary{cursor:pointer;min-height:44px;padding:.65rem .45rem;box-sizing:border-box}
+.tp-level[open]{width:min(100%,42rem);background:white;border-radius:.75rem;padding:.75rem}
+.tp-level .tp-panel{color:#153447;font-weight:400}
+.sm-shell .tp-modal .tp-panel button{display:inline-block;width:auto;margin:.2rem}
+
+/* Only the private work surface has this agenda. */
+.mw-space .wf{display:flex;flex-wrap:wrap;margin:14px 0 20px;gap:14px;align-items:stretch;overflow-wrap:anywhere}
+.mw-space .wf-first{flex:2 1 390px;min-width:0;background:linear-gradient(110deg,#103449,#14545c);border-radius:16px;padding:clamp(16px,2.1vw,28px);color:white}
+.mw-space .wf-first h4{font-size:clamp(22px,2vw,31px);font-weight:650;letter-spacing:-.02em;line-height:1.17;margin:.45em 0}
+.mw-space .wf-first small{letter-spacing:.07em;text-transform:uppercase;color:#b4f0e5;font-size:13px}
+.mw-space .wf-first p{color:#e2f4f6;margin:0;line-height:1.5}
+.mw-space .wf-first>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.mw-space .wf-first button{background:transparent;border:1px solid #ffffff80;color:white;max-width:100%;white-space:normal}
+.mw-space .wf-first button:first-child{color:#143649;background:white}
+.mw-space .wf aside{flex:1 1 280px;border:1px solid var(--line);border-radius:16px;padding:16px 20px;min-width:0}
+.mw-space .wf aside>b{color:var(--accent)}
+.mw-space .wf aside button{width:100%;display:grid;text-align:left;border:0;border-radius:0;border-top:1px solid var(--line);padding:10px 0 0;margin:10px 0 0;gap:4px}
+.mw-space .wf aside span{font-weight:450;color:var(--dim)}
+.mw-space .wf aside summary{cursor:pointer;margin-top:.65rem}

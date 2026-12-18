@@ -1,3 +1,5 @@
+import {Maturity,Obstacles} from './TreeProgress';
+import {openBlocks,awardOf} from './treeProgress';
 import {BranchReview,type Discussion} from './BranchReview';
 import {downloadPack} from './mapPack';
 import {type CSSProperties,useEffect,useRef,useState} from 'react';
@@ -8,10 +10,10 @@ import {showProof,type Proof} from './reviewFiles';
 import {buildStrategy,connect,forRoom,pickId,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
-export type Destination={id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
+export type Destination={maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
 type Path={expanded?:boolean;id:string;via?:RouteLink;focus?:string}[];
 type LinkRequest={above:boolean;node:string};
-type Editor={detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
+type Editor={progress:React.ReactNode;detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
 
 
@@ -82,7 +84,8 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
             style={position(x,y)} data-muted={!!selected&&tree.id!==active&&!related.has(tree.id)}
             className={'sm-card'+(tree.id===map.master?' sm-master':'')} aria-label={'Open tree · '+tree.title}
             onClick={()=>open(start(tree.id))}>
-            <small>{tree.id===map.master?'Master tree':section}</small>
+            <small>{tree.id===map.master?'Master tree':section}
+              {tree.points.some(p=>p.blocked||p.lines?.length)&&<b className="tp-alert"> · Blocked</b>}</small>
             <b>{tree.title}</b>
             <span>{point(tree.id,'purpose')||'Goal pending'}</span>
           </button>)}
@@ -90,6 +93,11 @@ function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>voi
       </div>
     </div>
     <aside className="sm-index-list">
+      {map.trees.some(t=>t.points.some(p=>p.blocked||p.lines?.length))&&<details className="tp-level">
+        <summary>Show blockers</summary>
+        {map.trees.map(t=>t.points.filter(p=>p.blocked||p.lines?.length).map(p=>
+          <button type="button" key={t.id+'/'+p.id} onClick={()=>open([{id:t.id,focus:p.id,expanded:true}])}>{t.title} · {p.text}</button>))}
+      </details>}
       <label>Trace connections<select aria-label="Trace connections" value={active} onChange={e=>pick(e.target.value)}>
         <option value="">All trees</option>{map.trees.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
       </select></label>
@@ -145,18 +153,20 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
     </div>;
   });
   const node=(n:MapTree['points'][number])=>{
-    const hasDetail=!!(n.work.length||n.proof.length||n.results?.length||edit);
+    const hasDetail=!!(n.lines?.length||n.work.length||n.proof.length||n.results?.length||edit);
     const expanded=selected===n.id;
     return <div data-pin={n.id} key={n.id} className={'sm-node'+(expanded||(!selected&&here.focus===n.id)?' sm-focus':'')}>
       <button className="sm-name" type="button" disabled={!hasDetail} aria-expanded={hasDetail?expanded:undefined}
         onClick={()=>{if(!expanded)edit?.remember(n.id);pick(expanded?'':n.id);}}>
         <span>{n.label}</span><strong>{n.text}</strong>
+        {(n.blocked||!!n.lines?.length)&&<small className="tp-alert">Blocked</small>}
         {n.status&&<small>{n.status}</small>}
         {!!n.results?.length&&<small>{n.results.length} recorded {n.results.length===1?'reading':'readings'}</small>}
         {n.work.length+n.proof.length>0&&<small>{[n.work.length?n.work.length+' linked work':'',n.proof.length?n.proof.length+' evidence':''].filter(Boolean).join(' · ')}</small>}
       </button>
       {(n.condition!==n.id||n.id==='purpose')&&portals(n.id)}
       {expanded&&hasDetail&&<div className="sm-more">
+        {!edit&&n.lines?.map((line,i)=><p key={'reason'+i}>Blocked · {line}</p>)}
         {n.results?.map((r,i)=><p className="sm-result" key={i}>{r}</p>)}
         {n.work.map((w,i)=><p key={i}>{w}</p>)}
         {n.proof.map((f,i)=><button type="button" key={i} onClick={e=>showProof(e.currentTarget.ownerDocument,[f])}>Open evidence · {f.name}</button>)}
@@ -185,6 +195,7 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
           <button type="button" onClick={edit.edit}>Edit this tree</button>
         </div>}
       </div>
+      {edit?edit.progress:current.level&&<p className="tp-level">{current.level}</p>}
       {parents.length>0&&<div className="sm-tools">Supports {parents.map(e=><button type="button" key={routeKey(e)}
         onClick={()=>navigate([{id:e.parent,focus:e.branch}])}>{tree(e.parent)?.title} · {tree(e.parent)?.points.find(n=>n.id===e.branch)?.text}</button>)}</div>}
       <div key={here.id} className="sm-board">
@@ -262,8 +273,10 @@ function Approve({client,map,open,cancel}:{client:string;map:Strategy;open:(map:
     <p>Include a tree to show its title, goal and all branch wording below. Only connections between included trees appear. Select any supporting detail separately.</p>
     {map.trees.map(t=><section key={t.id}>
       <strong>{choice(pickId(t.id,'','tree'),'Include tree · '+t.title)}</strong>
+      {picked.has(pickId(t.id,'','tree'))&&t.level&&choice(pickId(t.id,t.level,'level'),t.level)}
       {picked.has(pickId(t.id,'','tree'))&&t.points.map(n=><div key={n.id} className="sm-check">
         <b>{n.label} · {n.text}</b>
+        {n.lines?.map(line=>choice(pickId(t.id,JSON.stringify([n.id,line]),'obstacle'),'Blocked · '+line))}
         {n.status&&choice(pickId(t.id,n.id,'grade'),n.status)}
         {n.results?.map((r,i)=>choice(pickId(t.id,n.id,'result',i),r))}
         {n.work.map((w,i)=>choice(pickId(t.id,n.id,'work',i),w))}
@@ -290,9 +303,9 @@ function Projector({room,map,client}:{room:Window;map:Strategy;client:string}){
   </div>,room.document.body);
 }
 
-type Props={owner:string;client:string;rows:Stream[];files:Map<string,Proof>;remember:(id:string,focus:string)=>void;created:(s:Stream)=>void;edit:(s:Stream)=>void};
+type Props={successor:(s:Stream)=>void;owner:string;client:string;rows:Stream[];files:Map<string,Proof>;remember:(id:string,focus:string)=>void;created:(s:Stream)=>void;edit:(s:Stream)=>void};
 const empty:MapConfig={links:[]};
-export function MapWindow({owner,client,rows,files,created,edit,close,destination,remember}:{destination:Destination;close:()=>void}&Props){
+export function MapWindow({owner,client,rows,files,created,edit,close,destination,remember,successor}:{destination:Destination;close:()=>void}&Props){
   const [initial]=useState(()=>({rows,files,close,destination,remember}));
   const opener=useRef(document.activeElement);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -326,6 +339,7 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
       if(!id)throw Error('No available trees.');
       const target=initial.destination;
       if(target.id){
+        if((target.maturity||target.blocked)&&first.trees.some(t=>t.id===target.id)){navigate(start(target.id));return;}
         if(!target.focus||!first.trees.find(t=>t.id===target.id)?.points.some(p=>p.id===target.focus)){
           fail('That branch is unavailable. Return to the finding and check its links.');return;
         }
@@ -338,6 +352,21 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
     return ()=>{live=false;stop();end();node?.close();if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});window.removeEventListener('pagehide',end);};
     // This is one editing session. Do not reset navigation when a new row arrives.
   },[owner,client,initial]);
+  async function apply(change:Partial<Stream['plan']>){
+    if(!current||busy)throw Error('Reopen the tree to make this change.');
+    wait(true);fail('');say('');
+    try{
+      const saved=await saveWork(owner,client,current.title,{...current.plan,...change},current);
+      if(saved.id!==current.id||saved.revision!==current.revision+1)throw Error('Reopen the tree to verify this change.');
+      created(saved);
+    }finally{wait(false);}
+  }
+  const visible=rows.filter(s=>map.trees.some(t=>t.id===s.id));
+  const previous=visible.find(t=>t.id===current?.plan.predecessor?.tree);
+  const following=visible.filter(t=>t.plan.predecessor?.tree===current?.id);
+  const blockers=current?openBlocks(current.plan):[];
+  const pointsHere=map.trees.find(t=>t.id===current?.id)?.points||[];
+  const detached=blockers.filter(b=>!pointsHere.some(n=>b.nodes.includes(n.id)));
   function present(approved:Strategy,name:string){
     audience.current?.close();
     const screen=window.open('','_blank');
@@ -410,11 +439,29 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
     {preview&&current?<Approve client={client} map={map} cancel={()=>select(false)} open={present}/>:!current?!error&&<p>Loading trees…</p>:request?
       <LinkForm request={request} map={map} path={path} busy={busy} apply={j=>void update('join',j)} cancel={()=>{fail('');link(undefined);}}/>:
       <Canvas all={startAll} map={map} path={path} navigate={p=>{if(!busy){setStartAll(false);navigate(p);fail('');say('');}}} edit={{
+        progress:<div key={'progress:'+current.id} className="tp-progress" >
+          {previous&&<button type="button" onClick={()=>navigate(start(previous.id))}>Previous · {previous.title}</button>}
+          {following.map(t=><button type="button" key={t.id} onClick={()=>navigate(start(t.id))}>Next · {t.title}</button>)}
+          <Maturity opened={destination.id===current.id&&destination.maturity} row={current} apply={apply}
+            next={()=>{
+              const saved=following.find(s=>s.plan.predecessor?.award===awardOf(current.plan)?.id);
+              if(saved)navigate(start(saved.id));else{close();successor(current);}
+            }}/>
+          {(blockers.length>0||destination.blocked)&&<details className="tp-level" open={destination.id===current.id&&destination.blocked||undefined}>
+            <summary>{blockers.length?'Show blockers · '+blockers.length:'Manage blockers'}</summary>
+            <div className="tp-panel">
+              {detached.length>0&&<p>Some original branches were removed. Review their blockers.</p>}
+              {[...new Set(detached.map(b=>b.nodes[0]))].map(node=><Obstacles key={'removed:'+node} node={node} plan={current.plan} apply={apply}/>)}
+              {pointsHere.map(n=>
+                <div key={n.id}>{n.text} <Obstacles node={n.id} plan={current.plan} apply={apply}/></div>)}
+            </div>
+          </details>}
+        </div>,
         detail:point=>{
           const key=JSON.stringify([current.id,point.id]);
           const session=sessions.get(key)||{history:[],draft:{input:''}};
           sessions.set(key,session);
-          return <BranchReview key={key} owner={owner} client={client} row={current} point={point}
+          return <><Obstacles node={point.id} plan={current.plan} apply={apply}/><BranchReview key={key} owner={owner} client={client} row={current} point={point}
             session={session} updated={created} check={async()=>{
               const [saved,folders]=await Promise.all([loadWork(owner,client),loadCollections(owner,client)]);
               const fresh=buildStrategy(saved,owner,client,config,files).trees.find(t=>t.id===current.id)?.points.find(n=>n.id===point.id);
@@ -423,7 +470,7 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
               return saved.some(r=>r.id===current.id&&r.revision===current.revision)&&JSON.stringify(fresh)===JSON.stringify(point)&&
                 keys.every(k=>{const original=files.get(k);const f=items.find(i=>i.key===k);
                   return !original||!!f&&original.name===f.name&&original.excerpt===f.excerpt;});
-            }}/>;
+            }}/></>;
         },
         remember:node=>remember(current.id,node),
         link:r=>{if(!busy){setStartAll(false);fail('');say('');link(r);}},
@@ -440,7 +487,7 @@ export function StrategyExample(){
   const [path,navigate]=useState(start('site'));
   const point=(id:string,label:string,text:string,status='',condition=id):MapPoint=>({id,label,text,condition,status,work:[],proof:[]});
   const map:Strategy={master:'site',links:[{parent:'site',branch:'repeat',child:'reliability',focus:'faults'}],trees:[
-    {id:'site',title:'Back to basics',points:[
+    {id:'site',title:'Back to basics',level:'Working towards Level 2',points:[
       point('purpose','Goal','Meet the production plan without compromising quality.'),
       point('reliable','1','Equipment runs reliably','In progress'),
       point('repeat','1.1','Prevent repeat stops on the packing line.','','reliable'),
@@ -457,7 +504,7 @@ export function StrategyExample(){
         proof:[{name:'Sealer observation',excerpt:'The same alarm appeared after three stops. The cause is still unconfirmed.'}]},
       point('verify','2','A repair is checked under comparable conditions'),
       {...point('compare','2.1','Compare the next run with the same product and planned speed.','','verify'),
-        work:['Confirm the next comparable run · Shift lead · Open']},
+        lines:['Agree an access window with Production.'],work:['Confirm the next comparable run · Shift lead · Open']},
     ]},
   ]};
   return <>

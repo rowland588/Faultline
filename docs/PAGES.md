@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Lever Tree progress and private priorities
+
+From a tree use Tree options → Manage blockers or Maturity goal. An expanded goal, condition or step in the map also takes a private blocker. In the visual editor select the point first and save the tree after editing. Use All trees to locate blocked points. The optional client line and the level each require a separate tick in Present. The signed-in page is private. Never project it.
+
+Confirm an optional target with evidence for every condition. Reopen the decision if the standard slips. Create next tree opens an unsaved visual draft with the prior purpose and conditions and an editable Luna request. Previous and Next traverse stages without changing the hierarchy.
+
+My work prioritises dated commitments due now, then waiting work, future dates and undated next steps. The adjacent trees list takes you to the relevant review. The same saved records supply the tracker, calendar and Gantt.
+
 ## From Evidence to a decision · 18 December 2026
 
 Open a saved finding from the chat receipt or follow its named link from Evidence. Back to Evidence returns to the original filters and focus. In Lever Trees, choose the title or a phone branch to open the map. Resume returns to the last selected point for this customer in this browser tab. Print A3 remains beside Open visual tree. More holds briefing, composition and legacy review actions. Tree options holds the individual edit, preview and removal controls.

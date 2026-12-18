@@ -11,9 +11,9 @@ export function packHtml(map:Strategy,name:string,client:string,issued:string){
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;"><title>'+esc(name)+'</title><style>'+
     'body{margin:4% auto;max-width:1050px;padding:0 5%;font:17px/1.5 system-ui;color:#13364b;overflow-wrap:anywhere}header{border-bottom:5px solid #15736f}h1,h2,h3,p{margin:.4em 0}h2{color:#13675f}article{margin:1.4em 0}section{break-inside:avoid;padding:1em 0;border-top:1px solid #afc4ce}strong{color:#126558}small{display:block}aside{padding-left:1em;border-left:4px solid #15736f}@page{size:A3 landscape;margin:14mm}@media print{body{margin:0;padding:0;max-width:none}article+article{break-before:page}h2{break-after:avoid}}'+
     '</style><header><small>'+esc(client)+' · '+esc(issued)+'</small><h1>'+esc(name)+'</h1></header>'+
-    (links?'<h2>Connections</h2>'+links:'')+map.trees.map(tree=>'<article><h2>'+esc(tree.title)+'</h2>'+tree.points.map(n=>
+    (links?'<h2>Connections</h2>'+links:'')+map.trees.map(tree=>'<article><h2>'+esc(tree.title)+'</h2>'+(tree.level?row(tree.level):'')+tree.points.map(n=>
       '<section><strong>'+esc(n.label)+(n.status?' · '+esc(n.status):'')+'</strong><h3>'+esc(n.text)+'</h3>'+
-      n.work.map(row).join('')+(n.results||[]).map(row).join('')+
+      (n.lines||[]).map(line=>row('Blocked · '+line)).join('')+n.work.map(row).join('')+(n.results||[]).map(row).join('')+
       n.proof.map(f=>'<aside><b>'+esc(f.name)+'</b>'+row(f.excerpt)+'</aside>').join('')+'</section>').join('')+'</article>').join('')+'</html>';
 }
 export function downloadPack(map:Strategy,name:string,client:string){

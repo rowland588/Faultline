@@ -112,3 +112,61 @@ it('exports the approved projection with escaped wording and without private det
   expect(html()).toContain('Worse · New feeder');
   expect(html()).not.toContain('Baseline ·');
 });
+
+import {block,checkPredecessor,confirmLevel,levelText,needsReview,nextStage,openBlocks,toggleBlock} from '../treeProgress';
+
+describe('Optional standards and obstacles',()=>{
+  it('distinguishes a private shared reason from linked work and a separately selected meeting decision',()=>{
+    const row=make('Basics',{dependencies:[{node:'condition',stream:work.id}]});
+    const p=row.plan;
+    expect(openBlocks(p)).toEqual([]);
+    expect(levelText(p)).toBe('');
+    p.obstacles=block(p,['condition','sample'],'Confidential judgement','Agree the check <today>');
+    const id=p.obstacles[0].id;
+    p.obstacles=block(p,['condition'],'Another concern','');
+    expect(openBlocks(p,'condition')).toHaveLength(2);
+    expect(openBlocks(p,'purpose')).toHaveLength(0);
+    const map=buildStrategy([row,work],'owner','Mill',empty,new Map());
+    const pick=new Set([pickId(row.id,'','tree')]);
+    const html=()=>packHtml(forRoom(map,pick),'Review','Mill','Today');
+    expect(html()).not.toMatch(/Blocked|Agree the check|concern|judgement/);
+    pick.add(pickId(row.id,JSON.stringify(['sample','Agree the check <today>']),'obstacle'));
+    expect(html()).toContain('Agree the check &lt;today&gt;');
+    expect(html()).not.toMatch(/concern|judgement/);
+    p.obstacles=toggleBlock(p,id);
+    expect(openBlocks(p,'condition')).toHaveLength(1);
+    expect(openBlocks(p,'sample')).toHaveLength(0);
+    p.obstacles=toggleBlock(p,id);
+    expect(p.obstacles?.[0].events.map(e=>e.closed)).toEqual([false,true,false]);
+    expect(p.actions).toEqual([]);
+  });
+  it('requires a decision backed by every condition and separates successors from departments',()=>{
+    const row=make('Basics',{target:2,actions:[{done:true,who:'Someone',what:'Sample',id:'agree',due:''}],
+      evidenceLinks:{condition:['log']},grades:{condition:{subject:'Consistent weight',day:'2026-12-18',percent:100}}});
+    const p=row.plan;
+    expect(levelText(p)).toBe('Working towards Level 2');
+    expect(()=>confirmLevel(row,new Map())).toThrow();
+    expect(()=>nextStage(row)).toThrow();
+    const checks=new Map([['condition','Shift book 7']]);
+    p.obstacles=block(p,['purpose'],'Unresolved','');
+    expect(()=>confirmLevel(row,checks)).toThrow();
+    p.obstacles=toggleBlock(p,p.obstacles[0].id);
+    p.awards=confirmLevel(row,checks);
+    // PostgreSQL jsonb may return object keys in a different order.
+    p.awards[0].basis=p.awards[0].basis.map(({text,id,key})=>({text,id,key}));
+    const next=nextStage(row);
+    expect(next.predecessor?.tree).toBe(row.id);
+    expect(next.conditions?.[0].id).not.toBe('condition');
+    expect(next.actions).toEqual([]);
+    expect(JSON.stringify(next)).not.toMatch(/Unresolved|log|Shift book|Someone|private notes|grades/);
+    expect(next.target).toBeUndefined();
+    expect(buildStrategy([row,make('New',next)],'owner','Mill',empty,new Map()).links).toEqual([]);
+    expect(()=>checkPredecessor(next,[])).toThrow();
+    checkPredecessor(next,[row]);
+    p.conditions=[{id:'condition',text:'Changed scope'}];
+    expect(needsReview(p)).toBe(true);
+    expect(()=>checkPredecessor(next,[row])).toThrow();
+    expect(p.awards[0].basis[1].text).toBe('Consistent weight');
+    expect(p.awards[0].checks[0].links).toEqual(['log']);
+  });
+});
