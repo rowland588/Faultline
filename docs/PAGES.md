@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Choosing a study and reviewing the return · 18 December 2026
+
+Work with Luna can show a proposed study method while a sheet is being written. A streamed explanation is provisional. A complete, validated draft and an explicit save are still required. When a checked sheet is linked, the original branch shows its latest return and Evidence shows the review alongside the readings. Use these readings in chat selects the excerpt and calculated interpretation. The photo stays out of the follow-up. A question about results stays in chat. A row labelled as a total suspends weight addition pending reconciliation. The review is private and leaves issued pages, A3 print, PDF and client presentation unchanged.
+
 ## Study drafts and paper layout · 18 December 2026
 
 My work shows the design explanation with a proposed document and identifies the active branch while waiting. Review before saving. A3 observation sheets place recognised blank run details above the table. Keep the entire sheet including its reference when photographing a return. Additional run details stay on the original image. The checked fields remain date, area or line, shift, observer and the table.

@@ -538,6 +538,14 @@ try {
   });
   await page.route('**/functions/v1/assist',async r=>{
     const data=r.request().postDataJSON();
+    if(!data.images?.length){
+      const input=JSON.stringify(data.turns);
+      assert.match(input,/Which collection should I trace from the returned sheet/);
+      assert.match(input,/checkedReview/);
+      assert.match(input,/Packing recorded 2.4 kg of 3.5 kg \(68.6%\)/);
+      assert.doesNotMatch(input,/Shift log|Synthetic lead|Oven study|data:image/);
+      return r.fulfill({json:{ok:true,reply:JSON.stringify({reply:'Trace the next collection at Packing to its source.'})}});
+    }
     assert.equal(data.images?.length,1);
     assert.ok(data.images[0].data.length>100);
     assert.equal(data.turns[0].photo,'P1');
@@ -568,6 +576,12 @@ try {
   assert.equal(uploads,0);
   await scan.getByRole('button',{name:'File in Evidence and link to branch'}).click();
   await assistant.getByText(/checked readings filed in Evidence and linked to branch 1.2/).waitFor({timeout:12000});
+  const analysis=assistant.getByRole('region',{name:'Latest returned study'});
+  await analysis.getByText(/Packing recorded 2.4 kg of 3.5 kg/).waitFor();
+  assert.match(await analysis.innerText(),/transferred from upstream/);
+  assert.match(await analysis.innerText(),/kg per tonne/);
+  assert.equal(await analysis.getByRole('button',{name:'Use these readings in chat'}).getAttribute('aria-pressed'),'false');
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const returned=folder.plan.collection.entries.find(f=>f.receipt?.document===issuedSheet.id);
   assert.equal(returned.receipt.node,branchId);
   assert.equal(returned.receipt.original[1].cells[2],'?');
@@ -584,8 +598,15 @@ try {
   await scan.getByText(/already in Evidence and linked/).waitFor();
   assert.equal(uploads,1);assert.equal(transcriptions,2);
   await scan.getByRole('button',{name:'Close',exact:true}).click();
+  await analysis.getByRole('button',{name:'Use these readings in chat'}).click();
+  await sayObjective('Which collection should I trace from the returned sheet?');
+  await assistant.getByText('Trace the next collection at Packing to its source.').waitFor();
+  assert.equal(await scan.count(),0);
+  assert.equal(uploads,1);assert.equal(transcriptions,2);
   await page.reload();await workspaceDoor(page);await click('Evidence');
   await panel.getByText(/3.5 kg recorded/).first().waitFor();
+  await panel.getByText('Checked readings · 3 rows',{exact:true}).click();
+  await panel.getByText(/Packing recorded 2.4 kg of 3.5 kg/).waitFor();
   await click('My work');await card.getByRole('button',{name:'Work with Luna'}).click();
   console.log('PASS return on 1.2, original, version mismatch, corrected kg, no duplicate photo or reading, evidence on reload');
   await assistant.getByLabel('Close workspace assistant').click();

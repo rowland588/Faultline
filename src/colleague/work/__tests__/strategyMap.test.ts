@@ -206,3 +206,78 @@ it('checks the edition, headings and runs independently, accepts zero and never 
   for(const bad of [{reference:'ABCD0000'},{columns:['Location','Waste (g)']},{rows:[[1,'A','1'],[1,'B','1']]},{rows:[[2,'B']]},{rows:[[11,'X','2']]}])
     expect(()=>read(bad)).toThrow();
 });
+
+import {previewExplanation} from '../objectives';
+import {studyMethod} from '../studyDesign';
+import {branchReturns,reviewStudy} from '../studyReview';
+import type {Receipt} from '../returnedStudy';
+
+const form=(columns:string[],values:string[][]):Receipt=>({
+  tree:'study',node:'sample',document:'sheet',digest:'abc',page:0,columns,fields:['','','',''],
+  original:[{run:1,cells:['A','Bread','999']}],rows:values.map((cells,i)=>({run:i+1,cells}))
+});
+const waste=(rows:string[][])=>form(['Location','Waste type','Waste (kg)'],rows);
+describe('A study on the selected objective',()=>{
+  it('only previews a complete, safe first field, including escaped quotes',()=>{
+    const words='Group by "source".';
+    expect(previewExplanation('{"reply":'+JSON.stringify(words)+',"material":{')).toBe(words);
+    for(const bad of ['{"reply":"Group','{"reply":"I have saved it.",','{"material":{"reply":"private",','[{"reply":"bad",',''])
+      expect(previewExplanation(bad)).toBe('');
+  });
+  it('chooses the method for the decision rather than always using a waste form',()=>{
+    expect(studyMethod('Make a simple study sheet','Record waste by area')?.name).toBe('Waste at source');
+    expect(studyMethod('Compare scrap rate across shifts','')?.name).toBe('Matched mass balance');
+    expect(studyMethod('Study actual speed against dough waste','')?.name).toBe('Paired observations');
+    expect(studyMethod('Which asset is the constraint? Create a capacity study','Record waste')?.name).toBe('Matched capacity study');
+    expect(studyMethod('Study mould changeovers','Record waste')?.name).toBe('Changeover timeline');
+    expect(studyMethod('Measure fill weight variation','')?.name).toBe('Time-ordered sampling');
+    expect(studyMethod('Process confirmation for our tier meeting','')?.name).toBe('Meeting confirmation');
+    expect(studyMethod('SPC for defective units','')?.name).toBe('Fraction nonconforming');
+    expect(studyMethod('SPC study of defects per unit','')?.name).toBe('Defects per unit');
+    expect(studyMethod('Record the relationship between moisture and thickness on a form','')?.name).toBe('Matched observations');
+    expect(studyMethod('Write a meeting agenda','Waste study')).toBeUndefined();
+    expect(objectiveMessage(make('A'),'Investigate downtime',[])).toContain('Consolidate overlapping intervals');
+  });
+  it('reconciles checked entries across locations, measured zeros and decimals',()=>{
+    const r=reviewStudy(waste([['Packing','Bread','1.7'],['Sealer','Dough','1.1'],['packing','Bread','0.7'],['Infeed','Bread','0']]))!;
+    expect(r.finding).toContain('Packing recorded 2.4 kg of 3.5 kg (68.6%)');
+    expect(r.limit).toContain('transferred');
+    expect(r.next).toContain('per tonne');
+    expect(r.finding).not.toContain('999');
+  });
+  it('does not rank partial, tied, zero, subtotal or multiple-weight records',()=>{
+    for(const r of [
+      waste([['A','Bread','1'],['B','Bread','']]),waste([['A','Bread','1'],['B','Dough','1']]),
+      waste([['A','Bread','0']]),waste([['A','Bread','2'],['Total','','2']]),
+      waste([['A','Bread','1'],['','Dough','0.5']]),
+      form(['Location','Waste (kg)','Input (kg)'],[['A','3','100'],['B','5','300']]),
+    ])expect(reviewStudy(r)?.finding).not.toContain('largest amount');
+    const total=waste([['A','Bread','2'],['B','Dough','1'],['Sub-total','','3']]);
+    expect(summary(total).totals?.join(' ')).toContain('No weights have been added');
+    expect(summary(total).excerpt).not.toContain('6 kg recorded');
+    expect(reviewStudy(form(['Product','Duration (min)'],[['Job','6']]))?.limit).not.toContain('Stops');
+    expect(reviewStudy(waste([['A','Bread','?']]))).toBeUndefined();
+  });
+  it('identifies overlap risk and tests for variation before comparing speed',()=>{
+    const press=reviewStudy(form(['Asset','Stop time (min)'],[['Press','8'],['Robot','3']]))!;
+    expect(press.finding).toContain('8 min');
+    expect(press.limit).toContain('overlap');
+    const line=reviewStudy(form(['Location','Speed (rpm)','Waste (kg)'],[['A','230','2'],['B','230','0']]))!;
+    expect(line.limit).toContain('no speed contrast');
+  });
+  it('keeps an analysis local unless selected, matching tree, edition, branch and link',()=>{
+    const receipt=waste([['Packing','Bread','2.4'],['Sealer','Dough','1.1']]);
+    const item={key:'key',name:'Return',kind:'Upload',at:1,excerpt:'Weighed',receipt};
+    const tree=make('study',{evidenceLinks:{sample:['key']},materials:[{title:'Sheet',id:'sheet',
+      origin:{title:'X',revision:1,links:0,at:'today',node:'sample',subject:'X'},
+      pages:[{heading:'Waste',body:'Weigh it.',question:'',answer:'',columns:receipt.columns}]}]});
+    expect(branchReturns(tree,'sample',[item])).toHaveLength(1);
+    expect(branchReturns(tree,'condition',[item])).toHaveLength(0);
+    expect(branchReturns({...tree,id:'other'},'sample',[item])).toHaveLength(0);
+    expect(branchReturns(tree,'sample',[{...item,key:'other'}])).toHaveLength(0);
+    expect(branchReturns(tree,'sample',[{...item,receipt:{...receipt,document:'other'}}])).toHaveLength(0);
+    expect(objectiveMessage(tree,'What next?',[],undefined,[],'sample')).not.toContain('68.6%');
+    expect(objectiveMessage(tree,'What next?',[],undefined,[item],'sample')).toContain('68.6%');
+  });
+});
+
