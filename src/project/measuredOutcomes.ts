@@ -2,7 +2,7 @@ import type { PaceLineRow, PaceTodoRow } from '../db/rows';
 import type { TestItem } from '../lib/testing';
 import type { ToolStudy } from '../lib/study';
 import { outcomeLine } from '../db/actionOutcome';
-import { earlierOutcomes, measureActionOutcome, outcomeReadingText, outcomeScope, planFromNote } from '../lib/actionOutcome';
+import { outcomePattern, earlierOutcomes, measureActionOutcome, outcomeReadingText, outcomeScope, planFromNote } from '../lib/actionOutcome';
 
 export function measuredActionRows(
   projectId: string,
@@ -34,14 +34,17 @@ export function measuredActionRows(
       ];
       if (action.due) rows.push(['Due', action.due]);
       if (plan?.appliedOn) rows.push(['Applied on', plan.appliedOn]);
+      const previous = earlierOutcomes(action, items, studies, lineId);
       if (plan) {
         const read = measureActionOutcome(action, plan, studies, lineId);
         rows.push(['Metric', read.metricLabel], ['Comparison', read.summary]);
         if (read.baseline) rows.push(['Baseline', outcomeReadingText(read.baseline, read.unit)]);
         if (read.followup) rows.push(['Follow-up', outcomeReadingText(read.followup, read.unit)]);
         rows.push(['Evidence limits', read.limits.join(' ')]);
+        const pattern = outcomePattern(plan.metric,read,previous);
+        if (pattern) rows.push(['Across shifts',pattern.summary]);
       } else rows.push(['Comparison', 'No baseline and follow-up have been linked to this action.']);
-      const history = earlierOutcomes(action, items, studies, lineId).map(earlier => {
+      const history = previous.map(earlier => {
         const facts: [string, string][] = [
           ['Earlier measurement', action.what], ['Metric', earlier.metricLabel],
           ['Comparison', earlier.summary],

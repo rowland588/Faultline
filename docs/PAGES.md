@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Weigh the full shift history · 18 December 2026
+
+On a saved action, read Across shifts before deciding whether to extend a change. Check the date and rate of a missed gain against the setup and stop log. A changed source stays visible as recorded until reviewed. Readings with incompatible inputs stay outside the tally. Multiple shifts on one date cannot establish repetition across days. The customer papers carry the same caution as the action. No new task or customer share is created.
+
 ## Client pack from branch work · 17 December 2026
 
 In Lever Trees open Client pack. Choose a condition and, where relevant, its proposed step. Work behind this condition offers findings, next checks, meeting agreements and linked actions separately. Only selected items go on the condition update. Pick evidence separately, inspect the private preview and approve the presentation or download.

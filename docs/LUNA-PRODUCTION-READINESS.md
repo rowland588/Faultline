@@ -1,5 +1,9 @@
 # Luna production readiness
 
+## Weigh the full shift history · 18 December 2026
+
+Rehearse recovery-loss-action-outcome on the phone layout. At 400 scheduled minutes each, the August baseline is 40 minutes of named loss (6.00 per scheduled hour). September through December record 52, 30, 20 and 14 minutes. Expect three of four improvements and September at 7.80. After the clerk revises 52 to 8, retain the 7.80 reading and flag the changed source separately from three of three eligible gains. Verify the action after reload, all three PDFs, scoped conversation tool result and a second correction to 22 minutes (3.30). A retry must retain exactly one original December reading. This tests evidence handling with simulated recognition and model turns. It cannot establish sustained impact, cause, live voice quality or financial benefit.
+
 ## Late corrections across shifts · 14 December 2026
 
 Use the five-shift rehearsal with a changed September posting. The 52-minute failed trial must still read 7.80 min/scheduled h with a warning after an 8-minute rebooking. Check all three PDFs and Luna’s evidence. Check a change to December from 14 to 22 minutes separately. Accept it twice and reload. Expect one action, one prior edition at 2.10 and the new rate of 3.30. The other customer with the same line name must not retrieve the measurements. The clerk edit and customer switch use synthetic fixtures. Speech recognition and model choices are simulated.

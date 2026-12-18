@@ -1,5 +1,5 @@
 import type { PaceTodoRow } from '../db/rows';
-import { measureActionOutcome, outcomeSignature } from '../lib/actionOutcome';
+import { outcomePattern, measureActionOutcome, outcomeSignature } from '../lib/actionOutcome';
 import type { Chart, DataResult } from '../lib/data/outputs';
 import type { ToolStudy } from '../lib/study';
 
@@ -44,6 +44,7 @@ const plan = {
 export function roomOutcome(includeFollowup: boolean) {
   const outcome = measureActionOutcome(action, plan, includeFollowup ? [before, after] : [before], line, plan.followupDate);
   const trial = includeFollowup ? measureActionOutcome(action, { ...plan, followupId: firstTrial.id, followupDate: '2026-11-13' }, [before, firstTrial], line, plan.followupDate) : undefined;
+  const pattern = trial && outcomePattern(plan.metric,outcome,[{...trial,superseded:false,sameBasis:true}]);
   const readings = [
     { stage: 'Baseline', reading: outcome.baseline }, { stage: 'First trial', reading: trial?.followup }, { stage: 'Follow-up', reading: outcome.followup },
   ].flatMap(({ stage, reading }) => reading ? [{
@@ -67,16 +68,16 @@ export function roomOutcome(includeFollowup: boolean) {
     id: 'demo-guide-rate-chart', at: 0, versions: [{ resultId: result.id, type: 'line', measure: 0,
       title, unit, yLabel: 'Minutes per scheduled hour' }],
   };
-  return { action, outcome, readings, chart, results: new Map([[result.id, result]]) };
+  return { action, outcome, pattern, readings, chart, results: new Map([[result.id, result]]) };
 }
 
 export function roomOutcomeWords(followup: boolean) {
-  const { action, readings, outcome } = roomOutcome(followup);
+  const { action, readings, outcome, pattern } = roomOutcome(followup);
   if (!readings.length) return outcome.summary;
   if (followup && outcome.status !== 'compared') return [outcome.summary, ...outcome.limits].join(' ');
   return followup && readings.length === 3
     ? 'Guide jams took ' + readings[0].value + ' minutes per scheduled hour before the change and ' +
-      readings[2].value + ' after the revised trial. The first trial was worse at ' + readings[1].value + '. All three shifts are on the chart. We need more shifts to see whether it holds. Check what else changed before crediting the guide. Say “animate this” to brief the team from this chart.'
+      readings[2].value + ' after the revised trial. The first trial was worse at ' + readings[1].value + '. All three shifts are on the chart. ' + pattern?.summary + ' Say “animate this” to brief the team from this chart.'
     : action.who + ' tried a fixed guide setting on the carton packer. The baseline was ' + readings[0].value +
       ' jam minutes per scheduled hour. Bring in the follow-up shift to check what changed.';
 }

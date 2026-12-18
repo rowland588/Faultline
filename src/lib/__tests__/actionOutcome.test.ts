@@ -1,6 +1,6 @@
 import {effectText} from '../../colleague/walkEffect';
 import { describe, expect, it } from 'vitest';
-import { measureActionOutcome, outcomeSignature, type OutcomePlan } from '../actionOutcome';
+import { earlierOutcomes, outcomePattern, outcomeScope, outcomeReviewId, measureActionOutcome, outcomeSignature, type OutcomePlan } from '../actionOutcome';
 import type { ToolStudy } from '../study';
 const action = { id: 'a', projectId: 'p', workspaceId: 'line' };
 const plan: OutcomePlan = {
@@ -143,4 +143,50 @@ it('walk readback gives both readings and withholds an unsupported difference',(
   expect(text).toContain('2.10');
   expect(text).toContain('cannot establish cause');
   expect(effectText(read({},[baseline]))).not.toContain('fell by');
+});
+
+describe('evidence across shifts', () => {
+  const task = { ...action, what: 'Check setup', where: '', why: '', who: 'Sam', when: '',
+    state: 'done' as const, createdAt: 1, updatedAt: 1 };
+  const scope = outcomeScope(task.id);
+  const note = (p: OutcomePlan, id = outcomeReviewId(task.id, p)) => ({
+    id, testId: scope, projectId: 'p', kind: 'note' as const, what: task.what,
+    note: JSON.stringify(p), sort: 1, createdAt: 1, updatedAt: 1,
+  });
+  it('spots a worse bakery run despite fewer minutes and excludes a different change, mix, project and duplicate', () => {
+    const current = { ...plan, baselineProduct: 'Rolls', followupProduct: 'Rolls' };
+    const prior = { ...current, followupId: 'short', followupDate: '2025-02-05' };
+    const short = shift('short', 30);
+    short.facts.recoveryLoss!.input.sigmaMinutes = 200;
+    const studies = [baseline, after, short, shift('another', 15), shift('loaves', 10)];
+    const notes = [note(current, scope), note(current), note(prior), note(prior),
+      note(prior, outcomeReviewId(task.id,prior) + ':prior:1'),
+      note({ ...prior, followupId: 'another', appliedOn: '2025-02-02' }),
+      note({ ...prior, followupId: 'loaves', baselineProduct: 'Loaves', followupProduct: 'Loaves' }),
+      { ...note({ ...prior, followupId: 'another' }), projectId: 'other' }];
+    const history = earlierOutcomes(task, notes, studies, 'line');
+    const pattern = outcomePattern('loss_rate', read(current), history);
+    expect(pattern).toMatchObject({ verdict: 'mixed', count: 2, improved: 1, withheld: 0 });
+    expect(pattern?.summary).toContain('No gain on 2025-02-05 (9.00 min/scheduled h)');
+    expect(outcomePattern('loss_rate', read(current), earlierOutcomes(task, notes, [baseline, after], 'line'))?.verdict).toBe('review');
+  });
+
+  it('counts higher good output per available minute, separating same-day evidence and missing shifts', () => {
+    const metric = 'good_rate' as const;
+    const extra = shift('extra', 30);
+    extra.facts.recoveryLoss!.input.goodPacks = 1100;
+    const improved = shift('f', 14);
+    const studies = [baseline, improved, extra];
+    const first = { ...plan, metric, followupId: 'extra' };
+    const follow = { ...plan, metric };
+    improved.facts.recoveryLoss!.input.goodPacks = 1150;
+    const current = read(follow, studies);
+    const tally = (patch: Partial<OutcomePlan>) => outcomePattern(metric, current,
+      earlierOutcomes(task, [note(follow, scope), note({ ...first, ...patch })], studies));
+    expect(tally({})).toMatchObject({ verdict: 'one-day', improved: 2, dates: 1 });
+    expect(tally({ followupDate: '2025-02-06' })).toMatchObject({ verdict: 'repeated', improved: 2, dates: 2 });
+    expect(tally({ followupId: 'unavailable' })).toMatchObject({ verdict: 'review', count: 1, withheld: 1 });
+    expect(tally({ followupProduct: 'Jars' })).toMatchObject({ verdict: 'review', count: 1, withheld: 1 });
+    expect(tally({ metric: 'loss_rate' })).toBeUndefined();
+  });
 });

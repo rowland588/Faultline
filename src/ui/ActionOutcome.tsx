@@ -4,6 +4,7 @@ import { outcomeLine, outcomeSources, readOutcomeInputs, saveOutcomePlan, type O
 import {
   measureActionOutcome,
   earlierOutcomes,
+  outcomePattern,
   outcomeReadingText,
   OUTCOME_METRICS,
   outcomeScope,
@@ -74,6 +75,7 @@ function OutcomeEditor({
   }, [projectId, line, action]);
   if (!plan) return <p role="status">{message || 'Loading measurements…'}</p>;
   const comparison = measureActionOutcome(action, plan, shifts, line);
+  const pattern = plan.followupSignature && outcomePattern(plan.metric, comparison, history);
   const change = (delta: Partial<OutcomePlan>) => {
     setMessage('');
     setPlan({ ...plan, ...delta, baselineSignature: undefined, followupSignature: undefined, baselineFile: undefined, followupFile: undefined });
@@ -208,6 +210,7 @@ function OutcomeEditor({
           {l}
         </p>
       ))}
+      {pattern && <p data-outcome-pattern=""><strong>Across shifts</strong> · {pattern.summary}</p>}
       {history.length > 0 && <details>
         <summary>Earlier measurements ({history.length})</summary>
         <ul>{history.map(reading => <li key={reading.id}>

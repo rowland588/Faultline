@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Weigh the full shift history · 18 December 2026
+
+Luna checks all eligible follow-ups on the saved action before describing the result. The latest pair still shows the size of the change. A second line reports how often the direction improved and flags the most recent exception. The project reader, walk recall, room demonstration and three report paths use the same calculation. A different project, intervention date, baseline, product or metric starts a separate comparison. A corrected edition never gets a second vote.
+
 ## Client pack from branch work · 17 December 2026
 
 The director update can draw from the saved condition, its selected steps and their scoped work. The selection is bound to both revisions. A single dependency offers only that action. Notes, workstream titles and unselected fields stay out of the resulting condition update. Recheck the saved choices and unzip the synthetic client package in luna-evidence-review.mjs. No outbound delivery or customer changes.

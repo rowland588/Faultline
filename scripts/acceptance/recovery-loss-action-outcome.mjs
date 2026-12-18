@@ -56,6 +56,9 @@ async function chooseShift(field, fileName) {
 }
 
 function checkResult(text) {
+  text = text.replace(/\s+/g,' ');
+  assert.match(text,/Review needed. 3 of 3 comparable follow-ups improved/);
+  assert.match(text,/Changed source excluded for 2026-09-14/);
   for (const value of ['6.00', '2.10', '3.90']) assert.ok(text.includes(value + ' min/scheduled h'), 'Missing loss rate: ' + value);
   assert.match(text, /cannot establish cause or a sustained improvement/i);
 }
@@ -167,6 +170,10 @@ try {
   await product.fill('Standard carton');
   await measurement.getByRole('button', { name: 'Save measurement links' }).click();
   await measurement.getByText('Measurement links saved.').waitFor();
+  const mixed = await measurement.locator('[data-outcome-pattern]').innerText();
+  assert.match(mixed, /Mixed results. 3 of 4 comparable follow-ups improved/);
+  assert.ok(mixed.includes('No gain on 2026-09-14 (7.80 min/scheduled h)'));
+  assert.match(mixed, /Check the settings and stop log/);
   // Late correction from the shift clerk. The September trial was reviewed at
   // 52/400 * 60 = 7.80. Rebooking 8 min cannot silently replace it with 1.20.
   const trialId = await page.evaluate(async ({id, name}) => {
@@ -233,7 +240,7 @@ try {
 
   const question = 'Did the change on the North line work?';
   const turns = [];
-  const reply = 'The measured reduction is specific to these two shifts. A single follow-up cannot establish cause or a sustained improvement.';
+  const reply = 'Three follow-ups improved. Check September against the shift log before drawing a conclusion.';
   await page.route('**/functions/v1/assist', async route => {
     const body = route.request().postDataJSON();
     if (body?.task !== 'colleague') {
@@ -269,6 +276,9 @@ try {
   assert.equal(own[0].comparison.followup.source, files.after);
   assert.equal(own[0].comparison.followup.value, 2.1);
   assert.equal(own[0].comparison.delta, -3.9);
+  const trend = own[0].acrossShifts;
+  assert.deepEqual([trend.count, trend.improved, trend.changed, trend.verdict], [3,3,1,'review']);
+  assert.match(trend.summary, /Reconcile the revised posting/);
   assert.equal(own[0].earlierMeasurements.length, 3);
   const superseded = own[0].earlierMeasurements[2];
   assert.equal(superseded.followup.value, 7.8);
@@ -333,6 +343,9 @@ try {
   assert.match(await measurement.innerText(), /Superseded reading/);
   assert.match(await measurement.innerText(), /As recorded · 2\.10 min/);
   assert.match(await measurement.innerText(), /fell by 2\.70/);
+  const revised = await measurement.locator('[data-outcome-pattern]').innerText();
+  assert.match(revised, /3 of 3 comparable follow-ups improved/);
+  assert.ok(!revised.includes('2026-12-01'));
   const kept = await page.evaluate(async ({id,taskId})=>{
     const db = await import('/src/db.ts');
     const notes = await db.listTestItems(id,{includeOutcomeLinks:true});
