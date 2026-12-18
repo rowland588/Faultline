@@ -140,8 +140,57 @@ export function earlierOutcomes(action: PaceTodoRow, notes: readonly TestItem[],
       if (result.status !== 'missing') result.status = 'limited';
       delete result.delta;
     }
-    return [{ id: note.id, date: plan.followupDate ?? '', ...result }];
+    const sameBasis = !!current && current.metric === plan.metric &&
+      current.baselineId === plan.baselineId && current.baselineDate === plan.baselineDate &&
+      current.appliedOn === plan.appliedOn &&
+      normal(current.baselineProduct) === normal(plan.baselineProduct) &&
+      (plan.metric !== 'loss_rate' || normal(current.lossReason) === normal(plan.lossReason));
+    return [{ sameBasis, superseded, id: note.id, date: plan.followupDate ?? '', ...result }];
   }).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+}
+
+type PriorReading = ActionOutcome & { sameBasis: boolean; superseded: boolean };
+
+// Each comparison is against the same reviewed baseline. Report direction by
+// shift, never average percentages, infer coverage of unobserved shifts or
+// give a second vote to a corrected edition.
+export function outcomePattern(metric: OutcomeMetric, current: ActionOutcome, history: readonly PriorReading[]) {
+  const prior = history.filter(r => r.sameBasis && !r.superseded);
+  if (!prior.length || current.status !== 'compared') return;
+  const seen = new Set<string>();
+  const readings = [current, ...prior].flatMap(({ status, followup, delta }) => {
+    if (status !== 'compared' || !followup?.date || delta === undefined || seen.has(followup.id)) return [];
+    seen.add(followup.id);
+    return [{ date: followup.date, value: followup.value, better: metric === 'loss_rate' ? delta < 0 : delta > 0 }];
+  }).sort((a, b) => a.date.localeCompare(b.date));
+  const changed = prior.filter(r => r.sourceChanged);
+  const withheld = prior.filter(r => !r.sourceChanged && r.status !== 'compared').length;
+  const improved = readings.filter(r => r.better).length;
+  const count = readings.length;
+  if (!count) return;
+  const dates = new Set(readings.map(r => r.date));
+  const mixed = improved > 0 && improved < count;
+  const misses = readings.filter(r => !r.better);
+  const lastMiss = misses[misses.length - 1];
+  const verdict = changed.length || withheld ? 'review' : mixed ? 'mixed' :
+    !improved ? 'no-gain' : dates.size > 1 ? 'repeated' : 'one-day';
+  const check = changed.length
+    ? 'Reconcile the revised posting with the shift log before judging the change.'
+    : withheld ? 'Check the missing or incompatible shift records first.'
+    : mixed ? 'Check the settings and stop log for changes in setup or how stops were coded. Repeat under matched conditions.'
+    : !improved ? 'Check whether the change was in place and what else constrained the line.'
+    : 'Repeat on another shift with the same product and time basis. Check for changes in staffing or settings.';
+  const summary = [
+    changed.length || withheld ? 'Review needed.' : mixed ? 'Mixed results.' :
+      verdict === 'repeated' ? 'Gain repeated on the measured dates.' : '',
+    improved+' of '+count+' comparable '+(count === 1 ? 'follow-up' : 'follow-ups')+' improved against the same baseline.',
+    lastMiss ? 'No gain on '+lastMiss.date+' ('+lastMiss.value.toFixed(2)+' '+current.unit+').' : '',
+    changed.length ? 'Changed source excluded for '+changed.map(r=>r.followup?.date||'an earlier shift').join(', ')+'.' : '',
+    withheld ? 'The comparison excludes '+withheld+' other '+(withheld === 1 ? 'reading.' : 'readings.') : '',
+    'These shifts alone cannot prove cause or sustained improvement.',
+    check,
+  ].filter(Boolean).join(' ');
+  return { verdict, count, improved, changed: changed.length, withheld, dates: dates.size, summary };
 }
 
 function lossPerHour(minutes: readonly number[], scheduled: number) {

@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Incomplete Excel readings · 18 December 2026
+
+Run LUNA_DENSE_REWORK=signed with scripts/acceptance/luna-weekly-dashboard.mjs on the isolated phone fixture. In the 60,000-ticket trim ledger each five entries include +1.25, +0.75, −0.25, a measured zero and a pending scale ticket. The independent total is 12,000 × 1.75 = 21,000 kg recorded, with 12,000 missing weights. The original dashboard displayed the total without an upfront exclusion warning. Retain that failure as one customer workflow. The amended run checks the warning on the card and in the open dashboard context, including after cumulative replacement and reload. Reconcile 136 of 160, 35 minutes, refusal of a Line filter absent on trim, rejection of a missing week or missing line, and the saved pie revision. The ordinary and 48,000-row cases exercise complete weights. These are correlated checks with simulated speech and model selections.
+
 ## 17 December · interrupted trim loss refresh during meeting preparation
 
 Synthetic register-level case in standing-job.mjs and src/lib/standingJob/digest.test.ts. The old linked result is 812 kg. An interrupted replacement has a provisional 415 kg. A second customer holds 972 kg at the same URL. Expect no trim figure until the correct replacement finishes. A complete replacement should give 415 once and preserve a separate 273 kg upload with the same name. Prioritise a failed read even behind seven valid files.

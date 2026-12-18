@@ -15,7 +15,9 @@ const stops = (n,minutes)=>fixtures('Downtime '+n+'.xlsx',[['Day','Line','Reason
 const first = [production(1,90,100),stops(1,[['Feed',10],['Film',20]])];
 const t = await openApp({width:390,height:844,mobile:true,args:['--disable-gpu','--disable-webgl']});
 const {page} = t;
-const dense=process.env.LUNA_DENSE_REWORK==='1';
+const signed=process.env.LUNA_DENSE_REWORK==='signed';
+const dense=signed || process.env.LUNA_DENSE_REWORK==='1';
+const wasteExpected=signed?'21,?000':dense?'6,?000':'18';
 page.setDefaultTimeout(dense?55000:18000);
 try {
   await t.seed();
@@ -150,7 +152,11 @@ try {
   await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
-  const inspections=fixtures('Rework checks.xlsx',dense?[
+  const inspections=fixtures('Rework checks.xlsx',signed?[
+    ['Ticket','Entry type','Waste kg','Zone','Day'],
+    ...Array.from({length:60000},(_,i)=>['T-'+i,['Post','Post','Reversal','Zero checked','Awaiting scale'][i%5],
+      [1.25,0.75,-0.25,0,null][i%5],i%2?'Saw':'Polish',day(1+i%14)]),
+  ]:dense?[
     ['Day','Inspection area','Waste kg','Batch reference','Comment'],
     ...Array.from({length:48000},(_,i)=>[day(i%2?8:9),i%2?'Trimming':'Blanking',i%4===0?0.5:0,'B-'+i,i%71?'':'Recheck label']),
   ]:[
@@ -168,7 +174,18 @@ try {
   await form.getByText('Ready · Uploaded on this device',{exact:true}).waitFor();
   await form.getByRole('button',{name:'Add to dashboard'}).click();
   await views.getByLabel('Waste',{exact:true}).check();
-  await value('Waste kg',dense?'6,?000':'18');
+  await value('Waste kg',wasteExpected);
+  // 12,000 blocks at 1.75 kg. Each includes a measured zero and one pending scale ticket.
+  async function checkCoverage(){
+    const warning=card('Waste kg').locator('summary [data-coverage-warning]');
+    if (!signed) { assert.equal(await warning.count(),0); return; }
+    assert.equal(await warning.count(),1,'The 12,000 unweighed tickets must be visible before opening the card');
+    const partial='Partial · 12,000 of 60,000 excluded';
+    assert.equal(await warning.innerText(),partial);
+    assert.ok((await check()).context.includes(partial));
+    assert.equal(await card('Good units').locator('[data-coverage-warning]').count(),0);
+  }
+  await checkCoverage();
   await ask('Filter Line to P1');
   await page.getByText(/Rework checks.xlsx.*no column matching “Line”/).first().waitFor();
   await views.getByLabel('Full analysis',{exact:true}).check();
@@ -177,7 +194,7 @@ try {
   await value('Minutes','35');
   await value('rows','2');
   await value('count of Planned units','2');
-  await value('Waste kg',dense?'6,?000':'18');
+  await value('Waste kg',wasteExpected);
   const ledger=await page.evaluate(async id=>{
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const a=await getStandingArtifact(id);
@@ -224,7 +241,8 @@ try {
   await value('Planned units','160');
   await value('Attainment','85.*%');
   await value('Minutes','35');
-  await value('Waste kg',dense?'6,?000':'18');
+  await value('Waste kg',wasteExpected);
+  await checkCoverage();
   const complete = await check();
   assert.match(await replace(rollup([]),'correct'),/2026-06-08/);
   assert.deepEqual(await check(),complete);
@@ -243,7 +261,8 @@ try {
   },id);
   assert.equal(history.active.length,1);
   assert.equal(history.retired.length,3);
-  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(dense?'6000':'18')+' kg on the original dashboard',id);
+  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
+  if(signed) assert.match(published.context,/Partial · 12,000 of 60,000 excluded/);
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

@@ -3,6 +3,7 @@ import { outcomeLine, outcomeSources, saveOutcomePlan } from '../db/actionOutcom
 import {
   measureActionOutcome,
   earlierOutcomes,
+  outcomePattern,
   OUTCOME_METRICS,
   outcomeScope,
   planFromNote,
@@ -62,6 +63,8 @@ export const actionOutcomes: Capability = {
       const lineId = outcomeLine(a, r.lines);
       const plan = planFromNote(r.notes.find((n) => n.id === outcomeScope(a.id)));
       const readings = plan && measureActionOutcome(a, plan, r.studies, lineId);
+      const earlierMeasurements = earlierOutcomes(a,r.notes,r.studies,lineId);
+      const acrossShifts = plan && readings && outcomePattern(plan.metric,readings,earlierMeasurements);
       const candidates = outcomeSources(a, r.studies, lineId).map((s) => ({
         id: s.id,
         file: s.facts.recoveryLoss.fileName,
@@ -79,7 +82,7 @@ export const actionOutcomes: Capability = {
         line: r.lines.find((l) => l.workspaceId === lineId)?.name,
         appliedOn: plan?.appliedOn ?? null,
         comparison: readings ?? { status: 'missing', summary: 'No measurement links recorded.' },
-        earlierMeasurements: earlierOutcomes(a, r.notes, r.studies, lineId),
+        earlierMeasurements, acrossShifts,
         candidates,
       };
     });
@@ -87,7 +90,7 @@ export const actionOutcomes: Capability = {
       actions.length === 1
         ? actions[0].action +
           ' · ' +
-          actions[0].comparison.summary +
+          actions[0].comparison.summary + (actions[0].acrossShifts ? ' ' + actions[0].acrossShifts.summary : '') +
           ('limits' in actions[0].comparison ? ' ' + actions[0].comparison.limits.join(' ') : '')
         : actions.length
           ? 'Project action measurements and the saved shift sources available to compare.'

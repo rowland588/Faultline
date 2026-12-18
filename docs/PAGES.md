@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Incomplete Excel readings · 18 December 2026
+
+Dashboard summaries flag exclusions before the user opens the source detail. Open the card to see the query notes. For a calculated KPI the warning names the affected inputs separately because two exclusions may refer to one row. Untouched figures keep their own status. In the Room, record an extra Good output week before its downtime log, then open the handover dashboard. The missing week should be unrecorded and the earlier total visibly partial.
+
+## Weigh the full shift history · 18 December 2026
+
+On a saved action, read Across shifts before deciding whether to extend a change. Check the date and rate of a missed gain against the setup and stop log. A changed source stays visible as recorded until reviewed. Readings with incompatible inputs stay outside the tally. Multiple shifts on one date cannot establish repetition across days. The customer papers carry the same caution as the action. No new task or customer share is created.
+
 ## Client pack from branch work · 17 December 2026
 
 In Lever Trees open Client pack. Choose a condition and, where relevant, its proposed step. Work behind this condition offers findings, next checks, meeting agreements and linked actions separately. Only selected items go on the condition update. Pick evidence separately, inspect the private preview and approve the presentation or download.

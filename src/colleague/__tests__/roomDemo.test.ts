@@ -216,6 +216,8 @@ describe('Luna audience demonstration', () => {
     const compared = await demoAnswer(initial, 'Add the follow-up shift');
     if (!compared) throw Error('Lost follow-up shift');
     expect(compared.words).toContain('2.1 after');
+    expect(compared.words).toContain('Mixed results. 1 of 2');
+    expect(compared.words).toContain('No gain on 2026-11-13');
     expect(roomOutcome(true).readings.map(r => r.value)).toEqual([6, 7.8, 2.1]);
     expect(roomOutcome(true).outcome).toMatchObject({ status: 'compared', delta: -3.9 });
     expect(demoVoiceChoice('Animate this')).toBe(true);

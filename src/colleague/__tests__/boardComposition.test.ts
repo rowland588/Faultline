@@ -41,6 +41,10 @@ describe('A meeting edits one dashboard',()=>{
   });
   it('renders the room demonstration from its current readings with an interactive page, process and real film',async()=>{
     const html=await handoverBoard({Downtime:[2,3],'Good output':[90]});
+    const partial = await handoverBoard({Downtime:[0,3],'Good output':[90,91,92]});
+    expect(partial).toContain('Partial · 1 of 3 excluded');
+    expect(partial).toContain('Not recorded');
+    expect(html).not.toContain('Partial ·');
     expect(html).toContain('page:Shift handover');
     expect(html).toContain('Agree the next observation');
     expect(html).toContain('/factory-science/e09.mp4');
