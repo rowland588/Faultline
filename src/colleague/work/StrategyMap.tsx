@@ -483,6 +483,7 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
 
 // Local example only. The same canvas, path and evidence viewer as the meeting.
 export function StrategyExample(){
+  const [example,showBoard]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const [path,navigate]=useState(start('site'));
   const point=(id:string,label:string,text:string,status='',condition=id):MapPoint=>({id,label,text,condition,status,work:[],proof:[]});
@@ -508,10 +509,24 @@ export function StrategyExample(){
     ]},
   ]};
   return <>
-    <button type="button" className="btn" onClick={()=>{navigate(start('site'));dialog.current?.showModal();}}>Try the strategy map</button>
+    <button type="button" className="btn" onClick={()=>{showBoard(false);navigate(start('site'));dialog.current?.showModal();}}>Try the strategy map</button>
     {createPortal(<dialog ref={dialog} className="sm-shell" aria-label="Example strategy map">
-      <style>{styles}</style><div className="sm-bar"><b>Example · Packing line</b><button type="button" onClick={()=>dialog.current?.close()}>Close example</button></div>
-      <Canvas map={map} path={path} navigate={navigate}/>
+      <style>{styles}</style><div className="sm-bar"><b>Example · Packing line</b>
+        <button type="button" onClick={()=>showBoard(!example)}>{example?'Back to map':'Example T1 board'}</button><button type="button" onClick={()=>dialog.current?.close()}>Close example</button></div>
+      {example?<section className="sm-space" aria-label="Example objective">
+        <small>MY OBJECTIVES · PROPOSED DESIGN</small>
+        <h2>Return decisions to the next shift</h2>
+        <p><b>What needs to be true?</b> The team can see who will act on a repeat stop and when they will hear back.</p>
+        <p><b>What does T1 mean here?</b> The shift lead’s eight-minute huddle at the packing board.</p>
+        <h3>At each shift change</h3>
+        <ol><li>2 min · Check the last commitment against the shift log.</li>
+          <li>3 min · Mark repeat stops. Separate symptoms from suspected causes.</li>
+          <li>3 min · Agree one owner and return time. Take unresolved access requests to the next tier.</li></ol>
+        <h3>One row per exception</h3>
+        <div className="sm-route"><b>Gap</b> Sealer stopped three times <b>Decision</b> Confirm safe access with Engineering
+          <b>Owner</b> Shift lead <b>Return by</b> Next handover</div>
+        <p><b>Check</b> Can the incoming team explain the decision and find the next comparable run?</p>
+      </section>:<Canvas map={map} path={path} navigate={navigate}/>}
     </dialog>,document.body)}
   </>;
 }

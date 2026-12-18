@@ -38,13 +38,14 @@ export function WorkFocus({personal,trees,edit,open,show,busy,done}:Props){
   const supported=row?.plan.supports&&trees.find(s=>s.id===row.plan.supports?.split('/')[0]);
   const point=supported&&outline(supported.plan).find(n=>n.id===row.plan.supports?.split('/')[1]);
   const related=supported&&point?{tree:supported,node:point}:links[0];
-  const updates=trees.map(tree=>({tree,count:openBlocks(tree.plan).length})).filter(t=>t.count||t.tree.plan.target)
+  const updates=trees.filter(s=>!s.plan.objective).map(tree=>({tree,count:openBlocks(tree.plan).length})).filter(t=>t.count||t.tree.plan.target)
     .sort((a,b)=>b.count-a.count);
   const when=item?.date?(item.date<today?'Past due · '+day(item.date):item.date===today?'Due today':'Next date · '+day(item.date)):'No date set';
   const showTree=({tree,count}:typeof updates[number])=><button type="button" key={tree.id} onClick={()=>show(tree,!!count)}>
     <b>{tree.title}</b><span>{[count?count+(count===1?' blocker':' blockers'):'',levelText(tree.plan)].filter(Boolean).join(' · ')} ›</span>
   </button>;
-  return <div className="wf" aria-label="Private priorities" role="region">
+  if(!item&&!updates.length&&(!personal.length||trees.some(s=>s.plan.objective)))return null;
+  return <div className="wf"  aria-label="Private priorities" role="region">
     <div className="wf-first">
       <small>{due?due+' due':item?'Next up':'Your next step'} · {day(today)}</small>
       {item?<><h4>{item.what}</h4>
@@ -53,8 +54,8 @@ export function WorkFocus({personal,trees,edit,open,show,busy,done}:Props){
           <button type="button" onClick={()=>edit(row)}>Open workstream</button>
           {related&&<button type="button" onClick={()=>open(related.tree,related.node.id)}>View branch · {related.node.text}</button>}
         </div></>:<>
-        <h4>{updates[0]?.count?'Review what’s in the way':personal.length?'No open actions or reviews.':'What are you working on?'}</h4>
-        <p>{updates[0]?.count?'Open a blocked tree below to see the affected branches. No personal action has been assigned.':personal.length?'Add your next step to a workstream below.':'Start with one piece of work. Your follow-ups and dates live here. Business proposals stay on the Lever Tree.'}</p>
+        <h4>{updates[0]?.count?'Review what’s in the way':personal.length?'No open actions or reviews.':'Review the next level'}</h4>
+        <p>{updates[0]?.count?'Open a blocked tree below to see the affected branches. No personal action has been assigned.':personal.length?'Add your next step to a workstream below.':'Choose a tree below to review its progress.'}</p>
       </>}
     </div>
     {!!updates.length&&<aside><b>On the Lever Trees</b>

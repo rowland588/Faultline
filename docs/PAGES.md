@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Customer workspace · My work · My objectives
+
+In an empty workspace or My work, describe one outcome and choose Draft Lever Tree. Edit and save the visual, or use an existing tree. Each objective opens its tree, suggests a point to check and offers Work with Luna. Discuss the local meaning, request a design, review it and save. Documents holds the private editions. Choose a saved document’s pages explicitly for revision. In the assistant’s Evidence list, select excerpts for Luna and name a branch to propose a link. Linked findings are marked on return. Work with Luna opens the tree next to the conversation. On a phone use Tree & documents to choose a step. Each study stays on a stable branch ID with its original wording. Record handover explicitly for a saved edition. The private branch view shows the owner, status and return date. Removing the objective leaves the tree and its documents in place. The integrated packing example has an Example T1 board beside the strategy map.
+
 ## Lever Tree progress and private priorities
 
 From a tree use Tree options → Manage blockers or Maturity goal. An expanded goal, condition or step in the map also takes a private blocker. In the visual editor select the point first and save the tree after editing. Use All trees to locate blocked points. The optional client line and the level each require a separate tick in Present. The signed-in page is private. Never project it.

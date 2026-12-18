@@ -1,3 +1,6 @@
+import {ObjectiveDesk} from './ObjectiveDesk';
+import {ObjectiveEvidence} from './ObjectiveEvidence';
+import type {Finding} from './collection';
 import {VisualKey} from './VisualKey';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Connections} from './WorkspaceOutputs';
@@ -20,7 +23,7 @@ import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focu
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
-export type WorkspaceSession={choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+export type WorkspaceSession={objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
@@ -36,17 +39,27 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const choose=(next?:Choice)=>{session.choice=next;setChoice(next);};
   const [item,focus]=useState(session.item);
   const [saving,lock]=useState(false);
-  const replace=(next?:WorkspaceDraft)=>{session.item=next;focus(next);};
+  const [excerpts,selectFindings]=useState<Finding[]>([]);
+  const [include,selectEdition]=useState<string>();
+  const objective=session.objective&&session.objective===item?.base?.id&&item.plan.objective?item:undefined;
+  const [node,setNode]=useState(session.node||'purpose');
+  const [thinking,wait]=useState(false);
+  const point=(id:string)=>{session.node=id;setNode(id);};
+  const branch=objective&&outline(objective.plan).find(n=>n.id===node);
+  const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
+  const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
+    session.item=next;selectEdition(undefined);focus(next);};
   const run=async(words:string,signal:AbortSignal)=>{
+    wait(true);
     try{
-      return await compose({owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
+      return await compose({node,point,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
     }catch(e){
       if(e instanceof LinkError)return e.message+' No changes applied.';
       return 'I couldn’t confirm that. Your current version is intact. Refresh before retrying a save.';
-    }
+    }finally{wait(false);}
   };
   const [view,show]=useState<'Ask'|'Briefing'|'Design'>(initial);
   useEffect(()=>show(initial),[initial]);
@@ -83,6 +96,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
+    if(objective)return;
     const checked=reviewAnswer(command,reading);
     if(checked)return checked;
     if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
@@ -91,24 +105,40 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
       return 'I’ve put your request in Design. Review it there before generating a proposal.';
     }
   };
-  return <aside className="wa-panel mw-discuss" tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
+  const desk=view==='Ask'&&objective?.base&&currentVersion(objective,savedItems,owner,client)?objective:undefined;
+  return <aside className={'wa-panel mw-discuss'+(desk?' od-full':'')} tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
     <div className="wa-row"><div><small>PRIVATE · {client}</small><h3>Luna</h3></div>
       <button onClick={close} aria-label="Close workspace assistant">×</button></div>
-    <div className="wa-row">{(['Ask','Briefing','Design'] as const).map(k=>
-      <button key={k} aria-pressed={view===k} onClick={()=>{show(k);tell('');}}>{k}</button>)}</div>
+    {!desk&&<div className="wa-row">{(['Ask','Briefing','Design'] as const).map(k=>
+      <button key={k} aria-pressed={view===k} onClick={()=>{show(k);tell('');}}>{k}</button>)}</div>}
     {feedback&&<p role="status">{feedback}</p>}
     {view==='Ask'?<>
-      <div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
-      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];choose();refresh();}}>Refresh</button></div>
+      {desk?.base?<ObjectiveDesk plan={desk.base.plan} title={desk.title} node={node} busy={thinking||saving||desk.dirty}
+        select={id=>{point(id);selectEdition(undefined);selectFindings([]);}}
+        edit={()=>desk.base&&open({row:desk.base,label:desk.title,detail:'',node,branch:true})}
+        save={async hand=>{
+          if(!desk.base||desk.dirty||saving||thinking||!await check())throw Error();
+          lock(true);
+          try{
+            const saved=await persist({...desk,dirty:true,progress:'Handover updated',
+              plan:{...desk.plan,handoffs:[hand,...desk.plan.handoffs||[]]}});
+            if(saved.plan.handoffs?.[0]?.at!==hand.at)throw Error();
+            replace({...desk,base:saved,plan:saved.plan});
+          }finally{lock(false);}
+        }}/>:<div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
+      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];choose();refresh();}}>Refresh</button></div>}
+      {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
+        {edition&&<label><input type="checkbox" checked={include===edition.id} onChange={e=>selectEdition(e.target.checked?edition.id:undefined)}/> Use the pages of “{edition.title}” for revisions</label>}
+      </div>}
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
         choice?<article className="wa-result" aria-label="Choose saved work">
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send('Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
           <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
-          <h3>{item.title}</h3>
+          {!desk&&<h3>{item.title}</h3>}
           {item.changes?.map((line,i)=><div key={i}>{line}</div>)}
-          {item.plan.collection?null:item.plan.kind==='tree'?<>
+          {desk||item.plan.collection?null:item.plan.kind==='tree'?<>
             <div>{item.plan.outcome}</div>
             <details><summary>{item.plan.conditions?.length??0} {item.plan.conditions?.length===1?'condition':'conditions'} · {item.plan.steps?.length??0} proposed {item.plan.steps?.length===1?'step':'steps'}</summary>
             {outline(item.plan).slice(1).map(n=><div key={n.id}><b>{n.key}</b> {n.text}</div>)}</details>
@@ -117,18 +147,20 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
           </>}
+          {objective?.base&&<ObjectiveEvidence key={objective.base.id} owner={owner} client={client} row={{...objective.base,plan:objective.plan}}
+            selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
-          {item.plan.materials?.length?<details key={item.plan.materials[0].id}>
+          {item.plan.materials?.length&&(!desk||item.dirty||item.plan.materials[0]===edition)?<details key={item.plan.materials[0].id}>
             <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}</summary>
             {item.dirty?item.plan.materials[0].pages.map((p,i)=><div key={i}>
               <b>{p.heading}</b><p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
           </details>:null}
           <div className="wa-row">
             {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
-              item.plan.collection?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
-            {!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
+              item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+            {!desk&&!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}
-            <button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>
+            {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
           </div>
         </article>:null} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
         history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}

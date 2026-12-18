@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Objectives in My work · 18 December 2026
+
+A consultant can choose a saved tree or describe an outcome and edit the proposed visual before saving. Work with Luna keeps the selected objective, recent conversation and current draft together. A saved edition needs explicit selection to supply its visible pages on a later visit. Saving a revision keeps the original. Linked findings appear locally. Only explicitly chosen excerpts accompany a request. A proposed branch link and document can be reviewed together before saving. On desktop the objective tree sits next to the discussion. On a phone it opens from the current branch. A statement about branch 1.1 selects a visible path and the reviewed sheet stays on that step by ID. Private handover status requires a separate saved name and return date. No personal action or client copy is implied. Room example under Try the strategy map. Synthetic acceptance in luna-evidence-chat covers the T1 definition, timing correction, two saved editions, private separation and a second customer. Model replies are simulated. Provider quality, device audio and deployment are separate checks in #221.
+
 ## Optional blockers, progression and My work · 18 December 2026
 
 Use luna-evidence-chat to replay the private reason, optional meeting text, named download, status change, dated Level 2 record, retained original and editable successor across reload. Use luna-my-work for the private priority and inline completion, luna-visual-tree for A3 and branch regressions, and the room demo for the fictional Basics and Engineering example. See #221 for release evidence.

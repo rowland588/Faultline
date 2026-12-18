@@ -170,3 +170,27 @@ describe('Optional standards and obstacles',()=>{
     expect(p.awards[0].checks[0].links).toEqual(['log']);
   });
 });
+
+import {objectiveMessage,objectiveSummary,requestedPoint,sameFindings} from '../objectives';
+
+it('prepares a selected objective without private diagnoses, internal grades of people or file text',()=>{
+  const row=make('Meeting design',{objective:true,discussion:['private chat'],evidenceLinks:{condition:['private-key']}});
+  row.plan.obstacles=block(row.plan,['condition'],'Concern about blame','');
+  expect(objectiveSummary(row).node).toBe('condition');
+  const text=objectiveMessage(row,'Design T1',['You · The meeting lasts eight minutes']);
+  expect(text).toContain('eight minutes');
+  expect(text).toContain('Consistent weight');
+  expect(text).not.toMatch(/private chat|private-key|private notes|Concern about blame/);
+});
+
+it('keeps focus on a stable step and distinguishes readings from explicit branch requests',()=>{
+  const p=make('Line study',{steps:[{condition:'condition',id:'study',what:'Check weights'}]}).plan;
+  expect(requestedPoint(p,'Make me a sheet for branch 1.1','purpose')?.id).toBe('study');
+  expect(requestedPoint(p,'Compare waste at 1.1 kg','purpose')?.id).toBe('purpose');
+  expect(requestedPoint(p,'See branch 1.2','study')).toBeUndefined();
+  expect(requestedPoint(p,'Compare branch 1.1 and branch 1','study')).toBeUndefined();
+  const finding={name:'Log',kind:'Report',key:'K',at:123,excerpt:'Unconfirmed'};
+  expect(sameFindings([finding],[{...finding,excerpt:'Changed'}])).toBe(false);
+  expect(sameFindings([finding],[])).toBe(false);
+  expect(sameFindings([finding],[finding])).toBe(true);
+});

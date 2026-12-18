@@ -1,3 +1,5 @@
+import type {Finding} from './collection';
+import {objectiveMessage,requestedPoint,sameFindings} from './objectives';
 import {manufacturingBrief} from '../manufacturing';
 import {connect,combined,indexFor,stamp,linkGuide,materialGuide,LinkError} from './workspaceLinks';
 import {customerKey} from '../../lib/customers';
@@ -11,11 +13,12 @@ import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal} from './workAdvice';
 
 export type WorkspaceDraft={
-  owner:string; customer:string; base?:Stream; linkStamp?:string; dirty:boolean;
+  owner:string; customer:string; base?:Stream; materialDraft?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
 export type Choice={kind:string;ids:string[]};
 type Context={
+  objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
   choice?:Choice;choose?:(next?:Choice)=>void;
   owner:string;client:string;rows:Stream[];history:string[];current?:WorkspaceDraft;
   replace:(d?:WorkspaceDraft)=>void;
@@ -132,8 +135,11 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'That is a different type of work. Nothing saved.';
     if(!current.dirty)return 'Already saved in '+locationOf(current.plan)+'.';
     if(available.some(r=>r.id!==current.base?.id&&same(r.title,current.title)))return 'That name is already used. Rename the draft before saving.';
-    if(current.linkStamp&&stamp(current.plan,await indexFor(owner,client,rows))!==current.linkStamp)
-      return 'A linked item has changed. Reopen the saved version and check the links first.';
+    if(current.linkStamp){
+      const index=await indexFor(owner,client,rows);
+      if(stamp(current.plan,index)!==current.linkStamp||!sameFindings(current.used||[],index.findings))
+        return 'A linked item has changed. Reopen the saved version and check the links first.';
+    }
     if(!await active())return changed;
     const saved=await ctx.persist(current);
     if(!signal.aborted)replace(stored(saved));
@@ -202,11 +208,49 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const reply=await ask(message);
     if(!reply)return 'I couldn’t draft the document. Your work is unchanged.';
     const data=JSON.parse(reply.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
-    if(!data.material)return typeof data.reply==='string'?data.reply:'What should the document cover?';
+    if(!data.material&&!data.changes?.material)return typeof data.reply==='string'?data.reply:'What should the document cover?';
     const title=data.material.title;
     const draft=current??{owner,customer,title,dirty:true,plan:{...emptyPlan(),collection:{type:'studio' as const,title,entries:[]}}};
     replace(await extend({...draft,changes:[]},reply));
     return 'Your private draft is here. Tell me what to revise or say “save it”.';
+  }
+  if(ctx.objective&&ctx.objective===current.base?.id&&current.plan.objective&&current.plan.kind==='tree'&&
+    !/^(?:rename |(?:link |attach )(?:a |the )?(?:workstream|action|dashboard|source) |add (?:a )?(?:branch|condition)|edit (?:this |the )?tree)/i.test(cmd)){
+    const point=requestedPoint(current.plan,words,ctx.node||'purpose');
+    if(!point)return 'Which single branch should hold the work? Choose it on the tree.';
+    if(current.materialDraft&&current.plan.materials?.[0]?.origin?.node!==point.id)return blocked;
+    ctx.point?.(point.id);
+    const last=current.materialDraft?current.plan.materials?.[0]:current.plan.materials?.find(m=>m.id===ctx.edition&&(!m.origin?.node||m.origin.node===point.id));
+    const recent=current.materialDraft?last?.pages:last&&ctx.edition&&last.id===ctx.edition?
+      last.pages.map(({heading,body,steps,columns,question})=>({heading,body,steps,columns,question})):undefined;
+    const selected=ctx.selected||[];
+    const used=[...new Map([...(current.used||[]),...selected].map(f=>[f.key,f])).values()];
+    if(used.length&&!sameFindings([...(current.used||[]),...selected],(await indexFor(owner,client,rows)).findings))
+      return 'The finding changed. Refresh the workspace and check the excerpt before continuing.';
+    const text=objectiveMessage({...current.base,plan:current.plan},words,history,recent,selected,point.id);
+    if(text.length>11000)return 'This tree and discussion are too long to send together. Open the relevant branch and ask about it directly.';
+    const raw=await ask(text);
+    if(!raw)return 'I couldn’t complete that request. The saved objective is unchanged.';
+    const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+    const material=data.material??data.changes?.material;
+    const links=data.links??[];
+    if(!Array.isArray(links)||links.some(l=>l?.kind!=='finding'||typeof l.name!=='string'||
+      (!selected.some(f=>same(f.name,l.name))&&!words.toLowerCase().includes(l.name.toLowerCase()))))
+      return 'Which finding? Select it in Evidence or give its exact name and branch.';
+    if(!material&&!links.length)return typeof data.reply==='string'?data.reply:'Which decision should this help you make?';
+    // Replacing a proposed board keeps any proposed links and every saved edition.
+    const d=material&&current.materialDraft?{...current,plan:{...current.plan,materials:current.base.plan.materials},
+      changes:current.changes?.filter(c=>!c.startsWith('Documents · '))}:current;
+    const next=await extend(d,JSON.stringify({material,links}));
+    const origin=material&&next.plan.materials?.[0]?.origin;
+    if(origin){
+      origin.node=point.id;origin.subject=point.text;
+      if(point.id!=='purpose')origin.title+=' / '+point.key;
+      next.changes?.push('Save to '+(point.id==='purpose'?'goal':point.key)+' · '+point.text);
+    }
+    replace({...next,used,materialDraft:!!material||current.materialDraft});
+    if(!material)return 'Check the proposed links below. Say “save it” to keep them on this tree.';
+    return 'Draft ready for review. Tell me what to change or say “save it” to keep it with the objective and in Documents.';
   }
   const rename=/^rename (?:it|this|the draft|the tree|the workstream) (?:to )?(.+)$/i.exec(cmd);
   if(rename){

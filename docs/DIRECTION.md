@@ -1,5 +1,9 @@
 # Luna’s product direction
 
+## Start with Rowland’s objectives
+
+Ask what Rowland is here to achieve when a customer starts. A saved Lever Tree can already be the answer. My work brings chosen trees to the front and uses the same branches and records. Ask what local terms mean before building a system around them. Translate the agreed purpose into something the team can use, such as an agenda, a board and a decision route. Preserve the distinction between a proposal, a private commitment and an approved client copy.
+
 ## The consultant’s method · 18 December 2026
 
 Use the same Lever Tree to define the purpose, what needs to be true, the work behind it and the evidence. A dependency says what the work relies on. A blocker names an actual obstacle and can be cultural, personal or procedural, with no task or dependency. Rowland’s diagnosis is private. Only separate wording deliberately selected for the meeting may cross into the client copy.
