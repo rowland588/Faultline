@@ -114,7 +114,6 @@ it('exports the approved projection with escaped wording and without private det
 });
 
 import {block,checkPredecessor,confirmLevel,levelText,needsReview,nextStage,openBlocks,toggleBlock} from '../treeProgress';
-import {packHtml} from '../mapPack';
 
 describe('Optional standards and obstacles',()=>{
   it('distinguishes a private shared reason from linked work and a separately selected meeting decision',()=>{
