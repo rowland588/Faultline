@@ -226,9 +226,18 @@ try {
   // its three bindings before interacting with the actual upload controls.
   const sources=update.locator('summary').filter({hasText:'Data sources (3)'});
   await sources.waitFor({state:'visible'});
+  // The chart was rearranged at desktop width. Open and close it there
+  // with the mouse, then switch back to a phone to upload by touch.
+  const uploadForm=update.locator('form');
+  if(!await update.evaluate(el=>el.open))await sources.click();
+  await uploadForm.waitFor({state:'visible'});
+  await sources.click();
+  await uploadForm.waitFor({state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.luna-art-tools > [aria-busy="false"]').waitFor();
   await sources.scrollIntoViewIfNeeded();
-  if(!await update.evaluate(el=>el.open))await sources.tap();
-  await update.locator('form').waitFor({state:'visible'});
+  await sources.tap();
+  await uploadForm.waitFor({state:'visible'});
   const before = await check();
   const rejected = await replace(rollup([]));
   assert.match(rejected,/2026-06-08/, 'Missing the middle week must leave the corrected dashboard intact. Received '+rejected);
