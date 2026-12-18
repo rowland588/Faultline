@@ -103,6 +103,8 @@ export function carriedText(words: readonly string[], steps: readonly string[], 
 
 /** What is sent each round. */
 export interface ColleagueBody {
+  /** A text-only response to a self-contained workspace request. Cannot grant capabilities. */
+  workspace?: 'discussion' | 'tree' | 'objective';
   task: 'colleague';
   turns: GatewayTurn[];
   images?: { photo: string; data: string }[];

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Commercial decisions in workspace chat · 18 December 2026
+
+The 18 December Northbank live test took 22.8 s, 24.5 s and 23.6 s (run 50375844455). The first two initial text deltas arrived at 18.6 s and 17.5 s. With default settings those text-only briefs carried 165 tools on the exam path although the UI refuses capability calls. Explicit discussion, objective draft and tree modes on OpenAI now retain the configured work model at low effort and omit tools and search. The normal agent, workbook, image and ongoing tool routes keep their own settings. This is a request-size improvement. Actual new provider response times require a separately authorised trial.
+
+Workspace discussion and editable tree proposals use calculations from compatible quantities in the author's brief. Say “Show order economics” in the room demo. Example demand of 900 crates in 20 available hours per week needs 45 accepted crates per available hour. A £2 price with 40p minimum contribution permits £1.60 variable cost and would contribute £360 at that volume before fixed costs. The supplier speed cannot validate output. Tests cover a different product and shift, a cost shortfall, scope boundaries, pence and a correction. Calculation coverage is bounded to explicit units and compatible periods. No new provider exam, permission, allowance or database changes.
+
 ## Choosing a study and reviewing the return · 18 December 2026
 
 My work recommends a study method for the selected decision and requests a short first reply on the existing OpenAI stream. Completed explanations can appear before the document. Stop preserves the request and interrupted streams do not automatically repeat the call. This improves feedback and makes no promise about provider latency.

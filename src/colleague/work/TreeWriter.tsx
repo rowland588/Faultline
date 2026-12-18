@@ -50,10 +50,10 @@ export function TreeWriter({client,request,apply}:{client:string;request:string;
       const required=meeting?areas:[];
       const text=writePrompt(question,required,result,revision);
       if(text.length>11000){tell('This request is too long. Shorten the brief or work on a branch in the editor.');return;}
-      const reply=await invokeColleague({task:'colleague',today:todayISO(),turns:[{role:'person',text,at:new Date().toISOString()}]},undefined,c.signal);
+      const reply=await invokeColleague({task:'colleague',workspace:'tree',today:todayISO(),turns:[{role:'person',text,at:new Date().toISOString()}]},undefined,c.signal);
       if(c.signal.aborted||(await activeClientNow()).client!==client)return;
       if(!reply.ok||reply.calls?.length)throw Error();
-      const draft=readDraft(reply.reply,required);
+      const draft=readDraft(reply.reply,required,result?'':question);
       preview(draft);source('AI proposal · review before using');revise('');
     }catch{
       if(!c.signal.aborted)tell('No complete AI draft returned. '+(result?'Your previous proposal is intact.':meeting?'Try the meeting design below.':'Adjust your request and try again.'));

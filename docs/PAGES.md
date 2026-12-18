@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Commercial decisions in workspace chat · 18 December 2026
+
+In private workspace discussion, supported numbers appear under Decision checks while Luna prepares her answer. A quoted machine speed is separate from the required rate. Compare on-time accepted output in the same period and verify actual variable costs and cash timing independently. The checks use explicit user amounts in sterling and a single product basis. They do not establish realised savings. Reconcile ambiguous inputs before relying on a requirement.
+
+Making a Lever Tree from the authorised discussion can carry a calculated hourly requirement and cost ceiling into matching editable draft steps. Progress counts completed condition fields. Saving remains explicit. Only the reviewed wording travels with the tree to A3 print and PDF. Existing trees, issued copies and private tasks remain untouched. Title case is preserved.
+
 ## Choosing a study and reviewing the return · 18 December 2026
 
 Work with Luna can show a proposed study method while a sheet is being written. A streamed explanation is provisional. A complete, validated draft and an explicit save are still required. When a checked sheet is linked, the original branch shows its latest return and Evidence shows the review alongside the readings. Use these readings in chat selects the excerpt and calculated interpretation. The photo stays out of the follow-up. A question about results stays in chat. A row labelled as a total suspends weight addition pending reconciliation. The review is private and leaves issued pages, A3 print, PDF and client presentation unchanged.

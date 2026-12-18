@@ -107,7 +107,7 @@ export function drawSheet(d:Document,client:string,page:Page){
   svg.setAttribute('viewBox','0 0 1190.55 '+h);
   rect(0,0,1190.55,h,'#f3f8f8');
   text(37.2,42.86,client.toUpperCase(),22.32,accent,true);
-  text(37.2,97.48,'Purpose to action: '+title.charAt(0).toLowerCase()+title.slice(1),37.2,ink,true);
+  text(37.2,97.48,'Purpose to action: '+title,37.2,ink,true);
   text(37.2,135,layout?.subtitle||'Conditions for success and tangible actions',21.39,muted);
   text(37.2,181.75,'PURPOSE',18.6,accent,true);
   text(303.22,181.75,'WHAT NEEDS TO BE TRUE',18.6,accent,true);

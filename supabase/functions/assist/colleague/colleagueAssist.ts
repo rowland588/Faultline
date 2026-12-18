@@ -43,6 +43,8 @@ export interface ColleagueCarry { v: 1; rounds: ColleagueRound[]; content: Colle
 export interface ColleaguePending { carry: ColleagueCarry; results: ColleagueResult[] }
 
 export interface ColleagueAsk {
+  /** A text-only response to a self-contained workspace request. Cannot grant capabilities. */
+  workspace?: 'discussion' | 'tree' | 'objective';
   task: 'colleague';
   turns: ColleagueTurn[];
   images: ColleagueImage[];
@@ -682,7 +684,12 @@ export function readColleagueAsk(body: unknown): { ok: true; ask: ColleagueAsk }
   }
   const conversationId = str(b.conversationId, 80);
   const preferences = str(b.preferences, COLLEAGUE_LIMITS.preferencesChars);
-  return { ok: true, ask: { task: 'colleague', turns, images, focus: str(b.focus, COLLEAGUE_LIMITS.focusChars), ...(preferences ? { preferences } : {}), today: str(b.today, 60), ...(conversationId ? { conversationId } : {}), ...(pending ? { pending } : {}), ...(b.spoken === true ? { spoken: true } : {}), ...(str(b.client, 120) ? { client: str(b.client, 120) } : {}) } };
+  const workspace = b.workspace;
+  if (workspace !== undefined && ((workspace !== 'tree' && workspace !== 'discussion' && workspace !== 'objective') ||
+      pending || images.length || turns.some(t => t.role !== 'person' || t.photo))) {
+    return { ok:false, why:'Workspace drafting takes only the text of the current brief.' };
+  }
+  return { ok: true, ask: { task: 'colleague', turns, images, ...(workspace ? { workspace } : {}), focus: str(b.focus, COLLEAGUE_LIMITS.focusChars), ...(preferences ? { preferences } : {}), today: str(b.today, 60), ...(conversationId ? { conversationId } : {}), ...(pending ? { pending } : {}), ...(b.spoken === true ? { spoken: true } : {}), ...(str(b.client, 120) ? { client: str(b.client, 120) } : {}) } };
 }
 
 /* ------------------------------------------------------------------ the conversation in the model's terms */

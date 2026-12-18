@@ -27,9 +27,9 @@ export function Objectives({client,trees,set,draft,discuss,open,busy}:Props){
     try{
       if(c.signal.aborted||(await activeClientNow()).client!==client||c.signal.aborted)return;
       const text=writePrompt(question.trim(),[],undefined,'Show a practical starting point. Separate assumptions from facts. Make each condition verifiable on the floor.');
-      const r=await invokeColleague({task:'colleague',today:todayISO(),turns:[{role:'person',text,at:new Date().toISOString()}]},undefined,c.signal);
+      const r=await invokeColleague({task:'colleague',workspace:'tree',today:todayISO(),turns:[{role:'person',text,at:new Date().toISOString()}]},undefined,c.signal);
       if(!r.ok||r.calls?.length)throw Error();
-      const proposal=readDraft(r.reply,[]);
+      const proposal=readDraft(r.reply,[],question);
       if((await activeClientNow()).client===client&&!c.signal.aborted)draft(proposal);
     }catch{
       if(!c.signal.aborted)report('I couldn’t build a complete tree. Your objective is still here. Try again or start with just the purpose.');

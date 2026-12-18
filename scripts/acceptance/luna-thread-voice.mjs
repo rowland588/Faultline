@@ -398,6 +398,48 @@ try {
     await page.unroute('**/functions/v1/assist',route);
     await page.reload();await workspaceDoor(page);await click('Lever Trees');
     await panel.getByRole('group',{name:/Release delays/}).getByRole('button',{name:/Evidence for/}).waitFor({timeout:12000});
+    // Decision criteria must appear before the provider responds, and travel
+    // into the saved, editable draft when the reply omits both calculations.
+    await click('Luna');
+    let count=0,complete;
+    const delayed=new Promise(resolve=>{complete=resolve});
+    const prior=rows.length;
+    await page.route('**/functions/v1/assist',async r=>{
+      const body=r.request().postDataJSON();
+      const sent=body.turns.map(t=>t.text).join('');
+      const tree=++count===2;
+      assert.equal(body.workspace,tree?'tree':'discussion');
+      assert.equal(body.stream,true);
+      assert.match(sent,/80 accepted bottles per available hour/);
+      assert.match(sent,/£2\.25 maximum variable cost/);
+      if(!tree)await delayed;
+      const answer=tree?JSON.stringify({title:'Bottling decision',purpose:'Decide on supply',branches:[
+        {condition:'Output is sustainable',steps:['Measure the trial.']},
+        {condition:'Contribution meets target',steps:['Check the variable cost.']}
+      ]}):'Consider the trial first.';
+      await r.fulfill({json:{ok:true,reply:answer}});
+    });
+    const offer='Help me think about a lever tree. Demand is 600 bottles per shift. We have 7.5 hours per shift. We charge £3.10 per bottle and need 85p contribution per bottle.';
+    await requestTree.fill(offer);await requestTree.press('Enter');
+    const checks=panel.getByRole('region',{name:'Decision checks'});
+    await checks.getByText(/80 accepted bottles/).waitFor({timeout:6000});
+    assert.match(await checks.innerText(),/£2\.25 maximum variable cost/);
+    assert.equal(rows.length,prior);
+    complete();
+    await panel.getByRole('log').getByText(/Consider the trial first/).waitFor();
+    await ask('Make that lever tree.');
+    assert.match(await result.textContent(),/80 accepted bottles/);
+    assert.match(await result.textContent(),/£2\.25 maximum variable cost/);
+    assert.equal(rows.length,prior);
+    await ask('Save it');
+    await result.getByText('Lever Trees · Saved').waitFor();
+    assert.equal(count,2);
+    const bottled=rows.find(r=>r.title==='Bottling decision');
+    assert.deepEqual(bottled.plan.actions,[]);
+    assert.match(bottled.plan.steps[0].what,/80 accepted bottles/);
+    assert.match(bottled.plan.steps[1].what,/£2\.25/);
+    assert.ok(await t.wide()<=0);
+    console.log('PASS decision checks before reply and on saved commercial tree');
     console.log('PASS chat-only discussion, correction, draft, revision, save, reopen and edit in place. Separate private workstream. Simulated replies.');
     console.log('PASS simulated speech correction, tentative question, voice approval and typed resumption');
   }
