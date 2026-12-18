@@ -42,13 +42,28 @@ try {
     await page.locator('[data-conversation-chat]').click();
     const png = await page.evaluate(() => {
       const c = document.createElement('canvas');
-      c.width = c.height = 32;
+      c.width = c.height = 420;
       return c.toDataURL('image/png').split(',')[1];
     });
     await page.getByLabel('Choose photos').setInputFiles({
       name: company + '.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
     });
     await page.locator('img.ai-photo').last().waitFor();
+    const bubble=page.locator('.ai-turn[data-kind=photo]').last();
+    await bubble.getByRole('button',{name:'Mark photo',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Mark photo'});
+    const photo=dialog.locator('.pin-img');
+    await photo.evaluate(img=>img.decode());
+    await photo.tap();
+    await dialog.locator('textarea').fill(company+' check point');
+    await dialog.getByRole('button',{name:'Save',exact:true}).click();
+    await dialog.getByRole('button',{name:'Save changes'}).click();
+    await bubble.getByRole('button',{name:'Edit marks (1)'}).click();
+    await dialog.locator('.pin-dot').click();
+    await dialog.locator('textarea').fill(company+' revised');
+    await dialog.getByRole('button',{name:'Save',exact:true}).click();
+    await dialog.getByRole('button',{name:'Save changes'}).click();
+    await dialog.waitFor({state:'hidden'});
     const result = await page.evaluate(async visitId => {
       const db = await import('/src/db.ts');
       const visits = await import('/src/lib/visits.ts');
@@ -57,8 +72,10 @@ try {
       const image = walk?.facts.turns?.find(turn => turn.kind === 'photo');
       const report = visits.visitsOf(studies).find(v => v.id === visitId);
       const found = visits.visitRecords(report, { studies, lines: await db.listWorkspaces(), snags: [] });
-      return { saved: !!(image && await db.getBlob(image.media.blobKey)), visit: image?.visitId, included: found.photos.some(photo => photo.key === image?.media.blobKey), count: found.photos.length };
+      return { pins:image?.pins, saved: !!(image && await db.getBlob(image.media.blobKey)), visit: image?.visitId, included: found.photos.some(photo => photo.key === image?.media.blobKey), count: found.photos.length };
     }, visit);
+    ok(result.pins?.length===1 && result.pins[0].note===company+' revised' && Math.abs(result.pins[0].x-50)<2
+      && Math.abs(result.pins[0].y-50)<2,company+' keeps the corrected photo mark at its original position');
     const cedar = company === 'Cedar Film';
     ok(result.saved && result.included === cedar && result.count === Number(cedar)
       && result.visit === (cedar ? visit : undefined), company + ' walk saves its original photo with the correct report membership');

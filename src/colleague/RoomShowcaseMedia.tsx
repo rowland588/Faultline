@@ -104,6 +104,12 @@ export function DemoSop({ session }: { session: string }) {
               <p>{briefingQuestion}</p>
             </details>
             <SampleStudy />
+            <details>
+              <summary>Machine labels · floor example</summary>
+              <p>In Tools, choose Machine labels and pick the machine. Attach the approved instruction and training video. Scan the same code after a revision.</p>
+              <a href={'/demo/' + sourceFile}>Open sample document</a>
+              <a href="/demo/oee-in-motion.mp4">Open sample training video</a>
+            </details>
           </>
         ) : (
           <p>{error ? 'The sample could not be opened.' : 'Preparing the steps…'}</p>

@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## Organising customer evidence · 18 December 2026
+
+Save to Evidence from saved tool uses, workspace lists, current conversation reports, marked photos and machine labels. Search, editable folder names on individual findings and a linked / unlinked filter sit on the existing private collection. No new tasks or automatic presentation. A reference keeps the finding and original key, not an immutable copy of a changing tool. File copies use consultant-evidence.
+
+Synthetic checks in workspace-separation and luna-evidence-chat cover filing a JPEG, label PDF and independent tool result in the same folder, filtering a filed walk report, attaching to a condition, and preserving a separate presentation draft and customer boundary. Storage and workstream requests use fixtures. No real customer upload or hosted permission claim.
+
+## Machine labels and photo notes · 18 December 2026
+
+Shared numbered photo editor across Tools, chat, walk, camera and machine files. Positions are percentages of the original image. Machine files and chat turns keep pins separately from the original. Tools and copy-only views export a marked JPEG without changing issued evidence. Machine labels link to authorised records. Attachments and references use the same local transaction, up to 50 MB each. Check sync before scanning on another device.
+
+Synthetic mobile coverage in luna-customer-navigation and workspace-separation exercises changed notes and original photo membership across two customers, QR print, same-name machine isolation, saved photo marks, video playback and byte-identical PDF retrieval. Physical camera, sign-in on a second device and hosted storage transfer still need their own checks.
+
 ## Incomplete Excel readings · 18 December 2026
 
 The dashboard now puts a partial-data warning on the affected figure and carries it into the displayed context for Luna. Skipped inputs propagate through calculations. A partial result cannot earn a target colour or a highest/lowest claim. The total still covers recorded entries, including measured zeros and signed adjustments. Existing saved HTML stays as issued until the board is refreshed.

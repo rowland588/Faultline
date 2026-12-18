@@ -10,6 +10,10 @@
  *
  * Read-only, for everyone. Loaded on its own (the router's lazy import), so
  * the catalogue's words never weigh on the rest of the app. */
+import { lazy, Suspense } from 'react';
+import { Icon } from '../ui/Icon';
+import { labelRoute } from '../lib/labelMachines';
+import './machineLabels.css';
 import { AI_TOOLS } from '../catalogue/aiTools';
 import { PageHeader, ViewTabs } from '../ui/parts';
 import { SavedToolWork } from '../ui/SavedToolWork';
@@ -40,7 +44,18 @@ const KIND_CHIP: Record<Kind, string> = { study: 'Studies', standard: 'Standards
 const plural = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const QUICK_KEYS = ['talk', 'linebalance', 'capability', 'analysis', 'changeover', 'sixm', 'losses', 'video'];
 
+const PhotoTool = lazy(() => import('../ui/PhotoTool').then(m => ({default:m.PhotoTool})));
+const Labels = lazy(() => import('./MachineLabelsScreen'));
 export function ToolsScreen() {
+  const here = useRoute();
+  if (here.query.get('view') === 'mark-photo') return <Suspense fallback={<p role="status">Loading photo editor…</p>}><PhotoTool /></Suspense>;
+  if (here.query.get('view') === 'machine-labels') {
+    return <Suspense fallback={<p role="status">Loading machines…</p>}><Labels /></Suspense>;
+  }
+  return <ToolLibrary />;
+}
+
+function ToolLibrary() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const here = useRoute();
@@ -64,6 +79,10 @@ export function ToolsScreen() {
   const picked = route ? PROBLEMS.find(p => p.id === route) : undefined;
   const saved = here.query.get('view') === 'saved';
   /* the floor's words too (catalogue/toolSearch): "5 whys" and "fishbone" find 6M, "PDCA" its method, a slip is forgiven */
+  const labels = (!kind || kind === 'document') && words.toLowerCase().split(/\s+/).every(w =>
+    'machine labels qr codes scan equipment asset printer sticker videos documents'.includes(w));
+  const markPhoto = (!kind || kind === 'document') && words.toLowerCase().split(/\s+/).every(w =>
+    'mark a photo picture image annotate notes pins dots camera'.includes(w));
   const hits = useMemo(() => searchTools(words, GALLERY_TOOLS.map(t => ({ key: t.key, label: t.label, name: entryById(t.id)?.name }))), [words]);
   const available = GALLERY_TOOLS.filter(t => (!kind || t.kind === kind) && (!words || hits.tools.includes(t.key)))
     .sort((a, b) => (words ? hits.tools.indexOf(a.key) - hits.tools.indexOf(b.key) : 0));
@@ -91,6 +110,16 @@ export function ToolsScreen() {
           <p className="tc-kind-now">Showing {KIND_CHIP[kind].toLowerCase()} — {GALLERY_TOOLS.filter(t => t.kind === kind).length} of {GALLERY_TOOLS.length}{' '}
             <button type="button" className="linkish" onClick={() => setKind('')}>Show all</button></p>
         )}
+        {labels && <button type="button" className="ml-door" onClick={() => nav(labelRoute)}>
+          <Icon name="printer" size={22} />
+          <span><b>Machine labels</b><small>Print a QR code · Add videos and documents</small></span>
+          <span aria-hidden="true">›</span>
+        </button>}
+        {markPhoto && <button type="button" className="ml-door" onClick={() => nav('/tools?view=mark-photo')}>
+          <Icon name="photo" size={22} />
+          <span><b>Mark a photo</b><small>Add numbered dots and notes</small></span>
+          <span aria-hidden="true">›</span>
+        </button>}
         <div className="tc-gal is-list" role="list" aria-label="Every tool you can open">
           {shown.map(t => {
             const e = entryById(t.id);
@@ -123,7 +152,7 @@ export function ToolsScreen() {
           ))}
         </section>
       )}
-      {words && !available.length && !hits.methods.length && <p role="status" data-tool-search-none>{hits.missing ? `${hits.missing} is not a LUNA tool yet.` : `No LUNA tool for “${words}” yet.`} Try other words (fishbone, Pareto, changeover, OEE), or ask Luna. <button type="button" className="linkish" onClick={() => showFold('tools-find')}>Help choosing a tool</button></p>}
+      {words && !labels && !markPhoto && !available.length && !hits.methods.length && <p role="status" data-tool-search-none>{hits.missing ? `${hits.missing} is not a LUNA tool yet.` : `No LUNA tool for “${words}” yet.`} Try other words (fishbone, Pareto, changeover, OEE), or ask Luna. <button type="button" className="linkish" onClick={() => showFold('tools-find')}>Help choosing a tool</button></p>}
 
       {/* EVERYTHING ELSE — kept, each in the one fold, shut until wanted (docs/DESIGN.md, progressive disclosure) */}
       {/* FIND ONE BY THE PROBLEM — the floor's words, the routes and what matches */}

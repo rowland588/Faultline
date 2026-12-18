@@ -76,8 +76,134 @@ await p.evaluate(async () => {
   }
   (await import('/src/lib/activeClient.ts')).setActiveClient('Workspace A');
 });
+// The same machine name at two customers must never be a lookup key.
+await p.setViewportSize({width:390,height:844});
+await t.go('#/tools');
+const {randomUUID}=await import('node:crypto');
+const rows=[];
+const uploads=[];
+await p.route('**/storage/v1/object/**',async route=>{
+  const req=route.request();
+  if(req.method()==='OPTIONS')return route.fulfill({status:204});
+  if(req.method()!=='POST'||!new URL(req.url()).pathname.includes('/consultant-evidence/'))return route.abort();
+  uploads.push(req.postDataBuffer());
+  return route.fulfill({json:{Key:'ok',Id:randomUUID()}});
+});
+  await p.route('**/rest/v1/consultant_workstreams*',async r=>{
+    const req=r.request(),method=req.method(),query=new URL(req.url()).searchParams;
+    const equal=(key,value)=>query.get(key)==='eq.'+value;
+    if(method==='OPTIONS')return r.fulfill({status:204});
+    let data=rows.filter(s=>equal('customer',s.customer)&&equal('owner_id',s.owner_id));
+    if(method==='POST'){
+      const item={id:randomUUID(),revision:1,...req.postDataJSON()};rows.push(item);data=[item];
+    }else if(method==='PATCH'){
+      data=data.filter(s=>equal('revision',s.revision)&&equal('id',s.id));
+      for(const s of data)Object.assign(s,req.postDataJSON());
+    }
+    await r.fulfill({json:method==='GET'?data:data[0]??null});
+  });
+
+const fileCopy=async(control,title)=>{
+  await control.click();
+  const dialog=p.getByRole('dialog',{name:'Save to Evidence'});
+  await dialog.getByLabel('Heading').fill(title);
+  await dialog.getByLabel('Folder (optional)').fill('Shift handover');
+  await dialog.getByRole('button',{name:'Save finding'}).click();
+  await dialog.getByText(/Saved in Workspace A · Evidence/).waitFor();
+  await dialog.getByRole('button',{name:'Done'}).click();
+};
+const samplePhoto={name:'Roller.png',mimeType:'image/png',buffer:Buffer.from(await p.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=600;c.height=360;
+  const ctx=c.getContext('2d');ctx.fillStyle='#004960';ctx.fillRect(0,0,600,360);
+  ctx.fillStyle='white';ctx.fillRect(280,20,40,320);
+  return c.toDataURL().split(',')[1];
+}),'base64')};
+await p.getByRole('button',{name:/^Mark a photo/}).click();
+await p.getByLabel('Photo to mark').setInputFiles(samplePhoto);
+async function markSpot(x,y,note){
+  const photo=p.locator('.pin-wrap .pin-img');
+  await photo.waitFor();
+  await photo.evaluate(img=>img.decode());
+  const size=await photo.boundingBox();
+  await photo.click({position:{x:size.width*x,y:size.height*y}});
+  await p.locator('.evm-box textarea').fill(note);
+  await p.locator('.evm-box').getByRole('button',{name:'Save',exact:true}).click();
+}
+await markSpot(.25,.25,'Inspect bolt');
+await markSpot(.7,.6,'Verify roller');
+await p.locator('.pin-dot').first().click();
+await markSpot(.44,.35,'Inspect guard');
+ok(await p.locator('.pin-dot').count()===2 && (await p.locator('.evm-list').innerText()).includes('Inspect guard')
+   && (await p.locator('.pin-dot').first().evaluate(el=>parseFloat(el.style.left)))>40,'two notes retained, first dot moved and corrected');
+const [jpg]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Download marked copy'}).click()]);
+ok(jpg.suggestedFilename().endsWith('.jpg') && !!await jpg.path() && await t.wide()<=1,'standalone photo tool outputs a marked copy on phone');
+await fileCopy(p.locator('.mark-work .ev-file-action'),'Roller check');
+ok(uploads.length===1&&uploads[0].includes(Buffer.from([255,216,255])),'marked JPEG filed directly into Evidence');
+await p.getByRole('link',{name:'Tools',exact:false}).filter({hasText:'‹ Tools'}).click();
+await p.getByRole('searchbox',{name:'Find a tool'}).fill('QR');
+await p.getByRole('button',{name:/^Machine labels/}).click();
+const packer=p.locator('.ml-choice').filter({hasText:'Packer'});
+await packer.first().waitFor();
+ok(await packer.count()===1 && (await packer.innerText()).includes('Workspace A line'), 'Tools offers only the active customer’s packer');
+await packer.click();
+await p.getByRole('heading',{name:'Packer',exact:true}).waitFor();
+const printedLink=p.url().replace('&workspace=tools','');
+const [label]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Print QR label'}).click()]);
+const labelFile=await label.path();
+const {execFileSync}=await import('node:child_process');
+const paper=execFileSync('pdftotext',[labelFile,'-'],{encoding:'utf8'});
+ok(paper.includes('Packer') && !paper.includes('Workspace B'),'label PDF names the correct machine');
+await fileCopy(p.locator('.ml-label .ev-file-action'),'Packer QR');
+ok(uploads.length===2&&uploads[1].includes(Buffer.from('%PDF-')),'a PDF of the label filed into the same folder');
+const choose=p.getByLabel('Choose machine files');
+await choose.setInputFiles([{name:'Empty.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(0)}]);
+await p.getByText(/Choose a video, photo or document with content/).waitFor();
+ok(await p.locator('.ml-file').count()===0,'an empty file cannot appear as an attachment');
+const {readFileSync}=await import('node:fs');
+await choose.setInputFiles([{name:'Team instructions.pdf',mimeType:'application/pdf',buffer:readFileSync(labelFile)},
+  samplePhoto,{name:'Training.mp4',mimeType:'video/mp4',buffer:readFileSync('public/demo/oee-in-motion.mp4')}]);
+await p.getByText(/Saved on this device/).waitFor();
+await p.getByRole('button',{name:/Roller.png/}).click();
+await p.getByRole('button',{name:'Mark photo',exact:true}).click();
+await markSpot(.4,.6,'Check this bearing');
+await p.getByRole('button',{name:'Save changes'}).click();
+await p.getByRole('button',{name:'Edit marks (1)'}).waitFor();
+await p.goto('about:blank');
+await p.goto(printedLink);
+await p.getByRole('button',{name:/Roller.png/}).click();
+await p.getByRole('button',{name:'Edit marks (1)'}).click();
+ok((await p.locator('.mark-editor .evm-list').innerText()).includes('Check this bearing'),'scanning again opens the editable photo note');
+await p.getByRole('dialog',{name:'Mark photo'}).getByRole('button',{name:'Close',exact:true}).click();
+await p.getByRole('button',{name:/Training.mp4/}).click();
+const movie=p.locator('.ml-file video');
+await movie.waitFor();
+ok(await movie.evaluate(async v=>{v.muted=true;await v.play();v.pause();return v.duration>0;}),'the printed destination plays the uploaded training video');
+await p.getByRole('button',{name:/Team instructions.pdf/}).click();
+await p.locator('.ml-file iframe').waitFor();
+const [copy]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Download original'}).click()]);
+ok(readFileSync(await copy.path()).equals(readFileSync(labelFile)),'after a fresh open the original document matches byte for byte');
+ok(await t.wide()<=1,'a phone can use the label and attachments without horizontal scroll');
+await p.getByRole('button',{name:/Team instructions.pdf/}).click();
+await p.locator('.ml-file iframe').waitFor({state:'detached'});
+const openMachine=p.getByRole('link',{name:'Open machine record'});
+await openMachine.scrollIntoViewIfNeeded();
+await openMachine.click();
+await p.waitForFunction(()=>location.hash.includes('/machine/Packer'));
+await p.getByRole('link',{name:'Videos, documents and QR label'}).click();
+await p.getByRole('button',{name:/Training.mp4/}).waitFor();
+ok(p.url()===printedLink,'the line machine page points at the same files');
+await p.evaluate(async()=>{await import('/src/db.ts');(await import('/src/lib/activeClient.ts')).setActiveClient('Workspace B');});
+await p.reload();
+await p.getByText(/This machine isn’t available here/).waitFor();
+ok(!(await p.locator('body').innerText()).includes('Training.mp4'),'scanning the same code under another customer shows no files');
+await p.evaluate(async()=>{await import('/src/db.ts');(await import('/src/lib/activeClient.ts')).setActiveClient('Workspace A');});
+await p.setViewportSize({width:1360,height:900});
 await t.go('#/tools?view=saved');
 await p.locator('[data-use="study:workspace-A-study"]').waitFor();
+await fileCopy(p.locator('[data-use="study:workspace-A-study"] .ev-file-action'),'Weight trial');
+const filed=rows[0].plan.collection.entries;
+ok(rows.length===1 && filed.length===3 && filed.every(f=>f.folder==='Shift handover') && filed[2].key.includes('workspace-A-study')
+  && uploads.length===2 && !rows[0].plan.actions.length,'independent study links to the saved original alongside both files without a project or task');
 ok(await p.locator('[data-use="study:workspace-B-study"]').count() === 0, 'Saved work respects the active client');
 ok(await p.locator('[data-use="study:workspace-luna-conversation"]').count() === 0, 'Luna conversations stay in Luna instead of mixing with saved tool work');
 await t.go('#/programs?workspace=testing');

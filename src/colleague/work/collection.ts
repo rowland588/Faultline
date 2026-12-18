@@ -3,10 +3,12 @@ import {customerKey} from '../../lib/customers';
 import {emptyPlan,loadCollections,saveWork,type Stream} from './tracker';
 import type {Source} from './continuity';
 
-export type FilingSource=Source & {cid?:string; workId?:string; via?:string; excerpt?:string};
-export type Finding={file?:{id:string;name:string;size:number};key:string;at:number;name:string;kind:string;excerpt:string};
+export type FilingSource=Source & {studyKey?:string;edition?:number;cid?:string; workId?:string; via?:string; excerpt?:string};
+export type Finding={folder?:string;file?:{id:string;name:string;size:number};key:string;at:number;name:string;kind:string;excerpt:string};
 export type Collection={type:'evidence'|'presentation'|'pack'|'studio';title:string;entries:Finding[];pack?:import('./clientPack').Pack};
 export type FileTo={type:'evidence'|'presentation';title:string};
+export const foldersOf=(items:Finding[])=>[...new Set(items.map(i=>i.folder).filter((s):s is string=>!!s))].sort((a,b)=>a.localeCompare(b));
+export type FilingDetails=Pick<Finding,'name'|'folder'|'excerpt'>;
 export const evidence:FileTo={type:'evidence',title:'Evidence'};
 export const draft=(title:string):FileTo=>({type:'presentation',title:title.trim().replace(/\s+/g,' ')});
 export const keyOf=(s:FilingSource)=>s.kind+'|'+s.href;
@@ -22,19 +24,19 @@ export async function writeCollection(owner:string,client:string,to:FileTo,entri
   if(before && !findCollection([before],to))throw Error('Reopen this folder to continue.');
   const saved=await saveWork(owner,client,title,plan,before);
   if((await activeClientNow()).client!==client || !saved.plan.collection ||
-    JSON.stringify(saved.plan.collection.entries.map(f=>[f.key,f.at,f.excerpt]))!==JSON.stringify(entries.map(f=>[f.key,f.at,f.excerpt])))
+    JSON.stringify(saved.plan.collection.entries.map(f=>[f.key,f.at,f.excerpt,f.name,f.folder]))!==JSON.stringify(entries.map(f=>[f.key,f.at,f.excerpt,f.name,f.folder])))
     throw Error('Reopen the workspace to check the saved version.');
   return saved;
 }
-export async function fileItem(owner:string,client:string,to:FileTo,s:FilingSource){
+export async function fileItem(owner:string,client:string,to:FileTo,s:FilingSource,details?:FilingDetails){
   const {customerFiles}=await import('./CustomerFiles');
   const [sources,rows]=await Promise.all([customerFiles(client,false,true),loadCollections(owner,client)]);
-  const matches=sources.filter(r=>r.href && keyOf(r)===keyOf(s) && r.at===s.at);
+  const matches=sources.filter(r=>r.href && keyOf(r)===keyOf(s) && r.at===s.at && r.edition===s.edition);
   if(matches.length!==1)throw Error('This source changed. Reopen it before filing.');
   const before=findCollection(rows,to);
   const list=before?.plan.collection?.entries||[];
   if(before&&list.some(f=>f.key===keyOf(s)))return {existing:true,saved:before};
-  return {existing:false,saved:await writeCollection(owner,client,to,[...list,snapshot(matches[0])],before)};
+  return {existing:false,saved:await writeCollection(owner,client,to,[...list,{...snapshot(matches[0]),...details}],before)};
 }
 
 export function filingRequest(words:string):FileTo|undefined{

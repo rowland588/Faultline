@@ -1,3 +1,4 @@
+import {MarkPhoto} from '../../ui/PhotoTool';
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../cloud/client';
 import {activeClientNow} from '../../lib/activeClient';
@@ -5,25 +6,15 @@ import {loadCollections,type Plan} from './tracker';
 import {evidence,findCollection,keyOf,writeCollection,type Finding} from './collection';
 
 const bucket='consultant-evidence';
-const types:Record<string,string>={
-  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',gif:'image/gif',
-  mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/mp4',
-  pdf:'application/pdf',txt:'text/plain',csv:'text/csv',doc:'application/msword',
-  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',
-};
-export function fileType(name:string){
-  const suffix=name.split('.').pop()?.toLowerCase()||'';
-  return Object.prototype.hasOwnProperty.call(types,suffix)?types[suffix]:undefined;
-}
+import { types, fileType } from '../../lib/machineFileType';
+export { fileType } from '../../lib/machineFileType';
 type Account={owner:string;client:string};
 async function storage({client,owner}:Account){
   if(!owner || !client || !supabase || (await activeClientNow()).client!==client ||
     (await supabase.auth.getSession()).data.session?.user.id!==owner)throw Error('Reopen this customer to continue.');
   return supabase.storage.from(bucket);
 }
-async function upload(account:Account,file:File){
+export async function upload(account:Account,file:File,details?:import('./collection').FilingDetails){
   const mime=fileType(file.name);
   if(!mime||!file.size)throw Error('Choose a photo, video, PDF, Office document or text file with content.');
   if(file.size>50*1024*1024)throw Error('Choose a file under 50 MB or shorten the clip.');
@@ -31,7 +22,7 @@ async function upload(account:Account,file:File){
   const db=await storage(account);
   const {error}=await db.upload(account.owner+'/'+id,new Blob([file],{type:mime}),{contentType:mime,upsert:false});
   if(error)throw Error('Upload not confirmed. Check your connection and retry.');
-  const item:Finding={key:'upload|'+id,at:Date.now(),name:file.name,kind:'Upload',excerpt:'',file:{id,name:file.name,size:file.size}};
+  const item:Finding={key:'upload|'+id,at:Date.now(),name:file.name,kind:'Upload',excerpt:'',...details,file:{id,name:file.name,size:file.size}};
   for(let attempt=0;attempt<2;attempt++){
     const row=findCollection(await loadCollections(account.owner,account.client),evidence);
     const entries=row?.plan.collection?.entries||[];
@@ -81,7 +72,7 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   if(!file||!mime)return null;
   return <div className="mw-original">
     <small>{file.name} · {(file.size/1048576).toFixed(2)} MB</small>
-    {url?<>{mime.startsWith('image/')?<img alt={file.name} src={url}/>:mime.startsWith('video/')?<video controls playsInline src={url}/>:null}
+    {url?<>{mime.startsWith('image/')?<><img alt={file.name} src={url}/><MarkPhoto src={url}/></>:mime.startsWith('video/')?<video controls playsInline src={url}/>:null}
       <a download={file.name} href={url}>Download original</a>{' '}
       <button type="button" onClick={()=>set('')}>Close file</button>
     </>:<button type="button" disabled={busy} onClick={async()=>{

@@ -1,3 +1,4 @@
+import {SaveEvidence} from '../colleague/work/SaveEvidence';
 import { useMemo, useState } from 'react';
 
 export interface SavedLineUse {
@@ -21,6 +22,7 @@ export function LineUseList({ uses, extra = [], searchable = false, groupBy, emp
       {s.finding && <span className={'line-use-finding ie-tone is-' + (s.tone || 'n')}>{s.finding}</span>}
       <span className="line-use-go" aria-hidden>›</span>
     </a>
+    {/^(study|capacity|standard):/.test(s.key)&&<SaveEvidence title={s.name||s.tool} studyKey={s.key}/>}
   </li>)}</ul>;
   return <div className="line-uses" data-line-uses>
     {searchable && all.length > 0 && <div className="line-uses-filters" role="search" aria-label="Saved tool uses">

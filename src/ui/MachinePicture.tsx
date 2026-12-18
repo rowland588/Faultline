@@ -1,3 +1,4 @@
+import {MarkStoredPhoto} from './PhotoTool';
 /* A MACHINE'S PICTURE — drawn from its record (lib/machinePicture), and on its page taken, changed and taken off by whoever may
  * change the line (Rowland, 3 November: "I can't actually add a picture of the machine"). */
 import { useEffect, useRef, useState } from 'react';
@@ -63,6 +64,8 @@ export function MachinePicture({ wsId, name, record, compact, previewOnly = fals
   return (
     <section className="pl-sec mpic" aria-label="Its picture" data-machine-picture>
       <MachineImg record={record} alt={`The ${name}`} className="mpic-img" />
+      {record && pictureOf(record) && <MarkStoredPhoto blobKey={pictureOf(record)?.blobKey ?? ''} pins={pictureOf(record)?.pins}
+        save={may?async pins=>{const d=pictureOf(record);if(d)await (await import('../db/testing')).setMachineFileMarks(record,d.id,pins);}:undefined}/>}
       {err && <p className="sub is-r" role="alert">{err}</p>}
       {may && (
         <span className="lt-acts mpic-acts">

@@ -59,6 +59,11 @@ try {
     assert.doesNotMatch(JSON.stringify(row),/Private observation/);
     assert.deepEqual(row.plan.actions,[]);
   }
+  const review=rows.find(r=>r.plan.collection.type==='presentation');
+  const folder=rows.find(r=>r.plan.collection.type==='evidence');
+  const tree={...folder,id:randomUUID(),title:'Waste control',plan:{kind:'tree',status:'Active',steps:[],actions:[],history:[],
+    next:'',review:'',note:'',dashboard:'',outcome:'Recover lost time',conditions:[{id:'belt',text:'The conveyor runs reliably'}]}};
+  rows.push(tree);
   await page.goto('about:blank');await t.go('#/ai');
   await workspaceDoor(page);
   const panel=page.locator('dialog.mw');
@@ -67,6 +72,25 @@ try {
   await panel.getByText(/Start with one piece/).waitFor();
   assert.equal(await panel.locator('.mw-row').count(),0);
   await click('Evidence');await panel.getByText(/The belt stopped/).waitFor();
+  await click('Edit or move');
+  await panel.getByLabel('Folder (optional)').fill('Line 2 losses');
+  await click('Save finding');
+  await panel.getByText('Finding saved.').waitFor();
+  await panel.getByRole('combobox',{name:'Folder',exact:true}).selectOption({label:'Line 2 losses (1)'});
+  await panel.getByRole('searchbox',{name:'Search evidence'}).fill('12 minutes');
+  await click('Attach to Lever Tree');
+  await panel.getByLabel('Goal, condition or step').selectOption('belt');
+  await click('Attach evidence');
+  await panel.getByText(/Linked to Waste control/).waitFor();
+  await panel.getByRole('combobox',{name:'Lever Tree links'}).selectOption('loose');
+  await panel.getByText('No matching findings.').waitFor();
+  await panel.getByRole('combobox',{name:'Lever Tree links'}).selectOption('linked');
+  await panel.getByRole('button',{name:'Open linked tree'}).waitFor();
+  assert.equal(folder.plan.collection.entries[0].folder,'Line 2 losses');
+  assert.deepEqual(tree.plan.evidenceLinks.belt,[folder.plan.collection.entries[0].key]);
+  assert.deepEqual(tree.plan.actions,[]);
+  assert.doesNotMatch(JSON.stringify(review),/Line 2 losses/);
+  console.log('PASS filed report organised and filtered with one saved condition link, no private task or change to draft');
   await click('Presentations');await panel.getByText('Friday’s review').click();
   await panel.getByText(/The belt stopped/).waitFor();
   await page.evaluate(async()=>(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));

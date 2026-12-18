@@ -183,6 +183,7 @@ export function ReplyCharts({ request, steps, results, charts, onShow }: {
   </section>;
 }
 
+import {SaveEvidence} from './work/SaveEvidence';
 export function ReportCard({ documentView = false, report, version, latest, results, charts, conversationId, by, onPresent }: { documentView?: boolean; report: ConvReport; version: number; latest: boolean; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; conversationId?: string; by?: string; /** Open fullscreen Present (docs/LUNA-ROOM.md M4). */ onPresent?: () => void }) {
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
@@ -252,6 +253,7 @@ export function ReportCard({ documentView = false, report, version, latest, resu
       ) : <p className="sub">No sections yet.</p>}
       {flagged > 0 && <p className="sub ai-out-note">{flagged} section{flagged === 1 ? ' has' : 's have'} a figure none of its results holds — marked Check this, on paper too.</p>}
       <span className="ai-out-acts">
+        {conversationId&&<SaveEvidence conversationId={conversationId} reportId={report.id} edition={report.version} title={report.title}/>}
         {onPresent && <button type="button" className="btn btn-sm btn-primary" data-report-present data-put-on-screen onClick={onPresent} title="Full screen for the room or TV">Put on screen</button>}
         {report.form === 'presentation' ? <>
           <button type="button" className="btn btn-sm" data-report-pptx disabled={!!busy || !report.sections.length} onClick={() => void make('pptx')}>{busy === 'pptx' ? 'Making…' : 'PowerPoint'}</button>

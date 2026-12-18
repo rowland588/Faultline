@@ -38,6 +38,7 @@ import { readProduct, runsOpen, runsUnderWay, type ProductRun, type RunAgreed, t
 /** A file somebody was sent — an OEM report, a spec, a drawing. The bytes ride
  *  the same blob store as a snag photo, so it opens on the floor with no signal. */
 export interface DocRef {
+  pins?: import('../types').MediaPin[];
   id: ID;
   name: string;
   blobKey: string;
