@@ -341,7 +341,7 @@ try {
   assert.doesNotMatch(JSON.stringify(next.plan),/Private concern|Shift log|Line check across|Oven study/);
   assert.equal(JSON.stringify(tree.plan),awarded);
   assert.equal(JSON.stringify(structure()),linksBefore);
-  await page.reload();await workspaceDoor(page);
+  await page.reload();await workspaceDoor(page);await click('Lever Trees');
   await panel.getByRole('button',{name:'Prevent repeat stops',exact:true}).first().click();
   await press('Previous · Waste control');
   await map.getByText(/Level 2 achieved ·/).waitFor();
