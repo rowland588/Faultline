@@ -1,3 +1,4 @@
+import {StrategyExample} from './work/StrategyMap';
 import { wasteBrief, wasteColumns } from './wasteStudy';
 import { briefingQuestion } from '../lib/data/mediaEdition';
 import { useEffect, useState, useRef } from 'react';
@@ -104,6 +105,11 @@ export function DemoSop({ session }: { session: string }) {
               <p>{briefingQuestion}</p>
             </details>
             <SampleStudy />
+            <details>
+              <summary>From a problem to a wider plan</summary>
+              <StrategyExample/>
+              <p>Start with the sealing fault. In the Strategy map choose Add above, then create a wider reliability tree. Link the fault to its condition. Open the connected tree and zoom out to the same branch. Choose which trees and evidence the room can see.</p>
+            </details>
             <details>
               <summary>Machine labels · floor example</summary>
               <p>In Tools, choose Machine labels and pick the machine. Attach the approved instruction and training video. Scan the same code after a revision.</p>

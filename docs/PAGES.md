@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Strategy map · 18 December 2026
+
+All trees shows one card per tree, numbered connections and the two exact branch phrases in the side list. Independent trees remain visible. Fit all for an overview, enlarge for detail, trace a tree or open a connection. A presentation containing multiple selected trees opens on their filtered overview. Returning to All trees preserves the approved set.
+
+Customer workspace → Lever Trees → Strategy map opens a connected view of the customer's plans. Start on any tree. Choose a master if it helps. Use Add above to create a wider goal or choose an existing tree and then the parent branch. From within a path, keep Insert between checked to add a level in that path only. Select a goal, condition or step to see its work and evidence or link a supporting tree. Choose the arrival point. Explore follows that reference. Zoom out returns to its originating branch. Edit this tree opens the existing record. Print A3 remains available per tree.
+
+Prepare client view lists the wording of trees you choose and allows separate selection of grades, work and findings. Present selected trees opens its own window. Checks default off. The room can follow only connections between selected trees. The sample in the room demo is fictional and never touches saved records.
+
 ## Organising customer evidence · 18 December 2026
 
 Save to Evidence files the chosen version of a walk report, a workspace item or a customer tool result. Review the customer, title, folder and finding first. A line is enough for an independent study. The record stays in its original place. The saved finding links back to it and identifies subsequent changes. A marked JPEG or printable QR label is a separate file copy. The QR itself always points to the authorised machine, whose attachments may change.

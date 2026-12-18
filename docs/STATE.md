@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Strategy map · 18 December 2026
+
+All trees computes levels from the current references and shows each shared tree once. The client overview is recomputed after selection, so counts, labels, links and levels reveal no omitted trees. Exercise the private overview, trace filter, saved master and the client map with an unselected independent tree in luna-evidence-chat.
+
+The strategy map is a graph of references, separate from private tasks and the layout of individual A3s. A private customer collection stores one optional master ID and links (parent tree, branch, child tree, focus). Displayed paths are temporary. The map resolves original trees, dependencies, grades and evidence. It never infers links from names, edits old trees to fit a hierarchy, sums progress or creates tasks. Unavailable endpoints are left out. The graph rejects cycles and duplicate links.
+
+Add above may create a new ordinary tree followed by a version-checked map save. If the second save conflicts, reopen and select the already created tree. Existing trees need no migration. Verify the wider parent and intermediate tree, original evidence identity, blocked loop, saved master, isolated room and excluded customer with luna-evidence-chat. Physical second screen and real hosted permissions need separate verification.
+
 ## Organising customer evidence · 18 December 2026
 
 Save to Evidence from saved tool uses, workspace lists, current conversation reports, marked photos and machine labels. Search, editable folder names on individual findings and a linked / unlinked filter sit on the existing private collection. No new tasks or automatic presentation. A reference keeps the finding and original key, not an immutable copy of a changing tool. File copies use consultant-evidence.

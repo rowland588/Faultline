@@ -5,7 +5,7 @@ import type {Source} from './continuity';
 
 export type FilingSource=Source & {studyKey?:string;edition?:number;cid?:string; workId?:string; via?:string; excerpt?:string};
 export type Finding={folder?:string;file?:{id:string;name:string;size:number};key:string;at:number;name:string;kind:string;excerpt:string};
-export type Collection={type:'evidence'|'presentation'|'pack'|'studio';title:string;entries:Finding[];pack?:import('./clientPack').Pack};
+export type Collection={type:'evidence'|'presentation'|'pack'|'studio'|'strategy';strategy?:import('./strategyMap').MapConfig;title:string;entries:Finding[];pack?:import('./clientPack').Pack};
 export type FileTo={type:'evidence'|'presentation';title:string};
 export const foldersOf=(items:Finding[])=>[...new Set(items.map(i=>i.folder).filter((s):s is string=>!!s))].sort((a,b)=>a.localeCompare(b));
 export type FilingDetails=Pick<Finding,'name'|'folder'|'excerpt'>;

@@ -1,3 +1,4 @@
+import {StrategyMap} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
@@ -467,7 +468,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </div><Findings plans={plans} attach={attachFinding} openTree={row=>{setTab('plans');setFocusTree(row.id);}} key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !strategyHome && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
           onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'||strategyHome?<>
-          <div className="mw-tools">{strategyHome&&<h3>Lever Trees</h3>}<button onClick={startBrief}>Client pack</button><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
+          <div className="mw-tools">{strategyHome&&<h3>Lever Trees</h3>}{!!plans.length&&<StrategyMap key={layoutKey} owner={owner} client={client} rows={rows} files={privateFiles} created={fresh=>setRows(old=>[fresh,...old])} edit={s=>{edit(s,true);setVisual(true);}}/>}<button onClick={startBrief}>Client pack</button><button className="mw-main" onClick={()=>writeTree()}>Create with Luna</button>
             <button onClick={()=>edit(undefined,true)}>+ New Lever Tree</button>
             {!!plans.length && <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>}</div>
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
