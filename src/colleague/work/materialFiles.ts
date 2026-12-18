@@ -1,4 +1,4 @@
-import {pageVisual,visualText} from './pageVisual';
+import {pageVisual,visualText,sheetFields,sheetInstructions} from './pageVisual';
 import type {Material} from './workAdvice';
 import {sheets,type Publication} from './publication';
 
@@ -80,8 +80,8 @@ export function publicationPaper(m:Publication) {
       .visual li b{display:block;color:#087669;font-size:1.45em;margin-bottom:1em}
       .visual li+li:before{position:absolute;content:'';top:50%;left:-16px;border:6px solid transparent;border-right:0;border-left:9px solid #126d74}
       .visual footer{margin-top:auto}
-      .write{display:flex;gap:24px;margin:4px 0 16px}
-      .write span{flex:1;border-bottom:1px solid #668693;color:#34566b;font-size:.86em;padding-bottom:12px}
+      .write,.run-fields{display:flex;gap:24px;margin:4px 0 16px}
+      .write span,.run-fields span{flex:1;border-bottom:1px solid #668693;color:#34566b;font-size:.86em;padding-bottom:12px}
       .grid-window{overflow:auto}
       .visual table{border-collapse:collapse;table-layout:fixed;width:100%;font:16px/1.2 Arial,sans-serif;margin:0}
       .visual :is(td,th){border:1px solid #90abb4;padding:9px 10px;vertical-align:middle}
@@ -98,7 +98,7 @@ export function publicationPaper(m:Publication) {
         .visual li{display:flex;align-items:baseline;gap:15px;border:0;border-left:4px solid #148574}
         .visual li b{font-size:1em;margin:0}
         .visual li+li:before{display:none}
-        .write{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .write,.run-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
       }
       @media print{
         main.visual{min-height:266mm;line-height:1.24}
@@ -108,11 +108,15 @@ export function publicationPaper(m:Publication) {
         .visual h1{font-size:23pt;margin:2mm 0 0}.visual h2{font-size:18pt;margin:0 0 2mm}
         .visual p{white-space:normal;margin:0 0 3mm}
         .visual section{margin:5mm 0}
+        .visual:not(.path) p{font-size:13pt;line-height:1.35}
+        .write,.run-fields{margin:0 0 4mm;gap:6mm}
+        .write span,.run-fields span{font-size:11pt;font-weight:bold;padding-bottom:6mm}
         .visual small,.visual footer{font-size:11pt}
         .visual aside{margin-top:4mm}
         .visual .grid-window{overflow:visible}
         .visual table{min-width:0;font-size:12pt}
         .visual td{height:13mm}
+        .visual:has(.run-fields) td{height:12mm}
         .visual :is(td,th){padding:2mm}
         .visual ol{gap:7mm;margin:12mm 0}
         .visual li{padding:6mm;min-height:64mm;font-size:18pt}
@@ -141,7 +145,8 @@ export function publicationPaper(m:Publication) {
         const block=add(grid,'article'), h=add(block,'h2');
         add(h,'span',String(from+j+1).padStart(2,'0'));
         h.append(p.heading);
-        add(block,'p',p.body);
+        const instructions=p.columns?sheetInstructions(p.body):undefined;
+        add(block,'p',instructions?.body??p.body);
         if(p.steps){
           const list=add(block,'ol');
           p.steps.forEach((step,n)=>{
@@ -152,7 +157,11 @@ export function publicationPaper(m:Publication) {
         }
         if(p.columns){
           const context=add(block,'div');context.className='write';
-          for(const name of ['Date','Area / line','Shift','Observer'])add(context,'span',name);
+          for(const name of sheetFields)add(context,'span',name);
+          if(instructions?.extra.length){
+            const extra=add(block,'div');extra.className='run-fields';
+            for(const name of instructions.extra)add(extra,'span',name);
+          }
           const wrapper=add(block,'div');wrapper.className='grid-window';
           wrapper.tabIndex=0;
           wrapper.setAttribute('role','region');

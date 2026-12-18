@@ -1,6 +1,7 @@
+import {draftExplanation} from './objectives';
 import {describe,expect,it} from 'vitest';
 import {clientCopy,edition,sheets,trainerCopy} from './publication';
-import {pageVisual,visualText} from './pageVisual';
+import {pageVisual,visualText,sheetInstructions} from './pageVisual';
 import {workProposal} from './workAdvice';
 import {combined} from './workspaceLinks';
 import {emptyPlan,type Stream} from './tracker';
@@ -97,5 +98,20 @@ describe('Strategy brief from the saved lever tree',()=>{
     const brief=combined(tree,{rows:[tree,done],findings:[],sources:[]},'Review');
     expect(brief.pages[1].body).toContain('Outstanding dependencies · 0 of 1');
     expect(brief.pages[1].question).toContain('measure first');
+  });
+});
+
+describe('Objective study review',()=>{
+  it('keeps a design explanation separate from confirmation of an action',()=>{
+    const line='One printable page with three columns and one row per collection. Keep bread and dough separate.';
+    expect(draftExplanation(line)).toBe(line);
+    for(const value of ['I saved that.', 'Sent to the team.', 'Already filed.', '{"reply":"ok"}', null, '', 'x'.repeat(551)])
+      expect(draftExplanation(value)).toContain('Review the draft');
+  });
+  it('gives extra run fields space and prints the four standard labels once',()=>{
+    expect(sheetInstructions('Run ID: ___ Line: ___ Product: ___ Shift: ___\nStart: ___ Finish: ___ Run time (min): ___\nTare the bin.')).toEqual(
+      {extra:['Run ID','Product','Start','Finish','Run time (min)'],body:'Tare the bin.'});
+    for(const body of ['Shift: Nights. Line: ___','Line: ___ and check the label.','Run ID: ___','Shift: ___ Product: biscuits'])
+      expect(sheetInstructions(body)).toEqual({body,extra:[]});
   });
 });
