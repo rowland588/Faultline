@@ -194,3 +194,39 @@ it('does not mistake time lost to rejects for material loss or claim a cause fro
   expect(inspect(readings.map(r=>({...r,metric:'Waste',unit:'litres'})))).not.toMatch(/tare|reweigh/);
 });
 
+
+import {briefPages} from '../branchBrief';
+
+it('challenges a measured verdict with a matched verbal lead without scoring it',()=>{
+  const measuredRun={...second,change:'Divider trial'};
+  // Baseline 6 kg/t. Measured 4, reported 8 despite a smaller gross loss.
+  const lead={...measuredRun,id:'lead',amount:8,exposure:1,kind:'Reported estimate' as const,source:'Night call'};
+  const check=(edit:Partial<Reading>)=>inspect([base,measuredRun,{...lead,...edit}]);
+  expect(check({})).toMatch(/Hold the rollout.*opposite direction/);
+  expect(check({})).toContain('6 → 4 kg per tonne');
+  expect(check({})).not.toMatch(/6 → 8|Mixed results|Worse/);
+  expect(check({kind:'Observation'})).toContain('opposite direction');
+  for(const patch of [{amount:6},{amount:32,exposure:8},{change:'Different trial'},{basis:'Different product'},
+    {subject:'Earlier wording'},{node:'other'},{date:'2026-06-30'},{unit:'g'},{per:'hour'},{baseline:'missing'}])
+    expect(check(patch)).not.toContain('opposite direction');
+  const confirmed=correctReading([base,measuredRun,lead],'lead',{...amend,amount:8,exposure:1});
+  expect(inspect(confirmed)).toContain('Mixed results');
+  expect(inspect(confirmed)).toContain('6 → 8 kg per tonne · Worse');
+  const checked=correctReading(confirmed,'lead',{...amend,amount:3,exposure:1});
+  expect(inspect(checked)).not.toMatch(/Mixed results|opposite direction|PRIVATE|Night call/);
+  expect(inspect(checked)).toContain('6 → 3 kg per tonne · Improved');
+  expect(checked[2].revisions?.map(r=>r.kind)).toEqual(['Reported estimate','Measured']);
+});
+
+it('keeps a long reviewed brief in order without swallowing the decision or cutting identifiers',()=>{
+  const text=inspect(readings);
+  const sections=briefPages('Waste trial',text);
+  expect(sections.length).toBeGreaterThan(1);
+  expect(sections.every(p=>p.body.length<=400)).toBe(true);
+  expect(sections.map(p=>p.body).join(' ').replace(/\s+/g,' ')).toBe(text.replace(/\s+/g,' '));
+  expect(briefPages('Short',' A decision. ')).toEqual([{heading:'Short',body:'A decision.',answer:'',question:''}]);
+  expect(briefPages('Blank','   ')).toEqual([]);
+  expect(briefPages('Too many','a '.repeat(2001))).toEqual([]);
+  expect(briefPages('Long ID','x'.repeat(401))).toEqual([]);
+  expect(briefPages('Limit',Array(10).fill('a'.repeat(400)).join('\n'))).toHaveLength(10);
+});

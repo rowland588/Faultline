@@ -2,6 +2,7 @@ import {linkedPages,onBranch} from './materialBranches';
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
+import {briefPages} from './branchBrief';
 import {impactReview,localImpactQuestion} from './impactReview';
 import {appendReading,correctReading,type ReadingKind,type Reading} from './branchResults';
 import {Materials} from './Materials';
@@ -13,6 +14,7 @@ type Props={row:Stream;point:MapPoint;owner:string;client:string;session:Discuss
 export function BranchReview({row,point,owner,client,session,updated,check}:Props){
   const [paper,setPaper]=useState(session.brief);
   const edit=(next?:Discussion['brief'])=>{session.brief=next;setPaper(next);};
+  const pages=paper?briefPages(paper.title,paper.body):[];
   const [issued,show]=useState(session.saved);
   const document=row.plan.materials?.find(m=>m.id===issued);
   const [consent,include]=useState(false);
@@ -66,7 +68,8 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       lock(true);fail('');
       try{
         if(!await check())throw Error('This branch changed. Reopen it before saving.');
-        const item={id:crypto.randomUUID(),title:paper.title.trim(),pages:[{heading:paper.title.trim(),body:paper.body.trim(),question:'',answer:''}],
+        if(!pages.length)throw Error('Review the length of the brief before saving.');
+        const item={id:crypto.randomUUID(),title:paper.title.trim(),pages,
           origin:{node:point.id,subject:point.text,title:row.title+' / '+point.label,at:new Date().toISOString(),revision:row.revision,links:point.proof.length}};
         const plan=record({...row.plan,materials:[item,...row.plan.materials||[]]},'Branch brief · '+point.text);
         const saved=await saveWork(owner,client,row.title,plan,row);
@@ -79,8 +82,10 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
         <legend>Private brief · review the wording</legend>
         <label>Brief title<input value={paper.title} required maxLength={82} onChange={e=>edit({...paper,title:e.target.value})}/></label>
         <label>Decision and next check<textarea rows={6} value={paper.body} required onChange={e=>edit({...paper,body:e.target.value})}/></label>
-        <small>{paper.body.length} / 400 characters for one page</small>
-        <div className="sm-tools"><button type="submit" disabled={!paper.title.trim()||!paper.body.trim()||paper.body.length>400}>Save to Documents</button>
+        <small>{!paper.body.trim()?'Add the decision and next check.':pages.length?
+          pages.length+(pages.length===1?' section':' sections')+' in one document':
+          'Shorten the brief or split long text into words. Each document can hold ten sections of 400 characters.'}</small>
+        <div className="sm-tools"><button type="submit" disabled={!paper.title.trim()||!pages.length}>Save to Documents</button>
           <button type="button" onClick={()=>edit()}>Cancel</button></div>
       </fieldset>
     </form>}

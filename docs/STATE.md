@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## An adverse shift report during an improving trial · 19 December 2026
+
+The earlier comparison showed only an improvement and left the shift estimate at the end. Save to Documents was disabled beyond 400 characters. In scripts/acceptance/luna-moulding-decision.mjs the matched reject rate falls from 12/600 to 10/1000. A reported 9/300 raises a warning without entering the measured result. Confirming it revises the decision to mixed after reload. The reviewed private brief remains intact. Rehearse the seal comparison alongside it and Check trial impact in the room. Isolated browser checks, no fresh provider or physical device evidence.
+
 ## Faster delivery without reducing coverage · 19 December 2026
 
 Run 50519348216 took about 28 minutes. Acceptance jobs ranged from 17m46s to 27m32s. Vercel deployment dpl_7HyXb2nDWnZgdqfLDqWERktBXDiV used 749.71 seconds on Vitest alone with two cores available. Try two isolated workers in the production build and balance the same 284 browser stories using both recent releases. Local dispatch rehearsal covered every name once and correctly failed an injected nonzero exit. Check #221 for measured timings. No screen, paper, model, customer or budget changes.

@@ -1,5 +1,5 @@
 import {trialCheck} from './work/impactReview';
-import {compareReadings,correctReading,type Reading} from './work/branchResults';
+import {compareReadings,correctReading,opposingLead,type Reading} from './work/branchResults';
 import {commercialChecks} from './work/commercial';
 import {reviewStudy} from './work/studyReview';
 import {meetingTree} from './work/treeDraft';
@@ -313,12 +313,14 @@ export async function demoAnswer(
     const [,other]=correctReading([fixed,trial],'b',{amount:12,exposure:3,source:'Production ticket',basis:'Different product',why:'Checked ticket',at:'2026-12-04T10:00:00Z'});
     if(compareReadings(fixed,other))return null;
     const before=compareReadings(base,trial),after=compareReadings(fixed,trial);
-    if(!before||!after)return null;
+    const report={...trial,id:'verbal',kind:'Reported estimate' as const,source:'Shift handover',amount:16,exposure:2};
+    if(!before||!after||!opposingLead(base,trial,report))return null;
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the feed check help?',rows:[
       {label:'First reading',value:before.before+' → '+before.after+' min per hour · '+before.direction},
       {label:'Duplicate removed',value:after.before+' → '+after.after+' min per hour · '+after.direction},
       {label:'Different product confirmed',value:'Comparison withdrawn. Find a run with the same product and time basis.'},
-      {label:'Check the next matched run',value:trialCheck(base)}
+      {label:'Check the next matched run',value:trialCheck(base)},
+      {label:'Handover estimate',value:'The report challenged the first result. Verify the stop minutes and running hours before using it.'}
     ]},words:'The original log counted a stop twice. Correcting it made the trial look worse. Then the production ticket showed a different product. Withhold the verdict until we can compare matching runs.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {

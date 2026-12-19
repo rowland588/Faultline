@@ -1973,6 +1973,7 @@ node scripts/acceptance/luna-evidence-review.mjs
 node scripts/acceptance/luna-thread-voice.mjs
 node scripts/acceptance/luna-device-handoff.mjs
 node scripts/acceptance/luna-trial-judgement.mjs
+node scripts/acceptance/luna-moulding-decision.mjs
 node scripts/acceptance/luna-tier-system.mjs
 node scripts/acceptance/luna-tier-revision.mjs
 ```

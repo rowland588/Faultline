@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Check a branch when a report contradicts a measured trial · 19 December 2026
+
+On a saved branch use Check impact, then Ask Luna. When a reported estimate or observation for the same change points against a matched measured trial, the review flags the source and asks for both totals to be checked. Only measured readings contribute to the verdict. Make a brief from this reply preserves the reviewed wording across up to ten sections. Save to Documents keeps the private edition on the branch. Select and approve any client content separately. Later corrections update the comparison and retain the earlier edition.
+
 ## Revise a shift meeting pack · 19 December 2026
 
 My work keeps the previous draft if a proposed document fails validation. Keep earlier draft deliberately restores the ability to save. A valid revision also clears the warning. Confirm the updated content before issuing a copy.
