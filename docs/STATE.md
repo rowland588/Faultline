@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## From tree discussion to working pages · 19 December 2026
+
+The published #348 browser rehearsal sent a three-page request to the tree editor. Workspace chat now reuses the objective writer on a saved tree without changing its status or creating personal work. The draft needs a valid destination for every page before Save it. Rehearse luna-tree-pack.mjs at 390 and 1440 px. The scripted handover points to a missing branch. Correct it to 2.1.1, revise the deadline, check one write with the previous material intact, reopen Documents and print just the approved board and log. Check luna-tree-review.mjs and luna-tier-revision.mjs alongside it. Scripted replies test application behaviour. Provider judgement and physical phone testing remain separate. See #221 for release evidence.
+
 ## Keep the right tree while building together · 19 December 2026
 
 Opening one tree before discussing another exposed the earlier tree in the first model request. The follow-up could act on the open card. The review and proposal now resolve the same saved title from the conversation. Rehearse the switch, “Yes, do that”, visible condition and added step, and separate save in luna-tree-review.mjs. Repeat from the objective desk. During development a request for a Tier 1 pack went to discussion instead of the objective. The corrected path passed both Tier 1 print rehearsals. Measured local example with 62 nodes now fits the existing request limit. Retain complete mapped pages and selected findings or stop. See LUNA-BAY-KITS.md for the separate design assessment. Its offline negative control completed mechanically but failed the consultant standard. No fresh model call.

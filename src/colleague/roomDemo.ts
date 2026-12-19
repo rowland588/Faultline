@@ -84,7 +84,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -322,6 +322,13 @@ export async function demoAnswer(
       {label:'Check the next matched run',value:trialCheck(base)},
       {label:'Handover estimate',value:'The report challenged the first result. Verify the stop minutes and running hours before using it.'}
     ]},words:'The original log counted a stop twice. Correcting it made the trial look worse. Then the production ticket showed a different product. Withhold the verdict until we can compare matching runs.'};
+  }
+  if (/\bbuild a shift pack\b/.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · One stop across two shifts',rows:[
+      {label:'1.1 · Board',value:'S17 · Film jam. Three stops against a target of zero. Shift lead checks the film path.'},
+      {label:'2.1 · Escalation',value:'S17 · Can Engineering attend at changeover? Duty manager to reply by 13:45.'},
+      {label:'2.1.1 · Handover',value:'S17 · Incoming lead reads back the decision and checks for another jam by 14:30.'}
+    ]},words:'I’d keep S17 on all three pages so the next shift can follow the decision. In workspace chat, review each branch and save the pack to Documents. Choose which pages the client sees.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

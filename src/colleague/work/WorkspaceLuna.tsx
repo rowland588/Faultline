@@ -9,6 +9,7 @@ import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'rea
 import {Connections} from './WorkspaceOutputs';
 import {LinkError,indexFor} from './workspaceLinks';
 import {Materials} from './Materials';
+import type {Material} from './workAdvice';
 import {compose,currentVersion,locationOf,type Choice,type WorkspaceDraft} from './workspaceDraft';
 import {outline} from './branches';
 import {directorUpdate} from './DirectorReview';
@@ -65,6 +66,13 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const selectBranch=(id:string)=>{point(id);selectEdition(undefined);selectFindings([]);};
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
+  const material=item?.plan.materials?.[0];
+  const treePack=item?.base&&item.plan.kind==='tree'&&!objective&&material?.origin?.node==='purpose'&&
+    (item.dirty?item.materialDraft:material.origin.pages?.length)?material:undefined;
+  const revisionChoice=(pack:Material)=><label className="wa-revise">
+    <input type="checkbox" disabled={thinking||saving} checked={include===pack.id} onChange={e=>selectEdition(e.target.checked?pack.id:undefined)}/>
+    Use the pages of “{pack.title}” for revisions
+  </label>;
   const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
     if(!next&&session.objective&&item?.dirty){
       // An explicit discard also replaces the device draft. If another tab
@@ -217,7 +225,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
           }finally{lock(false);}
         }}/>:files===null?<small role="status">Files unavailable. Refresh from Options to try again.</small>:null}
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
-        {edition&&<label><input type="checkbox" checked={include===edition.id} onChange={e=>selectEdition(e.target.checked?edition.id:undefined)}/> Use the pages of “{edition.title}” for revisions</label>}
+        {edition&&revisionChoice(edition)}
       </div>}
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
@@ -225,7 +233,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
           <b>Saved work has changed</b>
           <p>This earlier draft can’t overwrite the newer version. Copy anything you want to keep before discarding it.</p>
           {item.dirty&&<><p>{item.title}</p>{item.changes?.map((s,i)=><p key={i}>{s}</p>)}
-            {item.materialDraft&&item.plan.materials?.[0]&&<Materials items={item.plan.materials.slice(0,1)}/>}</>}
+            {item.materialDraft&&material&&<DraftPages material={material}/>}</>}
           <button type="button" disabled={disabled} onClick={()=>send('Discard draft')}>Discard earlier draft</button>
         </section>}
         {choice?<article className="wa-result" aria-label="Choose saved work">
@@ -246,21 +254,15 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
           {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} node={node} row={{...objective.base,plan:objective.plan}}
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
-          {item.plan.materials?.length&&(!desk||item.dirty||item.plan.materials[0]===edition)?<details key={item.plan.materials[0].id}>
-            <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}
-              {item.dirty&&item.mapPages&&<small> · {item.plan.materials[0].origin?.pages?.length||0} of {item.plan.materials[0].pages.length} pages linked</small>}
+          {material&&(!desk||item.dirty||material===edition)?<details key={material.id} className={treePack?'wa-pack':undefined} open={!!treePack&&item.dirty}>
+            <summary>{material.title} · {item.dirty?'Review draft':treePack?'Print or revise':'Document, slides or video'}
+              {item.dirty&&item.mapPages&&<small> · {material.origin?.pages?.length||0} of {material.pages.length} pages linked</small>}
             </summary>
-            {item.dirty?item.plan.materials[0].pages.map((p,i)=><div key={i}>
-              <b>{p.heading}</b>
-              {desk&&item.mapPages&&<label>Page {i+1} · Branch
-                <select disabled={disabled} value={item.plan.materials?.[0]?.origin?.pages?.find(l=>l.page===i)?.node||'purpose'}
-                  onChange={e=>assignPage(item,i,e.target.value)}>
-                  {outline(item.plan).map(n=><option value={n.id} key={n.id}>
-                    {n.id==='purpose'?'Choose a branch':n.key+' · '+n.text}
-                  </option>)}
-                </select>
-              </label>}
-              <p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
+            {item.dirty?<DraftPages material={material} branches={item.materialDraft&&item.mapPages?outline(item.plan):undefined}
+              disabled={disabled} assign={(page,id)=>assignPage(item,page,id)}/>:<>
+              {treePack&&revisionChoice(treePack)}
+              <Materials items={[material]}/>
+            </>}
           </details>:null}
           <div className="wa-row">
             {item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
@@ -298,13 +300,32 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   </aside>;
 }
 
+function DraftPages({material,branches,disabled,assign}:{
+  material:Material;branches?:ReturnType<typeof outline>;disabled?:boolean;assign?:(page:number,id:string)=>void;
+}){
+  return <ol className="wa-pages" aria-label="Draft pages">{material.pages.map((p,i)=><li key={i}>
+    <b>{p.heading}</b>
+    {branches&&assign&&<label>Page {i+1} · Branch
+      <select disabled={disabled} value={material.origin?.pages?.find(l=>l.page===i)?.node||'purpose'}
+        onChange={e=>assign(i,e.target.value)}>
+        {branches.map(n=><option value={n.id} key={n.id}>
+          {n.id==='purpose'?'Choose a branch':n.key+' · '+n.text}
+        </option>)}
+      </select>
+    </label>}
+    <p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}
+  </li>)}</ol>;
+}
+
 // A move can renumber untouched siblings. Compare stable parent IDs, not paths.
 function treeRows(plan:WorkspaceDraft['plan']){
   const parents=new Map(plan.steps?.map(step=>[step.id,step.parent||step.condition]));
   return outline(plan).slice(1).map(n=>({...n,parent:parents.get(n.id)}));
 }
 
-function ChatTree({item:{plan,base,dirty}}:{item:WorkspaceDraft}){
+function ChatTree({item}:{item:WorkspaceDraft}){
+  const {plan,base}=item;
+  const dirty=item.dirty&&!item.materialDraft;
   const rows=useMemo(()=>treeRows(plan),[plan]);
   const saved=useMemo(()=>base&&new Map(treeRows(base.plan).map(n=>[n.id,n])),[base]);
   const previous=useRef(saved);
