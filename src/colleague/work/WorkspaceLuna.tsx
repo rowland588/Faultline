@@ -234,12 +234,11 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
           <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           {!desk&&<h3>{item.title}</h3>}
-          {item.changes?.map((line,i)=><div key={i}>{line}</div>)}
-          {desk||item.plan.collection?null:item.plan.kind==='tree'?<>
-            <div>{item.plan.outcome}</div>
-            <details><summary>{item.plan.conditions?.length??0} {item.plan.conditions?.length===1?'condition':'conditions'} · {item.plan.steps?.length??0} proposed {item.plan.steps?.length===1?'step':'steps'}</summary>
-            {outline(item.plan).slice(1).map(n=><div key={n.id}><b>{n.key}</b> {n.text}</div>)}</details>
-          </>:<>
+          {!desk&&item.base&&item.dirty&&item.plan.kind==='tree'&&item.changes?.length?
+            <details className="wa-diff"><summary>Review changes ({item.changes.length})</summary>
+              {item.changes.map((line,i)=><div key={i}>{line}</div>)}</details>:
+            item.changes?.map((line,i)=><div key={i}>{line}</div>)}
+          {desk||item.plan.collection?null:item.plan.kind==='tree'?<ChatTree item={item}/>:<>
             <div>{item.plan.status} · {item.plan.next||'No next step yet'}</div>
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
@@ -297,6 +296,51 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
     </div>:<WorkspaceStudio session={session} buckets={review.buckets} current={config} initial={design} client={client} create={create} area={area} areas={areas}
       apply={next=>{if(apply(next)){session.view=undefined;tell('Layout saved on this device.');show('Briefing');}else tell('Could not save on this device. Check browser storage.');}}/>}
   </aside>;
+}
+
+// A move can renumber untouched siblings. Compare stable parent IDs, not paths.
+function treeRows(plan:WorkspaceDraft['plan']){
+  const parents=new Map(plan.steps?.map(step=>[step.id,step.parent||step.condition]));
+  return outline(plan).slice(1).map(n=>({...n,parent:parents.get(n.id)}));
+}
+
+function ChatTree({item:{plan,base,dirty}}:{item:WorkspaceDraft}){
+  const rows=useMemo(()=>treeRows(plan),[plan]);
+  const saved=useMemo(()=>base&&new Map(treeRows(base.plan).map(n=>[n.id,n])),[base]);
+  const previous=useRef(saved);
+  const list=useRef<HTMLOListElement>(null);
+  const details=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    const before=previous.current;
+    previous.current=new Map(rows.map(n=>[n.id,n]));
+    if(!dirty||!list.current||!details.current)return;
+    // Follow the latest edit inside the preview. Never move the chat or steal focus.
+    const index=rows.findIndex(n=>{
+      const old=before?.get(n.id);
+      return !old||old.text!==n.text||old.parent!==n.parent;
+    });
+    if(index<0)return;
+    details.current.open=true;
+    const target=list.current.children[index] as HTMLElement;
+    list.current.scrollTop=Math.max(0,target.offsetTop-list.current.clientHeight/4);
+  },[rows,dirty]);
+  const conditions=plan.conditions?.length??0,steps=plan.steps?.length??0;
+  return <>
+    <div>{plan.outcome}</div>
+    <details ref={details} open={dirty} className="wa-tree">
+      <summary>{conditions} {conditions===1?'condition':'conditions'} · {steps} proposed {steps===1?'step':'steps'}</summary>
+      <ol ref={list} className={dirty?'wa-proposal':undefined} tabIndex={0} aria-label={dirty?'Proposed tree':'Saved tree'}>
+        {rows.map(n=>{
+          const old=saved?.get(n.id);
+          const change=!dirty||!saved?'':!old?'Added':[old.parent!==n.parent?'Moved':'',old.text!==n.text?'Reworded':''].filter(Boolean).join(' · ');
+          const depth=n.key.split('.').length-1;
+          return <li key={n.id} data-depth={Math.min(depth,3)}>
+            <b>{n.key}</b> <span>{change&&<small>{change}</small>}{n.text}</span>
+          </li>;
+        })}
+      </ol>
+    </details>
+  </>;
 }
 
 function Group({section,items,open}:{section:Section;items:Focus[];open:(item:Focus)=>void}){

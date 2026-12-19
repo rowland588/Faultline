@@ -1,8 +1,12 @@
 # Luna — current state, 2 December 2026
 
+## Keep the right tree while building together · 19 December 2026
+
+Opening one tree before discussing another exposed the earlier tree in the first model request. The follow-up could act on the open card. The review and proposal now resolve the same saved title from the conversation. Rehearse the switch, “Yes, do that”, visible condition and added step, and separate save in luna-tree-review.mjs. Repeat from the objective desk. During development a request for a Tier 1 pack went to discussion instead of the objective. The corrected path passed both Tier 1 print rehearsals. Measured local example with 62 nodes now fits the existing request limit. Retain complete mapped pages and selected findings or stop. See LUNA-BAY-KITS.md for the separate design assessment. Its offline negative control completed mechanically but failed the consultant standard. No fresh model call.
+
 ## Review the Lever Tree itself · 19 December 2026
 
-The discussion gateway required a competing explanation and a test on every turn. The workspace prioritised operational gaps even for design advice. A synthetic Shift basics request sent 5,231 characters including another tree and missing evidence. The focused request sent 1,479 with the purpose, numbered conditions, steps and parent references. The gateway now distinguishes design from diagnosis. Exercise scripts/acceptance/luna-tree-review.mjs and “Edit a saved tree” in the room. The browser test checks actual request scope, a simulated condition and step, “Yes, do that” to open the proposal, confirmation and preserved children. It cannot establish live model judgement. Verify the assist deployment and web release independently.
+The discussion gateway required a competing explanation and a test on every turn. The workspace prioritised operational gaps even for design advice. A synthetic Shift basics request sent 5,231 characters including another tree and missing evidence. the focused request sent 1,479 with the purpose, numbered conditions, steps and parent references. The gateway now distinguishes design from diagnosis. Exercise scripts/acceptance/luna-tree-review.mjs and “Edit a saved tree” in the room. The browser test checks actual request scope, a simulated condition and step, “Yes, do that” to open the proposal, confirmation and preserved children. It cannot establish live model judgement. Verify the assist deployment and web release independently.
 
 ## An adverse shift report during an improving trial · 19 December 2026
 

@@ -1,0 +1,61 @@
+import {expect,it} from 'vitest';
+import {objectiveMessage} from '../objectives';
+import type {Stream} from '../tracker';
+
+function shiftTree(count:number):Stream{
+  const conditions=Array.from({length:count},(_,i)=>({id:'c'+i,text:'The shift can resolve a stop in area '+(i+1)}));
+  return {id:'tree',customer:'mill',owner_id:'owner',revision:1,title:'Shift control',
+    plan:{kind:'tree',objective:true,next:'',status:'Active',note:'Private diagnosis',actions:[],history:[],dashboard:'',review:'',
+      outcome:'Get a decision back to the line',conditions,
+      steps:[...conditions.flatMap(c=>Array.from({length:5},(_,i)=>({
+        id:c.id+'s'+i,condition:c.id,what:'Agree the authority and response for stop type '+(i+1)
+      }))),{condition:'c0',parent:'c0s0',id:'readback',what:'Read the decision back to the operator'}]}};
+}
+
+const data=(text:string)=>JSON.parse(text.slice(text.lastIndexOf('\n')+1));
+
+it('keeps a design conversation about the decision, with no invented gaps or evidence',()=>{
+  const text=objectiveMessage(shiftTree(1),'What do you think T1 should do here?',[]);
+  expect(text).toContain('For advice give your recommendation');
+  expect(text).toContain('ask what it means here');
+  expect(text).toContain('Only audit progress or missing links when asked');
+  expect(data(text).nodes[1]).toEqual({at:'1',text:'The shift can resolve a stop in area 1'});
+  expect(data(text).findings).toEqual([]);
+});
+
+it('keeps the whole numbered tree for a mapped meeting pack within the workspace limit',()=>{
+  const history=['You · T1 is the shift huddle.','You · Correction, engineering takes the escalation.'];
+  const prior=[{heading:'Board',at:'1.1',columns:['Issue ID','Action','Owner','Due']},
+    {heading:'Decisions',at:'10.5',columns:['Issue ID','Decision','Feedback']}];
+  const text=objectiveMessage(shiftTree(10),'Revise the agenda to six minutes and keep both pages.',history,prior);
+  expect(text.length).toBeLessThanOrEqual(11000);
+  expect(data(text)).toMatchObject({discussion:history,prior,focus:'root'});
+  expect(data(text).nodes).toHaveLength(62);
+  expect(data(text).nodes[61].at).toBe('10.5');
+});
+
+it('fits an oversized branch request without renumbering, losing a correction or sending private notes',()=>{
+  const row=shiftTree(16);
+  const finding={name:'Shift log',key:'private-key',kind:'Report',at:42,excerpt:'Awaiting an engineering decision'};
+  row.plan.evidenceLinks={c0s0:[finding.key]};
+  row.plan.grades={c0s0:{day:'2026-12-19',percent:0,subject:'Agree the authority and response for stop type 1'}};
+  const history=['You · T1 is the shift huddle.','You · Correction, the operator calls engineering directly.'];
+  const prior=[{heading:'Board',columns:['Issue ID','Action','Owner','Due']}];
+  const question='Revise this for six minutes and keep the board.';
+  const text=objectiveMessage(row,question,history,prior,[finding],'c0s0');
+  expect(text.length).toBeLessThanOrEqual(11000);
+  expect(text).not.toMatch(/Private diagnosis|private-key/);
+  expect(data(text)).toMatchObject({focus:'1.1',discussion:history,prior,question,
+    findings:[{excerpt:finding.excerpt,linkedTo:['1.1']}]});
+  expect(data(text).nodes).toEqual([
+    {at:'root',text:row.plan.outcome},{at:'1',text:row.plan.conditions?.[0].text},
+    {at:'1.1',text:row.plan.steps?.[0].what,grade:'0%',evidenceLinks:1},
+    {at:'1.1.1',text:'Read the decision back to the operator'}
+  ]);
+});
+
+it('leaves oversized cross-branch work intact for the workspace to decline',()=>{
+  const text=objectiveMessage(shiftTree(16),'Map each page to the relevant branches.',[],undefined,[],'c0s0');
+  expect(text.length).toBeGreaterThan(11000);
+  expect(data(text).nodes).toHaveLength(98);
+});

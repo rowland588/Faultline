@@ -33,7 +33,6 @@ try {
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
   await workspaceDoor(page);
   {
-
     await click('Luna');
     const rail=panel.locator('.wa-panel');
     const box=rail.getByLabel('Ask about this workspace');
@@ -46,8 +45,11 @@ try {
     });
     const send=async text=>{await box.fill(text);await box.press('Enter');await rail.getByRole('log').getByText('You · '+text,{exact:true}).last().waitFor({timeout:12000});};
     const original=structuredClone(rows);
+    await send('Open the Unrelated design lever tree');
+    await rail.getByText(/Opened “Unrelated design”/).waitFor({timeout:7000});
     await send('What do you think of the Shift basics lever tree?');
     assert.deepEqual(rows,original);
+    assert.match(sent[0].text,/Shift basics/);
     assert.equal(sent[0].mode,'discussion');
     const review=sent[0].text;
     console.log('Snapshot',review.length,'characters. Contains missing evidence priority',review.includes('No direct evidence linked'));
@@ -62,8 +64,20 @@ try {
     assert.match(sent[1].text,/Repeat stops stay resolved/);
     assert.doesNotMatch(sent[1].text,/PRIVATE SENTINEL|Unrelated design/);
     assert.deepEqual(rows,original);
+    const preview=rail.getByRole('list',{name:'Proposed tree'});
+    await preview.waitFor({timeout:6000});
+    assert.match(await preview.innerText(),/Check next shift for recurrence/);
+    assert.match(await preview.innerText(),/2\.2/);
+    assert.deepEqual(await preview.locator('small').allTextContents(),['Reworded','Added']);
+    const field=await box.boundingBox();
+    assert.ok(field&&field.y>=0&&field.y+field.height<=await page.evaluate(()=>innerHeight));
+    assert.ok(await t.wide()<=0);
+    await rail.getByText('Review changes (2)',{exact:true}).click();
+    await rail.getByText(/Run a shift meeting → Repeat stops/).waitFor();
+    await rail.getByText('Review changes (2)',{exact:true}).click();
     await send('Save the changes');
     await rail.getByText('Lever Trees · Saved').waitFor({timeout:9000});
+    assert.equal(await rail.locator('details.wa-tree[open]').count(),0);
     assert.equal(rows[0].plan.conditions[1].text,'Repeat stops stay resolved across shifts');
     assert.deepEqual(rows[0].plan.steps.slice(0,3),original[0].plan.steps);
     assert.equal(rows[0].plan.steps.length,4);

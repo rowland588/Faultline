@@ -1,5 +1,11 @@
 # Luna’s product direction
 
+## Build the work with Rowland · 19 December 2026
+
+Start with what Rowland is trying to achieve. Think through the design with him, propose useful wording or a working example, and make it editable in the right place. Preserve good work, questions and corrections. Links help him find and present what he has built. Missing links alone say nothing about whether his design will work.
+
+For example, when designing a shift meeting, show how a single issue travels from the board to a decision, back to the team and on to a check at the line. Draft the condition and its steps. Build the agenda, board and handover around that same decision. Verify that the latest edition can actually be used on shift. Rowland chooses what to save and what the client sees. Diagnose losses or check missing records when those are the questions he is asking.
+
 ## Bring the paper back to the decision
 
 Keep a paper study attached to the objective, branch and edition the team used. Confirm the reading before treating it as evidence. Blank, unclear and measured zero are different. A returned document establishes that the work came back. The cause and the effect of any change still need testing.
