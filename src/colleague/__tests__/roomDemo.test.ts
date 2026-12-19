@@ -103,6 +103,7 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('Make that lever tree');
     expect(state?.words).toContain('save it');
     expect(state?.words).toContain('different pages of the same edition');
+    expect(state?.words).toContain('Trace one issue ID');
     expect(state?.analysis?.rows.map(r=>r.label)).toEqual(['Engineering','Dispatch','Feedback']);
   });
   it('explains the private workspace with a fictional example',async()=>{

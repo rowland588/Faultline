@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Revise a shift meeting pack · 19 December 2026
+
+The real OpenAI check 50517869220 produced a ten-minute pack but no common issue ID. The next two replies in 50518380931 added traceability and shortened the huddle to six minutes. That run showed green but failed the customer outcome. A 43-character action label exceeded 42, the older draft remained savable, and its PDF still said ten minutes. Keep the writing target and allow wrapped steps up to 60 characters. Refuse to silently file an older draft when parsing fails. scripts/acceptance/luna-tier-revision.mjs replays the two captured synthetic replies, checks all saved content, sums the durations, checks A3 text and exercises an additional invalid edit. The replay passed locally. Three live replies used. No further provider calls authorised by this check.
+
 ## Tier 1 meeting materials across branches · 19 December 2026
 
 The prior objective route only attached work to the selected node. One edition now carries per-page references resolved against the open tree when requested. Missing destinations block save for a mapped draft. Run scripts/acceptance/luna-tier-system.mjs against an isolated fixture for revision, manual correction, reload and A3 printing. The authored fixture previously opened from zero of five steps. It now opens from all five. This checks application behaviour only. The separate tier-one real exam requires specific spend approval, OpenAI and one run. It makes one request without a greeting or retry. Assess its actual pages and routing separately before claiming model quality.

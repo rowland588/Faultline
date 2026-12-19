@@ -38,7 +38,9 @@ export function sheetInstructions(body:string){
 // format used by older briefs. Keep the original words on that page.
 export function pageVisual(page:Visual & {heading:string;body:string}, strict=false):Visual {
   if(page.steps!=null||page.columns!=null){
-    const steps=labels(page.steps,5,42),columns=labels(page.columns,8,32);
+    // Ask for short labels but allow a wrapped line rather than losing a whole
+    // revised pack for a small overrun. Never truncate a time or safety step.
+    const steps=labels(page.steps,5,60),columns=labels(page.columns,8,32);
     if(steps&&page.columns==null)return {steps};
     if(columns&&page.steps==null)return {columns};
     if(strict)throw new Error('Check the page labels before saving.');

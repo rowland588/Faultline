@@ -17,7 +17,7 @@ import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal} from './workAdvice';
 
 export type WorkspaceDraft={
-  owner:string; customer:string; base?:Stream; materialDraft?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
+  owner:string; customer:string; base?:Stream; materialDraft?:boolean;revisionBlocked?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
 export type Choice={kind:string;ids:string[];edit?:{request:string;versions:Record<string,number>}};
@@ -161,6 +161,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'That is a different type of work. Nothing saved.';
     if(!current.dirty)return 'Already saved in '+locationOf(current.plan)+'.';
     if(available.some(r=>r.id!==current.base?.id&&same(r.title,current.title)))return 'That name is already used. Rename the draft before saving.';
+    if(current.revisionBlocked)return 'The latest edit failed. Revise again or choose “Keep earlier draft” before saving.';
     const document=current.plan.materials?.[0];
     if(current.mapPages&&(!document||document.origin?.pages?.length!==document.pages.length))
       return 'Choose a branch for each page in Review draft before saving.';
@@ -278,14 +279,24 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const used=[...new Map([...(current.used||[]),...selected].map(f=>[f.key,f])).values()];
     if(used.length&&!sameFindings([...(current.used||[]),...selected],(await indexFor(owner,client,rows)).findings))
       return 'The finding changed. Refresh the workspace and check the excerpt before continuing.';
+    const failedDraft=(reason:string)=>{
+      if(current.materialDraft&&!signal.aborted){
+        replace({...current,revisionBlocked:true});
+        return reason+' The draft shown is the earlier version. Revise it again or choose “Keep earlier draft”.';
+      }
+      return reason+' The saved objective is unchanged.';
+    };
     const text=objectiveMessage({...current.base,plan:current.plan},words,history,recent,selected,point.id);
-    if(text.length>11000)return 'This tree and discussion are too long to send together. Open the relevant branch and ask about it directly.';
+    if(text.length>11000)return failedDraft('The tree and discussion are too long to send together. Try one branch.');
     const method=studyMethod(words,point.text,recent?JSON.stringify(recent):'');
     const hint=method?'Suggested method · '+method.name+'. '+method.reason:'';
     if(hint)ctx.preview?.(hint);
-    const raw=await ask(text,ctx.preview?reply=>ctx.preview?.(reply||hint):undefined);
-    if(!raw)return 'I couldn’t complete that request. The saved objective is unchanged.';
-    const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+    const raw=await ask(text,ctx.preview?reply=>ctx.preview?.(reply||hint):undefined).catch(()=>undefined);
+    if(!raw)return failedDraft('I couldn’t complete that request.');
+    let data;
+    try{data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
+    catch{return failedDraft('I couldn’t read the proposed changes.');}
+    if(!data||typeof data!=='object')return failedDraft('I couldn’t read the proposed changes.');
     const material=data.material??data.changes?.material;
     const links=data.links??[];
     if(!Array.isArray(links)||links.some(l=>l?.kind!=='finding'||typeof l.name!=='string'||
@@ -295,11 +306,18 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     // Replacing a proposed board keeps any proposed links and every saved edition.
     const d=material&&current.materialDraft?{...current,plan:{...current.plan,materials:current.base.plan.materials},
       changes:current.changes?.filter(c=>!c.startsWith('Documents · ')&&!c.startsWith('Save to '))}:current;
-    const next=await extend(d,JSON.stringify({material,links}));
+    let next;
+    try{next=await extend(d,JSON.stringify({material,links}));}
+    catch(e){
+      if(!material)throw e;
+      if(e instanceof LinkError)return failedDraft(e.message);
+      return failedDraft('The new document did not fit the page format. Try shorter labels or split a crowded page.');
+    }
     if(!await active())return changed;
     const origin=material&&next.plan.materials?.[0]?.origin;
     if(origin){
       origin.node=point.id;origin.subject=point.text;
+      next.revisionBlocked=false;
       next.mapPages=needsPlacement(words)||!!current.mapPages||!!last?.origin?.pages?.length;
       const pages=next.mapPages?pageLinks(current.plan,material.pages,last):[];
       if(pages.length)origin.pages=pages;

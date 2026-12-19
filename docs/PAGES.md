@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Revise a shift meeting pack · 19 December 2026
+
+My work keeps the previous draft if a proposed document fails validation. Keep earlier draft deliberately restores the ability to save. A valid revision also clears the warning. Confirm the updated content before issuing a copy.
+
 ## Tier 1 meeting materials across branches · 19 December 2026
 
 My work → Work with Luna. Ask for a meeting system and connect the pack to relevant branches. Open Review draft to check or change each page destination. Save it keeps one edition in Documents. Reopen a branch to see its page and open the full pack. Handover stays with the issuing branch. Approval for a client copy starts empty and omits private branch details.

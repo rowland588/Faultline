@@ -1,0 +1,150 @@
+[
+  {
+    "reply": "I’d pilot the Tier 1 huddle on every shift, using one issue ID to follow each gap from the board to the decision log and check the result at the line. Each page is mapped to its relevant branch.",
+    "material": {
+      "title": "Tier 1 line huddle: shift pilot pack",
+      "pages": [
+        {
+          "at": "1.1",
+          "heading": "Agree one safe plan at shift start",
+          "body": "The shift lead chairs at the line board at the start of every shift. Bring the handover, safety and quality status, staffing, production plan, latest actuals and open actions. First decide what can run safely under site rules. Close by reading back the plan, owners and requests for help.",
+          "steps": [
+            "2 min: check safety and quality",
+            "2 min: confirm staffing and plan",
+            "3 min: review gaps and decide actions",
+            "2 min: agree escalations and deadlines",
+            "1 min: read back the plan"
+          ],
+          "question": "Can the team say what can run, what is on hold and where to get help?"
+        },
+        {
+          "at": "2.1",
+          "heading": "Make each gap visible on the shift board",
+          "body": "Give each issue a unique ID. Compare target and actual over the same period and in the same unit. Mark missing readings as not measured, not zero. Record one next action, an owner and a due time.",
+          "columns": [
+            "Issue ID",
+            "Measure and unit",
+            "Target",
+            "Actual",
+            "Gap",
+            "Action",
+            "Owner",
+            "Due"
+          ],
+          "question": "Can the team see which gap needs a decision now?"
+        },
+        {
+          "at": "3.1",
+          "heading": "Contain immediately; escalate outside local authority",
+          "body": "Act within site authority. Follow site stop and hold rules immediately for safety or quality concerns; only authorised people may clear them. Send the ID, gap and decision needed to the Tier 2 chair. Set a reply deadline for the shift. If missed, contact the duty manager and keep containment in place.",
+          "question": "Before closing, is the Tier 2 recipient clear and is a specific reply time recorded?"
+        },
+        {
+          "at": "4.1",
+          "heading": "Bring each decision back to the line",
+          "body": "Copy the board issue ID into the log, with the decision needed and reply deadline. Record the reply and who made the decision. Feed it back to the affected team and at handover if still open. Close only after the line check confirms the result.",
+          "columns": [
+            "Issue ID",
+            "Decision needed",
+            "Reply due",
+            "Decision and decision maker",
+            "Feedback to and when",
+            "Owner",
+            "Action due",
+            "Verification and status"
+          ],
+          "question": "Can the next shift tell what was decided, who heard it and what still needs checking?"
+        },
+        {
+          "at": "5.1",
+          "heading": "Test the routine on every shift before rollout",
+          "body": "Before starting, confirm the local decision rights and escalation route. On each shift, trace one live issue with the same ID from board to log to line check. Mark untested routes. Review after every shift has piloted. Revise and retest before rollout if any shift cannot trace a decision or verify it at the line.",
+          "columns": [
+            "Issue ID",
+            "Board gap and unit",
+            "Logged decision",
+            "Reply on time?",
+            "Feedback confirmed?",
+            "Line check and result",
+            "Revise and retest?"
+          ],
+          "question": "At the line, did the agreed action happen and did the measure or containment status confirm it?"
+        }
+      ]
+    }
+  },
+  {
+    "reply": "The huddle is now six minutes. Safety and quality come first, with two minutes for gap decisions and a final read-back. The branch destinations and forms are unchanged.",
+    "material": {
+      "title": "Tier 1 line huddle: six-minute shift pilot",
+      "pages": [
+        {
+          "at": "1.1",
+          "heading": "Agree one safe plan in six minutes",
+          "body": "The shift lead chairs at the line board at the start of every shift. Bring the handover, safety and quality status, staffing, production plan, latest actuals and open actions. First decide what can run safely under site rules. Do not wait for the huddle to contain a safety or quality concern.",
+          "steps": [
+            "1 min: check safety and quality",
+            "1 min: confirm staffing and plan",
+            "2 min: decide actions on gaps",
+            "1 min: agree escalations and reply times",
+            "1 min: read back plan, owners and due times"
+          ],
+          "question": "Can the team say what can run, what is on hold and where to get help?"
+        },
+        {
+          "at": "2.1",
+          "heading": "Make each gap visible on the shift board",
+          "body": "Give each issue a unique ID. Compare target and actual over the same period and in the same unit. Mark missing readings as not measured, not zero. Record one next action, an owner and a due time.",
+          "columns": [
+            "Issue ID",
+            "Measure and unit",
+            "Target",
+            "Actual",
+            "Gap",
+            "Action",
+            "Owner",
+            "Due"
+          ],
+          "question": "Can the team see which gap needs a decision now?"
+        },
+        {
+          "at": "3.1",
+          "heading": "Contain immediately and escalate beyond local authority",
+          "body": "Act within site authority. Follow site stop and hold rules immediately for safety or quality concerns; only authorised people may clear them. Send the ID, gap and decision needed to the Tier 2 chair. Set a reply deadline for the shift. If missed, contact the duty manager and keep containment in place.",
+          "question": "Before closing, is the Tier 2 recipient clear and is a specific reply time recorded?"
+        },
+        {
+          "at": "4.1",
+          "heading": "Bring each decision back to the line",
+          "body": "Copy the board issue ID into the log, with the decision needed and reply deadline. Record the reply and who made the decision. Feed it back to the affected team and at handover if still open. Close only after the line check confirms the result.",
+          "columns": [
+            "Issue ID",
+            "Decision needed",
+            "Reply due",
+            "Decision and decision maker",
+            "Feedback to and when",
+            "Owner",
+            "Action due",
+            "Verification and status"
+          ],
+          "question": "Can the next shift tell what was decided, who heard it and what still needs checking?"
+        },
+        {
+          "at": "5.1",
+          "heading": "Test the six-minute routine on every shift",
+          "body": "Confirm local decision rights and the escalation route before the pilot. On each shift, trace one live issue by ID from board to log to line check. Mark untested routes. Review once all shifts have piloted. Revise and retest before rollout if six minutes is not enough for a safe plan or a decision cannot be traced and verified.",
+          "columns": [
+            "Issue ID",
+            "Board gap and unit",
+            "Logged decision",
+            "Reply on time?",
+            "Feedback confirmed?",
+            "Line check and result",
+            "Revise and retest?"
+          ],
+          "question": "At the line, did the agreed action happen and did the measure or containment status confirm it?"
+        }
+      ]
+    }
+  }
+]
