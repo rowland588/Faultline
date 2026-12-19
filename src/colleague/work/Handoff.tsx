@@ -48,7 +48,7 @@ export function DraftStatus({journal,delivery,resolved,retry}:ReturnType<typeof 
     </div>)}
     {error&&<p role="alert">Reopen to check the latest draft.</p>}
   </details>;
-  return <small style={{display:'block'}} data-draft-sync={delivery} role="status">
+  return <small data-draft-sync={delivery} role="status">
     {delivery==='local'?<>On this device · <button type="button" onClick={retry||(()=>void journal.flush())}>Retry sync</button></>:
       delivery==='synced'?'Draft synced':'Syncing…'}
   </small>;
