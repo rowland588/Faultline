@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Phone to office handoff · 19 December 2026
+
+The same-device return points below now sync to an owner-only table. Apply supabase/luna_return_points.sql before the client release. The browser stores first and coalesces writes by thread. An acknowledged token is required to update an existing draft. Concurrent versions prompt for a choice. Wait for Draft synced and reopen the same customer on the other device. No automatic customer edits, microphone restart, sends or consent transfer. Customer walks and chats can resume unsent typing against the same saved last entry. Their original entries and media use the existing study sync. Unassigned chat, live audio and unsaved attachments are outside this handoff.
+
+Exercise scripts/acceptance/luna-device-handoff.mjs, scripts/acceptance/luna-evidence-chat.mjs, the privateDrafts fixture and the two-database tests in returnPoint.test.ts. Check a second browser with an empty profile, verify the branch, unsent words and unchecked proof selection, edit there and return on a phone. The room demo is “Show the returned waste sheet”. Test real handset suspension and signed-in network behaviour separately.
+
 ## Reopen unfinished My work conversations · 19 December 2026
 
 A device-local IndexedDB return point now follows edits to each workspace conversation. Load it only for the signed-in owner and matching customer after checking current work records. Reopen via Continue with Luna. Pending proposals, unsent text and conversation history have no authority to publish, edit customer records or run actions. Saved base revisions and evidence checks still control writes. A different tab cannot silently overwrite a newer draft. No storage migration. Browser clearing and cross-device continuity are separate limits.
