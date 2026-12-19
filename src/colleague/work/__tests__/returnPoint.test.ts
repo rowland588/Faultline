@@ -55,3 +55,85 @@ it('serialises fast typing and refuses an older tab overwriting the latest text'
   const [last]=await (await make()).read([base]);
   expect(last.session.draft.input).toBe('second');
 });
+
+import type {Relay,Snapshot} from '../returnCloud';
+function server(){
+  const rows=new Map<string,Snapshot>();
+  let offline=false;
+  const relay:Relay={
+    read:async()=>{if(offline)throw Error();return [...rows.values()];},
+    put:async(thread,token,body,prior)=>{
+      if(offline)throw Error();
+      if(rows.get(thread)?.token!==prior)return;
+      const updated_at=new Date().toISOString();
+      rows.set(thread,{thread,token,payload:JSON.parse(JSON.stringify(body)),updated_at});
+      return updated_at;
+    }
+  };
+  return {rows,relay,setOffline:(value:boolean)=>{offline=value;}};
+}
+async function device(relay:Relay,chat?:{id:string;anchor:string}){
+  vi.resetModules();
+  vi.stubGlobal('indexedDB',new IDBFactory());
+  const {deviceThreads}=await import('../returnPoint');
+  const status=vi.fn();
+  const journal=deviceThreads('owner','Sample Bakery',{relay,status,chat});
+  const first=await journal.read([base]);
+  return {journal,status,first};
+}
+it('hands off an unapproved proposal across separate databases and refuses a stale write',async()=>{
+  const {relay,rows}=server();
+  const phone=await device(relay);
+  await phone.journal.write({...thread(),request:'never execute',choice:{kind:'tree',ids:['tree']}});
+  await phone.journal.flush();
+  expect(phone.status).toHaveBeenLastCalledWith('synced');
+  expect(JSON.stringify([...rows.values()])).not.toContain('never execute');
+  const office=await device(relay);
+  expect(office.first[0].session).toEqual(thread());
+  const edit=async(j:typeof phone.journal,input:string)=>{
+    await j.write({...thread(),draft:{input}});await j.flush();
+  };
+  await edit(office.journal,'Laptop edit');
+  await edit(phone.journal,'Phone edit');
+  expect(phone.status).toHaveBeenLastCalledWith('conflict');
+  const [choice]=phone.journal.choices();
+  expect(choice.otherText).toBe('Laptop edit');
+  expect((await phone.journal.read([base]))[0].session.draft.input).toBe('Phone edit');
+  expect(await phone.journal.choose(choice.id,false)).toBe('Phone edit');
+  await phone.journal.flush();
+  expect((await office.journal.read([base]))[0].session.draft.input).toBe('Phone edit');
+  await edit(phone.journal,'Newer edit');
+  await edit(office.journal,'Second conflict');
+  expect(await office.journal.choose(choice.id,true)).toBe('Newer edit');
+  expect(office.journal.choices()).toHaveLength(0);
+  expect(rows.size).toBe(1);
+});
+it('keeps offline changes through a restart and recovers a lost upload acknowledgement',async()=>{
+  const {relay,setOffline,rows}=server();
+  const {journal,status}=await device(relay);
+  setOffline(true);
+  await journal.write(thread());await journal.flush();
+  expect(status).toHaveBeenLastCalledWith('local');
+  expect(rows.size).toBe(0);
+  setOffline(false);
+  const {deviceThreads}=await import('../returnPoint');
+  const restarted=deviceThreads('owner','Sample Bakery',{relay:{...relay,put:async(...args)=>{
+    await relay.put(...args);return undefined;
+  }},status});
+  expect((await restarted.read([base]))[0].session).toEqual(thread());
+  await restarted.flush();
+  expect(status).toHaveBeenLastCalledWith('synced');
+  expect((await device(relay)).first[0].session).toEqual(thread());
+});
+it('recovers typed words only on the matching walk and clears them on both devices',async()=>{
+  const {relay}=server(),chat={id:'walk:entry',anchor:'folder,topic,entry'};
+  const phone=await device(relay,chat);
+  await phone.journal.write({history:[],draft:{input:'Where is the loss?'}});await phone.journal.flush();
+  expect((await device(relay,{...chat,anchor:'different'})).first).toEqual([]);
+  expect((await device(relay,{...chat,id:'walk:later'})).first).toEqual([]);
+  const laptop=await device(relay,chat);
+  expect(laptop.first[0].session.draft.input).toBe('Where is the loss?');
+  await laptop.journal.write({history:[],draft:{input:''}});await laptop.journal.flush();
+  expect(await phone.journal.read([])).toEqual([]);
+});
+
