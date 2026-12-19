@@ -1976,6 +1976,7 @@ node scripts/acceptance/luna-trial-judgement.mjs
 node scripts/acceptance/luna-moulding-decision.mjs
 node scripts/acceptance/luna-tree-review.mjs
 node scripts/acceptance/luna-tree-pack.mjs
+node scripts/acceptance/luna-tree-study.mjs
 node scripts/acceptance/luna-tier-system.mjs
 node scripts/acceptance/luna-tier-revision.mjs
 ```

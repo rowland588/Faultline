@@ -79,7 +79,14 @@ fi
 # scripts' waits, and the full gate went red on 13 and 14 November for that alone (each passed when run by itself; the others that
 # failed so were given waits on the thing they check). So they run after the pool, one at a time, with nothing else running — about
 # five minutes. A script that is timing-sensitive in the same way is added here, with the reason in its commit.
-SOLO="ai-mode voice ai-context luna-voice-bar"
+# The workbook picker and the film preview also failed on busy two-browser
+# runners (#348 and #349). Isolate their full stories, keeping every assertion.
+SOLO="ai-mode voice ai-context luna-voice-bar luna-workspace-entry luna-knowledge-documents"
+verify_stories() {
+  # A crashed worker or a missing result must not pass on the other successes.
+  awk '/^(PASS|FAIL) acceptance /{print $3}' "$R" | sort > "$O/completed-stories.txt"
+  sort "$O/assigned-stories.txt" | diff -u - "$O/completed-stories.txt"
+}
 # CI can give heavy PDFs and browser stories separate runners. The ordinary gate remains the same;
 # these phases partition its complete list and preserve the same commands and assertions.
 if [ "$PHASE" != all ]; then
@@ -95,9 +102,7 @@ if [ "$PHASE" != all ]; then
       [ -n "$selected" ] || exit 2
       echo "$selected" > "$O/assigned-stories.txt"
       echo "$selected" | xargs -P 2 -I{} bash -c 'one "$1"' _ {} || exit 1
-      # A crashed worker or a missing result must not pass on the other successes.
-      awk '/^(PASS|FAIL) acceptance /{print $3}' "$R" | sort > "$O/completed-stories.txt"
-      sort "$O/assigned-stories.txt" | diff -u - "$O/completed-stories.txt" || exit 1
+      verify_stories || exit 1
       ;;
     fuzz)
       si="${GATE_SHARD_INDEX:?}"
@@ -106,7 +111,14 @@ if [ "$PHASE" != all ]; then
       echo "$seeds" > "$O/assigned-seeds.txt"
       step "report-fuzz-$si" node scripts/report-stress.mjs "$O/fuzz" --seeds "$seeds"
       ;;
-    solo) for name in $SOLO; do one "$name"; done ;;
+    solo)
+      printf '%s\n' $SOLO > "$O/assigned-stories.txt"
+      # Every isolated story must still be listed in the same gate manifest.
+      echo "$ACC" | tr ' ' '\n' | grep -xF -f "$O/assigned-stories.txt" | sort > "$O/manifest-solo.txt"
+      sort "$O/assigned-stories.txt" | diff -u - "$O/manifest-solo.txt" || exit 1
+      for name in $SOLO; do one "$name"; done
+      verify_stories || exit 1
+      ;;
     sync) step sync-two-devices node scripts/sync-two-devices.mjs ;;
   esac
   finish; exit $?

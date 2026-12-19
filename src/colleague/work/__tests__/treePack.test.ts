@@ -26,7 +26,7 @@ function sent(index:number){
   return JSON.parse(text.slice(text.lastIndexOf('\n')+1));
 }
 
-async function session(opening:string|null='Shift control'){
+async function session(opening:string|null='Shift control',plan:Partial<tracker.Plan>={}){
   const tree:tracker.Stream={id:'shift',owner_id:'owner',customer:'plant',title:'Shift control',revision:7,
     plan:{...tracker.emptyPlan(),kind:'tree',outcome:'Resolve issues before the next shift',
       conditions:[{id:'visible',text:'Stops are visible'},{id:'decision',text:'The line gets a decision'}],
@@ -35,7 +35,7 @@ async function session(opening:string|null='Shift control'){
       obstacles:[{id:'block',nodes:['decision'],reason:'PRIVATE blocker',events:[]}],
       materials:[{id:'previous',title:'Earlier edition',origin:{title:'Shift control',node:'purpose',revision:7,
         at:'2026-12-19',links:0,pages:[{page:0,node:'record',subject:'Record each stop on the board'}]},
-        pages:[{heading:'Earlier board',body:'Record open stops.',question:'',answer:'PRIVATE trainer key'}]}]}};
+        pages:[{heading:'Earlier board',body:'Record open stops.',question:'',answer:'PRIVATE trainer key'}]}],...plan}};
   const other={...tree,id:'dispatch',title:'Dispatch',plan:{...tree.plan,outcome:'OTHER TREE'}};
   const history:string[]=[];
   let current:WorkspaceDraft|undefined;
@@ -54,12 +54,120 @@ async function session(opening:string|null='Shift control'){
   return {tree,other,send,persist,history,read:()=>current!};
 }
 
-describe('Draft a meeting pack from a saved Lever Tree outside the objective desk',()=>{
+describe('Draft materials from a saved Lever Tree outside the objective desk',()=>{
   beforeEach(()=>{
     ask.mockReset();
     vi.spyOn(tracker,'loadCollections').mockResolvedValue([]);
   });
   afterEach(()=>{vi.restoreAllMocks();});
+
+  const study='Make me a line study for branch 1.1';
+  const split='Add a location column and split bread and dough in kg';
+  const grams='Actually, use grams for both';
+  const subject='Weigh the waste at source';
+  const initial=['Run ID','Waste (kg)'];
+  const separate=(unit:string)=>['Run ID','Location','Bread ('+unit+')','Dough ('+unit+')'];
+  const sheet=(columns:string[])=>({heading:'Waste by run',body:'Weigh each collection once.',columns});
+  const draftStudy=(columns:string[])=>respond({reply:'Use one row per collection.',
+    material:{title:'Line study',pages:[sheet(columns)]}});
+  const bakery=(opening:string|null='Shift control')=>session(opening,{
+    outcome:'Reduce bakery waste',conditions:[{id:'loss',text:'Loss is visible by run'},{id:'trial',text:'Check the trial'}],
+    steps:[{id:'weigh',condition:'loss',what:subject}],obstacles:[{id:'hold',nodes:['weigh'],reason:'PRIVATE reason',events:[]}],
+    materials:[{id:'prior-study',title:'Previous study',origin:{title:'Shift control / 1.1',node:'weigh',subject,
+      at:'2026-12-19',revision:7,links:0},pages:[{...sheet(initial),question:'',answer:'PRIVATE trainer key'}]}]
+  });
+
+  it('keeps both corrections on the original study step and saves one revised edition',async()=>{
+    const s=await bakery();
+    const saved=structuredClone(s.tree.plan);
+    s.history.push('You · Between us, PRIVATE context','Luna · PRIVATE comment');
+    draftStudy(initial);
+    await s.send(study);
+    const first=sent(0);
+    expect(first).toMatchObject({objective:s.tree.title,focus:'1.1',question:study,findings:[]});
+    expect(first.prior).toBeUndefined();
+    expect(first.nodes).toContainEqual(expect.objectContaining({at:'1.1',text:subject}));
+    const origin={node:'weigh',subject,revision:8};
+    expect(s.read().plan.materials?.[0].origin).toMatchObject(origin);
+
+    draftStudy(separate('kg'));
+    await s.send(split);
+    expect(sent(1)).toMatchObject({focus:'1.1',question:split,prior:[sheet(initial)]});
+    expect(s.read().plan.materials?.[0].origin).toMatchObject(origin);
+    draftStudy(separate('g'));
+    await s.send(grams);
+    expect(sent(2)).toMatchObject({focus:'1.1',question:grams,prior:[sheet(separate('kg'))]});
+    expect(s.read()).toMatchObject({dirty:true,materialDraft:true,mapPages:false,base:s.tree});
+    const latest=s.read().plan.materials![0];
+    expect(latest).toMatchObject({origin,pages:[sheet(separate('g'))]});
+    expect(s.tree.plan).toEqual(saved);
+    expect(s.persist).not.toHaveBeenCalled();
+    await s.send('Save it in Documents');
+    expect(s.persist).toHaveBeenCalledTimes(1);
+    expect(s.persist.mock.calls[0][0].base).toBe(s.tree);
+    expect(s.persist.mock.calls[0][0].plan).toEqual({...saved,materials:[latest,...saved.materials!]});
+  });
+
+  it.each(['Make me a line study','Make me a line study for branch 9.9','Make me a line study for branch 1.1 and branch 2'])(
+    'asks for a single existing branch before sending “%s”',async words=>{
+      const s=await bakery();
+      const before=structuredClone(s.read());
+      expect(await s.send(words)).toMatch(/branch|step|condition/i);
+      expect(ask).not.toHaveBeenCalled();
+      expect(s.read()).toEqual(before);
+      expect(s.persist).not.toHaveBeenCalled();
+    });
+
+  it('does not infer the tree from a shared branch number',async()=>{
+    const s=await bakery(null);
+    expect(await s.send(study)).toMatch(/tree/i);
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.read()).toBeUndefined();
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('uses a saved study only with consent and keeps its issuing step on revision',async()=>{
+    const s=await bakery();
+    const revise='Revise the line study to record waste by location';
+    await s.send(revise);
+    expect(ask).not.toHaveBeenCalled();
+    draftStudy(['Run ID','Location','Waste (kg)']);
+    await s.send(revise,'prior-study');
+    expect(sent(0)).toMatchObject({focus:'1.1',question:revise,prior:[sheet(initial)]});
+    expect(s.read().plan.materials?.[0].origin).toMatchObject({node:'weigh',subject});
+    expect(s.read().plan.materials?.[1]).toEqual(s.tree.plan.materials?.[0]);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('refuses a saved study whose issuing step has changed',async()=>{
+    const s=await bakery();
+    s.tree.plan.steps![0].what='Check the oven temperature';
+    expect(await s.send('Revise the line study to add a location column','prior-study')).toMatch(/branch|step/i);
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('keeps a request to conduct a study as a proposed step',async()=>{
+    const s=await bakery();
+    respond({reply:'Proposed step.',edits:[{op:'add',at:'1',text:'Conduct a line study'}]});
+    await s.send('Add a step to conduct a line study under condition 1');
+    expect(ask.mock.calls[0][0].workspace).toBe('tree');
+    expect(s.read().plan.steps?.[1]).toMatchObject({condition:'loss',what:'Conduct a line study'});
+    expect(s.read().plan.materials).toEqual(s.tree.plan.materials);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('does not move an unsaved study to a different branch',async()=>{
+    const s=await bakery();
+    draftStudy(initial);
+    await s.send(study);
+    const before=structuredClone(s.read().plan);
+    await s.send('Make me a line study for branch 2');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read().plan).toEqual(before);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
 
   it('uses the current design discussion and revises one mapped draft before explicit save',async()=>{
     const s=await session();

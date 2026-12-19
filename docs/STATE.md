@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## One study on an ordinary tree · 19 December 2026
+
+Eight added assertions failed on #349. A study request went to tree editing and a correction could lose the previous pages. Workspace chat now binds the edition to the actual step. Verify in luna-tree-study.mjs with a missing step, kg to grams correction, approved paper, simulated uncertain reading, checked zero and saved Evidence. Rehearse the wider board pack separately. Model output and physical capture remain unverified by these fixtures.
+
+The workspace picker and film narration tests each failed once in the same shared browser group on successive releases. Run both in the existing serial group and verify assigned against completed names, preserving the same commands and assertions. This isolates them from competing browser work. The original causes remain uncertain. Release evidence is on #221.
+
 ## From tree discussion to working pages · 19 December 2026
 
 The published #348 browser rehearsal sent a three-page request to the tree editor. Workspace chat now reuses the objective writer on a saved tree without changing its status or creating personal work. The draft needs a valid destination for every page before Save it. Rehearse luna-tree-pack.mjs at 390 and 1440 px. The scripted handover points to a missing branch. Correct it to 2.1.1, revise the deadline, check one write with the previous material intact, reopen Documents and print just the approved board and log. Check luna-tree-review.mjs and luna-tier-revision.mjs alongside it. Scripted replies test application behaviour. Provider judgement and physical phone testing remain separate. See #221 for release evidence.

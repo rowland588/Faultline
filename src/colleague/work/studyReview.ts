@@ -11,6 +11,31 @@ const weight=/^(?:(?:net )?(?:waste|scrap|rejects?|loss|rework)(?: weight)?|weig
 const missing=/^(?:unknown|n\/a|mixed|unassigned|missed|[-—])$/i;
 const groupName=(s:string)=>s.trim().replace(/\s+/g,' ');
 
+// A transfer can appear in both collections. Keep each checked reading
+// beside its row and unit instead of deriving a combined loss.
+function splitWeights(r:Receipt,headings:string[]):Review|undefined{
+  const measures=headings.flatMap((heading,i)=>{
+    const label=/^(.+?)(?:\s*\((kg|g)\)| (kg|g))$/i.exec(heading);
+    if(!label||/\b(?:total|subtotal|per|target|tare|gross|net|input|output|processed|planned|limit)\b|[/%]/i.test(heading))return [];
+    return [{i,name:label[1].replace(/ waste$/i,''),unit:(label[2]||label[3]).toLowerCase()}];
+  });
+  if(measures.length!==2||headings.filter(h=>/\b(?:kg|g)\b/i.test(h)).length!==2)return;
+  const [first,second]=measures;
+  if(first.name.toLowerCase()===second.name.toLowerCase()||first.unit!==second.unit)return;
+  const readings:string[]=[];
+  let gaps=false;
+  for(const {run,cells} of r.rows){
+    const pair=[cells[first.i],cells[second.i]];
+    if(pair.some(v=>v!==''&&!/^\d{1,8}(?:\.\d{1,3})?$/.test(v)))return;
+    if(pair.includes(''))gaps=true;
+    const amounts=pair.map(v=>v===''?'missing':Number(v)+' '+first.unit);
+    readings.push('Row '+run+' · '+first.name+' '+amounts[0]+' · '+second.name+' '+amounts[1]);
+  }
+  return {finding:readings.join('. ')+'.',
+    limit:(gaps?'A blank means a missing reading. Zero records a measurement. ':'')+'The same material could appear at both collection points.',
+    next:'Check transfers before comparing the two streams. Repeat for the same product, duration and throughput.'};
+}
+
 // Use checked rows, never the transcription, excerpt, or other editions.
 // Only rank one explicitly identified waste measure. A total next to its
 // components or kg/h is not another additive observation.
@@ -18,6 +43,8 @@ export function reviewStudy(r:Receipt):Review|undefined{
   if(summary(r).error)return;
   if(hasTotalRow(r))return {finding:'A row appears to be a total.',limit:'Including it may count the same readings twice.',next:'Reconcile the total against the individual entries before comparing them.'};
   const headings=r.columns.map(groupName);
+  const split=splitWeights(r,headings);
+  if(split)return split;
   const index=(pattern:RegExp)=>headings.findIndex(h=>pattern.test(h));
   const where=index(location),kind=index(stream),kg=index(weight);
   const waste=headings.some(h=>/\b(?:waste|scrap|rejects?|rework)\b/i.test(h));

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Issue a study from a saved tree · 19 December 2026
+
+In Luna, open a tree and ask for a line study for branch 1.2. Check the branch shown above the draft. Revise the columns, save, reopen and use Print or revise. Return a sheet checks a photographed edition against the saved tree. Confirm the entries before filing to Evidence. Ask “What came back on branch 1.2?” for the checked result. Printed units apply to each column. Grams and kilograms stay separate.
+
 ## Build a meeting pack from a saved Lever Tree · 19 December 2026
 
 Discuss a tree in workspace chat and ask for a board, handover sheet and escalation log for its branches. Correct the branch beside each page and revise the draft in chat. Save it keeps one edition in Documents and the tree stays in place. Use Print or revise to work with the latest saved pack. Client copy starts with nothing selected. Approve the pages for the meeting before printing them on A3. The room example “Build a shift pack” follows S17 across shifts.
