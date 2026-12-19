@@ -114,3 +114,9 @@ This check covers manual correction and replacement of dated dashboard sheets wi
 [OpenAI run 49088937810](https://github.com/rowland588/Faultline/actions/runs/49088937810) on c276c800, seed 202612130847, one question in a new delivery. [Saved reply](https://github.com/rowland588/Faultline/actions/runs/49088937810/artifacts/16665398043) and [independent key](https://github.com/rowland588/Faultline/actions/runs/49088937810/artifacts/16665118264). One scored turn passed. Posted output was 69,713,112 against 71,664,204 planned. The largest gap was Alder Line 01. The automated score checks both totals, site and line and use of a data tool. Both workbook profile requests succeeded. The earlier profile failure remains unexplained.
 
 The reply still took 27.322 seconds. Six streamed OpenAI requests had a 4.010 second median and 5.237 second maximum. The 13 tool steps included four data queries, a join, a calculation and a chart. The model time dominates. Request-level first words are not a measurement of time to a useful answer. No dashboard save or speech was requested in this turn. Do not repeat this paid delivery.
+
+## 19 December · returns, reversals and missing scale tickets
+
+Run `LUNA_DENSE_REWORK=returns node scripts/acceptance/luna-weekly-dashboard.mjs` with the existing isolated browser fixture. In 8,192 lots of eight, each lot posts 2,500 and 3,750 grams and reverses 1,250 and 500 grams. Two checked zeroes count. Two tickets awaiting a weight do not. The independent key is 36,864 kg from 49,152 readings and 16,384 exclusions out of 65,536. The exclusion notice must survive reload.
+
+Keep the production correction, rejected missing shift, final 136 of 160 good units, 85% attainment, 35 minutes lost and cross-source filter refusal on the same dashboard. This is a correlated deterministic browser regression with synthetic gateway replies. Keep it outside the independent provider denominator. See #221 for dated attempts.

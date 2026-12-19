@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Compare the right runs · 19 December 2026
+
+The correction path previously retained the original basis even when a production ticket changed it. The corrected entry now keeps its own product, process and method text. Original values and earlier basis stay in private revision history on the same reading. Existing unlabelled history stays unlabelled. Changed wording excludes the linked pair until it matches. Never infer comparability from an approximate name. The units, denominator and original baseline link cannot be reassigned by a correction.
+
+Exercise “Check trial impact” in the room. After 6 → 4 becomes 3 → 4 on a numerical amendment, a different product withdraws the comparison. The extended luna-evidence-chat test also keeps a valid 3 → 8 trial, reopens the record, asks a short workspace question and verifies three downloaded packs. Branch result text changes on screen and in selected presentation HTML. Earlier copies and issued PDF files stay fixed. No database migration, server function, new permission or paid run. See #221 for published results.
+
 ## Reassess a corrected trial · 19 December 2026
 
 The old branch result list could show each rate but gave no correction path or conclusion across conflicting trials. Branch Review now retains revisions on the same reading inside the existing owner-scoped plan. Earlier readings entered via Measured amount retain that meaning. A new observation or estimate stays out of ratios. Corrections cover amount, exposure, evidence type and source. A different product, method or time basis needs its own baseline. Monitor ongoing data before claiming a sustained effect.

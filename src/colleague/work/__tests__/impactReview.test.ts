@@ -58,3 +58,56 @@ it('scopes local answers to the named saved branch and excludes them from follow
   expect(ask([row],'Add a test to branch 1.1 of Yield')).toBeUndefined();
   expect(ask([row],'What changed on branch 1.1 of Yield for another client?')).not.toMatch(/Scale A/);
 });
+it('withdraws the false gain on a different recipe and keeps the like-for-like failure',()=>{
+  const edit={...amend,source:'Baking ticket 31',basis:'Seeded loaf 400 g',amount:16};
+  const changed=correctReading(readings,second.id,edit);
+  expect(changed[2].basis).toBe(edit.basis);
+  expect(changed[2].revisions?.[0].basis).toBe(base.basis);
+  expect(compareReadings(base,changed[2])).toBeUndefined();
+  const result=inspect(changed);
+  expect(result).toContain('6 → 9 kg per tonne');
+  expect(result).toMatch(/Worse against baseline/);
+  expect(result).toContain(edit.basis);
+  expect(result).toContain('Baking ticket 31');
+  expect(result).not.toMatch(/6 → 4|Mixed|PRIVATE/);
+  expect(resultLines(changed,'belt',base.subject)[2]).toMatch(/Not comparable.*Seeded loaf/);
+  expect(resultLines(readings,'belt',base.subject)[2]).toContain('6 → 4');
+  const restored=correctReading(changed,second.id,{...edit,basis:base.basis});
+  expect(restored[2].revisions?.map(r=>r.basis)).toEqual([base.basis,edit.basis]);
+  expect(inspect(restored)).toMatch(/Mixed/);
+});
+it('quarantines every unmatched run after a baseline correction, without rewriting the trials',()=>{
+  const changed=correctReading(readings,base.id,{...amend,basis:'Wholemeal 800 g'});
+  expect(changed.slice(1)).toEqual([first,second]);
+  expect(inspect(changed)).not.toMatch(/→|Improved|Worse|Mixed|PRIVATE/);
+  expect(inspect(changed)).toMatch(/Wholemeal 800 g/);
+  expect(inspect(changed)).toContain('White loaf 800 g');
+  expect(inspect(changed)).toMatch(/matched|comparable/i);
+  expect(()=>correctReading(readings,base.id,{...amend,basis:' '})).toThrow();
+  expect(()=>correctReading(readings,base.id,{...amend,basis:'X'.repeat(221)})).toThrow();
+});
+it('can amend just the comparison basis and cannot change units or silently relabel subsequent data',()=>{
+  const changed=correctReading(readings,base.id,{...amend,amount:24,source:base.source,basis:'Wholemeal'});
+  const repeated=correctReading(changed,base.id,amend);
+  expect(repeated[0].basis).toBe('Wholemeal');
+  expect(repeated[0].revisions?.[1].basis).toBe('Wholemeal');
+  expect(repeated[0].unit).toBe('kg');
+  expect(repeated[0].per).toBe('tonne');
+});
+it('answers a natural impact question and retains the question while clarifying one missing tree',()=>{
+  const ask=(words:string,history:string[]=[],rows=[row])=>workspaceImpact(rows,'owner','Sample Bakery',words,history);
+  const words='Has 1.1 made any difference?';
+  const clarify=ask(words);
+  expect(clarify).toMatch(/Which.*tree/i);
+  const history=['You · '+words,'Luna · '+clarify];
+  expect(ask('Yield',history)).toContain('Mixed results');
+  expect(ask('Yield',history,[row,{...row,id:'twin'}])).not.toMatch(/Scale A/);
+  expect(ask('Yield',history,[{...row,customer:'another'}])).toBeUndefined();
+  expect(ask('Tell me about bearings',history)).toBeUndefined();
+  expect(ask('Has yield improved to 1.1?')).toBeUndefined();
+  expect(ask('Has Yield 1.1 actually helped?')).toContain('6 → 4');
+  expect(ask('Did branch 1.1 of Yield make a difference?')).toContain('6 → 9');
+  expect(ask('Did branch 1.1 and 1.2 of Yield improve?')).not.toMatch(/Scale A/);
+  expect(ask('Did the 1.1 kg change improve yield?')).toBeUndefined();
+  expect(ask('Make an improvement plan for branch 1 of Yield')).toBeUndefined();
+});

@@ -309,13 +309,15 @@ export async function demoAnswer(
       date:'2026-12-01',at:'2026-12-01T12:00:00Z',basis:'Same conveyor and product',higher:false,amount:12,exposure:2,source:'Log A',change:''};
     const trial={...base,id:'b',baseline:'a',date:'2026-12-02',amount:12,exposure:3,source:'Log B',change:'Feed check'};
     const [fixed]=correctReading([base,trial],'a',{amount:6,exposure:2,source:'Checked log',why:'Duplicate entry',at:'2026-12-03T12:00:00Z'});
+    const [,other]=correctReading([fixed,trial],'b',{amount:12,exposure:3,source:'Production ticket',basis:'Different product',why:'Checked ticket',at:'2026-12-04T10:00:00Z'});
+    if(compareReadings(fixed,other))return null;
     const before=compareReadings(base,trial),after=compareReadings(fixed,trial);
     if(!before||!after)return null;
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the feed check help?',rows:[
       {label:'First reading',value:before.before+' → '+before.after+' min per hour · '+before.direction},
       {label:'Duplicate removed',value:after.before+' → '+after.after+' min per hour · '+after.direction},
-      {label:'Next check',value:'Compare the first alarm with upstream feed and buffer level.'}
-    ]},words:'The original log counted a stop twice. After correction the trial looks worse. Check whether the buffer emptied before the alarm. Keep approved settings unchanged.'};
+      {label:'Different product confirmed',value:'Comparison withdrawn. Find a run with the same product and time basis.'}
+    ]},words:'The original log counted a stop twice. Correcting it made the trial look worse. Then the production ticket showed a different product. Withhold the verdict until we can compare matching runs.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[
