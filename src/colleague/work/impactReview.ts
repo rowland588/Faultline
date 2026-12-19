@@ -9,7 +9,8 @@ import type {Stream} from './tracker';
 
 // Source wording is data. Never forward this private, local answer as chat history.
 const prefix='Branch check · ';
-export const discussionOnly=(lines:string[])=>lines.filter(line=>!line.startsWith('Luna · '+prefix));
+export const isBranchAnswer=(line:string)=>line.startsWith('Luna · '+prefix);
+export const discussionOnly=(lines:string[])=>lines.filter(line=>!isBranchAnswer(line));
 const fmt=(n:number)=>Number(n.toPrecision(6)).toString();
 function check(base:Reading){
   const metric=base.metric.toLowerCase();

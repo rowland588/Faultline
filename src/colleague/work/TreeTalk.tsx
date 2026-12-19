@@ -1,3 +1,4 @@
+import {isBranchAnswer} from './impactReview';
 import {commercialChecks,figures} from './commercial';
 import {useDeviceReader} from '../deviceReader';
 import {inspectBranch,type BranchFacts} from './branchContext';
@@ -48,9 +49,24 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   const current=work?undefined:outline(plan).find(n=>n.id===selected);
 
   const follow=useRef(draft?.follow??true);
+  const lastReply=useRef<HTMLParagraphElement>(null);
+  const seen=useRef(history.length);
   useEffect(()=>{
     const el=log.current;
-    if(el)el.scrollTop=follow.current?el.scrollHeight:(draft?.top||0);
+    if(!el)return;
+    // The branch card follows the conversation and can fill a phone screen.
+    // Land on the new answer once. Keep the reader's position on reopening.
+    if(!busy){
+      const added=history.length>seen.current;
+      seen.current=history.length;
+      if(added&&follow.current&&lastReply.current&&isBranchAnswer(history[history.length-1])){
+        el.scrollTop+=lastReply.current.getBoundingClientRect().top-el.getBoundingClientRect().top;
+        follow.current=false;
+        if(draft){draft.top=el.scrollTop;draft.follow=false;}
+        return;
+      }
+    }
+    el.scrollTop=follow.current?el.scrollHeight:(draft?.top||0);
   },[history,pending,partial,draft,busy]);
   useEffect(()=>()=>{request.current?.abort();ear.current?.abort();ear.current=undefined;},[scope]);
   useEffect(()=>{setListening(false);},[scope]);
@@ -181,7 +197,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
       {!history.length&&compose&&<div className="wa-start"><b>What are we working on?</b>
         <span>Tell me what to create or change. You’ll see a draft before you save.</span></div>}
       {!history.length&&!compose&&<p>{brief&&selected?'Ask what changed or which explanation to test. Linked extracts and readings stay local unless you include them.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
-      {history.map((s,i)=><p key={i} className={compose&&s.startsWith('You · ')?'wa-mine':undefined}>{s}</p>)}
+      {history.map((s,i)=><p key={i} ref={i===history.length-1?lastReply:undefined} className={compose&&s.startsWith('You · ')?'wa-mine':undefined}>{s}</p>)}
       {calculation&&figures(calculation)&&<section className="mw-checks" aria-label="Decision checks">
         <b>From your figures · {calculation.rate||calculation.ceiling||calculation.comparison?'requirements to verify':'check the basis'}</b>
         {[calculation.rate,calculation.ceiling,calculation.contribution,calculation.comparison,calculation.question].map(line=>line&&<div key={line}>{line}</div>)}

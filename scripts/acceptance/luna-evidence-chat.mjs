@@ -744,6 +744,13 @@ try {
   await sayObjective('What changed on branch 1.2?');
   const replyLine=assistant.locator('p').filter({hasText:/^Luna · /}).last();
   await replyLine.waitFor({timeout:9000});
+  await page.waitForFunction(()=>{
+    const log=document.querySelector('.wa-panel .vt-log');
+    const top=log?.querySelector(':scope > p:last-of-type')?.getBoundingClientRect().top;
+    if(!log||top==null)return false;
+    const box=log.getBoundingClientRect();
+    return top>=box.top-2&&top+36<=Math.min(box.bottom,innerHeight);
+  },undefined,{timeout:4000});
   const checkedAnswer=await replyLine.innerText();
   assert.match(checkedAnswer,/Branch check · Tier meeting design 1\.2/);
   assert.ok(checkedAnswer.includes(ref));
