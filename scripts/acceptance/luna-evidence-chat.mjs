@@ -583,6 +583,30 @@ try {
   await sayObjective('Branch 1.2, make me a waste check for the team. Keep it simple, location and kg.');
   await assistant.getByText('Waste check · Review draft').waitFor();
   await assistant.getByText('Luna · Keep bread and dough separate. Use one row per collection.',{exact:true}).waitFor();
+  const beforeInterruption=calls.length;
+  const pendingText='Keep the dispatch door observation separate';
+  await box.fill(pendingText);
+  await assistant.getByLabel('Close workspace assistant').click();
+  await card.getByText(/Unfinished draft/).waitFor();
+  const wasteCard=objectives.locator('.obj-grid > article').filter({hasText:'Waste control'});
+  await wasteCard.getByRole('button',{name:'Work with Luna'}).click();
+  assert.equal(await box.inputValue(),'');
+  assert.doesNotMatch(await assistant.innerText(),/Waste check · Review draft|dispatch door observation/);
+  await box.fill('Check a different issue first');
+  await assistant.getByLabel('Close workspace assistant').click();
+  await click('Luna');
+  assert.equal(await box.inputValue(),'');
+  assert.equal(await assistant.getByRole('region',{name:'Objective Lever Tree'}).count(),0);
+  await box.fill('An unrelated question for later');
+  await assistant.getByLabel('Close workspace assistant').click();
+  await card.getByRole('button',{name:'Work with Luna'}).click();
+  assert.equal(await box.inputValue(),pendingText);
+  await assistant.getByText('Waste check · Review draft').waitFor();
+  console.log('PASS parked a draft mid-edit, opened a second objective and general chat, recovered text and proposal');
+  await sayObjective('Who has the sheet on branch 1.1?');
+  await assistant.locator('p').filter({hasText:/Luna · Branch check .*1\.1/}).filter({hasText:'Synthetic lead'}).waitFor();
+  assert.equal(calls.length,beforeInterruption);
+  await assistant.getByText('Waste check · Review draft').waitFor();
   await sayObjective('Put that in documents and I’ll print it off');
   await assistant.getByText('Waste check · Document, slides or video').waitFor();
   const issuedSheet=newPlan().materials[0],ref=issuedSheet.id.replaceAll('-','').slice(0,8).toUpperCase();
@@ -600,12 +624,15 @@ try {
   assert.ok(issuedHtml.includes('class="run-fields"><span>Run ID</span>')&&!issuedHtml.includes('Shift: ___'));
   assert.ok(issuedHtml.includes(ref)&&issuedHtml.includes('Waste (kg)')&&issuedHtml.includes('<table'));
   await sheetPicker.getByRole('button',{name:'Back to private edition'}).click();
-  await issuedStudy.getByText('Record handover').click();
-  await issuedStudy.getByLabel('Who is doing this?').fill('Sample observer');
-  await issuedStudy.getByLabel('Return date').fill('2027-02-05');
-  await issuedStudy.getByLabel('Handover status').selectOption('In progress');
-  await issuedStudy.getByRole('button',{name:'Save handover'}).click();
-  await issuedStudy.locator(':scope > summary').getByText(/In progress · Sample observer/).waitFor();
+  const adHoc=process.env.LUNA_AD_HOC_RETURN==='1';
+  if(!adHoc){
+    await issuedStudy.getByText('Record handover').click();
+    await issuedStudy.getByLabel('Who is doing this?').fill('Sample observer');
+    await issuedStudy.getByLabel('Return date').fill('2027-02-05');
+    await issuedStudy.getByLabel('Handover status').selectOption('In progress');
+    await issuedStudy.getByRole('button',{name:'Save handover'}).click();
+    await issuedStudy.locator(':scope > summary').getByText(/In progress · Sample observer/).waitFor();
+  }
   if(await toggle.isVisible())await toggle.click();
   await assistant.getByLabel(/Use the pages of/).check();
   await sayObjective('Make a different edition for the next shift');
@@ -621,7 +648,7 @@ try {
     return canvas.toDataURL().split(',')[1];
   },ref);
   const returnPhoto=Buffer.from(printed,'base64');
-  let uploads=0,transcriptions=0;
+  let uploads=0,transcriptions=0,discussions=0;
   await page.route('**/storage/v1/object/**',async r=>{
     const req=r.request();
     assert.match(req.url(),/consultant-evidence/);
@@ -637,6 +664,11 @@ try {
     const data=r.request().postDataJSON();
     if(!data.images?.length){
       const input=JSON.stringify(data.turns);
+      discussions++;
+      if(input.includes('How should I organise tomorrow')){
+        assert.doesNotMatch(input,/checkedReview|Packing recorded|Synthetic lead|Sample observer|Branch check ·/);
+        return r.fulfill({json:{ok:true,reply:JSON.stringify({reply:'Check the team’s availability first.'})}});
+      }
       assert.match(input,/Which collection should I trace from the returned sheet/);
       assert.match(input,/checkedReview/);
       assert.match(input,/Packing recorded 2.4 kg of 3.5 kg \(68.6%\)/);
@@ -686,8 +718,11 @@ try {
   assert.match(returned.excerpt,/3.5 kg recorded/);
   assert.deepEqual(newPlan().evidenceLinks[branchId],[returned.key]);
   assert.equal(newPlan().materials[1].id,issuedSheet.id);
-  assert.equal(newPlan().handoffs[0].status,'Returned');
-  assert.equal(newPlan().handoffs[0].document,issuedSheet.id);
+  if(adHoc)assert.ok(!newPlan().handoffs.some(h=>h.document===issuedSheet.id));
+  else{
+    assert.equal(newPlan().handoffs[0].status,'Returned');
+    assert.equal(newPlan().handoffs[0].document,issuedSheet.id);
+  }
   assert.equal(newPlan().handoffs.find(h=>h.document===sheet.id).status,'In progress');
   assert.deepEqual(newPlan().actions,[]);
   await assistant.getByRole('button',{name:'Return a sheet'}).click();
@@ -705,6 +740,33 @@ try {
   await panel.getByText('Checked readings · 3 rows',{exact:true}).click();
   await panel.getByText(/Packing recorded 2.4 kg of 3.5 kg/).waitFor();
   await click('My work');await card.getByRole('button',{name:'Work with Luna'}).click();
+  const beforeCheck=structuredClone(newPlan()),beforeCalls=calls.length;
+  await sayObjective('What changed on branch 1.2?');
+  const replyLine=assistant.locator('p').filter({hasText:/^Luna · /}).last();
+  await replyLine.waitFor({timeout:9000});
+  const checkedAnswer=await replyLine.innerText();
+  assert.match(checkedAnswer,/Branch check · Tier meeting design 1\.2/);
+  assert.ok(checkedAnswer.includes(ref));
+  if(adHoc)assert.doesNotMatch(checkedAnswer,/Sample observer|Synthetic lead/);
+  else assert.match(checkedAnswer,/Returned · Sample observer/);
+  assert.match(checkedAnswer,/Packing recorded 2\.4 kg of 3\.5 kg/);
+  assert.match(checkedAnswer,/per tonne/);
+  assert.doesNotMatch(checkedAnswer,/Improved|Worse|Synthetic lead/);
+  await assistant.getByLabel('Latest returned study').getByRole('button',{name:'Use these readings in chat'}).click();
+  await sayObjective('Who has the sheet on branch 1.1?');
+  const inFlight=await replyLine.innerText();
+  assert.match(inFlight,/In progress · Synthetic lead/);
+  assert.match(inFlight,/2027-02-03/);
+  assert.doesNotMatch(inFlight,/Packing|Sample observer|3\.5 kg/);
+  assert.equal(await assistant.getByLabel('Latest returned study').count(),0);
+  assert.equal(calls.length,beforeCalls);
+  assert.equal(discussions,1);
+  assert.deepEqual(newPlan(),beforeCheck);
+  await sayObjective('How should I organise tomorrow morning?');
+  await assistant.getByText(/Check the team’s availability first/).waitFor();
+  assert.equal(discussions,2);
+  assert.equal(await readFile(await issuedDownload.path(),'utf8'),issuedHtml);
+  console.log('PASS open objective after reload, checked edition on 1.2, separate 1.1 handover, no model call or write');
   console.log('PASS return on 1.2, original, version mismatch, corrected kg, no duplicate photo or reading, evidence on reload');
   await assistant.getByLabel('Close workspace assistant').click();
   await click('Documents');

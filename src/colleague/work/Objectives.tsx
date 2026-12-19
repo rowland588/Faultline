@@ -9,9 +9,9 @@ import {Materials} from './Materials';
 import type {Stream} from './tracker';
 
 type Props={client:string;trees:Stream[];set:(row:Stream,chosen:boolean)=>Promise<void>;draft:(tree:TreeDraft)=>void;
-  discuss:(row:Stream)=>void;open:(row:Stream,node:string)=>void;busy:boolean};
+  paused:(id:string)=>boolean;discuss:(row:Stream)=>void;open:(row:Stream,node:string)=>void;busy:boolean};
 
-export function Objectives({client,trees,set,draft,discuss,open,busy}:Props){
+export function Objectives({client,trees,set,draft,discuss,paused,open,busy}:Props){
   const selected=trees.filter(s=>s.plan.objective);
   const other=trees.filter(s=>!s.plan.objective);
   const [adding,show]=useState(false);
@@ -57,7 +57,7 @@ export function Objectives({client,trees,set,draft,discuss,open,busy}:Props){
           </select>
         </label>}
       </div>
-      <small>{pending?'Drafting your starting tree…':'Start with one piece of work. Review the draft before saving, or use a tree you already have.'}</small>
+      <small>{pending?'Drafting your starting tree…':'Start with one piece of work or use an existing tree. For a quick question or a one-off document, use Luna above without a tree.'}</small>
       {issue&&<p role="alert">{issue} <button type="button" disabled={busy||!question.trim()} onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button></p>}
     </div>}
     <div className="obj-grid">{selected.map(row=>{
@@ -65,6 +65,7 @@ export function Objectives({client,trees,set,draft,discuss,open,busy}:Props){
       return <article key={row.id}>
         <h4>{row.title}</h4>
         <p>{row.plan.outcome}</p>
+        {paused(row.id)&&<small>Unfinished draft · reopen with Luna before leaving this workspace</small>}
         {row.plan.target&&<small>{levelText(row.plan)}</small>}
         <button type="button" className="obj-step" onClick={()=>open(row,step.node)}><small>{step.lead}</small>{step.text} ›</button>
         <div className="obj-actions">

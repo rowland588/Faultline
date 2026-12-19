@@ -8,7 +8,7 @@ import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
-import {WorkspaceLuna,newSession} from './WorkspaceLuna';
+import {WorkspaceLuna,newSession,type WorkspaceSession} from './WorkspaceLuna';
 import {setting,readLayout} from './WorkspaceStudio';
 import {reviewWorkspace,sections,type Layout} from './workspaceReview';
 import {AttachedWork,ConnectWork,SupportingWork} from './DependencyPanel';
@@ -87,20 +87,31 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [title,setTitle]=useState('');
   const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
   const [assistant,setAssistant]=useState<'Ask'|'Briefing'>();
-  const [session,resetSession]=useState(newSession);
+  // Thread drafts live only for this open customer workspace. The header
+  // resumes general work and each objective card resumes its own thread.
+  const [session,setActiveThread]=useState(newSession);
+  const [threads,setThreads]=useState(()=>new Map<string,WorkspaceSession>());
+  const resetSession=useCallback(()=>{setThreads(new Map());setActiveThread(newSession());},[]);
+  const switchThread=(next:WorkspaceSession)=>{
+    setThreads(prev=>new Map(prev).set(session.objective||'',session));
+    setActiveThread(next);
+  };
   const [workDraft,resetDraft]=useState({input:''});
   const [compact,setCompact]=useState(()=>window.matchMedia('(max-width:1049px)').matches);
   const layoutKey=setting(owner,customerKey(client));
   const [config,configure]=useState(()=>readLayout(layoutKey));
   const launchLuna=useRef<HTMLButtonElement>(null);
-  const closeAssistant=()=>{setAssistant(undefined);requestAnimationFrame(()=>launchLuna.current?.focus());};
+  const closeAssistant=()=>{
+    if(session.objective)switchThread(threads.get('')||newSession());
+    setAssistant(undefined);requestAnimationFrame(()=>launchLuna.current?.focus());
+  };
   useEffect(()=>{
     const media=window.matchMedia('(max-width:1049px)');
     const sync=()=>setCompact(media.matches);
     media.addEventListener('change',sync);
     return ()=>media.removeEventListener('change',sync);
   },[]);
-  useEffect(()=>{configure(readLayout(layoutKey));setAssistant(undefined);resetSession(newSession());},[layoutKey]);
+  useEffect(()=>{configure(readLayout(layoutKey));setAssistant(undefined);resetSession();},[layoutKey,resetSession]);
   const applyLayout=(l:Layout)=>{
     try{localStorage.setItem(layoutKey,JSON.stringify(l));configure(l);return true;}
     catch{return false;}
@@ -147,11 +158,11 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   };
   useEffect(()=>{
     const end=()=>{if(review.current && !review.current.closed)review.current.close();};
-    const close=()=>{visit(undefined);setAssistant(undefined);resetSession(newSession());generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
+    const close=()=>{visit(undefined);setAssistant(undefined);resetSession();generation.current++;setDiscuss(false);setVisual(false);setPage('list');setReady(false);setRows([]);setBin([]);setPicked(new Set());dialog.current?.close();end();};
     const off=onActiveClient(close);
     window.addEventListener('pagehide',end);
     return ()=>{off();close();window.removeEventListener('pagehide',end);};
-  },[]);
+  },[resetSession]);
   useEffect(()=>{
     const el=dialog.current;
     if(!el?.open)return;
@@ -180,7 +191,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     setNotice(undefined);
   };
   const open=(target?:Destination)=>{
-    setAssistant(undefined);resetSession(newSession());setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -243,11 +254,17 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     finally{if(n===generation.current)setBusy(false);}
   };
   const discussObjective=(row:Stream)=>{
-    if(session.objective===row.id&&session.item?.base?.revision===row.revision){setAssistant('Ask');return;}
-    if(session.item?.dirty||session.draft.input.trim()){
-      setError('Save or discard the current draft in Luna before changing objectives.');setAssistant('Ask');return;
+    const previous=session.objective===row.id?session:threads.get(row.id);
+    const base=previous?.item?.base;
+    if(previous&&base?.id===row.id&&base.owner_id===owner&&base.customer===customerKey(client)&&
+      (base.revision===row.revision||previous.item?.dirty)){
+      // A stale unsaved proposal can still be inspected. currentVersion and
+      // the revision check on save refuse to overwrite a newer edition.
+      switchThread(previous);
+    }else{
+      const draft={input:previous?.draft.input||''};
+      switchThread({...newSession(),objective:row.id,draft,item:{base:row,owner,customer:customerKey(client),title:row.title,plan:row.plan,dirty:false}});
     }
-    resetSession({...newSession(),objective:row.id,item:{base:row,owner,customer:customerKey(client),title:row.title,plan:row.plan,dirty:false}});
     setAssistant('Ask');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -619,6 +636,10 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         </>:<>
           {view==='Workstreams'&&filter==='Open'&&isWork&&<Objectives key={layoutKey} client={client}
             trees={plans.filter(s=>s.plan.kind==='tree')} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective}
+            paused={id=>{
+              const thread=threads.get(id);
+              return !!(thread?.item?.dirty||thread?.draft.input.trim());
+            }}
             draft={proposal=>{
               edit(undefined,true);setTitle(proposal.title);
               setPlan(populate({...emptyPlan(),kind:'tree',objective:true},proposal));setVisual(true);

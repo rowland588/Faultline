@@ -1,3 +1,6 @@
+import {branchReturns,reviewStudy} from './studyReview';
+import {code} from './returnedStudy';
+import type {Finding} from './collection';
 import {compareReadings,measured,validReading,type Reading} from './branchResults';
 import {customerKey} from '../../lib/customers';
 import {outline} from './branches';
@@ -92,4 +95,58 @@ export function workspaceImpact(rows:Stream[],owner:string,client:string,words:s
   const row=matches[0],branch=outline(row.plan).find(n=>n.key===key);
   if(!branch)return 'I couldn’t find branch '+key+' on '+row.title+'. Which branch did you mean?';
   return prefix+row.title+' '+key+' · '+branch.text+'\n'+impactReview(row.plan.readings||[],branch.id,branch.text);
+}
+
+// Only resolve a short, self-contained question in the objective that is
+// actually open. A title, instruction or second target takes the normal path.
+export function objectiveQuestion(words:string){
+  const text=words.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/\s+/g,' ');
+  const target=/\b(?:branch|condition|step)\s+(\d+(?:\.\d+)*)\b|\b(\d+\.\d+(?:\.\d+)*)\b/.exec(text);
+  const key=target?.[1]||target?.[2];
+  const subject=target?text.replace(target[0],'@').replace(/^@[, :–-]+/,'').replace(/ (?:on|for|at|under) @$/,'').replace(/ @$/,'').trim():text;
+  if(privateBoundary(words))return;
+  if(/^(?:who has (?:it|the sheet|this sheet)|who is doing (?:it|this)|when is (?:it|the sheet) due(?: back)?|(?:has|is) (?:it|the sheet) (?:back|returned)|handover status)$/.test(subject))
+    return {key,kind:'handover'} as const;
+  if(/^(?:what (?:did|does) (?:the |this )?(?:returned |completed )?(?:sheet|study) (?:show|say|tell us)|what came back|show (?:me )?(?:the )?(?:returned sheet|checked readings))$/.test(subject))
+    return {key,kind:'return'} as const;
+  if(localImpactQuestion(subject)||/^(?:did|has|is|was) @ (?:work|worked|help|helped|better|effective|(?:make|made) (?:a|any) difference)$/.test(subject))
+    return {key,kind:'impact'} as const;
+}
+
+export function objectiveReview(row:Stream,node:string,query:NonNullable<ReturnType<typeof objectiveQuestion>>,findings:Finding[]){
+  const branch=outline(row.plan).find(n=>query.key?n.key===query.key:n.id===node);
+  if(!branch||branch.id==='purpose')return;
+  const id=branch.id;
+  const sheets=(row.plan.materials||[]).filter(m=>m.origin?.node===id);
+  const handover=(document:string)=>row.plan.handoffs?.find(h=>h.node===id&&h.document===document);
+  const label=(document:string)=>{
+    const h=handover(document);
+    return code(document)+(h?' · '+h.status+' · '+h.who+(h.status!=='Returned'&&h.due?' · due '+h.due:''):'');
+  };
+  const header=prefix+row.title+' '+branch.key+' · '+branch.text;
+  const parts=[header];
+  if(query.kind==='handover'){
+    const issued=sheets.filter(m=>handover(m.id));
+    for(const m of issued)parts.push(m.title+' · '+label(m.id));
+    if(!issued.length)parts.push('No handover recorded for this branch.');
+  }else{
+    const returns=branchReturns(row,id,findings);
+    const latest=returns[0]?.receipt;
+    if(latest){
+      const material=sheets.find(m=>m.id===latest.document);
+      const review=reviewStudy(latest);
+      parts.push((returns.length>1?'Most recently filed · ':'')+material?.title+' · '+label(latest.document));
+      if(material?.origin?.subject!==branch.text)parts.push('Check the original wording before using this sheet for the current branch.');
+      else if(!review)parts.push('Check the returned entries in Evidence before using these figures.');
+      else parts.push(review.finding+' '+review.limit,review.next);
+    }else if(query.kind==='return'){
+      parts.push('No matching checked sheet is linked to this branch. Check Evidence or choose Return a sheet.');
+    }
+    if(query.kind==='impact'){
+      const readings=row.plan.readings||[];
+      if(latest&&!readings.some(r=>r.node===id))parts.push('The return alone cannot establish improvement. Compare matched before and after readings.');
+      else parts.push(impactReview(readings,id,branch.text));
+    }
+  }
+  return {id,message:parts.join('\n\n')};
 }
