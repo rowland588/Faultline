@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Build a meeting pack from a saved Lever Tree · 19 December 2026
+
+Discuss a tree in workspace chat and ask for a board, handover sheet and escalation log for its branches. Correct the branch beside each page and revise the draft in chat. Save it keeps one edition in Documents and the tree stays in place. Use Print or revise to work with the latest saved pack. Client copy starts with nothing selected. Approve the pages for the meeting before printing them on A3. The room example “Build a shift pack” follows S17 across shifts.
+
 ## Check a branch when a report contradicts a measured trial · 19 December 2026
 
 On a saved branch use Check impact, then Ask Luna. When a reported estimate or observation for the same change points against a matched measured trial, the review flags the source and asks for both totals to be checked. Only measured readings contribute to the verdict. Make a brief from this reply preserves the reviewed wording across up to ten sections. Save to Documents keeps the private edition on the branch. Select and approve any client content separately. Later corrections update the comparison and retain the earlier edition.

@@ -18,6 +18,15 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows[3].value).toContain('downstream blockage');
     expect(answer?.analysis?.rows[4].value).toContain('Verify the stop minutes');
   });
+  it('follows one issue from board to escalation and back to the line',async()=>{
+    const words='Build a shift pack';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.analysis?.rows.map(row=>row.value)).toEqual([
+      expect.stringMatching(/S17.*Three stops/),expect.stringMatching(/S17.*13:45/),expect.stringMatching(/S17.*14:30/)
+    ]);
+    expect(answer?.words).toContain('Choose which pages');
+  });
   it('shows the proposal boundary for an existing tree',async()=>{
     const words='Edit a saved tree';
     expect(demoVoiceChoice(words)).toBe(true);
