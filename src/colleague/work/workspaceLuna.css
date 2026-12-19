@@ -55,6 +55,7 @@
 /* Keep the conversation in view when the mobile keyboard is up. */
 .mw .wa-identity{justify-content:flex-start;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
 .mw .wa-identity>div{flex:1;min-width:0;overflow-wrap:anywhere}
+small[data-draft-sync]{display:block}
 .mw .wa-identity h3{margin:2px 0}
 .mw .wa-identity button,.mw .wa-menu button{font-size:14px;min-height:44px}
 .mw .wa-identity button{border:0;background:transparent;box-shadow:none;color:var(--accent)}

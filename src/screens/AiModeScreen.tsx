@@ -180,6 +180,7 @@ import { ChartCard, ReplyCharts, ReportCard, ReportDocument, ResultTable } from 
 import { figuresSaid, markFigures } from '../colleague/figureCheck';
 import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../colleague/notebook';
 import { getWorkspace } from '../db/workspaces';
+import { DraftStatus, useChatHandoff } from '../colleague/work/Handoff';
 import { customerKey } from '../lib/customers';
 import { activeClientNow, chosenClient, clientScope, onActiveClient, useStoredClient } from '../lib/activeClient';
 import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
@@ -892,6 +893,7 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
   const typedQuestion = useRef(false);
   const photoQuestion = useRef<ReturnType<typeof photoDraft>>();
   const setBox = (text: string, typed = false) => {
+    if (typed || (!text && typedQuestion.current)) handoff.write(text);
     typedQuestion.current = typed && !!text.trim();
     typingRef.current = text;
     if (!text.trim()) spoken.current = false;
@@ -902,6 +904,12 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
   // recent typed text, never an interim recognition, suggestion or model reply.
   const viewer = session?.user.id;
   const customer = study ? customerOfChat(study, id => lines.find(l => l.id === id)?.clientName ?? '') : '';
+  const lastTurn = turns[turns.length - 1];
+  const folder = (study && folderIdOf(study)) || '';
+  const canResume = viewer && study && lastTurn && !lastTurn.struck &&
+    photoDraft(viewer, study, customer, folder, cur?.id || '', lastTurn);
+  const handoff = useChatHandoff(canResume ? viewer : '', customer, canResume ? study.id + ':' + lastTurn.id : '',
+    JSON.stringify([folder,cur?.id || '',lastTurn?.id]));
   useLayoutEffect(() => {
     const next = photoDraft(viewer, study, customer, (study && folderIdOf(study)) || '', cur?.id || '', turns[turns.length - 1]);
     const before = photoQuestion.current;
@@ -3860,6 +3868,11 @@ function Conversation({ workspaceRequest, canLeave, id, start, manualLineId, onM
             )}
             {attachAbilities && !wb?.p && <ConnectionAbilities kind={attachAbilities} />}
             {imported && <p className="ai-imported" data-imported role="status">{imported} <button type="button" className="b ghost" aria-label="Close" onClick={() => setImported(null)}>×</button></p>}
+            {handoff.saved && !typing && !listening && !roomOn &&
+              <button type="button" className="linkish" onClick={() => { setBox(handoff.saved, true); box.current?.focus(); }}>Continue typing · {handoff.saved.slice(0,48)}</button>}
+            {handoff.error ? <small role="alert">Check other tabs and storage before leaving this draft.</small> :
+              (typedQuestion.current || handoff.sync.delivery==='conflict') &&
+              <DraftStatus {...handoff.sync} resolved={text=>setBox(text,true)}/>}
             <div className="ai-box-wrap">
               <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
                 placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}

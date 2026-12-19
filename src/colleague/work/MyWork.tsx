@@ -8,7 +8,8 @@ import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
-import {deviceThreads,type Resume} from './returnPoint';
+import type {Resume} from './returnPoint';
+import {useHandoff,DraftStatus} from './Handoff';
 import {WorkspaceLuna,newSession,type WorkspaceSession} from './WorkspaceLuna';
 import {setting,readLayout} from './WorkspaceStudio';
 import {reviewWorkspace,sections,type Layout} from './workspaceReview';
@@ -90,7 +91,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [assistant,setAssistant]=useState<'Ask'|'Briefing'>();
   // A cold start offers one private return point after the customer records
   // have loaded. An explicit destination always wins over a previous chat.
-  const journal=useMemo(()=>deviceThreads(owner,client),[owner,client]);
+  const handoff=useHandoff(owner,client);
+  const {journal}=handoff;
   const [continuation,offer]=useState<Resume>();
   const [storageIssue,warn]=useState('');
   const checkpoint=useCallback((thread:WorkspaceSession)=>{
@@ -412,6 +414,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     if(current&&cleanTree)prepareTree(current);else void save(true);
   }}>{cleanTree?'Present this tree':'Save and present this tree'}</button></>:null;
   const link=links.find(l=>l.id===plan.dashboard);
+  const draftStatus=<DraftStatus {...handoff} resolved={()=>{
+    setAssistant(undefined);reload(undefined,true);
+  }} retry={()=>{if(!assistant)reload(undefined,true);else void journal.flush();}}/>;
   const personal=workSources(rows,owner,customerKey(client));
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
   const removedTrees=[...bin.filter(s=>s.plan.kind==='tree'),...personal.filter(s=>s.plan.removedTree)];
@@ -535,7 +540,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
           edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
-        {ready&&assistant&&<WorkspaceLuna checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
+        {ready&&assistant&&<WorkspaceLuna draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
           setBusy(true);
@@ -551,6 +556,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&(compact||!!session.objective)&&ready;}}>
+        {ready&&!assistant&&(handoff.delivery==='conflict'||(continuation&&handoff.delivery==='local'))&&draftStatus}
         {!assistant&&storageIssue&&<p role="alert">{storageIssue}</p>}
         {ready&&!assistant&&continuation&&(tab==='home'||tab==='work')&&<button type="button" className="mw-resume"
           onClick={()=>{

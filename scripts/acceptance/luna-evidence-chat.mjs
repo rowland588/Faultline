@@ -1,3 +1,4 @@
+import {privateDrafts} from '../lib/returnPointFixture.mjs';
 import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ const {page}=t;
 const rows=[];
 try {
   await t.seed();
+  const draftRows=await privateDrafts(page);
   await page.evaluate(async()=>{
     const {addCustomer}=await import('/src/lib/customers.ts');
     const {setActiveClient}=await import('/src/lib/activeClient.ts');
@@ -606,6 +608,8 @@ try {
   const tomorrow=pendingText+' tomorrow';
   const unopened=structuredClone(newPlan());
   await box.fill(tomorrow);
+  await page.waitForFunction(()=>!!document.querySelector('.wa-panel [data-draft-sync="synced"]'));
+  assert.ok(draftRows.some(row=>row.channel==="work"&&row.payload.draft.input===tomorrow));
   await page.reload();await workspaceDoor(page);
   await panel.getByRole('button',{name:/Continue with Luna · Tier meeting design/}).click();
   await assistant.getByText('Waste check · Review draft').waitFor();
