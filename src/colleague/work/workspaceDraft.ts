@@ -1,3 +1,4 @@
+import {needsPlacement,pageLinks,revisionPages} from './materialBranches';
 import {workspaceTarget} from './treeTarget';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
 import type {Finding} from './collection';
@@ -16,7 +17,7 @@ import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal} from './workAdvice';
 
 export type WorkspaceDraft={
-  owner:string; customer:string; base?:Stream; materialDraft?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
+  owner:string; customer:string; base?:Stream; materialDraft?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
 export type Choice={kind:string;ids:string[];edit?:{request:string;versions:Record<string,number>}};
@@ -160,6 +161,9 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'That is a different type of work. Nothing saved.';
     if(!current.dirty)return 'Already saved in '+locationOf(current.plan)+'.';
     if(available.some(r=>r.id!==current.base?.id&&same(r.title,current.title)))return 'That name is already used. Rename the draft before saving.';
+    const document=current.plan.materials?.[0];
+    if(current.mapPages&&(!document||document.origin?.pages?.length!==document.pages.length))
+      return 'Choose a branch for each page in Review draft before saving.';
     if(current.linkStamp){
       const index=await indexFor(owner,client,rows);
       if(stamp(current.plan,index)!==current.linkStamp||!sameFindings(current.used||[],index.findings))
@@ -269,8 +273,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(current.materialDraft&&current.plan.materials?.[0]?.origin?.node!==point.id)return blocked;
     ctx.point?.(point.id);
     const last=current.materialDraft?current.plan.materials?.[0]:current.plan.materials?.find(m=>m.id===ctx.edition&&(!m.origin?.node||m.origin.node===point.id));
-    const recent=current.materialDraft?last?.pages:last&&ctx.edition&&last.id===ctx.edition?
-      last.pages.map(({heading,body,steps,columns,question})=>({heading,body,steps,columns,question})):undefined;
+    const recent=last?revisionPages(last,current.plan,current.materialDraft):undefined;
     const selected=ctx.selected||[];
     const used=[...new Map([...(current.used||[]),...selected].map(f=>[f.key,f])).values()];
     if(used.length&&!sameFindings([...(current.used||[]),...selected],(await indexFor(owner,client,rows)).findings))
@@ -297,11 +300,15 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const origin=material&&next.plan.materials?.[0]?.origin;
     if(origin){
       origin.node=point.id;origin.subject=point.text;
+      next.mapPages=needsPlacement(words)||!!current.mapPages||!!last?.origin?.pages?.length;
+      const pages=next.mapPages?pageLinks(current.plan,material.pages,last):[];
+      if(pages.length)origin.pages=pages;
       if(point.id!=='purpose')origin.title+=' / '+point.key;
       next.changes?.push('Save to '+(point.id==='purpose'?'goal':point.key)+' · '+point.text);
     }
     replace({...next,used,materialDraft:!!material||current.materialDraft});
     if(!material)return 'Check the proposed links below. Say “save it” to keep them on this tree.';
+    if(next.mapPages&&origin?.pages?.length!==material.pages.length)return 'I drafted the pages but could not verify all the branch links. Choose the destinations in Review draft.';
     return draftExplanation(data.reply);
   }
   const rename=/^rename (?:it|this|the draft|the tree|the workstream) (?:to )?(.+)$/i.exec(cmd);

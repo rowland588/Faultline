@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Tier 1 meeting materials across branches · 19 December 2026
+
+The prior objective route only attached work to the selected node. One edition now carries per-page references resolved against the open tree when requested. Missing destinations block save for a mapped draft. Run scripts/acceptance/luna-tier-system.mjs against an isolated fixture for revision, manual correction, reload and A3 printing. The authored fixture previously opened from zero of five steps. It now opens from all five. This checks application behaviour only. The separate tier-one real exam requires specific spend approval, OpenAI and one run. It makes one request without a greeting or retry. Assess its actual pages and routing separately before claiming model quality.
+
 ## Separate interventions and verify the measured quantity · 19 December 2026
 
 Branch and workspace chat share the same comparison. Counted rejects used to receive scale advice. The next check now depends on the measured unit. Separate the possible inspection, weighing and stop sequence explanations, keep approved settings unchanged, and review trial directions individually. Client packs and PDFs still require selected evidence and keep their original wording.

@@ -296,7 +296,7 @@ export async function demoAnswer(
       {label:'Engineering',value:tree.branches[1].steps[1].split(' · ')[1]},
       {label:'Dispatch',value:tree.branches[1].steps[2].split(' · ')[1]},
       {label:'Feedback',value:tree.branches[3].steps[0]}
-    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In workspace chat, say “Make that lever tree”. Ask me to add a condition, attach a named finding and link a workstream. Say “save it”. Ask for a brief from the linked plan, review it in chat and save it to Documents. Create with Luna and Improve with Luna are also available in the editor.'};
+    ]},words:'In this example Engineering needs access to the line and Dispatch has an order at risk. The site lead resolves the conflict and the teams check the result at handover. In workspace chat, say “Make that lever tree”. Ask me to add a condition, attach a named finding and link a workstream. Say “save it”. Ask for a brief from the linked plan, review it in chat and save it to Documents. In My work, ask for a Tier 1 meeting pack linked to the relevant branches. Check each page in Review draft. The board and escalation branches can open different pages of the same edition. Create with Luna and Improve with Luna are also available in the editor.'};
   }
   if (/\b(?:director review|client pack)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Client pack',rows:[

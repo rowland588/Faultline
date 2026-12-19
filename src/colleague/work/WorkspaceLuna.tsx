@@ -50,6 +50,17 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const [node,setNode]=useState(session.node||'purpose');
   const [thinking,wait]=useState(false);
   const point=(id:string)=>{session.node=id;setNode(id);};
+  const assignPage=(draft:WorkspaceDraft,page:number,id:string)=>{
+    const [material,...rest]=draft.plan.materials||[];
+    if(!material?.origin||!draft.dirty||!draft.materialDraft)return;
+    const target=outline(draft.plan).find(n=>n.id===id);
+    if(!target)return;
+    const pages=material.origin.pages?.filter(link=>link.page!==page)||[];
+    if(target.id!=='purpose')pages.push({page,node:target.id,subject:target.text});
+    const revised={...material,origin:{...material.origin,pages}};
+    const next={...draft,plan:{...draft.plan,materials:[revised,...rest]}};
+    session.item=next;focus(next);
+  };
   const selectBranch=(id:string)=>{point(id);selectEdition(undefined);selectFindings([]);};
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
@@ -235,9 +246,20 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
           {item.plan.materials?.length&&(!desk||item.dirty||item.plan.materials[0]===edition)?<details key={item.plan.materials[0].id}>
-            <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}</summary>
+            <summary>{item.plan.materials[0].title} · {item.dirty?'Review draft':'Document, slides or video'}
+              {item.dirty&&item.mapPages&&<small> · {item.plan.materials[0].origin?.pages?.length||0} of {item.plan.materials[0].pages.length} pages linked</small>}
+            </summary>
             {item.dirty?item.plan.materials[0].pages.map((p,i)=><div key={i}>
-              <b>{p.heading}</b><p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
+              <b>{p.heading}</b>
+              {desk&&item.mapPages&&<label>Page {i+1} · Branch
+                <select disabled={disabled} value={item.plan.materials?.[0]?.origin?.pages?.find(l=>l.page===i)?.node||'purpose'}
+                  onChange={e=>assignPage(item,i,e.target.value)}>
+                  {outline(item.plan).map(n=><option value={n.id} key={n.id}>
+                    {n.id==='purpose'?'Choose a branch':n.key+' · '+n.text}
+                  </option>)}
+                </select>
+              </label>}
+              <p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
           </details>:null}
           <div className="wa-row">
             {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
