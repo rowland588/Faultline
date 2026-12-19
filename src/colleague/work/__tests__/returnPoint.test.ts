@@ -137,3 +137,20 @@ it('recovers typed words only on the matching walk and clears them on both devic
   expect(await phone.journal.read([])).toEqual([]);
 });
 
+
+it('offers the last edited objective first after switching rapidly across three drafts',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const second={...base,id:'tree2',title:'Engineering'};
+  await journal.write(thread());
+  await journal.write({...thread(),objective:second.id,item:{...thread().item!,base:second,title:second.title}});
+  await journal.write({history:[],draft:{input:'Other work'}});
+  await journal.write({...thread(),draft:{input:'Tomorrow'}});
+  await journal.flush();
+  expect([...rows.keys()]).toEqual(['tree2','general','tree']);
+  let time=Date.now();
+  for(const row of rows.values())row.updated_at=new Date(++time).toISOString();
+  const laptop=await device(relay);
+  const saved=await laptop.journal.read([base,second]);
+  expect(saved.map(entry=>entry.session.draft.input)).toEqual(['Tomorrow','Other work','Keep both shifts']);
+});

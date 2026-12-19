@@ -59,6 +59,12 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     tail=job.then(()=>{},()=>{});
     return job;
   }
+  // Server timestamps order the cross-device return list. A second edit to
+  // an already queued thread must move it behind the intervening edits.
+  function enqueue(id:string){
+    queue.delete(id);
+    queue.add(id);
+  }
   function schedule(){
     if(!sync)return;
     sync.status(conflicts.size?'conflict':'syncing');
@@ -149,11 +155,11 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
         queue.delete(id);conflicts.delete(id);
       }
       await tx.done;
-      for(const [id,p] of records){
+      for(const [id,p] of [...records].sort((a,b)=>a[1].at-b[1].at)){
         const entry=restore(p,rows);
         if(!entry)continue;
         if(p.history.length||p.draft.input||p.proposal||p.node)result.push(entry);
-        if(sync&&p.token!==p.ack&&!conflicts.has(id))queue.add(id);
+        if(sync&&p.token!==p.ack&&!conflicts.has(id))enqueue(id);
       }
       if(sync){
         if(queue.size)schedule();
@@ -186,7 +192,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
       await tx.store.put(point,id);
       await tx.done;
       versions.set(id,point.token);
-      if(sync&&!conflicts.has(id)){queue.add(id);schedule();}
+      if(sync&&!conflicts.has(id)){enqueue(id);schedule();}
     });
   };
   const choices=()=>Array.from(conflicts,([id,p])=>({id,title:p.proposal?.title||p.node||'Conversation',
@@ -205,7 +211,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     await tx.done;
     versions.set(id,next.token);
     conflicts.delete(id);
-    if(!other){queue.add(id);schedule();}
+    if(!other){enqueue(id);schedule();}
     else sync?.status(conflicts.size?'conflict':'synced');
     return next.draft.input;
   });
