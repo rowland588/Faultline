@@ -107,7 +107,8 @@ it('exports the approved projection with escaped wording and without private det
   const approved=new Set([pickId('A','','tree')]);
   const html=()=>packHtml(forRoom(map,approved),'One <script>','Mill','2026-07-03');
   expect(html()).not.toMatch(/Hidden|Recheck|<script>|private notes/);
-  const line=map.trees[0].points.find(n=>n.id==='sample')!.results![1];
+  const line=map.trees[0].points.find(n=>n.id==='sample')?.results?.[1];
+  if(!line)throw Error('Expected the original reading');
   approved.add(resultPick('A','sample',line,1));
   const fresh=buildStrategy([make('A',{readings:[base,{...after,amount:1}]})],'owner','Mill',empty,new Map());
   expect(JSON.stringify(forRoom(fresh,approved))).not.toContain('Recheck');

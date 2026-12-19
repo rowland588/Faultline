@@ -309,7 +309,8 @@ export async function demoAnswer(
       date:'2026-12-01',at:'2026-12-01T12:00:00Z',basis:'Same conveyor and product',higher:false,amount:12,exposure:2,source:'Log A',change:''};
     const trial={...base,id:'b',baseline:'a',date:'2026-12-02',amount:12,exposure:3,source:'Log B',change:'Feed check'};
     const [fixed]=correctReading([base,trial],'a',{amount:6,exposure:2,source:'Checked log',why:'Duplicate entry',at:'2026-12-03T12:00:00Z'});
-    const before=compareReadings(base,trial)!,after=compareReadings(fixed,trial)!;
+    const before=compareReadings(base,trial),after=compareReadings(fixed,trial);
+    if(!before||!after)return null;
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the feed check help?',rows:[
       {label:'First reading',value:before.before+' → '+before.after+' min per hour · '+before.direction},
       {label:'Duplicate removed',value:after.before+' → '+after.after+' min per hour · '+after.direction},

@@ -105,7 +105,8 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       try{
         if(target&&!await check())throw Error('The reading changed. Reopen the branch before correcting it.');
         const readings=target?correctReading(records,target.id,{...reading,why:get('why')}):appendReading(records,reading,todayISO());
-        const current=readings.find(r=>r.id===(target?.id||id))!;
+        const current=readings.find(r=>r.id===(target?.id||id));
+        if(!current)throw Error('Reopen the branch and check the reading before saving.');
         const next=record({...row.plan,readings},(target?'Corrected ':'Recorded ')+current.metric+' · '+current.date);
         const saved=await saveWork(owner,client,row.title,next,row);
         if(!saved.plan.readings?.some(r=>r.id===current.id&&r.at===current.at&&r.amount===current.amount&&r.exposure===current.exposure&&
