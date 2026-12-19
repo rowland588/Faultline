@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/factory-films.mjs && node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run && node --test scripts/offload-factory-films.check.mjs && vite build && node scripts/offload-factory-films.mjs",
+    "build": "node scripts/factory-films.mjs && node scripts/check-env.mjs && node scripts/check-live-schema.mjs && tsc --noEmit && npm run lint && vitest run --minWorkers=1 --maxWorkers=2 && node --test scripts/offload-factory-films.check.mjs && vite build && node scripts/offload-factory-films.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

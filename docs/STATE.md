@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Faster delivery without reducing coverage · 19 December 2026
+
+Run 50519348216 took about 28 minutes. Acceptance jobs ranged from 17m46s to 27m32s. Vercel deployment dpl_7HyXb2nDWnZgdqfLDqWERktBXDiV used 749.71 seconds on Vitest alone with two cores available. Try two isolated workers in the production build and balance the same 284 browser stories using both recent releases. Local dispatch rehearsal covered every name once and correctly failed an injected nonzero exit. Check #221 for measured timings. No screen, paper, model, customer or budget changes.
+
 ## Revise a shift meeting pack · 19 December 2026
 
 The real OpenAI check 50517869220 produced a ten-minute pack but no common issue ID. The next two replies in 50518380931 added traceability and shortened the huddle to six minutes. That run showed green but failed the customer outcome. A 43-character action label exceeded 42, the older draft remained savable, and its PDF still said ten minutes. Keep the writing target and allow wrapped steps up to 60 characters. Refuse to silently file an older draft when parsing fails. scripts/acceptance/luna-tier-revision.mjs replays the two captured synthetic replies, checks all saved content, sums the durations, checks A3 text and exercises an additional invalid edit. The replay passed locally. Three live replies used. No further provider calls authorised by this check.
