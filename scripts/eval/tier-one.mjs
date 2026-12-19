@@ -46,7 +46,7 @@ export async function tierOne(t,out,revise=false,inspect){
       await box.fill(words);await box.press('Enter');
       await assistant.getByRole('log').getByText('You · '+words,{exact:true}).waitFor({timeout:65000});
       const review=assistant.locator('summary').filter({hasText:'Review draft'}).first();
-      if(await review.isVisible())await review.click();
+      if(await review.isVisible()&&!await review.evaluate(el=>el.parentElement.open))await review.click();
       const display=await assistant.innerText();
       capture(name,{words,display});
       console.log('Assistant',display.slice(-1700));
@@ -64,7 +64,13 @@ export async function tierOne(t,out,revise=false,inspect){
     assert.deepEqual(tree.plan.actions,[]);
     assert.deepEqual(tree.plan.steps,original.plan.steps);
     const pack=tree.plan.materials[0];
-    if(revise)assert.match(pack.pages[0].body,/Six minutes/);
+    if(revise){
+      const agenda=pack.pages[0].steps;
+      assert.ok(agenda?.length);
+      const timings=agenda.map(step=>step.match(/^(\d+)(?:[–-](\d+))?/));
+      assert.ok(timings.every(Boolean));
+      assert.equal(timings.reduce((sum,[,start,end])=>sum+(end?Number(end)-Number(start):Number(start)),0),6);
+    }
     console.log('Saved',pack.title,pack.pages.map(p=>p.heading));
     await page.reload();await open();
     const nav=assistant.getByRole('navigation',{name:'Objective branches'});

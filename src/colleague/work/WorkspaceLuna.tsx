@@ -262,7 +262,9 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
               <p>{p.body}</p><VisualKey page={p}/>{p.question} {p.answer}</div>):<Materials items={item.plan.materials.slice(0,1)}/>}
           </details>:null}
           <div className="wa-row">
-            {item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
+            {item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
+              <button type="button" disabled={disabled} onClick={()=>replace({...item,revisionBlocked:false})}>Keep earlier draft</button></>:
+              item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
               item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
             {!desk&&!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}

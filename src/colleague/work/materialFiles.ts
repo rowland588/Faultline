@@ -120,6 +120,11 @@ export function publicationPaper(m:Publication) {
         .visual :is(td,th){padding:2mm}
         .visual ol{gap:7mm;margin:12mm 0}
         .visual li{padding:6mm;min-height:64mm;font-size:18pt}
+        .visual.focus section{flex:1;margin:14mm 7mm;display:flex;align-items:center}
+        .visual.focus article{width:100%;gap:9mm}
+        .visual.focus h2{font-size:31pt}
+        .visual.focus p{font-size:22pt;line-height:1.42;white-space:normal}
+        .visual.focus aside{font-size:21pt;padding:7mm 8mm}
         .visual.path h2{font-size:25pt;margin:3mm 0}
         .visual.path p{font-size:17pt}
         .visual.path aside{font-size:17pt;padding:4mm 6mm}
@@ -137,6 +142,12 @@ export function publicationPaper(m:Publication) {
       add(header,'h1',m.title);
       const grid=add(sheet,'section');
       const special=pages[0];
+      // A single instruction between two recording forms stands alone on
+      // paper. Give it room to read from the board without enlarging dense notes.
+      if(pages.length===1&&!special.steps&&!special.columns&&!special.answer&&
+        special.body.length<=350&&!special.body.includes('\n')&&(special.question?.length||0)<=120){
+        sheet.className='sheet visual focus';
+      }
       if(special.steps||special.columns){
         sheet.className='sheet visual'+(special.steps?' path':'');
         if(top.firstChild)top.firstChild.textContent='LUNA   /   '+(special.steps?'PLAN OF WORK':'OBSERVATION SHEET');

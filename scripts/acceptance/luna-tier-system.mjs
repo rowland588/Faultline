@@ -32,6 +32,7 @@ try{
         "heading": "Show the gap, then decide what to do",
         "body": "Before the huddle, post safety and quality holds, cover, good output and waste. Use the shift record and scale log. Compare the same product and period. Mark missing values unknown. Write the variance in words and units. Confirm the first-hour target with the shift lead.",
         "columns": [
+          "Issue ID",
           "Measure / unit",
           "Plan or standard",
           "Actual",
@@ -60,7 +61,7 @@ try{
         "heading": "Return the answer to the shift",
         "body": "Record one exception per row. The named owner reads back the commitment. The shift lead checks at the agreed time, posts the response and tells the team. Carry open items to the incoming lead. Close only after the team verifies the result.",
         "columns": [
-          "Exception ID",
+          "Issue ID",
           "Containment",
           "Decision needed",
           "Owner",
@@ -94,6 +95,7 @@ try{
     assert.equal(body.workspace,'objective');
     const context=JSON.parse(body.turns[0].text.split('\n').at(-1));
     assert.equal(context.objective,'Operational business control');
+    assert.match(body.turns[0].text,/Issue ID column/);
     if(++n===2){
       assert.deepEqual(context.prior.map(p=>p.at),['1.1','2.1','3.1','4.1','5.1']);
       for(const p of material.pages)delete p.at;
