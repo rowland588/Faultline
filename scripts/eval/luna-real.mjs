@@ -53,7 +53,7 @@ const CORS = { 'access-control-allow-origin': '*' };
 
 /** every ask to the live service, timed */
 let asks = [];
-const tier = SUITE === 'tier-one';
+const tier = SUITE === 'tier-one-revise';
 let attempts = 0;
 let allowanceRefusal;
 /* EACH RUN ON A FRESH DEVICE (11 November): a second run on the first run's records found the first run's project and rightly
@@ -70,7 +70,7 @@ async function freshDevice() {
     if (body?.task !== 'colleague') return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ off: true, why: 'Not part of the evaluation.' }) });
     if (allowanceRefusal) return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify(allowanceRefusal) });
     if (tier) {
-      if (body.workspace !== 'objective' || attempts >= 1) return r.fulfill({status:403, headers:CORS, json:{ok:false,why:'Outside the one-turn objective check.'}});
+      if (body.workspace !== 'objective' || attempts >= 2) return r.fulfill({status:403, headers:CORS, json:{ok:false,why:'Outside the two-turn objective check.'}});
       attempts++;
     }
     const t0 = Date.now();
@@ -97,7 +97,7 @@ async function freshDevice() {
     try {
       const answer = answerOf();
       model = answer.model;
-      if (tier) fs.writeFileSync(path.join(OUT,'reply.json'),JSON.stringify({reply:answer.reply,why:answer.why,model},null,2));
+      if (tier) fs.writeFileSync(path.join(OUT,'reply-'+attempts+'.json'),JSON.stringify({reply:answer.reply,why:answer.why,model},null,2));
       if (selectedProvider && (!answer.ok || !matchesProvider(selectedProvider, model))) {
         allowanceRefusal = {ok:false, why:answer.why || 'The exam could not verify a response from ' + selectedProvider + '.'};
         text = JSON.stringify(allowanceRefusal);
@@ -141,13 +141,13 @@ if (SUITE === 'grok-access') {
   process.exit(verified ? 0 : 2);
 }
 
-// Single-turn objective test. Verify the model on the actual answer. No greeting or retry.
+// Two-turn objective test. Verify the model on the actual answer. No greeting or retry.
 if (tier) {
   if (selectedProvider !== 'openai' || RUNS !== 1) throw Error('Use one run and the OpenAI provider.');
   try {
     await freshDevice();
-    await (await import('./tier-one.mjs')).tierOne(t,OUT);
-    if (attempts !== 1 || allowanceRefusal || !matchesProvider('openai',asks[0]?.model)) throw Error('Unverified objective reply.');
+    await (await import('./tier-one.mjs')).tierOne(t,OUT,true);
+    if (attempts !== 2 || allowanceRefusal || asks.length !== 2 || !asks.every(a=>matchesProvider('openai',a.model))) throw Error('Unverified objective reply.');
   } finally {
     fs.writeFileSync(path.join(OUT,'timing.json'),JSON.stringify({attempts,asks,allowanceRefusal},null,2));
     console.log('Tier 1',JSON.stringify({attempts,asks}));
