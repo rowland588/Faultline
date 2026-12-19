@@ -356,7 +356,8 @@ export async function demoAnswer(
     if(review)return {...state,playing:false,view:'analysis',analysis:{question:'Example · Returned waste sheet',rows:[
       {label:'Checked entries',value:review.finding},{label:'Other explanations',value:review.limit},
       {label:'Next check',value:review.next},
-      {label:'My work',value:'Ask “What came back on branch 1.2?” A checked return can stand on its own even without a recorded handover. Wait for Draft synced, then open the same customer on your laptop and choose Continue with Luna.'}
+      {label:'My work',value:'Ask “What came back on branch 1.2?” A checked return can stand on its own even without a recorded handover. Wait for Draft synced, then open the same customer on your laptop and choose Continue with Luna.'},
+      {label:'Make a sheet',value:'On a saved Lever Tree, ask “Make a line study for branch 1.2”. Revise and save the sheet, then choose Return a sheet to check the photo before filing it.'}
     ]},words:[review.finding,review.limit,review.next,'One sheet alone cannot show improvement.'].join(' ')};
   }
   if (/\bclient brief\b/.test(s)) {

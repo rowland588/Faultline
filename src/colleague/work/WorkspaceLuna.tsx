@@ -48,7 +48,8 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const [include,selectEdition]=useState<string>();
   const objective=session.objective&&session.objective===item?.base?.id&&item.plan.objective?item:undefined;
   const [returning,receive]=useState(false);
-  const accepts=objective?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
+  const source=item?.base&&item.plan.kind==='tree'&&!item.plan.removedTree&&currentVersion(item,savedItems,owner,client)?item:undefined;
+  const accepts=source?.base?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
   const [node,setNode]=useState(session.node||'purpose');
   const [thinking,wait]=useState(false);
   const point=(id:string)=>{session.node=id;setNode(id);};
@@ -67,8 +68,9 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
   const material=item?.plan.materials?.[0];
-  const treePack=item?.base&&item.plan.kind==='tree'&&!objective&&material?.origin?.node==='purpose'&&
-    (item.dirty?item.materialDraft:material.origin.pages?.length)?material:undefined;
+  const treePack=item?.base&&item.plan.kind==='tree'&&!objective&&material?.origin?.node&&
+    (item.dirty?item.materialDraft:material.origin.node!=='purpose'||material.origin.pages?.length)?material:undefined;
+  const issuingBranch=treePack&&item&&outline(item.plan).find(n=>n.id===treePack.origin?.node&&n.id!=='purpose');
   const revisionChoice=(pack:Material)=><label className="wa-revise">
     <input type="checkbox" disabled={thinking||saving} checked={include===pack.id} onChange={e=>selectEdition(e.target.checked?pack.id:undefined)}/>
     Use the pages of “{pack.title}” for revisions
@@ -91,22 +93,23 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
       // Answer from the saved version. A side question must not move an open
       // draft, select an excerpt, or retarget the next edit.
       const query=objectiveQuestion(words);
-      if(objective?.base&&query&&(query.key||(!objective.dirty&&node!=='purpose'))){
-        if(!currentVersion(objective,savedItems,owner,client))return 'Saved work changed. Refresh before checking this branch.';
-        const saved=objective.base;
+      const reviewSource=objective??(query?.key&&query.kind==='return'?source:undefined);
+      if(reviewSource?.base&&query&&(query.key||(!reviewSource.dirty&&node!=='purpose'))){
+        if(!currentVersion(reviewSource,savedItems,owner,client))return 'Saved work changed. Refresh before checking this branch.';
+        const saved=reviewSource.base;
         const target=outline(saved.plan).find(n=>query.key?n.key===query.key:n.id===node);
-        if(!target)return 'I couldn’t find that branch in this objective. Check its number on the tree.';
+        if(!target)return 'I couldn’t find that branch in this tree. Check its number on the tree.';
         const linked=saved.plan.evidenceLinks?.[target.id];
         const findings=query.kind!=='handover'&&linked?.length?(await indexFor(owner,client,[])).findings:[];
         if(signal.aborted)return;
         const result=objectiveReview(saved,node,query,findings);
         if(result){
-          if(objective.dirty)return result.message+'\n\nYour draft is still open where you left it.';
-          if(result.id!==node)selectBranch(result.id);
+          if(reviewSource.dirty)return result.message+'\n\nYour draft is still open where you left it.';
+          if(objective&&result.id!==node)selectBranch(result.id);
           return result.message;
         }
       }
-      if(accepts&&objective&&!objective.dirty&&!excerpts.length&&
+      if(accepts&&source&&!source.dirty&&!excerpts.length&&
         !/\b(?:what|which|why|how|when|where|explain|analyse|analyze|compare|interpret|summari[sz]e|findings|results|recommend|review|next)\b/i.test(words)&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
         /\b(?:returned|filled (?:in|out)|handed (?:it )?back|completed (?:form|sheet|study|document)|sheet (?:is )?back)\b/i.test(words)&&
         /\b(?:photo|page|sheet|document|form|study|paper|this|it)\b/i.test(words)){
@@ -166,7 +169,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   };
   const reviewDesign=(words:string)=>designReview(rows,owner,customerKey(client),words,discussionOnly(history));
   const answer=(command:string,raw?:string)=>{
-    if(objective&&raw&&objectiveQuestion(raw))return;
+    if((objective||source)&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;
     if(objective||reviewDesign(raw||command))return;
@@ -186,10 +189,10 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
       {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}
       <button onClick={close} aria-label="Close workspace assistant">×</button></div>
     {storageIssue&&<p role="alert">{storageIssue}</p>}
-    {returning&&desk?.base&&<ReturnedSheet row={desk.base} owner={owner} client={client} check={check} close={()=>receive(false)}
+    {returning&&source?.base&&!source.dirty&&accepts&&<ReturnedSheet row={source.base} owner={owner} client={client} check={check} close={()=>receive(false)}
       link={async (finding,r)=>{
-        const base=desk.base;
-        if(!base||desk.dirty||base.id!==r.tree||!base.plan.materials?.some(m=>m.id===r.document&&m.origin?.node===r.node))throw Error();
+        const base=source.base;
+        if(!base||source.dirty||base.id!==r.tree||!base.plan.materials?.some(m=>m.id===r.document&&m.origin?.node===r.node))throw Error();
         const p=base.plan;
         const previous=p.handoffs?.find(h=>h.document===r.document&&h.node===r.node);
         const links=p.evidenceLinks||{};
@@ -197,9 +200,10 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
         if(previous&&previous.status!=='Returned')plan.handoffs=[{...previous,status:'Returned',at:new Date().toISOString()},...p.handoffs||[]];
         lock(true);
         try{
-          const saved=await persist({...desk,plan,dirty:true,progress:'Completed sheet filed in Evidence'});
+          const saved=await persist({...source,plan,dirty:true,progress:'Completed sheet filed in Evidence'});
           if(!saved.plan.evidenceLinks?.[r.node]?.includes(finding.key))throw Error();
-          point(r.node);replace({...desk,base:saved,plan:saved.plan});receive(false);
+          if(objective)point(r.node);
+          replace({...source,base:saved,plan:saved.plan});receive(false);
           const path=outline(saved.plan).find(n=>n.id===r.node)?.key;
           setHistory(h=>[...h,'Luna · Original and checked readings filed in Evidence and linked to '+(path==='root'?'the goal':'branch '+path)+'.']);
         }finally{lock(false);}
@@ -258,9 +262,11 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
             <summary>{material.title} · {item.dirty?'Review draft':treePack?'Print or revise':'Document, slides or video'}
               {item.dirty&&item.mapPages&&<small> · {material.origin?.pages?.length||0} of {material.pages.length} pages linked</small>}
             </summary>
+            {issuingBranch&&<p>Branch {issuingBranch.key} · {issuingBranch.text}</p>}
             {item.dirty?<DraftPages material={material} branches={item.materialDraft&&item.mapPages?outline(item.plan):undefined}
               disabled={disabled} assign={(page,id)=>assignPage(item,page,id)}/>:<>
               {treePack&&revisionChoice(treePack)}
+              {treePack&&accepts&&<button type="button" disabled={disabled} onClick={()=>receive(true)}>Return a sheet</button>}
               <Materials items={[material]}/>
             </>}
           </details>:null}

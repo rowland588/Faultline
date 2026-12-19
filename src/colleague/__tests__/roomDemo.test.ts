@@ -53,6 +53,7 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows[3].value).toContain('without a recorded handover');
     expect(answer?.analysis?.rows[3].value).toContain('Continue with Luna');
     expect(answer?.analysis?.rows[3].value).toContain('Draft synced');
+    expect(answer?.analysis?.rows[4].value).toContain('Make a line study for branch 1.2');
     expect(answer?.words).toContain('alone cannot show improvement');
   });
   it('turns the demo log into a decision and a test for the client',async()=>{

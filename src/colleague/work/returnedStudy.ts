@@ -37,20 +37,22 @@ export function readPhoto(reply:string,row:Stream,digest:string):Receipt{
 }
 export const fieldNames=['Date','Area / line','Shift','Observer'];
 export const isKg=(title:string)=>/\bkg\b/i.test(title)&&!/(?:\/|\bper\b|%)/i.test(title);
-export const unclear=(value:string,column='')=>/[?？]/.test(value)||!!value&&isKg(column)&&!/^\d{1,8}(?:\.\d{1,3})?$/.test(value);
+const isWeight=(title:string)=>isKg(title)||/(?:\(g\)|\bgrams?)\s*$/i.test(title)&&!/(?:\/|\bper\b|%)/i.test(title);
+export const unclear=(value:string,column='')=>/[?？]/.test(value)||!!value&&isWeight(column)&&!/^\d{1,8}(?:\.\d{1,3})?$/.test(value);
 export const hasTotalRow=(r:Receipt)=>r.rows.some(v=>v.cells.some(s=>
   /^(?:(?:grand|sub)[- ]?)?totals?(?: waste)?[:.]?$/i.test(s.trim())));
 export function summary(r:Receipt){
   if(r.fields.some(s=>unclear(s))||r.rows.some(v=>v.cells.some((s,i)=>unclear(s,r.columns[i]))))
-    return {error:'Check the highlighted entries. Enter weights as numbers in kg or leave unreadable cells blank.'};
+    return {error:'Check the highlighted entries. Use the units printed on the sheet. Enter weights as numbers or leave unreadable cells blank.'};
   if(!r.rows.some(v=>v.cells.some(s=>s.trim())))return {error:'No readings to file.'};
-  const totals=hasTotalRow(r)&&r.columns.some(isKg)
+  const totals=hasTotalRow(r)&&r.columns.some(isWeight)
     ?['Check the total row against individual entries. No weights have been added.']
     :r.columns.flatMap((title,i)=>{
-    if(!isKg(title))return [];
+    if(!isWeight(title))return [];
     const cells=r.rows.map(v=>v.cells[i]).filter(Boolean);
-    const grams=cells.reduce((a,v)=>a+Math.round(Number(v)*1000),0);
-    return [title+' · '+(cells.length?grams/1000+' kg recorded':'no readings')+' ('+cells.length+'/'+r.rows.length+' rows)'];
+    const unit=isKg(title)?'kg':'g';
+    const scaled=cells.reduce((a,v)=>a+Math.round(Number(v)*1000),0);
+    return [title+' · '+(cells.length?scaled/1000+' '+unit+' recorded':'no readings')+' ('+cells.length+'/'+r.rows.length+' rows)'];
   });
   const context=r.fields.slice(0,3).map((s,i)=>s?fieldNames[i]+' '+s:'').filter(Boolean);
   const notes=[...context,...totals,...r.rows.map(v=>'Row '+v.run+' · '+v.cells.map((s,i)=>r.columns[i]+' '+(s||'—')).join(' · '))];
