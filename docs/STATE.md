@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## Keep the right tree while building together · 19 December 2026
+
+Opening one tree before discussing another exposed the earlier tree in the first model request. The follow-up could act on the open card. The review and proposal now resolve the same saved title from the conversation. Rehearse the switch, “Yes, do that”, visible condition and added step, and separate save in luna-tree-review.mjs. Repeat from the objective desk. During development a request for a Tier 1 pack went to discussion instead of the objective. The corrected path passed both Tier 1 print rehearsals. Measured local example with 62 nodes now fits the existing request limit. Retain complete mapped pages and selected findings or stop. See LUNA-BAY-KITS.md for the separate design assessment. Its offline negative control completed mechanically but failed the consultant standard. No fresh model call.
+
+## Review the Lever Tree itself · 19 December 2026
+
+The discussion gateway required a competing explanation and a test on every turn. The workspace prioritised operational gaps even for design advice. A synthetic Shift basics request sent 5,231 characters including another tree and missing evidence. the focused request sent 1,479 with the purpose, numbered conditions, steps and parent references. The gateway now distinguishes design from diagnosis. Exercise scripts/acceptance/luna-tree-review.mjs and “Edit a saved tree” in the room. The browser test checks actual request scope, a simulated condition and step, “Yes, do that” to open the proposal, confirmation and preserved children. It cannot establish live model judgement. Verify the assist deployment and web release independently.
+
+## An adverse shift report during an improving trial · 19 December 2026
+
+The earlier comparison showed only an improvement and left the shift estimate at the end. Save to Documents was disabled beyond 400 characters. In scripts/acceptance/luna-moulding-decision.mjs the matched reject rate falls from 12/600 to 10/1000. A reported 9/300 raises a warning without entering the measured result. Confirming it revises the decision to mixed after reload. The reviewed private brief remains intact. An unfinished impact brief must be checked again when the calculation changes. Refresh the intact comparison without losing handover notes. Manually rewritten wording stays under Rowland’s control. Rehearse the seal comparison alongside it and Check trial impact in the room. Isolated browser checks, no fresh provider or physical device evidence.
+
 ## Faster delivery without reducing coverage · 19 December 2026
 
 Run 50519348216 took about 28 minutes. Acceptance jobs ranged from 17m46s to 27m32s. Vercel deployment dpl_7HyXb2nDWnZgdqfLDqWERktBXDiV used 749.71 seconds on Vitest alone with two cores available. Try two isolated workers in the production build and balance the same 284 browser stories using both recent releases. Local dispatch rehearsal covered every name once and correctly failed an injected nonzero exit. Check #221 for measured timings. No screen, paper, model, customer or budget changes.

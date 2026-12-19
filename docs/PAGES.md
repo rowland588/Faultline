@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Check a branch when a report contradicts a measured trial · 19 December 2026
+
+On a saved branch use Check impact, then Ask Luna. When a reported estimate or observation for the same change points against a matched measured trial, the review flags the source and asks for both totals to be checked. Only measured readings contribute to the verdict. Make a brief from this reply preserves the reviewed wording across up to ten sections. Save to Documents keeps the private edition on the branch. Select and approve any client content separately. Later corrections update the comparison and retain the earlier edition.
+
 ## Revise a shift meeting pack · 19 December 2026
 
 My work keeps the previous draft if a proposed document fails validation. Keep earlier draft deliberately restores the ability to save. A valid revision also clears the warning. Confirm the updated content before issuing a copy.
@@ -9,6 +13,8 @@ My work keeps the previous draft if a proposed document fails validation. Keep e
 My work → Work with Luna. Ask for a meeting system and connect the pack to relevant branches. Open Review draft to check or change each page destination. Save it keeps one edition in Documents. Reopen a branch to see its page and open the full pack. Handover stays with the issuing branch. Approval for a client copy starts empty and omits private branch details.
 
 ## Decide what to check next · 19 December 2026
+
+Ask Luna “What do you think of the Shift basics Lever Tree?” in the customer workspace. A design review compares the numbered steps to each condition and the conditions to the purpose. After a proposal on the named tree, try “Yes, do that” to see the draft. Read the numbered tree in the proposal. Changes are labelled Added, Reworded or Moved. Open Review changes to compare the wording before saving. For the operating position, ask about progress or evidence. Rehearse “Edit a saved tree” in the room.
 
 In a Lever Tree branch, open Check impact to record the baseline and trials. In Ask Luna, ask “Did it work?” The answer identifies each change and direction, distinguishes conflicting repeats from different changes and suggests a check using the recorded measure and unit. A correction marks the affected baseline or trial. In workspace chat, name the tree and branch to review the revised decision. The private correction history stays off the client copy. The room example is “Check trial impact”.
 

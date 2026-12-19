@@ -20,17 +20,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Only paper parity needs origin/main alongside the commit under test.
+          fetch-depth: ${{ inputs.phase == 'papers' && '0' || '1' }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline
       - name: Install browser and PDF tools
         if: inputs.phase != 'core'
         run: |
           npx playwright install chromium --with-deps
-          sudo apt-get update
+          # Playwright --with-deps already refreshed the apt package lists.
           sudo apt-get install -y poppler-utils ffmpeg
           browser=$(node --input-type=module -e "import { chromium } from 'playwright'; process.stdout.write(chromium.executablePath());")
           echo "CHROMIUM=$browser" >> "$GITHUB_ENV"

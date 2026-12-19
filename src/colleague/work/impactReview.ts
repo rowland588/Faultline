@@ -1,7 +1,7 @@
 import {branchReturns,reviewStudy} from './studyReview';
 import {code} from './returnedStudy';
 import type {Finding} from './collection';
-import {compareReadings,measured,validReading,type Reading} from './branchResults';
+import {compareReadings,measured,opposingLead,validReading,type Reading} from './branchResults';
 import {customerKey} from '../../lib/customers';
 import {outline} from './branches';
 import {privateBoundary} from './commercial';
@@ -32,7 +32,9 @@ export function trialCheck(base:Pick<Reading,'metric'|'unit'>){
 
 export function impactReview(records:Reading[],node:string,subject:string){
   const rows=records.filter(r=>r.node===node&&r.subject===subject&&validReading(r));
-  const leads=rows.filter(r=>!measured(r)).map(r=>r.kind+' · '+r.source+' ('+r.date+')');
+  const pending=rows.filter(r=>!measured(r));
+  const flagged=new Set<Reading>();
+  const leadLabel=(r:Reading)=>r.kind+' · '+r.source+' ('+r.date+')';
   const bases=rows.filter(r=>!r.baseline&&measured(r));
   const sections=bases.map(base=>{
     const trials=rows.filter(r=>r.baseline===base.id&&measured(r));
@@ -47,21 +49,28 @@ export function impactReview(records:Reading[],node:string,subject:string){
     const caution=excluded.length?'Excluded from this comparison\n'+excluded.join('\n')+
       '\nCheck the original run sheet and match the product and measurement method before deciding.':'';
     if(!compared.length)return ['No comparable result yet. '+label+'. Record a matched follow-up.',caution].filter(Boolean).join('\n\n');
+    const conflicts=pending.filter(lead=>compared.some(({r})=>opposingLead(base,r,lead)));
+    for(const lead of conflicts)flagged.add(lead);
+    const warning=conflicts.length?'Hold the rollout. Unverified evidence points in the opposite direction for the same change. '+
+      'Check both totals on the original run sheet ('+base.unit+' per '+base.per+'). '+
+      'Confirm or correct the reading before deciding.\n'+
+      conflicts.map(lead=>lead.change+' · '+leadLabel(lead)).join('\n')+' · Excluded pending measurement.':'';
     const directions=new Set(compared.map(c=>c.score.direction));
     const differentChanges=new Set(compared.map(({r})=>r.change.trim().replace(/\s+/g,' '))).size>1;
     const decision=directions.size>1?'Mixed results. Hold the rollout.':
       directions.has('Worse')?'Worse against baseline. Investigate before extending the change.':
-      directions.has('Improved')?'Improved against baseline. Verify it holds before adopting the change.':'No measured improvement.';
+      directions.has('Improved')?(warning?'Improved against baseline on measured runs only.':'Improved against baseline. Verify it holds before adopting the change.'):'No measured improvement.';
     const distinction=differentChanges?'Different changes. Assess each separately against the baseline.':
       directions.size>1?'Same change, conflicting runs. Check what differed between the runs before repeating it.':'';
     const details=compared.map(({r,score})=>r.change+' · '+r.source+' ('+r.date+') · '+
       fmt(score.before)+' → '+fmt(score.after)+' '+r.unit+' per '+r.per+' · '+score.direction+
       (r.revisions?.length?' · Corrected trial':''));
-    return [caution,(caution?'Matched trials only. ':'')+decision+(distinction?' '+distinction:''),
+    return [warning,caution,(caution?'Matched trials only. ':'')+decision+(distinction?' '+distinction:''),
       [label,...details].join('\n'),
       trialCheck(base)+' Keep approved settings unchanged.'].filter(Boolean).join('\n\n');
   });
   if(!bases.length)sections.push('Record a measured baseline with a source and a common time or production basis.');
+  const leads=pending.filter(r=>!flagged.has(r)).map(leadLabel);
   if(leads.length)sections.push(leads.join(' · ')+'. Excluded pending measurement.');
   if(rows.some(r=>r.baseline&&measured(r)&&!bases.some(b=>b.id===r.baseline)))sections.push('A trial lacks a matching measured baseline.');
   if(rows.length<records.filter(r=>r.node===node).length)sections.push('Check earlier wording or incomplete readings separately.');

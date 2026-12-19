@@ -16,11 +16,14 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows.map(r=>r.value)).toContain('3 → 4 min per hour · Worse');
     expect(answer?.analysis?.rows[2].value).toContain('Comparison withdrawn');
     expect(answer?.analysis?.rows[3].value).toContain('downstream blockage');
+    expect(answer?.analysis?.rows[4].value).toContain('Verify the stop minutes');
   });
   it('shows the proposal boundary for an existing tree',async()=>{
     const words='Edit a saved tree';
     expect(demoVoiceChoice(words)).toBe(true);
-    expect((await demoAnswer(startDemo(),words))?.words).toContain('before saving');
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.analysis?.rows[0].value).toContain('Critical spares are available when needed');
+    expect(answer?.words).toContain('before saving');
   });
   it('calculates the decision thresholds in the room',async()=>{
     const words='Show order economics';

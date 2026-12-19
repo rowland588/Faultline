@@ -20,6 +20,15 @@ function matched(a:Reading,b:Reading){
     a.per!==b.per||a.basis!==b.basis||a.higher!==b.higher)return;
   return true;
 }
+// A lead can justify checking a verdict, never a measured score. Compare
+// directions on the same exposure basis, even when the raw counts disagree.
+const intervention=(r:Reading)=>r.change.trim().replace(/\s+/g,' ');
+export function opposingLead(base:Reading,trial:Reading,lead:Reading){
+  if(!measured(base)||!measured(trial)||measured(lead)||!matched(base,trial)||!matched(base,lead)||
+    intervention(trial)!==intervention(lead))return false;
+  const rate=base.amount/base.exposure;
+  return Math.sign(trial.amount/trial.exposure-rate)*Math.sign(lead.amount/lead.exposure-rate)===-1;
+}
 export function compareReadings(a:Reading,b:Reading):Score|undefined{
   if(!measured(a)||!measured(b)||!matched(a,b))return;
   const before=a.amount/a.exposure,after=b.amount/b.exposure;

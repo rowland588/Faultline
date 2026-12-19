@@ -1,18 +1,22 @@
+import {customerKey} from '../../lib/customers';
+import {designReview} from './treeReview';
 import {linkedPages,onBranch} from './materialBranches';
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
+import {briefPages,updatedBrief} from './branchBrief';
 import {impactReview,localImpactQuestion} from './impactReview';
 import {appendReading,correctReading,type ReadingKind,type Reading} from './branchResults';
 import {Materials} from './Materials';
 import {record,saveWork,type Stream} from './tracker';
 import type {MapPoint} from './strategyMap';
 
-export type Discussion={draft:TalkDraft;history:string[];since?:number;brief?:{title:string;body:string};saved?:string};
+export type Discussion={draft:TalkDraft;history:string[];since?:number;lastImpact?:string;brief?:{title:string;body:string;impact?:string};saved?:string};
 type Props={row:Stream;point:MapPoint;owner:string;client:string;session:Discussion;updated:(s:Stream)=>void;check:()=>Promise<boolean>};
 export function BranchReview({row,point,owner,client,session,updated,check}:Props){
   const [paper,setPaper]=useState(session.brief);
   const edit=(next?:Discussion['brief'])=>{session.brief=next;setPaper(next);};
+  const pages=paper?briefPages(paper.title,paper.body):[];
   const [issued,show]=useState(session.saved);
   const document=row.plan.materials?.find(m=>m.id===issued);
   const [consent,include]=useState(false);
@@ -24,6 +28,9 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
   const [error,fail]=useState('');
   const records=row.plan.readings||[];
   const here=records.filter(r=>r.node===point.id&&r.subject===point.text);
+  const currentImpact=paper?.impact?impactReview(records,point.id,point.text):undefined;
+  const stale=paper?.impact&&currentImpact!==paper.impact;
+  const revised=paper?.impact&&currentImpact&&stale?updatedBrief(paper.body,paper.impact,currentImpact):undefined;
   const options=here.filter(r=>!r.baseline);
   const [amendId,amend]=useState('');
   const target=here.find(r=>r.id===amendId);
@@ -49,24 +56,26 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       <input type="checkbox" checked={consent} onChange={e=>include(e.target.checked)}/>
       Use this branch’s readings and finding extracts in AI replies
     </label>}
-    {mode==='talk'&&<TreeTalk modelHistory={consent?recent.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):recent.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
+    {mode==='talk'&&<TreeTalk design={words=>designReview([row],owner,customerKey(client),words,recent,point.id)} modelHistory={consent?recent.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):recent.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
       draft={session.draft} brief={brief} checkSnapshot={check} history={history} setHistory={next=>{
         const values=typeof next==='function'?next(session.history):next;session.history=values;change(values);
       }} quickReview={command=>{
-        if(localImpactQuestion(command))
-          return impactReview(records,point.id,point.text);
+        session.lastImpact=localImpactQuestion(command)?impactReview(records,point.id,point.text):undefined;
+        if(session.lastImpact)return session.lastImpact;
         if(/^(show (me )?(the )?evidence|what evidence do we have)$/.test(command))
           return point.proof.map(f=>f.name+' · '+(f.excerpt||'Open the original to check it.')).join('\n')||'No readable finding is linked to this branch.';
       }}/>}
     {mode==='talk'&&last?.startsWith('Luna · ')&&!paper&&<button type="button" onClick={()=>edit({
-      title:point.text.slice(0,82),body:last.slice('Luna · '.length)
+      title:point.text.slice(0,82),body:last.slice('Luna · '.length),
+      impact:last==='Luna · '+session.lastImpact?session.lastImpact:undefined
     })}>Make a brief from this reply</button>}
     {mode==='talk'&&paper&&<form onSubmit={async e=>{
-      e.preventDefault();if(busy)return;
+      e.preventDefault();if(busy||stale)return;
       lock(true);fail('');
       try{
         if(!await check())throw Error('This branch changed. Reopen it before saving.');
-        const item={id:crypto.randomUUID(),title:paper.title.trim(),pages:[{heading:paper.title.trim(),body:paper.body.trim(),question:'',answer:''}],
+        if(!pages.length)throw Error('Review the length of the brief before saving.');
+        const item={id:crypto.randomUUID(),title:paper.title.trim(),pages,
           origin:{node:point.id,subject:point.text,title:row.title+' / '+point.label,at:new Date().toISOString(),revision:row.revision,links:point.proof.length}};
         const plan=record({...row.plan,materials:[item,...row.plan.materials||[]]},'Branch brief · '+point.text);
         const saved=await saveWork(owner,client,row.title,plan,row);
@@ -79,8 +88,19 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
         <legend>Private brief · review the wording</legend>
         <label>Brief title<input value={paper.title} required maxLength={82} onChange={e=>edit({...paper,title:e.target.value})}/></label>
         <label>Decision and next check<textarea rows={6} value={paper.body} required onChange={e=>edit({...paper,body:e.target.value})}/></label>
-        <small>{paper.body.length} / 400 characters for one page</small>
-        <div className="sm-tools"><button type="submit" disabled={!paper.title.trim()||!paper.body.trim()||paper.body.length>400}>Save to Documents</button>
+        {stale&&<div>
+          <p role="alert">The readings changed. Review the latest check before saving.</p>
+          <p className="sm-latest">{currentImpact}</p>
+          {revised!==undefined?<button type="button" onClick={()=>edit({...paper,body:revised,impact:currentImpact})}>
+            Update the calculation and keep my notes
+          </button>:<button type="button" disabled={!paper.body.trim()} onClick={()=>edit({...paper,impact:currentImpact})}>
+            I’ve checked my wording against these results
+          </button>}
+        </div>}
+        <small>{!paper.body.trim()?'Add the decision and next check.':pages.length?
+          pages.length+(pages.length===1?' section':' sections')+' in one document':
+          'Shorten the brief or split long text into words. Each document can hold ten sections of 400 characters.'}</small>
+        <div className="sm-tools"><button type="submit" disabled={!!stale||!paper.title.trim()||!pages.length}>Save to Documents</button>
           <button type="button" onClick={()=>edit()}>Cancel</button></div>
       </fieldset>
     </form>}

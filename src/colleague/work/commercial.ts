@@ -16,7 +16,7 @@ const money=(p:number)=>'£'+(p/100).toFixed(2);
 const one=<T,>(values:T[])=>new Set(values.map(v=>JSON.stringify(v))).size===1?values[0]:undefined;
 const uncertain=/\b(?:about|roughly|perhaps|estimated?|maybe|between|up to|might|could be|not|rather than|instead of)\s*$/;
 // A conversational change of subject cannot reassign a customer workspace.
-export const otherCustomer=/(?:^|[.!?]\s*|\b(?:for|switch to|move to|switching to|about|now|this is)\s+)(?:a )?(?:another|different|new) (?:customer|client|business)(?=\s*[,.:!?]|$|\s+(?:workspace|now)\b)/i;
+export const otherCustomer=/(?:^|[.!?]\s*|\b(?:in|from|for|switch to|move to|switching to|about|now|this is)\s+)(?:a )?(?:another|different|new) (?:customer|client|business)(?:['’]s)?(?=\s*[,.:!?]|$|\s+(?:workspace|now)\b)/i;
 const topicBoundary=/\b(?:new topic|different subject|separate question|(?:another|different) product|start (?:again|fresh)|ignore (?:that|the above))\b/i;
 export const privateBoundary=(s:string)=>otherCustomer.test(s)||topicBoundary.test(s)||/\b(?:private note|off the record|between us|confidential|keep (?:this|it) private|do not use)\b/i.test(s);
 
