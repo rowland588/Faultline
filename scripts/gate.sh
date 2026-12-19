@@ -29,7 +29,8 @@ rm -rf "$O"; mkdir -p "$O/paper" "$O/paper-live" "$O/fuzz-a" "$O/fuzz-b"
 R="$O/summary.txt"; : > "$R"
 echo "gate $MODE · $DIR @ $(git -C "$DIR" rev-parse --short HEAD) · live $(git -C "$LIVE" rev-parse --short HEAD) · $(date -u +%FT%TZ)" > "$O/about.txt"
 step() { local name="$1"; shift; local log="$O/$(echo "$name" | tr ' /' '__').log"; local t0=$(date +%s);
-  "$@" > "$log" 2>&1; local rc=$?; echo "$( [ $rc -eq 0 ] && echo PASS || echo FAIL ) $name ($(( $(date +%s) - t0 ))s) rc=$rc" >> "$R"; }
+  "$@" > "$log" 2>&1; local rc=$?; echo "$( [ $rc -eq 0 ] && echo PASS || echo FAIL ) $name ($(( $(date +%s) - t0 ))s) rc=$rc" >> "$R"
+  if [ "$rc" -ne 0 ]; then echo "FAIL $name (rc=$rc) — see $log" >&2; fi; }
 export -f step; export O R
 PHASE="${GATE_PHASE:-all}"
 case "$PHASE" in all|core|screens|smoke|inventory|structure|journeys|papers|acceptance|fuzz|solo|sync) ;; *) echo "Unknown GATE_PHASE: $PHASE" >&2; exit 2;; esac
@@ -42,9 +43,10 @@ finish() {
 # what live's papers say, from the live checkout's server, beside the first checks
 { [ "$PHASE" = all ] || [ "$PHASE" = papers ]; } && { [ "$MODE" != fast ] || [ "${GATE_PAPERS:-0}" = 1 ]; } && ( cd "$LIVE" && SMOKE_BASE="http://127.0.0.1:$LPORT" node scripts/report-stress.mjs "$O/paper-live" --repeatable > "$O/paper-live.log" 2>&1; echo "rc=$?" >> "$O/paper-live.log" ) &
 if [ "$PHASE" = all ] || [ "$PHASE" = core ]; then
+step acceptance-plan node --test scripts/acceptance-plan.check.mjs
 step tsc npx tsc --noEmit
 step eslint npm run lint
-step vitest npx vitest run --exclude '.claude/**' --exclude 'node_modules/**'
+step vitest npx vitest run --minWorkers=1 --maxWorkers=2 --exclude '.claude/**' --exclude 'node_modules/**'
 step build npx vite build
 fi
 FA=; FB=
@@ -89,10 +91,13 @@ if [ "$PHASE" != all ]; then
     acceptance)
       si="${GATE_SHARD_INDEX:?}"; sc="${GATE_SHARD_COUNT:?}"
       [[ "$si" =~ ^[0-9]+$ && "$sc" =~ ^[1-9][0-9]*$ ]] && [ "$si" -lt "$sc" ] || exit 2
-      selected=$(echo "$ACC" | tr ' ' '\n' | awk 'NF' | grep -vxF -f <(echo "$SOLO structure" | tr ' ' '\n') | awk -v i="$si" -v n="$sc" '(NR-1)%n==i')
+      selected=$(echo "$ACC" | tr ' ' '\n' | awk 'NF' | grep -vxF -f <(echo "$SOLO structure" | tr ' ' '\n') | node scripts/acceptance-plan.mjs "$si" "$sc") || exit 2
       [ -n "$selected" ] || exit 2
       echo "$selected" > "$O/assigned-stories.txt"
-      echo "$selected" | xargs -P 2 -I{} bash -c 'one {}'
+      echo "$selected" | xargs -P 2 -I{} bash -c 'one "$1"' _ {} || exit 1
+      # A crashed worker or a missing result must not pass on the other successes.
+      awk '/^(PASS|FAIL) acceptance /{print $3}' "$R" | sort > "$O/completed-stories.txt"
+      sort "$O/assigned-stories.txt" | diff -u - "$O/completed-stories.txt" || exit 1
       ;;
     fuzz)
       si="${GATE_SHARD_INDEX:?}"
