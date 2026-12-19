@@ -1,3 +1,4 @@
+import {designReview} from './treeReview';
 import {discussionOnly,workspaceImpact,objectiveQuestion,objectiveReview} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
@@ -155,11 +156,12 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
     return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
+  const reviewDesign=(words:string)=>designReview(rows,owner,customerKey(client),words,discussionOnly(history));
   const answer=(command:string,raw?:string)=>{
     if(objective&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;
-    if(objective)return;
+    if(objective||reviewDesign(raw||command))return;
     const checked=reviewAnswer(command,reading);
     if(checked)return checked;
     if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
@@ -217,7 +219,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
         {edition&&<label><input type="checkbox" checked={include===edition.id} onChange={e=>selectEdition(e.target.checked?edition.id:undefined)}/> Use the pages of “{edition.title}” for revisions</label>}
       </div>}
-      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
+      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>

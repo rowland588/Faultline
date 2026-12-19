@@ -14,6 +14,8 @@ My work → Work with Luna. Ask for a meeting system and connect the pack to rel
 
 ## Decide what to check next · 19 December 2026
 
+Ask Luna “What do you think of the Shift basics Lever Tree?” in the customer workspace. A design review compares the numbered steps to each condition and the conditions to the purpose. After a proposal on the named tree, try “Yes, do that” to see the draft. Review it before saving. For the operating position, ask about progress or evidence. Rehearse “Edit a saved tree” in the room.
+
 In a Lever Tree branch, open Check impact to record the baseline and trials. In Ask Luna, ask “Did it work?” The answer identifies each change and direction, distinguishes conflicting repeats from different changes and suggests a check using the recorded measure and unit. A correction marks the affected baseline or trial. In workspace chat, name the tree and branch to review the revised decision. The private correction history stays off the client copy. The room example is “Check trial impact”.
 
 ## Leave a draft and pick it up again · 19 December 2026

@@ -325,6 +325,7 @@ export async function demoAnswer(
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[
+      {label:'Design review',value:'“Count spares weekly” is an activity. Make the condition “Critical spares are available when needed” and move the count underneath it.'},
       {label:'Request',value:'Add a weekly spares check to branch 1 on the Engineering Lever Tree.'},
       {label:'Proposed step',value:'Engineering checks critical spares against physical stock each week.'},
       {label:'Review',value:'Confirm the tree and wording. Say “save the changes” to update the existing tree.'}

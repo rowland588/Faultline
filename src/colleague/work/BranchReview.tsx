@@ -1,3 +1,5 @@
+import {customerKey} from '../../lib/customers';
+import {designReview} from './treeReview';
 import {linkedPages,onBranch} from './materialBranches';
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
@@ -54,7 +56,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       <input type="checkbox" checked={consent} onChange={e=>include(e.target.checked)}/>
       Use this branch’s readings and finding extracts in AI replies
     </label>}
-    {mode==='talk'&&<TreeTalk modelHistory={consent?recent.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):recent.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
+    {mode==='talk'&&<TreeTalk design={words=>designReview([row],owner,customerKey(client),words,recent,point.id)} modelHistory={consent?recent.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):recent.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
       draft={session.draft} brief={brief} checkSnapshot={check} history={history} setHistory={next=>{
         const values=typeof next==='function'?next(session.history):next;session.history=values;change(values);
       }} quickReview={command=>{
@@ -88,7 +90,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
         <label>Decision and next check<textarea rows={6} value={paper.body} required onChange={e=>edit({...paper,body:e.target.value})}/></label>
         {stale&&<div>
           <p role="alert">The readings changed. Review the latest check before saving.</p>
-          <p style={{whiteSpace:'pre-line'}}>{currentImpact}</p>
+          <p className="sm-latest">{currentImpact}</p>
           {revised!==undefined?<button type="button" onClick={()=>edit({...paper,body:revised,impact:currentImpact})}>
             Update the calculation and keep my notes
           </button>:<button type="button" disabled={!paper.body.trim()} onClick={()=>edit({...paper,impact:currentImpact})}>

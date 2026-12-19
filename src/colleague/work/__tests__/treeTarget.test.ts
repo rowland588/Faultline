@@ -1,3 +1,4 @@
+import {designReview} from '../treeReview';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {compose,type Choice,type WorkspaceDraft} from '../workspaceDraft';
 import {emptyPlan,type Stream} from '../tracker';
@@ -109,5 +110,34 @@ describe('Edit a saved tree from a workspace discussion',()=>{
     expect(await s.send(add)).toMatch(/No editable proposal/);
     expect(s.read()?.dirty).toBe(false);
     expect(s.persist).not.toHaveBeenCalled();
+  });
+});
+
+describe('Read the design before judging a saved tree',()=>{
+  const rows=[eng,base,...extra.map(s=>({...s,plan:{...s.plan,outcome:'FOREIGN'}}))];
+  const review=(question:string,history:string[]=[])=>designReview(rows,'owner','plant',question,history);
+  it('reads the named hierarchy, leaves admin gaps out and carries a related follow-up',()=>{
+    const q='How does the Engineering lever tree look to you? What is missing?';
+    for(const answer of [review(q),review('What do you think of those conditions?',['You · '+q,'Luna · Consider simplifying.'])]){
+      expect(answer).toContain('Reduce downtime');
+      expect(answer).toContain('"key":"1.1","text":"Review downtime","role":"step","parent":"1"');
+      expect(answer).not.toMatch(/Back to basics|PRIVATE|FOREIGN|fileLinks|agreements|priorityExamples/);
+    }
+  });
+  it('uses the title supplied after a clarification',()=>{
+    const reviewText=review('Engineering',['You · Review my lever tree','Luna · Which tree?']);
+    expect(reviewText).toContain('Reduce downtime');
+    expect(reviewText).not.toContain('Back to basics');
+  });
+  it('asks about ambiguity without mixing any branches',()=>{
+    const question='Review the Engineering lever tree';
+    const text=designReview([eng,{...eng,id:'other'}],'owner','plant',question,[]);
+    expect(text).toContain('Ask which');
+    expect(text).not.toContain('Reduce downtime');
+  });
+  it('leaves diagnosis, evidence checks and a new tree brief in their existing routes',()=>{
+    for(const q of ['Review the evidence for Engineering','What do you think of the trial results on the Engineering tree?',
+      'Help me think about a lever tree. Demand is 600 bottles per shift.','Review Engineering in another customer workspace'])
+      expect(review(q)).toBeUndefined();
   });
 });

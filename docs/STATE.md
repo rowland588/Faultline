@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Review the Lever Tree itself · 19 December 2026
+
+The discussion gateway required a competing explanation and a test on every turn. The workspace prioritised operational gaps even for design advice. A synthetic Shift basics request sent 5,231 characters including another tree and missing evidence. The focused request sent 1,479 with the purpose, numbered conditions, steps and parent references. The gateway now distinguishes design from diagnosis. Exercise scripts/acceptance/luna-tree-review.mjs and “Edit a saved tree” in the room. The browser test checks actual request scope, a simulated condition and step, “Yes, do that” to open the proposal, confirmation and preserved children. It cannot establish live model judgement. Verify the assist deployment and web release independently.
+
 ## An adverse shift report during an improving trial · 19 December 2026
 
 The earlier comparison showed only an improvement and left the shift estimate at the end. Save to Documents was disabled beyond 400 characters. In scripts/acceptance/luna-moulding-decision.mjs the matched reject rate falls from 12/600 to 10/1000. A reported 9/300 raises a warning without entering the measured result. Confirming it revises the decision to mixed after reload. The reviewed private brief remains intact. An unfinished impact brief must be checked again when the calculation changes. Refresh the intact comparison without losing handover notes. Manually rewritten wording stays under Rowland’s control. Rehearse the seal comparison alongside it and Check trial impact in the room. Isolated browser checks, no fresh provider or physical device evidence.

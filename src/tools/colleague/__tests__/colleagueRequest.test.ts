@@ -221,6 +221,10 @@ describe('Self-contained workspace turns',()=>{
       expect(payload.tools).toBeUndefined();
       expect(payload.store).toBe(false);
       expect(JSON.stringify(payload)).toContain('A private business brief');
+      expect(req.params.system).toContain('Help the consultant think, design and build');
+      expect(req.params.system).toContain('Lever Tree design review');
+      expect(req.params.system).toContain('For a causal or impact question');
+      expect(req.params.system).not.toContain('Give the decisive test');
       expect(JSON.stringify(payload).length).toBeLessThan(4000);
     }
     const standard=lunaClaudeRequest(input('Help investigate the process and check the workbooks'),CAPABILITY_SCHEMAS,settings);

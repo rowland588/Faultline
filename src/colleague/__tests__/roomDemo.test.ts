@@ -21,7 +21,9 @@ describe('Luna audience demonstration', () => {
   it('shows the proposal boundary for an existing tree',async()=>{
     const words='Edit a saved tree';
     expect(demoVoiceChoice(words)).toBe(true);
-    expect((await demoAnswer(startDemo(),words))?.words).toContain('before saving');
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.analysis?.rows[0].value).toContain('Critical spares are available when needed');
+    expect(answer?.words).toContain('before saving');
   });
   it('calculates the decision thresholds in the room',async()=>{
     const words='Show order economics';

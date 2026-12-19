@@ -15,8 +15,8 @@ import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;top?:number;follow?:boolean};
-export function TreeTalk({remember,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
-  modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
+export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  design?:(question:string)=>string|undefined;modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
   remember?:()=>void;draft?:TalkDraft;branches?:BranchFacts;scope?:string;
@@ -133,7 +133,7 @@ export function TreeTalk({remember,modelHistory,compose,card,saving,draft,branch
         if(read&&!muted.current)say(immediate);
         return;
       }
-      const text=brief?dayPrompt(brief,modelHistory??history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
+      const text=brief?design?.(question)??dayPrompt(brief,modelHistory??history,question):work?workPrompt(plan,title,work.entry,history,question):prompt(plan,title,selected,history,question,branches);
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
       const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read,...(brief&&scope?{workspace:'discussion' as const}:{})},brief?(part)=>{
