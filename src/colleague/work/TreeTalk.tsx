@@ -15,17 +15,17 @@ import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;top?:number;follow?:boolean};
-export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+export function TreeTalk({remember,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
   modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
-  draft?:TalkDraft;branches?:BranchFacts;scope?:string;
+  remember?:()=>void;draft?:TalkDraft;branches?:BranchFacts;scope?:string;
   quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
   const [input,write]=useState(draft?.input||'');
-  const setInput=(value:string)=>{if(draft)draft.input=value;write(value);};
+  const setInput=(value:string)=>{if(draft){draft.input=value;remember?.();}write(value);};
   const latest=useRef(plan);latest.current=plan;
   const [pending,setPending]=useState<Suggestion>();
   const [busy,setBusy]=useState(false);
@@ -50,6 +50,17 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
 
   const follow=useRef(draft?.follow??true);
   const lastReply=useRef<HTMLParagraphElement>(null);
+  const position=useRef<number>();
+  useEffect(()=>{
+    if(!remember)return;
+    const flush=()=>{
+      if(position.current===undefined)return;
+      clearTimeout(position.current);position.current=undefined;remember();
+    };
+    document.addEventListener('visibilitychange',flush);
+    window.addEventListener('pagehide',flush);
+    return ()=>{document.removeEventListener('visibilitychange',flush);window.removeEventListener('pagehide',flush);flush();};
+  },[remember]);
   const seen=useRef(history.length);
   useLayoutEffect(()=>{
     const el=log.current;
@@ -193,6 +204,10 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
       const el=e.currentTarget;
       follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;
       if(draft){draft.top=el.scrollTop;draft.follow=follow.current;}
+      if(remember){
+        clearTimeout(position.current);
+        position.current=window.setTimeout(()=>{position.current=undefined;remember();},250);
+      }
     }}>
       {!history.length&&compose&&<div className="wa-start"><b>What are we working on?</b>
         <span>Tell me what to create or change. You’ll see a draft before you save.</span></div>}
