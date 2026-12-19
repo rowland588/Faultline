@@ -1,3 +1,4 @@
+import {linkedPages,onBranch} from './materialBranches';
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
@@ -84,11 +85,13 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       </fieldset>
     </form>}
     {mode==='talk'&&document&&!paper&&<details><summary>Saved in Documents · {document.title}</summary><Materials items={[document]}/></details>}
-    {row.plan.materials?.filter(m=>m.origin?.node===point.id&&!(mode==='talk'&&document===m&&!paper)).map(m=>{
+    {row.plan.materials?.filter(m=>onBranch(m,point.id)&&!(mode==='talk'&&document===m&&!paper)).map(m=>{
       const hand=row.plan.handoffs?.find(h=>h.document===m.id&&h.node===point.id);
-      return <details key={m.id}><summary>Branch document · {m.title}</summary>
+      return <details key={point.id+':'+m.id}><summary>Branch document · {m.title}</summary>
         {hand&&<p>{hand.status} · {hand.who} · Return {hand.due}</p>}
-        {m.origin?.subject!==point.text&&<p>Created for an earlier wording · {m.origin?.subject}</p>}
+        {linkedPages(m,point.id).map(l=><p key={l.page}>Page {l.page+1} · {m.pages[l.page].heading}
+          {l.subject!==point.text&&<small>Created for an earlier wording · {l.subject}</small>}</p>)}
+        {m.origin?.node===point.id&&m.origin?.subject!==point.text&&<p>Created for an earlier wording · {m.origin?.subject}</p>}
         <Materials items={[m]}/></details>;
     })}
     {mode==='measure'&&here.length>0&&<label>Record or correct<select aria-label="Record or correct" value={amendId} disabled={busy} onChange={e=>{amend(e.target.value);setBasis(here.find(r=>r.id===e.target.value)?.basis||'');fail('');}}>

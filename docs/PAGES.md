@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Tier 1 meeting materials across branches · 19 December 2026
+
+My work → Work with Luna. Ask for a meeting system and connect the pack to relevant branches. Open Review draft to check or change each page destination. Save it keeps one edition in Documents. Reopen a branch to see its page and open the full pack. Handover stays with the issuing branch. Approval for a client copy starts empty and omits private branch details.
+
 ## Decide what to check next · 19 December 2026
 
 In a Lever Tree branch, open Check impact to record the baseline and trials. In Ask Luna, ask “Did it work?” The answer identifies each change and direction, distinguishes conflicting repeats from different changes and suggests a check using the recorded measure and unit. A correction marks the affected baseline or trial. In workspace chat, name the tree and branch to review the revised decision. The private correction history stays off the client copy. The room example is “Check trial impact”.
