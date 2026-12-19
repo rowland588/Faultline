@@ -4,7 +4,7 @@ import {ObjectiveDesk} from './ObjectiveDesk';
 import {ObjectiveEvidence} from './ObjectiveEvidence';
 import type {Finding} from './collection';
 import {VisualKey} from './VisualKey';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Connections} from './WorkspaceOutputs';
 import {LinkError,indexFor} from './workspaceLinks';
 import {Materials} from './Materials';
@@ -30,7 +30,8 @@ export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+export function WorkspaceLuna({checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  checkpoint:(thread:WorkspaceSession)=>void;storageIssue:string;
   studio:Stream[];persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
@@ -53,6 +54,16 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
   const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
+    if(!next&&session.objective&&item?.dirty){
+      // An explicit discard also replaces the device draft. If another tab
+      // revised the tree, resume the currently authorised edition.
+      const base=savedItems.find(s=>s.id===session.objective&&s.owner_id===owner&&s.customer===customerKey(client)&&
+        s.plan.objective&&!s.plan.deletedOn&&!s.plan.removedTree);
+      if(base){
+        next={owner,customer:base.customer,base,plan:base.plan,title:base.title,dirty:false};
+        if(!outline(base.plan).some(n=>n.id===node))point('purpose');
+      }
+    }
     session.item=next;selectEdition(undefined);focus(next);};
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);
@@ -100,7 +111,14 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const [draft]=useState(emptyPlan);
   const rail=useRef<HTMLElement>(null);
   const [design,setDesign]=useState(session.request||'');
-  useEffect(()=>{session.history=history;},[history,session]);
+  const remember=useCallback(()=>checkpoint(session),[checkpoint,session]);
+  const previous=useRef({history,item,node});
+  useLayoutEffect(()=>{
+    const before=previous.current;
+    previous.current={history,item,node};
+    session.history=history;
+    if(before.history!==history||before.item!==item||before.node!==node)remember();
+  },[history,item,node,session,remember]);
   useEffect(()=>{rail.current?.focus();},[]);
   useEffect(()=>{
     let live=true;setFiles(undefined);setReading(undefined);
@@ -146,6 +164,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
         <button type="button" onClick={()=>{show('Ask');tell('');}}>← Back to chat</button>)}
       {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}
       <button onClick={close} aria-label="Close workspace assistant">×</button></div>
+    {storageIssue&&<p role="alert">{storageIssue}</p>}
     {returning&&desk?.base&&<ReturnedSheet row={desk.base} owner={owner} client={client} check={check} close={()=>receive(false)}
       link={async (finding,r)=>{
         const base=desk.base;
@@ -189,6 +208,13 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
       </div>}
       {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk scope={area} compose={run} saving={saving} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
+        {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
+          <b>Saved work has changed</b>
+          <p>This earlier draft can’t overwrite the newer version. Copy anything you want to keep before discarding it.</p>
+          {item.dirty&&<><p>{item.title}</p>{item.changes?.map((s,i)=><p key={i}>{s}</p>)}
+            {item.materialDraft&&item.plan.materials?.[0]&&<Materials items={item.plan.materials.slice(0,1)}/>}</>}
+          <button type="button" disabled={disabled} onClick={()=>send('Discard draft')}>Discard earlier draft</button>
+        </section>}
         {choice?<article className="wa-result" aria-label="Choose saved work">
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send(choice.edit?r.title:'Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
@@ -220,7 +246,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}
             {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
           </div>
-        </article>:null}</>} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
+        </article>:null}</>} draft={session.draft} remember={remember} plan={draft} title={area} brief={brief} selected=""
         history={history} modelHistory={discussionOnly(history)} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Your private work summary. Open an item to see the original.</p>

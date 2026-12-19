@@ -65,7 +65,7 @@ export function Objectives({client,trees,set,draft,discuss,paused,open,busy}:Pro
       return <article key={row.id}>
         <h4>{row.title}</h4>
         <p>{row.plan.outcome}</p>
-        {paused(row.id)&&<small>Unfinished draft · reopen with Luna before leaving this workspace</small>}
+        {paused(row.id)&&<small>Unfinished draft · continue with Luna</small>}
         {row.plan.target&&<small>{levelText(row.plan)}</small>}
         <button type="button" className="obj-step" onClick={()=>open(row,step.node)}><small>{step.lead}</small>{step.text} ›</button>
         <div className="obj-actions">

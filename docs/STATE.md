@@ -1,12 +1,18 @@
 # Luna — current state, 2 December 2026
 
+## Reopen unfinished My work conversations · 19 December 2026
+
+A device-local IndexedDB return point now follows edits to each workspace conversation. Load it only for the signed-in owner and matching customer after checking current work records. Reopen via Continue with Luna. Pending proposals, unsent text and conversation history have no authority to publish, edit customer records or run actions. Saved base revisions and evidence checks still control writes. A different tab cannot silently overwrite a newer draft. No storage migration. Browser clearing and cross-device continuity are separate limits.
+
+Exercise the interrupted waste sheet in scripts/acceptance/luna-evidence-chat.mjs and the device storage tests in returnPoint.test.ts. The room example is “Show the returned waste sheet”. On phone, confirm the branch in Tree & documents, then verify that Talk is idle and no page or evidence excerpt is selected.
+
 ## Working out of order · 19 December 2026
 
-My work previously demanded a save or discard to switch objectives, and asked which tree contained 1.2 even inside the open objective. Keep the general workspace conversation and each objective’s work in separate in-memory sessions. Clear them on workspace exit or customer change. Resuming a proposal still requires a current saved revision to write. Returning to a conversation requires fresh selection to send excerpts or pages. The header opens the general conversation after closing an objective.
+My work previously demanded a save or discard to switch objectives, and asked which tree contained 1.2 even inside the open objective. Keep the general workspace conversation and each objective’s work separate. Clear the open view on workspace exit or customer change. Resuming a proposal still requires a current saved revision to write. Returning to a conversation requires fresh selection to send excerpts or pages. The header opens the general conversation after closing an objective.
 
 A short question about a saved branch can interrupt drafting without moving the draft. The private local answer checks the latest matching edition filed in Evidence, any handover on that edition, and separately recorded trial results. It never assigns somebody based on the photo. Readings stay out of subsequent model prompts until selected. Try “Show the returned waste sheet” in the room.
 
-Use scripts/acceptance/luna-evidence-chat.mjs for interrupted work across objectives, unrelated chat, a side question during drafting, a returned earlier edition and a different customer. Set LUNA_AD_HOC_RETURN=1 for the version without any recorded handover for the returned document. The assistant, photo transcription and persistence services are synthetic. Physical capture, provider reasoning and browser restart recovery of unsaved work remain separate.
+Use scripts/acceptance/luna-evidence-chat.mjs for interrupted work across objectives, unrelated chat, a side question during drafting, a returned earlier edition and a different customer. Set LUNA_AD_HOC_RETURN=1 for the version without any recorded handover for the returned document. The assistant, photo transcription and persistence services are synthetic. Physical capture and provider reasoning require separate checks.
 
 ## Compare the right runs · 19 December 2026
 

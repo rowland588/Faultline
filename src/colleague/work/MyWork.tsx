@@ -8,6 +8,7 @@ import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
 import {populate} from './treeDraft';
+import {deviceThreads,type Resume} from './returnPoint';
 import {WorkspaceLuna,newSession,type WorkspaceSession} from './WorkspaceLuna';
 import {setting,readLayout} from './WorkspaceStudio';
 import {reviewWorkspace,sections,type Layout} from './workspaceReview';
@@ -87,11 +88,17 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [title,setTitle]=useState('');
   const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
   const [assistant,setAssistant]=useState<'Ask'|'Briefing'>();
-  // Thread drafts live only for this open customer workspace. The header
-  // resumes general work and each objective card resumes its own thread.
+  // A cold start offers one private return point after the customer records
+  // have loaded. An explicit destination always wins over a previous chat.
+  const journal=useMemo(()=>deviceThreads(owner,client),[owner,client]);
+  const [continuation,offer]=useState<Resume>();
+  const [storageIssue,warn]=useState('');
+  const checkpoint=useCallback((thread:WorkspaceSession)=>{
+    void journal.write(thread).then(()=>warn(''),()=>warn('Couldn’t keep this draft on this device. Check other tabs and storage before leaving.'));
+  },[journal]);
   const [session,setActiveThread]=useState(newSession);
   const [threads,setThreads]=useState(()=>new Map<string,WorkspaceSession>());
-  const resetSession=useCallback(()=>{setThreads(new Map());setActiveThread(newSession());},[]);
+  const resetSession=useCallback(()=>{offer(undefined);warn('');setThreads(new Map());setActiveThread(newSession());},[]);
   const switchThread=(next:WorkspaceSession)=>{
     setThreads(prev=>new Map(prev).set(session.objective||'',session));
     setActiveThread(next);
@@ -132,11 +139,22 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
   const generation=useRef(0);
-  const reload=(target?:Destination)=>{
+  const reload=(target?:Destination,opening=false)=>{
     const n=++generation.current;
     setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
-    void workspaceRows(owner,client).then(all=>{
+    void workspaceRows(owner,client).then(async all=>{
+      if(opening){
+        const saved=await journal.read(all).catch(()=>undefined);
+        if(n!==generation.current)return;
+        if(!saved)warn('Can’t read drafts on this device. Saved work is still available.');
+        else{
+          const pending=saved.map(point=>point.session).filter(s=>s.item?.dirty||s.draft.input.trim());
+          setThreads(new Map(pending.filter(s=>s.objective).map(s=>[s.objective||'',s])));
+          setActiveThread(pending.find(s=>!s.objective)||newSession());
+          if(!target)offer(saved[0]);
+        }
+      }
       if(n!==generation.current)return;
       const list=all.filter(r=>!r.plan.deletedOn&&!r.plan.collection);
       setStudio(all.filter(r=>!r.plan.deletedOn&&r.plan.collection?.type==='studio'));
@@ -192,7 +210,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   };
   const open=(target?:Destination)=>{
     setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
-    dialog.current?.showModal();reload(target);
+    dialog.current?.showModal();reload(target,true);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
       if(n===generation.current)setLinks(shelf.items.filter(({artifact:a})=>belongsTo(client,a.client,a.recipe?.client))
@@ -254,6 +272,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     finally{if(n===generation.current)setBusy(false);}
   };
   const discussObjective=(row:Stream)=>{
+    offer(undefined);
     const previous=session.objective===row.id?session:threads.get(row.id);
     const base=previous?.item?.base;
     if(previous&&base?.id===row.id&&base.owner_id===owner&&base.customer===customerKey(client)&&
@@ -489,7 +508,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
-      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():setAssistant('Ask')}>{compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
+      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
       {client&&page==='list'&&<button type="button" aria-label="Switch client" className="mw-switch" disabled={busy} onClick={chooseClients}>{compact?'Switch':'Switch client'}</button>}
       <button disabled={busy} onClick={back} aria-label={compact&&page==='list'&&client&&tab==='home'?'Exit workspace':undefined}>{compact&&page==='list'&&client&&tab==='home'?'Exit':page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
@@ -516,7 +535,7 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
           edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
-        {ready&&assistant&&<WorkspaceLuna studio={studio} persist={async draft=>{
+        {ready&&assistant&&<WorkspaceLuna checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
           setBusy(true);
@@ -532,6 +551,16 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           config={config} apply={applyLayout} close={closeAssistant} refresh={()=>reload()} create={text=>{setAssistant(undefined);dialog.current?.close();onAsk(text);}}
           open={({row,node,branch})=>{edit(row,branch||row.plan.kind==='tree');if(branch||row.plan.kind==='tree'){focusBranch(node||'');setVisual(true);}}}/>}
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&(compact||!!session.objective)&&ready;}}>
+        {!assistant&&storageIssue&&<p role="alert">{storageIssue}</p>}
+        {ready&&!assistant&&continuation&&(tab==='home'||tab==='work')&&<button type="button" className="mw-resume"
+          onClick={()=>{
+            const thread=continuation.session;
+            if(thread.objective){setTab('work');switchThread(thread);}
+            else setActiveThread(thread);
+            offer(undefined);setAssistant('Ask');
+          }}>
+          Continue with Luna · {continuation.session.item?.title||'Workspace chat'} · {new Date(continuation.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+        </button>}
         {tab==='home'&&ready&&!strategyHome&&<div className="wa-pulse"><small>Private briefing</small>
           {config.cards.slice(0,3).map(k=><button key={k} onClick={()=>setAssistant('Briefing')}><b>{reviewNow.buckets[k].length}</b>{sections[k]}</button>)}
           <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
