@@ -228,6 +228,11 @@ try {
   const ask=map.getByLabel('Ask about this workspace');
   await ask.fill('What changed?');await press('Send');
   await belt.locator('[role=log]').getByText(/6 → 4 min per hour/).waitFor({timeout:9000});
+  const diagnosis=await belt.getByRole('log').innerText();
+  assert.match(diagnosis,/Different changes/);
+  assert.match(diagnosis,/Adjusted feeder .*6 → 8 min per hour · Worse/);
+  assert.match(diagnosis,/Reset feeder .*6 → 4 min per hour · Improved/);
+  assert.match(diagnosis,/downstream blockage/);
   await ask.fill('Show me the evidence');await press('Send');
   await belt.locator('[role=log]').getByText(/belt stopped for 12 minutes/).waitFor({timeout:9000});
   assert.equal(requests,0);
@@ -345,6 +350,8 @@ try {
   await desk.getByRole('log').getByText(/Worse against baseline/).waitFor({timeout:12000});
   assert.match(await desk.innerText(),/3 → 4 min per hour/);
   assert.match(await desk.innerText(),/starvation/);
+  assert.match(await desk.innerText(),/Corrected baseline/);
+  assert.match(await desk.innerText(),/Reset feeder .*3 → 4 min per hour · Worse/);
   assert.doesNotMatch(await desk.innerText(),/PRIVATE|6 → 4|Shift log A|Independent programme/);
   assert.equal(requests,0);
   await page.route('**/functions/v1/assist',reply);

@@ -12,12 +12,21 @@ const prefix='Branch check · ';
 export const isBranchAnswer=(line:string)=>line.startsWith('Luna · '+prefix);
 export const discussionOnly=(lines:string[])=>lines.filter(line=>!isBranchAnswer(line));
 const fmt=(n:number)=>Number(n.toPrecision(6)).toString();
-function check(base:Reading){
-  const metric=base.metric.toLowerCase();
-  if(/downtime|stops?|lost time|delay/.test(metric))
-    return 'Match product and speed. If the buffer empties before the trip, check upstream starvation. If feed is available, check for an equipment fault.';
-  if(/waste|scrap|reject|giveaway|weight/.test(metric))
-    return 'Process change or weighing error? Match product and run length. Check tare and reweigh the same sample. If the gap survives the recheck, trace where the loss first appears.';
+// Select a safe check from the measured quantity. A reject station may
+// report minutes, mass or failed pieces. Its name alone cannot tell us which.
+export function trialCheck(base:Pick<Reading,'metric'|'unit'>){
+  const metric=base.metric.trim().toLowerCase();
+  const unit=base.unit.trim().toLowerCase();
+  const time=/^(?:s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?)$/.test(unit);
+  const mass=/^(?:mg|g|kg|kgs|t|grams?|kilograms?|tonnes?|lb|lbs|pounds?|oz)$/.test(unit);
+  const count=/^(?:parts?|packs?|pcs?|pieces?|items?|units?|rejects?|defects?|counts?|each|ea|no\.?|#)$/.test(unit);
+  const stop=/\b(?:downtime|stops?|stoppages?|lost time|delay|breakdowns?)\b/.test(metric);
+  if(stop&&(time||count||/^stops?$/.test(unit)))
+    return 'Match product and speed. Compare event times with the first alarm. An empty infeed first suggests starvation, a full outfeed suggests downstream blockage. If both were clear, check the machine fault log.';
+  if(mass&&/\b(?:waste|scrap|rejects?|giveaway|weight|loss|trim)\b/.test(metric))
+    return 'Process loss or weighing error? Check tare and reweigh the same sample. If the weights agree, trace where the loss first appears on a matched run.';
+  if(count&&/\b(?:rejects?|rejections?|defects?|scrap|failures?|faults?|waste|rework)\b/.test(metric))
+    return 'Process fault or inspection difference? Arrange an independent inspection of the same identified pieces against the same standard. If counts disagree, reconcile classifications. If they agree, trace the first defect by station and batch.';
   return 'Process change or a difference in recording? Check the same run against an independent record. If both agree, repeat under matched conditions to see if the change holds.';
 }
 
@@ -31,7 +40,7 @@ export function impactReview(records:Reading[],node:string,subject:string){
       const score=compareReadings(base,r);
       return score?[{r,score}]:[];
     });
-    const label=base.metric+' · '+base.basis+' · '+base.source+' ('+base.date+')';
+    const label=(base.revisions?.length?'Corrected baseline · ':'')+base.metric+' · '+base.basis+' · '+base.source+' ('+base.date+')';
     const eligible=new Set(compared.map(c=>c.r));
     const excluded=trials.filter(r=>!eligible.has(r)).map(r=>
       r.source+' ('+r.date+') · '+r.basis+(r.basis!==base.basis?' · Different comparison basis.':' · Check date, units and method.'));
@@ -39,13 +48,18 @@ export function impactReview(records:Reading[],node:string,subject:string){
       '\nCheck the original run sheet and match the product and measurement method before deciding.':'';
     if(!compared.length)return ['No comparable result yet. '+label+'. Record a matched follow-up.',caution].filter(Boolean).join('\n\n');
     const directions=new Set(compared.map(c=>c.score.direction));
-    const decision=directions.size>1?'Mixed results. Review each trial separately.':
+    const differentChanges=new Set(compared.map(({r})=>r.change.trim().replace(/\s+/g,' '))).size>1;
+    const decision=directions.size>1?'Mixed results. Hold the rollout.':
       directions.has('Worse')?'Worse against baseline. Investigate before extending the change.':
       directions.has('Improved')?'Improved against baseline. Verify it holds before adopting the change.':'No measured improvement.';
+    const distinction=differentChanges?'Different changes. Assess each separately against the baseline.':
+      directions.size>1?'Same change, conflicting runs. Check what differed between the runs before repeating it.':'';
     const details=compared.map(({r,score})=>r.change+' · '+r.source+' ('+r.date+') · '+
-      fmt(score.before)+' → '+fmt(score.after)+' '+r.unit+' per '+r.per);
-    return [caution,(caution?'Matched trials only. ':'')+decision,[label,...details].join('\n'),
-      check(base)+' Keep approved settings unchanged.'].filter(Boolean).join('\n\n');
+      fmt(score.before)+' → '+fmt(score.after)+' '+r.unit+' per '+r.per+' · '+score.direction+
+      (r.revisions?.length?' · Corrected trial':''));
+    return [caution,(caution?'Matched trials only. ':'')+decision+(distinction?' '+distinction:''),
+      [label,...details].join('\n'),
+      trialCheck(base)+' Keep approved settings unchanged.'].filter(Boolean).join('\n\n');
   });
   if(!bases.length)sections.push('Record a measured baseline with a source and a common time or production basis.');
   if(leads.length)sections.push(leads.join(' · ')+'. Excluded pending measurement.');

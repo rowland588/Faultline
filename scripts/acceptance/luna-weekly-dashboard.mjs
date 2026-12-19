@@ -16,10 +16,11 @@ const first = [production(1,90,100),stops(1,[['Feed',10],['Film',20]])];
 const t = await openApp({width:390,height:844,mobile:true,args:['--disable-gpu','--disable-webgl']});
 const {page} = t;
 const returns=process.env.LUNA_DENSE_REWORK==='returns';
-const signed=returns||process.env.LUNA_DENSE_REWORK==='signed';
-const coverageExpected=returns?'Partial · 16,384 of 65,536 excluded':'Partial · 12,000 of 60,000 excluded';
+const balanced=process.env.LUNA_DENSE_REWORK==='balanced';
+const signed=balanced||returns||process.env.LUNA_DENSE_REWORK==='signed';
+const coverageExpected=balanced?'Partial · 12,000 of 72,000 excluded':returns?'Partial · 16,384 of 65,536 excluded':'Partial · 12,000 of 60,000 excluded';
 const dense=signed || process.env.LUNA_DENSE_REWORK==='1';
-const wasteExpected=returns?'36,?864':signed?'21,?000':dense?'6,?000':'18';
+const wasteExpected=balanced?'0':returns?'36,?864':signed?'21,?000':dense?'6,?000':'18';
 page.setDefaultTimeout(dense?55000:18000);
 try {
   await t.seed();
@@ -154,7 +155,11 @@ try {
   await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
-  const inspections=fixtures('Rework checks.xlsx',returns?[
+  const inspections=fixtures('Rework checks.xlsx',balanced?[
+    ['Day','Job reference','Waste kg','Posting','Cell'],
+    ...Array.from({length:72000},(_,i)=>[day(1+Math.floor(i/6)%14),'C-'+i,[3.25,-3.25,null,0,1.5,-1.5][i%6],
+      ['Post','Cancelled','Awaiting check','Measured zero','Post','Cancelled'][i%6],i%3?'Blanking':'Stamping']),
+  ]:returns?[
     ['Zone','Day','Entry type','Ticket','Waste kg'],
     ...Array.from({length:65536},(_,i)=>[i%3?'Folding':'Trim',day(1+i%14),['Post','Checked zero','Held','Reversal','Post','Checked zero','Reversal','Held'][i%8],
       'R-'+i,[2.5,0,null,-1.25,3.75,0,-0.5,null][i%8]]),
@@ -277,7 +282,7 @@ try {
   },id);
   assert.equal(history.active.length,1);
   assert.equal(history.retired.length,3);
-  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(returns?'36864':signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
+  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(balanced?'0':returns?'36864':signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
   if(signed) assert.ok(published.context.includes(coverageExpected));
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');

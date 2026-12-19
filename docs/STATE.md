@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Separate interventions and verify the measured quantity · 19 December 2026
+
+Branch and workspace chat share the same comparison. Counted rejects used to receive scale advice. The next check now depends on the measured unit. Separate the possible inspection, weighing and stop sequence explanations, keep approved settings unchanged, and review trial directions individually. Client packs and PDFs still require selected evidence and keep their original wording.
+
+Rehearse scripts/acceptance/luna-trial-judgement.mjs. Five rejects per lot against three and six requires a hold. Correcting six to two retains the first count and changes the decision on reload. The neighbouring luna-evidence-chat journey checks two different feeder changes against a corrected baseline and verifies the unchanged original client pack. In the room, ask “Check trial impact”. See the balanced Excel rehearsal in LUNA-MANUFACTURING-DATA-EXAM.md and the release ledger in #221.
+
 ## Phone to office handoff · 19 December 2026
 
 The same-device return points below now sync to an owner-only table. Apply supabase/luna_return_points.sql before the client release. The browser stores first and coalesces writes by thread. An acknowledged token is required to update an existing draft. Concurrent versions prompt for a choice. Wait for Draft synced and reopen the same customer on the other device. No automatic customer edits, microphone restart, sends or consent transfer. Customer walks and chats can resume unsent typing against the same saved last entry. Their original entries and media use the existing study sync. Unassigned chat, live audio and unsaved attachments are outside this handoff.

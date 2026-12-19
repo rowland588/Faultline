@@ -152,3 +152,45 @@ it('does not take over unrelated requests, another tree, named people, mixed tar
     expect(objectiveQuestion(words)).toBeUndefined();
   expect(review('What changed on branch 1.7?')).toBeUndefined();
 });
+
+it('separates a seal line inspection count from a mass loss and holds a decision on contradictory repeats',()=>{
+  const pack=readings.map((r,i)=>({...r,metric:'Seal rejects',unit:'parts',per:'lot',basis:'Cell 4 · lid 80 mm',
+    source:'Inspection '+i,amount:[10,9,6][i],exposure:[2,3,1][i],change:i?'New guide':''}));
+  const report={...pack[1],id:'verbal',amount:700,kind:'Reported estimate' as const,source:'Shift huddle'};
+  const before=inspect([...pack,report]);
+  expect(before).toContain('Mixed results');
+  expect(before).toContain('5 → 3 parts per lot · Improved');
+  expect(before).toContain('5 → 6 parts per lot · Worse');
+  expect(before).toContain('Same change');
+  expect(before).toMatch(/independent inspection/i);
+  expect(before).toMatch(/disagree/i);
+  expect(before).not.toMatch(/scale|tare|weigh|700/i);
+  const amended=correctReading([...pack,report],pack[2].id,{...amend,amount:2,exposure:1,source:'Checked count'});
+  const after=inspect(amended);
+  expect(after).toContain('Improved against baseline');
+  expect(after).toContain('5 → 2 parts per lot · Improved');
+  expect(after).toContain('Corrected trial');
+  expect(after).not.toMatch(/PRIVATE|Mixed|5 → 6|Inspection 2/);
+  expect(after).toContain('Reported estimate');
+});
+it('separates interventions and identifies the changed decision after correcting a bakery baseline',()=>{
+  const variants=[base,{...first,change:'Short proof'},{...second,change:'Divider check'}];
+  const original=inspect(variants);
+  expect(original).toContain('Different changes');
+  expect(original).toContain('Short proof · Scale B');
+  expect(original).toContain('6 → 9 kg per tonne · Worse');
+  expect(original).toContain('6 → 4 kg per tonne · Improved');
+  expect(original).toMatch(/tare/);
+  const corrected=inspect(correctReading(variants,base.id,amend));
+  expect(corrected).toContain('Corrected baseline');
+  expect(corrected).toContain('3 → 4 kg per tonne · Worse');
+  expect(corrected).not.toMatch(/PRIVATE|6 → 4|Scale A/);
+});
+it('does not mistake time lost to rejects for material loss or claim a cause from a stop count',()=>{
+  const stops=readings.map(r=>({...r,metric:'Reject station downtime',unit:'min',per:'shift'}));
+  expect(inspect(stops)).toMatch(/starvation/);
+  expect(inspect(stops)).toMatch(/downstream/);
+  expect(inspect(stops)).not.toMatch(/tare/);
+  expect(inspect(readings.map(r=>({...r,metric:'Waste',unit:'litres'})))).not.toMatch(/tare|reweigh/);
+});
+
