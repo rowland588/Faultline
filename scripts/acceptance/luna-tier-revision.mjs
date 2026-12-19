@@ -39,6 +39,9 @@ try{
   assert.equal(pack.title,expected.title);
   assert.equal(pack.pages.length,expected.pages.length);
   const flat=s=>s.replace(/\s+/g,'');
+  const info=execFileSync('pdfinfo',[join(out,'Tier-1.pdf')],{encoding:'utf8'});
+  assert.match(info,/Pages:\s+5\b/);
+  assert.match(info,/Page size:.*A3/);
   const paper=flat(execFileSync('pdftotext',['-raw',join(out,'Tier-1.pdf'),'-'],{encoding:'utf8'}));
   for(const [i,{at,...page}] of expected.pages.entries()){
     assert.equal(pack.origin.pages.find(link=>link.page===i)?.node,'s'+(Number(at.split('.')[0])-1));
