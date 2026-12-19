@@ -108,7 +108,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
-    const impact=raw&&workspaceImpact(rows,owner,client,raw);
+    const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;
     if(objective)return;
     const checked=reviewAnswer(command,reading);

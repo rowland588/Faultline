@@ -15,9 +15,11 @@ const stops = (n,minutes)=>fixtures('Downtime '+n+'.xlsx',[['Day','Line','Reason
 const first = [production(1,90,100),stops(1,[['Feed',10],['Film',20]])];
 const t = await openApp({width:390,height:844,mobile:true,args:['--disable-gpu','--disable-webgl']});
 const {page} = t;
-const signed=process.env.LUNA_DENSE_REWORK==='signed';
+const returns=process.env.LUNA_DENSE_REWORK==='returns';
+const signed=returns||process.env.LUNA_DENSE_REWORK==='signed';
+const coverageExpected=returns?'Partial · 16,384 of 65,536 excluded':'Partial · 12,000 of 60,000 excluded';
 const dense=signed || process.env.LUNA_DENSE_REWORK==='1';
-const wasteExpected=signed?'21,?000':dense?'6,?000':'18';
+const wasteExpected=returns?'36,?864':signed?'21,?000':dense?'6,?000':'18';
 page.setDefaultTimeout(dense?55000:18000);
 try {
   await t.seed();
@@ -152,7 +154,11 @@ try {
   await frame.locator('.dashboard-grid > section:first-child path[data-chart-point]').first().waitFor({state:'visible'});
   let published=await check();
   assert.equal(published.type,'pie');assert.match(published.context,/106/);assert.match(published.context,/Production 8/);
-  const inspections=fixtures('Rework checks.xlsx',signed?[
+  const inspections=fixtures('Rework checks.xlsx',returns?[
+    ['Zone','Day','Entry type','Ticket','Waste kg'],
+    ...Array.from({length:65536},(_,i)=>[i%3?'Folding':'Trim',day(1+i%14),['Post','Checked zero','Held','Reversal','Post','Checked zero','Reversal','Held'][i%8],
+      'R-'+i,[2.5,0,null,-1.25,3.75,0,-0.5,null][i%8]]),
+  ]:signed?[
     ['Ticket','Entry type','Waste kg','Zone','Day'],
     ...Array.from({length:60000},(_,i)=>['T-'+i,['Post','Post','Reversal','Zero checked','Awaiting scale'][i%5],
       [1.25,0.75,-0.25,0,null][i%5],i%2?'Saw':'Polish',day(1+i%14)]),
@@ -175,12 +181,13 @@ try {
   await form.getByRole('button',{name:'Add to dashboard'}).click();
   await views.getByLabel('Waste',{exact:true}).check();
   await value('Waste kg',wasteExpected);
-  // 12,000 blocks at 1.75 kg. Each includes a measured zero and one pending scale ticket.
+  // Returns have 8,192 blocks at 4.5 kg, two checked zeroes and two missing weights each.
+  // Original signed case has 12,000 blocks at 1.75 kg. Each includes a measured zero and one pending scale ticket.
   async function checkCoverage(){
     const warning=card('Waste kg').locator('summary [data-coverage-warning]');
     if (!signed) { assert.equal(await warning.count(),0); return; }
-    assert.equal(await warning.count(),1,'The 12,000 unweighed tickets must be visible before opening the card');
-    const partial='Partial · 12,000 of 60,000 excluded';
+    assert.equal(await warning.count(),1,'Missing weights must be visible before opening the card');
+    const partial=coverageExpected;
     assert.equal(await warning.innerText(),partial);
     assert.ok((await check()).context.includes(partial));
     assert.equal(await card('Good units').locator('[data-coverage-warning]').count(),0);
@@ -270,8 +277,8 @@ try {
   },id);
   assert.equal(history.active.length,1);
   assert.equal(history.retired.length,3);
-  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
+  console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(returns?'36864':signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
-  if(signed) assert.match(published.context,/Partial · 12,000 of 60,000 excluded/);
+  if(signed) assert.ok(published.context.includes(coverageExpected));
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

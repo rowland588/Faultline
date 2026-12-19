@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
-import {impactReview} from './impactReview';
+import {impactReview,localImpactQuestion} from './impactReview';
 import {appendReading,correctReading,type ReadingKind,type Reading} from './branchResults';
 import {Materials} from './Materials';
 import {record,saveWork,type Stream} from './tracker';
@@ -26,6 +26,9 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
   const options=here.filter(r=>!r.baseline);
   const [amendId,amend]=useState('');
   const target=here.find(r=>r.id===amendId);
+  const [proposedBasis,setBasis]=useState('');
+  const linked=target?here.filter(r=>target.baseline?r.id===target.baseline:r.baseline===target.id):[];
+  const mismatch=linked.some(r=>r.basis!==proposedBasis.trim());
   const revisions=here.flatMap(r=>(r.revisions||[]).map(old=>({r,old})));
   const [baseId,select]=useState(options[options.length-1]?.id||'');
   const base=options.find(r=>r.id===baseId);
@@ -49,7 +52,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       draft={session.draft} brief={brief} checkSnapshot={check} history={history} setHistory={next=>{
         const values=typeof next==='function'?next(session.history):next;session.history=values;change(values);
       }} quickReview={command=>{
-        if(/^(what changed|what has changed|show (me )?(the )?results)$/.test(command))
+        if(localImpactQuestion(command))
           return impactReview(records,point.id,point.text);
         if(/^(show (me )?(the )?evidence|what evidence do we have)$/.test(command))
           return point.proof.map(f=>f.name+' · '+(f.excerpt||'Open the original to check it.')).join('\n')||'No readable finding is linked to this branch.';
@@ -88,7 +91,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
         {m.origin?.subject!==point.text&&<p>Created for an earlier wording · {m.origin?.subject}</p>}
         <Materials items={[m]}/></details>;
     })}
-    {mode==='measure'&&here.length>0&&<label>Record or correct<select aria-label="Record or correct" value={amendId} disabled={busy} onChange={e=>{amend(e.target.value);fail('');}}>
+    {mode==='measure'&&here.length>0&&<label>Record or correct<select aria-label="Record or correct" value={amendId} disabled={busy} onChange={e=>{amend(e.target.value);setBasis(here.find(r=>r.id===e.target.value)?.basis||'');fail('');}}>
       <option value="">New reading</option>
       {here.map(r=><option key={r.id} value={r.id}>Correct · {r.date} · {r.source} · {r.amount} {r.unit} / {r.exposure} {r.per}</option>)}
     </select></label>}
@@ -104,13 +107,13 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       lock(true);fail('');
       try{
         if(target&&!await check())throw Error('The reading changed. Reopen the branch before correcting it.');
-        const readings=target?correctReading(records,target.id,{...reading,why:get('why')}):appendReading(records,reading,todayISO());
+        const readings=target?correctReading(records,target.id,{...reading,basis:get('basis'),why:get('why')}):appendReading(records,reading,todayISO());
         const current=readings.find(r=>r.id===(target?.id||id));
         if(!current)throw Error('Reopen the branch and check the reading before saving.');
         const next=record({...row.plan,readings},(target?'Corrected ':'Recorded ')+current.metric+' · '+current.date);
         const saved=await saveWork(owner,client,row.title,next,row);
         if(!saved.plan.readings?.some(r=>r.id===current.id&&r.at===current.at&&r.amount===current.amount&&r.exposure===current.exposure&&
-          r.source===current.source&&r.kind===current.kind&&r.revisions?.length===current.revisions?.length))
+          r.source===current.source&&r.basis===current.basis&&r.kind===current.kind&&r.revisions?.length===current.revisions?.length))
           throw Error('Reading not confirmed. Reopen to check.');
         session.since=session.history.length;
         include(false);amend('');updated(saved);select(current.baseline||current.id);setMode(undefined);
@@ -119,7 +122,9 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
     }}>
       <fieldset disabled={busy}>
         <legend>Compare like for like</legend>
-        {target?<><p>{target.metric} · {target.date} · {target.basis}. The original stays in private history. Linked comparisons will be recalculated.</p>
+        {target?<><p>{target.metric} · {target.date}. The original stays in private history.</p>
+          <label>Comparison basis<input name="basis" required maxLength={220} value={proposedBasis} onChange={e=>setBasis(e.target.value)}/></label>
+          {mismatch&&<p role="status">Different basis. Only matching readings will be compared. The other records stay unchanged.</p>}
           <label>Reason for correction · private<input name="why" required maxLength={180}/></label></>:<>
         {options.length>0&&<label>Compare with<select value={baseId} onChange={e=>select(e.target.value)}>
           <option value="">Start a new baseline</option>
@@ -145,7 +150,7 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       </fieldset>
     </form>}
     {mode==='measure'&&revisions.length>0&&<details><summary>Private correction history</summary>
-      {revisions.map(({r,old},i)=><p key={i}>{r.metric} · {r.date} · {old.source} · {old.kind||'Measured'} · {old.amount} {r.unit} / {old.exposure} {r.per} · {old.why}</p>)}
+      {revisions.map(({r,old},i)=><p key={i}>{r.metric} · {r.date} · {old.source} · {old.basis||'Previous basis not recorded'} · {old.kind||'Measured'} · {old.amount} {r.unit} / {old.exposure} {r.per} · {old.why}</p>)}
     </details>}
     {error&&<small role="alert">{error}</small>}
   </div>;

@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Recheck matching trials · 19 December 2026
+
+When a production ticket changes which run a reading belongs to, open that branch, choose Check impact, select the dated entry under Record or correct and amend Comparison basis. Use the actual product, process and method. Check the mismatch warning, give the source and private reason, then save. Use a new baseline for a genuinely different measure or unit.
+
+Ask “Did branch 1 make a difference?” in Work with Luna and reply with the saved tree title, or ask “Are these trials comparable?” on the branch. Unmatched trials stay visible separately from the measured results. Client review and the download include only selected lines. Previous downloads stay fixed.
+
 ## Check a trial against corrected evidence · 19 December 2026
 
 In Work with Luna, ask “Did the change work on branch 1.1 of Yield?” Name the saved tree and the numbered branch. The private reply uses recorded results for that branch and stays on this device. Open the branch in the strategy map and choose Check impact to enter a measurement, observation or reported estimate. To amend an entry, choose its dated source, enter the correction and private reason, then save. Linked comparisons use the corrected baseline. Review the previous figures under Private correction history.

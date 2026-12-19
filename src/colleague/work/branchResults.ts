@@ -1,7 +1,7 @@
-// A correction keeps the original trial identity, basis and references.
+// A correction keeps the trial identity and comparison links. Each record owns its basis.
 export type ReadingKind='Measured'|'Reported estimate'|'Observation';
 type Values={amount:number;exposure:number;source:string;kind?:ReadingKind;at:string};
-type Amendment=Values & {why:string};
+type Amendment=Values & {why:string;basis?:string};
 export type Reading=Values & {
   id:string; node:string; subject:string; baseline?:string; date:string;
   metric:string; unit:string; per:string; basis:string; higher:boolean;
@@ -39,7 +39,8 @@ export function resultLines(records:Reading[],node:string,subject:string){
     const mark=r.revisions?.length?' · Corrected':'';
     if(!measured(r))return r.kind+' · '+text+mark+' · Confirm the measurement before comparing.';
     if(!r.baseline)return 'Baseline · '+text+' · '+(r.higher?'Higher':'Lower')+' is better'+mark;
-    if(!score||!base)return 'Not comparable · '+text;
+    if(!score||!base)return 'Not comparable · '+text+mark+
+      (base&&base.basis!==r.basis?' · Different comparison basis. Match the product and measurement method first.':'');
     return score.direction+' · '+r.change+' · '+text+' · vs '+base.date+' ('+base.source+') · '+
       fmt(score.before)+' → '+fmt(score.after)+' '+r.unit+' per '+r.per+
       (score.percent==null?' · zero baseline or change outside range':' · '+(score.percent>0?'+':'')+fmt(score.percent)+'%')+
@@ -57,10 +58,12 @@ export function correctReading(records:Reading[],id:string,edit:Amendment){
   const original=records.find(r=>r.id===id);
   if(!original||records.filter(r=>r.id===id).length!==1)throw Error('Reopen the branch and select one reading.');
   const {amount,exposure,source,kind,at}=original;
-  const next:Reading={...original,amount:edit.amount,exposure:edit.exposure,source:edit.source.trim(),kind:edit.kind,at:edit.at,
-    revisions:[...original.revisions||[],{amount,exposure,source,kind,at,why:edit.why.trim()}]};
+  const basis=edit.basis===undefined?original.basis:edit.basis.trim();
+  if(!basis||basis.length>220)throw Error('Describe the actual product, process and measurement basis in up to 220 characters.');
+  const next:Reading={...original,basis,amount:edit.amount,exposure:edit.exposure,source:edit.source.trim(),kind:edit.kind,at:edit.at,
+    revisions:[...original.revisions||[],{amount,exposure,source,kind,at,basis:original.basis,why:edit.why.trim()}]};
   if(!edit.why.trim()||!validReading(next)||!Number.isFinite(Date.parse(edit.at)))throw Error('Check the reading, positive exposure, source and correction reason.');
-  if(edit.amount===amount&&edit.exposure===exposure&&next.source===source&&(kind||'Measured')===(edit.kind||'Measured'))
-    throw Error('Change the value, source or evidence type before saving.');
+  if(basis===original.basis&&edit.amount===amount&&edit.exposure===exposure&&next.source===source&&(kind||'Measured')===(edit.kind||'Measured'))
+    throw Error('Change the value, source, basis or evidence type before saving.');
   return records.map(r=>r===original?next:r);
 }

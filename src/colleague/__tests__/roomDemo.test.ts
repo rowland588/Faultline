@@ -14,6 +14,7 @@ describe('Luna audience demonstration', () => {
     const answer=await demoAnswer(startDemo(),words);
     expect(answer?.analysis?.rows.map(r=>r.value)).toContain('6 → 4 min per hour · Improved');
     expect(answer?.analysis?.rows.map(r=>r.value)).toContain('3 → 4 min per hour · Worse');
+    expect(answer?.analysis?.rows[2].value).toContain('Comparison withdrawn');
   });
   it('shows the proposal boundary for an existing tree',async()=>{
     const words='Edit a saved tree';
