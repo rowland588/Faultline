@@ -84,6 +84,8 @@ export function connect(cfg:MapConfig,trees:MapTree[],edge:RouteLink,via?:RouteL
 }
 
 export const pickId=(tree:string,node:string,type:string,i=0)=>JSON.stringify([tree,node,type,i]);
+// A selection belongs to the exact wording and numbers the user reviewed.
+export const resultPick=(tree:string,node:string,line:string,i:number)=>pickId(tree,JSON.stringify([node,line]),'result',i);
 // Strip private fields before opening the client window. Even a selected
 // finding cannot carry a callback to its private source into the room.
 export function forRoom(map:Strategy,picked:Set<string>):Strategy{
@@ -92,7 +94,7 @@ export function forRoom(map:Strategy,picked:Set<string>):Strategy{
       id:n.id,label:n.label,text:n.text,condition:n.condition,
       lines:n.lines?.filter(line=>picked.has(pickId(t.id,JSON.stringify([n.id,line]),'obstacle'))),
       status:picked.has(pickId(t.id,n.id,'grade'))?n.status:'',
-      results:(n.results||[]).filter((_,i)=>picked.has(pickId(t.id,n.id,'result',i))),
+      results:(n.results||[]).filter((line,i)=>picked.has(resultPick(t.id,n.id,line,i))),
       work:n.work.filter((_,i)=>picked.has(pickId(t.id,n.id,'work',i))),
       proof:n.proof.flatMap((f,i)=>picked.has(pickId(t.id,n.id,'file',i))?
         [{name:f.name,excerpt:f.excerpt,original:f.original}]:[]),

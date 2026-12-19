@@ -1,3 +1,4 @@
+import {discussionOnly,workspaceImpact} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
 import {ObjectiveEvidence} from './ObjectiveEvidence';
@@ -62,7 +63,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
         receive(true);
         return 'Choose the full page. I’ll check the printed edition and show you the entries before filing.';
       }
-      return await compose({node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history,choice,choose,current:item,replace,persist:async draft=>{
+      return await compose({node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
@@ -107,6 +108,8 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
+    const impact=raw&&workspaceImpact(rows,owner,client,raw);
+    if(impact)return impact;
     if(objective)return;
     const checked=reviewAnswer(command,reading);
     if(checked)return checked;
@@ -198,7 +201,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
             {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
           </div>
         </article>:null}</>} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
-        history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
+        history={history} modelHistory={discussionOnly(history)} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Your private work summary. Open an item to see the original.</p>
       {updates.length>0&&<section aria-label="Meeting preparation">

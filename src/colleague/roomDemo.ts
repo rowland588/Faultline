@@ -1,3 +1,4 @@
+import {compareReadings,correctReading,type Reading} from './work/branchResults';
 import {commercialChecks} from './work/commercial';
 import {reviewStudy} from './work/studyReview';
 import {meetingTree} from './work/treeDraft';
@@ -82,7 +83,7 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -302,6 +303,19 @@ export async function demoAnswer(
       {label:'Finding',value:'Different check weights were used'},
       {label:'Next step',value:'Repeat with the same weight'}
     ]},words:'The two shifts used different check weights. Repeat with the same weight before drawing a conclusion. In Client pack, name the update and the person it is for. Choose the finding, the next check and the supporting photograph. Preview the selection, then present or download it. Your private notes stay out.'};
+  }
+  if (/\bcheck trial impact\b/.test(s)) {
+    const base:Reading={id:'a',node:'belt',subject:'Belt availability',metric:'Lost time',unit:'min',per:'hour',
+      date:'2026-12-01',at:'2026-12-01T12:00:00Z',basis:'Same conveyor and product',higher:false,amount:12,exposure:2,source:'Log A',change:''};
+    const trial={...base,id:'b',baseline:'a',date:'2026-12-02',amount:12,exposure:3,source:'Log B',change:'Feed check'};
+    const [fixed]=correctReading([base,trial],'a',{amount:6,exposure:2,source:'Checked log',why:'Duplicate entry',at:'2026-12-03T12:00:00Z'});
+    const before=compareReadings(base,trial),after=compareReadings(fixed,trial);
+    if(!before||!after)return null;
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the feed check help?',rows:[
+      {label:'First reading',value:before.before+' → '+before.after+' min per hour · '+before.direction},
+      {label:'Duplicate removed',value:after.before+' → '+after.after+' min per hour · '+after.direction},
+      {label:'Next check',value:'Compare the first alarm with upstream feed and buffer level.'}
+    ]},words:'The original log counted a stop twice. After correction the trial looks worse. Check whether the buffer emptied before the alarm. Keep approved settings unchanged.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

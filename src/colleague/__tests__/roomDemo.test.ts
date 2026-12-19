@@ -8,6 +8,13 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('recalculates the trial decision in the room',async()=>{
+    const words='Check trial impact';
+    expect(demoVoiceChoice(words)).toBe(true);
+    const answer=await demoAnswer(startDemo(),words);
+    expect(answer?.analysis?.rows.map(r=>r.value)).toContain('6 → 4 min per hour · Improved');
+    expect(answer?.analysis?.rows.map(r=>r.value)).toContain('3 → 4 min per hour · Worse');
+  });
   it('shows the proposal boundary for an existing tree',async()=>{
     const words='Edit a saved tree';
     expect(demoVoiceChoice(words)).toBe(true);
