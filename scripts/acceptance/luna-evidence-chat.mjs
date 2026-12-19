@@ -316,6 +316,58 @@ try {
   await meeting.close();await press('Close map');
   await page.reload();await workspaceDoor(page);
   await panel.getByRole('button',{name:/Resume .*Waste control/}).click();
+  {
+  // The shift log included a duplicate. Correct the baseline and re-check
+  // both trials, including the earlier apparent gain and the issued pack.
+  await press('Check impact');
+  const original=tree.plan.readings[0];
+  await belt.getByRole('combobox',{name:'Record or correct',exact:true}).selectOption(original.id);
+  await belt.getByLabel('Reason for correction').fill('PRIVATE duplicate entry');
+  await belt.getByLabel('Measured amount').fill('6');
+  await belt.getByLabel('Source reference').fill('Verified belt log');
+  await press('Save correction');
+  await belt.locator('.sm-result').filter({hasText:'3 → 4 min per hour'}).waitFor({timeout:12000});
+  assert.equal(tree.plan.readings.length,3);
+  assert.equal(tree.plan.readings[0].revisions[0].amount,12);
+  assert.equal(tree.plan.readings[0].amount,6);
+  assert.equal(tree.plan.actions.length,0);
+  assert.match(await belt.innerText(),/3 → 8 min per hour/);
+  assert.doesNotMatch(await belt.innerText(),/Improved .*Reset feeder/);
+  await press('Close map');
+  await page.reload();await workspaceDoor(page);
+  await click('Luna');
+  const desk=panel.locator('.wa-panel');
+  const question=desk.getByLabel('Ask about this workspace');
+  await question.fill('Did the change work on branch 1 of Waste control?');
+  await question.press('Enter');
+  await desk.getByRole('log').getByText(/Worse against baseline/).waitFor({timeout:12000});
+  assert.match(await desk.innerText(),/3 → 4 min per hour/);
+  assert.match(await desk.innerText(),/starvation/);
+  assert.doesNotMatch(await desk.innerText(),/PRIVATE|6 → 4|Shift log A|Independent programme/);
+  assert.equal(requests,0);
+  await page.route('**/functions/v1/assist',reply);
+  await question.fill('What should I check on a bearing?');
+  await question.press('Enter');
+  await desk.getByText(/Compare feeder starvation/).waitFor({timeout:16000});
+  await page.unroute('**/functions/v1/assist',reply);
+  assert.doesNotMatch(prompt,/Verified belt log|Shift log C|PRIVATE duplicate|3 → 4/);
+  await click('Close workspace assistant');await click('Lever Trees');await click('Present');
+  await include.check();
+  await map.getByLabel(/Worse .*Reset feeder/).check();
+  const [amended]=await Promise.all([page.waitForEvent('download'),press('Download review')]);
+  const corrected=await readFile(await amended.path(),'utf8');
+  assert.match(corrected,/3 → 4 min per hour/);
+  assert.doesNotMatch(corrected,/PRIVATE duplicate|Shift log A|Shift log B|6 → 4/);
+  assert.equal(await readFile(await download.path(),'utf8'),html);
+  await press('Close map');
+  await page.reload();await workspaceDoor(page);
+  await panel.getByRole('button',{name:/Resume .*Waste control/}).click();
+  await press('Check impact');
+  await belt.getByText('Private correction history').click();
+  await belt.getByText(/PRIVATE duplicate entry/).waitFor();
+  await press('Check impact');
+  console.log('PASS corrected baseline, both trials, private chat, independent client packs and original retained');
+  }
   const manage=belt.getByRole('button',{name:/Blocked · 1/});
   await manage.click();
   await blockers.getByText('Private concern about blame').waitFor();

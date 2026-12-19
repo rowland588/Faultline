@@ -7,7 +7,7 @@ import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
 import {emptyPlan,loadCollections,loadWork,saveWork,type Stream} from './tracker';
 import {showProof,type Proof} from './reviewFiles';
-import {buildStrategy,connect,forRoom,pickId,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
+import {buildStrategy,connect,forRoom,pickId,resultPick,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
 export type Destination={maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
@@ -278,7 +278,7 @@ function Approve({client,map,open,cancel}:{client:string;map:Strategy;open:(map:
         <b>{n.label} · {n.text}</b>
         {n.lines?.map(line=>choice(pickId(t.id,JSON.stringify([n.id,line]),'obstacle'),'Blocked · '+line))}
         {n.status&&choice(pickId(t.id,n.id,'grade'),n.status)}
-        {n.results?.map((r,i)=>choice(pickId(t.id,n.id,'result',i),r))}
+        {n.results?.map((r,i)=>choice(resultPick(t.id,n.id,r,i),r))}
         {n.work.map((w,i)=>choice(pickId(t.id,n.id,'work',i),w))}
         {n.proof.map((f,i)=>(f.original||f.excerpt)&&<div key={i}>
           {choice(pickId(t.id,n.id,'file',i),f.name+(f.original?' (whole file)':'')+' · '+f.excerpt)}

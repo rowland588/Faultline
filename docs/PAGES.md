@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Check a trial against corrected evidence · 19 December 2026
+
+In Work with Luna, ask “Did the change work on branch 1.1 of Yield?” Name the saved tree and the numbered branch. The private reply uses recorded results for that branch and stays on this device. Open the branch in the strategy map and choose Check impact to enter a measurement, observation or reported estimate. To amend an entry, choose its dated source, enter the correction and private reason, then save. Linked comparisons use the corrected baseline. Review the previous figures under Private correction history.
+
+Use Ask Luna on the branch for “What changed?” Only measured inputs on the same basis yield a comparison. The client view and download still require individual selection. Select a corrected line again before presenting it. Earlier downloads keep their original figures.
+
 ## From discussion to a saved change · 18 December 2026
 
 Work with Luna opens a conversation. Phone workspaces with saved trees show recent trees first and keep the full list of sections under Browse workspace. Options opens Work summary, Edit layout and Refresh. Back to chat retains the current draft. Name a saved tree, workstream or document and ask for a change. Review the proposed changes, then explicitly save. Switching customers clears the session. This is private workspace chat, separate from general conversation.

@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Reassess a corrected trial · 19 December 2026
+
+The old branch result list could show each rate but gave no correction path or conclusion across conflicting trials. Branch Review now retains revisions on the same reading inside the existing owner-scoped plan. Earlier readings entered via Measured amount retain that meaning. A new observation or estimate stays out of ratios. Corrections cover amount, exposure, evidence type and source. A different product, method or time basis needs its own baseline. Monitor ongoing data before claiming a sustained effect.
+
+The private branch check works in workspace chat with an explicit tree name and branch number. Local results stay out of later model requests in workspace chat. The branch’s own consent control covers current figures and findings. Old numbers and correction reasons stay out of the client projection. Previously issued packs stay fixed. No schema, money, task or provider changes.
+
+Exercise “Check trial impact” in the room demo. The browser case in scripts/acceptance/luna-evidence-chat.mjs corrects the original 12 minutes over two hours to six, reopens both trials and checks independent exported packs. Expected rates move from 6 → 8 and 6 → 4 to 3 → 8 and 3 → 4 minutes per hour. The production checkpoint and any remaining device or real-provider gates are in #221.
+
 ## From discussion to a saved change · 18 December 2026
 
 The workspace used to answer a direct named edit using its read-only summary. Explicit changes now use the same editor as a manually opened draft. Resolve only eligible saved titles and clarify missing, partial or ambiguous titles. Recheck revision on selection. No edits on advice alone. The room example is “Edit a saved tree”. The Engineering exercise uses synthetic replies and checks the same record after approval and reload. No real account or model trial. The chat scrolling gate waits for actual content growth after fonts settle and the tracker exam waits for a live approval to settle before counting another. All original assertions remain.

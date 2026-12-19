@@ -1,12 +1,13 @@
 import {useState} from 'react';
 import {todayISO} from '../../lib/weeks';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
-import {appendReading,type Reading} from './branchResults';
+import {impactReview} from './impactReview';
+import {appendReading,correctReading,type ReadingKind,type Reading} from './branchResults';
 import {Materials} from './Materials';
 import {record,saveWork,type Stream} from './tracker';
 import type {MapPoint} from './strategyMap';
 
-export type Discussion={draft:TalkDraft;history:string[];brief?:{title:string;body:string};saved?:string};
+export type Discussion={draft:TalkDraft;history:string[];since?:number;brief?:{title:string;body:string};saved?:string};
 type Props={row:Stream;point:MapPoint;owner:string;client:string;session:Discussion;updated:(s:Stream)=>void;check:()=>Promise<boolean>};
 export function BranchReview({row,point,owner,client,session,updated,check}:Props){
   const [paper,setPaper]=useState(session.brief);
@@ -16,16 +17,22 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
   const [consent,include]=useState(false);
   const [mode,setMode]=useState<'talk'|'measure'>();
   const [history,change]=useState(session.history);
-  const last=history[history.length-1];
+  const recent=history.slice(session.since||0);
+  const last=recent[recent.length-1];
   const [busy,lock]=useState(false);
   const [error,fail]=useState('');
   const records=row.plan.readings||[];
-  const options=records.filter(r=>r.node===point.id&&r.subject===point.text&&!r.baseline);
+  const here=records.filter(r=>r.node===point.id&&r.subject===point.text);
+  const options=here.filter(r=>!r.baseline);
+  const [amendId,amend]=useState('');
+  const target=here.find(r=>r.id===amendId);
+  const revisions=here.flatMap(r=>(r.revisions||[]).map(old=>({r,old})));
   const [baseId,select]=useState(options[options.length-1]?.id||'');
   const base=options.find(r=>r.id===baseId);
   const brief=JSON.stringify({customer:client,tree:row.title,purpose:row.plan.outcome,selectedBranch:point.text,
     grade:point.status,linkedWorkCount:point.work.length,measurementCount:point.results?.length||0,
     measurements:consent?point.results:null,
+    comparison:consent&&here.length?impactReview(records,point.id,point.text):null,
     findings:consent?point.proof.map(f=>f.excerpt).filter(Boolean):null,
     evidenceLinks:row.plan.evidenceLinks?.[point.id]?.length||0,
     agreements:row.plan.actions.filter(a=>a.condition===point.id).map(({due,done})=>({due,done}))});
@@ -38,12 +45,12 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
       <input type="checkbox" checked={consent} onChange={e=>include(e.target.checked)}/>
       Use this branch’s readings and finding extracts in AI replies
     </label>}
-    {mode==='talk'&&<TreeTalk modelHistory={consent?history.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):history.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
+    {mode==='talk'&&<TreeTalk modelHistory={consent?recent.filter(h=>!h.startsWith('Luna · ')||!point.proof.some(f=>h.includes(f.name))):recent.filter(h=>h.startsWith('You · '))} plan={row.plan} title={point.text} selected={point.id} scope={row.id+'/'+point.id}
       draft={session.draft} brief={brief} checkSnapshot={check} history={history} setHistory={next=>{
         const values=typeof next==='function'?next(session.history):next;session.history=values;change(values);
       }} quickReview={command=>{
         if(/^(what changed|what has changed|show (me )?(the )?results)$/.test(command))
-          return point.results?.join('\n')||'No comparable readings recorded for this branch yet. Start with a baseline.';
+          return impactReview(records,point.id,point.text);
         if(/^(show (me )?(the )?evidence|what evidence do we have)$/.test(command))
           return point.proof.map(f=>f.name+' · '+(f.excerpt||'Open the original to check it.')).join('\n')||'No readable finding is linked to this branch.';
       }}/>}
@@ -81,27 +88,38 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
         {m.origin?.subject!==point.text&&<p>Created for an earlier wording · {m.origin?.subject}</p>}
         <Materials items={[m]}/></details>;
     })}
-    {mode==='measure'&&<form onSubmit={async e=>{
+    {mode==='measure'&&here.length>0&&<label>Record or correct<select aria-label="Record or correct" value={amendId} disabled={busy} onChange={e=>{amend(e.target.value);fail('');}}>
+      <option value="">New reading</option>
+      {here.map(r=><option key={r.id} value={r.id}>Correct · {r.date} · {r.source} · {r.amount} {r.unit} / {r.exposure} {r.per}</option>)}
+    </select></label>}
+    {mode==='measure'&&<form key={amendId} onSubmit={async e=>{
       e.preventDefault();if(busy)return;
       const data=new FormData(e.currentTarget);
       const get=(key:string)=>String(data.get(key)||'').trim();
       const id=crypto.randomUUID();
-      const reading:Reading={id,node:point.id,subject:point.text,date:get('date'),amount:Number(get('amount')),
+      const reading:Reading={id,kind:get('kind') as ReadingKind,node:point.id,subject:point.text,date:get('date'),amount:Number(get('amount')),
         exposure:Number(get('exposure')),source:get('source'),change:get('change'),at:new Date().toISOString(),
         baseline:base?.id,metric:base?.metric??get('metric'),unit:base?.unit??get('unit'),per:base?.per??get('per'),
         basis:base?.basis??get('basis'),higher:base?.higher??(get('direction')==='higher')};
       lock(true);fail('');
       try{
-        const readings=appendReading(records,reading,todayISO());
-        const next=record({...row.plan,readings},'Recorded '+reading.metric+' · '+reading.date);
+        if(target&&!await check())throw Error('The reading changed. Reopen the branch before correcting it.');
+        const readings=target?correctReading(records,target.id,{...reading,why:get('why')}):appendReading(records,reading,todayISO());
+        const current=readings.find(r=>r.id===(target?.id||id))!;
+        const next=record({...row.plan,readings},(target?'Corrected ':'Recorded ')+current.metric+' · '+current.date);
         const saved=await saveWork(owner,client,row.title,next,row);
-        if(!saved.plan.readings?.some(r=>r.id===id))throw Error('Reading not confirmed. Reopen to check.');
-        updated(saved);select(base?.id||id);setMode(undefined);
+        if(!saved.plan.readings?.some(r=>r.id===current.id&&r.at===current.at&&r.amount===current.amount&&r.exposure===current.exposure&&
+          r.source===current.source&&r.kind===current.kind&&r.revisions?.length===current.revisions?.length))
+          throw Error('Reading not confirmed. Reopen to check.');
+        session.since=session.history.length;
+        include(false);amend('');updated(saved);select(current.baseline||current.id);setMode(undefined);
       }catch(ex){fail(ex instanceof Error?ex.message:'Reading not confirmed. Reopen to check.');}
       finally{lock(false);}
     }}>
       <fieldset disabled={busy}>
         <legend>Compare like for like</legend>
+        {target?<><p>{target.metric} · {target.date} · {target.basis}. The original stays in private history. Linked comparisons will be recalculated.</p>
+          <label>Reason for correction · private<input name="why" required maxLength={180}/></label></>:<>
         {options.length>0&&<label>Compare with<select value={baseId} onChange={e=>select(e.target.value)}>
           <option value="">Start a new baseline</option>
           {options.map(r=><option key={r.id} value={r.id}>{r.metric} · {r.date} · {r.source}</option>)}</select></label>}
@@ -115,12 +133,19 @@ export function BranchReview({row,point,owner,client,session,updated,check}:Prop
           <label>Comparison basis<input name="basis" required placeholder="Line, product and operating conditions" maxLength={220}/></label>
         </>}
         <label>Observation date<input type="date" name="date" required max={todayISO()} defaultValue={todayISO()}/></label>
-        <label>Measured amount {base&&'('+base.unit+')'}<input name="amount" required type="number" min="0" step="any"/></label>
-        <label>Exposure {base?'('+base.per+')':'(total production or time)'}<input name="exposure" required type="number" min="0" step="any"/></label>
-        <label>Source reference<input name="source" required maxLength={160}/></label>
-        <button type="submit" className="sm-cta">{busy?'Saving…':base?'Save comparison':'Save baseline'}</button>
+        </>}
+        <label>Evidence type<select name="kind" defaultValue={target?.kind||'Measured'}>
+          <option>Measured</option><option>Observation</option><option>Reported estimate</option>
+        </select></label>
+        <label>Measured amount or estimate {(target||base)&&'('+(target||base)?.unit+')'}<input name="amount" required type="number" defaultValue={target?.amount} min="0" step="any"/></label>
+        <label>Exposure {(target||base)?'('+(target||base)?.per+')':'(total production or time)'}<input name="exposure" required type="number" defaultValue={target?.exposure} min="0" step="any"/></label>
+        <label>Source reference<input name="source" required maxLength={160} defaultValue={target?.source}/></label>
+        <button type="submit" className="sm-cta">{busy?'Saving…':target?'Save correction':base?'Save comparison':'Save baseline'}</button>
       </fieldset>
     </form>}
+    {mode==='measure'&&revisions.length>0&&<details><summary>Private correction history</summary>
+      {revisions.map(({r,old},i)=><p key={i}>{r.metric} · {r.date} · {old.source} · {old.kind||'Measured'} · {old.amount} {r.unit} / {old.exposure} {r.per} · {old.why}</p>)}
+    </details>}
     {error&&<small role="alert">{error}</small>}
   </div>;
 }
