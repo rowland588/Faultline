@@ -82,6 +82,11 @@ try{
   const flat=s=>s.replace(/\s+/g,' ').trim();
   assert.equal(flat(material.pages.map(p=>p.body).join(' ')),flat(original));
   assert.equal(material.origin.node,'lids');
+  // Leave the next handover open as the next shift verifies its figures.
+  await press('Make a brief from this reply');
+  await branch.getByLabel('Brief title').fill('My handover');
+  const draft=branch.getByLabel('Decision and next check');
+  await draft.fill(original+'\nRecheck gate 7.');
   await press('Check impact');
   const trial=tree.plan.readings[2].id;
   await branch.getByLabel('Record or correct',{exact:true}).selectOption(trial);
@@ -94,6 +99,22 @@ try{
   assert.equal(tree.plan.readings[2].id,trial);
   assert.deepEqual(tree.plan.materials[0],material);
   assert.deepEqual(tree.plan.actions,[]);
+  await press('Ask Luna');
+  await branch.getByText(/The readings changed/).waitFor();
+  assert.equal(await save.isEnabled(),false);
+  assert.equal(await draft.inputValue(),original+'\nRecheck gate 7.');
+  await press('Update the calculation and keep my notes');
+  const updated=await draft.inputValue();
+  assert.match(updated,/Mixed results/);
+  assert.match(updated,/Run card C/);
+  assert.ok(updated.endsWith('Recheck gate 7.'));
+  assert.doesNotMatch(updated,/Night shift call|Reported estimate|PRIVATE/);
+  await save.click();
+  await branch.getByText(/Saved in Documents · My handover/).first().waitFor();
+  assert.equal(tree.plan.materials.length,2);
+  assert.deepEqual(tree.plan.materials[1],material);
+  assert.equal(flat(tree.plan.materials[0].pages.map(p=>p.body).join(' ')),flat(updated));
+  assert.equal(tree.plan.materials[0].origin.revision,tree.revision-1);
   await page.reload();
   await workspaceDoor(page,'Alpine Components');
   await panel.getByRole('button',{name:'Luna',exact:true}).click();

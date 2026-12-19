@@ -2,7 +2,7 @@
 
 ## An adverse shift report during an improving trial · 19 December 2026
 
-The earlier comparison showed only an improvement and left the shift estimate at the end. Save to Documents was disabled beyond 400 characters. In scripts/acceptance/luna-moulding-decision.mjs the matched reject rate falls from 12/600 to 10/1000. A reported 9/300 raises a warning without entering the measured result. Confirming it revises the decision to mixed after reload. The reviewed private brief remains intact. Rehearse the seal comparison alongside it and Check trial impact in the room. Isolated browser checks, no fresh provider or physical device evidence.
+The earlier comparison showed only an improvement and left the shift estimate at the end. Save to Documents was disabled beyond 400 characters. In scripts/acceptance/luna-moulding-decision.mjs the matched reject rate falls from 12/600 to 10/1000. A reported 9/300 raises a warning without entering the measured result. Confirming it revises the decision to mixed after reload. The reviewed private brief remains intact. An unfinished impact brief must be checked again when the calculation changes. Refresh the intact comparison without losing handover notes. Manually rewritten wording stays under Rowland’s control. Rehearse the seal comparison alongside it and Check trial impact in the room. Isolated browser checks, no fresh provider or physical device evidence.
 
 ## Faster delivery without reducing coverage · 19 December 2026
 

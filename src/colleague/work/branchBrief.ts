@@ -20,3 +20,11 @@ export function briefPages(title:string,body:string):Material['pages']{
   return parts.map((text,i)=>({heading:i?'Continued · '+(i+1)+' of '+parts.length:title.trim(),
     body:text,question:'',answer:''}));
 }
+
+// Only replace an intact, unique calculation. Rowland may have added his own
+// handover around it, or rewritten the decision in his own words.
+export function updatedBrief(body:string,original:string,current:string){
+  const at=body.indexOf(original);
+  if(!original||at<0||body.lastIndexOf(original)!==at)return;
+  return body.slice(0,at)+current+body.slice(at+original.length);
+}

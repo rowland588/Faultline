@@ -195,7 +195,7 @@ it('does not mistake time lost to rejects for material loss or claim a cause fro
 });
 
 
-import {briefPages} from '../branchBrief';
+import {briefPages,updatedBrief} from '../branchBrief';
 
 it('challenges a measured verdict with a matched verbal lead without scoring it',()=>{
   const measuredRun={...second,change:'Divider trial'};
@@ -229,4 +229,12 @@ it('keeps a long reviewed brief in order without swallowing the decision or cutt
   expect(briefPages('Too many','a '.repeat(2001))).toEqual([]);
   expect(briefPages('Long ID','x'.repeat(401))).toEqual([]);
   expect(briefPages('Limit',Array(10).fill('a'.repeat(400)).join('\n'))).toHaveLength(10);
+});
+
+it('refreshes only an intact calculation and protects hand-edited wording',()=>{
+  const old=inspect(readings),next=inspect(correctReading(readings,base.id,amend));
+  expect(updatedBrief('Handover\n'+old+'\nCheck line 3',old,next)).toBe('Handover\n'+next+'\nCheck line 3');
+  expect(updatedBrief(old,old,'Check $& on the sheet')).toBe('Check $& on the sheet');
+  expect(updatedBrief(old.replace('Mixed results','Unclear'),old,next)).toBeUndefined();
+  expect(updatedBrief(old+' and '+old,old,next)).toBeUndefined();
 });
