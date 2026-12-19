@@ -53,7 +53,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
     session.item=next;selectEdition(undefined);focus(next);};
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
-    wait(true);
+    setMenu(false);wait(true);
     try{
       if(accepts&&objective&&!objective.dirty&&!excerpts.length&&
         !/\b(?:what|which|why|how|when|where|explain|analyse|analyze|compare|interpret|summari[sz]e|findings|results|recommend|review|next)\b/i.test(words)&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
@@ -73,6 +73,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   };
   const [view,show]=useState<'Ask'|'Briefing'|'Design'>(initial);
   useEffect(()=>show(initial),[initial]);
+  const [menu,setMenu]=useState(false);
   const [reading,setReading]=useState<ShiftBrief>();
   const [files,setFiles]=useState<Evidence[]|null>();
   const [feedback,tell]=useState('');
@@ -112,12 +113,14 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     if(/^(?:my |daily |private )?briefing$|^(what should i focus on|what needs my attention|where are we today)/.test(command))return review.summary;
     if(/\b(?:review|improve|redesign|change)\b.*\b(?:ux|ui|interface|layout|navigation)\b/.test(command)){
       session.request=raw||command;session.proposal=undefined;session.view=undefined;setDesign(raw||command);show('Design');
-      return 'I’ve put your request in Design. Review it there before generating a proposal.';
+      return 'I’ve put your request in Edit layout. Review it there before generating a proposal.';
     }
   };
   const desk=view==='Ask'&&objective?.base&&currentVersion(objective,savedItems,owner,client)?objective:undefined;
   return <aside className={'wa-panel mw-discuss'+(desk?' od-full':'')} tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
-    <div className="wa-row"><div><small>PRIVATE · {client}</small><h3>Luna</h3></div>
+    <div className="wa-row wa-identity"><div><small>Private · {client}</small><h3>{view==='Ask'?'Luna':view==='Briefing'?'Work summary':'Edit layout'}</h3></div>
+      {!desk&&(view==='Ask'?<button type="button" aria-expanded={menu} onClick={()=>setMenu(!menu)}>Options</button>:
+        <button type="button" onClick={()=>{show('Ask');tell('');}}>← Back to chat</button>)}
       {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}
       <button onClick={close} aria-label="Close workspace assistant">×</button></div>
     {returning&&desk?.base&&<ReturnedSheet row={desk.base} owner={owner} client={client} check={check} close={()=>receive(false)}
@@ -138,8 +141,11 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
           setHistory(h=>[...h,'Luna · Original and checked readings filed in Evidence and linked to '+(path==='root'?'the goal':'branch '+path)+'.']);
         }finally{lock(false);}
       }}/>}
-    {!desk&&<div className="wa-row">{(['Ask','Briefing','Design'] as const).map(k=>
-      <button key={k} aria-pressed={view===k} onClick={()=>{show(k);tell('');}}>{k}</button>)}</div>}
+    {!desk&&menu&&view==='Ask'&&<nav className="wa-menu" aria-label="Workspace options">
+      <button type="button" disabled={thinking||saving} onClick={()=>{setMenu(false);show('Briefing');tell('');}}>Work summary</button>
+      <button type="button" disabled={thinking||saving} onClick={()=>{setMenu(false);show('Design');tell('');}}>Edit layout</button>
+      <button type="button" disabled={thinking||saving} aria-label="Refresh workspace context" onClick={()=>{setMenu(false);refresh();}}>Refresh</button>
+    </nav>}
     {feedback&&<p role="status">{feedback}</p>}
     {view==='Ask'?<>
       {desk?.base?<ObjectiveDesk plan={desk.base.plan} title={desk.title} node={node} busy={thinking||saving||desk.dirty}
@@ -154,8 +160,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
             if(saved.plan.handoffs?.[0]?.at!==hand.at)throw Error();
             replace({...desk,base:saved,plan:saved.plan});
           }finally{lock(false);}
-        }}/>:<div className="wa-row"><small>{area} · {files===null?'Files unavailable':files?'Saved work':'Checking files…'}</small>
-      <button aria-label="Refresh workspace context" onClick={()=>{session.history=[];choose();refresh();}}>Refresh</button></div>}
+        }}/>:files===null?<small role="status">Files unavailable. Refresh from Options to try again.</small>:null}
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
         {edition&&<label><input type="checkbox" checked={include===edition.id} onChange={e=>selectEdition(e.target.checked?edition.id:undefined)}/> Use the pages of “{edition.title}” for revisions</label>}
       </div>}
@@ -163,7 +168,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {choice?<article className="wa-result" aria-label="Choose saved work">
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
-            .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send('Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
+            .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send(choice.edit?r.title:'Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
           <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           {!desk&&<h3>{item.title}</h3>}
@@ -195,7 +200,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
         </article>:null}</>} draft={session.draft} plan={draft} title={area} brief={brief} selected=""
         history={history} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
-      <p>Private preparation · open a result to check the original.</p>
+      <p>Your private work summary. Open an item to see the original.</p>
       {updates.length>0&&<section aria-label="Meeting preparation">
         <small>What we found · for your review</small>
         {updates.map(({row,summary:s,proof,missing,unlinked})=><article key={row.id} className="wa-finding">

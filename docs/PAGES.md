@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## From discussion to a saved change · 18 December 2026
+
+Work with Luna opens a conversation. Phone workspaces with saved trees show recent trees first and keep the full list of sections under Browse workspace. Options opens Work summary, Edit layout and Refresh. Back to chat retains the current draft. Name a saved tree, workstream or document and ask for a change. Review the proposed changes, then explicitly save. Switching customers clears the session. This is private workspace chat, separate from general conversation.
+
+## Workspace discussion and new Lever Trees · 18 December 2026
+
+A correction in the creation request takes precedence over earlier discussion. Withdraw the price and the decision check asks for the confirmed price while keeping any independently supported throughput requirement. If a new proposal repeats a recognised superseded threshold, the chat requests a fresh brief before a new draft can be saved. Existing saved editions stay intact. Use the customer picker to work with another client.
+
 ## Commercial decisions in workspace chat · 18 December 2026
 
 In private workspace discussion, supported numbers appear under Decision checks while Luna prepares her answer. A quoted machine speed is separate from the required rate. Compare on-time accepted output in the same period and verify actual variable costs and cash timing independently. The checks use explicit user amounts in sterling and a single product basis. They do not establish realised savings. Reconcile ambiguous inputs before relying on a requirement.

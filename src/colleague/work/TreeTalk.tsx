@@ -35,7 +35,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   const [asked,showAsked]=useState('');
   const lastQuestion=history.length>=2&&history[history.length-2].startsWith('You · ')?history[history.length-2].slice(6):'';
   const checkFor=busy?asked:lastQuestion;
-  const calculation=scope&&brief&&/\d/.test(checkFor)?commercialChecks(checkFor,busy?history:history.slice(0,-2)):undefined;
+  const calculation=scope&&brief&&checkFor?commercialChecks(checkFor,busy?history:history.slice(0,-2)):undefined;
   const muted=useRef(false);
   const target=useRef(selected);target.current=selected;
   const [info,setInfo]=useState('');
@@ -170,16 +170,18 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
     ear.current=e;setListening(true);e.start();
   };
   return <section className="vt-talk" aria-label={brief?'Discuss my day':work?'Discuss workstream':'Discuss tree'}>
-    <b>Discuss with Luna</b>
-    <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small>
+    {!compose&&<><b>Discuss with Luna</b>
+    <small>{brief?'Private discussion · '+title:work?'Private · '+(title||'New workstream'):current?'Selected '+current.key+' · '+current.text.replace(/^\d+(?:\.\d+)+\s+/,''):'Whole tree · Click a box to discuss it'}</small></>}
       {branches&&current?.text&&<button type="button" disabled={busy||listening||!!input.trim()} onClick={()=>void send('Rewrite only '+current.key+' in clear, concise manufacturing language. Propose one rename. Preserve meaning and factual values.',voice,current.key)}>Rewrite with AI</button>}
     <div className="vt-log" role="log" ref={log} onScroll={e=>{
       const el=e.currentTarget;
       follow.current=el.scrollTop+el.clientHeight>=el.scrollHeight-12;
       if(draft){draft.top=el.scrollTop;draft.follow=follow.current;}
     }}>
-      {!history.length&&<p>{compose?'Talk through an idea or tell me what to make. I can draft a tree, link work and findings, or bring them together in a brief. You review before saving.':brief&&selected?'Ask what changed or which explanation to test. Linked extracts and readings stay local unless you include them.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
-      {history.map((s,i)=><p key={i}>{s}</p>)}
+      {!history.length&&compose&&<div className="wa-start"><b>What are we working on?</b>
+        <span>Tell me what to create or change. You’ll see a draft before you save.</span></div>}
+      {!history.length&&!compose&&<p>{brief&&selected?'Ask what changed or which explanation to test. Linked extracts and readings stay local unless you include them.':brief?'Ask what changed or which explanation to test. I’ll use this customer’s briefing and leave the records untouched.':work?'Describe your work or ask for a training pack. Luna sees this tracker, recent updates and the last material. Private notes stay out.':'What’s missing from this branch? Ask me to challenge it or propose changes. I use this tree, linked progress and our discussion. File contents stay private.'}</p>}
+      {history.map((s,i)=><p key={i} className={compose&&s.startsWith('You · ')?'wa-mine':undefined}>{s}</p>)}
       {calculation&&figures(calculation)&&<section className="mw-checks" aria-label="Decision checks">
         <b>From your figures · {calculation.rate||calculation.ceiling||calculation.comparison?'requirements to verify':'check the basis'}</b>
         {[calculation.rate,calculation.ceiling,calculation.contribution,calculation.comparison,calculation.question].map(line=>line&&<div key={line}>{line}</div>)}
@@ -193,7 +195,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Discuss, create or revise…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{

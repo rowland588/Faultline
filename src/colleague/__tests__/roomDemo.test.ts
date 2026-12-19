@@ -8,6 +8,11 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows the proposal boundary for an existing tree',async()=>{
+    const words='Edit a saved tree';
+    expect(demoVoiceChoice(words)).toBe(true);
+    expect((await demoAnswer(startDemo(),words))?.words).toContain('before saving');
+  });
   it('calculates the decision thresholds in the room',async()=>{
     const words='Show order economics';
     expect(demoVoiceChoice(words)).toBe(true);
@@ -15,6 +20,7 @@ describe('Luna audience demonstration', () => {
     expect(answer?.words).toContain('45 accepted crates');
     expect(answer?.words).toContain('£1.60');
     expect(answer?.words).toContain('£360.00');
+    expect(answer?.words).toContain('What selling price per accepted unit is confirmed?');
   });
   it('reviews a returned waste sheet using checked entries',async()=>{
     const words='Show the returned waste sheet';

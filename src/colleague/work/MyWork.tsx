@@ -157,6 +157,8 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     if(!el?.open)return;
     el.scrollTo(0,0);
     if(page==='list'&&tab==='home'&&returnTo.current){
+      const browse=el.querySelector<HTMLDetailsElement>('.wa-browse');
+      if(browse)browse.open=true;
       el.querySelector<HTMLButtonElement>('[data-area="'+returnTo.current+'"]')?.focus();
       returnTo.current='';
     }
@@ -391,8 +393,15 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const active=personal.filter(s=>s.plan.status!=='Complete');
   const reviewNow=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
   const strategyHome=tab==='home'&&plans.length>0;
+  const phoneHome=compact&&strategyHome;
   const firstAreas=[...areas].sort((a,b)=>Number(b[0]===config.first)-Number(a[0]===config.first));
   const isWork=tab==='work'||(tab==='home'&&!strategyHome);
+  const navigation=<nav className={tab==='home'&&!phoneHome?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
+          {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
+            aria-pressed={key==='work'?isWork:key==='plans'&&strategyHome||tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
+            <Icon name={icon} size={17}/><span>{label}</span>
+          </button>)}
+        </nav>;
   const openActions=active.reduce((count,row)=>count+row.plan.actions.filter(a=>!a.done).length,0);
   const dueCount=active.filter(r=>attention(r.plan)).length;
   const togglePrivateAction=async(row:Stream,id:string,done:boolean)=>{
@@ -463,9 +472,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
-      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():setAssistant('Ask')}>Luna</button>}
-      {client&&page==='list'&&<button type="button" className="mw-switch" disabled={busy} onClick={chooseClients}>Switch client</button>}
-      <button disabled={busy} onClick={back}>{page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
+      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():setAssistant('Ask')}>{compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
+      {client&&page==='list'&&<button type="button" aria-label="Switch client" className="mw-switch" disabled={busy} onClick={chooseClients}>{compact?'Switch':'Switch client'}</button>}
+      <button disabled={busy} onClick={back} aria-label={compact&&page==='list'&&client&&tab==='home'?'Exit workspace':undefined}>{compact&&page==='list'&&client&&tab==='home'?'Exit':page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
         <div className="mw-client-heading"><h3>Your clients</h3><button className="mw-main" type="button" onClick={()=>{setAddingClient(!addingClient);setError('');}}>{addingClient?'Cancel':'+ Add client'}</button></div>
         {addingClient&&<form className="mw-new-client" onSubmit={e=>{e.preventDefault();void createClient();}}>
@@ -510,12 +519,17 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           {config.cards.slice(0,3).map(k=><button key={k} onClick={()=>setAssistant('Briefing')}><b>{reviewNow.buckets[k].length}</b>{sections[k]}</button>)}
           <button onClick={()=>setAssistant('Briefing')}>Open briefing →</button>
         </div>}
-        <nav className={tab==='home'?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
-          {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
-            aria-pressed={key==='work'?isWork:key==='plans'&&strategyHome||tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
-            <Icon name={icon} size={17}/><span>{label}</span>
-          </button>)}
-        </nav>
+        {phoneHome&&<section className="wa-recent">
+          <h3>Recent Lever Trees</h3>
+          {last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>}
+          {plans.slice(0,3).map(row=><article key={row.id}>
+            <div><button type="button" disabled={!row.plan.outcome?.trim()} onClick={()=>openBranch(row,'purpose')}>{row.title}</button>
+            <small>{row.plan.outcome||'Tree in progress'}</small></div>
+            <button type="button" aria-label="Open visual tree" title={'Open visual tree · '+row.title} onClick={()=>{edit(row,true);setVisual(true);}}><Icon name="route" size={20}/></button>
+          </article>)}
+          {plans.length>3&&<button type="button" onClick={()=>setTab('plans')}>See all {plans.length} trees</button>}
+        </section>}
+        {phoneHome?<details className="wa-browse mw-home"><summary>Browse workspace</summary>{navigation}</details>:navigation}
         {ready&&(tab==='documents'||tab==='artifacts'||tab==='presentations')&&
           <WorkspaceOutputs rows={[...studio,...rows]} owner={owner} client={client}/>}
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
@@ -523,7 +537,12 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>
         </div><Findings plans={plans} attach={attachFinding} openTree={openBranch} key={tab} owner={owner} client={client}
           presentations={tab==='presentations'} go={href=>{dialog.current?.close();nav(href);}}/></>:tab!=='plans' && !strategyHome && !isWork?<CustomerFiles key={tab} tab={tab as Exclude<typeof tab,'home'|'work'|'plans'|'presentations'>} owner={owner} client={client}
-          onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):tab==='plans'||strategyHome?<>
+          onWalk={()=>{dialog.current?.close();onWalk();}} onFile={()=>{dialog.current?.close();onFile();}} ask={prompt=>{dialog.current?.close();onAsk(prompt);}} go={href=>{dialog.current?.close();nav(href);}}/>:!ready?(error?<button onClick={()=>reload()}>Retry</button>:<p>Loading workspace…</p>):phoneHome?<div className="mw-launch"><details className="mw-options"><summary>Present or prepare a client pack</summary>
+          <div className="mw-tools">
+            <button type="button" onClick={()=>visit({present:true})}>Present</button>
+            <button onClick={startBrief}>Client pack</button>
+            <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>
+          </div></details></div>:tab==='plans'||strategyHome?<>
           <div className="mw-launch">
             {plans.length>0&&<>
               <button type="button" className="mw-main" onClick={()=>visit({all:true})}>All trees</button>

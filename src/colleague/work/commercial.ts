@@ -15,63 +15,109 @@ const plural=(s:string)=>/^(?:kg|g|lb|ml|ft|m)$/.test(s)?s:/(?:x|ch|sh|ss|zz)$/.
 const money=(p:number)=>'£'+(p/100).toFixed(2);
 const one=<T,>(values:T[])=>new Set(values.map(v=>JSON.stringify(v))).size===1?values[0]:undefined;
 const uncertain=/\b(?:about|roughly|perhaps|estimated?|maybe|between|up to|might|could be|not|rather than|instead of)\s*$/;
-const privateBoundary=/\b(?:new topic|separate question|another (?:customer|product|business)|start (?:again|fresh)|ignore (?:that|the above)|private note|off the record|keep (?:this|it) private|do not use)\b/i;
+// A conversational change of subject cannot reassign a customer workspace.
+export const otherCustomer=/(?:^|[.!?]\s*|\b(?:for|switch to|move to|switching to|about|now|this is)\s+)(?:a )?(?:another|different|new) (?:customer|client|business)(?=\s*[,.:!?]|$|\s+(?:workspace|now)\b)/i;
+const topicBoundary=/\b(?:new topic|different subject|separate question|(?:another|different) product|start (?:again|fresh)|ignore (?:that|the above))\b/i;
+export const privateBoundary=(s:string)=>otherCustomer.test(s)||topicBoundary.test(s)||/\b(?:private note|off the record|between us|confidential|keep (?:this|it) private|do not use)\b/i.test(s);
+
+export function discussionHistory(history:readonly string[],question:string){
+  if(otherCustomer.test(question)||topicBoundary.test(question))return [];
+  let start=history.length;
+  while(start>0){
+    const line=history[start-1];
+    if(line.startsWith('You · ')&&(otherCustomer.test(line.slice(6))||topicBoundary.test(line)))break;
+    start--;
+  }
+  return history.slice(start);
+}
+
+const omitFigures=/\b(?:(?:exclude|omit|remove|without|no|hide|leave out|ignore|forget|(?:do not|don't) (?:show|include|use|add)) (?:any |all |the |those |these |all the )?(?:figures|costs|numbers|prices|calculations|financials)|leave (?:the |those )?(?:figures|numbers) out)\b/i;
+const withdrawn=/\b(?:unknown|unconfirmed|not confirmed|withdrawn|unavailable|no longer|cancelled|canceled|ignore|forget|disregard|enquiry|inquiry|may have|might|perhaps|not agreed|not available|not guaranteed)\b/;
+const basisNames={
+  demand:/\b(?:orders?|volume|demand|quantity)\b/,
+  window:/\b(?:hours?|hrs?|available time)\b/,
+  price:/\b(?:price|selling price)\b/,
+  target:/\b(?:contribution|margin target)\b/,
+  cost:/\bcosts?\b/
+};
+type Input=keyof typeof basisNames;
+type Basis={demand:Volume;window:Time;price:Amount;target:Amount;cost:Amount};
+const inputs=Object.keys(basisNames) as Input[];
+const clarify:Record<Input,string>={
+  demand:'What volume is confirmed for the period?',
+  window:'How many hours are definitely available in that period?',
+  price:'What selling price per accepted unit is confirmed?',
+  target:'What contribution per accepted unit should I use?',
+  cost:'What is the verified variable cost per accepted unit?'
+};
 
 export function commercialChecks(question:string,history:readonly string[]=[]):Checks {
-  const current=question.toLowerCase();
-  if(!/\d/.test(current))return {};
-  if(privateBoundary.test(current)||/\b(?:exclude|omit|remove|without|no|hide|leave out)\s+(?:all |the )?(?:figures|costs|numbers|prices|calculations|financials)\b/.test(current))return {};
+  const current=question.toLowerCase().replace(/’/g,"'");
+  if(!/\d/.test(current)&&!withdrawn.test(current))return {};
+  if(privateBoundary(current)||omitFigures.test(current))return {};
   // Carry a basis only for a related follow-up. A tree handoff already
   // contains the authorised user turns, separated by blank lines.
   const turns=question.split(/\n\n+/);
-  if(turns.length===1&&/\b(?:correction|actually|instead|revise|what if|same|that|those|now|contribution|price|hours?|orders?|costs?|per week)\b/i.test(question)){
+  if(turns.length===1&&(withdrawn.test(current)||/\b(?:correction|actually|instead|revise|what if|same|that|those|now|contribution|price|hours?|orders?|costs?|per week)\b/i.test(question))){
     for(const line of [...history].reverse()){
       if(!line.startsWith('You · '))continue;
-      if(privateBoundary.test(line)||turns.length>=4)break;
+      if(privateBoundary(line.slice(6))||omitFigures.test(line)||turns.length>=4)break;
       turns.unshift(line.slice(6));
     }
   }
-  let demand:Volume|undefined,window:Time|undefined,price:Amount|undefined,target:Amount|undefined,cost:Amount|undefined;
+  const known:Partial<Basis>={};
+  const missing=new Set<Input>();
   for(const raw of turns){
-    const volumes:Volume[]=[],times:Time[]=[],prices:Amount[]=[],targets:Amount[]=[],costs:Amount[]=[];
+    const found:{[K in Input]:Basis[K][]}={demand:[],window:[],price:[],target:[],cost:[]};
     const text=raw.toLowerCase().replace(/’/g,"'");
-    if(/\b(?:costs? (?:are |is )?(?:unknown|unconfirmed)|ignore (?:the )?costs?)\b/.test(text))cost=undefined;
-    if(/\b(?:hours? (?:are )?(?:unknown|unconfirmed)|ignore (?:the )?hours?)\b/.test(text))window=undefined;
-    if(/\b(?:price (?:is )?(?:unknown|unconfirmed)|ignore (?:the )?price)\b/.test(text))price=undefined;
-    for(const clause of text.split(/(?:[!?;\n]|\.(?!\d)|,\s+(?=not\b|instead\b|rather\b))/)){
+    for(const clause of text.split(/(?:[!?;\n]|\.(?!\d)|,\s+(?=not\b|instead\b|rather\b|but\b))/)){
+      // Withdrawing an input also withdraws every result derived from it.
+      // A later confirmed replacement can restore only that input.
+      if(withdrawn.test(clause)){
+        const absent=inputs.filter(key=>basisNames[key].test(clause));
+        for(const key of absent){
+          if(known[key]||found[key].length)missing.add(key);
+          delete known[key];
+          found[key].length=0;
+        }
+        if(absent.length)continue;
+      }
       if(/\b(?:enquir\w*|inquir\w*|unconfirmed|uncommitted)\b/.test(clause))continue;
       for(const m of clause.matchAll(volume)){
         const unit=basis(m[2]),left=clause.slice(0,m.index);
         if(uncertain.test(left)||/^(?:hour|hr|minute|day|week|month|shift|pence|p|people|worker|operator)$/.test(unit))continue;
         if(/\b(?:supplier|rated|nameplate|capacity|currently make|last week|actual output)\b/.test(left)&&!/\b(?:order|target|need|demand)\b/.test(left))continue;
-        volumes.push({count:Number(m[1].replace(/,/g,'')),period:m[3],unit:unit||demand?.unit||''});
+        found.demand.push({count:Number(m[1].replace(/,/g,'')),period:m[3],unit:unit||known.demand?.unit||''});
       }
       for(const m of clause.matchAll(time)){
         const left=clause.slice(0,m.index);
         if(uncertain.test(left)||/\b(?:lost|losing|downtime|takes?|extra|minus|stop)\s*$/.test(left)||/^\s+(?:lost|of downtime|per unit|per batch)\b/.test(clause.slice(left.length+m[0].length)))continue;
-        times.push({hours:Number(m[1]),period:m[2]});
+        found.window.push({hours:Number(m[1]),period:m[2]});
       }
       for(const m of clause.matchAll(amount)){
         const left=clause.slice(0,m.index),unit=basis(m[4]);
         if(uncertain.test(left)||/^(?:hr|hour|day|month|week|shift|year)$/.test(unit))continue;
         const pence=m[1]?Math.round(Number(m[1])*100):Number(m[2]);
         if(/\bvariable costs?(?: of| is| are| total| come to)?\s*$/.test(left))
-          costs.push({pence,unit});
+          found.cost.push({pence,unit});
         else if(m[3]==='contribution'||/\bcontribution(?: target)?(?: of| is| at| must be| needs to be)?(?: at least)?\s*$/.test(left))
-          targets.push({pence,unit});
+          found.target.push({pence,unit});
         else if(m[3]||/\b(?:sell(?:ing)?(?: price)?|charge|receive|get|are paid|price|customer pays|revenue)(?: is| of| for| at| us| me| to)*\s*$/.test(left))
-          prices.push({pence,unit});
+          found.price.push({pence,unit});
       }
     }
-    if(volumes.length)demand=one(volumes);
-    if(times.length)window=one(times);
-    if(prices.length)price=one(prices);
-    if(targets.length)target=one(targets);
-    if(costs.length)cost=one(costs);
-    if([volumes,times,prices,targets,costs].some(v=>v.length>1&&!one<unknown>(v)))
+    if(inputs.some(key=>found[key].length>1&&!one<unknown>(found[key])))
       return {question:'Which order, available hours and price belong to the same product and period?'};
+    const accept=<K extends Input,>(key:K)=>{
+      if(found[key].length)known[key]=found[key][0];
+    };
+    inputs.forEach(accept);
   }
   const checks:Checks={};
+  const {demand,window,price,target,cost}=known;
+  for(const key of missing){
+    if(!known[key]){checks.question=clarify[key];break;}
+  }
   const units=new Set([demand?.unit,price?.unit,target?.unit,cost?.unit].filter(Boolean));
   if(units.size>1)return {question:'The quantities use different units. Which product and unit should I use throughout?'};
   const unit=demand?.unit||price?.unit||target?.unit||cost?.unit||'unit';
@@ -104,6 +150,24 @@ export function commercialChecks(question:string,history:readonly string[]=[]):C
 export const figures=(c:Checks)=>[c.rate,c.ceiling,c.contribution,c.comparison,c.question].filter(Boolean).join(' ');
 export function commercialPrompt(c:Checks){
   const lines=figures(c);
-  return lines?' Calculated from the brief. '+lines+' Treat these as conditional requirements, never measured performance or cash. Include applicable thresholds in the relevant decision or proposed step. Compare accepted on-time output with the available window. Test actual variable costs including rejects and rework. Check cash timing separately. Never substitute a quoted rate for observed output. ':'';
+  return lines?' Calculated from the brief. '+lines+' Use only current figures. Omit thresholds based on withdrawn inputs. Treat these as conditional requirements, never measured performance or cash. Include applicable thresholds in the relevant decision or proposed step. Compare accepted on-time output with the available window. Test actual variable costs including rejects and rework. Check cash timing separately. Never substitute a quoted rate for observed output. ':'';
 }
 
+
+// Never silently rewrite a proposed step. An explicitly superseded threshold
+// in a new proposal requires review, even when the model supplied it itself.
+export function supersededThreshold(brief:string,proposal:string){
+  const turns=brief.split(/\n\n+/);
+  if(turns.length<2)return;
+  const current=commercialChecks(brief);
+  const rate=(line?:string)=>line?.match(/= ([\d.]+) accepted/)?.[1];
+  const ceiling=(line?:string)=>line?.match(/£([\d.]+) maximum variable cost/)?.[1];
+  const rates=[...proposal.matchAll(/\b(\d+(?:\.\d+)?)\s+accepted\s+\w+\s+per\s+(?:available |productive |washing )?hour\b/gi)].map(m=>Number(m[1]));
+  const costs=[...proposal.matchAll(/(?:£(\d+(?:\.\d+)?)\s+(?:maximum variable cost|cost ceiling|cost cap)|(?:maximum variable cost|cost ceiling|cost cap)(?: of| is| at|:)?\s*£(\d+(?:\.\d+)?))/gi)].map(m=>Number(m[1]||m[2]));
+  if(!rates.length&&!costs.length)return;
+  for(let i=1;i<turns.length;i++){
+    const prior=commercialChecks(turns.slice(0,i).join('\n\n'));
+    if(rate(prior.rate)!==rate(current.rate)&&rates.includes(Number(rate(prior.rate))))return 'required output rate';
+    if(ceiling(prior.ceiling)!==ceiling(current.ceiling)&&costs.includes(Number(ceiling(prior.ceiling))))return 'variable cost ceiling';
+  }
+}

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {commercialChecks,figures} from '../commercial';
+import {commercialChecks,figures,supersededThreshold} from '../commercial';
 import {readDraft,treeHandoff,treeProgress,writePrompt} from '../treeDraft';
 import {dayPrompt} from '../briefing';
 
@@ -56,3 +56,56 @@ describe('Requirements from the current business brief',()=>{
   });
 });
 
+
+describe('A change to the commercial basis before the team sees the tree',()=>{
+  const offer='Discuss a lever tree. Orders are 900 crates a week. We have 20 hours a week. We charge £2 per crate and need 40p contribution per crate. Variable cost is £1.50 per crate.';
+  const past=['You · '+offer,'Luna · Previously 45 accepted crates per hour at a £1.60 ceiling.'];
+  const handoff=(change:string)=>treeHandoff('Make that lever tree.',[...past,'You · '+change])?.request;
+  it('drops the affected figure and dependent calculations, retaining independent evidence',()=>{
+    const checks=(change:string)=>commercialChecks(handoff(change)!);
+    for(const change of ['The price has been withdrawn.','Ignore the selling price.','The price is no longer agreed.']){
+      expect(checks(change).ceiling).toBeUndefined();
+      expect(checks(change).comparison).toBeUndefined();
+      expect(checks(change).rate).toContain('45 accepted crates');
+      expect(commercialChecks(change,past).question).toMatch(/price/i);
+    }
+    expect(checks('Forget the contribution target.').ceiling).toBeUndefined();
+    expect(checks('Variable costs are unconfirmed.').comparison).toBeUndefined();
+    expect(checks('The order is now just an enquiry.').rate).toBeUndefined();
+    expect(checks('The order was cancelled.').contribution).toBeUndefined();
+    expect(checks('We may have 10 hours a week.').rate).toBeUndefined();
+    expect(checks('Those hours are no longer available.').rate).toBeUndefined();
+    expect(checks('We may have 10 hours a week.').ceiling).toContain('£1.60');
+  });
+  it('respects the last instruction, including one in the creation request',()=>{
+    const last=treeHandoff('Make that lever tree. Correction, 600 crates a week.',past)!.request!;
+    expect(commercialChecks(last).rate).toContain('30 accepted crates');
+    for(const change of ['Ignore those numbers.','Do not include any figures.','Leave the numbers out.']){
+      expect(figures(commercialChecks(handoff(change)||''))).toBe('');
+    }
+    const recovered=treeHandoff('Make that lever tree.',[...past,'You · The price is withdrawn.','You · Confirmed selling price is £1.90 per crate.'])!;
+    expect(commercialChecks(recovered.request!).ceiling).toContain('£1.50 maximum');
+  });
+  it('does not bring the previous discussion across a change of customer',()=>{
+    const switchTo='Different customer. We have 8 hours a week.';
+    expect(handoff(switchTo)).toBeUndefined();
+    expect(commercialChecks(switchTo,past)).toEqual({});
+    expect(dayPrompt('{}',past,switchTo)).not.toContain('900 crates');
+    expect(dayPrompt('{}',[...past,'You · '+switchTo,'Luna · Check the workspace.'],'What rate?')).not.toContain('900 crates');
+    expect(handoff('Between us, this is confidential.')).toBeUndefined();
+  });
+  it('does not revive a withdrawn price when the proposal omits the financial check',()=>{
+    const draft=readDraft(JSON.stringify({title:'Offer',purpose:'Check viability',branches:[
+      {condition:'Capacity',steps:['Test output']},{condition:'Margin',steps:['Check costs']}]}),[],handoff('The price is withdrawn.'));
+    expect(draft.branches[0].steps[0]).toContain('45 accepted crates');
+    expect(draft.branches[1].steps).toEqual(['Check costs']);
+  });
+});
+
+it('recognises a superseded threshold without treating a supplier quotation as a requirement',()=>{
+  const request=treeHandoff('Make that lever tree. Correction, 600 crates a week. The price is withdrawn.',
+    ['You · Discuss a lever tree. Demand is 900 crates a week. We have 20 hours per week. We get £2 per crate. We need 40p contribution per crate.'])!.request!;
+  expect(supersededThreshold(request,'We need 45 accepted crates per available hour')).toBe('required output rate');
+  expect(supersededThreshold(request,'Maximum variable cost is £1.60')).toBe('variable cost ceiling');
+  expect(supersededThreshold(request,'Test at 30 accepted crates per available hour. Supplier quoted 45 per hour.')).toBeUndefined();
+});

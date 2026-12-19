@@ -51,3 +51,49 @@
 
 .wa-visual-key { display: block; overflow-wrap: anywhere; margin-block: var(--space-2, .5rem); }
 .wa-visual-key > span { display: block; }
+
+/* Keep the conversation in view when the mobile keyboard is up. */
+.mw .wa-identity{justify-content:flex-start;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.mw .wa-identity>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.mw .wa-identity h3{margin:2px 0}
+.mw .wa-identity button,.mw .wa-menu button{font-size:14px;min-height:44px}
+.mw .wa-identity button{border:0;background:transparent;box-shadow:none;color:var(--accent)}
+.mw .wa-menu{display:flex;gap:6px;flex-wrap:wrap}
+.mw .wa-menu button{flex:1 0 auto;padding:7px}
+.mw .wa-panel .wa-start{display:grid;gap:10px;max-width:30ch;margin:clamp(28px,13vh,120px) auto 16px;text-align:center;line-height:1.5;color:var(--dim)}
+.mw .wa-start:before{content:"";margin:0 auto 8px;border-radius:50%;width:44px;height:44px;background:radial-gradient(circle at 30% 20%,#edffff,#5bd0cb 27%,#126888 65%,#12336e);box-shadow:0 6px 30px #0087822e}
+.mw .wa-start b{font-size:20px;letter-spacing:-.02em;color:var(--ink)}
+.mw .wa-panel .vt-log>p:not(.wa-mine){background:none;padding:8px 0}
+.mw .wa-panel .vt-log>p.wa-mine{margin-left:9%;border-bottom-right-radius:3px}
+.mw .wa-panel .vt-log>p.wa-mine:first-line{font-weight:500}
+@media(max-width:700px){
+ .mw.mw-space>header:has(.wa-launch){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+ .mw.mw-space>header:has(.wa-launch)>div{min-width:0;overflow-wrap:anywhere}
+ .mw.mw-space>header:has(.wa-launch)>button:not(.wa-launch){background:none;box-shadow:none;border:0;color:var(--accent);min-height:44px}
+ .mw.mw-space>header>.wa-launch{grid-row:2;grid-column:1/-1;width:100%;justify-content:center;font-size:16px;min-height:48px;gap:10px}
+ .mw.mw-space>header>.wa-launch:before{width:20px;height:20px}
+ .mw.mw-space .mw-work-nav button{border:0;border-bottom:2px solid transparent;background:none;box-shadow:none}
+ .mw.mw-space .mw-work-nav button[aria-pressed=true]{border-bottom-color:var(--accent)}
+ .mw.mw-space .mw-tree-heading>div:first-child>small{display:none}
+ .mw.mw-space .mw-plan-page{background:transparent;border:1px solid var(--line);padding:0 10px 10px}
+ .mw.mw-space .mw-tree-heading{border-top:0}
+ .mw.mw-space .wa-panel .vt-talk{min-height:180px}
+ .mw.mw-space .wa-panel textarea{min-height:54px;font-size:16px}
+}
+
+
+.mw.mw-space .wa-recent h3{font-size:14px;color:var(--dim);margin:20px 0 10px}
+.mw.mw-space .wa-recent article{display:flex;align-items:center;gap:10px;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.mw.mw-space .wa-recent article>div{min-width:0;flex:1}
+.mw.mw-space .wa-recent article>div button{display:block;padding:0;background:none;box-shadow:none;border:0;text-align:left;min-height:42px;color:var(--ink);font-size:18px;white-space:normal;overflow-wrap:anywhere}
+.mw.mw-space .wa-recent article small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;font-size:14px;overflow-wrap:anywhere;color:var(--dim)}
+.mw.mw-space .wa-recent article>button{width:44px;min-height:44px;padding:0;background:var(--bg);color:var(--accent);border:0;box-shadow:none}
+.mw.mw-space .wa-browse .mw-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible;border:0;margin-bottom:8px}
+.mw.mw-space .wa-browse .mw-nav button[data-area]{background:var(--bg);padding:9px 8px;margin:0;box-shadow:none;white-space:normal;text-align:left;border:0;border-radius:9px;justify-content:flex-start;font-size:14px;font-weight:550;min-height:46px}
+.mw.mw-space .wa-browse .mw-nav button[data-area] svg{display:block;color:var(--accent)}
+
+
+.mw.mw-space .wa-browse summary{font-size:16px;color:var(--accent);padding:14px 8px;font-weight:650}
+.mw.mw-space .wa-recent{background:transparent;padding:0 4px;margin-bottom:12px}
+.mw.mw-space .wa-recent h3{margin-top:14px;color:var(--dim);font-weight:600}
+.mw.mw-space .wa-recent article>div small{font-weight:400;letter-spacing:normal}
