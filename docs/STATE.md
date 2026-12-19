@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Working out of order · 19 December 2026
+
+My work previously demanded a save or discard to switch objectives, and asked which tree contained 1.2 even inside the open objective. Keep the general workspace conversation and each objective’s work in separate in-memory sessions. Clear them on workspace exit or customer change. Resuming a proposal still requires a current saved revision to write. Returning to a conversation requires fresh selection to send excerpts or pages. The header opens the general conversation after closing an objective.
+
+A short question about a saved branch can interrupt drafting without moving the draft. The private local answer checks the latest matching edition filed in Evidence, any handover on that edition, and separately recorded trial results. It never assigns somebody based on the photo. Readings stay out of subsequent model prompts until selected. Try “Show the returned waste sheet” in the room.
+
+Use scripts/acceptance/luna-evidence-chat.mjs for interrupted work across objectives, unrelated chat, a side question during drafting, a returned earlier edition and a different customer. Set LUNA_AD_HOC_RETURN=1 for the version without any recorded handover for the returned document. The assistant, photo transcription and persistence services are synthetic. Physical capture, provider reasoning and browser restart recovery of unsaved work remain separate.
+
 ## Compare the right runs · 19 December 2026
 
 The correction path previously retained the original basis even when a production ticket changed it. The corrected entry now keeps its own product, process and method text. Original values and earlier basis stay in private revision history on the same reading. Existing unlabelled history stays unlabelled. Changed wording excludes the linked pair until it matches. Never infer comparability from an approximate name. The units, denominator and original baseline link cannot be reassigned by a correction.

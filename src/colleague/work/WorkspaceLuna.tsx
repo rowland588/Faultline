@@ -1,4 +1,4 @@
-import {discussionOnly,workspaceImpact} from './impactReview';
+import {discussionOnly,workspaceImpact,objectiveQuestion,objectiveReview} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
 import {ObjectiveEvidence} from './ObjectiveEvidence';
@@ -6,7 +6,7 @@ import type {Finding} from './collection';
 import {VisualKey} from './VisualKey';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Connections} from './WorkspaceOutputs';
-import {LinkError} from './workspaceLinks';
+import {LinkError,indexFor} from './workspaceLinks';
 import {Materials} from './Materials';
 import {compose,currentVersion,locationOf,type Choice,type WorkspaceDraft} from './workspaceDraft';
 import {outline} from './branches';
@@ -49,6 +49,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const [node,setNode]=useState(session.node||'purpose');
   const [thinking,wait]=useState(false);
   const point=(id:string)=>{session.node=id;setNode(id);};
+  const selectBranch=(id:string)=>{point(id);selectEdition(undefined);selectFindings([]);};
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
   const replace=(next?:WorkspaceDraft)=>{if(next?.base?.id!==session.objective||!next?.dirty)selectFindings([]);
@@ -56,6 +57,24 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);
     try{
+      // Answer from the saved version. A side question must not move an open
+      // draft, select an excerpt, or retarget the next edit.
+      const query=objectiveQuestion(words);
+      if(objective?.base&&query&&(query.key||(!objective.dirty&&node!=='purpose'))){
+        if(!currentVersion(objective,savedItems,owner,client))return 'Saved work changed. Refresh before checking this branch.';
+        const saved=objective.base;
+        const target=outline(saved.plan).find(n=>query.key?n.key===query.key:n.id===node);
+        if(!target)return 'I couldn’t find that branch in this objective. Check its number on the tree.';
+        const linked=saved.plan.evidenceLinks?.[target.id];
+        const findings=query.kind!=='handover'&&linked?.length?(await indexFor(owner,client,[])).findings:[];
+        if(signal.aborted)return;
+        const result=objectiveReview(saved,node,query,findings);
+        if(result){
+          if(objective.dirty)return result.message+'\n\nYour draft is still open where you left it.';
+          if(result.id!==node)selectBranch(result.id);
+          return result.message;
+        }
+      }
       if(accepts&&objective&&!objective.dirty&&!excerpts.length&&
         !/\b(?:what|which|why|how|when|where|explain|analyse|analyze|compare|interpret|summari[sz]e|findings|results|recommend|review|next)\b/i.test(words)&&!/\b(?:do not|don't|never|not yet)\b/i.test(words)&&
         /\b(?:returned|filled (?:in|out)|handed (?:it )?back|completed (?:form|sheet|study|document)|sheet (?:is )?back)\b/i.test(words)&&
@@ -108,6 +127,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
   };
   const answer=(command:string,raw?:string)=>{
+    if(objective&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;
     if(objective)return;
@@ -152,7 +172,7 @@ export function WorkspaceLuna({studio,persist,go,initial,rows,client,owner,area,
     {feedback&&<p role="status">{feedback}</p>}
     {view==='Ask'?<>
       {desk?.base?<ObjectiveDesk plan={desk.base.plan} title={desk.title} node={node} busy={thinking||saving||desk.dirty}
-        select={id=>{point(id);selectEdition(undefined);selectFindings([]);}}
+        select={selectBranch}
         edit={()=>desk.base&&open({row:desk.base,label:desk.title,detail:'',node,branch:true})}
         save={async hand=>{
           if(!desk.base||desk.dirty||saving||thinking||!await check())throw Error();

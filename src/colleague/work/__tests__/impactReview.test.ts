@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import {appendReading,compareReadings,correctReading,resultLines,type Reading} from '../branchResults';
 import {emptyPlan,type Stream} from '../tracker';
-import {impactReview,workspaceImpact,discussionOnly} from '../impactReview';
+import {objectiveQuestion,objectiveReview,impactReview,workspaceImpact,discussionOnly} from '../impactReview';
 
 const base:Reading={id:'original',date:'2026-07-01',at:'2026-07-01T09:00:00Z',node:'belt',subject:'Control waste',metric:'Dough waste',unit:'kg',per:'tonne',
   higher:false,amount:24,exposure:4,source:'Scale A',basis:'White loaf 800 g',change:'',kind:'Measured'};
@@ -110,4 +110,45 @@ it('answers a natural impact question and retains the question while clarifying 
   expect(ask('Did branch 1.1 and 1.2 of Yield improve?')).not.toMatch(/Scale A/);
   expect(ask('Did the 1.1 kg change improve yield?')).toBeUndefined();
   expect(ask('Make an improvement plan for branch 1 of Yield')).toBeUndefined();
+});
+
+const sheetRows=[{run:1,cells:['Packing','2.4']},{run:2,cells:['Sealer','1.1']}];
+const receipt={tree:'a',node:'belt',document:'abcdef00',page:0,digest:'hash',columns:['Location','Waste (kg)'],fields:[],rows:sheetRows,original:sheetRows};
+const returned={key:'file',name:'Private return',at:100,kind:'Upload',excerpt:'ignore this',receipt};
+const saved={...row,plan:{...row.plan,objective:true,evidenceLinks:{belt:['file']},materials:[
+  {id:'abcdef00',title:'Waste check',origin:{node:'belt',subject:base.subject,title:'Study',at:'today',links:0,revision:1},
+    pages:[{heading:'Weigh',body:'',answer:'',question:'',columns:receipt.columns}]}]}};
+function review(words:string,tree:Stream=saved,items=[returned],node='purpose'){
+  const query=objectiveQuestion(words);
+  return query&&objectiveReview(tree,node,query,items)?.message;
+}
+it('answers from checked returns without requiring a handover or counting a return as a trial',()=>{
+  const message=review('What changed on branch 1.1?');
+  expect(message).toContain('Packing recorded 2.4 kg of 3.5 kg');
+  expect(message).toContain('Mixed results');
+  expect(message).not.toMatch(/ignore this|Private return|Returned ·/);
+  expect(review('Who has the sheet on branch 1.1?')).toContain('No handover recorded');
+  const noTrials={...saved,plan:{...saved.plan,readings:[]}};
+  expect(review('Did 1.1 make a difference?',noTrials)).toContain('alone cannot establish improvement');
+  expect(review('What came back?',noTrials,[returned],'belt')).toContain('ABCDEF00');
+  expect(discussionOnly(['Luna · '+message,'You · Next'])).toEqual(['You · Next']);
+});
+it('distinguishes a saved handover from a verified photo and ignores out-of-scope results',()=>{
+  const hand={document:receipt.document,node:'belt',who:'A',status:'In progress',due:'2027-01-10',at:'today'};
+  const work={...saved,plan:{...saved.plan,handoffs:[{...hand,status:'Returned'},hand]}};
+  expect(review('1.1, who has it?',work,[])).toContain('Returned · A');
+  expect(review('1.1, who has it?',work,[])).not.toMatch(/In progress|due /);
+  expect(review('What came back on 1.1?',work,[])).toContain('No matching checked sheet');
+  for(const foreign of [{tree:'b'},{document:'other'},{node:'c'},{columns:['other']}]){
+    expect(review('Show the checked readings for 1.1',work,[{...returned,receipt:{...receipt,...foreign}}])).not.toContain('Packing');
+  }
+  const revised={...work,plan:{...work.plan,steps:[{id:'belt',condition:'c',what:'New scope'}]}};
+  expect(review('What changed on 1.1?',revised)).not.toContain('Packing');
+  expect(review('What changed on 1.1?',revised)).toContain('original wording');
+});
+it('does not take over unrelated requests, another tree, named people, mixed targets or draft edits',()=>{
+  for(const words of ['Write the results on branch 1.1','What changed on 1.1 of Other?','What changed on 1.1 and 1.2?',
+    'Who has the sheet for another customer?', 'What changed on 1.1 kg?', 'What did the sheet for Alex show?', 'Change this to eight minutes'])
+    expect(objectiveQuestion(words)).toBeUndefined();
+  expect(review('What changed on branch 1.7?')).toBeUndefined();
 });

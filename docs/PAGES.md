@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Leave a draft and pick it up again · 19 December 2026
+
+Use Luna in the workspace header for a one-off question or document. No objective is required. Inside My work, Work with Luna on a card opens that objective’s own conversation. Close the conversation to work on something else. Each unfinished objective shows a reminder. Return through the same card to pick up your typing and proposal. These drafts last while the customer workspace stays open. Save anything you need after leaving it or reloading the app.
+
+You can ask “Who has the sheet on branch 1.1?” while drafting a study on 1.2. The saved handover answers the question and the draft stays on 1.2. “What came back on 1.2?” checks the linked edition even without a handover. “What changed on branch 1.2?” separates that sheet from comparable trials. The returned sheet can show where material was collected. A claim about improvement needs matched measurements. Select readings separately for an AI discussion or prepare a client copy from the pages you approve.
+
 ## Recheck matching trials · 19 December 2026
 
 When a production ticket changes which run a reading belongs to, open that branch, choose Check impact, select the dated entry under Record or correct and amend Comparison basis. Use the actual product, process and method. Check the mismatch warning, give the source and private reason, then save. Use a new baseline for a genuinely different measure or unit.
