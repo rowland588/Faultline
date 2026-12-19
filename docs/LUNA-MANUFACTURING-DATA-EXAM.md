@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## 19 December · zero net loss with missing tickets
+
+Run LUNA_DENSE_REWORK=balanced node scripts/acceptance/luna-weekly-dashboard.mjs in the isolated browser fixture. In each of 12,000 groups there are two postings of 3.25 kg and 1.5 kg, two equal reversals, one measured zero and one missing check. The recorded balance is zero. Coverage is 60,000 of 72,000. A zero balance cannot establish zero physical loss.
+
+One new synthetic delivery on familiar production and downtime history passed on the first local run. The partial warning stayed on the card and in the reopened context. Good units were 136 of 160, with 35 minutes lost. The unsupported Line filter and incomplete replacement were refused. The revised chart stayed on the original dashboard. The Excel files, UI and stored records are real fixture outputs with simulated model and speech selections. These checks are correlated. No additional paid run or independent reliability claim. See issue #221.
+
 ## Incomplete Excel readings · 18 December 2026
 
 Run LUNA_DENSE_REWORK=signed with scripts/acceptance/luna-weekly-dashboard.mjs on the isolated phone fixture. In the 60,000-ticket trim ledger each five entries include +1.25, +0.75, −0.25, a measured zero and a pending scale ticket. The independent total is 12,000 × 1.75 = 21,000 kg recorded, with 12,000 missing weights. The original dashboard displayed the total without an upfront exclusion warning. Retain that failure as one customer workflow. The amended run checks the warning on the card and in the open dashboard context, including after cumulative replacement and reload. Reconcile 136 of 160, 35 minutes, refusal of a Line filter absent on trim, rejection of a missing week or missing line, and the saved pie revision. The ordinary and 48,000-row cases exercise complete weights. These are correlated checks with simulated speech and model selections.

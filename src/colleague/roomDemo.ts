@@ -1,3 +1,4 @@
+import {trialCheck} from './work/impactReview';
 import {compareReadings,correctReading,type Reading} from './work/branchResults';
 import {commercialChecks} from './work/commercial';
 import {reviewStudy} from './work/studyReview';
@@ -316,7 +317,8 @@ export async function demoAnswer(
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Did the feed check help?',rows:[
       {label:'First reading',value:before.before+' → '+before.after+' min per hour · '+before.direction},
       {label:'Duplicate removed',value:after.before+' → '+after.after+' min per hour · '+after.direction},
-      {label:'Different product confirmed',value:'Comparison withdrawn. Find a run with the same product and time basis.'}
+      {label:'Different product confirmed',value:'Comparison withdrawn. Find a run with the same product and time basis.'},
+      {label:'Check the next matched run',value:trialCheck(base)}
     ]},words:'The original log counted a stop twice. Correcting it made the trial look worse. Then the production ticket showed a different product. Withhold the verdict until we can compare matching runs.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {
