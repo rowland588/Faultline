@@ -6,7 +6,7 @@ import {MemoryPanel,type Notebook} from './MemoryPanel';
 import {quickAnswer,recall} from './continuity';
 import {dayPrompt} from './briefing';
 import {workPrompt,workProposal} from './workAdvice';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Ear,recognitionOf,joinWords,troubleSaid} from '../../tools/talk/hearing';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
@@ -51,7 +51,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
   const follow=useRef(draft?.follow??true);
   const lastReply=useRef<HTMLParagraphElement>(null);
   const seen=useRef(history.length);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=log.current;
     if(!el)return;
     // The branch card follows the conversation and can fill a phone screen.
@@ -59,7 +59,7 @@ export function TreeTalk({modelHistory,compose,card,saving,draft,branches,scope,
     if(!busy){
       const added=history.length>seen.current;
       seen.current=history.length;
-      if(added&&follow.current&&lastReply.current&&isBranchAnswer(history[history.length-1])){
+      if(added&&lastReply.current&&isBranchAnswer(history[history.length-1])){
         el.scrollTop+=lastReply.current.getBoundingClientRect().top-el.getBoundingClientRect().top;
         follow.current=false;
         if(draft){draft.top=el.scrollTop;draft.follow=false;}
