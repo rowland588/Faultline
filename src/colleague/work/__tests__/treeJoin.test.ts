@@ -77,7 +77,7 @@ describe('Combining saved tree outlines into a separate proposal',()=>{
     const request=result!.merge!.request;
     expect(request).toMatch(/shared purpose/);
     expect(request).not.toMatch(/PRIVATE|internal-id|other-id|Health and Safety|owner_id|revision/i);
-    expect(JSON.parse(request.split('\n').at(-1)!)).toEqual([first,second].map(s=>({title:s.title,nodes:[
+    expect(JSON.parse(request.split('\n').pop()!)).toEqual([first,second].map(s=>({title:s.title,nodes:[
       {key:'root',text:s.plan.outcome},{key:'1',text:'Condition'},{key:'1.1',text:'Step'}
     ]})));
     expect(items).toEqual(before);
