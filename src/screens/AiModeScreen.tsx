@@ -17,9 +17,9 @@ import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
 import {MyWork} from '../colleague/work/MyWork';
-import {boardClient,chatBoardBrief,sameBrief} from '../colleague/work/chatBoard';
+import {boardChatIdentity,boardClient,chatBoardBrief,sameBrief} from '../colleague/work/chatBoard';
 import type {DesignDoor,DesignRequest} from '../colleague/work/homeDesign';
-import {savedBoardRequest} from '../colleague/work/boardRequest';
+import {boardFollowUp,savedBoardRequest} from '../colleague/work/boardRequest';
 import {continuedBoardRequest,homeDesignRequest} from '../colleague/work/workspaceDraft';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
@@ -2915,7 +2915,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       // customer's ordinary chat. Recheck the exact turn after each read.
       if(startedIn&&study&&viewer&&shown&&!dock&&onEnvPage&&!start&&!folderId&&!folder&&!hall&&!roomDemo&&
         !takingDown&&!threads.length&&!workOpen&&!wbList.length&&!sourceTurn&&words===undefined&&
-        !waits.current.size&&!wbRunning.current.size&&!photoQuestion.current&&(continuedBoardRequest(text)||savedBoardRequest(text))){
+        !waits.current.size&&!wbRunning.current.size&&!photoQuestion.current&&(continuedBoardRequest(text)||savedBoardRequest(text)||boardFollowUp(text))){
         const source=chatBoardBrief(study,viewer,customer,text);
         const read=voiceOn.current;
         if(read)await closeVoice();
@@ -2937,7 +2937,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         }
         let accepted=false;
         setSaid(null);
-        setBoardChat({cid:startedIn,owner:viewer,client,request:{text,spoken:read,brief:source.brief,valid,
+        setBoardChat({cid:startedIn,owner:viewer,client,request:{text,spoken:read,brief:source.brief,boardChat:boardChatIdentity(study),valid,
           verify:async()=>await boardClient(startedIn,viewer,customer,text,source)===client,accept:()=>{
           if(accepted||!valid())return false;
           accepted=true;

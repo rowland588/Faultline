@@ -1,7 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {newConversation,type ColleagueTurn} from '../../conversation';
 import {chatBoardBrief,sameBrief,boardClient} from '../chatBoard';
-import {savedBoardRequest} from '../boardRequest';
+import {boardFollowUp,needsBoardDetail,savedBoardRequest} from '../boardRequest';
 import {continuedBoardRequest,homeDesignRequest} from '../workspaceDraft';
 import {getStudy} from '../../../db';
 import {activeClientNow} from '../../../lib/activeClient';
@@ -100,5 +100,39 @@ describe('Revising a saved whiteboard',()=>{
     for(const text of ['What would you change on the saved whiteboard?', 'Do not revise the saved whiteboard',
       'Revise the saved whiteboard using the uploaded photo','Email the saved whiteboard','Edit the saved whiteboard for another customer'])
       expect(savedBoardRequest(text),text).toBeUndefined();
+  });
+});
+
+describe('Follow-up edits to a prior whiteboard',()=>{
+  it('asks what to change for a bare edit',()=>{
+    for(const text of ['Change that board','Luna, could you please update this white board?',
+      'Edit the same white-board please.', 'Make some changes to the board we just saved.']){
+      expect(boardFollowUp(text),text).toBe(true);
+      expect(needsBoardDetail(text),text).toBe(true);
+    }
+  });
+  it('keeps a specific correction separate from a new creation brief',()=>{
+    for(const text of ['Change that board to show cases','Add a Downtime (min) column to that board.',
+      'Could you put a rejects column on the same whiteboard?','On that board, swap Mixing and Packing.',
+      'On the same board, would you replace Waste with Scrap?',
+      'Make the board we just saved simpler','Make that whiteboard simpler','On this white‑board, please remove Waste.']){
+      expect(boardFollowUp(text),text).toBe(true);
+      expect(needsBoardDetail(text),text).toBe(false);
+      expect(continuedBoardRequest(text),text).toBe(false);
+    }
+  });
+  it('keeps other commands, advice, and sensitive contexts outside the follow-up',()=>{
+    expect(continuedBoardRequest('Make that whiteboard simpler and save it')).toBe(false);
+    for(const text of ['Change it','Draw a whiteboard','Make that a whiteboard','Make that whiteboard from scratch',
+      'Add a step for that board','Change that board on branch 1.1', 'Change the Lever Tree for that board',
+      'Update that board from the attached file','Change that board using the photo','Change that board for another customer',
+      'Change that board using a private note','Change that board. Off-the-record only.', 'Do not edit that board.',
+      'What would you change on that board?', 'On that board, what should we change?', 'Could you suggest changes to that board?',
+      'Save that board','Approve that board','On that board, apply the changes','Update that board and email it',
+      'Change that board then save it','Make that whiteboard simpler and save it','Move that board to another workspace',
+      'Remove that board','Change that board meeting to Friday','Change that board of directors']){
+      expect(boardFollowUp(text),text).toBe(false);
+      expect(needsBoardDetail(text),text).toBe(false);
+    }
   });
 });

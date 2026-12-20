@@ -5,6 +5,7 @@ import type {WorkspaceSession} from './WorkspaceLuna';
 import type {WorkspaceDraft} from './workspaceDraft';
 import {continuedBoardRequest,normal,packRequest,savedBoardRequest} from './boardRequest';
 import {savedBoardOptions} from './savedBoardOptions';
+import {referencedBoard,type BoardChat,type BoardRef} from './boardReference';
 import {privateBoundary} from './commercial';
 
 import type {Relay,Snapshot} from './returnCloud';
@@ -12,6 +13,7 @@ import type {Relay,Snapshot} from './returnCloud';
 // Private to this sign-in, outside customer records, packs and prompts.
 // Never restore a microphone, pending tool invocation, presentation state,
 // evidence checkbox, page selection or permission to send anything.
+type PreviousBoard={boardChat:BoardChat;boardRef:BoardRef};
 type Point={
   ack?:string;anchor?:string;
   owner:string;customer:string;at:number;token:string;
@@ -19,8 +21,9 @@ type Point={
   base?:Pick<Stream,'id'|'revision'>;
   proposal?:Omit<WorkspaceDraft,'base'>;
   boardChoice?:{turn:number;versions:Record<string,number>};
+  boardChat?:BoardChat;boardRef?:BoardRef;previousBoards?:PreviousBoard[];
 };
-export type Resume={session:WorkspaceSession;at:number;stale:boolean};
+export type Resume={session:WorkspaceSession;at:number;stale:boolean;previousBoards?:PreviousBoard[]};
 const prefix=(owner:string,customer:string)=>'luna.work.v1.'+JSON.stringify([owner,customer])+'.';
 const valid=(value:unknown):value is Point=>{
   const p=value as Point;
@@ -30,6 +33,40 @@ const valid=(value:unknown):value is Point=>{
     (!p.proposal||(p.proposal.dirty===true&&typeof p.proposal.title==='string'&&Array.isArray(p.proposal.plan?.actions)&&
       Array.isArray(p.proposal.plan?.history)&&p.proposal.owner===p.owner&&p.proposal.customer===p.customer));
 };
+
+// The work journal can remember where a board conversation began even
+// before it has a saved edition. Chat typing never carries either pointer.
+const validId=(id:unknown)=>typeof id==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,159}$/i.test(id);
+function boardFields({boardChat:c,boardRef:r}:Pick<Point,'boardChat'|'boardRef'>,chat:boolean){
+  const fields:Pick<Point,'boardChat'|'boardRef'>={};
+  if(chat)return fields;
+  if(c&&validId(c.id)&&validId(c.turn)&&Object.keys(c).length===2)
+    fields.boardChat={id:c.id,turn:c.turn};
+  if(r&&validId(r.tree)&&validId(r.node)&&validId(r.material)&&Number.isSafeInteger(r.revision)&&
+    r.revision>0&&Object.keys(r).length===4)
+    fields.boardRef={tree:r.tree,revision:r.revision,node:r.node,material:r.material};
+  return fields;
+}
+
+// Only other chats' saved references survive replacement of the general
+// workspace thread. Never copy an older turn, conversation or draft.
+function previousBoards(p:Point,next?:Point):PreviousBoard[]|undefined{
+  if(p.objective||p.anchor!==undefined||next?.objective||next?.anchor!==undefined)return;
+  const kept:PreviousBoard[]=[];
+  const seen=new Set([p.boardChat?.id,next?.boardChat?.id]);
+  const {boardChat,boardRef}=boardFields(p,false);
+  if(next&&boardChat&&boardRef&&boardChat.id!==next.boardChat?.id&&
+    p.base?.id===boardRef.tree&&p.base.revision===boardRef.revision)
+    kept.push({boardChat,boardRef});
+  if(Array.isArray(p.previousBoards))for(const pair of p.previousBoards){
+    if(!pair||typeof pair!=='object')continue;
+    const {boardChat,boardRef}=boardFields(pair,false);
+    if(!boardChat||!boardRef||seen.has(boardChat.id))continue;
+    seen.add(boardChat.id);
+    kept.push({boardChat,boardRef});
+  }
+  return kept.length?kept:undefined;
+}
 
 // A board clarification points back to the author's own words. Only the
 // offered tree revisions travel with it, never a selected edition or action.
@@ -75,11 +112,21 @@ function restoreBoard(p:Point,rows:Stream[]):Pick<WorkspaceSession,'choice'|'dra
 function restore(p:Point,rows:Stream[]):Resume|undefined{
   const row=p.base&&rows.find(s=>s.id===p.base?.id&&s.owner_id===p.owner&&s.customer===p.customer&&
     !s.plan.deletedOn&&!s.plan.removedTree&&(!s.plan.collection||s.plan.collection.type==='studio'));
-  if((p.base&&!row)||(p.objective&&(row?.id!==p.objective||row.plan.kind!=='tree'||!row.plan.objective)))return;
+  if(p.objective&&(row?.id!==p.objective||row.plan.kind!=='tree'||!row.plan.objective))return;
+  const prior=previousBoards(p);
+  const authorised=prior?rows.filter(s=>s.owner_id===p.owner&&s.customer===p.customer):[];
+  const previous=prior?.filter(pair=>referencedBoard(authorised,pair.boardRef));
+  // An inaccessible current record can't supply a conversation. An unrelated
+  // board from a different chat may still have an authorised destination.
+  if(p.base&&!row)return previous?.length?{at:p.at,stale:true,previousBoards:previous,session:{draft:{input:''},history:[]}}:undefined;
   const stale=!!row&&row.revision!==p.base?.revision;
   const item=p.proposal?{...p.proposal,base:row&&p.base?{...row,revision:p.base.revision}:undefined}:
     row?{base:row,owner:p.owner,customer:p.customer,title:row.title,plan:row.plan,dirty:false}:undefined;
-  return {at:p.at,stale,session:{objective:p.objective,node:p.node,...restoreBoard(p,rows),history:p.history,item}};
+  const {boardChat,boardRef}=boardFields(p,p.anchor!==undefined);
+  const current=boardRef&&row&&!stale&&row.id===boardRef.tree&&row.revision===boardRef.revision&&
+    (!p.objective||p.node===boardRef.node)&&referencedBoard([row],boardRef);
+  return {at:p.at,stale,...(previous?.length?{previousBoards:previous}:{}),session:{objective:p.objective,node:p.node,...restoreBoard(p,rows),history:p.history,item,
+    boardChat,boardRef:current?boardRef:undefined}};
 }
 
 export type Delivery='syncing'|'synced'|'local'|'conflict';
@@ -134,7 +181,8 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
         }
         // Do not send device-only state or permissions with the private draft.
         const body={objective:p.objective,node:p.node,base:p.base,proposal:p.proposal,
-          draft:p.draft,history:p.history,anchor:p.anchor,boardChoice:p.boardChoice};
+          draft:p.draft,history:p.history,anchor:p.anchor,boardChoice:p.boardChoice,...boardFields(p,!!chat),
+          previousBoards:chat?undefined:previousBoards(p)};
         const date=await sync.relay.put(thread(p),p.token,body,p.ack);
         if(!date){
           const remote=(await sync.relay.read()).find(s=>s.thread===thread(p));
@@ -165,11 +213,11 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     if(!data||typeof data!=='object')return;
     const p={owner,customer,token:row.token,ack:row.token,at:Date.parse(row.updated_at),
       history:data.history,draft:data.draft,base:data.base,proposal:data.proposal,
-      objective:data.objective,node:data.node,anchor:data.anchor,boardChoice:chat?undefined:data.boardChoice};
+      objective:data.objective,node:data.node,anchor:data.anchor,boardChoice:chat?undefined:data.boardChoice,...boardFields(data,!!chat)};
     if(!valid(p)||thread(p)!==row.thread||chat&&(p.base||p.objective||p.proposal||p.history.length||
       p.anchor!==chat.anchor||p.draft.input.length>4000))return;
     if(chat)return {...p,draft:{input:p.draft.input},node:undefined};
-    return p;
+    return {...p,previousBoards:previousBoards(data)};
   }
   const read=async(rows:Stream[])=>{
     if(!owner||!customer)return [];
@@ -215,7 +263,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
       for(const [id,p] of [...records].sort((a,b)=>a[1].at-b[1].at)){
         const entry=restore(p,rows);
         if(!entry)continue;
-        if(p.history.length||p.draft.input||p.proposal||p.node)result.push(entry);
+        if(p.history.length||p.draft.input||p.proposal||p.node||entry.session.boardRef||entry.previousBoards)result.push(entry);
         if(sync&&p.token!==p.ack&&!conflicts.has(id))enqueue(id);
       }
       if(sync){
@@ -236,7 +284,10 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     const proposal=item?.dirty?{...item,base:undefined}:undefined;
     const id=key(session);
     const point:Point={owner,customer,objective,node,at:Date.now(),token:crypto.randomUUID(),anchor:chat?.anchor,
-      base:base&&{id:base.id,revision:base.revision},proposal,history,draft:{...draft},boardChoice:chat?undefined:boardChoice(session)};
+      base:base&&{id:base.id,revision:base.revision},proposal,history,draft:{...draft},
+      boardChoice:chat?undefined:boardChoice(session),...boardFields(session,!!chat)};
+    if(point.boardRef&&(!base||objective&&node!==point.boardRef.node||!referencedBoard([base],point.boardRef)))
+      point.boardRef=undefined;
     return serial(async()=>{
       const db=await getDB();
       const tx=db.transaction('meta','readwrite');
@@ -245,7 +296,11 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
         await tx.done;
         throw Error('Another tab changed this conversation. Reopen this workspace before continuing.');
       }
-      if(valid(previous))point.ack=previous.ack;
+      if(valid(previous)){
+        point.ack=previous.ack;
+        if(!chat&&previous.owner===owner&&previous.customer===customer)
+          point.previousBoards=previousBoards(previous,point);
+      }
       await tx.store.put(point,id);
       await tx.done;
       versions.set(id,point.token);

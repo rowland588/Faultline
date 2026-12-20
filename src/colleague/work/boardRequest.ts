@@ -38,11 +38,49 @@ export function savedBoardRequest(words:string){
   return {title:reference?.[1].trim(),tier:board[1],latest:/^(?:current|latest)\b/i.test(board[0])};
 }
 
+const boardCommand=/\b(?:save|approve|confirm|accept|apply|sign off|send|share|publish|email|export|print|delete|discard|archive|cancel|undo|assign|link|attach)\b/i;
+
+// This identifies a reference to a prior board, never the board itself.
+// A bare edit needs a clarification before any saved pages can be used.
+function priorBoardEdit(words:string){
+  const cmd=normal(words).replace(/[\s\p{Dash_Punctuation}]+/gu,' ');
+  const polite=/^(?:(?:please|now|actually|(?:can|could|would) you|i (?:want|need) you to|i['’]d like (?:you )?to)[, ]+)+/i;
+  const request=cmd.replace(polite,'').replace(/[, ]+please$/i,'');
+  const target=/\b(?:(?:that|this|the same|the last|the previous) (?:white ?)?board|the (?:white ?)?board (?:that )?(?:we|you|i) (?:just )?(?:saved|made|created|drew|drafted))\b/i.exec(request);
+  if(!target||privateBoundary(cmd)||boardCommand.test(cmd))return;
+  if(/\b(?:steps?|branches|branch|conditions?|(?:lever ?)?trees?|projects?|workspaces?|customers?|clients?|(?:another|other|new|different) business|directors?|meetings?|dashboard|reports?|presentations?)\b/i.test(cmd))return;
+  if(/\b(?:private|personal|sensitive|secret|off record|don['’]t|do not|not yet|without changing|instead of|advice|advise|suggest|recommend|should|what if)\b/i.test(request))return;
+  if(/\b(?:files?|photos?|pictures?|screenshots?|images?|attachments?|attached|uploaded|workbooks?|spreadsheets?|excel|pdf|documents?|xlsx?|csv)\b|https?:\/\/|@/i.test(cmd))return;
+  if(/\b(?:create|draw|design|standalone|from scratch|start (?:again|over|fresh)|make (?:another|new)|public)\b/i.test(cmd))return;
+
+  const before=request.slice(0,target.index).trim();
+  const after=request.slice(target.index+target[0].length).replace(/^[,: ]+/,'');
+  const boardFirst=/^(?:on|in|for|with)$/i.test(before);
+  const edit=boardFirst?after.replace(polite,''):before;
+  if(!/^(?:change|edit|update|revise|adjust|amend|alter|modify|tweak|rework|correct|simplify|shorten|add|include|put|remove|replace|swap|switch|move|rename|relabel|reorder|split|merge|make)\b/i.test(edit))return;
+  if(!boardFirst&&edit.includes(' ')&&!/\b(?:on|in|from|to|of|for)$/i.test(edit))return;
+  if(/\b(?:white ?)?boards?\b/i.test(before+' '+after))return;
+  const action=boardFirst?edit:[before,after].join(' ').trim();
+  if(/^(?:remove|move|replace|swap)$/i.test(before))return;
+  if(/^(?:change|edit|update|revise|adjust|amend|alter|modify|tweak|rework|correct)(?: it)?$/i.test(action)||
+     /^make (?:a |some )?(?:changes?|edits?|adjustments?) (?:to|on)$/i.test(action))return 'detail';
+  if(/^make(?:$| (?:a|an|another|new|for|into|from) )/i.test(action))return;
+  return 'edit';
+}
+
+export function boardFollowUp(words:string):boolean{
+  return !!priorBoardEdit(words);
+}
+
+export function needsBoardDetail(words:string):boolean{
+  return priorBoardEdit(words)==='detail';
+}
+
 // An existing conversation needs an explicit reference to its brief.
 // "Board" alone could be a dashboard or a board of directors.
 export function continuedBoardRequest(words:string){
   const cmd=normal(words);
-  if(!/\b(?:white[ -]?board|board)\b/i.test(cmd)||packRequest(cmd,false,false)!=='create'||
+  if(!/\b(?:white[ -]?board|board)\b/i.test(cmd)||packRequest(cmd,false,false)!=='create'||boardCommand.test(cmd)||boardFollowUp(words)||
      privateBoundary(cmd)||/\b(?:pictures?|photos?|files?|workbooks?|screenshots?|uploaded|attached|private|dashboard|directors?|presentation|report|send|publish)\b/i.test(cmd))return false;
   return (/\bwhite[ -]?board\b/i.test(cmd)||/\b(?:branch|condition|step)\s+\d/i.test(cmd))&&
     referencesBrief(cmd);

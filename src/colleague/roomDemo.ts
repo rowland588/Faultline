@@ -346,7 +346,8 @@ export async function demoAnswer(
       words: `In Home chat, type “${brief}” Then ask “Turn that into a whiteboard for branch 1.1”. ` +
         'For a different board, ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. ' +
         'Change Mixing to Blending and Waste (kg) to Waste (g).” If several boards match, choose the title and revision in chat. ' +
-        'Check the tree, line names and units in the preview before saving.' };
+        'Check the preview and approve the save. ' +
+        'Tomorrow, reopen the same chat on your laptop and ask “Add a Downtime (min) column to that board.”' };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[
