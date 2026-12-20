@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Source access during a correction · 20 December 2026
+
+The original workbook remains part of the access check through the final write, even when all its periods are replaced. Recheck retained spreadsheet registrations and the chat's existing weekly attachments. A change of scope or loss of access stops the update. Reopen the dashboard and retry once the original source is available. Previously approved customer copies remain fixed.
+
 ## Weekly corrections as one batch · 20 December 2026
 
 Check each proposed workbook against the current conversation, calculate the complete dashboard and any pinned view, then commit all the workbook notes and the edition together. A missing measure in the second file must leave the selected source, prior files, figures and edition history unchanged. The weekly dashboard test compares the saved records as well as the displayed totals.

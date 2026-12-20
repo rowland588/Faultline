@@ -104,6 +104,49 @@ try {
   const updates=page.locator('.luna-update-files');
   if (await updates.getAttribute('open')===null) await updates.locator('summary').tap();
   const field=updates.locator('fieldset').filter({has:page.locator('legend').getByText(/Packing plan/)});
+  // The original workbook can move while a replacement with the same dates is being read.
+  const snapshot=()=>page.evaluate(async id=>{
+    const {getStudy}=await import('/src/db.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const dashboard=await getStandingArtifact(id);
+    const chat=await getStudy(dashboard.conversationId);
+    return {dashboard,workbooks:chat.facts.workbooks,ownerSource:chat.facts.ownerSource};
+  },id);
+  const previous=await snapshot();
+  const setSource=client=>page.evaluate(async client=>{
+    const {patchStudy}=await import('/src/db.ts');
+    const {allSources}=await import('/src/capabilities/data.ts');
+    const source=(await allSources()).find(s=>s.facts.fileName==='Packing plan.xlsx');
+    if(!source)throw Error('Missing packing register');
+    await patchStudy(source.id,s=>({facts:{...s.facts,source:{...s.facts.source,client}}}));
+    return source.facts.client;
+  },client);
+  let original;
+  await page.exposeFunction('movePackingFile',async()=>{original=await setSource('Sample Produce');});
+  await page.evaluate(()=>{
+    const slice=File.prototype.slice;
+    File.prototype.slice=function(...args){
+      const blob=slice.apply(this,args);
+      if(this.name==='Packing plan.xlsx'){
+        File.prototype.slice=slice;
+        const read=blob.arrayBuffer.bind(blob);
+        blob.arrayBuffer=async()=>{await window.movePackingFile();return read();};
+      }
+      return blob;
+    };
+  });
+  await field.locator('input').setInputFiles(operationsReviewFiles(95)[0]);
+  await field.locator('select').selectOption('correct');
+  await updates.getByRole('button',{name:'Update dashboard'}).tap();
+  const notice=updates.getByRole('status').filter({hasText:/changed|unavailable|updated|access|Sample Produce/i});
+  await notice.waitFor({timeout:20000});
+  console.log('Source change during correction',original,await notice.innerText());
+  assert.match(await notice.innerText(),/changed|unavailable|access/i);
+  assert.equal(original,'Sample Bakery');
+  assert.deepEqual(await snapshot(),previous);
+  assert.deepEqual((await editions()).find(a=>a.id===first.id),first);
+  assert.equal(await setSource(original),'Sample Produce');
+  console.log('PASS reassignment mid-correction held the original dashboard, chat and issued copy');
   await field.locator('input').setInputFiles(operationsReviewFiles(95)[0]);
   await field.locator('select').selectOption('correct');
   await updates.getByRole('button',{name:'Update dashboard'}).tap();

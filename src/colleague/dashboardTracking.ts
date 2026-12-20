@@ -491,20 +491,21 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   const {workbookDigest} = await import('../lib/workbook/contentDigest');
   const {fromBlob} = await import('../lib/workbook/zip');
   const staged: ColleagueWorkbook[] = [];
+  const batch = stageDashboardFiles(birth,recipe.client,saved.folderId,staged);
   for (const {binding,file,mode} of updates) {
     const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
     if (!bound.length) throw new Error('That workbook is no longer on the dashboard.');
-    const original = await resolveId(binding, askCtx);
+    const original = await resolveId(binding, askCtx, batch);
     if ('why' in original || original.kind !== 'workbook') throw new Error('The original workbook is unavailable.');
     if (original.source?.facts.origin) throw new Error('This file is already connected. Refresh its original connection.');
     const names = [...new Set(bound.map(q => String(q.query.sheet ?? q.source.sheet ?? '')))];
-    const hash = await workbookDigest(fromBlob(file));
-    const fileId = 'wb-week-' + aid + '-' + hash;
     let previous = recipe.manual?.[binding];
     if (!previous) {
       const initial = await profileHere(original.fileId,original.name);
       previous = {active:[{sourceId:binding,name:initial.name,hash:initial.contentDigest,...editionDates(initial,names)}],retired:[]};
     }
+    const hash = await workbookDigest(fromBlob(file));
+    const fileId = 'wb-week-' + aid + '-' + hash;
     if (previous.active.some(e => e.hash === hash)) continue;
     const profile = await withWorkbookRead(fileId, async () => {
       try { return await workbooks().profile(fileId); } catch { return workbooks().read(fileId,file.name,file); }
@@ -513,13 +514,17 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names)};
     const family = applyEdition(previous,edition,mode);
     await checkReplacementDays(family.retired.slice(previous.retired.length), profile, names,
-      e => profileHere(e.sourceId === binding ? original.fileId : e.sourceId, e.name),
+      async e => {
+        const prior = await resolveId(e.sourceId,askCtx,batch);
+        if ('why' in prior || prior.kind !== 'workbook' || (e.sourceId === binding && prior.fileId !== original.fileId))
+          throw new Error('Source access changed. Reopen the dashboard and try again.');
+        return profileHere(prior.fileId,e.name);
+      },
       (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields));
     staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
   }
   if (!staged.length) return {artifact:saved,changed:false};
-  const batch = stageDashboardFiles(birth,recipe.client,saved.folderId,staged);
   return {artifact:await publishDashboardEdition(saved,recipe,askCtx,false,batch),changed:true};
 }
 

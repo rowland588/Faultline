@@ -34,13 +34,36 @@ for (const width of [390,1440]){
    },id);
    await t.go('#/ai?c='+id);
    const box=page.locator('.ai-box:visible').first();
-   await box.fill('What would you investigate if our oven is losing heat at night?');
+   const question='What would you investigate if our oven is losing heat at night?';
+   const next='How does a rainbow form?';
+   await box.fill(question);
+   // Start the follow-up after Send, before the first typed turn commits.
+   // Keep the real IndexedDB write and React input handler in the path.
+   await box.evaluate((editor,{id,question,next})=>{
+     const put=IDBObjectStore.prototype.put;
+     IDBObjectStore.prototype.put=function(row,...rest){
+       const request=put.call(this,row,...rest);
+       const turn=row?.facts?.turns?.at(-1);
+       if(this.name==='studies' && row.id===id && turn?.kind==='typed' && turn.text===question){
+         IDBObjectStore.prototype.put=put;
+         editor.focus({preventScroll:true});
+         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(editor,next);
+         editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:next}));
+       }
+       return request;
+     };
+   },{id,question,next});
+   const checkDraft=async stage=>{
+     assert.equal(await box.inputValue(),next,'Keep the next draft '+stage);
+     assert.ok(await box.evaluate(el=>document.activeElement===el),'Keep composer focus '+stage);
+   };
    const begin=Date.now();
    await page.getByRole('button',{name:'Send',exact:true}).click();
    await page.waitForFunction(()=>!!window.part);
    await page.evaluate(()=>window.part({delta:'Investigate the overnight temperature log.'}));
    await page.getByText('Investigate the overnight temperature log.',{exact:false}).last().waitFor({timeout:15000});
    const ms=Date.now()-begin;
+   await checkDraft('while streaming');
    const list=page.locator('.ai-turns:visible').first();
    const metrics=()=>list.evaluate(el=>[el.scrollTop,el.scrollHeight-el.clientHeight]);
    const atEnd=(previous=500)=>page.waitForFunction(limit=>{
@@ -75,19 +98,20 @@ for (const width of [390,1440]){
    await page.getByText('Stopped, as you asked.',{exact:false}).last().waitFor();
    const saved=await page.evaluate(async id=>(await (await import('/src/db.ts')).getStudy(id)).facts.turns,id);
    assert.equal(saved.length,34);
+   assert.equal(saved.at(-2).text,question);
    assert.match(saved.at(-1).text,/^Stopped, as you asked/);
    assert.equal(await page.evaluate(()=>window.streamCalls),1);
    assert.ok(initial[1]>500 && initial[1]-initial[0]<=48,'A new question should follow the reply');
    assert.ok(Math.abs(before[0]-172)<=1 && Math.abs(after[0]-172)<=1,'Keep reading the earlier shift as words arrive');
    assert.ok(resumed[1]>Math.max(baseline[1],initial[1]) && resumed[1]-resumed[0]<=48,'Follow again after returning to the bottom');
    assert.ok(Math.abs(stop[0]-172)<=1,'Stop should preserve reading position');
-   await box.fill('How does a rainbow form?');
+   await checkDraft('after Stop');
    await page.getByRole('button',{name:'Send',exact:true}).click();
    await page.waitForFunction(()=>window.streamCalls===2);
    await page.evaluate(()=>{window.part({ok:true,reply:'Light bends in water droplets.'});window.end()});
    await page.getByText('Light bends in water droplets.',{exact:false}).last().waitFor();
    await atEnd();
    assert.deepEqual(t.errors,[]);
-   console.log('PASS simulated stream, read back, follow, stop and ask again',{width,ms,initial,before,after,baseline,resumed,stop});
+   console.log('PASS simulated stream, read back, follow, stop and send retained draft',{width,ms,initial,before,after,baseline,resumed,stop});
   }finally{await t.browser.close()}
 }

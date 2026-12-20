@@ -75,7 +75,8 @@ import { scopeOf } from '../lib/scope';
 import { conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
 import { LUNA_BAR_SLOT } from '../ui/ContextBar';
-import { getStudy, listAllStudies, listWorkspaces, onDataChange, patchStudy, putBlob, putStudy } from '../db';
+import { displayStudies } from '../lib/displayStudies';
+import { getStudy, listWorkspaces, onDataChange, patchStudy, putBlob, putStudy } from '../db';
 import { useSession } from '../cloud/session';
 import { displayName } from '../cloud/team';
 import { useAccess } from '../cloud/access';
@@ -249,10 +250,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const [all, setAll] = useState<ToolStudy[] | null>(null);
   const [artifacts, setArtifacts] = useState<StandingArtifact[]>([]);
   const [folders, setFolders] = useState<ToolStudy[] | null>(null);
+  const listRequest = useRef(0);
   const load = useCallback(async () => {
-    const [studies, methods, factory, placement] = await Promise.all([listAllStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
+    const request = ++listRequest.current;
+    const [studies, methods, factory, placement] = await Promise.all([displayStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
     const customers = clientScope(factory, placement, '');
-    setArtifacts(await standingArtifacts(studies));
+    const nextArtifacts = await standingArtifacts(studies);
+    if (listRequest.current !== request) return;
+    setArtifacts(nextArtifacts);
     setAll(studies.filter(isConversation).sort((a, b) => b.updatedAt - a.updatedAt));
     const folders = studies.filter(isLunaFolder);
     const represented = new Set(folders.map(f => (f.facts as LunaFolderFacts).faultlineProjectId ?? f.id));
@@ -902,8 +907,10 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const typingRef = useRef('');
   const spoken = useRef(false);
   const typedQuestion = useRef(false);
+  const draftRevision = useRef(0);
   const photoQuestion = useRef<ReturnType<typeof photoDraft>>();
   const setBox = (text: string, typed = false) => {
+    if (typed) draftRevision.current++;
     if (typed || (!text && typedQuestion.current)) handoff.write(text);
     typedQuestion.current = typed && !!text.trim();
     typingRef.current = text;
@@ -2884,12 +2891,19 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     return (async () => {
       stopSpeaking();
       /* A room phrase is passed in. A typed line during the room keeps the microphone open. */
+      const startedIn = sid.current;
+      const submittedRevision = draftRevision.current;
       const keepEar = heard || (roomDown.current && words === undefined && !!ear.current);
       const text = (words ?? (ear.current && !keepEar ? await stopListening() : typingRef.current)).trim();
       const wasSpoken = heard || (spoken.current && !words && !keepEar);
+      // Saving can finish after the next edit, even an edit back to the same words.
+      // Suggestions and room speech never submit the contents of the editor.
+      const clearSubmittedDraft = (cid = startedIn) => {
+        if (words === undefined && !heard && editorMounted.current && sid.current === cid &&
+            draftRevision.current === submittedRevision && typingRef.current.trim() === text) setBox('');
+      };
       const quietOpening=readWalkCue(text).kind==='listen'&&/\bjust listen\b/i.test(text);
       if(onPartner&&!takingDownRef.current&&!folderId&&!roomDemo&&!sourceTurn&&!waits.current.size&&(opensPartnerWalk(text)||quietOpening)){
-        setBox('');
         // A camera-first conversation already holds the evidence. Keep its identity.
         // Never pull an earlier discussion into a new walk report.
         const existing=sid.current;
@@ -2898,9 +2912,11 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
           const opening:ColleagueTurn=wasSpoken?{kind:'said',heard:text,id:uid(),at}:{kind:'typed',text,id:uid(),at};
           await patchStudy(existing,cur=>({facts:{...cur.facts,note:true,noteOrigin:'walk',liveWalk:quietOpening?'listening':'replying',
             turns:[...turnsOfConversation(factsOfConversation(cur)),opening]} as ToolStudy['facts']}));
+          clearSubmittedDraft(existing);
           if(sid.current===existing)await saidByCode(existing,{words:quietOpening?'Listening.':walkIntro},wasSpoken);
           return;
         }
+        clearSubmittedDraft();
         onPartner({words:text,voice:voiceOn.current||wasSpoken});
         return;
       }
@@ -2913,7 +2929,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
           ? await runWork(text,session?.user.id||'') : undefined;
         const said = workReply ? {says:workReply,leaves:false} : place ? undefined : onWalkWords?.(text);
         if (place || said) {
-          setBox(''); setSaid(null);
+          clearSubmittedDraft(); setSaid(null);
           if (place) keepPlace(place, false);
           if (!said?.leaves) {
             const words = place ? `At ${place}. Go ahead.` : (said?.says ?? '');
@@ -2929,7 +2945,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       if (roomDemo || demoStart(text)) {
         if (!text) return;
         clearDemoAdvance();
-        setBox(''); setSaid(null);
+        clearSubmittedDraft(); setSaid(null);
         const controller = new AbortController();
         activeDemoRequest.current = controller;
         setDemoBusy(true);
@@ -2961,7 +2977,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       if (text && !study && !takingDown && resumeIntent(text)) {
         const target = lastChat;
         if (target) {
-          if (!heard) setBox('');
+          clearSubmittedDraft();
           setSaid(null);
           /* the voice lens carried on (10 December): she was heard, so the microphone is open again in the conversation opened */
           const inVoice = voiceOn.current;
@@ -2996,7 +3012,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
           });
           const created = await making.current;
           if (sid.current !== created || !editorMounted.current) return;
-          if (!heard && typingRef.current.trim() === text) setBox('');
+          clearSubmittedDraft(created);
           setSaid(null);
           playImmediate(greeting, wasSpoken, speakGreeting);
           return;
@@ -3033,7 +3049,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         const workBrief = captureWork({conversation:cid,operation,prepared,facts:context,history:turns,sourceTurn,
           open:workOpen || fromDashboardShelf ? work : null,outputs:outs,selection:drilled.current});
         await appendTurn(patchStudy, cid, { id: operation, workBrief, at: Date.now(), ...(me ? { who: me } : {}), ...(resultIds?.length ? {presentationResultIds: resultIds} : {}), meetingSpeaker: chatSpeaker(text, checkIn ? [] : facts?.room ?? []), ...(wasSpoken ? { kind: 'said' as const, heard: text } : { kind: 'typed' as const, text }) });
-        if (!heard && (!wasSpoken || typingRef.current.trim() === text)) setBox('');
+        clearSubmittedDraft(cid);
         setSaid(null);
         /* a tap said out loud while a measurement runs is answered in code — no AI asked (colleague/fastPath) */
         const resuming = previous?.kind === 'reply' && previous.answering && retryWords(text);
@@ -3958,7 +3974,11 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
               {!hall && !takingDown && <button type="button" className="ai-tb ai-conversation" aria-label="Conversation mode" title="Conversation mode — full screen, speak only" onClick={() => enterConversationMode({ ...(sid.current ? { conversationId: sid.current } : {}), ...(cur?.scope.lineId ? { lineId: cur.scope.lineId } : {}), ...(cur?.scope.projectId ? { projectId: cur.scope.projectId } : {}) })} data-conversation-open><Icon name="spark" size="1.25em" /></button>}
               <span className="ai-compose-more-wrap"><MoreMenu label="More" cls="ai-compose-more" named="More ways to talk to Luna" items={composeExtras} /></span>
               {asking
-                ? <button type="button" className="ai-send is-stop" aria-label="Stop" title="Stop — Luna stops where she is; what she has done is kept" disabled={stopping} onClick={stopNow} data-ai-stop><Icon name="stop" size="1.25em" /></button>
+                ? <button type="button" className="ai-send is-stop" aria-label="Stop" title="Stop — Luna stops where she is; what she has done is kept" disabled={stopping}
+                    onMouseDown={event => {
+                      if (document.activeElement === box.current && typingRef.current.trim()) event.preventDefault();
+                    }}
+                    onClick={stopNow} data-ai-stop><Icon name="stop" size="1.25em" /></button>
                 : <button type="submit" className="ai-send" aria-label="Send" title="Send" disabled={!canSend}><Icon name="arrowUp" size="1.25em" /></button>}
             </div>
           </form>
@@ -4505,11 +4525,13 @@ function ContextPanel({ onRegister, cur, parked, sources, nameOf, places = [], o
 function NotebookBox({ lineId }: { lineId?: string }) {
   const [nb, setNb] = useState<{ client: string; own?: Notebook; cl?: Notebook }>({ client: '' });
   useEffect(() => {
-    let live = true;
+    let live = true, request = 0;
     const load = async () => {
-      const client = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
-      const r = await readNotebooks(client);
-      if (live) setNb({ client, ...(r.own ? { own: r.own } : {}), ...(r.client ? { cl: r.client } : {}) });
+      const current = ++request;
+      const [line, studies] = await Promise.all([lineId ? getWorkspace(lineId) : undefined, displayStudies()]);
+      const client = line?.clientName?.trim() ?? '';
+      const r = await readNotebooks(client, studies);
+      if (live && current === request) setNb({ client, ...(r.own ? { own: r.own } : {}), ...(r.client ? { cl: r.client } : {}) });
     };
     void load();
     const off = onDataChange(() => void load());
