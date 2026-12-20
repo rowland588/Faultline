@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Weekly corrections as one batch · 20 December 2026
+
+Check each proposed workbook against the current conversation, calculate the complete dashboard and any pinned view, then commit all the workbook notes and the edition together. A missing measure in the second file must leave the selected source, prior files, figures and edition history unchanged. The weekly dashboard test compares the saved records as well as the displayed totals.
+
 ## Fixed customer copies · 14 December 2026
 
 Prepare meeting uses the displayed slice. The customer preview states coverage limits without showing filter values. Approval to present is separate from approval to keep a copy. Each saved copy has its own artifact and report ID, source IDs and parent dashboard revision timestamp. A copy carries neither live query bindings nor private text. It never refreshes in place. New corrections change the dashboard and need another approval for another copy. Rehearse with scripts/acceptance/luna-operations-review.mjs. A downloaded file is independent of the workspace and cannot be recalled remotely.

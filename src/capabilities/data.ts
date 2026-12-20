@@ -26,6 +26,7 @@ import { listAllAssets, listAllTests } from '../db/testing';
 import { listAllPrograms } from '../db/programs';
 import { listAllSnags } from '../db/walk';
 import { workbooks } from '../lib/workbook/client';
+import type { StagedDashboardFiles } from './workbook';
 import type { Query, QueryResult } from '../lib/workbook/query';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
 import { DEFAULT_QUERY_GROUPS, LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
@@ -307,7 +308,7 @@ async function datasetFor(id: string, ctx: CapCtx): Promise<Dataset | { why: str
   return { why: `“${id}” is not a source id — use list_sources or resolve_source for one.` };
 }
 
-export async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { why: string }> {
+export async function resolveId(id: string, ctx: CapCtx, staged?: StagedDashboardFiles): Promise<Resolved | { why: string }> {
   if (id.startsWith('file:') || id.startsWith('wb-') || !id.includes(':')) {
     const key = id.startsWith('file:') ? id.slice(5) : id;
     const all = await allSources();
@@ -334,6 +335,11 @@ export async function resolveId(id: string, ctx: CapCtx): Promise<Resolved | { w
       return source?.facts.inBinAt && (source.id===key || source.facts.fileId===key);
     })) return {why:'This source is unavailable. Check the workbook bin in the client workspace.'};
     const c = await conversation(ctx);
+    const pending = staged?.files.find(w => w.id === key);
+    if (pending && staged && c.ok) {
+      staged.check(c.s);
+      return {kind:'workbook',fileId:pending.id,name:pending.name};
+    }
     const wb = c.ok ? ((c.s.facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? []).find(w => w.id === key) : undefined;
     if (wb) return { kind: 'workbook', fileId: wb.id, name: wb.name };
     return { why: `There is no file “${id}” in the register — list_sources or resolve_source finds it.` };
@@ -393,7 +399,7 @@ export async function fieldsOfSource(ctx: CapCtx, source: string, sheet?: string
 }
 
 /** One question of a source, worked by its own code — the result, or why it cannot be (a field it does not hold: `cannot`). */
-export async function askSource(ctx: CapCtx, source: string, sheet: string | undefined, q: Omit<Query, 'sheet'>, weekSources?: string[]): Promise<Asked> {
+export async function askSource(ctx: CapCtx, source: string, sheet: string | undefined, q: Omit<Query, 'sheet'>, weekSources?: string[], staged?: StagedDashboardFiles): Promise<Asked> {
   /* asked by the app's own code (a result asked again for a report, a join's side asked in full) — so the two things a capability's
      own check does are done HERE: only a plain question can be asked (a kept variance or change holds no measures, and used to
      throw), and one customer's records are never read while another is in hand, or once it is archived (capabilities/hand) */
@@ -401,7 +407,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
   if (source.startsWith('dashboard:')) return (await import('../colleague/dashboardTracking')).askDashboardSource(ctx,source,sheet,q);
   const out = await readOutOfHand({ source }, ctx);
   if (out) return { ok: false, why: out };
-  const r = await resolveId(source, ctx);
+  const r = await resolveId(source, ctx, staged);
   if ('why' in r) return { ok: false, why: r.why };
   if (r.kind === 'workbook') {
     let p;
@@ -416,7 +422,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     for (const sourceId of weekSources ?? []) {
       const denied = await readOutOfHand({source:sourceId}, ctx);
       if (denied) return {ok:false, why:denied};
-      const member = await resolveId(sourceId, ctx);
+      const member = await resolveId(sourceId, ctx, staged);
       if ('why' in member || member.kind !== 'workbook') return {ok:false, why:'A weekly workbook is no longer available.'};
       if (member.fileId === r.fileId || weeks.includes(member.fileId)) return {ok:false, why:'The same weekly workbook was included twice.'};
       try { await (await import('../lib/workbook/carry')).profileHere(member.fileId, member.name); }

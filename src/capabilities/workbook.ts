@@ -18,6 +18,9 @@ import { workbookPurpose } from '../lib/workbook/purpose';
 import { WEEKDAYS } from '../lib/workbook/week';
 import { anyone } from './access';
 import { conversation } from './draftStore';
+import { isConversation } from '../colleague/conversation';
+import { customerOfChat, folderIdOf } from '../colleague/lunaFolder';
+import { customerKey } from '../lib/customers';
 import type { CapCtx, CapResult, Capability, Checked, ColleagueWorkbook } from './types';
 
 const workbooksOf = (s: Pick<ToolStudy, 'facts'>): ColleagueWorkbook[] => { const w = (s.facts as { workbooks?: unknown }).workbooks; return Array.isArray(w) ? w as ColleagueWorkbook[] : []; };
@@ -26,8 +29,26 @@ const workbooksOf = (s: Pick<ToolStudy, 'facts'>): ColleagueWorkbook[] => { cons
 export async function noteWorkbook(ctx: CapCtx, w: ColleagueWorkbook): Promise<void> {
   const c = await conversation(ctx);
   if (!c.ok) return;
-  await patchStudy(c.s.id, s => ({ facts: { ...s.facts, ownerSource: undefined, workbooks: [...workbooksOf(s).filter(x => x.id !== w.id), w] } as ToolStudy['facts'] }));
+  await patchStudy(c.s.id, s => workbookNotes(s,[w]));
 }
+
+function workbookNotes(s:ToolStudy, files:readonly ColleagueWorkbook[]) {
+  const added = new Map(files.map(w => [w.id,w]));
+  const workbooks = [...workbooksOf(s).filter(x => !added.has(x.id)), ...added.values()];
+  return {facts:{...s.facts,ownerSource:undefined,workbooks} as ToolStudy['facts']};
+}
+
+// Private to one update. Validate the same chat on each staged read and again
+// inside the write transaction, including old dashboards embedded in the chat.
+export function stageDashboardFiles(id:string, client:string, folderId:string|undefined, files:readonly ColleagueWorkbook[]) {
+  const check = (chat:ToolStudy) => {
+    const owner = customerOfChat(chat);
+    if (!isConversation(chat) || chat.id !== id || folderIdOf(chat) !== folderId || (owner && customerKey(owner) !== customerKey(client)))
+      throw new Error('Open the dashboard in its original conversation.');
+  };
+  return {id, client, folderId, files, check, patch:(chat:ToolStudy) => { check(chat); return workbookNotes(chat,files); }};
+}
+export type StagedDashboardFiles = ReturnType<typeof stageDashboardFiles>;
 const activeReads = new Map<string, number>();
 const checkingReads = new Set<string>();
 const readLockName = (id: string) => 'luna-workbook-read:' + id;

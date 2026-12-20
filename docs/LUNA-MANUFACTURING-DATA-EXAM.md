@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## 20 December · two-file correction with a missing measure
+
+One failed synthetic journey on b8b095dc. The original 90 units and 30 downtime minutes plus the next 10 units and 5 minutes gave 100 units and 35 minutes. A corrected production workbook supplied 16 units. Downtime supplied Duration instead of Minutes. The dashboard refused the change but both files appeared as ready in the conversation.
+
+The weekly browser test asserts no change to chat attachments, selected source, metrics or edition history. Retry with the same production file and two downtime records of 2 and 3 minutes. Expect 106 of 120 units and 35 minutes, two active editions and one retired edition per source. Resubmit the identical pair and verify no additional records. These are correlated checks. See #221 for interruptions, dense fixtures and published results.
+
 ## 19 December · zero net loss with missing tickets
 
 Run LUNA_DENSE_REWORK=balanced node scripts/acceptance/luna-weekly-dashboard.mjs in the isolated browser fixture. In each of 12,000 groups there are two postings of 3.25 kg and 1.5 kg, two equal reversals, one measured zero and one missing check. The recorded balance is zero. Coverage is 60,000 of 72,000. A zero balance cannot establish zero physical loss.

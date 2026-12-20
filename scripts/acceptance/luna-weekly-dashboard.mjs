@@ -93,14 +93,14 @@ try {
   console.log('PASS touch drill-through to both reasons and source cells, then return in place');
   const update=page.locator('.luna-update-files');
   await update.locator('summary').tap();
-  const addFiles=async(files,mode)=>{
+  const addFiles=async(files,mode,expected=/Dashboard updated|Already up to date/)=>{
     for(let i=0;i<files.length;i++){
       const field=update.locator('fieldset').filter({has:page.locator('legend').getByText(i?'Downtime':'Production',{exact:false})});
       await field.locator('input').setInputFiles(files[i]);
       await field.locator('select').selectOption(mode);
     }
     await update.getByRole('button',{name:'Update dashboard'}).tap();
-    await update.getByRole('status').filter({hasText:/Dashboard updated|Already up to date/}).waitFor({timeout:20000}).catch(async e=>{throw new Error(await update.innerText(),{cause:e});});
+    await update.getByRole('status').filter({hasText:expected}).waitFor({timeout:20000}).catch(async e=>{throw new Error(await update.innerText(),{cause:e});});
   };
   await addFiles(first.map(f=>({...f,name:'Initial copy '+f.name})),'append');
   assert.match(await update.innerText(),/Already up to date/);
@@ -110,7 +110,32 @@ try {
   console.log('PASS separate weekly workbooks appended and ratio recalculated from raw rows');
   await addFiles(week2.map(f=>({...f,name:'Copy '+f.name})),'append');
   assert.match(await update.innerText(),/Already up to date/);
-  await addFiles([production(8,16,20)],'correct');await value('Good units','106');await value('Minutes','35');
+  // A file can pass date checks yet fail when the dashboard reads its measures.
+  const dashboardId = await preview.getAttribute('data-artifact-preview');
+  const savedBatch = () => page.evaluate(async ({cid,dashboardId})=>{
+    const {getStudy}=await import('/src/db.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const board=await getStandingArtifact(dashboardId);
+    const {workbooks,ownerSource}=(await getStudy(cid)).facts;
+    return {workbooks:workbooks??[],ownerSource,manual:board.recipe.manual,metrics:board.metrics};
+  },{cid,dashboardId});
+  const previous=await savedBatch();
+  const wrongColumn=fixtures('Downtime 8.xlsx',[['Day','Line','Reason','Duration'],[day(8),'P1','Feed',7]]);
+  const corrected=[production(8,16,20),stops(8,[['Feed',2],['Feed',3]])];
+  await addFiles([corrected[0],wrongColumn],'correct',/missing|Minutes|column/i);
+  await value('Good units','100');await value('Minutes','35');
+  assert.deepEqual(await savedBatch(),previous,'Rejected correction changed the conversation or dashboard');
+  await addFiles(corrected,'correct');
+  await value('Good units','106');await value('Minutes','35');
+  const batch=await savedBatch();
+  assert.equal(batch.workbooks.length,previous.workbooks.length+2);
+  for(const family of Object.values(batch.manual)){
+    assert.equal(family.active.length,2);
+    assert.equal(family.retired.length,1);
+  }
+  await addFiles(corrected,'correct',/Already up to date/);
+  assert.deepEqual(await savedBatch(),batch);
+  console.log('PASS two-file correction rejected without changing chat or dashboard, repaired and retried once');
   console.log('PASS renamed duplicate ignored and corrected week appears once');
   await update.locator('summary').tap();
   const filters=page.locator('.luna-filter-menu');await filters.locator('summary').tap();
