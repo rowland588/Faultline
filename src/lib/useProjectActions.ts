@@ -10,7 +10,8 @@ import { isHolding } from './visits';
  * and the control room. */
 import { useEffect, useMemo, useState } from 'react';
 import { listAllSnags, listAllPaceTodos, listWorkspaces, onDataChange, type PaceTodoRow } from '../db';
-import type { Project } from '../types';
+import type { Project, Workspace } from '../types';
+import type { Snag } from '../snag/types';
 import { loadJobInputs, useJobInputs, type JobInputs } from './useJobInputs';
 import { everyAction, independentActions, projectActions, todoActions, type DoneThing, type ProjectAction, type RegisterProblem } from './projectActions';
 import { owedAndDone, registerRow, useProjectRead, type ProjectRead } from '../project/projectRead';
@@ -18,6 +19,10 @@ import { onProjectActionLine, selectedActionLine, type ProjectActionLine } from 
 import { todayISO } from './weeks';
 import { isAreaPlace, liveProductionLines } from './lines';
 import { useClientScope, type ClientScope } from './activeClient';
+
+// Only for readers that already have the complete register for this call.
+// The customer and project filters below still apply to each collection.
+type ActionSnapshot = { workspaces: Workspace[]; floor: Workspace[]; snags: Snag[]; todos: PaceTodoRow[] };
 
 export interface ProjectActionsRead { rows: ProjectAction[]; done: DoneThing[]; today: string; completed?:ProjectAction[] }
 
@@ -93,10 +98,12 @@ export const actionClient = (cs: ClientScope, a: ProjectAction): string =>
 
 /** What every project's actions are read from besides its method's records: each project's own actions, and the register's problems —
  *  a line's own problems the factory's lines' only, never a project's walk nor the demo line (lib/lines). */
-export async function loadActionParts(projects: readonly Project[]): Promise<{ steps: Map<string, PaceTodoRow[]>; register: RegisterProblem[]; independent:PaceTodoRow[]; places:Map<string,string> }> {
-  const [snags, ws, todos] = await Promise.all([listAllSnags(), listWorkspaces(), listAllPaceTodos()]);
+export async function loadActionParts(projects: readonly Project[], snapshot?: ActionSnapshot): Promise<{ steps: Map<string, PaceTodoRow[]>; register: RegisterProblem[]; independent:PaceTodoRow[]; places:Map<string,string> }> {
+  const [snags, ws, todos] = snapshot
+    ? [snapshot.snags, snapshot.workspaces, snapshot.todos] as const
+    : await Promise.all([listAllSnags(), listWorkspaces(), listAllPaceTodos()]);
   /* the factory's lines, and the areas' own places (lib/areaPlace) — a problem held in Dispatch itself is owed like a line's */
-  const lines = new Set([...(await liveProductionLines(ws)).map(w => w.id), ...ws.filter(w => !w.archived && (isAreaPlace(w) || isHolding(w))).map(w => w.id)]);
+  const lines = new Set([...(snapshot?.floor ?? await liveProductionLines(ws)).map(w => w.id), ...ws.filter(w => !w.archived && (isAreaPlace(w) || isHolding(w))).map(w => w.id)]);
   const name = new Map(ws.map(w => [w.id, w.name]));
   const mine = snags.filter(s => !s.deletedAt && (s.projectId ? true : lines.has(s.workspaceId)));
   return { steps: new Map(projects.map(p => [p.id, todos.filter(inProject(p.id))])), register: mine.map(s => registerRow(s, id => name.get(id))), independent:todos.filter(a=>a.standalone && !a.projectId), places:name };
@@ -125,10 +132,10 @@ export function everyActionOf(projects: readonly Project[], inputs: JobInputs, r
 /** EVERY ACTION OF THE ACTIVE CLIENT, READ ONCE (no hook; 22 November) — exactly what useClientEveryAction gives a page: the client's
  *  projects, the register's problems that are its, its own tasks. What Luna's overdue_actions says with no place named, and what she
  *  is told stands now (colleague/picture) — the Actions page's rows and the Today page's briefing, never a second reading. */
-export async function loadClientEveryAction(cs: ClientScope, projects: readonly Project[], today: string = todayISO()): Promise<ProjectActionsRead & { register: RegisterProblem[] }> {
+export async function loadClientEveryAction(cs: ClientScope, projects: readonly Project[], today: string = todayISO(), snapshot?: ActionSnapshot): Promise<ProjectActionsRead & { register: RegisterProblem[] }> {
   const mine = projects.filter(p => cs.project(p.id));
   const keepTask = (a: PaceTodoRow): boolean => (a.clientName && !a.workspaceId ? !cs.filtering || customerKey(a.clientName) === customerKey(cs.client) : cs.record(a));
-  const [inputs, parts] = await Promise.all([loadJobInputs(mine), loadActionParts(mine)]);
+  const [inputs, parts] = await Promise.all([loadJobInputs(mine, snapshot), loadActionParts(mine, snapshot)]);
   const register = parts.register.filter(cs.record);
   return { ...everyActionOf(mine, inputs, register, new Map([...parts.steps].map(([pid, rows]) => [pid, rows.filter(keepTask)])), today, parts.independent.filter(keepTask), parts.places), register };
 }

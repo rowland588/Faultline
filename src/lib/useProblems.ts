@@ -16,6 +16,7 @@ import {
   listPrograms, listTargets, listReadings, listPaceTodos, listProjectCases, addCase, patchCase,
   onDataChange, getSnag, takeRegisterProblem, type PaceLineRow, type PaceTodoRow,
 } from '../db';
+import { inProject } from '../db/projects';
 import { projectLineWorkspace } from './lines';
 import { ignoreLineCancellation } from './factoryLineChoice';
 import { loadWalkSnags } from './useWalkSnags';
@@ -46,10 +47,20 @@ export interface LoadedProblems {
   data: FishboneData;
 }
 
+type BoardInputs = Pick<FishboneData, 'lines' | 'studies' | 'materials' | 'programs' | 'targets' | 'readings'> & {
+  projectId: string;
+  steps: PaceTodoRow[];
+};
+
 /** Everything a project's fishbones read, in one go. */
-export async function loadProblems(projectId: string): Promise<LoadedProblems> {
+export async function loadProblems(projectId: string, board?: BoardInputs): Promise<LoadedProblems> {
+  // Reuse only this project's inputs from the same board read. A legacy
+  // next step can belong to the default project without naming it.
+  const shared = board?.projectId === projectId && board.steps.every(inProject(projectId)) &&
+    [board.lines, board.studies, board.materials, board.programs, board.targets, board.readings]
+      .every(rows => rows.every(row => row.projectId === projectId)) ? board : undefined;
   const [lines, project, walkIds] = await Promise.all([
-    loadPaceLines(projectId), getProject(projectId), projectWorkspaceIds(projectId),
+    shared?.lines ?? loadPaceLines(projectId), getProject(projectId), projectWorkspaceIds(projectId),
   ]);
   const recovery = project?.programKey === 'line-recovery';
   const lineWs = lines.flatMap(l => (l.workspaceId ? [l.workspaceId] : []));
@@ -63,12 +74,12 @@ export async function loadProblems(projectId: string): Promise<LoadedProblems> {
        lineCapacityOf; flow audit #8) */
     Promise.all([listStandards(projectId), ...lineWs.map(id => listStandardsForLine(id))])
       .then(x => [...new Map(x.flat().map(st => [st.id, st])).values()]),
-    listStudies(projectId),
-    listMaterials(projectId),
-    listPrograms(projectId),
-    listTargets(projectId),
-    listReadings(projectId),
-    listPaceTodos(projectId),
+    shared?.studies ?? listStudies(projectId),
+    shared?.materials ?? listMaterials(projectId),
+    shared?.programs ?? listPrograms(projectId),
+    shared?.targets ?? listTargets(projectId),
+    shared?.readings ?? listReadings(projectId),
+    shared?.steps ?? listPaceTodos(projectId),
     // Recovery work starts with an explicit project. Legacy line-only cases live on the factory line.
     listProjectCases(projectId, recovery ? [] : lineWs),
   ]);

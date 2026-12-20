@@ -97,6 +97,27 @@ describe('read from the records — one number with the Today page, and only the
   }
   const chosen = async (client: string) => (await import('../../lib/activeClient')).setActiveClient(client);
 
+  it('reads the action register once across multiple project boards in a cold briefing', async () => {
+    const { db, pic } = await seed();
+    await db.createProject('Heat loss', 'blue', undefined, undefined, 'board');
+    await db.createProject('Film feed', 'green', undefined, undefined, 'board');
+    const scans = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+    const indexed = vi.spyOn(IDBIndex.prototype, 'getAll');
+    try {
+      const said = await pic.pictureNow();
+      expect(said).toContain('Wrapper film tears');
+      const tables = scans.mock.contexts.map(store => (store as IDBObjectStore).name);
+      for (const table of ['pace_todos', 'snags', 'workspaces']) {
+        expect(tables.filter(t => t === table), table).toHaveLength(1);
+      }
+      const materials = indexed.mock.contexts.filter(index => (index as IDBIndex).objectStore.name === 'materials');
+      expect(materials).toHaveLength(2);
+    } finally {
+      scans.mockRestore();
+      indexed.mockRestore();
+    }
+  }, 60_000);
+
   it('with Acme in hand: Acme’s lines in the Today page’s words, the briefing the Today page gives — and nothing of Brook’s', async () => {
     const { pic, today } = await seed();
     await chosen('Acme Foods');

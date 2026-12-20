@@ -104,12 +104,27 @@ export async function notebookFor(threads: readonly Thread[]): Promise<string> {
 /** What Luna is told of the conversation each round — its threads, notebook, outputs, files, where the person is, drafts, imports and
  *  workbooks; AI Mode adds what is on the screen beside her and the photos' labels. */
 type FocusOpts = NonNullable<Parameters<typeof focusText>[1]>;
-export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> & { preferredName?: string } = {}, ctx?: CapCtx): Promise<string> {
-  // One turn, one set of local rows. All downstream readers still perform
-  // their own visibility checks. Never retain these rows between turns.
-  const version = dataVersion();
-  const customer = chosenClient();
-  const [study, snapshot, vv] = await Promise.all([getStudy(cid), handSnapshot(), import('../lib/visits')]);
+type FocusExtra = Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> & { preferredName?: string };
+
+// Start all three consumers from the same rows. Only the first work round
+// needs the earlier figures and attribution. Tool follow-ups read afresh.
+function readTurn(cid: string) {
+  return {cid, version: dataVersion(), customer: chosenClient(), study: getStudy(cid), hand: handSnapshot()};
+}
+export function firstConversationRound(cid: string, extra: FocusExtra = {}, ctx?: CapCtx) {
+  const read = readTurn(cid);
+  return {
+    focus: focusForTurn(read, extra, ctx),
+    client: read.hand.then(s => s.active.client),
+    earlier: read.study.then(previousFigures),
+  };
+}
+export function conversationFocus(cid: string, extra: FocusExtra = {}, ctx?: CapCtx) {
+  return focusForTurn(readTurn(cid), extra, ctx);
+}
+async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra, ctx?: CapCtx): Promise<string> {
+  const {cid, version, customer} = read;
+  const [study, snapshot, vv] = await Promise.all([read.study, read.hand, import('../lib/visits')]);
   if (!study) throw Error('The conversation is unavailable.');
   const { studies, active: ac } = snapshot;
   const f = factsOfConversation(study);
@@ -257,7 +272,9 @@ export async function drawWhatWasAsked(ctx: CapCtx, cid: string, rid: string, st
  *  said (conversation earlierSteps) — for the figure check: a figure Luna quotes from an earlier answer's working is the app's, not
  *  hers (20 November, the workbook exam; the steps since 21 November, the investigation measured — docs/LUNA-EVAL.md §6). */
 export async function earlierResults(cid: string): Promise<FigureSource[]> {
-  const s = await getStudy(cid) as ToolStudy | undefined;
+  return previousFigures(await getStudy(cid));
+}
+function previousFigures(s?: ToolStudy): FigureSource[] {
   if (!s) return [];
   return [...outputsOfConversation(s).results.map(r => ({ data: r.result })), ...earlierSteps(turnsOfConversation(factsOfConversation(s)))];
 }

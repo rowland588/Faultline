@@ -6,10 +6,11 @@
  * it was the board's alone. */
 import { isMethodAnswer } from './methodSheet';
 import { useEffect, useState } from 'react';
-import type { Project } from '../types';
+import type { Project, Workspace } from '../types';
+import { inProject } from '../db/projects';
 import {
   listAssets, listMaterials, listPrograms, listStudies, listTestItems, listTests, listPaceTodos, listTargets, listReadings,
-  loadPaceLines, onDataChange, listTreeNodes, listWorkspaces, listAllStandards,
+  loadPaceLines, onDataChange, listTreeNodes, listWorkspaces, listAllStandards, type PaceTodoRow,
 } from '../db';
 import { bindSources, treeStanding, withTrackerRows } from './treeBind';
 import { stepAction } from './actions';
@@ -25,7 +26,10 @@ export interface JobInputs { gate: JobInput[]; paced: PacedInput[] }
 
 /** EVERY PROJECT, READ ONCE — the read the hook below keeps fresh; also what AI Mode's capabilities read with (src/capabilities),
  *  so a capability says what the page says. */
-export async function loadJobInputs(projects: readonly Project[]): Promise<JobInputs> {
+export async function loadJobInputs(
+  projects: readonly Project[],
+  snapshot?: { workspaces: Workspace[]; todos: PaceTodoRow[] },
+): Promise<JobInputs> {
   const gateProjects = projects.filter(p => planModel(p) === 'commissioning');
   const pacedProjects = projects.filter(p => planModel(p) === 'board' || planModel(p) === 'tree');
   /* the line standards a program's Line capacity criterion is read from — one read, every gate's */
@@ -41,10 +45,11 @@ export async function loadJobInputs(projects: readonly Project[]): Promise<JobIn
     studies: await listStudies(project.id),
     standards,
   })));
-  const factoryName = new Map((await listWorkspaces()).map(w => [w.id, w.name]));
+  const factoryName = new Map((snapshot?.workspaces ?? await listWorkspaces()).map(w => [w.id, w.name]));
   const paced = await Promise.all(pacedProjects.map(async (project): Promise<PacedInput> => {
     const [steps, rawLines, targets, readings, items, materials, programs, studies] = await Promise.all([
-      listPaceTodos(project.id), loadPaceLines(project.id), listTargets(project.id), listReadings(project.id), listTestItems(project.id),
+      snapshot ? snapshot.todos.filter(inProject(project.id)) : listPaceTodos(project.id),
+      loadPaceLines(project.id), listTargets(project.id), listReadings(project.id), listTestItems(project.id),
       /* What it waits on — late here is late on the job (lib/portfolio pacedOwed). */
       listMaterials(project.id), listPrograms(project.id), listStudies(project.id),
     ]);
@@ -69,7 +74,10 @@ export async function loadJobInputs(projects: readonly Project[]): Promise<JobIn
     let losses: PacedInput['losses'];
     if (planModel(project) === 'board') {
       const day = todayISO();
-      const loaded = await loadProblems(project.id).catch(() => null);
+      // Fishbones use the stored project lines, before display names are substituted.
+      const loaded = await loadProblems(project.id, {
+        projectId: project.id, lines: rawLines, steps, materials, programs, targets, readings, studies,
+      }).catch(() => null);
       problems = loaded
         ? viewsOf(loaded, project.id, undefined, Date.parse(`${day}T23:59:59`)).map(sixmProblemOf)
         : undefined;
