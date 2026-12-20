@@ -36,7 +36,7 @@ import { dashboardEdit, multiPageEdit } from '../colleague/dashboardDesignEdit';
 import { asksForDisplayedPlan, displayedPlanAnswer, openDashboardContext } from '../colleague/openDashboardContext';
 import { ArtifactPreview, VisualWorkspace } from '../colleague/VisualWorkspace';
 import { MissingVisualEvidence, artifactRef, dashboardFromChat, dashboardRequest, findingLine, galleryRef, requestByReply, savedDashboardWords, visualsOf, type VisualOutputs, type WorkRef } from '../colleague/visualWork';
-import { htmlArtifactsOf, standingArtifacts, type HtmlArtifact } from '../colleague/htmlArtifacts';
+import { htmlArtifactsOf, standingArtifacts, type StandingArtifact, type HtmlArtifact } from '../colleague/htmlArtifacts';
 import { LunaGlobe } from '../colleague/LunaGlobe';
 import { clearCalendarQuestion, legacyWorkbookReceipt } from '../colleague/workbookReceipt';
 import { studyChange, reviseObservationSheet, studyDescription } from '../colleague/observationSheet';
@@ -246,7 +246,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const lineQ = route.query.get('line') ?? '';
   const projectQ = route.query.get('project') ?? '';
   const [all, setAll] = useState<ToolStudy[] | null>(null);
-  const [artifacts, setArtifacts] = useState<HtmlArtifact[]>([]);
+  const [artifacts, setArtifacts] = useState<StandingArtifact[]>([]);
   const [folders, setFolders] = useState<ToolStudy[] | null>(null);
   const load = useCallback(async () => {
     const [studies, methods, factory, placement] = await Promise.all([listAllStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
@@ -625,7 +625,7 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
 }
 
 function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
-  artifacts: HtmlArtifact[];
+  artifacts: StandingArtifact[];
   workspaceRequest?: {current:boolean};
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
   canLeave: { current: () => boolean };
@@ -814,7 +814,7 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
     making.current ??= make();
     return making.current;
   };
-  const make = async (): Promise<string> => {
+  const make = async (openingTurns?: (s: ToolStudy) => ColleagueTurn[]): Promise<string> => {
     const t = Date.now();
     const ac = await activeClientNow();
     let client = ac.client;
@@ -836,6 +836,7 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
       const quiet=readWalkCue(words).kind==='listen';
       s.facts={...s.facts,liveWalk:quiet?'listening':'replying',turns:[opening,{kind:'reply',text:quiet?'Listening.':walkIntro,byCode:true,id:uid(),at:t+1}]} as ToolStudy['facts'];
     }
+    if (openingTurns && !walk) s.facts = { ...s.facts, turns: openingTurns(s) } as ToolStudy['facts'];
     await putStudy(s);
     sid.current = s.id;
     setStudy(s);
@@ -2139,6 +2140,13 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
       read(wr.words, finished => { if (!voiceOn.current) return; if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
     }
   };
+  const playImmediate = (immediate: string, spokenNow: boolean, read: typeof speak) => {
+    if (hall) setHallGlass(immediate);
+    if (spokenNow && voiceOn.current) {
+      vMove({ type: 'reply-words' }); setSaying(immediate);
+      read(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
+    } else if (voiceRef.current.speakOn) read(immediate, reopen);
+  };
   const answeredInCode = async (cid: string, text: string, prepared: PreparedWork, spokenNow = false, sourceTurn?: string, resultIds?: string[]): Promise<boolean> => {
     /* THE REPORT HANDED OVER (10 December, colleague/handOver): "hand it over", "give me the PDF", "export as Word" — in a walk, or in any
        conversation that holds a report; the file made and put in the person's hands. Anything else goes on as before. */
@@ -2450,11 +2458,7 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
       const read = !attendance && (opening || fastChatKind(text)) ? speakGreeting : speak;
       const ms = Math.max(0,Math.round(performance.now()-started));
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: immediate, byCode: true, timing: { firstTextMs: ms, completeMs: ms, rounds: 0 } } as ColleagueTurn);
-      if (hall) setHallGlass(immediate);
-      if (spokenNow && voiceOn.current) {
-        vMove({ type: 'reply-words' }); setSaying(immediate);
-        read(immediate, finished => { if (finished) reopen(true, () => vMove({ type: 'speak-end' })); else vMove({ type: 'speak-end' }); });
-      } else if (voiceRef.current.speakOn) read(immediate, reopen);
+      playImmediate(immediate, spokenNow, read);
       return true;
     }
     const edition = directed && !waits.current.size ? creation.edition : undefined;
@@ -2957,6 +2961,35 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
           const words = target.onScreen ? 'Carrying on where we left off here.' : 'Carrying on from our last conversation.';
           if (inVoice && wasSpoken && canSpeak()) { vMove({ type: 'reply-words' }); setSaying(words); speak(words, () => go()); }
           else go();
+          return;
+        }
+      }
+      // A brand new greeting has no existing work to resolve. Persist both turns
+      // with the conversation so sync and every open view see one complete exchange.
+      if (!sid.current && !making.current && !study && !asNote && !takingDown && !walk &&
+          !sourceTurn && !checkIn && !waits.current.size && !workOpen && !fromDashboardShelf &&
+          fastChatKind(text) === 'hello' && !meetingOpener(text)) {
+        const greeting = helloSaid(text, { spoken: wasSpoken, name: greetName(email, chosenName), hour: new Date().getHours() });
+        if (greeting) {
+          const started = performance.now();
+          making.current = make(s => {
+            const context = factsOfConversation(s);
+            const scope = currentThread(context.threads ?? [])?.scope;
+            const operation = uid(), at = Date.now();
+            const prepared = prepareWork(text, [], scope?.lineId ?? manualLineId);
+            const workBrief = captureWork({conversation:s.id, operation, prepared, facts:context, history:[], open:null, outputs:outs});
+            const ms = Math.round(performance.now() - started);
+            return [
+              {id:operation, at, workBrief, ...(me ? {who:me} : {}), ...(wasSpoken ? {kind:'said' as const, heard:text} : {kind:'typed' as const, text})},
+              {id:uid(), at:at+1, kind:'reply', who:WHO, text:greeting, byCode:true, inReplyTo:operation,
+                actionScope:{...scope}, timing:{firstTextMs:ms,completeMs:ms,rounds:0}},
+            ];
+          });
+          const created = await making.current;
+          if (sid.current !== created || !editorMounted.current) return;
+          if (!heard && typingRef.current.trim() === text) setBox('');
+          setSaid(null);
+          playImmediate(greeting, wasSpoken, speakGreeting);
           return;
         }
       }

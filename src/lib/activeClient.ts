@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Workspace } from '../types';
 import { clientsOf, isAreaPlace, productionLines } from './lines';
 import type { JobLine } from './lineRecords';
+import { scopeReads } from './scopeReads';
 import { archivedKeys, customerKey, customersOf, type Customer } from './customers';
 
 export const CLIENT_KEY = 'faultline.client';
@@ -181,20 +182,28 @@ export function useStoredClient(): string {
   return c;
 }
 
+// Scope inputs are independent of the selection. Derive customers once and
+// discard the studies here, leaving each hook to apply its own live choice.
+function watchScope(db: typeof import('../db')) {
+  return scopeReads(db.dataVersion, db.onDataChange, async () => {
+    const [lines, jobLines, studies] = await Promise.all([db.listWorkspaces(), db.allPaceLines(), db.listAllStudies()]);
+    return { lines, jobLines, customers: customersOf(lines, studies) };
+  });
+}
+let subscribeScope: ReturnType<typeof watchScope> | undefined;
+
 /** The scope as the lists read it; `ready` once the lines are read (a list waits for it rather than flash another client's rows). */
 export function useClientScope(): ClientScope & { ready: boolean } {
   const stored = useStoredClient();
   const [got, setGot] = useState<{ lines: Workspace[]; jobLines: JobLine[]; customers: Customer[] } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => void (async () => {
-      const db = await import('../db');
-      const [lines, jobLines, studies] = await Promise.all([db.listWorkspaces(), db.allPaceLines(), db.listAllStudies()]);
-      if (live) setGot({ lines, jobLines, customers: customersOf(lines, studies) });
-    })();
-    load();
     let off = () => {};
-    void import('../db').then(db => { if (live) off = db.onDataChange(load); });
+    void import('../db').then(db => {
+      if (!live) return;
+      subscribeScope ??= watchScope(db);
+      off = subscribeScope(setGot);
+    });
     return () => { live = false; off(); };
   }, []);
   return useMemo(() => ({ ...clientScope(got?.lines ?? [], got?.jobLines ?? [], stored, got?.customers), ready: !!got }), [got, stored]);

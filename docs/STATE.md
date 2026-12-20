@@ -2,9 +2,9 @@
 
 ## Less work before Luna starts a reply · 20 December 2026
 
-In a synthetic 32-turn chat, the 16 closed reply menus read all problems and actions twice while saving a question and pending reply. Defer action controls until opened and retain them for the rest of that reply’s lifetime. Use local 24-hour time and derive standing artifacts from the screen’s existing study read. Conversation context reuses the input rows for one turn only. Customer files keep an independent final selection check.
+A cold hello exceeded 2.5 seconds in a local browser run. A new chat now stores the greeting and its local answer together with its original line, operation and reply reference. Notes, walks and existing chats keep their own handling. In a synthetic 32-turn chat, the 16 closed reply menus read all problems and actions twice while saving a question and pending reply. Defer action controls until opened and retain them for the rest of that reply’s lifetime. Use local 24-hour time and derive standing artifacts from the screen’s existing study read. Conversation context reuses the input rows for one turn only. Customer files keep an independent final selection check. Mounted customer selectors share only overlapping reads of the same database version. Project drafts request the server owner exception only if an otherwise eligible draft needs it.
 
-Check turnFocus and customerFiles for read counts, customer switching and archive boundaries. Exercise luna-quiet-chat, action-flow, luna-fast-chat and luna-stream-reading. Compare click to assist request with a controlled stream. Provider response time, physical phone and headset remain separate checks.
+Check turnFocus, draftStore, scopeReads and customerFiles for read counts, customer switching and archive boundaries. Exercise luna-quiet-chat, action-flow, luna-fast-chat and luna-stream-reading. Compare click to assist request with a controlled stream. Provider response time, physical phone and headset remain separate checks.
 
 ## One study on an ordinary tree · 19 December 2026
 
