@@ -33,7 +33,7 @@ import { projectMethodLabel } from '../lib/planModel';
 import { outputsOfConversation, outputsText, sourcesForChat } from '../capabilities/data';
 import { newestFiles, sourceSaid } from '../lib/data/sources';
 import { photoLabels } from '../tools/talk/talk';
-import { customerOfFolder, folderTitle, isLunaFolder, type LunaFolderFacts } from './lunaFolder';
+import { customerOfFolder, folderTitle, isLunaFolder, standingOfNamed, type LunaFolderFacts } from './lunaFolder';
 import { customerKey } from '../lib/customers';
 import { filesKnown } from './knows';
 import { jobOpen } from './job';
@@ -144,13 +144,27 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
   /* WHO SHE IS TALKING TO (colleague/person): the person and their practice (Your brand), their capacity — independent, or a member
      of one business in the role its administrator gave — and the business in hand. For depth and manner only. */
   const role = forcedOrgRole() ?? myOrgRole();
-  const person = personSaid({ name: greetName(undefined, extra.preferredName) || undefined, practice: readBrand()?.business, ...(role ? { role: roleName(role), roleIs: ORG_ROLES.find(r => r.role === role)?.who } : {}), own: role === 'admin' || role === undefined, clients: ac.clients, client: ac.client || (ac.clients.length === 1 ? ac.clients[0] : '') });
+  const person = personSaid({ name: greetName(undefined, extra.preferredName) || undefined, practice: readBrand()?.business, ...(role ? { role: roleName(role), roleIs: ORG_ROLES.find(r => r.role === role)?.who } : {}), own: role === 'admin' || role === undefined, clients: ac.personal ? [] : ac.clients, client: ac.client });
   /* WHAT STANDS NOW (G3b, colleague/picture): the customer in hand's lines and Today's briefing, in the pages' own words — read at
      most once a change of the records; a picture that cannot be read is left out, never made up */
   const folder = projectId ? studies.find(s => s.id === projectId && !s.deletedAt && isLunaFolder(s)) : undefined;
   const client = folder && customerOfFolder(folder);
   const engagement = folder?.facts as LunaFolderFacts | undefined;
-  const projectVisible = folder && !engagement?.projectArchivedAt && (!client || (!ac.archived.has(customerKey(client)) && (!ac.client || customerKey(client) === customerKey(ac.client))));
+  const projectVisible = folder && !engagement?.projectArchivedAt && standingOfNamed(client ?? '', ac, customerKey).in;
+  // A saved thread can outlive a line's placement. Resolve all current and
+  // parked references against the same snapshot before naming a line or
+  // using its customer's notebook. Leave the saved conversation untouched.
+  const owner = client || f.client;
+  const threads = (f.threads ?? []).filter(({scope}) => {
+    if (projectId && !projectVisible) return false;
+    if (scope.projectId && !snapshot.scope.project(scope.projectId)) return false;
+    if (!scope.lineId) return true;
+    const line = snapshot.lines.find(w => w.id === scope.lineId && !w.archived);
+    if (!line || !snapshot.scope.line(line.id)) return false;
+    const name = snapshot.scope.lineClient(line.id);
+    return !owner || customerKey(name) === customerKey(owner);
+  });
+  const current = currentThread(threads);
   const projectPicture = projectVisible ? [
     `Current Luna project: ${folderTitle(folder)}.`,
     `Project overview: /ai?folder=${encodeURIComponent(folder.id)}&projectView=overview. For delete or archive use archive_luna_project on its own confirmation card. To bring the work back use restore_luna_project.`,
@@ -162,6 +176,7 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
   /* a Luna project keeps the line picture when the customer matches; another customer's lines stay out */
   const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
   const readDrafts = async () => {
+    if ((projectId && !projectVisible) || currentThread(f.threads ?? []) !== current) return;
     const opId = await documentProject(who, study);
     if (opId && study && isConversation(study)) {
       const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
@@ -172,10 +187,9 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
       if (said.length) return said;
     }
   };
-  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
-  const [visible, line, connectionHealth, standingNow, carriedDrafts, history] = await Promise.all([
+  const lineId = current?.scope.lineId;
+  const [visible, connectionHealth, standingNow, carriedDrafts, history] = await Promise.all([
     sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }, snapshot),
-    lineId ? getWorkspace(lineId) : undefined,
     projectId ? undefined : connectionHealthNow(Date.now(), snapshot).catch(() => undefined),
     !projectId || projectVisible
       ? pictureNow(Date.now(), projectVisible && client ? client : undefined, { ...snapshot, version })
@@ -190,7 +204,7 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
   const files = selected ? [`Selected file: ${sourceSaid(selected)}. Use this source for follow-up questions.`, ...knownFiles] : knownFiles;
   /* WHAT THE BUSINESS IS (lib/businessKnowledge): the line's customer, else the visit, else the customer in hand.
      A Luna project is skipped, as the notebook is. Nothing kept, and not a new customer on a visit, stays quiet. */
-  const lineClient = line?.clientName?.trim() ?? '';
+  const lineClient = snapshot.scope.lineClient(lineId);
   const notebookClient = lineId ? lineClient : ac.client;
   const nb = projectId ? undefined : notebookText(notebookOf(studies, ''), notebookClient ? notebookOf(studies, notebookClient) : undefined);
   const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
@@ -210,9 +224,9 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
         const words = (t.text || t.heard || t.transcript || '').trim();
         if (words) noteBits.push(words);
       }
-      for (const thread of f.threads ?? []) for (const n of thread.notes) if (n.text?.trim()) noteBits.push(n.text.trim());
+      for (const thread of threads) for (const n of thread.notes) if (n.text?.trim()) noteBits.push(n.text.trim());
     }
-    const worldCustomer = (projectVisible && client ? client : '') || lineClient || v?.client || ac.client || '';
+    const worldCustomer = projectId ? (projectVisible && client ? client : '') : lineClient || v?.client || ac.client || '';
     world = await worldNow({
       ...(worldCustomer ? { customer: worldCustomer } : {}),
       ...(noteBits.length ? { note: noteBits.join('\n') } : {}),
@@ -230,8 +244,8 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
   } : undefined;
   /* PAST CONVERSATIONS AND WALKS (10 December, colleague/recall): the newest few, so she knows where things were left */
   if (customer !== snapshot.stored || chosenClient() !== customer) throw Error('The selected customer changed. Ask again in the current workspace.');
-  const recent = recentLines(history.studies, Date.now(), cid, 6);
-  return focusText(f.threads ?? [], { ...(recent.length ? { recent } : {}), ...(world ? { world } : {}), ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
+  const recent = (projectId && !projectVisible) || threads.length !== (f.threads ?? []).length ? [] : recentLines(history.studies, Date.now(), cid, 6);
+  return focusText(threads, { ...(recent.length ? { recent } : {}), ...(world ? { world } : {}), ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : !ac.personal && (ac.several || ac.client) ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }
 
 /** A step kept under its turn, its records on the thread, and a write's outcome on the conversation's actions. */

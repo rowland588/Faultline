@@ -11,7 +11,7 @@ import type { Case, Observation, Workspace } from '../types';
 import type { Cause, SixM } from './sixm';
 import type { ProblemsApi, ProblemView } from './problems';
 import {
-  loadPaceLines, projectWorkspaceIds, getPaceWorkspaceId, setPaceWorkspaceId,
+  loadPaceLines, projectWalkScope, getPaceWorkspaceId, setPaceWorkspaceId,
   createWorkspace, getWorkspace, getProject, listObservations, listStandards, listStandardsForLine, listStudies, listMaterials,
   listPrograms, listTargets, listReadings, listPaceTodos, listProjectCases, addCase, patchCase,
   onDataChange, getSnag, takeRegisterProblem, type PaceLineRow, type PaceTodoRow,
@@ -19,7 +19,7 @@ import {
 import { inProject } from '../db/projects';
 import { projectLineWorkspace } from './lines';
 import { ignoreLineCancellation } from './factoryLineChoice';
-import { loadWalkSnags } from './useWalkSnags';
+import { snagsInScope } from './useWalkSnags';
 import { stepAction } from './actions';
 import { uid, now } from './ids';
 import { todayISO } from './weeks';
@@ -59,16 +59,17 @@ export async function loadProblems(projectId: string, board?: BoardInputs): Prom
   const shared = board?.projectId === projectId && board.steps.every(inProject(projectId)) &&
     [board.lines, board.studies, board.materials, board.programs, board.targets, board.readings]
       .every(rows => rows.every(row => row.projectId === projectId)) ? board : undefined;
-  const [lines, project, walkIds] = await Promise.all([
-    shared?.lines ?? loadPaceLines(projectId), getProject(projectId), projectWorkspaceIds(projectId),
+  const [lines, scope] = await Promise.all([
+    shared?.lines ?? loadPaceLines(projectId), projectWalkScope(projectId),
   ]);
+  const { project, ids: walkIds } = scope;
   const recovery = project?.programKey === 'line-recovery';
   const lineWs = lines.flatMap(l => (l.workspaceId ? [l.workspaceId] : []));
   const wsIds = [...new Set([...walkIds, ...lineWs])];
   const [obs, workspaces, snags, standards, studies, materials, programs, targets, readings, steps, cases] = await Promise.all([
     Promise.all(wsIds.map(id => listObservations(id))).then(x => x.flat() as Observation[]),
     Promise.all(lineWs.map(id => getWorkspace(id))).then(x => x.filter((w): w is Workspace => !!w)),
-    loadWalkSnags(projectId),
+    snagsInScope(scope),
     /* the job's standards and its lines' own — a Line capacity worked out on
        the line with no job is the line's capacity the job reads (lib/fishbone
        lineCapacityOf; flow audit #8) */

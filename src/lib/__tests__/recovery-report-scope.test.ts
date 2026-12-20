@@ -15,6 +15,33 @@ beforeEach(() => {
 });
 
 describe('the records in a recovery customer report', () => {
+  it('includes unassigned findings only from the recovery walk on the first read of a legacy link', async () => {
+    const project = await db.createProject('Seal recovery', '#000', undefined, undefined, 'board', 'dmaic', 'line-recovery');
+    const line = await db.createWorkspace('Sealing');
+    const walk = await db.createWorkspace('Recovery walk');
+    await db.addPaceLine({ projectId: project.id, key: 'seal', name: line.name, workspaceId: line.id });
+    // Legacy devices kept the walk only in meta. The first read also adds it to the project.
+    await (await db.getDB()).put('meta', { id: walk.id }, `paceWorkspace:${project.id}`);
+    const now = Date.now();
+    const finding = (id: string, workspaceId: string, patch?: Partial<Snag>): Snag => ({
+      id, workspaceId, assetId: 'frame', problem: id, status: 'open', media: [], raisedAt: now, updatedAt: now, ...patch,
+    });
+    for (const row of [
+      finding('Walk finding', walk.id),
+      finding('Archived', walk.id, { archivedAt: now }),
+      finding('Another project', walk.id, { projectId: 'other' }),
+      finding('Unassigned line finding', line.id),
+      finding('Assigned line finding', line.id, { projectId: project.id }),
+    ]) await db.addSnag(row);
+
+    const ids = async () => (await loadProblems(project.id)).data.snags.map(s => s.id).sort();
+    const expected = ['Assigned line finding', 'Walk finding'];
+    expect((await db.getProject(project.id))?.walkWorkspaceId).toBeUndefined();
+    expect(await ids()).toEqual(expected);
+    expect((await db.getProject(project.id))?.walkWorkspaceId).toBe(walk.id);
+    expect(await ids()).toEqual(expected);
+  });
+
   it('keeps separate projects on the same factory line separate, and shows a typed finding once until its case takes over', async () => {
     const now = Date.now();
     const first = await db.createProject('April recovery', '#000', undefined, undefined, 'board', 'dmaic', 'line-recovery');
