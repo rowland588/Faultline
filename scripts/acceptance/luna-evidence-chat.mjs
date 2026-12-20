@@ -576,7 +576,7 @@ try {
   const seeTree=async()=>{if(await toggle.isVisible())await toggle.click();};
   const selectStep=async()=>{
     await seeTree();
-    await desk.getByRole('button',{name:/1\.1 .*Trace a decision/}).click();
+    await desk.getByRole('navigation',{name:'Objective branches'}).getByRole('button',{name:/1\.1 .*Trace a decision/}).click();
     await seeTree();
   };
   await seeTree();
