@@ -16,6 +16,7 @@
  *
  * WHOSE: the customer in hand's, by the scope every page filters by (capabilities/hand handScope) — never another customer's, never an
  * archived customer's. No AI. Read at most once a change of the records (it is asked for on every round of every question). */
+import type { HandSnapshot } from '../capabilities/hand';
 import type { Workspace } from '../types';
 import type { Snag } from '../snag/types';
 import { briefing, lastSeen, lineState, type BriefItem } from '../lib/today';
@@ -102,7 +103,8 @@ export function latestStudySaid(lines: readonly { id: string; name: string }[], 
 /** What stands now for the customer in hand — as the Today page would say it this moment.
  *  `onlyClient` keeps a Luna project’s chat on that customer when no customer is selected in the bar.
  *  The same read keeps Today's briefing, so the opening note and the picture say one thing. */
-async function standingNow(now: number, onlyClient?: string): Promise<{ text: string | undefined; brief: BriefItem[] }> {
+type TurnReading = HandSnapshot & { version: number };
+async function standingNow(now: number, onlyClient?: string, reading?: TurnReading): Promise<{ text: string | undefined; brief: BriefItem[] }> {
   const [db, { handScope }, { liveProductionLines }, { loadClientEveryAction }, { chosenClient }] = await Promise.all([import('../db'), import('../capabilities/hand'), import('../lib/lines'), import('../lib/useProjectActions'), import('../lib/activeClient')]);
   /* the database's own count of its changes — moved the moment a write lands (db/core dataVersion), never a tick later */
   const asked = db.dataVersion();
@@ -111,8 +113,10 @@ async function standingNow(now: number, onlyClient?: string): Promise<{ text: st
   const memo = kept.get('now');
   if (memo?.key === key && memo.version === asked) return { text: memo.text, brief: memo.brief };
   /* WHOSE is read afresh every time anything has changed: a customer archived this moment is out of the picture this moment */
-  const cs = await handScope();
-  const [ws, snags, projects, todos] = await Promise.all([db.listWorkspaces(), db.listAllSnags(), db.allProjects(), db.listAllPaceTodos()]);
+  // Never associate an earlier turn's inputs with a newer cache key.
+  const snapshot = reading?.version === asked && reading.stored === chosenClient() ? reading : undefined;
+  const cs = snapshot?.scope ?? await handScope();
+  const [ws, snags, projects, todos] = await Promise.all([snapshot?.lines ?? db.listWorkspaces(), db.listAllSnags(), db.allProjects(), db.listAllPaceTodos()]);
   const newest = (xs: readonly { updatedAt?: number; deletedAt?: number; archivedAt?: number }[]) => xs.reduce((m, x) => Math.max(m, x.updatedAt ?? 0, x.deletedAt ?? 0, x.archivedAt ?? 0), 0);
   const fp = [cs.client, cs.clients.join('|'), cs.archived.map(c => c.name).join('|'), ws.length, newest(ws), ws.map(w => `${w.id}:${w.clientName ?? ''}:${w.name}`).join(','), snags.length, newest(snags), projects.length, newest(projects as { updatedAt?: number }[]), todos.length, newest(todos as { updatedAt?: number }[])].join('~');
   if (memo?.key === key && memo.fp === fp && Date.now() - memo.at < PICTURE_STALE_MS) { kept.set('now', { ...memo, version: asked }); return { text: memo.text, brief: memo.brief }; }
@@ -123,15 +127,15 @@ async function standingNow(now: number, onlyClient?: string): Promise<{ text: st
   const rows = only ? read.rows.filter(a => (a.workspaceId && ids.has(a.workspaceId)) || (!a.workspaceId && !!a.clientName && customerKey(a.clientName) === customerKey(only))) : read.rows;
   const register = only ? read.register.filter(p => !!p.workspaceId && ids.has(p.workspaceId)) : read.register;
   const open = snags.filter(s => !s.deletedAt && !s.archivedAt && s.status !== 'closed' && (!only || ids.has(s.workspaceId)));
-  const studies = await db.listAllStudies();
+  const studies = snapshot?.studies ?? await db.listAllStudies();
   const brief = briefing(rows, register, lastSeen(now));
   const text = [pictureOf({ client: only || cs.client, line: cs.line }, lines, open, brief, now), latestStudySaid(lines, studies)].filter(Boolean).join('\n') || undefined;
   kept.set('now', { key, version: asked, fp, at: Date.now(), text, brief });
   return { text, brief };
 }
 
-export async function pictureNow(now: number = Date.now(), onlyClient?: string): Promise<string | undefined> {
-  return (await standingNow(now, onlyClient)).text;
+export async function pictureNow(now: number = Date.now(), onlyClient?: string, reading?: TurnReading): Promise<string | undefined> {
+  return (await standingNow(now, onlyClient, reading)).text;
 }
 
 /** Today's briefing for the opening note — the same sentences the picture tells her once she is asked. */

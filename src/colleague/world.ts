@@ -9,6 +9,7 @@ import { customerKey } from '../lib/customers';
 import { factoryLinesOf, type JobLine } from '../lib/lineRecords';
 import { methodAnswerItems, methodAnswerValues, SHEETS } from '../lib/methodSheet';
 import { methodByKey, methodOfProject, toolsOfMethod, type MethodKey } from '../lib/methods';
+import type { HandSnapshot } from '../capabilities/hand';
 import type { ToolStudy } from '../lib/study';
 import type { LunaFolderFacts } from './lunaFolder';
 import { isLunaFolder } from './lunaFolder';
@@ -306,14 +307,15 @@ export async function worldNow(input: {
   note?: string;
   files?: readonly string[];
   studies?: readonly ToolStudy[];
+  snapshot?: HandSnapshot;
   folder?: ToolStudy;
 }): Promise<string> {
-  const db = await import('../db');
-  const { allPaceLines } = await import('../db/pace');
-  const { analyse } = await import('../tools/linebalance/capacity');
+  const [db, { allPaceLines }, { analyse }] = await Promise.all([
+    import('../db'), import('../db/pace'), import('../tools/linebalance/capacity'),
+  ]);
   const customer = input.customer?.trim() ?? '';
   const key = customer ? customerKey(customer) : '';
-  const studies = input.studies ?? await db.listAllStudies();
+  const studies = input.snapshot?.studies ?? input.studies ?? await db.listAllStudies();
   const folderFacts = input.folder && isLunaFolder(input.folder) ? input.folder.facts as LunaFolderFacts : undefined;
   let projectId = folderFacts?.faultlineProjectId;
   if (!projectId && key) {
@@ -321,7 +323,7 @@ export async function worldNow(input: {
     const newest = folders.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
     projectId = newest ? (newest.facts as LunaFolderFacts).faultlineProjectId : undefined;
   }
-  const [workspaces, projects, pace] = await Promise.all([db.listWorkspaces(), db.allProjects(), allPaceLines()]);
+  const [workspaces, projects, pace] = await Promise.all([input.snapshot?.lines ?? db.listWorkspaces(), db.allProjects(), input.snapshot?.jobLines ?? allPaceLines()]);
   const jobLines: JobLine[] = pace.map(r => ({ id: r.id, projectId: r.projectId, workspaceId: r.workspaceId, deletedAt: r.deletedAt }));
   if (!projectId && key) {
     const mine = new Set(workspaces.filter(w => !w.archived && customerKey(w.clientName ?? '') === key).map(w => w.id));
@@ -337,8 +339,8 @@ export async function worldNow(input: {
     const spec = method ? methodByKey(method) : undefined;
     const tools = (spec ? toolsOfMethod(spec) : []).map(id => { const e = entryById(id); const name = e?.name.split('—')[0]?.trim() || e?.name || id; return e ? `${e.id} ${name}` : id; });
     const fields = method && SHEETS[method] ? Object.values(SHEETS[method]).flat() : [];
-    const answers = method ? methodAnswerValues(methodAnswerItems(await db.listTestItems(project.id), project.id, method)) : {};
-    const standards = await db.listStandards(project.id);
+    const [items, standards] = await Promise.all([method ? db.listTestItems(project.id) : [], db.listStandards(project.id)]);
+    const answers = method ? methodAnswerValues(methodAnswerItems(items, project.id, method)) : {};
     const withStations = standards.find(s => (s.capacity?.stations.length ?? 0) > 0) ?? standards[0];
     const stations = withStations?.capacity?.stations ?? [];
     const sentence = stations.length && withStations?.capacity ? analyse(withStations.capacity).sentence : undefined;

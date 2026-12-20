@@ -1,3 +1,4 @@
+import type { HandSnapshot } from './hand';
 import type { ToolStudy } from '../lib/study';
 import type { ColleagueThread } from './types';
 import { allProjects, allPaceLines, listWorkspaces } from '../db';
@@ -65,8 +66,8 @@ export function conversationsInScope(studies: ToolStudy[], here: ToolStudy | und
 }
 
 // Use the same decision for automatic chat context and the explicit search tool.
-export async function recallHistory(studies: ToolStudy[], here?: ToolStudy, userId?: string) {
-  const [ws, jobLines, projects] = await Promise.all([listWorkspaces(), allPaceLines(), allProjects()]);
+export async function recallHistory(studies: ToolStudy[], here?: ToolStudy, userId?: string, snapshot?: HandSnapshot) {
+  const [ws, jobLines, projects] = await Promise.all([snapshot?.lines ?? listWorkspaces(), snapshot?.jobLines ?? allPaceLines(), allProjects()]);
   const customers = customersOf(ws, studies);
   const active = clientScope(ws, jobLines, chosenClient(), customers);
   const client = new Map(ws.filter(w => !w.archived).map(w => [w.id, w.clientName ?? '']));

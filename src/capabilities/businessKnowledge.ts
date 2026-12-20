@@ -12,6 +12,7 @@ import { currentThread, factsOfConversation } from '../colleague/conversation';
 import { anyone } from './access';
 import { checkObject } from './check';
 import type { CapCtx, CapResult, Capability } from './types';
+import type { HandSnapshot } from './hand';
 import type { ToolStudy } from '../lib/study';
 
 const FIELDS = {
@@ -100,9 +101,9 @@ export const readBusiness: Capability = {
 };
 
 /** What the next turn is told. A customer with lines and nothing kept is left quiet, so an old factory is not asked what it makes. */
-export async function businessFocus(client: string, visitHere: boolean): Promise<string> {
+export async function businessFocus(client: string, visitHere: boolean, snapshot?: HandSnapshot): Promise<string> {
   if (!client.trim()) return '';
-  const [lines, studies] = await Promise.all([listWorkspaces(), listAllStudies()]);
+  const [lines, studies] = snapshot ? [snapshot.lines, snapshot.studies] as const : await Promise.all([listWorkspaces(), listAllStudies()]);
   const customer = customersOf(lines, studies).find(c => !c.archived && customerKey(c.name) === customerKey(client));
   if (!customer) return '';
   const story = storyOfClient(studies, customer.name);
