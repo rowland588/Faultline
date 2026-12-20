@@ -116,7 +116,9 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
         receive(true);
         return 'Choose the full page. I’ll check the printed edition and show you the entries before filing.';
       }
-      return await compose({node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+      // A new draft has no saved record for compose to target yet.
+      if(item?.dirty&&!item.base&&item.plan.kind==='tree'&&currentVersion(item,savedItems,owner,client)&&reviewDesign(words))return;
+      return await compose({board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
@@ -168,7 +170,17 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
     return (await activeClientNow()).client===client&&(!latest||signature(latest)===signature(files||[]));
   };
-  const reviewDesign=(words:string)=>designReview(rows,owner,customerKey(client),words,discussionOnly(history));
+  // Discuss the tree visible beside the chat, including proposed wording.
+  // The preview identity is local to this read and never becomes a save target.
+  const reviewDesign=(words:string)=>{
+    const current=item?.plan.kind==='tree'&&!item.plan.removedTree&&!item.plan.collection&&
+      currentVersion(item,savedItems,owner,client)?item:undefined;
+    const visible=current?{id:current.base?.id??'preview',revision:current.base?.revision??0,
+      title:current.title,plan:current.plan,owner_id:owner,customer:customerKey(client)}:undefined;
+    const candidates=visible?[visible,...rows.filter(row=>row.id!==visible.id)]:rows;
+    return designReview(candidates,owner,customerKey(client),words,discussionOnly(history),
+      objective&&node!=='purpose'?node:undefined,visible?.id);
+  };
   const answer=(command:string,raw?:string)=>{
     if((objective||source)&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
@@ -259,7 +271,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
           {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} node={node} row={{...objective.base,plan:objective.plan}}
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
           <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
-          {material&&(!desk||item.dirty||material===edition)?<details key={material.id} className={treePack?'wa-pack':undefined} open={!!treePack&&item.dirty}>
+          {material&&(!desk||item.dirty||material===edition)?<details key={material.id} className={treePack?'wa-pack':undefined} open={item.dirty&&(!!treePack||material.pages.some(p=>!!p.board))}>
             <summary>{material.title} · {item.dirty?'Review draft':treePack?'Print or revise':'Document, slides or video'}
               {item.dirty&&item.mapPages&&<small> · {material.origin?.pages?.length||0} of {material.pages.length} pages linked</small>}
             </summary>

@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { VisualKey } from '../work/VisualKey';
 import { describe, expect, it, vi } from 'vitest';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo } from '../roomDemo';
 import { roomOutcome } from '../roomOutcome';
@@ -17,6 +20,24 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows[2].value).toContain('Comparison withdrawn');
     expect(answer?.analysis?.rows[3].value).toContain('downstream blockage');
     expect(answer?.analysis?.rows[4].value).toContain('Verify the stop minutes');
+  });
+  it('shows a blank two-line Tier 1 board and returns to the shift pack', async () => {
+    const words = 'Build a Tier 1 whiteboard';
+    expect(demoVoiceChoice('Show me a tier one white board.')).toBe(true);
+    expect(demoVoiceChoice(words)).toBe(true);
+    const demo = await demoAnswer(startDemo(), words);
+    if (!demo?.analysis?.page) throw new Error('Expected a board in the room');
+    expect(demo.playing).toBe(false);
+    expect(demo.analysis.page.board).toEqual({
+      lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'],
+    });
+    const html = renderToStaticMarkup(createElement(VisualKey, { page: demo.analysis.page }));
+    expect(html).toMatch(/Line 1.*Line 2/);
+    expect(html).toMatch(/Issue.*Action.*Owner.*Check time/);
+    expect(html.match(/role="cell"><\/span>/g)).toHaveLength(10);
+    const pack = await demoAnswer(demo, 'Build a shift pack');
+    expect(pack?.analysis?.page).toBeUndefined();
+    expect(pack?.analysis?.rows[1].value).toContain('13:45');
   });
   it('follows one issue from board to escalation and back to the line',async()=>{
     const words='Build a shift pack';

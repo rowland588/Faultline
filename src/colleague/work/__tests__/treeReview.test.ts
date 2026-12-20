@@ -1,4 +1,5 @@
 import {describe,expect,it} from 'vitest';
+import {workspaceTarget} from '../treeTarget';
 import {emptyPlan,type Stream} from '../tracker';
 import {designReview,namedTrees,recentReview,reviewScope} from '../treeReview';
 
@@ -74,5 +75,50 @@ describe('Design a saved Lever Tree with Luna',()=>{
       ['You · '+question,'Luna · PREVIOUS EXTRACT'],'check');
     expect(text).toContain('"selected":"1.1.1"');
     expect(text).not.toContain('PREVIOUS EXTRACT');
+  });
+});
+
+
+describe('Review the design open in My work',()=>{
+  const ask='Luna what do you think of the Lever Tree? Is it good enough? What’s missing? What should we add?';
+  const answer='Add a fallback when nobody answers under 1.1.';
+  const history=['You · '+ask,'Luna · '+answer];
+  it('judges the visible wording and proposes actual steps without sending private notes',()=>{
+    const draft={...shift,plan:{...shift.plan,objective:true,outcome:'Make changes survive handover'}};
+    const open=[safety,draft];
+    expect(reviewScope(open,ask,[],draft.id)).toEqual([draft]);
+    const text=designReview(open,'owner','mill',ask,[],'record',draft.id);
+    expect(text).toContain('lead with a direct judgement');
+    expect(text).toContain('Give the actual words');
+    expect(text).toContain('Make changes survive handover');
+    expect(text).toContain('"selected":"1.1"');
+    expect(text).toContain('Check the decision at handover');
+    expect(text).not.toMatch(/PRIVATE|Purpose of safety/);
+    expect(draft.plan.steps).toHaveLength(2);
+  });
+  it('keeps the same design through brief follow-ups and hands the proposal to the editor',()=>{
+    for(const question of ['Is it good enough?','What’s missing?','What should we add?','Which actions should we add?']){
+      expect(reviewScope(rows,question,history,shift.id)).toEqual([shift]);
+      expect(designReview(rows,'owner','mill',question,history,undefined,shift.id)).toContain(answer);
+    }
+    expect(workspaceTarget('Yes do that',history,rows,shift)).toMatchObject({matches:[shift],edit:true,discussion:history});
+  });
+  it('respects a named design over the open one and refuses unknown or ambiguous names',()=>{
+    const named=designReview(rows,'owner','mill','Review the Safety tree',[],'record',shift.id);
+    expect(named).toContain('Purpose of safety');
+    expect(named).not.toMatch(/Purpose of shifts|"selected"/);
+    expect(reviewScope([shift],ask,[])).toEqual([shift]);
+    expect(reviewScope(rows,ask,[])).toEqual([]);
+    expect(reviewScope(rows,'Review the Dispatch tree',[],shift.id)).toEqual([]);
+    expect(reviewScope(rows,'Review the tree called Dispatch',[],shift.id)).toEqual([]);
+    expect(reviewScope([...rows,{...safety,id:'duplicate'}],'Review the Safety tree',[],shift.id)).toEqual([]);
+    expect(workspaceTarget('Yes do that',['You · Review the Dispatch tree','Luna · Which one?'],rows,shift)?.matches).toEqual([]);
+  });
+  it('leaves deliverables, explicit edits, private matters and progress requests on their own routes',()=>{
+    for(const q of ['Review the tree and create me a whiteboard','Help me design a document for this tree',
+      'Can you add an escalation step to this tree?', 'Review outstanding actions on this tree',
+      'Review the evidence on this tree','Between us, what is missing from the tree?']){
+      expect(reviewScope(rows,q,history,shift.id)).toBeUndefined();
+    }
   });
 });

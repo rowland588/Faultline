@@ -1,3 +1,4 @@
+import type { Material } from './work/workAdvice';
 import {trialCheck} from './work/impactReview';
 import {compareReadings,correctReading,opposingLead,type Reading} from './work/branchResults';
 import {commercialChecks} from './work/commercial';
@@ -81,17 +82,18 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+const boardRequest = /\b(?:build|show|make|create|design) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
 export type RoomDemo = {
   view: 'tutorial' | 'overview' | 'detail' | 'record' | 'handover' | 'analysis' | 'film';
   conversation?: { question: string; answer: string }[];
-  analysis?: { question: string; rows: { label: string; value: string }[] };
+  analysis?: { question: string; page?: Material['pages'][number]; rows: { label: string; value: string }[] };
   readings?: TrackerReadings;
   editedMetric?: Kpi;
   kpi: Kpi;
@@ -329,6 +331,17 @@ export async function demoAnswer(
       {label:'2.1 · Escalation',value:'S17 · Can Engineering attend at changeover? Duty manager to reply by 13:45.'},
       {label:'2.1.1 · Handover',value:'S17 · Incoming lead reads back the decision and checks for another jam by 14:30.'}
     ]},words:'I’d keep S17 on all three pages so the next shift can follow the decision. Here I changed the reply deadline to 13:45 on the escalation log and kept the board and handover. Review the draft before saving it in Documents. Choose which pages the client sees.'};
+  }
+  if (boardRequest.test(s)) {
+    const page = {
+      heading: 'Tier 1 whiteboard',
+      body: 'At handover, enter the shift totals for each line. Leave unconfirmed figures blank.',
+      board: { lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'] },
+      question: 'Which issue needs action, who owns it and when will we check back?',
+      answer: '',
+    };
+    return { ...state, playing: false, view: 'analysis', analysis: { question: page.heading, page, rows: [] },
+      words: page.body + ' ' + page.question };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

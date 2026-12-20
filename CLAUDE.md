@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**20 December · Judge the design and draw the board.** Use the selected Lever Tree and its actual wording when asked how it could work better. Offer a proposed branch in discussion. Wait for a request before drafting edits and explicit confirmation before saving. A whiteboard uses real line and KPI labels on a blank grid, with no proposed readings or assignments. The room example is “Build a Tier 1 whiteboard”.
+
 **20 December · Check a live workbook through registration.** When a link changes, keep the original source and any inherited factory owner until the new version commits. Reject changes to ownership, source or placement during download. Exercise `scripts/acceptance/luna-live-dashboard.mjs` with the held correction, recovery, later weekly reading and offline return.
 
 **20 December · Chat and Excel regression checks.** `luna-stream-reading.mjs` types the next question while the first is being saved. `luna-operations-review.mjs` reassigns a synthetic packing workbook during a correction, verifies the refusal and original client copy, restores its owner and retries. Keep these in the normal gate. Record published timings separately from real provider or device results in #221.
@@ -1984,6 +1986,7 @@ node scripts/acceptance/luna-tree-pack.mjs  # Changed editions, interrupted chec
 node scripts/acceptance/luna-tree-study.mjs
 node scripts/acceptance/luna-tier-system.mjs
 node scripts/acceptance/luna-tier-revision.mjs
+node scripts/acceptance/luna-whiteboard.mjs
 ```
 
 For the workspace chat test, repeat with `WIDTH=1360` for desktop. Check the corrected and original saved editions, selected A3 client view and the editable PowerPoint package, including speaker notes. The author and speech input are simulated.

@@ -75,6 +75,52 @@ describe('A plan and a writable floor check',()=>{
   });
 });
 
+describe('A blank shift whiteboard',()=>{
+  const board={lines:['Packing A','Packing B'],kpis:['Output (packs)','Waste (kg)']};
+  const whiteboard={...page,heading:'Tier 1',body:'Write the shift figures on the board.',board};
+  const propose=(value:unknown)=>workProposal(emptyPlan(),'Shift meeting','',JSON.stringify({
+    reply:'Draft',changes:{material:{title:'Line review',pages:[value]}}
+  })).next;
+
+  it('previews one writable board from the proposal without measurements or tasks',()=>{
+    const draft=propose({...whiteboard,board:{...board,readings:[123],notes:'PRIVATE'}});
+    expect(draft.actions).toEqual([]);
+    const pages=draft.materials![0].pages;
+    expect(pages).toHaveLength(1);
+    expect(pages[0].board).toEqual(board);
+    expect(pageVisual(pages[0])).toEqual({board});
+    for(const label of [...board.lines,...board.kpis])expect(visualText(pages[0])).toContain(label);
+    expect(JSON.stringify(pages)).not.toMatch(/123|PRIVATE|HIDDEN/);
+  });
+
+  it('prints a board on its own sheet and publishes only selected labels, even from a saved edition',()=>{
+    const saved={...whiteboard,board:{...structuredClone(board),notes:'PRIVATE',readings:['UNVERIFIED']}};
+    const item={...original,pages:[page,saved,{...page,heading:'EXCLUDED'}]};
+    expect(sheets(trainerCopy(item)).map(group=>group.from)).toEqual([0,1,2]);
+    expect(clientCopy(item,'Review',[])).toBeUndefined();
+    const copy=clientCopy(item,'Review',[1])!;
+    expect(copy.pages).toEqual([{heading:saved.heading,body:saved.body,question:saved.question,answer:'',board}]);
+    expect(JSON.stringify(copy)).not.toMatch(/PRIVATE|UNVERIFIED|TRAINER|HIDDEN|SECRET|EXCLUDED|INTERNAL/);
+    copy.pages[0].board!.lines[0]='Changed line';
+    copy.pages[0].board!.kpis[0]='Changed KPI';
+    expect(saved.board.lines).toEqual(board.lines);
+    expect(saved.board.kpis).toEqual(board.kpis);
+  });
+
+  it('validates both axes and rejects mixed visuals instead of silently losing the board',()=>{
+    const six=['x'.repeat(32),'B','C','D','E','F'];
+    const valid={lines:['Mill'],kpis:six};
+    expect(propose({...page,board:valid}).materials![0].pages[0].board).toEqual(valid);
+    for(const axis of ['lines','kpis']){
+      for(const labels of [undefined,'Line',[],[' '],['A',1],['A',' a '],['x'.repeat(33)],[...six,'G']]){
+        expect(()=>propose({...whiteboard,board:{...board,[axis]:labels}})).toThrow();
+      }
+    }
+    expect(()=>propose({...whiteboard,columns:['Time','Count']})).toThrow();
+    expect(()=>propose({...whiteboard,steps:['Count','Confirm']})).toThrow();
+  });
+});
+
 describe('Strategy brief from the saved lever tree',()=>{
   const tree:Stream={id:'tree',owner_id:'owner',customer:'client',title:'Release',revision:1,
     plan:{...emptyPlan(),kind:'tree',outcome:'Reduce delays',conditions:[{id:'a',text:'Parts are ready'},{id:'b',text:'Checks are timely'}],

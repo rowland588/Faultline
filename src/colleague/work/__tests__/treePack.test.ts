@@ -38,10 +38,11 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
         pages:[{heading:'Earlier board',body:'Record open stops.',question:'',answer:'PRIVATE trainer key'}]}],...plan}};
   const other={...tree,id:'dispatch',title:'Dispatch',plan:{...tree.plan,outcome:'OTHER TREE'}};
   const history:string[]=[];
+  const rows=[other,tree],boardState={};
   let current:WorkspaceDraft|undefined;
-  const persist=vi.fn(async(d:WorkspaceDraft)=>({...d.base!,plan:d.plan,revision:d.base!.revision+1}));
+  const persist=vi.fn(async(d:WorkspaceDraft)=>({...(d.base??{id:'doc',customer:d.customer,owner_id:d.owner,title:d.title}),plan:d.plan,revision:(d.base?.revision??0)+1}));
   const send=async(words:string,edition?:string)=>{
-    const reply=await compose({owner:'owner',client:'Plant',rows:[other,tree],current,history,persist,edition,
+    const reply=await compose({owner:'owner',client:'Plant',rows,board:boardState,current,history,persist,edition,
       preview:vi.fn(),replace:d=>{current=d;}},words,new AbortController().signal);
     if(reply)history.push('You · '+words,'Luna · '+reply);
     return reply;
@@ -51,7 +52,7 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
     expect(current?.base?.title).toBe(opening);
   }
   expect(ask).not.toHaveBeenCalled();
-  return {tree,other,send,persist,history,read:()=>current!};
+  return {tree,other,rows,boardState,send,persist,history,read:()=>current!};
 }
 
 describe('Draft materials from a saved Lever Tree outside the objective desk',()=>{
@@ -60,6 +61,112 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     vi.spyOn(tracker,'loadCollections').mockResolvedValue([]);
   });
   afterEach(()=>{vi.restoreAllMocks();});
+
+  it('draws a standalone whiteboard, keeping labels on revision without requiring a tree',async()=>{
+    const s=await session(null);
+    const grid={lines:['Press 4','Press 5'],kpis:['Yield (%)','Tool changes']};
+    const draft=(kpis:string[])=>respond({reply:'One row per press.',material:{title:'Press review',
+      pages:[{heading:'Shift review',body:'Mark the gap.',board:{...grid,kpis}}]}});
+    draft(grid.kpis);
+    await s.send('Luna, I want to create a design for a whiteboard. Press 4 and Press 5. Yield (%) and Tool changes. Draw it out.');
+    expect(s.read().plan.collection?.type).toBe('studio');
+    expect(s.read().plan.materials?.[0].pages[0].board).toEqual(grid);
+    expect(ask.mock.calls[0][0].turns[0].text).toContain('"board":{"lines"');
+    draft(['Yield (%)']);
+    await s.send('Leave just yield on there.');
+    expect(ask.mock.calls[1][0].turns[0].text).toContain('Tool changes');
+    expect(s.read().plan.materials?.[0].pages[0].board?.kpis).toEqual(['Yield (%)']);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  const boardAsk='Draw a whiteboard.',branchAsk='Draw a whiteboard for branch 1.1.';
+  const clarify='Which lines and KPIs should go on the whiteboard?';
+  const labels='Mixing and Packing. Output (units) and Waste (kg).';
+  const grid={lines:['Mixing','Packing'],kpis:['Output (units)','Waste (kg)']};
+  const draw=()=>respond({reply:'One row per line.',material:{title:'Line review',
+    pages:[{heading:'Shift review',body:'Mark the gap.',board:grid}]}});
+  it.each([boardAsk,branchAsk])('carries a plain answer back to “%s” and waits for approval',async brief=>{
+    const branch=brief===branchAsk,s=await session(branch?'Shift control':null);
+    const saved=structuredClone(s.tree.plan);
+    s.history.push('You · Between us, PRIVATE concern','Luna · PRIVATE reply');
+    respond({reply:clarify});
+    expect(await s.send(brief)).toContain(clarify);
+    expect(s.read()?.dirty).toBeFalsy();
+    draw();
+    await s.send(labels);
+    expect(ask).toHaveBeenCalledTimes(2);
+    const prompt=ask.mock.calls[1][0].turns[0].text;
+    expect(prompt).toContain(brief);
+    expect(prompt).toContain(labels);
+    expect(JSON.stringify(ask.mock.calls)).not.toMatch(/PRIVATE|Dispatch|OTHER TREE/);
+    const draft=s.read(),item=draft.plan.materials![0];
+    expect(item.pages[0].board).toEqual(grid);
+    if(branch){
+      expect(sent(1)).toMatchObject({objective:s.tree.title,focus:'1.1'});
+      expect(item.origin?.node).toBe('record');
+      expect(draft.base).toBe(s.tree);
+      expect(draft.plan).toEqual({...saved,materials:[item,...saved.materials!]});
+    }else{
+      expect(draft.base).toBeUndefined();
+      expect(draft.plan.collection?.type).toBe('studio');
+    }
+    expect(s.tree.plan).toEqual(saved);
+    expect(s.persist).not.toHaveBeenCalled();
+    await s.send('Save it');
+    expect(s.persist).toHaveBeenCalledTimes(1);
+    expect(s.persist.mock.calls[0][0].plan).toEqual(draft.plan);
+  });
+  it('keeps line names when a second clarification asks only for KPIs',async()=>{
+    const s=await session(null);
+    respond({reply:clarify});
+    await s.send(boardAsk);
+    respond({reply:'Which KPIs should go on the whiteboard?'});
+    await s.send('Mixing and Packing.');
+    draw();
+    await s.send('Output (units) and Waste (kg).');
+    const prompt=ask.mock.calls[2][0].turns[0].text;
+    for(const text of [boardAsk,'Mixing and Packing.','Output (units) and Waste (kg).'])expect(prompt).toContain(text);
+    expect(s.read().plan.materials?.[0].pages[0].board).toEqual(grid);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  it('drops a pending board when another tree opens',async()=>{
+    const s=await session();
+    respond({reply:clarify});
+    await s.send(branchAsk);
+    expect(s.boardState).toHaveProperty('pendingBoard',expect.anything());
+    await s.send('Open the Dispatch lever tree');
+    expect(s.read().base).toBe(s.other);
+    expect(s.boardState).not.toHaveProperty('pendingBoard',expect.anything());
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  it('drops a pending board when the conversation moves to a tree review',async()=>{
+    const s=await session(null);
+    respond({reply:clarify});
+    expect(await s.send(boardAsk)).toContain(clarify);
+    expect(await s.send('What do you think of the Shift control lever tree?')).toBeUndefined();
+    s.history.push(...review); // The normal chat path answered the review.
+    expect(await s.send(labels)).toBeUndefined();
+    expect(s.read()).toBeUndefined();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  it('stops before sending labels if the original branch changed on refresh',async()=>{
+    const s=await session();
+    respond({reply:clarify});
+    await s.send(branchAsk);
+    s.rows[1]={...s.tree,revision:s.tree.revision+1};
+    expect(await s.send(labels)).toMatch(/changed|reopen|refresh/i);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('does not accept a paragraph as a requested whiteboard',async()=>{
+    const s=await session();
+    respond({reply:'Done',material:{title:'Press review',pages:[{heading:'Press board',body:'Draw a grid.'}]}});
+    expect(await s.send('Sketch a whiteboard for branch 1.1 with good units on Press 5')).toMatch(/no line-by-KPI grid/);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
 
   const study='Make me a line study for branch 1.1';
   const split='Add a location column and split bread and dough in kg';
