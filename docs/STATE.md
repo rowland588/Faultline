@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Protect measures on a crowded board · 20 December 2026
+
+A follow-up to an opinion on a six-column grid used to request a second complete rewrite. Seven synthetic press-shop cases failed before the change. The review can now specify an exact column order. A full grid or a request to keep every measure uses that order locally after a separate instruction. Check for changed units, duplicate or missing positions, non-integer positions and stale context. A missing or unchanged sequence leaves the board alone. A follow-up correction reconsiders only the immediately reviewed grid and exchange. The approved page supplies all labels and instructions. Keep the previous edition and trainer key separate. Run luna-full-board and luna-board-review, including the different-chat control. See LUNA-EVAL.md for the matched judgement exercise and #221 for the release evidence.
+
 ## Review before revising a board · 20 December 2026
 
 On a05fc248 the confirmed board could be edited, but an opinion request missed the board. Use the existing chat and edition checks. For critique, supply only the question and the visible line and KPI labels. Ignore unsolicited model operations. Bind the immediate revision request to the reviewed exchange in the open workspace, recheck the board and leave approval separate. Run luna-board-review with separate browser profiles and compare the proposal with the stored editions. See #221 for deployment, provider and device evidence.

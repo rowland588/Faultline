@@ -1,9 +1,9 @@
-import {boardReviewMessage} from './boardReview';
+import {boardReviewMessage,orderedKpis,preserveGrid} from './boardReview';
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
 import {boardLabel,resolveBoards,savedBoardOptions} from './savedBoardOptions';
 import {approvedBoard,boardDetail,boardQuestion as detailQuestion,referencedBoard,whichBoard,type BoardRef} from './boardReference';
-import {applyBoardReview,boardReviewRequest,boardFollowUp,needsBoardDetail,normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
+import {boardRethink,applyBoardReview,boardReviewRequest,boardFollowUp,needsBoardDetail,normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
 export {continuedBoardRequest} from './boardRequest';
 import {homeTreeReview,namedTrees,recentReview,reviewScope} from './treeReview';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
@@ -31,8 +31,9 @@ export type Choice={kind:string;ids:string[];edit?:{request:string;board?:boolea
 // A question is a pointer into this private conversation, never a command
 // or a saved permission. Only the next reply can supply missing labels.
 export type BoardQuestion={start:number;end:number;scope:string;target?:string;revision?:number;node?:string};
+type BoardAdvice={scope:string;end:number;request:string;reply:string;keep:boolean;order?:number[]};
 type Context={
-  reference?:{boardRef?:BoardRef;boardAdvice?:{scope:string;end:number;request:string;reply:string}};
+  reference?:{boardRef?:BoardRef;boardAdvice?:BoardAdvice};
   board?:{pendingBoard?:BoardQuestion};
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
@@ -312,16 +313,26 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const advice=ctx.reference?.boardAdvice;
   const review=boardReviewRequest(words);
   const lastRequest=history[history.length-2]?.replace(/^You · /,'')||'';
-  const fromReview=applyBoardReview(words)&&boardReviewRequest(lastRequest);
-  const boardScope=JSON.stringify([scope,ref?.node,ref?.material,previousBoard?.point.text]);
-  if(review||fromReview){
+  const afterReview=boardReviewRequest(lastRequest)||!!ref&&boardRethink(lastRequest);
+  const rethink=afterReview&&boardRethink(words);
+  const fromReview=afterReview&&applyBoardReview(words);
+  let localBoard:string|undefined;
+  if(review||rethink||fromReview){
     if(card?.dirty)return blocked;
     if(!previousBoard||!ctx.reference||ctx.edition||ctx.selected?.length||ctx.targeted)return whichBoard;
     const {tree,point,saved}=previousBoard;
-    if(review){
-      const pending={scope:boardScope,end:history.length+2,request:words,reply:''};
+    const pages=revisionPages(saved,tree.plan,false);
+    const grid=pages[0].board;
+    if(!grid)return whichBoard;
+    const boardScope=JSON.stringify([scope,ref?.node,ref?.material,point.text,grid]);
+    if(!review&&(!advice?.reply||advice.scope!==boardScope||advice.end!==history.length||
+      history[history.length-2]!=='You · '+advice.request||history[history.length-1]!=='Luna · '+advice.reply))
+      return 'Please ask me to review that board again so I can check the changes against the right revision.';
+    if(review||rethink){
+      const keep=preserveGrid(words,grid.kpis.length)||!!(rethink&&advice?.keep);
+      const pending:BoardAdvice={keep,scope:boardScope,end:history.length+2,request:words,reply:''};
       ctx.reference.boardAdvice=pending;
-      const message=boardReviewMessage(words,revisionPages(saved,tree.plan,false));
+      const message=boardReviewMessage(words,pages,rethink?history.slice(-2):undefined,keep);
       const raw=await ask(message,()=>{}).catch(()=>undefined);
       // A partial stream is not a finished recommendation. Read only the
       // answer, ignoring any unsolicited material, edits or links.
@@ -329,15 +340,27 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       try{
         const result=JSON.parse((raw||'').trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
         reply=previewExplanation(JSON.stringify({reply:result?.reply}));
+        if(reply&&keep){
+          const labels=orderedKpis(grid.kpis,result?.order);
+          if(labels){
+            pending.order=result.order;
+            reply+='\nProposed order · '+labels.join(' → ');
+          }
+        }
       }catch{ /* The provider may have stopped mid-answer. */ }
       if(!reply||privateBoundary(reply)||signal.aborted)return 'I couldn’t review that board. Please try the question again.';
       if(ctx.reference.boardRef!==ref||ctx.reference.boardAdvice!==pending)return changed;
       pending.reply=reply;
       return reply;
     }
-    if(!advice?.reply||advice.scope!==boardScope||advice.end!==history.length||
-      history[history.length-2]!=='You · '+advice.request||history[history.length-1]!=='Luna · '+advice.reply)
-      return 'Please ask me to review that board again so I can check the changes against the right revision.';
+    if(advice?.keep){
+      const kpis=orderedKpis(grid.kpis,advice.order);
+      if(!kpis)return 'There’s no new column order to preview. Tell me which column to move on that board.';
+      // Build exactly the displayed order from the approved labels. Use the
+      // ordinary pack validator and save flow, without a second generation.
+      localBoard=JSON.stringify({reply:'I reordered the columns and kept every line, measure and unit. Review the draft below.',
+        material:{title:saved.title,pages:[{...pages[0],board:{lines:grid.lines,kpis}}]}});
+    }
     pagesFor={tree,node:point.id,saved,discussion:history.slice(-2)};
   }else if((boardFollowUp(words)||supplyingDetail)&&!card?.materialDraft){
     if(card?.dirty)return blocked;
@@ -549,13 +572,16 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return reason+(pack?' The saved tree is unchanged.':' The saved objective is unchanged.');
     };
     const mapPages=pagesFor?pagesFor.node==='purpose':needsPlacement(words)||!!current.mapPages||!!last?.origin?.pages?.length;
-    const direction=fromReview?'Revise the prior whiteboard grid using only the proposed improvement in the last answer. Keep all other line and KPI labels unchanged. Return the complete one-page material with board. No tree changes or links.\n':'';
-    const text=direction+objectiveMessage({...current.base,plan:current.plan},writing,pagesFor?.discussion??history,recent,selected,point.id,mapPages);
-    if(text.length>11000)return failedDraft('The tree and discussion are too long to send together. Try one branch.');
-    const method=studyMethod(words,point.text,recent?JSON.stringify(recent):'');
-    const hint=method?'Suggested method · '+method.name+'. '+method.reason:'';
-    if(hint)ctx.preview?.(hint);
-    const raw=await ask(text,reply=>ctx.preview?.(reply||hint)).catch(()=>undefined);
+    let raw=localBoard;
+    if(!raw){
+      const direction=fromReview?'Revise the prior whiteboard grid using only the proposed improvement in the last answer. Keep all other line and KPI labels unchanged. Return the complete one-page material with board. No tree changes or links.\n':'';
+      const text=direction+objectiveMessage({...current.base,plan:current.plan},writing,pagesFor?.discussion??history,recent,selected,point.id,mapPages);
+      if(text.length>11000)return failedDraft('The tree and discussion are too long to send together. Try one branch.');
+      const method=studyMethod(words,point.text,recent?JSON.stringify(recent):'');
+      const hint=method?'Suggested method · '+method.name+'. '+method.reason:'';
+      if(hint)ctx.preview?.(hint);
+      raw=await ask(text,reply=>ctx.preview?.(reply||hint)).catch(()=>undefined);
+    }
     if(!raw)return failedDraft('I couldn’t complete that request.');
     let data;
     try{data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
@@ -592,6 +618,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return failedDraft('The new document did not fit the page format. Try shorter labels or split a crowded page.');
     }
     if(!await active())return changed;
+    if(fromReview&&(ctx.reference?.boardRef!==ref||ctx.reference?.boardAdvice!==advice))return changed;
     if(answering&&ctx.board)ctx.board.pendingBoard=undefined;
     const origin=material&&next.plan.materials?.[0]?.origin;
     if(origin){

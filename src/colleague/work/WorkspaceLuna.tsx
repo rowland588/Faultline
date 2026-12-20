@@ -30,7 +30,7 @@ import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
 import {referencedBoard,type BoardRef,type BoardChat} from './boardReference';
-import {applyBoardReview,boardReviewRequest,boardFollowUp} from './boardRequest';
+import {boardRethink,applyBoardReview,boardReviewRequest,boardFollowUp} from './boardRequest';
 import type {DesignRequest} from './homeDesign';
 export type WorkspaceSession={boardChat?:BoardChat;boardRef?:BoardRef;opening?:DesignRequest;objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
@@ -103,8 +103,12 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       }
     }
     session.item=next;selectEdition(undefined);focus(next);};
-  const boardTurn=(words:string)=>boardReviewRequest(words)||boardFollowUp(words)||
-    !!session.boardRef&&applyBoardReview(words)&&boardReviewRequest(discussionOnly(history).slice(-2)[0]?.replace(/^You · /,'')||'');
+  const boardTurn=(words:string)=>{
+    if(boardReviewRequest(words)||boardFollowUp(words))return true;
+    if(!session.boardRef||!applyBoardReview(words)&&!boardRethink(words))return false;
+    const last=discussionOnly(history).slice(-2)[0]?.replace(/^You · /,'')||'';
+    return boardReviewRequest(last)||boardRethink(last);
+  };
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);
     try{
