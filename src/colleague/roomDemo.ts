@@ -328,7 +328,7 @@ export async function demoAnswer(
       {label:'1.1 · Board',value:'S17 · Film jam. Three stops against a target of zero. Shift lead checks the film path.'},
       {label:'2.1 · Escalation',value:'S17 · Can Engineering attend at changeover? Duty manager to reply by 13:45.'},
       {label:'2.1.1 · Handover',value:'S17 · Incoming lead reads back the decision and checks for another jam by 14:30.'}
-    ]},words:'I’d keep S17 on all three pages so the next shift can follow the decision. In workspace chat, review each branch and save the pack to Documents. Choose which pages the client sees.'};
+    ]},words:'I’d keep S17 on all three pages so the next shift can follow the decision. Here I changed the reply deadline to 13:45 on the escalation log and kept the board and handover. Review the draft before saving it in Documents. Choose which pages the client sees.'};
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

@@ -25,6 +25,7 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows.map(row=>row.value)).toEqual([
       expect.stringMatching(/S17.*Three stops/),expect.stringMatching(/S17.*13:45/),expect.stringMatching(/S17.*14:30/)
     ]);
+    expect(answer?.words).toContain('kept the board and handover');
     expect(answer?.words).toContain('Choose which pages');
   });
   it('shows the proposal boundary for an existing tree',async()=>{

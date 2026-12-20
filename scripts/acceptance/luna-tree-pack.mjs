@@ -39,8 +39,10 @@ const revised=structuredClone(pages);
 revised[2].columns.splice(3,0,'Reply deadline');
 const replies=[advice,
   JSON.stringify({reply:'Use the same issue ID throughout.',material:{title,pages:first}}),
-  JSON.stringify({reply:'The escalation log now records the reply deadline.',material:{title,pages:revised}})];
-const sent=[],writes=[];
+  JSON.stringify({reply:'The escalation log now records the reply deadline.',material:{title,pages:[revised[2]]}})];
+const sent=[],writes=[],reads=[];
+const fields='id,owner_id,customer,revision,removed:plan->>deletedOn,collection_type:plan->collection->>type';
+let hold,changed=false;
 const width=Number(process.env.WIDTH)||390;
 const t=await openApp({width,height:844,mobile:width===390});
 const {page}=t;
@@ -58,7 +60,23 @@ try{
     if(req.method()==='OPTIONS')return r.fulfill({status:204});
     const same=(row,key)=>query.get(key)==='eq.'+row[key];
     const scoped=rows.filter(row=>same(row,'owner_id')&&same(row,'customer'));
-    if(req.method()==='GET')return r.fulfill({json:scoped});
+    if(req.method()==='GET'){
+      const select=query.get('select');
+      reads.push(select);
+      if(select==='*')return r.fulfill({json:scoped});
+      assert.equal(select,fields);
+      const versions=scoped.map(({id,owner_id,customer,revision,plan})=>({
+        id,owner_id,customer,revision:revision+(changed?1:0),removed:plan.deletedOn??null,collection_type:plan.collection?.type??null,
+      }));
+      if(hold){
+        const wait=hold;
+        hold=undefined;
+        wait.started();
+        await wait.release;
+        return r.fulfill({json:versions}).catch(()=>{}); // The browser may already have cancelled this read.
+      }
+      return r.fulfill({json:versions});
+    }
     const row=scoped.find(s=>same(s,'id')&&same(s,'revision'));
     writes.push([req.method(),row?.id]);
     if(req.method()!=='PATCH'||!row)return r.abort();
@@ -104,7 +122,37 @@ try{
   await rail.getByText(/Choose a branch for each page/).last().waitFor({timeout:6000});
   assert.deepEqual(writes,[]);
   await branch(2).selectOption('transfer');
-  await send(revision);
+  // A changed edition blocks the request without losing the correction.
+  const editor=rail.getByLabel('Ask about this workspace');
+  const submit=rail.getByRole('button',{name:'Send',exact:true});
+  const warning=rail.getByText(/Saved work changed or is unavailable/);
+  changed=true;
+  await editor.fill(revision);
+  await submit.click();
+  await warning.waitFor({timeout:6000});
+  assert.equal(await editor.inputValue(),revision);
+  assert.equal(sent.length,2);
+  assert.deepEqual(writes,[]);
+
+  // Stop during a pending check, then retry before its stale response arrives.
+  let started,release;
+  const began=new Promise(resolve=>{started=resolve;});
+  hold={started,release:new Promise(resolve=>{release=resolve;})};
+  await submit.click();
+  await Promise.race([began,page.waitForTimeout(6000).then(()=>{throw Error('Revision check did not start');})]);
+  await rail.getByRole('button',{name:/Working.*Stop/}).click();
+  await submit.waitFor({timeout:2500});
+  assert.equal(await editor.inputValue(),revision);
+  assert.equal(await branch(2).inputValue(),'transfer');
+  assert.equal(sent.length,2);
+  changed=false;
+  const priorReads=reads.length;
+  await submit.click();
+  release();
+  await rail.getByRole('log').getByText('You · '+revision,{exact:true}).waitFor({timeout:12000});
+  assert.equal(await warning.count(),0);
+  assert.deepEqual(reads.slice(priorReads),[fields]);
+
   assert.equal(sent[2].workspace,'objective');
   assert.equal(context(2).question,revision);
   assert.deepEqual(context(2).prior.map(p=>[p.heading,p.at]),[

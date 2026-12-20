@@ -108,6 +108,33 @@ it('hands off an unapproved proposal across separate databases and refuses a sta
   expect(office.journal.choices()).toHaveLength(0);
   expect(rows.size).toBe(1);
 });
+it('ignores an old relay response after another tab acknowledges a newer edit to that thread',async()=>{
+  const {relay,setOffline}=server();
+  const {journal}=await device(relay);
+  await journal.write(thread());
+  await journal.flush();
+  // Both tabs share IndexedDB. Hold the first tab's copy of the old snapshot
+  // while the second tab types and receives confirmation from the server.
+  let started!:()=>void,release!:()=>void;
+  const reading=new Promise<void>(resolve=>{started=resolve;});
+  const paused=new Promise<void>(resolve=>{release=resolve;});
+  const {deviceThreads}=await import('../returnPoint');
+  const first=deviceThreads('owner','Sample Bakery',{status:vi.fn(),relay:{...relay,read:async()=>{
+    const earlier=await relay.read();
+    started();await paused;
+    return earlier;
+  }}});
+  const pending=first.read([base]);
+  await reading;
+  const next={...thread(),draft:{input:'Add the response deadline'}};
+  await journal.write(next);
+  await journal.flush();
+  expect((await relay.read())[0].payload).toMatchObject({draft:next.draft});
+  release();
+  expect((await pending)[0].session).toEqual(next);
+  setOffline(true);
+  expect((await journal.read([base]))[0].session).toEqual(next);
+});
 it('keeps offline changes through a restart and recovers a lost upload acknowledgement',async()=>{
   const {relay,setOffline,rows}=server();
   const {journal,status}=await device(relay);

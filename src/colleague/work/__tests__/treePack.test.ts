@@ -204,6 +204,44 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.read().dirty).toBe(false);
   });
 
+  it('patches a single returned log in place and saves both pages with their original branches',async()=>{
+    const s=await session();
+    respond(pack([board,log]));
+    await s.send(request);
+    const prior=structuredClone(s.read().plan.materials![0]);
+    const revised={...log,columns:[...log.columns,'Reply deadline']};
+    respond(pack([revised]));
+    await s.send(correction);
+    expect(sent(1).prior).toMatchObject([board,log]);
+    const draft=s.read().plan.materials![0];
+    expect(draft.pages).toEqual([prior.pages[0],{...prior.pages[1],columns:revised.columns}]);
+    expect(draft.origin?.pages).toEqual(prior.origin?.pages);
+    expect(s.persist).not.toHaveBeenCalled();
+    await s.send('Save it');
+    expect(s.persist).toHaveBeenCalledTimes(1);
+    expect(s.persist.mock.calls[0][0].plan.materials).toEqual([draft,...s.tree.plan.materials!]);
+  });
+
+  it('requires a separate choice and save when a shorter reply has an unfamiliar heading',async()=>{
+    const s=await session();
+    respond(pack([board,log]));
+    await s.send(request);
+    const shorter={...log,heading:'Duty manager decisions',columns:[...log.columns,'Reply deadline']};
+    respond(pack([shorter]));
+    await s.send(correction);
+    await s.send('Save it');
+    expect(s.persist).not.toHaveBeenCalled();
+    await s.send('Keep only the revised pages');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(s.persist).not.toHaveBeenCalled();
+    await s.send('Save it');
+    expect(s.persist).toHaveBeenCalledTimes(1);
+    const [saved,...older]=s.persist.mock.calls[0][0].plan.materials!;
+    expect(saved.pages).toMatchObject([{heading:shorter.heading,columns:shorter.columns}]);
+    expect(saved.origin?.pages).toMatchObject([{page:0,node:'decision'}]);
+    expect(older).toEqual(s.tree.plan.materials);
+  });
+
   it.each([null,'Dispatch'])('follows the discussed tree when the open title is %s',async opening=>{
     const s=await session(opening);
     s.history.push(...review);

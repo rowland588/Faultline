@@ -1,4 +1,4 @@
-import {needsPlacement,pageLinks,revisionPages} from './materialBranches';
+import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
 import {namedTrees,recentReview,reviewScope} from './treeReview';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
@@ -6,7 +6,7 @@ import type {Finding} from './collection';
 import {studyMethod} from './studyDesign';
 import {previewExplanation,draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
 import {manufacturingBrief} from '../manufacturing';
-import {connect,combined,indexFor,stamp,linkGuide,materialGuide,LinkError} from './workspaceLinks';
+import {connect,combined,indexFor,references,stamp,linkGuide,materialGuide,LinkError,type Index} from './workspaceLinks';
 import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
@@ -15,9 +15,10 @@ import {emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './track
 import {meetingRequest,meetingTree,populate,readDraft,treeHandoff,treeProgress,writePrompt} from './treeDraft';
 import {departmentNames} from './departmentNames';
 import {prompt,proposalFor} from './treeAdvice';
-import {workPrompt,workProposal} from './workAdvice';
+import {workPrompt,workProposal,type Material} from './workAdvice';
 
 export type WorkspaceDraft={
+  partialRevision?:{shorter:Material;previousCount:number;merged:boolean};
   owner:string; customer:string; base?:Stream; materialDraft?:boolean;revisionBlocked?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
@@ -138,6 +139,14 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     return result.reply;
   };
   const stored=(base:Stream):WorkspaceDraft=>({base,owner,customer,title:base.title,plan:base.plan,dirty:false});
+  // Branch destinations live on the tree itself. Only load the external
+  // index for work that needs it. Even missing references produce a row in
+  // references(), so an unavailable source still gets a full freshness check.
+  const draftIndex=(d:WorkspaceDraft,resolve=false)=>{
+    const empty:Index={rows:[],findings:[],sources:[]};
+    if(owner&&client&&!resolve&&!d.used?.length&&!references(d.plan,empty).length)return empty;
+    return indexFor(owner,client,rows);
+  };
   const extend=async(d:WorkspaceDraft,raw:string)=>{
     const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
     const material=data.material??data.changes?.material;
@@ -145,7 +154,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!data.links?.length&&!data.combine&&!material)return d;
     let plan=d.plan;
     const row=()=>({id:d.base?.id||'',title:d.title,owner_id:owner,customer,revision:(d.base?.revision||0)+1,plan});
-    const index=await indexFor(owner,client,rows);
+    const index=await draftIndex(d,!!(data.links?.length||data.combine||ctx.selected?.length));
     if(!await active())throw Error();
     if(d.linkStamp&&stamp(plan,index)!==d.linkStamp)throw new LinkError('The linked work changed. Reopen it before continuing.');
     const linked=connect(row(),index,data.links??[]);
@@ -191,6 +200,22 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace();return card.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
   if(card&&!currentVersion(card,rows,owner,client))return changed;
+  if(card?.partialRevision){
+    const {shorter,merged}=card.partialRevision;
+    if(!words.trim().endsWith('?')&&same(cmd,'Keep only the revised pages')){
+      const materials=[shorter,...card.plan.materials?.slice(1)||[]];
+      const changes=card.changes?.map(c=>c.startsWith('Documents · ')?'Documents · '+shorter.title:c);
+      replace({...card,changes,partialRevision:undefined,plan:{...card.plan,materials}});
+      return 'Only the revised pages are in the draft. Review them before saving.';
+    }
+    if(!merged){
+      if(!words.trim().endsWith('?')&&same(cmd,'Keep earlier draft')){
+        replace({...card,partialRevision:undefined});
+        return 'Kept the earlier draft.';
+      }
+      return 'Choose the earlier draft or the shorter version before continuing. Nothing saved.';
+    }
+  }
   const fileDocument=card?.materialDraft&&/^(?:ok(?:ay)?[, ]+)?(?:please )?(?:save|put|file|keep) (?:that|it|this|the (?:sheet|document)) (?:in|into|to) (?:my )?documents(?: and i(?:’ll|'ll| will) (?:print|send|share)\b.*)?$/i.test(cmd);
   if(save.test(cmd)||fileDocument){
     if(words.trim().endsWith('?'))return 'Say “save it” to confirm. I haven’t saved anything yet.';
@@ -204,7 +229,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(card.mapPages&&(!document||document.origin?.pages?.length!==document.pages.length))
       return 'Choose a branch for each page in Review draft before saving.';
     if(card.linkStamp){
-      const index=await indexFor(owner,client,rows);
+      const index=await draftIndex(card);
       if(stamp(card.plan,index)!==card.linkStamp||!sameFindings(card.used||[],index.findings))
         return 'A linked item has changed. Reopen the saved version and check the links first.';
     }
@@ -220,7 +245,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       const title=rename[1].trim();
       if(!material||!title||title.length>95)return 'Choose a pack title of up to 95 characters.';
       const changes=card.changes?.map(c=>c==='Documents · '+material.title?'Documents · '+title:c);
-      replace({...card,changes,plan:{...card.plan,materials:[{...material,title},...rest]}});
+      replace({...card,changes,partialRevision:undefined,plan:{...card.plan,materials:[{...material,title},...rest]}});
       return 'Pack title updated in the draft.';
     }
   }
@@ -393,7 +418,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'The finding changed. Refresh the workspace and check the excerpt before continuing.';
     const failedDraft=(reason:string)=>{
       if(current.materialDraft&&!signal.aborted){
-        replace({...current,revisionBlocked:true});
+        replace({...current,partialRevision:undefined,revisionBlocked:true});
         return reason+' The draft shown is the earlier version. Revise it again or choose “Keep earlier draft”.';
       }
       return reason+(pack?' The saved tree is unchanged.':' The saved objective is unchanged.');
@@ -442,7 +467,26 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       if(point.id!=='purpose')origin.title+=' / '+point.key;
       next.changes?.push('Save to '+(point.id==='purpose'?'goal':point.key)+' · '+point.text);
     }
-    replace({...next,used,materialDraft:!!material||current.materialDraft});
+    const shorter=next.plan.materials?.[0];
+    if(origin&&shorter&&last&&recent&&shorter.pages.length<recent.length){
+      // Use the same redacted pages that were shown to the model. Never
+      // turn a saved trainer answer into context for the next correction.
+      const pages=patchPages(recent,material.pages,shorter.pages);
+      if(!pages){
+        if(!current.materialDraft||links.length)
+          return failedDraft('I couldn’t match the shorter version. Try the original page headings.');
+        replace({...current,revisionBlocked:false,partialRevision:{shorter,previousCount:recent.length,merged:false}});
+        return 'I couldn’t match every revised page. Choose the earlier draft or review just the returned pages.';
+      }
+      const full={...shorter,title:last.title,pages:pages.map(({at:_,...page})=>page),
+        origin:{...origin,pages:mapPages?pageLinks(current.plan,pages,last):undefined}};
+      const materials=[full,...next.plan.materials?.slice(1)||[]];
+      const changes=next.changes?.map(c=>c.startsWith('Documents · ')?'Documents · '+full.title:c);
+      replace({...next,used,changes,plan:{...next.plan,materials},materialDraft:true,
+        partialRevision:{shorter,previousCount:recent.length,merged:true}});
+      return 'I revised '+shorter.pages.map(p=>p.heading).join(', ')+' and kept the other pages in place.';
+    }
+    replace({...next,used,partialRevision:undefined,materialDraft:!!material||current.materialDraft});
     if(!material)return 'Check the proposed links below. Say “save it” to keep them on this tree.';
     if(next.mapPages&&origin?.pages?.length!==material.pages.length)return 'I drafted the pages but could not verify all the branch links. Choose the destinations in Review draft.';
     return draftExplanation(data.reply);

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Correct one page without losing the draft · 20 December 2026
+
+In My work, open a saved Lever Tree in Luna. Make a shift meeting board, handover and escalation log, choose the nested branch for handover, then add a reply deadline to the log. Stop while Luna checks the saved edition. The question stays editable and the branch choice remains. A changed edition blocks the send. If only the revised log comes back, keep the other pages on their branches. For a shorter copy, choose Keep only the revised pages. If the returned page cannot be matched, resolve the choice before saving. Review and save explicitly. In Documents choose only the board and escalation log for the client print.
+
 ## Continue a long chat · 20 December 2026
 
 Open an existing conversation, send another question and scroll up during the reply. The reading position stays put. Older replies load their action controls when you open Actions for this reply. Check Create action, close and reopen the menu, then return to the composer. Switch customers and confirm the next question uses only the files and terms available in that workspace.

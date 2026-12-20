@@ -128,16 +128,27 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
   }
   const read=async(rows:Stream[])=>{
     if(!owner||!customer)return [];
+    const range=IDBKeyRange.bound(start,start+'\uffff');
+    // A tab can finish syncing while a relay read is in flight. Compare the
+    // acknowledged token in shared storage, never device and server clocks.
+    const before=new Map<string,string|undefined>();
+    if(sync){
+      for(const p of await (await getDB()).getAll('meta',range)){
+        if(valid(p)&&p.customer===customer&&p.owner===owner)before.set(key(p),p.ack);
+      }
+    }
     const remote=sync?await sync.relay.read().catch(()=>undefined):undefined;
     return serial(async()=>{
       const db=await getDB();
       const tx=db.transaction('meta','readwrite');
-      const points=await tx.store.getAll(IDBKeyRange.bound(start,start+'\uffff'));
+      const points=await tx.store.getAll(range);
+      const changed=new Set<string>();
       const records=new Map<string,Point>();
       const result:Resume[]=[];
       for(const p of points){
         if(!valid(p)||p.customer!==customer||p.owner!==owner)continue;
         versions.set(key(p),p.token);
+        if(remote&&before.get(key(p))!==p.ack)changed.add(key(p));
         if(chat&&p.anchor!==chat.anchor)continue;
         if(restore(p,rows))records.set(key(p),p);
       }
@@ -145,6 +156,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
         const p=incoming(snapshot);
         if(!p||!restore(p,rows))continue;
         const id=key(p),local=records.get(id);
+        if(changed.has(id))continue;
         if(local&&local.token!==p.token&&local.ack!==local.token){
           if(local.ack!==p.token)conflicts.set(id,p);
           continue;
