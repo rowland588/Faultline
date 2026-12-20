@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Output correction beside a separate waste review · 20 December 2026
+
+Synthetic Press.xlsx in recordedDays.test.ts. Issued output is 43 + 18 + 27 + 0 = 88 units. Both corrections total 94. Reject missing Tuesday Late output even though Waste has that shift. Accept an explicit zero. The separate review still reads 2.5 + 3 + 1 + 0.5 = 7 kg from its original edition, while the new export contains 17 kg. One workbook-level scenario with correlated checks. See #221 for results. No live provider, dashboard persistence or tenant claim.
+
 ## 20 December · a linked workbook moves during a held response
 
 The candidate for #359 registered a new edition under the reassigned customer and displayed Live during a held refresh. Moving the first upload in an earlier attempt left the link intact and was inconclusive. In `scripts/acceptance/luna-live-dashboard.mjs` change the actual link assignment while Refresh now waits. Assert the register, checked time, recalculation time and stored metrics remain unchanged except for the assignment itself. Restore it and retry the same bytes once. Nights variance should move from −£28,216.86 to −£28,091.86, then to −£58,035.38 on the later weekly file. Retain the first KPI baseline and offline fallback. One synthetic scenario with correlated checks. The endpoint is intercepted. No real tenant or provider evidence.

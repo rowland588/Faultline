@@ -132,6 +132,46 @@ it('only restores a separate tree for the original live objective and exact vers
   const embedded:Stream={...base,plan:{...base.plan,kind:'work'}};
   expect((await journal.read([embedded]))[0].session).toEqual(separateTree());
 });
+const sourceTrees:Stream[]=[{...base,id:'oven',title:'Oven',revision:4},{...base,id:'line',title:'Line',revision:6}];
+const combinedTree=(inObjective:boolean):WorkspaceSession=>{
+  const {item,history,draft}=separateTree();
+  return {history,draft,objective:inObjective?base.id:undefined,item:{...item!,
+    fromObjective:inObjective?item!.fromObjective:undefined,mergeSources:sourceTrees.map(({id,revision})=>({id,revision}))}};
+};
+it.each([false,true])('restores a combined draft only with both live source editions (objective %s)',async inObjective=>{
+  const journal=await make(),session=combinedTree(inObjective);
+  await journal.write(session);
+  const reopened=await make();
+  for(const original of sourceTrees){
+    const rest=[base,...sourceTrees.filter(row=>row!==original)];
+    expect(await reopened.read(rest)).toEqual([]);
+    for(const change of [{revision:original.revision+1},{owner_id:'someone'},{customer:'other'},
+      {plan:{...original.plan,deletedOn:'today'}},{plan:{...original.plan,removedTree:{at:'today'}}}]){
+      expect(await reopened.read([...rest,{...original,...change}])).toEqual([]);
+    }
+  }
+  const [restored]=await reopened.read([base,...sourceTrees]);
+  expect(restored.session).toEqual(session);
+  expect(restored.session.item?.base).toBeUndefined();
+});
+it('rechecks combined tree sources on a second device and refuses a substituted edit base',async()=>{
+  const {relay,rows}=server(),session=combinedTree(false);
+  const phone=await device(relay,undefined,sourceTrees);
+  await phone.journal.write(session);
+  await phone.journal.flush();
+  const laptop=await device(relay,undefined,sourceTrees.slice(1));
+  expect(laptop.first).toEqual([]);
+  expect((await laptop.journal.read(sourceTrees))[0].session).toEqual(session);
+  const snapshot=rows.get('general')!;
+  const payload=snapshot.payload as Record<string,unknown>;
+  const [source]=session.item!.mergeSources!;
+  for(const mergeSources of [null,[source],[source,source]]){
+    snapshot.payload={...payload,proposal:{...session.item,mergeSources}};
+    expect((await device(relay,undefined,sourceTrees)).first).toEqual([]);
+  }
+  snapshot.payload={...payload,base:source};
+  expect((await device(relay,undefined,sourceTrees)).first).toEqual([]);
+});
 it('rejects mixed edit targets, saved proposals, collections and wrong objective identities',async()=>{
   const {relay,rows}=server();
   const {journal}=await device(relay);

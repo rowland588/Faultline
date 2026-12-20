@@ -12,6 +12,7 @@ type Props={client:string;trees:Stream[];set:(row:Stream,chosen:boolean)=>Promis
 
 export function Objectives({client,trees,set,draft,discuss,focus,input,write:writeMessage,conflict,paused,open,busy}:Props){
   const selected=trees.filter(s=>s.plan.objective);
+  const multiple=selected.length>1;
   const other=trees.filter(s=>!s.plan.objective);
   const [adding,show]=useState(false);
   const [question,write]=useState('');
@@ -63,17 +64,18 @@ export function Objectives({client,trees,set,draft,discuss,focus,input,write:wri
     {issue&&<p role="alert">{issue} <button type="button" disabled={busy||!question.trim()} onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button></p>}
     <div className="obj-grid">{selected.map(row=>{
       const latest=row.plan.materials?.find(m=>row.plan.kind==='tree'||m.origin?.node);
-      return <article key={row.id}>
+      const message=input(row.id);
+      return <article key={row.id} aria-label={row.title}>
         <h4>{row.title}</h4>
         {row.plan.outcome&&row.plan.outcome!==row.title&&<p>{row.plan.outcome}</p>}
         <small>{[row.plan.status,focus(row)].filter(Boolean).join(' · ')}</small>
         {paused(row.id)&&<small>Unfinished draft · continue with Luna</small>}
         {row.plan.target&&<small>{levelText(row.plan)}</small>}
-        {selected.length===1&&!adding&&<form className="obj-compose" onSubmit={e=>{e.preventDefault();if(input(row.id).trim()&&!busy&&!conflict)discuss(row,true);}}>
-          <textarea aria-label={'Message Luna about '+row.title} rows={2} value={input(row.id)} disabled={busy||conflict}
-            placeholder="What shall we build together?" onChange={e=>writeMessage(row,e.target.value)}
+        {!adding&&<form className="obj-compose" onSubmit={e=>{e.preventDefault();if(message.trim()&&!busy&&!conflict)discuss(row,true);}}>
+          <textarea aria-label={'Message Luna about '+row.title} rows={multiple&&!message?1:2} value={message} disabled={busy||conflict}
+            placeholder={multiple?'Message Luna…':'What shall we build together?'} onChange={e=>writeMessage(row,e.target.value)}
             onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
-          {!!input(row.id).trim()&&<button className="mw-main" type="submit" disabled={busy||conflict}>Send to Luna</button>}
+          {!!message.trim()&&<button className="mw-main" type="submit" disabled={busy||conflict}>Send to Luna</button>}
         </form>}
         <div className="obj-actions">
           <button type="button" className="mw-main" disabled={busy} onClick={()=>discuss(row)}>Work with Luna</button>

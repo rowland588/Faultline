@@ -175,6 +175,25 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('preview a new briefing order');
     expect(state?.analysis?.rows[1].value).toContain('contents unchecked');
   });
+  it('offers the discussed trees for review and keeps a merge separate from a link', async () => {
+    const compare = 'Compare the Engineering and Packaging reliability Lever Trees';
+    const join = 'Join those two';
+    expect(demoVoiceChoice(compare)).toBe(true);
+    expect(demoVoiceChoice(join)).toBe(true);
+    expect((await demoAnswer(startDemo(), join))?.words).toContain('Which two Lever Trees?');
+    const discussion = await demoAnswer(startDemo(), compare);
+    if (!discussion) throw new Error('Expected the two example trees');
+    expect(discussion.words).toContain('Join those two');
+    const review = await demoAnswer(discussion, join);
+    expect(review?.analysis?.rows).toEqual([
+      { label: 'Link below', value: 'Engineering' },
+      { label: 'Supporting tree', value: 'Packaging reliability' },
+      { label: 'Open on', value: 'Goal · Prevent repeat stops on the wrapper' },
+    ]);
+    expect(review?.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
+    expect(review?.words).toContain('A merge creates a separate draft and leaves both originals intact');
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('shows how to bring an existing tree into My objectives and start a discussion', async () => {
     const request = 'Show my objectives';
     expect(demoVoiceChoice(request)).toBe(true);

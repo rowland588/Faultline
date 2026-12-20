@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Discuss two Lever Trees in My work · 20 December 2026
+
+A short follow-up used to lose the two named trees. Compare only the two requested outlines. A completed comparison keeps their IDs and revisions in the private thread. Recheck the preceding user turn, owner, customer, objective, branch and both records before proposing a connection or separate merged draft. Review the direction before saving. The existing map is still the only place to confirm a link. Reopening never repeats a request. Every pinned objective has its own composer. See #221 for synthetic checks and release evidence.
+
 ## Build from a chosen objective · 20 December 2026
 
 My work filtered out live trees held in workstreams even though Lever Trees displayed them. Both now use the same eligibility check. Pinning changes only the objective flag on the original record with the usual revision check. Work with Luna keeps the branch and the discussion together. Private planning is folded. Keep a separate new tree draft free of the original edit target, including on another device. Recheck ownership, scope and edition before filing a private document copy. Named connections open a prefilled Strategy map for review. Combining two named trees sends their outlines for a separate draft. Recheck both versions at save and leave the originals intact. When testing another edition after a reload, wait for the current save and its new receipt. No records are selected or changed by deployment. See #221 for release evidence. The synthetic Sample Bakery exercise uses simulated storage and replies. Physical phones, provider quality and real tenant verification remain separate.

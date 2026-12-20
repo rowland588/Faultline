@@ -1,6 +1,6 @@
 # Faultline — how work gets delivered here
 
-**20 December · My work.** Pin any live Lever Tree for this customer, including one in a workstream. Keep the original ID and kind. Open the objective chat to build with Luna. Workstreams and dates holds private planning. Use “Show my objectives” in the room demo. In chat, file a saved document in private Evidence only on request and review a proposed link on the Strategy map before saving.
+**20 December · My work.** Pin any live Lever Tree for this customer, including one in a workstream. Keep the original ID and kind. Open the objective chat to build with Luna. Workstreams and dates holds private planning. Use “Show my objectives” in the room demo. Try “Compare the Engineering and Packaging reliability Lever Trees” then “Join those two”. Check the proposed direction before connecting them. In chat, file a saved document in private Evidence only on request and review a proposed link on the Strategy map before saving.
 
 **20 December · Judge the design and draw the board.** Use the selected Lever Tree and its actual wording when asked how it could work better. Offer a proposed branch in discussion. Wait for a request before drafting edits and explicit confirmation before saving. A whiteboard uses real line and KPI labels on a blank grid, with no proposed readings or assignments. The room example is “Build a Tier 1 whiteboard”.
 
