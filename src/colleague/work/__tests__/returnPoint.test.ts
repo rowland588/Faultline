@@ -107,6 +107,54 @@ it('restores a board question across devices without replaying a request or addi
   await laptop.journal.flush();
   expect((await device(relay)).first[0].session).toEqual(followUp);
 });
+const revise='Revise the saved whiteboard on branch 1 of the Waste Lever Tree. Change Mixing to Blending.';
+const savedTree:Stream={...base,plan:{...base.plan,outcome:'Reduce waste',materials:['Morning','Evening'].map(title=>({
+  id:title.toLowerCase(),title,origin:{node:'packing',subject:'Trace waste',title:'Waste / 1',at:'2026-12-20',revision:3,links:0},
+  pages:[{heading:title,body:'Record the loss.',question:'',answer:'Private key',board:{lines:['Mixing'],kpis:['Waste (kg)']}}]
+}))}};
+const savedChoice=():WorkspaceSession=>({
+  history:['You · '+revise,'Luna · Which whiteboard?'],draft:{input:''},
+  choice:{kind:'whiteboard',ids:[base.id],edit:{board:true,request:revise,versions:{[base.id]:base.revision}}}
+});
+it('rebuilds a saved whiteboard choice from the authorised tree on another device',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const session=savedChoice();
+  await journal.write({...session,opening:{text:revise,spoken:true,accept:vi.fn()}});
+  await journal.flush();
+  expect(rows.get('general')!.payload).toEqual({
+    history:session.history,draft:session.draft,boardChoice:{turn:0,versions:{tree:3}}
+  });
+  const laptop=await device(relay);
+  const [result]=await laptop.journal.read([savedTree,{...savedTree,id:'other',owner_id:'other'},
+    {...savedTree,id:'different',customer:'different'}]);
+  expect(result.session).toEqual(session);
+});
+it('retains unsent words when the original saved board choice becomes stale or ambiguous',async()=>{
+  const journal=await make();
+  await journal.write(savedChoice());
+  const duplicate={...savedTree,id:'new-tree'};
+  for(const rows of [[{...savedTree,revision:4}],[{...savedTree,owner_id:'other'}],[{...savedTree,customer:'other'}],
+    [duplicate],[savedTree,duplicate],[base],[]]){
+    const [result]=await journal.read(rows);
+    expect(result.session.choice).toBeUndefined();
+    expect(result.session.draft.input).toBe(revise);
+    expect(result.session.history).toEqual(savedChoice().history);
+  }
+  await journal.write({...savedChoice(),draft:{input:'Evening'}});
+  expect((await journal.read([]))[0].session.draft.input).toBe('Evening');
+});
+it('restores a saved whiteboard choice only on the original objective branch',async()=>{
+  const journal=await make();
+  const session={...savedChoice(),objective:base.id,node:'packing',
+    item:{base:savedTree,owner:base.owner_id,customer:base.customer,title:base.title,plan:savedTree.plan,dirty:false}};
+  await journal.write(session);
+  expect((await journal.read([savedTree]))[0].session).toEqual(session);
+  await journal.write({...session,node:'purpose'});
+  const [different]=await journal.read([savedTree]);
+  expect(different.session.choice).toBeUndefined();
+  expect(different.session.draft.input).toBe(revise);
+});
 it('keeps the brief and unsent answer when the offered tree is no longer eligible',async()=>{
   const journal=await make();
   await journal.write(board());

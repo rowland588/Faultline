@@ -3,7 +3,8 @@ import {customerKey} from '../../lib/customers';
 import type {Stream} from './tracker';
 import type {WorkspaceSession} from './WorkspaceLuna';
 import type {WorkspaceDraft} from './workspaceDraft';
-import {continuedBoardRequest,normal,packRequest} from './boardRequest';
+import {continuedBoardRequest,normal,packRequest,savedBoardRequest} from './boardRequest';
+import {savedBoardOptions} from './savedBoardOptions';
 import {privateBoundary} from './commercial';
 
 import type {Relay,Snapshot} from './returnCloud';
@@ -30,11 +31,12 @@ const valid=(value:unknown):value is Point=>{
       Array.isArray(p.proposal.plan?.history)&&p.proposal.owner===p.owner&&p.proposal.customer===p.customer));
 };
 
-// A board clarification points back to the author's own words. No selected
-// tree, callable action or general edit instruction travels with it.
+// A board clarification points back to the author's own words. Only the
+// offered tree revisions travel with it, never a selected edition or action.
 function boardChoice({choice,history}:WorkspaceSession):Point['boardChoice']{
-  if(choice?.kind!=='Lever Tree'||!choice.edit?.board)return;
+  if(!choice?.edit?.board||(choice.kind!=='Lever Tree'&&choice.kind!=='whiteboard'))return;
   const {request,versions}=choice.edit;
+  if((choice.kind==='whiteboard')!==!!savedBoardRequest(request))return;
   const turn=history.lastIndexOf('You · '+request);
   if(turn<0)return;
   return {turn,versions:Object.fromEntries(choice.ids.map(id=>[id,versions[id]]))};
@@ -42,18 +44,30 @@ function boardChoice({choice,history}:WorkspaceSession):Point['boardChoice']{
 
 function restoreBoard(p:Point,rows:Stream[]):Pick<WorkspaceSession,'choice'|'draft'>{
   const {draft,boardChoice:pending}=p;
-  if(!pending||p.objective||p.proposal||!Number.isInteger(pending.turn)||
+  if(!pending||p.proposal||!Number.isInteger(pending.turn)||
     !pending.versions||typeof pending.versions!=='object'||Array.isArray(pending.versions))return {draft};
   const line=p.history[pending.turn];
   if(!line?.startsWith('You · '))return {draft};
   const request=line.slice('You · '.length);
   const cmd=normal(request);
-  if(privateBoundary(cmd)||packRequest(cmd,false,false)!=='create'||
-    !(/\bwhite[ -]?boards?\b/i.test(cmd)||continuedBoardRequest(request)))return {draft};
-  const trees=rows.filter(r=>r.owner_id===p.owner&&r.customer===p.customer&&r.plan.kind==='tree'&&
-    !r.plan.deletedOn&&!r.plan.removedTree&&!r.plan.collection&&pending.versions[r.id]===r.revision);
-  // Leave lost or superseded targets for the author to reconsider.
-  if(!trees.length)return {draft:draft.input.trim()?draft:{...draft,input:request}};
+  const revision=savedBoardRequest(request);
+  if(!revision&&(p.objective||privateBoundary(cmd)||packRequest(cmd,false,false)!=='create'||
+    !(/\bwhite[ -]?boards?\b/i.test(cmd)||continuedBoardRequest(request))))return {draft};
+  const available=rows.filter(r=>r.owner_id===p.owner&&r.customer===p.customer&&r.plan.kind==='tree'&&
+    !r.plan.deletedOn&&!r.plan.removedTree&&!r.plan.collection);
+  const reconsider={draft:draft.input.trim()?draft:{...draft,input:request}};
+  if(revision){
+    // Re-resolve the name before checking the recorded ID. Another tree with
+    // the same name makes the original request ambiguous on this device.
+    const options=savedBoardOptions(available,request);
+    if(!options||options.boards.length<2||Object.keys(pending.versions).length!==1)return reconsider;
+    const {tree,point}=options;
+    if(pending.versions[tree.id]!==tree.revision||
+      p.objective&&(p.objective!==tree.id||p.node!==point.id||p.base?.revision!==tree.revision))return reconsider;
+    return {draft,choice:{kind:'whiteboard',ids:[tree.id],edit:{board:true,request,versions:{[tree.id]:tree.revision}}}};
+  }
+  const trees=available.filter(r=>pending.versions[r.id]===r.revision);
+  if(!trees.length)return reconsider;
   const versions=Object.fromEntries(trees.map(r=>[r.id,r.revision]));
   return {draft,choice:{kind:'Lever Tree',ids:trees.map(r=>r.id),edit:{board:true,request,versions}}};
 }
