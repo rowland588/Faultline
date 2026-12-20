@@ -5,7 +5,7 @@ import {outline} from './branches';
 import {gradeFor,gradeLabel} from './grade';
 import {describe,linkedWork,workSources} from './dependencies';
 import type {Proof} from './reviewFiles';
-import type {Stream} from './tracker';
+import {hasLiveTree,type Stream} from './tracker';
 
 // One independent record per customer, containing references only. A tree can
 // support several other trees. The path belongs to the viewer, never the record.
@@ -22,6 +22,15 @@ export function points(row:Stream){
     id:n.id,label:n.id==='purpose'?'Goal':n.key,text:n.text,
     condition:steps.get(n.id)??n.id,
   }));
+}
+
+// The reviewed names, branch numbers and wording must still match even
+// when a writer changed the plan without incrementing its revision.
+export function sameLinkSource(reviewed:Stream[],fresh:Stream[],id:string){
+  const before=reviewed.find(row=>row.id===id),now=fresh.find(row=>row.id===id);
+  return !!before&&!!now&&before.owner_id===now.owner_id&&before.customer===now.customer&&
+    before.revision===now.revision&&before.title===now.title&&hasLiveTree(before.plan)&&hasLiveTree(now.plan)&&
+    JSON.stringify(points(before))===JSON.stringify(points(now));
 }
 
 export function activeTrees(rows:Stream[],owner:string,client:string){

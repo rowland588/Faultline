@@ -1,3 +1,4 @@
+import {comparison,pairPointer,type PairContext} from '../treePair';
 import {describe,expect,it} from 'vitest';
 import {treeJoin} from '../treeJoin';
 import type {Plan,Stream} from '../tracker';
@@ -103,3 +104,43 @@ describe('Combining saved tree outlines into a separate proposal',()=>{
     }
   });
 });
+
+describe('Continue a two-tree design discussion',()=>{
+  const question='How do the Quality and Shift basics Lever Trees fit together?';
+  const history=['You · '+question,'Luna · Consider Health and Safety as well.'];
+  const expected={...goals,parent:'b',child:'a'};
+  const ctx={objective:'goal',node:'purpose',history};
+  const ref=pairPointer([b,a],'me','Site',{...ctx,history:[]});
+  const follow=(words:string,items=rows,changes:Partial<PairContext>={})=>
+    treeJoin(items,'me','Site',words,undefined,{...ctx,treePair:ref,...changes});
+  it('uses the person’s order, regardless of storage order or a suggestion in the reply',()=>{
+    expect(comparison(rows,question)?.pair).toEqual([b,a]);
+    for(const phrase of ['Join those two','Luna, link them together please','Connect both Lever Trees','Could you join these two?'])
+      expect(follow(phrase)?.edge).toEqual(expected);
+    const separate=follow('Combine those two into one new tree');
+    expect(separate?.edge).toBeUndefined();
+    expect(separate?.merge?.sources).toEqual(ref.sources);
+    expect(separate?.merge?.request).not.toContain('Health and Safety');
+  });
+  it('rechecks both versions, identities, eligibility and ambiguity after a reload',()=>{
+    for(const items of [[a], [a,{...b,revision:4}], [{...a,revision:4},b],
+      [a,{...b,id:'other'}],[a,{...b,owner_id:'other'}],[a,{...b,customer:'other'}],
+      [a,{...b,plan:{...b.plan,kind:'work' as const}}],[...rows,{...a,id:'copy'}],
+      [a,{...b,plan:{...b.plan,removedTree:{at:'today'}}}]]){
+      expect(follow('Join those two',items)?.edge).toBeUndefined();
+      expect(follow('Merge those two',items)?.merge).toBeUndefined();
+    }
+  });
+  it('does not infer a pair from pins, replies, an interrupted turn or a different thread',()=>{
+    for(const changes of [{treePair:undefined},{node:'ca'},{objective:'other'},
+      {history:history.slice(0,1)},{history:history.concat('You · A different issue','Luna · Fine')},
+      {history:['You · What next?',history[1]]},{history:[history[0],'Luna · Confidential notes']},
+      {history:['You · Compare the Shift basics, Quality and Health and Safety Lever Trees',history[1]]}]){
+      expect(follow('Join those two',rows,changes)).toEqual({message:expect.stringMatching(/Which two/)});
+    }
+    expect(treeJoin(rows,'me','Site','Merge those two')?.message).toMatch(/Which two/);
+    expect(follow('Do not link them')).toBeUndefined();
+    expect(follow('Link those two documents')).toBeUndefined();
+  });
+});
+

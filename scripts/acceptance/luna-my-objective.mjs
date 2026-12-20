@@ -36,6 +36,8 @@ const original=structuredClone(rows),writes=[],calls=[];
 const collections=[],collectionWrites=[];
 const question='How should we phrase the decision for the next shift?';
 const reply='Say what the line should do next and when to check back.';
+const discussion='How do the Engineering and Packaging reliability Lever Trees fit together?';
+const advice='The second tree supports the first by reducing repeat stoppages.';
 
 const t=await openApp({width,height:844,mobile:width<=390});
 const {page}=t;
@@ -115,8 +117,10 @@ try{
     return r.fulfill({json:row});
   });
   await page.route('**/functions/v1/assist',r=>{
-    calls.push(r.request().postDataJSON());
-    return r.fulfill({json:{ok:true,reply:JSON.stringify({reply})}});
+    const request=r.request().postDataJSON();
+    calls.push(request);
+    const answer=calls.length===1?reply:advice;
+    return r.fulfill({json:{ok:true,reply:request.workspace==='discussion'?answer:JSON.stringify({reply:answer})}});
   });
 
   await t.go('#/ai');
@@ -133,6 +137,14 @@ try{
   assert.equal(calls.length,0);
   console.log('PASS My work pins the embedded tree in place and retains its action and branch document',width);
 
+  const composeIn=row=>card(row).getByRole('textbox',{name:'Message Luna about '+row.title});
+  await composeIn(basics).fill('Separate ad hoc question about the first shift');
+  assert.equal(await composeIn(embedded).inputValue(),'');
+  await composeIn(embedded).fill('Start on the tier board');
+  assert.equal(await composeIn(basics).inputValue(),'Separate ad hoc question about the first shift');
+  await composeIn(embedded).fill('');
+  await composeIn(basics).fill('');
+  assert.equal(calls.length,0);
   await button(card(embedded),'Work with Luna').click();
   const assistant=panel.getByRole('complementary',{name:'Private workspace assistant'});
   const desk=assistant.getByRole('region',{name:'Objective Lever Tree'});
@@ -214,8 +226,28 @@ try{
   assert.equal(calls.length,1);
   console.log('PASS Branch 1.1 files one private Escalation card in Evidence without the trainer answer or a model call',width);
 
-  await ask('Link the Lever Trees Engineering and Packaging reliability');
+  await ask(discussion);
+  await log.getByText('Luna · '+advice,{exact:true}).waitFor();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].workspace,'discussion');
+  assert.match(calls[1].turns[0].text,/Keep critical equipment available/);
+  assert.match(calls[1].turns[0].text,/Prevent repeat stoppages/);
+  assert.doesNotMatch(calls[1].turns[0].text,/Return the escalation decision|Get the basics right/);
+  assert.ok(calls[1].turns.some(turn=>turn.text.includes(discussion)));
+  assert.doesNotMatch(JSON.stringify(calls[1]),/PRIVATE NOTE|Private document wording|Trainer answer|Morgan|Sample Produce/i);
+  assert.equal(await button(assistant,'Review connection').count(),0);
+  assert.deepEqual(collectionWrites,['evidence']);
+  await assistant.locator('[data-draft-sync="synced"]').waitFor({state:'attached'});
+  await page.reload();
+  await open();
+  await checkList([embedded]);
+  await button(card(embedded),'Work with Luna').click();
+  await log.getByText('You · '+discussion,{exact:true}).waitFor();
+  await log.getByText('Luna · '+advice,{exact:true}).waitFor();
+  assert.equal(await button(assistant,'Review connection').count(),0);
+  await ask('Join those two');
   await button(assistant,'Review connection').click();
+  assert.equal(calls.length,2,'The restored discussion should resolve the two trees without another model call');
   const map=page.getByRole('dialog',{name:'Strategy map',exact:true});
   await map.getByRole('heading',{name:'Link below Engineering',exact:true}).waitFor();
   assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),unselected.id);
@@ -234,7 +266,7 @@ try{
   await button(map,'Close map').click();
   await map.waitFor({state:'hidden'});
   checkStored(true);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
   assert.deepEqual(t.errors,[]);
-  console.log('PASS Luna proposes the named trees and only Connect trees saves the reviewed Strategy map link',width);
+  console.log('PASS Join those two uses the restored discussion without a model call and only Connect trees saves the link',width);
 }finally{await t.browser.close();}

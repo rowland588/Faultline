@@ -7,7 +7,7 @@ import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
 import {emptyPlan,loadCollections,loadWork,saveWork,type Stream} from './tracker';
 import {showProof,type Proof} from './reviewFiles';
-import {buildStrategy,connect,forRoom,pickId,resultPick,routeKey,strategyLayout,validateLink,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
+import {buildStrategy,connect,forRoom,pickId,sameLinkSource,resultPick,routeKey,strategyLayout,validateLink,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
 export type Destination={join?:RouteLink;maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
@@ -15,7 +15,6 @@ type Path={expanded?:boolean;id:string;via?:RouteLink;focus?:string}[];
 type LinkRequest={above:boolean;node:string;other?:string;focus?:string};
 type Editor={progress:React.ReactNode;detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
-
 
 function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>void}){
   const {cards,width,height,W,H,split}=strategyLayout(map);
@@ -342,8 +341,8 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
       if(edge){
         // The chat proposed a route. Check both editions and the saved map
         // before offering it. Only the form's confirmation calls update.
-        if(target.id!==edge.parent||target.focus!==edge.branch||[edge.parent,edge.child].some(id=>
-          !fresh.some(r=>r.id===id&&r.revision===initial.rows.find(s=>s.id===id)?.revision))){
+        if(target.id!==edge.parent||target.focus!==edge.branch||
+          [edge.parent,edge.child].some(id=>!sameLinkSource(initial.rows,fresh,id))){
           fail('A tree has changed. Reopen the workspace.');return;
         }
         try{validateLink(first.trees,savedConfig.links,edge);}
@@ -401,8 +400,9 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
       const records=all.filter(s=>s.plan.collection?.type==='strategy');
       const before=records[0];
       if(records.length>1||before?.id!==stored?.id||before?.revision!==stored?.revision)throw Error('This map has changed. Reopen the workspace.');
-      const required=[here.id,here.via?.parent,choice?.other,remove?.child].filter(id=>id&&id!=='new');
-      if(required.some(id=>!fresh.some(r=>r.id===id&&r.revision===rows.find(s=>s.id===id)?.revision)))throw Error('A tree has changed. Reopen the workspace.');
+      const required=[here.id,here.via?.parent,choice?.other,remove?.child].filter((id):id is string=>!!id&&id!=='new');
+      if(required.some(id=>!fresh.some(r=>r.id===id&&r.revision===rows.find(s=>s.id===id)?.revision)||
+        request?.other&&!sameLinkSource(initial.rows,fresh,id)))throw Error('A tree has changed. Reopen the workspace.');
       let next:MapConfig;
       let nextPath=path;
       if(action==='master')next={...config,master:here.id};

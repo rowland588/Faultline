@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkReplacementDays, type WorkbookEdition } from '../../../colleague/dashboardEditions';
+import { applyEdition, checkReplacementDays, editionDates, type WorkbookEdition } from '../../../colleague/dashboardEditions';
+import { runQuery } from '../query';
+import { readTiny } from './tinyBook';
 import type { WorkbookProfile } from '../read';
 import { recordedDays } from '../recordedDays';
 import { CHUNK, chunkKey, Kind, MemoryStore, packChunk } from '../store';
@@ -58,6 +60,58 @@ describe('dashboard replacement coverage', () => {
         read,
       ),
     ).rejects.toThrow(/2022-01-02.*Waste/);
+  });
+
+  it('corrects output without revising a separate waste review or hiding a zero shift behind waste records', async () => {
+    const monday = { at: Date.UTC(2026, 5, 15) };
+    const tuesday = { at: monday.at + day };
+    const books = new Map<string, Awaited<ReturnType<typeof readTiny>>>();
+    async function delivery(id: string, units: number, waste: number, omitZero = false) {
+      const book = await readTiny({
+        Output: [
+          ['Date', 'Shift', 'Units'], [monday, 'Early', 43], [monday, 'Late', units],
+          [tuesday, 'Early', 27], ...(omitZero ? [] : [[tuesday, 'Late', 0]]),
+        ],
+        Waste: [
+          ['Date', 'Shift', 'Kg'], [monday, 'Early', 2.5], [monday, 'Late', waste],
+          [tuesday, 'Early', 1], [tuesday, 'Late', 0.5],
+        ],
+      }, 'Press.xlsx');
+      book.p.id = id;
+      books.set(id, book);
+      return {sourceId:id, name:book.p.name, ...editionDates(book.p, ['Output'])};
+    }
+
+    // Both reviews started from the same export. Only the output review gets a correction.
+    const issued = {active:[await delivery('issued', 18, 3)], retired:[]};
+    const incomplete = await delivery('missing', 24, 13, true);
+    const corrected = await delivery('corrected', 24, 13);
+    const check = async (edition: WorkbookEdition) => {
+      const next = applyEdition(issued, edition, 'correct');
+      await checkReplacementDays(next.retired, books.get(edition.sourceId)!.p, ['Output'],
+        async old => books.get(old.sourceId)!.p,
+        (id, sheet, fields) => {
+          const {store, p} = books.get(id)!;
+          return recordedDays(store, p, sheet, fields);
+        });
+      return next;
+    };
+    const total = async (edition: WorkbookEdition, sheet: string, column: string) => {
+      const {store, p} = books.get(edition.sourceId)!;
+      return (await runQuery(store, p, {sheet, measures:[{op:'sum', column}]})).totals[0];
+    };
+
+    // Both revisions total 43 + 24 + 27 = 94. Waste still records Tuesday Late in both.
+    expect(await total(incomplete, 'Output', 'Units')).toBe(94);
+    await expect(check(incomplete)).rejects.toThrow(/shift Late on 2026-06-16.*Output/);
+    const output = await check(corrected);
+    expect(output.retired.map(e => e.sourceId)).toEqual(['issued']);
+    expect(output.active).toEqual([corrected]);
+    expect(await total(output.active[0], 'Output', 'Units')).toBe(94);
+    expect(await total(output.active[0], 'Waste', 'Kg')).toBe(17);
+    expect(await total(issued.active[0], 'Output', 'Units')).toBe(88);
+    expect(await total(issued.active[0], 'Waste', 'Kg')).toBe(7);
+    expect(issued.retired).toEqual([]);
   });
 
   it('allows a scheduled gap but refuses to lose the previously dated field', async () => {

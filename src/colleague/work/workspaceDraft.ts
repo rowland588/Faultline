@@ -1,4 +1,6 @@
 import {treeJoin} from './treeJoin';
+import {comparison,discussionPrompt,pairPointer,type TreePair} from './treePair';
+import {activeTrees} from './strategyMap';
 import {boardReviewMessage,orderedKpis,preserveGrid} from './boardReview';
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
@@ -36,7 +38,7 @@ export type BoardQuestion={start:number;end:number;scope:string;target?:string;r
 type BoardAdvice={scope:string;end:number;request:string;reply:string;keep:boolean;order?:number[]};
 type Context={
   reference?:{boardRef?:BoardRef;boardAdvice?:BoardAdvice};
-  board?:{pendingBoard?:BoardQuestion};
+  board?:{pendingBoard?:BoardQuestion;treePair?:TreePair};
   verifySources?:()=>Promise<boolean>;
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
@@ -261,7 +263,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace();return card.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
   if(card&&!currentVersion(card,rows,owner,client))return changed;
-  const join=treeJoin(available,owner,client,words);
+  const pairContext={history,objective:ctx.objective,node:ctx.node,treePair:ctx.board?.treePair};
+  const join=treeJoin(available,owner,client,words,undefined,pairContext);
   if(join){
     if(card?.dirty)return blocked;
     if(!join.merge)return join.message;
@@ -278,6 +281,20 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!currentVersion(next,rows,owner,client)||ctx.verifySources&&!await ctx.verifySources()||signal.aborted)return changed;
     replace(next);
     return 'Review “'+draft.title+'” below. Say “save it” to add a separate Lever Tree. Both originals stay as they are.';
+  }
+  const compare=comparison(activeTrees(available,owner,client),words);
+  if(compare){
+    if(!compare.pair)return compare.message;
+    if(card?.dirty)return blocked;
+    const text=discussionPrompt(compare.pair,words);
+    if(text.length>11000)return 'These two designs are too large to compare in one reply. Which conditions should we look at?';
+    if(!await active())return changed;
+    const answer=await invokeColleague({workspace:'discussion',task:'colleague',today:todayISO(),
+      turns:[{role:'person',text,at:new Date().toISOString()}]},ctx.preview,signal,45000,false);
+    if(!await active()||ctx.verifySources&&!await ctx.verifySources()||signal.aborted)return changed;
+    if(!answer.ok||answer.calls?.length||!answer.reply.trim())return 'I couldn’t compare those trees. Please try again.';
+    if(ctx.board)ctx.board.treePair=pairPointer(compare.pair,owner,client,pairContext);
+    return answer.reply.trim();
   }
   if(card?.partialRevision){
     const {shorter,merged}=card.partialRevision;

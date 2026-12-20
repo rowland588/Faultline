@@ -1,3 +1,4 @@
+import {previousPair,type PairContext} from './treePair';
 import {customerKey} from '../../lib/customers';
 import {privateBoundary} from './commercial';
 import {outline} from './branches';
@@ -47,7 +48,7 @@ function mergeBrief(first:Stream,second:Stream):TreeJoin{
 
 // A proposed route only. MapWindow loads the latest map and asks the person
 // to review the endpoints before its normal save and revision checks.
-export function treeJoin(rows:Stream[],owner:string,client:string,words:string,config?:MapConfig):TreeJoin|undefined{
+export function treeJoin(rows:Stream[],owner:string,client:string,words:string,config?:MapConfig,context?:PairContext):TreeJoin|undefined{
   const cmd=clean(words).replace(/^luna[, ]+/,'').replace(/[.?!]+$/,'').replace(/[, ]+please$/,'');
   const intent=/^(?:(?:please|can you|could you|would you|i want to|i need to)[, ]+)*(join|link|connect|merge|combine) (.+)$/.exec(cmd);
   if(!intent||privateBoundary(cmd)||/\b(?:do not|don['’]t|not yet|save|approve|send|share|publish|delete|archive|private|customer|client|workspace)\b/.test(cmd))return;
@@ -61,6 +62,14 @@ export function treeJoin(rows:Stream[],owner:string,client:string,words:string,c
     .replace(/ together$/,'').replace(/ (?:lever\s*)?trees$/,'');
   if(!owner.trim()||!customerKey(client)||client.includes('\0'))return explicit?{message:'Choose a customer workspace first.'}:undefined;
   const trees=activeTrees(rows,owner,client);
+  const follow=/^(?:them|both|both of them|the two|these|those|those two|these two|the pair|the two of them|the same two)$/.test(body);
+  if(follow){
+    const pair=previousPair(trees,owner,client,context);
+    if(!pair)return {message:merge?'Which two saved Lever Trees should I combine? Give both full names.':clarify};
+    const [parent,child]=pair.map(tree=>({tree,point:points(tree).find(p=>p.id==='purpose')}));
+    if(!parent.point||!child.point)return {message:clarify};
+    return propose({tree:parent.tree,point:parent.point},{tree:child.tree,point:child.point},merge,config);
+  }
   // Try every split so “Health and Safety” remains one complete title.
   const pairs=[];
   for(const split of body.matchAll(/ (and|to|with|under|below|above|into|&) /g)){
@@ -76,7 +85,11 @@ export function treeJoin(rows:Stream[],owner:string,client:string,words:string,c
   }
   if(!explicit&&!pairs.length)return;
   if(pairs.length!==1)return {message:clarify};
-  const [{parent,child}]=pairs;
+  return propose(pairs[0].parent,pairs[0].child,merge,config);
+}
+
+type End={tree:Stream;point:ReturnType<typeof points>[number];number?:string};
+function propose(parent:End,child:End,merge:boolean,config?:MapConfig):TreeJoin{
   if(parent.tree.id===child.tree.id)return {message:'Choose two different Lever Trees.'};
   if(merge){
     if(parent.point.id!=='purpose'||child.point.id!=='purpose'||parent.number||child.number)

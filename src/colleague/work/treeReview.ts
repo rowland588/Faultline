@@ -12,7 +12,7 @@ const titleOf=(row:Stream)=>clean(row.title).replace(/\b(?:lever|libre)\s*tree\b
 // Both discussion and draft handoff use complete names from already scoped
 // trees. “Basics” inside “Shift basics” is one mention. “Basics and Shift
 // basics” is two. Distinct records with the same name stay ambiguous.
-export function namedTrees(rows:Stream[],words:string){
+export function namedTrees(rows:Stream[],words:string,inOrder=false){
   const text=' '+clean(words)+' ';
   const hits=rows.flatMap(row=>{
     const name=titleOf(row);
@@ -22,6 +22,7 @@ export function namedTrees(rows:Stream[],words:string){
     return spans;
   });
   const whole=hits.filter(h=>!hits.some(m=>m.start<=h.start&&m.end>=h.end&&(m.start<h.start||m.end>h.end)));
+  if(inOrder)whole.sort((a,b)=>a.start-b.start);
   return [...new Set(whole.map(h=>h.row))];
 }
 

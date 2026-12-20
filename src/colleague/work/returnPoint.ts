@@ -3,7 +3,7 @@ import {getDB} from '../../db/core';
 import {customerKey} from '../../lib/customers';
 import {hasLiveTree,type Stream} from './tracker';
 import type {WorkspaceSession} from './WorkspaceLuna';
-import type {WorkspaceDraft} from './workspaceDraft';
+import {currentVersion,type WorkspaceDraft} from './workspaceDraft';
 import {continuedBoardRequest,normal,packRequest,savedBoardRequest} from './boardRequest';
 import {savedBoardOptions} from './savedBoardOptions';
 import {referencedBoard,type BoardChat,type BoardRef} from './boardReference';
@@ -119,8 +119,13 @@ function newObjectiveTree(item:WorkspaceDraft,objective?:string){
 }
 
 function restore(p:Point,rows:Stream[]):Resume|undefined{
+  // A combined proposal has no edit base. Verify both source editions
+  // before exposing either its conversation or its draft on this device.
+  const sources=p.proposal?.mergeSources;
+  const invalidMerge=sources!==undefined&&(p.base!==undefined||p.anchor!==undefined||
+    !Array.isArray(sources)||!sources[0]||!sources[1]||!p.proposal||!currentVersion(p.proposal,rows,p.owner,p.customer));
   if(p.proposal?.fromObjective!==undefined){
-    if(p.base!==undefined||p.anchor!==undefined||!newObjectiveTree(p.proposal,p.objective))return;
+    if(invalidMerge||p.base!==undefined||p.anchor!==undefined||!newObjectiveTree(p.proposal,p.objective))return;
     const parent=p.proposal.fromObjective;
     if(!rows.some(row=>row.id===parent.id&&row.revision===parent.revision&&
       row.owner_id===p.owner&&row.customer===p.customer&&row.plan.objective===true&&hasLiveTree(row.plan)))return;
@@ -135,7 +140,7 @@ function restore(p:Point,rows:Stream[]):Resume|undefined{
   const previous=prior?.filter(pair=>referencedBoard(authorised,pair.boardRef));
   // An inaccessible current record can't supply a conversation. An unrelated
   // board from a different chat may still have an authorised destination.
-  if(p.base&&!row)return previous?.length?{at:p.at,stale:true,previousBoards:previous,session:{draft:{input:''},history:[]}}:undefined;
+  if(invalidMerge||p.base&&!row)return previous?.length?{at:p.at,stale:true,previousBoards:previous,session:{draft:{input:''},history:[]}}:undefined;
   const stale=!!row&&row.revision!==p.base?.revision;
   const item=p.proposal?{...p.proposal,base:row&&p.base?{...row,revision:p.base.revision}:undefined}:
     row?{base:row,owner:p.owner,customer:p.customer,title:row.title,plan:row.plan,dirty:false}:undefined;

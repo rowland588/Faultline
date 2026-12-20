@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work and two related trees · 20 December 2026
+
+Type different unsent ideas on two pinned objectives. Open one and compare two named Lever Trees. Reopen that same conversation and say “Join those two”. Review connection should show the first tree above the second. Connect trees should be the first write to the map. Check a changed source and a different customer cannot reuse this pair. “Merge those two” after the comparison instead offers a new draft and preserves both originals.
+
 ## Simplify a crowded board · 20 December 2026
 
 On a synced whiteboard ask “That board feels too busy. How would you simplify it without losing any measures?” Review the proposed reading order. If the figures cover different periods, say “Plan covers the whole day but good parts cover just this shift. Would you still put those together?” In the open workspace say “Make those changes” to see the new layout. Check the original lines, measures and units before saving a new edition. With no new order, the board stays as it is. In the room demo try “Simplify the busy press shop whiteboard” to see plan next to actual and time losses grouped together.

@@ -82,13 +82,16 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+const discussTrees = /^(?:luna[, ]+)?(?:compare|discuss|show me) (?:the )?(?:lever trees )?engineering and packaging reliability(?: lever trees)?$/i;
+const joinTrees = /^(?:luna[, ]+)?(?:please )?join those two(?: lever trees| trees)?$/i;
+const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
 const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -286,6 +289,21 @@ export async function demoAnswer(
       {label:'Second hour · different loaf',value:change.to+' kg'},
       {label:'Bread waste',value:change.difference+' kg '+change.direction}
     ]},words:'Bread waste was '+change.difference+' kg lower. The supervisor credits a guide adjustment. The loaf changed too. Repeat with the same loaf at comparable throughput before crediting the adjustment.'};
+  }
+  if (discussTrees.test(s)) {
+    return { ...state, playing: false, view: 'analysis', analysis: { question: treeDiscussion, rows: [
+      { label: 'Engineering', value: 'Keep critical equipment available' },
+      { label: 'Packaging reliability', value: 'Prevent repeat stops on the wrapper' },
+    ] }, words: 'Engineering sets the goal. Preventing repeat wrapper stops helps keep that equipment available. Try “Join those two”.' };
+  }
+  if (joinTrees.test(s)) {
+    if (state.view !== 'analysis' || state.analysis?.question !== treeDiscussion)
+      return { ...state, playing: false, words: 'Which two Lever Trees? Try “Compare the Engineering and Packaging reliability Lever Trees”.' };
+    return { ...state, playing: false, view: 'analysis', analysis: { question: 'Example · Review connection', rows: [
+      { label: 'Link below', value: 'Engineering' },
+      { label: 'Supporting tree', value: 'Packaging reliability' },
+      { label: 'Open on', value: 'Goal · Prevent repeat stops on the wrapper' },
+    ] }, words: 'Nothing has been saved. Choose Review connection in chat. Check the direction in the Strategy map, then choose Connect trees to save the link. A merge creates a separate draft and leaves both originals intact.' };
   }
   if (showObjectives.test(s)) {
     const question = 'Who tells the line what we decided?';

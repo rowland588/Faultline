@@ -129,7 +129,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
       if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
-      const proposal=treeJoin(rows,owner,client,words);
+      const proposal=treeJoin(rows,owner,client,words,undefined,{objective:session.objective,node,history:discussionOnly(history),treePair:session.draft.treePair});
       if(proposal?.merge)return await composeHere();
       if(proposal){
         if(item?.dirty)return 'Save or discard the current draft before connecting trees.';

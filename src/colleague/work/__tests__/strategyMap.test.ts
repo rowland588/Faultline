@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {activeTrees,buildStrategy,connect,forRoom,pickId,resultPick,strategyLayout,routeKey,type MapConfig} from '../strategyMap';
+import {sameLinkSource,activeTrees,buildStrategy,connect,forRoom,pickId,resultPick,strategyLayout,routeKey,type MapConfig} from '../strategyMap';
 import type {Plan,Stream} from '../tracker';
 
 const make=(id:string,extra:Partial<Plan>={}):Stream=>({
@@ -15,6 +15,25 @@ const graph=(config:MapConfig)=>buildStrategy(rows,'owner','Mill',config,new Map
 const trees=graph(empty).trees;
 const edge=(parent:string,child:string)=>({parent,branch:'sample',child,focus:'condition'});
 describe('Customer strategy',()=>{
+  it('checks the reviewed tree even when an edit keeps the same revision and branch IDs',()=>{
+    const current=structuredClone(rows);
+    expect(sameLinkSource(rows,current,'B')).toBe(true);
+    const renamed={...current[1],title:'A different goal'};
+    const changed=make('B',{steps:[{id:'sample',condition:'condition',what:'Release the batch'}]});
+    const renumbered=make('B',{conditions:[{id:'extra',text:'Other condition'},...rows[1].plan.conditions!]});
+    for(const replacement of [renamed,changed,renumbered]){
+      const fresh=[current[0],replacement];
+      expect(sameLinkSource(rows,fresh,'B')).toBe(false);
+      expect(sameLinkSource(rows,fresh,'A')).toBe(true);
+    }
+  });
+  it('keeps connection review on the same live owner, customer and revision',()=>{
+    for(const changed of [{...rows[0],owner_id:'other'},{...rows[0],customer:'other'},
+      {...rows[0],revision:2},make('A',{deletedOn:'today'}),rows[1]]){
+      expect(sameLinkSource(rows,[changed],'A')).toBe(false);
+    }
+  });
+
   it('can start in the middle and insert a wider goal on just one route',()=>{
     const shared=connect({master:'B',links:[edge('D','B')]},trees,edge('A','B'),undefined,true);
     expect(shared.master).toBe('A');
