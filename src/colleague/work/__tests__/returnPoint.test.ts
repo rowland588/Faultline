@@ -81,6 +81,55 @@ async function device(relay:Relay,chat?:{id:string;anchor:string}){
   const first=await journal.read([base]);
   return {journal,status,first};
 }
+const request='Turn that into a whiteboard for branch 1.1.';
+const board=():WorkspaceSession=>({
+  history:['You · Line A, waste in kg','You · '+request,'Luna · Which Lever Tree?'],draft:{input:''},
+  choice:{kind:'Lever Tree',ids:[base.id],edit:{board:true,request,versions:{[base.id]:base.revision}}}
+});
+it('restores a board question across devices without replaying a request or adding new trees',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const session=board();
+  await journal.write({...session,opening:{text:request,spoken:true,accept:vi.fn()}});
+  await journal.flush();
+  const payload=rows.get('general')!.payload;
+  expect(payload).toEqual({history:session.history,draft:session.draft,boardChoice:{turn:1,versions:{tree:3}}});
+  const laptop=await device(relay);
+  expect(laptop.first[0].session).toEqual(session);
+  const [saved]=await laptop.journal.read([base,{...base,id:'another'}]);
+  expect(saved.session.choice).toEqual(session.choice);
+  const followUp:WorkspaceSession={
+    history:[...session.history,'You · '+base.title,'Luna · Which other measures?'],
+    draft:{input:'Downtime',pendingBoard:{start:0,end:5,scope:JSON.stringify(['owner',base.customer,null,null,null]),
+      target:base.id,revision:base.revision,node:'packing'}}
+  };
+  await laptop.journal.write(followUp);
+  await laptop.journal.flush();
+  expect((await device(relay)).first[0].session).toEqual(followUp);
+});
+it('keeps the brief and unsent answer when the offered tree is no longer eligible',async()=>{
+  const journal=await make();
+  await journal.write(board());
+  for(const row of [{...base,owner_id:'other'},{...base,customer:'elsewhere'},{...base,revision:4},
+    {...base,plan:{...base.plan,deletedOn:'2026-12-19'}},{...base,plan:{...base.plan,kind:'work' as const}}]){
+    const [saved]=await journal.read([row]);
+    expect(saved.session.choice).toBeUndefined();
+    expect(saved.session.draft.input).toBe(request);
+  }
+  await journal.write({...board(),draft:{input:'Keep this text'}});
+  const [missing]=await journal.read([]);
+  expect(missing.session.draft.input).toBe('Keep this text');
+  expect(missing.session.history).toEqual(board().history);
+});
+it('does not restore a choice pointing at an approval instead of a board request',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  await journal.write(board());
+  await journal.flush();
+  const payload=rows.get('general')!.payload as {history:string[]};
+  payload.history[1]='You · Save it';
+  expect((await device(relay)).first[0].session.choice).toBeUndefined();
+});
 it('hands off an unapproved proposal across separate databases and refuses a stale write',async()=>{
   const {relay,rows}=server();
   const phone=await device(relay);

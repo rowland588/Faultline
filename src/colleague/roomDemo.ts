@@ -340,8 +340,11 @@ export async function demoAnswer(
       question: 'Which issue needs action, who owns it and when will we check back?',
       answer: '',
     };
+    const { lines, kpis } = page.board;
+    const brief = `On ${lines.join(' and ')} we track ${kpis[0]}, ${kpis[1]} and ${kpis[2]}.`;
     return { ...state, playing: false, view: 'analysis', analysis: { question: page.heading, page, rows: [] },
-      words: page.body + ' ' + page.question + ' For your own board, start in Home chat with the tree, branch and measures. Review the draft before saving it.' };
+      words: `In Home chat, type “${brief}” Then ask “Turn that into a whiteboard for branch 1.1”. ` +
+        'Check the tree and review the draft before saving it. ' + page.body + ' ' + page.question };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

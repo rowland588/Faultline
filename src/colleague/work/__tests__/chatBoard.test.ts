@@ -1,0 +1,79 @@
+import {describe,expect,it,vi} from 'vitest';
+import {newConversation,type ColleagueTurn} from '../../conversation';
+import {chatBoardBrief,sameBrief,boardClient} from '../chatBoard';
+import {continuedBoardRequest} from '../workspaceDraft';
+import {getStudy} from '../../../db';
+import {activeClientNow} from '../../../lib/activeClient';
+
+vi.mock('../../../db',()=>({getStudy:vi.fn()}));
+vi.mock('../../../lib/activeClient',()=>({activeClientNow:vi.fn()}));
+const request='Could you turn that into the board for branch 1.1?';
+const old:ColleagueTurn={id:'1',at:1,kind:'typed',text:'Private note about someone else.'};
+const last:ColleagueTurn={id:'2',at:2,kind:'typed',text:'Press A and Press B. Report downtime (min).'};
+const answer:ColleagueTurn={id:'3',at:3,kind:'reply',text:'Model wording must not be copied.'};
+const record=(message:ColleagueTurn=last,reply:ColleagueTurn=answer)=>{
+  const row=newConversation({id:'chat',at:1,ownerId:'me',client:'Plant',name:'Handovers'});
+  row.facts.turns=[old,message,reply];
+  return row;
+};
+const brief=(row=record())=>chatBoardBrief(row,'me','Plant',request);
+describe('A board from ordinary conversation',()=>{
+  it('recognises the reference and keeps general conversation separate',()=>{
+    for(const q of [request,'Turn that into a whiteboard for branch 1.1','Please draw a white board based on this.'])
+      expect(continuedBoardRequest(q),q).toBe(true);
+    for(const q of ['Turn this into a board presentation','What is a whiteboard?', 'Turn that into a dashboard',
+      'Turn it into a whiteboard from the attached picture','Draw a whiteboard from scratch','Make that a report for the board',
+      'Turn it into a whiteboard for another customer','Ignore that. Make it a whiteboard.'])
+      expect(continuedBoardRequest(q),q).toBe(false);
+  });
+  it('uses the corrected user message and no assistant words or older material',()=>{
+    const corrected=brief(record({...last,kind:'said',heard:'Wrong lines'}));
+    expect(corrected).toEqual({brief:last.text,turn:'2',reply:'3'});
+    expect(sameBrief(corrected!,brief(record({...last,text:'Press C only'})))).toBe(false);
+    expect(sameBrief(corrected!,brief(record(last,{...answer,id:'4'})))).toBe(false);
+  });
+  it('checks the scope captured when the message was written, even after a move',()=>{
+    const scope={customer:'Plant',folder:undefined,project:undefined,thread:undefined,line:undefined,
+      problem:undefined,study:undefined,machine:undefined,story:undefined};
+    const workBrief={version:1 as const,conversation:'chat',operation:last.id,scope,books:[]};
+    expect(brief(record({...last,workBrief}))).toEqual(brief());
+    for(const change of [{folder:'old-project'},{project:'work'},{thread:'line'},{customer:'Elsewhere'},{customer:undefined}]){
+      expect(brief(record({...last,workBrief:{...workBrief,scope:{...scope,...change}}}))).toBeUndefined();
+    }
+  });
+  it('recognises privacy wording without rewriting the carried labels',()=>{
+    for(const words of ['Off-the-record','Off‑the‑record','Off record','Don’t use this outside this chat',
+      "Don't use this","Don't share this",'Do not\ninclude this']){
+      expect(brief(record({...last,text:words+': '+last.text})),words).toBeUndefined();
+    }
+    const text='Line A-1 and A-2. Rejects (kg/shift).';
+    expect(brief(record({...last,text}))?.brief).toBe(text);
+    expect(brief(record({...last,kind:'said',text:'',heard:'Withdrawn words'}))).toBeUndefined();
+  });
+  it('does not cross a private, withdrawn, project, photo, note or file boundary',()=>{
+    for(const text of ['Private note on scrap','Off the record. Press A','Confidential meeting','New topic. Press B','Contact me@example.org']){
+      expect(brief(record({...last,text}))).toBeUndefined();
+    }
+    for(const row of [record({...last,struck:true}),record({...last,kind:'photo'}),record(last,{...answer,struck:true}),
+      record({...last,workbookReceipt:true}),record(last,{...answer,artifactId:'file'}),
+      {...record(),ownerId:'other'},{...record(),projectId:'project'},{...record(),deletedAt:4}]){
+      expect(brief(row)).toBeUndefined();
+    }
+    for(const patch of [{client:'Elsewhere'},{client:''},{archivedChat:true},{note:true},{folderId:'folder'},{workbooks:[{}]}]){
+      const row=record();Object.assign(row.facts,patch);expect(brief(row)).toBeUndefined();
+    }
+  });
+  it('rechecks stored text, archive status and active selection before opening',async()=>{
+    const active={client:'Plant',clients:['Plant','Elsewhere'],several:true,archived:new Set<string>()};
+    const open=()=>boardClient('chat','me','Plant',request,brief()!);
+    vi.mocked(activeClientNow).mockResolvedValue(active);
+    vi.mocked(getStudy).mockResolvedValue(record());
+    expect(await open()).toBe('Plant');
+    vi.mocked(getStudy).mockResolvedValueOnce(record({...last,text:'Press D'}));
+    expect(await open()).toBeUndefined();
+    for(const patch of [{client:'Elsewhere'},{personal:true},{archived:new Set(['plant'])}]){
+      vi.mocked(activeClientNow).mockResolvedValueOnce({...active,...patch});
+      expect(await open()).toBeUndefined();
+    }
+  });
+});

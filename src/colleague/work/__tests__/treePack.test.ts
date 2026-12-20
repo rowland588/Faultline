@@ -168,6 +168,23 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.persist).not.toHaveBeenCalled();
   });
 
+  it('keeps the branch whiteboard and blocks saving when a revision returns only a paragraph',async()=>{
+    const s=await session();
+    draw();
+    await s.send(branchAsk+' '+labels);
+    expect(s.read().plan.materials?.[0]).toMatchObject({origin:{node:'record'},pages:[{board:grid}]});
+    const original=structuredClone(s.read().plan.materials);
+    const edit='Add Downtime (min) to that board. Keep both lines and the existing measures.';
+    respond({reply:'Added downtime.',material:{title:'Line review',
+      pages:[{heading:'Shift review',body:'Record downtime in minutes for each line.'}]}});
+    expect(await s.send(edit)).toMatch(/no line-by-KPI grid|Keep earlier draft/i);
+    expect(sent(1)).toMatchObject({focus:'1.1',question:edit,prior:[{board:grid}]});
+    expect(s.read().plan.materials).toEqual(original);
+    expect(s.read().revisionBlocked).toBe(true);
+    await s.send('Save it');
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
   const study='Make me a line study for branch 1.1';
   const split='Add a location column and split bread and dough in kg';
   const grams='Actually, use grams for both';

@@ -188,6 +188,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
     if(!opening)return;
     const timer=window.setTimeout(()=>{
       if(editor.current?.value!==opening.text||!opening.accept())return;
+      if(opening.spoken)setVoice(true);
       remember?.();
       editor.current.focus({preventScroll:true});
       void sendNow.current(opening.text,opening.spoken);
@@ -245,7 +246,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
         {[calculation.rate,calculation.ceiling,calculation.contribution,calculation.comparison,calculation.question].map(line=>line&&<div key={line}>{line}</div>)}
       </section>}
       {partial&&<p>Luna · {partial}</p>}
-      {card?.(text=>void send(text),busy||listening||!!input.trim())}
+      {card?.(text=>void send(text),!!saving||busy||listening||!!input.trim())}
     </div>
     {book&&<MemoryPanel linked={branches?.[0]?.fileLinks} key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}
@@ -253,7 +254,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={saving||busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{

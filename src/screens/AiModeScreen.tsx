@@ -16,8 +16,10 @@ import { openDocumentRevision, revisionContext } from '../colleague/documentRevi
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
-import type {DesignDoor} from '../colleague/work/homeDesign';
-import {homeDesignRequest} from '../colleague/work/workspaceDraft';
+import {MyWork} from '../colleague/work/MyWork';
+import {boardClient,chatBoardBrief,sameBrief} from '../colleague/work/chatBoard';
+import type {DesignDoor,DesignRequest} from '../colleague/work/homeDesign';
+import {continuedBoardRequest,homeDesignRequest} from '../colleague/work/workspaceDraft';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
@@ -2880,6 +2882,9 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     return true;
   };
 
+  const [boardChat,setBoardChat]=useState<{cid:string;owner:string;client:string;request:DesignRequest}>();
+  const boardSource=useRef(study);
+  useLayoutEffect(()=>{boardSource.current=study;},[study]);
   const designDoor=useRef<DesignDoor>(null);
   const sending = useRef(false);
   useLayoutEffect(() => {
@@ -2905,6 +2910,41 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         if (words === undefined && !heard && editorMounted.current && sid.current === cid &&
             draftRevision.current === submittedRevision && typingRef.current.trim() === text) setBox('');
       };
+      // A follow-up can cross into the private editor only from this
+      // customer's ordinary chat. Recheck the exact turn after each read.
+      if(startedIn&&study&&viewer&&shown&&!dock&&onEnvPage&&!start&&!folderId&&!folder&&!hall&&!roomDemo&&
+        !takingDown&&!threads.length&&!workOpen&&!wbList.length&&!sourceTurn&&words===undefined&&
+        !waits.current.size&&!wbRunning.current.size&&!photoQuestion.current&&continuedBoardRequest(text)){
+        const source=chatBoardBrief(study,viewer,customer,text);
+        const read=voiceOn.current;
+        if(read)await closeVoice();
+        if(!source){
+          setSaid({text:'Please give me the lines and measures in a separate message for this customer. I’ve kept your request here.'});
+          return;
+        }
+        const valid=()=>{
+          const current=boardSource.current;
+          return current?.id===startedIn&&sameBrief(source,chatBoardBrief(current,viewer,customer,text))&&
+            editorMounted.current&&shownNow.current&&sid.current===startedIn&&
+            submittedRevision===draftRevision.current&&typingRef.current.trim()===text;
+        };
+        const client=await boardClient(startedIn,viewer,customer,text,source).catch(()=>undefined);
+        if(!valid())return;
+        if(!client){
+          setSaid({text:'Check the selected customer and the latest message. Your request is still here.'});
+          return;
+        }
+        let accepted=false;
+        setSaid(null);
+        setBoardChat({cid:startedIn,owner:viewer,client,request:{text,spoken:read,brief:source.brief,valid,
+          verify:async()=>await boardClient(startedIn,viewer,customer,text,source)===client,accept:()=>{
+          if(accepted||!valid())return false;
+          accepted=true;
+          clearSubmittedDraft();
+          return true;
+        }}});
+        return;
+      }
       // Let the existing private editor handle this first turn, including its
       // own Stop, clarification, return point and approval. Never also send
       // it to general chat, or transport a file, project or previous chat.
@@ -3816,6 +3856,10 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
           <span className="ai-head-acts nv-luna-acts" data-luna-menu>
             <MoreMenu label="More" named="More options" icon={<Icon name="more" size={20} />} cls="nv-luna-b luna-options" items={slimMenuItems} />
           </span>, barSlot)}
+        {boardChat&&shown&&viewer===boardChat.owner&&study?.id===boardChat.cid&&customerKey(customer)===customerKey(boardChat.client)&&
+          <MyWork owner={viewer} client={boardChat.client} fromChat={boardChat.request} onReturn={()=>setBoardChat(undefined)}
+            onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)}
+            onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}}/>}
         {!envCalmEmpty && !takingDown && filedSubject && chatLocation}
         {/* WHAT CHANGED WHILE YOU WERE AWAY (21 November, docs/LUNA-AGENT.md G2): she looks at her linked files by herself when she is
             opened, and says the ones that have changed — never asked */}

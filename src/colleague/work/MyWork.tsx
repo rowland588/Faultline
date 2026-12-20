@@ -71,7 +71,7 @@ function PaperPreview({children}:{children:React.ReactNode}){
   </details>;
 }
 
-export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{designRef?:React.Ref<DesignDoor>;workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
+export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{fromChat?:DesignRequest;onReturn?:()=>void;designRef?:React.Ref<DesignDoor>;workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [bin,setBin]=useState<Stream[]>([]);
@@ -99,6 +99,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
   const [continuation,offer]=useState<Resume>();
   const [storageIssue,warn]=useState('');
   const checkpoint=useCallback((thread:WorkspaceSession)=>{
+    if(thread.opening?.verify)return;
     void journal.write(thread).then(()=>warn(''),()=>warn('Couldn’t keep this draft on this device. Check other tabs and storage before leaving.'));
   },[journal]);
   const [session,setActiveThread]=useState(newSession);
@@ -152,22 +153,37 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
       if(opening){
         const saved=await journal.read(all).catch(()=>undefined);
         if(design&&((await activeClientNow()).client!==client||!dialog.current?.open))return;
+        if(n===generation.current&&design?.valid&&!design.valid()){dialog.current?.close();return;}
         if(n!==generation.current)return;
         if(!saved)warn('Can’t read drafts on this device. Saved work is still available.');
         else{
-          const pending=saved.map(point=>point.session).filter(s=>s.item?.dirty||s.draft.input.trim());
+          const inProgress=(s:WorkspaceSession)=>s.item?.dirty||s.draft.input.trim()||s.choice?.edit?.board||
+            s.draft.pendingBoard?.end===discussionOnly(s.history).length;
+          const pending=saved.map(point=>point.session).filter(inProgress);
           setThreads(new Map(pending.filter(s=>s.objective).map(s=>[s.objective||'',s])));
           setActiveThread(pending.find(s=>!s.objective)||newSession());
           if(design){
-            const unfinished=saved.find(({session:s})=>!s.objective&&(s.item?.dirty||s.draft.input.trim()||
-              s.draft.pendingBoard?.end===discussionOnly(s.history).length));
+            const unfinished=saved.find(({session:s})=>!s.objective&&inProgress(s));
             if(unfinished||journal.choices().length){
               offer(unfinished);
-              warn('There’s unfinished work here. Your new request is still in the Home chat.');
+              warn('There’s unfinished work here. Your new request is still in your chat.');
             }else{
               // Reopening, changing customers or refreshing cannot replay Send.
-              setActiveThread({...newSession(),draft:{input:design.text},opening:{...design,accept:()=>
-                n===generation.current&&!!dialog.current?.open&&design.accept()}});
+              let claimed=false;
+              const here=()=>n===generation.current&&!!dialog.current?.open;
+              setActiveThread({...newSession(),history:design.brief?['You · '+design.brief]:[],draft:{input:design.text},
+                opening:{...design,accept:()=>{
+                  if(claimed||!here())return false;
+                  claimed=true;
+                  return design.verify?true:design.accept();
+                },verify:design.verify&&asyncVerify}});
+              async function asyncVerify(signal:AbortSignal){
+                const current=await design?.verify?.(signal).catch(()=>false);
+                if(signal.aborted||!here())return false;
+                if(current&&design?.accept())return true;
+                dialog.current?.close();
+                return false;
+              }
               setAssistant('Ask');
             }
           }else if(!target)offer(saved[0]);
@@ -220,7 +236,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
       if(row){edit(row,true);return;}
     }
     if(page!=='list'){setPage(page==='preview'?'select':'list');return;}
-    if(tab==='home'||!client||!owner){dialog.current?.close();if(owner)setActiveClient(PERSONAL);return;}
+    if(tab==='home'||!client||!owner){dialog.current?.close();if(owner&&!fromChat)setActiveClient(PERSONAL);return;}
     returnTo.current=tab==='presentations'?'evidence':tab;
     setTab('home');
     setPicked(new Set());
@@ -238,6 +254,11 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
   useImperativeHandle(launch,()=>open);
   const openDesign=useRef(open);
   openDesign.current=open;
+  useEffect(()=>{
+    if(!fromChat)return;
+    const timer=window.setTimeout(()=>openDesign.current(undefined,fromChat),0);
+    return ()=>window.clearTimeout(timer);
+  },[fromChat]);
   useImperativeHandle(designRef,()=>({client,start:(request:DesignRequest)=>{
     if(owner&&client&&dialog.current&&!dialog.current.open)openDesign.current(undefined,request);
   }}),[owner,client]);
@@ -523,7 +544,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
   };
 
   return <>
-    {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
+    {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;

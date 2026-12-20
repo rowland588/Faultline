@@ -135,6 +135,10 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   useEffect(()=>show(initial),[initial]);
   const [menu,setMenu]=useState(false);
   const [reading,setReading]=useState<ShiftBrief>();
+  // A save changes rows and rechecks sources. Keep the composer, its
+  // draft and reading position mounted during that same-scope refresh.
+  const fileScope=JSON.stringify([owner,client,area]);
+  const [checkedScope,setCheckedScope]=useState<string>();
   const [files,setFiles]=useState<Evidence[]|null>();
   const [feedback,tell]=useState('');
   const [draft]=useState(emptyPlan);
@@ -149,16 +153,16 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     if(before.history!==history||before.item!==item||before.node!==node)remember();
   },[history,item,node,session,remember]);
   useEffect(()=>{rail.current?.focus();},[]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     let live=true;setFiles(undefined);setReading(undefined);
     const load=async()=>{try{
       const records=await customerFiles(client);
       const verified=await shiftBriefs(owner,client,records).catch(()=>[]);
       if(live){setFiles(records);setReading(verified[0]);}
-    }catch{if(live)setFiles(null);}};
+    }catch{if(live)setFiles(null);}finally{if(live)setCheckedScope(fileScope);}};
     void load();
     return ()=>{live=false;};
-  },[client,owner,area,rows]);
+  },[client,owner,area,rows,fileScope]);
   const review=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
   const findings=useReviewEvidence(client,owner,view==='Briefing');
   const updates=useMemo(()=>workSources(rows,owner,customerKey(client))
@@ -172,7 +176,16 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     const [sameVersion,latest]=await Promise.all([workspaceUnchanged(owner,client,savedItems,signal),files?customerFiles(client):null]);
     if(!sameVersion||signal?.aborted)return false;
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
-    return (await activeClientNow()).client===client&&(!latest||signature(latest)===signature(files||[]));
+    if((await activeClientNow()).client!==client||latest&&signature(latest)!==signature(files||[]))return false;
+    // Check the original message again after the workspace read. Only now
+    // may we clear the chat composer and checkpoint its private brief.
+    const opening=session.opening;
+    if(opening?.verify){
+      if(!signal||!await opening.verify(signal)||signal.aborted||opening!==session.opening)return false;
+      session.opening=undefined;
+      remember();
+    }
+    return true;
   };
   // Discuss the tree visible beside the chat, including proposed wording.
   // The preview identity is local to this read and never becomes a save target.
@@ -264,7 +277,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
         {edition&&revisionChoice(edition)}
       </div>}
-      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
+      {checkedScope!==fileScope?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving||files===undefined} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>
