@@ -6,7 +6,7 @@ import type {Finding} from './collection';
 import {studyMethod} from './studyDesign';
 import {previewExplanation,draftExplanation,objectiveMessage,requestedPoint,sameFindings} from './objectives';
 import {manufacturingBrief} from '../manufacturing';
-import {connect,combined,indexFor,stamp,linkGuide,materialGuide,LinkError} from './workspaceLinks';
+import {connect,combined,indexFor,references,stamp,linkGuide,materialGuide,LinkError,type Index} from './workspaceLinks';
 import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
@@ -138,6 +138,14 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     return result.reply;
   };
   const stored=(base:Stream):WorkspaceDraft=>({base,owner,customer,title:base.title,plan:base.plan,dirty:false});
+  // Branch destinations live on the tree itself. Only load the external
+  // index for work that needs it. Even missing references produce a row in
+  // references(), so an unavailable source still gets a full freshness check.
+  const draftIndex=(d:WorkspaceDraft,resolve=false)=>{
+    const empty:Index={rows:[],findings:[],sources:[]};
+    if(owner&&client&&!resolve&&!d.used?.length&&!references(d.plan,empty).length)return empty;
+    return indexFor(owner,client,rows);
+  };
   const extend=async(d:WorkspaceDraft,raw:string)=>{
     const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
     const material=data.material??data.changes?.material;
@@ -145,7 +153,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!data.links?.length&&!data.combine&&!material)return d;
     let plan=d.plan;
     const row=()=>({id:d.base?.id||'',title:d.title,owner_id:owner,customer,revision:(d.base?.revision||0)+1,plan});
-    const index=await indexFor(owner,client,rows);
+    const index=await draftIndex(d,!!(data.links?.length||data.combine||ctx.selected?.length));
     if(!await active())throw Error();
     if(d.linkStamp&&stamp(plan,index)!==d.linkStamp)throw new LinkError('The linked work changed. Reopen it before continuing.');
     const linked=connect(row(),index,data.links??[]);
@@ -204,7 +212,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(card.mapPages&&(!document||document.origin?.pages?.length!==document.pages.length))
       return 'Choose a branch for each page in Review draft before saving.';
     if(card.linkStamp){
-      const index=await indexFor(owner,client,rows);
+      const index=await draftIndex(card);
       if(stamp(card.plan,index)!==card.linkStamp||!sameFindings(card.used||[],index.findings))
         return 'A linked item has changed. Reopen the saved version and check the links first.';
     }

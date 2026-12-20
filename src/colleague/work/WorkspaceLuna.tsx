@@ -21,7 +21,7 @@ import {customerFiles} from './CustomerFiles';
 import {shiftBriefs,type ShiftBrief} from './shiftBrief';
 import {ShiftReading} from './ShiftReading';
 import {dayContext,reviewAnswer,type Evidence} from './briefing';
-import {emptyPlan,workspaceRows,type Stream} from './tracker';
+import {emptyPlan,workspaceUnchanged,type Stream} from './tracker';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
 import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focus} from './workspaceReview';
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
@@ -29,7 +29,6 @@ import './workspaceLuna.css';
 
 export type WorkspaceSession={objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
-const revision=(rows:Stream[])=>JSON.stringify(rows.map(r=>[r.id,r.revision]).sort());
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
 export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
@@ -161,11 +160,12 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const meeting=updates.map(({summary,proof,missing,unlinked})=>({...summary,unlinked,evidenceLinks:proof.length+missing}));
   const brief=JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
     workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
-  const check=async()=>{
+  const check=async(signal?:AbortSignal)=>{
     if(!files&&files!==null)return false;
-    const [saved,latest]=await Promise.all([workspaceRows(owner,client),files?customerFiles(client):null]);
+    const [sameVersion,latest]=await Promise.all([workspaceUnchanged(owner,client,savedItems,signal),files?customerFiles(client):null]);
+    if(!sameVersion||signal?.aborted)return false;
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
-    return (await activeClientNow()).client===client&&revision(savedItems)===revision(saved.filter(r=>!r.plan.deletedOn))&&(!latest||signature(latest)===signature(files||[]));
+    return (await activeClientNow()).client===client&&(!latest||signature(latest)===signature(files||[]));
   };
   const reviewDesign=(words:string)=>designReview(rows,owner,customerKey(client),words,discussionOnly(history));
   const answer=(command:string,raw?:string)=>{

@@ -20,7 +20,7 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
   remember?:()=>void;draft?:TalkDraft;branches?:BranchFacts;scope?:string;
-  quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:()=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+  quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:(signal?:AbortSignal)=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -95,9 +95,18 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
     setHistory(h=>[...h,pending.personal?'Saved in My work.':work?'Draft updated. Choose Save workstream to keep it.':'Applied to draft. Save tree to keep it.']);
     setPending(undefined);setInfo('');
   };
+  // A pending workspace check can finish after Stop, even if its transport
+  // cannot be cancelled. Release the composer now and retire its result.
+  const interrupt=()=>{
+    const controller=request.current;
+    if(!controller||saving)return;
+    request.current=undefined;
+    controller.abort();
+    setBusy(false);stream('');
+  };
   const send=async(value:string,read=voice,rewriteKey?:string)=>{
     const question=value.trim();
-    if(!question||busy||latest.current!==plan)return;
+    if(!question||saving||busy||request.current||latest.current!==plan)return;
     follow.current=true;
     setInfo('');
     const command=question.toLowerCase().replace(/[.!?]+$/,'').replace(/^luna,? +/,'');
@@ -116,18 +125,23 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
     }
     muted.current=false;
     const controller=new AbortController();request.current=controller;
+    const isCurrent=()=>request.current===controller&&!controller.signal.aborted;
     showAsked(question);
     setBusy(true);setPending(undefined);
     try{
-      if(checkSnapshot && !await checkSnapshot()){
-        setInfo(scope?'Saved work changed or is unavailable. Refresh before continuing.':'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
+      if(checkSnapshot){
+        let valid=false;
+        try{valid=await checkSnapshot(controller.signal);}catch{ /* An unavailable snapshot also blocks this request. */ }
+        if(!isCurrent())return;
+        if(!valid){
+          setInfo(scope?'Saved work changed or is unavailable. Refresh before continuing.':'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
+        }
       }
-      if(controller.signal.aborted)return;
       const notes=(book||daily)?quickAnswer(command,daily??recall(plan,current?.id)):undefined;
       const immediate=quickReview?.(command,question)||await compose?.(question,controller.signal,message=>{
-        if(!controller.signal.aborted&&request.current===controller)stream(message);
+        if(isCurrent())stream(message);
       })||(branches&&inspectBranch(command,branches,notes))||notes;
-      if(controller.signal.aborted)return;
+      if(!isCurrent())return;
       if(immediate){
         setHistory(h=>[...h,'You · '+question,'Luna · '+immediate]);setInput('');
         if(read&&!muted.current)say(immediate);
@@ -137,9 +151,9 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
       if(text.length>220000){setInfo('This draft is too large to discuss in one request.');return;}
       const turns=(text.match(/[\s\S]{1,11000}/gu)||[]).map(part=>({role:'person' as const,text:part,at:new Date().toISOString()}));
       const result=await invokeColleague({task:'colleague',today:todayISO(),turns,spoken:read,...(brief&&scope?{workspace:'discussion' as const}:{})},brief?(part)=>{
-        if(!controller.signal.aborted&&!/^[`{[]/.test(part.trim()))stream(part);
+        if(isCurrent()&&!/^[`{[]/.test(part.trim()))stream(part);
       }:undefined,controller.signal,45000,!(brief&&scope));
-      if(controller.signal.aborted)return;
+      if(!isCurrent())return;
       if(latest.current!==plan||target.current!==selected){setInfo('The draft changed while Luna was answering. Ask again.');return;}
       if(!result.ok||result.calls?.length){setInfo('Luna could not answer. Try again. No changes made.');return;}
       if(brief){
@@ -161,7 +175,7 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
       setInput('');
       if(answer.notes.length)setPending({...answer,base:plan,title,entry:work?.entry});
       if(read&&!muted.current)say(response);
-    }catch{if(!controller.signal.aborted)setInfo('Could not reach Luna. Nothing changed.');}
+    }catch{if(isCurrent())setInfo('Could not reach Luna. Nothing changed.');}
     finally{if(request.current===controller){request.current=undefined;stream('');setBusy(false);}}
   };
   const talk=async()=>{
@@ -173,10 +187,7 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
       if(heard.trouble||!heard.words.trim()){setInfo(heard.trouble?troubleSaid(heard.trouble):'Nothing heard. Try again or type.');return;}
       setVoice(voice);setInput(heard.words);await send(heard.words,voice);return;
     }
-    if(request.current){
-      request.current.abort();request.current=undefined;
-      setBusy(false);stream('');
-    }
+    interrupt();
     const Rec=recognitionOf(window);
     if(!Rec){setInfo('Use the microphone on your keyboard or type here.');return;}
     stop();setInfo('');setPreview(undefined);
@@ -235,7 +246,7 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
         muted.current=voice;
         setVoice(!voice);
       }}>{voice?'Mute':listening?'Speak reply':'Read aloud'}</button>
-      {saving?<span role="status">Saving…</span>:busy?<button type="button" disabled={!request.current} onClick={()=>request.current?.abort()}>Working… Stop</button>:<button type="button" className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
+      {saving?<span role="status">Saving…</span>:busy?<button type="button" disabled={!request.current} onClick={interrupt}>Working… Stop</button>:<button type="button" className="mw-main" disabled={listening||!input.trim()} onClick={()=>void send(input)}>Send</button>}
     </div>
   </section>;
 }

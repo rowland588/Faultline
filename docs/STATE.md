@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Keep the next edit during a slow workspace check · 20 December 2026
+
+On d97ba693 a single change to the escalation log downloaded all plans twice, even with no linked evidence. With a simulated 240 ms delay on each workstream read, the request and revision took 1,145 ms at 390 px and 1,543 ms at 1440 px. These are single controlled browser samples. Workspace chat now checks owner, customer, revision and membership without loading the contents again. Linked evidence, selected findings and factual summaries retain their source checks. Stop cancels a pending check without clearing the draft. A delayed relay read cannot roll back an edit acknowledged by another tab during that read.
+
+Check luna-tree-pack, luna-device-handoff, luna-my-work and luna-thread-voice with synthetic records. Include draftIndex and returnPoint tests. The delayed relay case failed before the change and passed after it. Preserve the separate gates for actual device sync and model quality.
+
 ## Less work before Luna starts a reply · 20 December 2026
 
 A cold hello exceeded 2.5 seconds in a local browser run. A new chat now stores the greeting and its local answer together with its original line, operation and reply reference. Notes, walks and existing chats keep their own handling. In a synthetic 32-turn chat, the 16 closed reply menus read all problems and actions twice while saving a question and pending reply. Defer action controls until opened and retain them for the rest of that reply’s lifetime. Use local 24-hour time and derive standing artifacts from the screen’s existing study read. Conversation context reuses the input rows for one turn only. Customer files keep an independent final selection check. Mounted customer selectors share only overlapping reads of the same database version. Project drafts request the server owner exception only if an otherwise eligible draft needs it.

@@ -54,6 +54,32 @@ export async function loadCollections(owner:string,client:string) {
 export function workspaceRows(owner:string,client:string){
   return readStreams(owner,client,'workspace');
 }
+// Sending a question only needs to know whether the workspace still has
+// the same live plans. Don't download the plans, materials or private notes.
+type Version=Pick<Stream,'id'|'revision'|'owner_id'|'customer'>;
+type Summary=Version & {removed:string|null;collection_type:string|null};
+export async function workspaceUnchanged(owner:string,client:string,expected:Stream[],signal?:AbortSignal){
+  const db=await guard(owner,client);
+  const customer=customerKey(client);
+  const query=db.from(table)
+    .select('id,owner_id,customer,revision,removed:plan->>deletedOn,collection_type:plan->collection->>type')
+    .eq('owner_id',owner).eq('customer',customer).order('updated_at',{ascending:false});
+  if(signal)query.abortSignal(signal);
+  const {data,error}=await query;
+  if(error||!data||signal?.aborted)return false;
+  const pending=new Map(expected.map(s=>[s.id,s.revision]));
+  if(pending.size!==expected.length||expected.some(s=>s.owner_id!==owner||s.customer!==customer))return false;
+  for(const row of data as (Summary|Stream)[]){
+    if(row.owner_id!==owner||row.customer!==customer)return false;
+    if(!('plan' in row)&&(row.removed===undefined||row.collection_type===undefined))return false;
+    const removed='plan' in row ? row.plan.deletedOn : row.removed;
+    const type='plan' in row ? row.plan.collection?.type??null : row.collection_type;
+    if(removed||type!==null&&type!=='studio')continue;
+    if(!pending.has(row.id)||pending.get(row.id)!==row.revision)return false;
+    pending.delete(row.id);
+  }
+  return pending.size===0;
+}
 async function readStreams(owner:string,client:string,collections:boolean|'workspace'):Promise<Stream[]> {
   const db=await guard(owner,client);
   const {data,error}=await db.from(table).select('*').eq('owner_id',owner).eq('customer',customerKey(client)).order('updated_at',{ascending:false});
