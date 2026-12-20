@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {invokeColleague} from '../../colleagueAsk';
 import * as tracker from '../tracker';
-import {compose,type WorkspaceDraft} from '../workspaceDraft';
+import {compose,type Choice,type WorkspaceDraft} from '../workspaceDraft';
 
 vi.mock('../../colleagueAsk',()=>({invokeColleague:vi.fn()}));
 vi.mock('../../../lib/activeClient',()=>({activeClientNow:async()=>({client:'Plant'})}));
@@ -39,11 +39,11 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
   const other={...tree,id:'dispatch',title:'Dispatch',plan:{...tree.plan,outcome:'OTHER TREE'}};
   const history:string[]=[];
   const rows=[other,tree],boardState={};
-  let current:WorkspaceDraft|undefined;
+  let current:WorkspaceDraft|undefined,choice:Choice|undefined;
   const persist=vi.fn(async(d:WorkspaceDraft)=>({...(d.base??{id:'doc',customer:d.customer,owner_id:d.owner,title:d.title}),plan:d.plan,revision:(d.base?.revision??0)+1}));
   const send=async(words:string,edition?:string)=>{
     const reply=await compose({owner:'owner',client:'Plant',rows,board:boardState,current,history,persist,edition,
-      preview:vi.fn(),replace:d=>{current=d;}},words,new AbortController().signal);
+      choice,choose:next=>{choice=next;},preview:vi.fn(),replace:d=>{current=d;}},words,new AbortController().signal);
     if(reply)history.push('You · '+words,'Luna · '+reply);
     return reply;
   };
@@ -52,7 +52,7 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
     expect(current?.base?.title).toBe(opening);
   }
   expect(ask).not.toHaveBeenCalled();
-  return {tree,other,rows,boardState,send,persist,history,read:()=>current!};
+  return {tree,other,rows,boardState,send,persist,history,choice:()=>choice,read:()=>current!};
 }
 
 describe('Draft materials from a saved Lever Tree outside the objective desk',()=>{
@@ -217,6 +217,73 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.persist).not.toHaveBeenCalled();
   });
 
+  async function chooseSavedBoard(olderTitle:string){
+    const s=await savedBoardSession();
+    const older=savedBoard();
+    older.id='older-board';
+    older.title=olderTitle;
+    older.origin={...older.origin!,revision:5};
+    older.pages[0].body='Review each line before handover.';
+    const newer=s.tree.plan.materials![1].pages[0];
+    newer.body='PRIVATE newer board';
+    newer.board={lines:['Filling'],kpis:['Downtime (min)']};
+    s.tree.plan.materials!.push(older);
+    const originals=structuredClone(s.rows);
+    expect(await s.send(savedEdit)).toBeTruthy();
+    expect(s.choice()).toEqual({kind:'whiteboard',ids:[s.tree.id],edit:{
+      board:true,request:savedEdit,versions:{[s.tree.id]:s.tree.revision}
+    }});
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.persist).not.toHaveBeenCalled();
+    expect(s.rows).toEqual(originals);
+    return {s,older,originals};
+  }
+
+  it.each(['Handover review','Line review'])('uses only the chosen older board titled “%s”',async title=>{
+    const {s,older,originals}=await chooseSavedBoard(title);
+    const ambiguous=title==='Line review';
+    if(ambiguous){
+      const offered=s.choice();
+      expect(await s.send(title)).toBeTruthy();
+      expect(s.choice()).toEqual(offered);
+      expect(ask).not.toHaveBeenCalled();
+      expect(s.persist).not.toHaveBeenCalled();
+    }
+    const revised={lines:['Blending','Packing'],kpis:['Output (units)','Waste (g)']};
+    respond({reply:'Updated the line and unit.',material:{title,
+      pages:[{heading:'Shift review',body:older.pages[0].body,board:revised}]}});
+    await s.send(ambiguous?title+' · Revision 5':title);
+    expect(s.choice()).toBeUndefined();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(sent(0)).toMatchObject({objective:s.tree.title,focus:'1.1',question:savedEdit,discussion:[],
+      prior:[{body:older.pages[0].body,board:grid}]});
+    expect(s.read()).toMatchObject({base:s.tree,dirty:true,materialDraft:true});
+    const [draft,...previous]=s.read().plan.materials!;
+    expect(draft).toMatchObject({origin:{node:'record',subject:issuingStep,revision:8},pages:[{board:revised}]});
+    expect(previous).toEqual(s.tree.plan.materials);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('stops if the tree changed while choosing a saved board',async()=>{
+    const {s,older}=await chooseSavedBoard('Handover review');
+    s.rows[1]={...s.tree,revision:s.tree.revision+1};
+    expect(await s.send(older.title)).toMatch(/changed|reopen|refresh/i);
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.read()?.dirty).toBeFalsy();
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('cancels a saved board choice without sending pages or writing',async()=>{
+    const {s,originals}=await chooseSavedBoard('Handover review');
+    expect(await s.send('Cancel')).toMatch(/cancel/i);
+    expect(s.choice()).toBeUndefined();
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.read()?.dirty).toBeFalsy();
+    expect(s.persist).not.toHaveBeenCalled();
+    expect(s.rows).toEqual(originals);
+  });
+
   it('takes the latest revision only on request and only within the same board',async()=>{
     const s=await savedBoardSession();
     const earlier=savedBoard();
@@ -226,6 +293,7 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     s.tree.plan.materials!.push(earlier);
     await s.send(savedEdit);
     expect(ask).not.toHaveBeenCalled();
+    await s.send('Cancel');
     respond({reply:'Revised',material:{title:'Line review',
       pages:[{heading:'Shift review',body:'Mark the gap.',board:grid}]}});
     await s.send(savedEdit.replace('saved whiteboard','latest saved whiteboard'));

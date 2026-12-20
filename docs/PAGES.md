@@ -2,7 +2,7 @@
 
 ## Revise a saved whiteboard from chat · 20 December 2026
 
-Ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. Change Mixing to Blending and Waste (kg) to Waste (g).” Check that Packing and Output (units) remain on the blank board and the header names the selected tree. Save once. Return to the same chat. The original kg board and new g board should both be in Documents. Only the labels on the new blank template change. No historical reading is converted. If several editions of the same board exist, ask for the latest whiteboard on that branch. Open a specific edition in Documents for a different board or a pack.
+Ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. Change Mixing to Blending and Waste (kg) to Waste (g).” Check that Packing and Output (units) remain on the blank board and the header names the selected tree. Save once. Return to the same chat. The original kg board and new g board should both be in Documents. Only the labels on the new blank template change. No historical reading is converted. If several editions of the same board exist, ask for the latest whiteboard on that branch. When several boards match, choose a title and revision right in the conversation. Cancel leaves every edition unchanged. Use Documents for multipage packs.
 
 ## Continue a board brief in chat · 20 December 2026
 

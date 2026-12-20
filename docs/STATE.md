@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Choose an earlier whiteboard in conversation · 20 December 2026
+
+On 682e3812 two different boards on the same branch sent Rowland to Documents. Now the private workspace offers the titles and revisions directly. Keep the request when the workspace closes. On return check the same customer, named tree, branch and version before showing choices. Only send the selected board page, without the answer key or other editions. Preserve the previous boards on explicit save. Keep “latest” automatic only when the ordering and title are unambiguous. Test luna-choose-board at 390 with --resume and at 1440, plus the existing single-board and room demo journeys. See #221 for results and outstanding provider and device checks.
+
 ## Revise a saved whiteboard from chat · 20 December 2026
 
 On 226195e0 a request to revise the saved whiteboard went to general chat with no branch or prior grid. A direct request on Home, in ordinary customer chat or in the private workspace now resolves one named Lever Tree and numbered branch. Only a single board page with the original branch subject is eligible. Keep trainer answers, chat history and unrelated documents out. Multiple editions require an explicit latest request and matching titles with unambiguous revisions. Preserve the earlier edition, including its original units. Keep the existing selection flow for multipage documents. Run luna-revise-board at 390 and 1440 and check the room demo with “Build a Tier 1 whiteboard”. See #221 for release evidence and unresolved device and provider checks.

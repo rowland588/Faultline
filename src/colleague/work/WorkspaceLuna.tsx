@@ -1,4 +1,5 @@
 import {eligibleTrees} from './treeTarget';
+import {boardLabel,savedBoardOptions} from './savedBoardOptions';
 import {recentReview,designReview,homeTreeReview} from './treeReview';
 import {discussionOnly,workspaceImpact,objectiveQuestion,objectiveReview} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
@@ -52,6 +53,15 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   const source=item?.base&&item.plan.kind==='tree'&&!item.plan.removedTree&&currentVersion(item,savedItems,owner,client)?item:undefined;
   const accepts=source?.base?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
   const [node,setNode]=useState(session.node||'purpose');
+  const boardChoices=useMemo(()=>{
+    if(choice?.kind!=='whiteboard'||!choice.edit||choice.ids.length!==1||!owner||!customerKey(client))return;
+    const trees=eligibleTrees(savedItems.filter(r=>r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn));
+    const options=savedBoardOptions(trees,choice.edit.request);
+    if(!options?.boards.length||options.tree.id!==choice.ids[0]||
+      options.tree.revision!==choice.edit.versions[options.tree.id]||
+      session.objective&&(session.objective!==options.tree.id||node!==options.point.id))return;
+    return options.boards;
+  },[choice,savedItems,owner,client,session.objective,node]);
   const [thinking,wait]=useState(false);
   const point=(id:string)=>{session.node=id;setNode(id);};
   const assignPage=(draft:WorkspaceDraft,page:number,id:string)=>{
@@ -92,6 +102,12 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);
     try{
+      const composeHere=()=>compose({board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+        lock(true);
+        try{return await persist(draft);}finally{lock(false);}
+      }},words,signal);
+      // A board title is a selection, even if it reads like a request.
+      if(choice?.kind==='whiteboard')return await composeHere()??'Choose a listed whiteboard or cancel.';
       // Answer from the saved version. A side question must not move an open
       // draft, select an excerpt, or retarget the next edit.
       if(!item&&homeTreeReview(words)&&!reviewDesign(words))
@@ -122,10 +138,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       }
       // A new draft has no saved record for compose to target yet.
       if(item?.dirty&&!item.base&&item.plan.kind==='tree'&&currentVersion(item,savedItems,owner,client)&&reviewDesign(words))return;
-      return await compose({board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
-        lock(true);
-        try{return await persist(draft);}finally{lock(false);}
-      }},words,signal);
+      return await composeHere();
     }catch(e){
       if(e instanceof LinkError)return e.message+' No changes applied.';
       return 'I couldn’t confirm that. Your current version is intact. Refresh before retrying a save.';
@@ -201,6 +214,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       objective&&node!=='purpose'?node:undefined,visible?.id);
   };
   const answer=(command:string,raw?:string)=>{
+    if(choice?.kind==='whiteboard')return;
     if((objective||source)&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;
@@ -288,7 +302,13 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
             {item.materialDraft&&material&&<DraftPages material={material}/>}</>}
           <button type="button" disabled={disabled} onClick={()=>send('Discard draft')}>Discard earlier draft</button>
         </section>}
-        {choice?<article className="wa-result" aria-label="Choose saved work">
+        {choice?.kind==='whiteboard'?<article className="wa-result" aria-label="Choose a whiteboard">
+          {boardChoices?boardChoices.map(board=>{
+            const label=boardLabel(board);
+            return <button type="button" key={board.id} disabled={disabled} onClick={()=>send(label)}>{label}</button>;
+          }):<p role="status">The saved boards have changed. Refresh the workspace and ask again.</p>}
+          <button type="button" disabled={disabled} onClick={()=>send('Cancel')}>Cancel</button>
+        </article>:choice?<article className="wa-result" aria-label="Choose saved work">
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send(choice.edit?r.title:'Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">

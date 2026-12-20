@@ -1,6 +1,6 @@
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
-import {pageVisual} from './pageVisual';
+import {boardLabel,resolveBoards,savedBoardOptions} from './savedBoardOptions';
 import {normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
 export {continuedBoardRequest} from './boardRequest';
 import {homeTreeReview,namedTrees,recentReview,reviewScope} from './treeReview';
@@ -33,7 +33,7 @@ type Context={
   board?:{pendingBoard?:BoardQuestion};
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
-  boardTarget?:string;targeted?:boolean;choice?:Choice;choose?:(next?:Choice)=>void;
+  chosenBoard?:string;boardTarget?:string;targeted?:boolean;choice?:Choice;choose?:(next?:Choice)=>void;
   owner:string;client:string;rows:Stream[];history:string[];current?:WorkspaceDraft;
   replace:(d?:WorkspaceDraft)=>void;
   persist:(draft:WorkspaceDraft)=>Promise<Stream>;
@@ -188,6 +188,23 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const changed='The saved version has changed. Close this draft and reopen the latest version.';
   // Resolve the answer locally against the exact offered records. A title
   // can itself look like a command. Never treat a selection as a write.
+  if(ctx.choice?.kind==='whiteboard'){
+    const {ids,edit}=ctx.choice;
+    if(/^cancel$/i.test(cmd)){ctx.choose?.();return 'Cancelled.';}
+    if(card?.dirty)return blocked;
+    const options=edit?.board&&savedBoardOptions(available,edit.request);
+    if(!edit||!options||options.boards.length<2||ids.length!==1||options.tree.id!==ids[0]||
+       edit.versions[ids[0]]!==options.tree.revision||ctx.objective&&(ctx.objective!==ids[0]||options.point.id!==ctx.node)){
+      ctx.choose?.();
+      return changed;
+    }
+    const matches=options.boards.filter(m=>same(boardLabel(m),words)||same(m.title,words));
+    if(matches.length!==1||save.test(cmd)||privateBoundary(words))
+      return 'Choose the board by title and revision, or say “cancel”.';
+    const reply=await compose({...ctx,choice:undefined,chosenBoard:matches[0].id},edit.request,signal);
+    if(!signal.aborted)ctx.choose?.();
+    return reply;
+  }
   if(ctx.choice&&!open){
     const {kind,ids}=ctx.choice;
     if(/^cancel$/i.test(cmd)||ctx.choice.edit&&privateBoundary(cmd)){ctx.choose?.();return 'Cancelled.';}
@@ -282,29 +299,17 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   if(revision){
     if(card?.dirty)return blocked;
     if(ctx.edition||ctx.selected?.length||ctx.targeted)return 'Finish the selected pages or findings first. Your saved board is unchanged.';
-    const title=(s:string)=>s.replace(/\s*lever\s*tree\s*$/i,'').trim();
-    const trees=eligibleTrees(available).filter(t=>revision.title&&same(title(t.title),revision.title));
-    if(trees.length!==1||(cmd.match(/\blever\s*tree\b/gi)||[]).length!==1)
-      return 'Which tree and branch hold the board? Give the full name, for example “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree”.';
-    const [tree]=trees;
-    const point=requestedPoint(tree.plan,cmd,'');
-    const branches=[...cmd.matchAll(/\b(?:branch|step|condition|point)\s+(\d+(?:\.\d+)*)/gi)];
-    if(!point||branches.some(b=>b[1]!==point.key)||point.id==='purpose'||ctx.objective&&(tree.id!==ctx.objective||point.id!==ctx.node))
-      return 'Check the branch number and open the matching objective before revising the board.';
-    const matches=(tree.plan.materials||[]).filter(m=>m.origin?.node===point.id&&m.pages.some(p=>p.board));
-    if(!matches.length)return 'I couldn’t find a saved whiteboard there. Check the branch or ask me to draw a new board.';
-    const [saved]=matches;
-    if(matches.length>1&&(!revision.latest||matches.some(m=>!same(m.title,saved.title))||
-      matches.slice(1).some(m=>!m.origin||!saved.origin||!(m.origin.revision<saved.origin.revision))))
-      return 'There are several boards here. Open the edition in Documents or specify the latest edition of the same board.';
-    if(!saved.id||!Number.isInteger(saved.origin?.revision)||saved.origin?.subject!==point.text||saved.origin.revision>tree.revision||
-      saved.pages.length!==1||saved.origin.pages?.length||!pageVisual(saved.pages[0]).board)
-      return 'I couldn’t confirm a single board for the current branch. Check the original edition in Documents.';
-    if(revision.tier){
-      const tiers=[...(saved.title+' '+saved.pages[0].heading).matchAll(/\b(?:tier[ -]?|T)(\d+)\b/gi)];
-      if(!tiers.length||tiers.some(t=>t[1]!==revision.tier))
-        return 'I couldn’t confirm that tier. Check the board title in Documents before revising it.';
+    const options=resolveBoards(available,words);
+    if(typeof options==='string')return options;
+    const {tree,point,boards}=options;
+    if(ctx.objective&&(tree.id!==ctx.objective||point.id!==ctx.node))
+      return 'Open the matching objective before revising the board.';
+    if(boards.length>1&&!ctx.chosenBoard){
+      ctx.choose?.({kind:'whiteboard',ids:[tree.id],edit:{board:true,request:words,versions:{[tree.id]:tree.revision}}});
+      return 'Which whiteboard on '+tree.title+' · '+point.key+' should I revise? Choose a title and revision.';
     }
+    const saved=ctx.chosenBoard?boards.find(m=>m.id===ctx.chosenBoard):boards[0];
+    if(!saved)return changed;
     pagesFor={tree,node:point.id,saved,discussion:[]};
   }else if(answering){
     if(waiting.scope!==scope||ctx.edition||ctx.selected?.length||card?.dirty)return changed;

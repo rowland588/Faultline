@@ -35,7 +35,8 @@ describe('Luna audience demonstration', () => {
     );
     expect(demo.words).toContain(
       '“Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. ' +
-      'Change Mixing to Blending and Waste (kg) to Waste (g).” Review the tree, line names and units before saving.',
+      'Change Mixing to Blending and Waste (kg) to Waste (g).” If several boards match, choose the title and revision in chat. ' +
+      'Check the tree, line names and units in the preview before saving.',
     );
     expect(demo.analysis.page.board).toEqual({
       lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'],
