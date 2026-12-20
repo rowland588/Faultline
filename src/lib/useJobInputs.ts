@@ -6,7 +6,10 @@
  * it was the board's alone. */
 import { isMethodAnswer } from './methodSheet';
 import { useEffect, useState } from 'react';
-import type { Project, Workspace } from '../types';
+import type { Case, Project, Workspace } from '../types';
+import type { ToolStudy } from './study';
+import type { Placed } from './activeClient';
+import { belongsTo } from './fishbone';
 import { inProject } from '../db/projects';
 import {
   listAssets, listMaterials, listPrograms, listStudies, listTestItems, listTests, listPaceTodos, listTargets, listReadings,
@@ -20,7 +23,7 @@ import { loadProblems, viewsOf } from './useProblems';
 import { currentLosses, lossCardLine, studyHref } from './studyLinks';
 import { linesOnTarget } from './onTarget';
 import { todayISO } from './weeks';
-import { sixmProblemOf, type JobInput, type PacedInput, type SixMProblem } from './portfolio';
+import { problemCheckOf, sixmProblemOf, type JobInput, type PacedActionInput, type PacedInput, type SixMProblem } from './portfolio';
 
 export interface JobInputs { gate: JobInput[]; paced: PacedInput[] }
 
@@ -99,6 +102,41 @@ export async function loadJobInputs(
   }));
   const [gate, paced] = await Promise.all([gates, boards]);
   return { gate, paced };
+}
+
+export interface ActionInputs { gate: JobInput[]; paced: PacedActionInput[] }
+
+/** A briefing needs the actions owed, not a new analysis of each problem.
+ * Keep commissioning's full reader. Boards and trees still owe materials,
+ * programs and log checks. Only boards can also owe a closed case's check. */
+export async function loadActionInputs(
+  projects: readonly Project[],
+  snapshot: { todos: PaceTodoRow[]; checks: readonly Case[]; studies?: readonly ToolStudy[] },
+  keep: (record: Placed) => boolean,
+): Promise<ActionInputs> {
+  const gates = loadJobInputs(projects.filter(p => planModel(p) === 'commissioning'));
+  const checks = snapshot.checks.filter(c => c.deletedAt == null && c.status === 'closed' && c.hold && keep(c));
+  const legacy = checks.some(c => !c.projectId);
+  const boards = projects.filter(p => planModel(p) === 'board' || planModel(p) === 'tree');
+  const paced = Promise.all(boards.map(async (project): Promise<PacedActionInput> => {
+    const board = planModel(project) === 'board';
+    // Line recovery requires an explicit project. Older ordinary boards can
+    // inherit a check through a factory line, using the fishbone's own rule.
+    const inherit = board && legacy && project.programKey !== 'line-recovery';
+    const [materials, programs, studies, lines] = await Promise.all([
+      listMaterials(project.id), listPrograms(project.id),
+      snapshot.studies ?? listStudies(project.id),
+      inherit ? loadPaceLines(project.id) : [],
+    ]);
+    return {
+      project, steps: snapshot.todos.filter(inProject(project.id)),
+      materials, programs: programs.filter(keep),
+      studies: studies.filter(s => s.projectId === project.id && !s.deletedAt && keep(s)),
+      problems: board ? checks.filter(c => belongsTo(c, project.id, lines)).map(problemCheckOf) : [],
+    };
+  }));
+  const [{ gate }, actions] = await Promise.all([gates, paced]);
+  return { gate, paced: actions };
 }
 
 /** Every project, read the way its own method reads it. `null` until read. */

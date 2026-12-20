@@ -97,6 +97,24 @@ describe('read from the records — one number with the Today page, and only the
   }
   const chosen = async (client: string) => (await import('../../lib/activeClient')).setActiveClient(client);
 
+  it('clears a completed follow-up in the very next question, even inside one minute', async () => {
+    const { db, pic, a } = await seed();
+    const { checkedProblem } = await import('../../lib/useProblems');
+    const board = await db.createProject('Bag sealer', 'green', undefined, undefined, 'board');
+    const problem = { id: 'repeat-seal', projectId: board.id, workspaceId: a.id, path: [],
+      title: 'Open seals', status: 'closed' as const, openedAt: 1, updatedAt: 2, baselineMsWeek: 0,
+      hold: { what: 'Inspect the seal at changeover', everyDays: 14, since: '2020-01-01' } };
+    await db.addCase(problem);
+    const next = async () => (await pic.openingBrief()).map(b => b.says).join(' ');
+    expect(await next()).toContain(problem.hold.what);
+    await checkedProblem(problem.id);
+    expect(await next()).not.toContain(problem.hold.what);
+    await db.updateCase({ ...problem, updatedAt: Date.now() });
+    expect(await next()).toContain(problem.hold.what);
+    await db.updateCase({ ...problem, status: 'open', updatedAt: Date.now() });
+    expect(await next()).not.toContain(problem.hold.what);
+  }, 60_000);
+
   it('reads the action register once across multiple project boards in a cold briefing', async () => {
     const { db, pic } = await seed();
     const heat = await db.createProject('Heat loss', 'blue', undefined, undefined, 'board');
@@ -108,14 +126,14 @@ describe('read from the records — one number with the Today page, and only the
       const said = await pic.pictureNow();
       expect(said).toContain('Wrapper film tears');
       const tables = scans.mock.contexts.map(store => (store as IDBObjectStore).name);
-      for (const table of ['pace_todos', 'snags', 'workspaces']) {
+      for (const table of ['pace_todos', 'snags', 'workspaces', 'cases']) {
         expect(tables.filter(t => t === table), table).toHaveLength(1);
       }
       const materials = indexed.mock.contexts.filter(index => (index as IDBIndex).objectStore.name === 'materials');
       expect(materials).toHaveLength(2);
       const reads = lookups.mock.contexts.filter((store, i) =>
         (store as IDBObjectStore).name === 'projects' && lookups.mock.calls[i][0] === heat.id);
-      expect(reads).toHaveLength(1);
+      expect(reads).toHaveLength(0); // No fishbone or per-board lookup for a briefing.
     } finally {
       lookups.mockRestore();
       scans.mockRestore();

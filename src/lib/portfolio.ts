@@ -114,16 +114,25 @@ export interface LineLoss { lineId: string; line: string; text: string; abnormal
 export interface SixMProblem { id: string; title: string; lineId?: string; phase: Phase; says: string;
   hold?: Pick<HoldCheck, 'what' | 'who' | 'everyDays' | 'since' | 'lastChecked'> }
 
-/** A problem as the engine reads it (lib/useProblems viewsOf), in the shape
- *  the control room and the job's front page both take — one place, so the
- *  two cannot read a problem two ways. The check rides only on a closed one:
- *  a reopened problem is being worked again, not held. */
-export function sixmProblemOf(v: Pick<ProblemView, 'problem' | 'phase' | 'says'>): SixMProblem {
-  const h = v.problem.status === 'closed' ? v.problem.hold : undefined;
+type ProblemCheck = Pick<SixMProblem, 'id' | 'title' | 'hold'>;
+export type PacedActionInput = Pick<PacedInput, 'project' | 'steps' | 'materials' | 'programs' | 'studies'> & {
+  problems?: ProblemCheck[];
+};
+
+/** Only a closed case owes a hold check. Reopening it puts it back in work.
+ * The action list and the full fishbone use the same saved check. */
+export function problemCheckOf(problem: ProblemView['problem']): ProblemCheck {
+  const h = problem.status === 'closed' ? problem.hold : undefined;
   return {
-    id: v.problem.id, title: v.problem.title, phase: v.phase, says: v.says,
-    ...(v.problem.lineId ? { lineId: v.problem.lineId } : {}),
+    id: problem.id, title: problem.title,
     ...(h ? { hold: { what: h.what, ...(h.who ? { who: h.who } : {}), everyDays: h.everyDays, since: h.since, ...(h.lastChecked ? { lastChecked: h.lastChecked } : {}) } } : {}),
+  };
+}
+
+export function sixmProblemOf(v: Pick<ProblemView, 'problem' | 'phase' | 'says'>): SixMProblem {
+  return {
+    ...problemCheckOf(v.problem), phase: v.phase, says: v.says,
+    ...(v.problem.lineId ? { lineId: v.problem.lineId } : {}),
   };
 }
 
@@ -452,7 +461,7 @@ export function riskItems(j: Pick<JobInput, 'project' | 'tests' | 'items' | 'ass
 }
 
 /** What a 6M or lever tree job owes: every open action on its board. */
-export function pacedItems(j: PacedInput, today: string): JobItem[] {
+export function pacedItems(j: Pick<PacedInput, 'project' | 'steps'>, today: string): JobItem[] {
   const p = j.project;
   const base = { jobId: p.id, job: p.name, color: p.color };
   /* a plan to use a tool (docs/JOURNEY.md) wears the tool's word — "SMED: time the changeover" */
@@ -469,7 +478,7 @@ export function pacedItems(j: PacedInput, today: string): JobItem[] {
  *  gone, opening the problem on its fishbone (lib/plan planHref). A check
  *  further off is not owed yet; its day is said on the problem's card.
  *  Holding was a tick nobody was ever chased for (flow audit #9). */
-export function checksOwed(j: Pick<PacedInput, 'project' | 'problems'>, today: string): JobItem[] {
+export function checksOwed(j: Pick<PacedActionInput, 'project' | 'problems'>, today: string): JobItem[] {
   const p = j.project;
   return (j.problems ?? []).flatMap((x): JobItem[] => {
     if (!x.hold) return [];
@@ -489,7 +498,7 @@ export function checksOwed(j: Pick<PacedInput, 'project' | 'problems'>, today: s
  *  "late" counts the same things on the control room, the rail, the job's
  *  header and its report (docs/CONTROLROOM.md, one count for late). A 6M
  *  job's late used to be its board's actions only. */
-export function pacedOwed(j: PacedInput, today: string): JobItem[] {
+export function pacedOwed(j: PacedInput | PacedActionInput, today: string): JobItem[] {
   return [
     ...pacedItems(j, today),
     ...jobItems({ project: j.project, tests: [], items: [], materials: j.materials ?? [], programs: j.programs ?? [], assets: [], ...(j.studies ? { studies: j.studies } : {}) }, today),

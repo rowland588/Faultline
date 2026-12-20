@@ -62,6 +62,14 @@ export async function updateCase(c: Case): Promise<void> {
   await (await getDB()).put('cases', { ...c, updatedAt: now() });
   signalWrite();
 }
+/** For the briefing only. Read once across boards, then apply customer,
+ * project and legacy line placement before using a check. */
+export async function listHoldChecks(): Promise<Case[]> {
+  const rows = await (await getDB()).getAll('cases');
+  return rows.filter(c => c.deletedAt == null && c.status === 'closed' && c.hold)
+    .sort((a, b) => b.openedAt - a.openedAt);
+}
+
 /** A project's problems (docs/SIXM.md): the Cases that say they are on it,
  *  and LEGACY Cases — opened before a Case carried a project — that live in
  *  one of `workspaceIds` (its lines' workspaces). Newest first. There is no

@@ -16,6 +16,7 @@
  *
  * WHOSE: the customer in hand's, by the scope every page filters by (capabilities/hand handScope) — never another customer's, never an
  * archived customer's. No AI. Read at most once a change of the records (it is asked for on every round of every question). */
+import { planModel } from '../lib/planModel';
 import type { HandSnapshot } from '../capabilities/hand';
 import type { Workspace } from '../types';
 import type { Snag } from '../snag/types';
@@ -120,6 +121,10 @@ async function standingNow(now: number, onlyClient?: string, reading?: TurnReadi
   const [snags, projects, todos] = await Promise.all([db.listAllSnags(), db.allProjects(), db.listAllPaceTodos()]);
   const live = projects.filter(p => !p.archivedAt && cs.project(p.id));
   const allowed = new Set(live.map(p => p.id));
+  // A check can change without touching its project or any action row.
+  const checks = live.some(p => planModel(p) === 'board')
+    ? (await db.listHoldChecks()).filter(c => (!c.projectId || allowed.has(c.projectId)) && cs.record(c))
+    : [];
   const visible = (id: string) => cs.line(id) && (!only || customerKey(cs.lineClient(id)) === customerKey(only));
   const tools = studies.filter(s => s.tool !== 'talk' && !s.deletedAt && s.workspaceId &&
     visible(s.workspaceId) && (!s.projectId || allowed.has(s.projectId)));
@@ -132,13 +137,16 @@ async function standingNow(now: number, onlyClient?: string, reading?: TurnReadi
     live.map(p => [p.id, p.walkWorkspaceId, p.updatedAt]),
     snags.map(s => [s.id, s.projectId, s.workspaceId, s.updatedAt, s.archivedAt, s.deletedAt]),
     todos.map(t => [t.id, t.projectId, t.workspaceId, t.clientName, t.updatedAt]),
+    checks.map(c => [c.id, c.projectId, c.workspaceId, c.lineId, c.title, c.hold]),
+    studies.filter(s => s.projectId && allowed.has(s.projectId) && cs.record(s))
+      .map(s => [s.id, s.projectId, s.workspaceId, s.updatedAt]),
     tools.map(s => [s.id, s.workspaceId, s.projectId, s.name, s.tool, s.updatedAt]),
   ]);
   if (fresh && memo.fp === fp) { kept.set('now', { ...memo, version: asked }); return { text: memo.text, brief: memo.brief }; }
   const floor = await liveProductionLines(ws);
   const lines = floor.filter(l => visible(l.id));
   const ids = new Set(lines.map(l => l.id));
-  const read = await loadClientEveryAction(cs, live, undefined, {workspaces: ws, floor, snags, todos});
+  const read = await loadClientEveryAction(cs, live, undefined, {workspaces: ws, floor, snags, todos, checks, studies});
   const rows = only ? read.rows.filter(a => (a.workspaceId && ids.has(a.workspaceId)) || (!a.workspaceId && !!a.clientName && customerKey(a.clientName) === customerKey(only))) : read.rows;
   const register = only ? read.register.filter(p => !!p.workspaceId && ids.has(p.workspaceId)) : read.register;
   const open = snags.filter(s => !s.deletedAt && !s.archivedAt && s.status !== 'closed' && (!only || ids.has(s.workspaceId)));
