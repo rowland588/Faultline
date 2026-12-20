@@ -47,3 +47,51 @@ it('shares one local study read in a chat turn and checks the current customer a
     vi.unstubAllGlobals();
   }
 },30000);
+
+it('leaves moved lines and their notebooks out of the first round without rewriting the thread',async()=>{
+  vi.stubGlobal('indexedDB',new IDBFactory());
+  vi.resetModules();
+  const {setActiveClient,PERSONAL}=await import('../../lib/activeClient');
+  try {
+    const db=await import('../../db');
+    const {firstConversationRound}=await import('../turnRules');
+    const {newConversation,factsOfConversation}=await import('../conversation');
+    const {newLunaFolder}=await import('../lunaFolder');
+    const {addMeaning}=await import('../notebook');
+    const {addCustomer}=await import('../../lib/customers');
+    const at=Date.now();
+    for(const client of ['Mill','Bakery']){
+      await addCustomer(client);
+      await addMeaning(client,{term:'handover',means:client+' notebook',kind:'word'},at);
+    }
+    const line=await db.createWorkspace('Mill press');
+    await db.updateWorkspace({...line,clientName:'Mill'});
+    const thread={id:'topic',title:'Shut-down check',scope:{lineId:line.id}};
+    const chat=newConversation({id:'shift',name:'Shift',at,thread});
+    const folder=newLunaFolder({id:'method',name:'Press renewal',at,client:'Mill'});
+    await db.putStudy(chat);
+    await db.putStudy(folder);
+    await db.putStudy(newConversation({id:'project',name:'Plan',at,folderId:folder.id,thread}));
+    const focus=async(id:string,client:string)=>{
+      setActiveClient(client);
+      const turn=firstConversationRound(id,{names:()=> 'Resolved line'});
+      const [text]=await Promise.all([turn.focus,turn.client,turn.earlier]);
+      return text;
+    };
+    expect(await focus(chat.id,'Mill')).toContain('Mill notebook');
+    await db.updateWorkspace({...line,clientName:'Bakery',name:'Bakery oven',assets:['Proof chamber']});
+    const old=await focus(chat.id,'Mill');
+    expect(old).toContain('Mill notebook');
+    expect(old).not.toMatch(/Bakery notebook|Bakery oven|Proof chamber|Resolved line/);
+    const project=await focus('project','');
+    expect(project).toContain('Press renewal');
+    expect(project).not.toMatch(/Bakery oven|Proof chamber|Resolved line/);
+    expect(await focus('project',PERSONAL)).not.toMatch(/Press renewal|Proof chamber|Resolved line|all clients/);
+    expect(await focus(chat.id,PERSONAL)).not.toMatch(/Mill notebook|Bakery notebook|Proof chamber|Resolved line/);
+    expect(await focus(chat.id,'Bakery')).toContain('Bakery notebook');
+    expect(factsOfConversation((await db.getStudy(chat.id))!).threads?.[0].scope.lineId).toBe(line.id);
+  } finally {
+    setActiveClient('');
+    vi.unstubAllGlobals();
+  }
+},60000);

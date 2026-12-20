@@ -2,6 +2,8 @@
 
 ## Preparing a reply with multiple project boards · 20 December 2026
 
+The customer selected in the bar previously filtered problems but a second customer's study title still entered the latest study text. A renamed or moved study could also leave a stale title. The briefing now checks the same line and project scope before naming studies, and checks placement and title changes before reusing text. A line moved to a different customer no longer selects that customer's notebook from a saved thread in the old workspace. Keep the saved thread intact. Verify with picture and turnFocus.
+
 On 286dc5e4 a cold briefing fetched the same project four times per board. The board and its walk now resolve the project once. An old walk link still migrates on first read. Shared factory lines contribute only explicitly assigned findings to a recovery project. Independent commissioning checks run alongside the boards. Mounted project pickers share an unfinished read until records change. Test with picture, projectRefresh and recovery-report-scope. Check matched browser timings separately from real model and voice latency.
 
 ## Switch workspace while Luna reads the files · 20 December 2026

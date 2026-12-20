@@ -2,6 +2,8 @@
 
 ## Ask about a line shared by two projects · 20 December 2026
 
+Give two customers different line studies. Select one and ask about the line. Check the briefing sent with the question includes only its study. Rename it and move it between customers. Check the next turn without reloading, then switch to Personal and check both titles are absent. A saved topic about a reassigned line must keep its original reference without pulling in the new customer's notebook.
+
 Ask Luna about a line with two recovery projects. Check the project report against the walk before and after reload. Each report should include its own walk findings and explicitly assigned line findings. Leave another project's findings, archived records and unassigned line findings out. Change a project while two project pickers are loading and check the new name remains visible.
 
 ## Change customer with Library open · 20 December 2026

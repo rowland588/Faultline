@@ -173,6 +173,30 @@ describe('read from the records — one number with the Today page, and only the
     expect(said).not.toContain('Brook');
     expect(said).not.toContain('Filler drips');
     expect(said).not.toContain('Line B');
+    try {
+      await chosen('Acme Foods');
+      const active = await pic.pictureNow(t);
+      expect(active).toContain('Fill weight');
+      expect(active).not.toContain('Brook seal');
+      await chosen((await import('../../lib/activeClient')).PERSONAL);
+      expect(await pic.pictureNow(t) ?? '').not.toMatch(/Fill weight|Brook seal/);
+      await chosen('');
+      expect(await pic.pictureNow(t)).toContain('Brook seal');
+      expect((await (await import('../../lib/customers')).archiveCustomer('Brook Dairy')).ok).toBe(true);
+      expect(await pic.pictureNow(t)).not.toContain('Brook seal');
+    } finally { await chosen(''); }
+  }, 60_000);
+
+  it('never reuses a study title after a rename or a move to another customer', async () => {
+    const { db, pic, a, b } = await seed();
+    const t = Date.now();
+    const study = { id: 'study', tool: 'capability' as const, name: 'Fill weight', workspaceId: a.id, facts: {}, uses: [], startedAt: t, createdAt: t, updatedAt: t };
+    await db.putStudy(study);
+    expect(await pic.pictureNow(t, 'Acme Foods')).toContain('Fill weight');
+    await db.putStudy({ ...study, name: 'Revised fill' });
+    expect(await pic.pictureNow(t, 'Acme Foods')).toContain('Revised fill');
+    await db.putStudy({ ...study, workspaceId: b.id });
+    expect(await pic.pictureNow(t, 'Acme Foods')).not.toMatch(/Revised fill|Fill weight/);
   }, 60_000);
 
   it('it moves with the records: a problem raised is in the next reading — no waiting', async () => {

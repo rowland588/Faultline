@@ -109,27 +109,41 @@ async function standingNow(now: number, onlyClient?: string, reading?: TurnReadi
   /* the database's own count of its changes — moved the moment a write lands (db/core dataVersion), never a tick later */
   const asked = db.dataVersion();
   const only = onlyClient?.trim() ?? '';
-  const key = `${only}|${chosenClient()}|${new Date(now).toISOString().slice(0, 10)}`;
+  const key = JSON.stringify([only, chosenClient(), new Date(now).toISOString().slice(0, 10)]);
   const memo = kept.get('now');
-  if (memo?.key === key && memo.version === asked) return { text: memo.text, brief: memo.brief };
+  const fresh = memo?.key === key && Date.now() - memo.at < PICTURE_STALE_MS;
+  if (fresh && memo.version === asked) return { text: memo.text, brief: memo.brief };
   /* WHOSE is read afresh every time anything has changed: a customer archived this moment is out of the picture this moment */
   // Never associate an earlier turn's inputs with a newer cache key.
   const snapshot = reading?.version === asked && reading.stored === chosenClient() ? reading : await handSnapshot();
   const { scope: cs, lines: ws, studies } = snapshot;
   const [snags, projects, todos] = await Promise.all([db.listAllSnags(), db.allProjects(), db.listAllPaceTodos()]);
-  const newest = (xs: readonly { updatedAt?: number; deletedAt?: number; archivedAt?: number }[]) => xs.reduce((m, x) => Math.max(m, x.updatedAt ?? 0, x.deletedAt ?? 0, x.archivedAt ?? 0), 0);
-  const fp = [cs.client, cs.clients.join('|'), cs.archived.map(c => c.name).join('|'), ws.length, newest(ws), ws.map(w => `${w.id}:${w.clientName ?? ''}:${w.name}`).join(','), snags.length, newest(snags), projects.length, newest(projects as { updatedAt?: number }[]), todos.length, newest(todos as { updatedAt?: number }[])].join('~');
-  if (memo?.key === key && memo.fp === fp && Date.now() - memo.at < PICTURE_STALE_MS) { kept.set('now', { ...memo, version: asked }); return { text: memo.text, brief: memo.brief }; }
+  const live = projects.filter(p => !p.archivedAt && cs.project(p.id));
+  const allowed = new Set(live.map(p => p.id));
+  const visible = (id: string) => cs.line(id) && (!only || customerKey(cs.lineClient(id)) === customerKey(only));
+  const tools = studies.filter(s => s.tool !== 'talk' && !s.deletedAt && s.workspaceId &&
+    visible(s.workspaceId) && (!s.projectId || allowed.has(s.projectId)));
+  // A reassignment can keep the same row count and newest timestamp. A chat
+  // turn changes neither a line's study nor the placement of its actions.
+  const fp = JSON.stringify([
+    cs.client, cs.clients, cs.archived.map(c => c.name),
+    ws.map(w => [w.id, w.clientName, w.name, w.archived, w.updatedAt]),
+    snapshot.jobLines.map(l => [l.id, l.projectId, l.workspaceId, l.updatedAt]),
+    live.map(p => [p.id, p.walkWorkspaceId, p.updatedAt]),
+    snags.map(s => [s.id, s.projectId, s.workspaceId, s.updatedAt, s.archivedAt, s.deletedAt]),
+    todos.map(t => [t.id, t.projectId, t.workspaceId, t.clientName, t.updatedAt]),
+    tools.map(s => [s.id, s.workspaceId, s.projectId, s.name, s.tool, s.updatedAt]),
+  ]);
+  if (fresh && memo.fp === fp) { kept.set('now', { ...memo, version: asked }); return { text: memo.text, brief: memo.brief }; }
   const floor = await liveProductionLines(ws);
-  const lines = floor.filter(l => !only || customerKey(l.clientName ?? '') === customerKey(only));
+  const lines = floor.filter(l => visible(l.id));
   const ids = new Set(lines.map(l => l.id));
-  const live = projects.filter(p => !p.archivedAt && !(p as { deletedAt?: number }).deletedAt);
   const read = await loadClientEveryAction(cs, live, undefined, {workspaces: ws, floor, snags, todos});
   const rows = only ? read.rows.filter(a => (a.workspaceId && ids.has(a.workspaceId)) || (!a.workspaceId && !!a.clientName && customerKey(a.clientName) === customerKey(only))) : read.rows;
   const register = only ? read.register.filter(p => !!p.workspaceId && ids.has(p.workspaceId)) : read.register;
   const open = snags.filter(s => !s.deletedAt && !s.archivedAt && s.status !== 'closed' && (!only || ids.has(s.workspaceId)));
   const brief = briefing(rows, register, lastSeen(now));
-  const text = [pictureOf({ client: only || cs.client, line: cs.line }, lines, open, brief, now), latestStudySaid(lines, studies)].filter(Boolean).join('\n') || undefined;
+  const text = [pictureOf({ client: only || cs.client, line: cs.line }, lines, open, brief, now), latestStudySaid(lines, tools)].filter(Boolean).join('\n') || undefined;
   kept.set('now', { key, version: asked, fp, at: Date.now(), text, brief });
   return { text, brief };
 }
