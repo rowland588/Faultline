@@ -10,11 +10,10 @@
  * A FILE READ BY ITS LINK (X1b, 21 November) is listed the same way — From a link, with the service — and its Check for a newer
  * version fetches the link again and compares the file's fingerprint with the one kept (lib/fileLink/link linkNewerThan): a shared
  * link's download gives no version number to trust, so the bytes themselves decide. */
-import { useEffect, useState } from 'react';
-import { filesInHand } from './filesInHand';
+import { useMemo, useState } from 'react';
+import { useFilesInHand } from './useFilesInHand';
 import { earlierCounts, earlierReadings, type FileOrigin, type Source } from '../lib/data/sources';
 import { linkNewerThan, type LinkOrigin } from '../lib/fileLink/link';
-import { onDataChange } from '../db';
 import { download, newerThan, SignInNeeded, type MsItem } from '../lib/microsoft/graph';
 import { Fold } from '../ui/Fold';
 import { useClientScope } from '../lib/activeClient';
@@ -28,24 +27,13 @@ export function LunaFiles({ onRead }: { onRead?: (f: File, o: FileOrigin, /** wh
   /* the customer in hand (the top bar): their files and the files said to be no one's; All customers — every file, each its own */
   const cs = useClientScope();
   const client = cs.filtering ? cs.client : '';
-  const [rows, setRows] = useState<(Source & { whose: string; earlier: number })[]>([]);
+  const mine = useFilesInHand();
   const [checks, setChecks] = useState<Record<string, Check>>({});
-  useEffect(() => {
-    let live = true;
-    /* WHOSE EACH FILE IS decides what is listed (capabilities/data standingOf, 21 November — "links and data for Luna also need to be
-       included in the current customer"): the customer in hand's files and those truly no one's; every customer's in use when all are
-       shown, each named; never an archived customer's — put away with it, back when it is continued */
-    /* A ROW A FILE, never a row a reading (22 November): a linked file read again each time it changed is one file — its newest
-       reading is the row, and the versions before it are counted on it, kept in the register as they were read */
-    const load = () => void filesInHand().then(mine => {
-      if (!live) return;
-      const older = earlierReadings(mine), n = earlierCounts(mine);
-      setRows(mine.filter(s => !older.has(s.id)).slice(0, 12).map(s => ({ ...s, earlier: n.get(s.id) ?? 0 })));
-    }).catch(() => undefined);
-    load();
-    const off = onDataChange(load);
-    return () => { live = false; off(); };
-  }, [client]);
+  const rows = useMemo(() => {
+    if (!mine) return [];
+    const older = earlierReadings(mine), n = earlierCounts(mine);
+    return mine.filter(s => !older.has(s.id)).slice(0, 12).map(s => ({ ...s, earlier: n.get(s.id) ?? 0 }));
+  }, [mine]);
 
   const check = async (s: Source) => {
     const o = s.facts.origin;

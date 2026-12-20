@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Switch workspace while Luna reads the files · 20 December 2026
+
+Two simultaneous file lists read studies four times on f4280a21. The drawer, Chat details and project overview now use the same file reader, sharing only overlapping reads of workspaces and studies. A customer switch or write retires an old result. The visible list follows the actual selection and account so Personal and All customers stay distinct even though both have an empty customer name. Factory line pickers share an in-flight floor read and retain each record’s own line. The delayed archive and selection tests run with the conversation suite. See #221 for the repeated timing samples and Excel ledger.
+
 ## Keep Data sources under the mouse · 20 December 2026
 
 The weekly Excel test sometimes missed Data sources. The dashboard moved 89 px during one press. Blocking focus changes did not fix it. Adding a simulated backup warning during the press reproduced the missed click. On desktop the signed-in backup row now follows the open dashboard in the flex layout. The warning stays visible with scrollable detail. The weekly test adds and clears that row during real mouse presses, checks Enter and Space and continues through the phone upload and saved figures.

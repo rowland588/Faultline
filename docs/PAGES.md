@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Change customer with Library open · 20 December 2026
+
+Check both workbooks in Chat details with All customers selected. Switch to Personal and open Library. Customer files must be absent. With the drawer still open, switch to All customers from a second tab, then choose one customer. The list and folder counts should follow the selection without another message or refresh. A delayed read from a previous selection must never replace the current list.
+
 ## Update the open dashboard · 20 December 2026
 
 At desktop width a backup warning sits below the open dashboard. Open Data sources while a warning arrives. Close it with Enter, reopen with Space, and close while the warning clears. The toolbar stays in place. At phone width tap Data sources to continue the weekly update. A missing week or missing line must leave the original dashboard intact.

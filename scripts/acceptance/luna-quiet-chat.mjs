@@ -15,6 +15,17 @@ await page.evaluate(async () => {
     { id: 'hello-back', at: at + 1, kind: 'reply', text: "Good to hear you're well. How's the day going?", suggestions: ['What should we do next?', 'Put that in a report', 'Show me a graph'] },
   ];
   await putStudy(chat);
+  const { addCustomer } = await import('/src/lib/customers.ts');
+  const { registerFile } = await import('/src/capabilities/data.ts');
+  const { setActiveClient } = await import('/src/lib/activeClient.ts');
+  for (const client of ['North Mill', 'South Forge']) {
+    await addCustomer(client);
+    await registerFile({now: Date.now(), conversationId: chat.id}, {
+      fileId: client, fileName: client+'.xlsx', kind: 'workbook', bytes: 30, status: 'ready', client,
+    });
+  }
+  setActiveClient('');
+  localStorage.setItem('faultline.fold.luna-files','1');
 });
 await t.go('#/ai?c=quiet-phone-chat');
 await page.reload();
@@ -40,8 +51,37 @@ const menu = page.locator('.nv-top [data-luna-menu] .part-menu-b');
 await menu.click();
 await page.getByRole('menuitem', { name: /Chat details/ }).click();
 ok(await page.getByRole('dialog').getByRole('button', { name:'Set location', exact:true }).isVisible(), 'an unfiled chat can still be placed from Chat details');
+const files = page.getByRole('dialog').locator('[data-luna-files]');
+const mill = files.locator('.lf-name').filter({hasText:'North Mill'});
+const forge = files.locator('.lf-name').filter({hasText:'South Forge'});
+await mill.waitFor();
+await forge.waitFor();
+const switchScope = async value => page.evaluate(value => {
+  const key = 'faultline.client';
+  localStorage.setItem(key, value);
+  window.dispatchEvent(new StorageEvent('storage', {key, newValue:value}));
+}, value);
 await page.keyboard.press('Escape');
 await menu.click();
 await page.getByRole('menuitem', { name: /^Settings/ }).click();
 ok(await page.getByRole('dialog').locator('[data-ai-floor]').isVisible(), 'hardware status remains available in Settings');
+// Selecting a different customer closes the previous conversation. Open
+// the Library in Personal, then switch in another tab without a data write.
+await page.keyboard.press('Escape');
+await switchScope('\u0000personal');
+await page.waitForFunction(() => !location.hash.includes('quiet-phone-chat'));
+await page.locator('.nv-top [data-ai-chats]:visible').click();
+const library = page.locator('[data-luna-drawer]:visible [data-luna-library]');
+await library.locator('> details > summary').click();
+await library.getByText('Reading…').waitFor({state:'hidden'});
+const north = library.locator('[data-luna-file]').filter({hasText:'North Mill'});
+const south = library.locator('[data-luna-file]').filter({hasText:'South Forge'});
+ok(!await north.count() && !await south.count(), 'Personal hides both customer workbooks');
+await switchScope('');
+await north.waitFor();
+await south.waitFor();
+await switchScope('South Forge');
+await north.waitFor({state:'detached'});
+await south.waitFor();
+ok(!await north.count(), 'Library follows All customers and the selected workspace without reloading');
 await t.finish('Ordinary phone conversation stays focused');

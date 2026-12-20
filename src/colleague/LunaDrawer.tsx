@@ -14,7 +14,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import type { ToolStudy } from '../lib/study';
 import { conversationTitle, factsOfConversation, isConversation, newConversation } from './conversation';
 import { captureLabel, isNote, noteSpan } from './note';
-import { filesInHand } from './filesInHand';
+import { useFilesInHand } from './useFilesInHand';
 import type { InHand } from './keepUp';
 import { setActiveClient, useClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
@@ -110,7 +110,8 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   const focusFolder = useRef<string>();
   const [newProject, setNewProject] = useState<string | null>(null);
   const [projectClient, setProjectClient] = useState('');
-  const [files, setFiles] = useState<InHand[] | null>(null);
+  const mine = useFilesInHand();
+  const files = useMemo(() => mine && newestFiles(mine, mine.length, 0), [mine]);
   const [standing, setStanding] = useState<StandingArtifact[]>([]);
   const [shelf, setShelf] = useState<KeptMedia[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -121,8 +122,6 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     let request = 0;
     const load = () => {
       const thisRequest = ++request;
-      void filesInHand().then(mine => { if (live && thisRequest === request) setFiles(newestFiles(mine, mine.length, 0)); })
-        .catch(() => { if (live && thisRequest === request) setFiles([]); });
       void standingArtifacts().then(arts => { if (live && thisRequest === request) setStanding(arts); })
         .catch(() => { if (live && thisRequest === request) setStanding([]); });
       void mediaLibrary().then(rows => { if (live && thisRequest === request) setShelf(rows); })
@@ -188,7 +187,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   });
   /* a project's library is that project's files; at the root, only files not in a project — never another project's */
   const library = (files ?? []).filter(s => inHand(s.whose) && (open ? s.facts.folderId === open.id : !s.facts.folderId));
-  const fileCount = (id: string) => (files ?? []).filter(s => s.facts.folderId === id).length;
+  const fileCount = (id: string) => (files ?? []).filter(s => inHand(s.whose) && s.facts.folderId === id).length;
   const rename = async (id: string, text: string) => {
     setNaming(null);
     const name = text.trim().slice(0, 80);
