@@ -1,6 +1,6 @@
 import {designReview} from '../treeReview';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
-import {compose,type Choice,type WorkspaceDraft} from '../workspaceDraft';
+import {compose,homeDesignRequest,type Choice,type WorkspaceDraft} from '../workspaceDraft';
 import {emptyPlan,type Stream} from '../tracker';
 import {invokeColleague} from '../../colleagueAsk';
 
@@ -30,6 +30,32 @@ describe('Edit a saved tree from a workspace discussion',()=>{
   beforeEach(()=>{
     ask.mockReset();
     ask.mockResolvedValue({ok:true,reply:JSON.stringify({reply:'Check spares',edits:[{op:'add',at:'1',text:'Verify critical spares weekly'}]})} as Awaited<ReturnType<typeof invokeColleague>>);
+  });
+  it('recognises a fresh design brief without diverting a file or a general question',()=>{
+    for(const text of ['Luna, what do you think of the Levertree? Is it good enough? What should we add?',
+      'What is missing from the Shift basics lever tree?', 'Review the Engineering Lever Tree','Can you sketch a white board for our team?',
+      'I want to create a design for a whiteboard. Draw it out for me.'])
+      expect(homeDesignRequest(text),text).toBe(true);
+    for(const text of ['What is a lever tree?', 'Read this whiteboard', 'Write a report from the whiteboard',
+      'Draw a whiteboard from this photo', 'Review the tree', 'Open a new Lever Tree', 'Show me the sales dashboard',
+      'Review the lever tree for another customer', 'Create a private note about the whiteboard'])
+      expect(homeDesignRequest(text),text).toBe(false);
+  });
+  it('requires selection before resolving a branch number common to two trees',async()=>{
+    const s=session();
+    const text='Draw a whiteboard for branch 1.1. Show rejects (%) on press A.';
+    expect(await s.send(text)).toMatch(/Which Lever Tree/);
+    expect(ask).not.toHaveBeenCalled();
+    ask.mockResolvedValueOnce({ok:true,reply:JSON.stringify({reply:'One row.',material:{title:'Press A',
+      pages:[{heading:'Yield',body:'Enter rejects',board:{lines:['Press A'],kpis:['Rejects (%)']}}]}})});
+    await s.send(base.title);
+    expect(ask).toHaveBeenCalledTimes(1);
+    const prompt=ask.mock.calls[0][0];
+    expect(prompt.workspace).toBe('objective');
+    expect(prompt.turns[0].text).toContain(text);
+    expect(s.read()?.base?.id).toBe(base.id);
+    expect(s.read()?.plan.materials?.[0].origin?.node).toBe('job');
+    expect(s.persist).not.toHaveBeenCalled();
   });
   it('routes an explicit request with no open card to a proposal against the same revision',async()=>{
     const s=session();

@@ -82,7 +82,7 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
-const boardRequest = /\b(?:build|show|make|create|design) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
+const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
@@ -341,7 +341,7 @@ export async function demoAnswer(
       answer: '',
     };
     return { ...state, playing: false, view: 'analysis', analysis: { question: page.heading, page, rows: [] },
-      words: page.body + ' ' + page.question };
+      words: page.body + ' ' + page.question + ' For your own board, start in Home chat with the tree, branch and measures. Review the draft before saving it.' };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

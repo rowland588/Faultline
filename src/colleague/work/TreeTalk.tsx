@@ -15,7 +15,8 @@ import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;pendingBoard?:import('./workspaceDraft').BoardQuestion;top?:number;follow?:boolean};
-export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+export function TreeTalk({opening,remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  opening?:import('./homeDesign').DesignRequest;
   design?:(question:string)=>string|undefined;modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
@@ -178,6 +179,21 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
     }catch{if(isCurrent())setInfo('Could not reach Luna. Nothing changed.');}
     finally{if(request.current===controller){request.current=undefined;stream('');setBusy(false);}}
   };
+  // Run the original Home Send once, after the workspace and its source
+  // checks have mounted. A restored draft can never trigger a request.
+  const editor=useRef<HTMLTextAreaElement>(null);
+  const sendNow=useRef(send);
+  sendNow.current=send;
+  useEffect(()=>{
+    if(!opening)return;
+    const timer=window.setTimeout(()=>{
+      if(editor.current?.value!==opening.text||!opening.accept())return;
+      remember?.();
+      editor.current.focus({preventScroll:true});
+      void sendNow.current(opening.text,opening.spoken);
+    },0);
+    return ()=>window.clearTimeout(timer);
+  },[opening,remember]);
   const talk=async()=>{
     if(ear.current){
       const e=ear.current;
@@ -237,7 +253,7 @@ export function TreeTalk({remember,design,modelHistory,compose,card,saving,draft
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{

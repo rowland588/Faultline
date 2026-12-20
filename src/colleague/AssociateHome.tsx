@@ -12,6 +12,7 @@ import type {BriefItem} from '../lib/today';
 import {dashboardsInHand} from '../capabilities/data';
 import {dashboardWorkHref} from './dashboardNavigation';
 import './associateHome.css';
+import type {DesignDoor} from './work/homeDesign';
 import {MyWork} from './work/MyWork';
 
 type Brief = {client:string; items:BriefItem[]; dashboard?:{title:string; href:string}};
@@ -26,7 +27,7 @@ async function readDay():Promise<Brief>{
   return {client,items,dashboard};
 }
 
-export function AssociateHome({workspaceRequest,email,preferred,owner,onAsk,onWalk,onFile}:{workspaceRequest?:{current:boolean};onFile:()=>void;onWalk:()=>void;onAsk:(text:string)=>void;owner:string;email?:string;preferred:string}){
+export function AssociateHome({designRef,workspaceRequest,email,preferred,owner,onAsk,onWalk,onFile}:{designRef?:React.Ref<DesignDoor>;workspaceRequest?:{current:boolean};onFile:()=>void;onWalk:()=>void;onAsk:(text:string)=>void;owner:string;email?:string;preferred:string}){
   const [now,setNow]=useState(()=>new Date());
   const [day,setDay]=useState<Brief>();
   const [failed,setFailed]=useState(false);
@@ -71,7 +72,7 @@ export function AssociateHome({workspaceRequest,email,preferred,owner,onAsk,onWa
       <button type="button" onClick={onWalk} data-partner-start><Icon name="wave" size={21}/>Walk with Luna</button>
       <button type="button" onClick={onFile}><Icon name="document" size={19}/>Add a file</button>
     </div>
-    {day && <MyWork workspaceRequest={workspaceRequest} onWalk={onWalk} onFile={onFile} launch={launch} onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
+    {day && <MyWork designRef={designRef} workspaceRequest={workspaceRequest} onWalk={onWalk} onFile={onFile} launch={launch} onAsk={onAsk} key={JSON.stringify([owner,day?.client])} owner={owner} client={day.client}/>}
     <button type="button" className="associate-open" onClick={()=>{show(true);ref.current?.showModal();if(ref.current)ref.current.scrollTop=0;}} aria-haspopup="dialog">
       <span><b>My daily briefing</b><small>{failed || (day?.client && !day.items.length)?'Review unavailable':!day?'Checking today’s work…':day.client?(day.items[0]?.key==='clear'?'Plans, priorities and recent work':day.items.map(i=>i.word).join(' · ')):'Plan my day with Luna'}</small></span>
       <span aria-hidden="true">→</span>

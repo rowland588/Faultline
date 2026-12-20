@@ -25,6 +25,7 @@ describe('Luna audience demonstration', () => {
     const words = 'Build a Tier 1 whiteboard';
     expect(demoVoiceChoice('Show me a tier one white board.')).toBe(true);
     expect(demoVoiceChoice(words)).toBe(true);
+    expect(demoVoiceChoice('Draw a whiteboard for branch 1.1')).toBe(true);
     const demo = await demoAnswer(startDemo(), words);
     if (!demo?.analysis?.page) throw new Error('Expected a board in the room');
     expect(demo.playing).toBe(false);

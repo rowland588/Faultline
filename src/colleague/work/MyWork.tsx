@@ -1,5 +1,7 @@
 import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
+import type {DesignDoor,DesignRequest} from './homeDesign';
+import {discussionOnly} from './impactReview';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
@@ -69,7 +71,7 @@ function PaperPreview({children}:{children:React.ReactNode}){
   </details>;
 }
 
-export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
+export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onFile,launch}:{designRef?:React.Ref<DesignDoor>;workspaceRequest?:{current:boolean};onWalk:()=>void;onFile:()=>void;launch?:React.Ref<(target:Destination)=>void>;onAsk:(prompt:string)=>void;owner:string;client:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   const review=useRef<Window|undefined>(undefined);
   const [bin,setBin]=useState<Stream[]>([]);
@@ -141,20 +143,33 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
   const generation=useRef(0);
-  const reload=(target?:Destination,opening=false)=>{
+  const reload=(target?:Destination,opening=false,design?:DesignRequest)=>{
     const n=++generation.current;
     setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
     void workspaceRows(owner,client).then(async all=>{
       if(opening){
         const saved=await journal.read(all).catch(()=>undefined);
+        if(design&&((await activeClientNow()).client!==client||!dialog.current?.open))return;
         if(n!==generation.current)return;
         if(!saved)warn('Can’t read drafts on this device. Saved work is still available.');
         else{
           const pending=saved.map(point=>point.session).filter(s=>s.item?.dirty||s.draft.input.trim());
           setThreads(new Map(pending.filter(s=>s.objective).map(s=>[s.objective||'',s])));
           setActiveThread(pending.find(s=>!s.objective)||newSession());
-          if(!target)offer(saved[0]);
+          if(design){
+            const unfinished=saved.find(({session:s})=>!s.objective&&(s.item?.dirty||s.draft.input.trim()||
+              s.draft.pendingBoard?.end===discussionOnly(s.history).length));
+            if(unfinished||journal.choices().length){
+              offer(unfinished);
+              warn('There’s unfinished work here. Your new request is still in the Home chat.');
+            }else{
+              // Reopening, changing customers or refreshing cannot replay Send.
+              setActiveThread({...newSession(),draft:{input:design.text},opening:{...design,accept:()=>
+                n===generation.current&&!!dialog.current?.open&&design.accept()}});
+              setAssistant('Ask');
+            }
+          }else if(!target)offer(saved[0]);
         }
       }
       if(n!==generation.current)return;
@@ -210,9 +225,9 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     setPicked(new Set());
     setNotice(undefined);
   };
-  const open=(target?:Destination)=>{
+  const open=(target?:Destination,design?:DesignRequest)=>{
     setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
-    dialog.current?.showModal();reload(target,true);
+    dialog.current?.showModal();reload(target,true,design);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
       if(n===generation.current)setLinks(shelf.items.filter(({artifact:a})=>belongsTo(client,a.client,a.recipe?.client))
@@ -220,6 +235,11 @@ export function MyWork({workspaceRequest,owner,client,onAsk,onWalk,onFile,launch
     }).catch(()=>{ /* A dashboard is optional. */ });
   };
   useImperativeHandle(launch,()=>open);
+  const openDesign=useRef(open);
+  openDesign.current=open;
+  useImperativeHandle(designRef,()=>({client,start:(request:DesignRequest)=>{
+    if(owner&&client&&dialog.current&&!dialog.current.open)openDesign.current(undefined,request);
+  }}),[owner,client]);
   const [customers,setCustomers]=useState<string[]>();
   const [addingClient,setAddingClient]=useState(false);
   const [clientName,setClientName]=useState('');

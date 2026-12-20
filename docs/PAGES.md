@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Start a design in Home chat · 20 December 2026
+
+With the active customer visible on Home, send “Draw a whiteboard for branch 1.1 of the Shift basics Lever Tree.” Answer the question about lines and measures. Add Downtime (min) to the preview and save once. Verify the board belongs to the requested step and no private task was created. Repeat with another customer selected during loading and check the Home text survives without being sent. A conflicting draft must stay available. Ask how well a named Lever Tree meets its goal and check the answer refers to its actual branches. A general question stays in chat.
+
 ## Design with Luna · 20 December 2026
 
 Open one of two Lever Trees in workspace chat and ask whether the design is good enough and what to add. The answer should judge the branches against the purpose, suggest actual wording and leave the tree unchanged. Ask for a whiteboard on branch 1.1 with Mixing and Packing, Output (units) and Waste (kg). Repeat on a phone with the branch first and the labels in a separate answer to Luna’s question. Check the blank grid, add Downtime (min), then save once. The same branch should show the revised edition, with no new actions. Only chosen pages go into a client copy. “Build a Tier 1 whiteboard” in the room demo shows a fictional board.

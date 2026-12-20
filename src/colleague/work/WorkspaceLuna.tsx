@@ -1,4 +1,4 @@
-import {designReview} from './treeReview';
+import {designReview,homeTreeReview} from './treeReview';
 import {discussionOnly,workspaceImpact,objectiveQuestion,objectiveReview} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
@@ -27,7 +27,8 @@ import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focu
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
-export type WorkspaceSession={objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+import type {DesignRequest} from './homeDesign';
+export type WorkspaceSession={opening?:DesignRequest;objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
@@ -92,6 +93,8 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
     try{
       // Answer from the saved version. A side question must not move an open
       // draft, select an excerpt, or retarget the next edit.
+      if(!item&&homeTreeReview(words)&&!reviewDesign(words))
+        return 'I couldn’t find a Lever Tree here. What should the team achieve? I can draft the first conditions with you.';
       const query=objectiveQuestion(words);
       const reviewSource=objective??(query?.key&&query.kind==='return'?source:undefined);
       if(reviewSource?.base&&query&&(query.key||(!reviewSource.dirty&&node!=='purpose'))){
@@ -244,7 +247,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
         {edition&&revisionChoice(edition)}
       </div>}
-      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
+      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>
