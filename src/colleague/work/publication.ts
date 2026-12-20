@@ -19,7 +19,10 @@ export function edition(item: Material) {
 }
 
 export function trainerCopy(item: Material): Publication {
-  return {title:item.title, reference:edition(item), audience:'private', pages:item.pages.map(p=>({...p,...pageVisual(p)}))};
+  const pages=item.pages.map(({steps,columns,board,...page})=>({
+    ...page,...pageVisual({heading:page.heading,body:page.body,steps,columns,board}),
+  }));
+  return {title:item.title, reference:edition(item), audience:'private', pages};
 }
 
 // Construct a standalone value, with no reference back to a workstream,
@@ -46,7 +49,7 @@ export function sheets(copy: Publication) {
     }
   }
   copy.pages.forEach((p,i)=>{
-    if(!p.columns&&!p.steps)return;
+    if(!p.columns&&!p.steps&&!p.board)return;
     flush(i);
     groups.push({from:i,pages:[p]});
     start=i+1;

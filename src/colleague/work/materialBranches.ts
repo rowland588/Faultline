@@ -1,3 +1,4 @@
+import {pageVisual} from './pageVisual';
 import {outline} from './branches';
 import type {Material} from './workAdvice';
 import type {Plan} from './tracker';
@@ -32,10 +33,11 @@ export function onBranch(item:Material,node:string){
 }
 export function revisionPages(item:Material,plan:Plan,draft=false){
   const nodes=outline(plan);
-  return item.pages.map(({heading,body,steps,columns,question,answer},i)=>{
+  return item.pages.map((page,i)=>{
+    const {heading,body,question,answer}=page;
     const link=item.origin?.pages?.find(l=>l.page===i);
     const at=link&&nodes.find(n=>n.id===link.node&&n.text===link.subject)?.key;
-    return {heading,body,steps,columns,question,...(draft&&answer?{answer}:{}),...(at?{at}:{})};
+    return {heading,body,...pageVisual(page),question,...(draft&&answer?{answer}:{}),...(at?{at}:{})};
   });
 }
 

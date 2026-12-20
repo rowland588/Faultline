@@ -30,7 +30,7 @@ export function workspaceTarget(words:string,history:string[],rows:Stream[],sele
     // A design discussion can point to a different tree from the open card.
     // Keep only advice from consecutive turns about the same saved tree.
     const items=eligibleTrees(rows);
-    const review=recentReview(items,history);
+    const review=recentReview(items,history,undefined,selected?.id);
     if(review)return {kind:'lever tree',items,matches:review.targets,edit,discussion:review.discussion};
     const [ask,reply]=history.slice(-2);
     if(selected||!ask?.startsWith('You · ')||!reply?.startsWith('Luna · ')||privateBoundary(reply.slice(7)))return;

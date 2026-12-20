@@ -14,6 +14,8 @@ function filename(m:Publication) {
 }
 const label=(m:Publication)=>m.audience==='client'?'Client copy':'Private copy';
 
+const escalation=['Issue','Action','Owner','Check time'];
+
 export function publicationPaper(m:Publication) {
   return {name:m.title,landscape:true,large:true,draw:(d:Document)=>{
     const add=(parent:HTMLElement,tag:string,text='')=>{
@@ -89,6 +91,16 @@ export function publicationPaper(m:Publication) {
       .visual tbody th,.visual tr>:first-child{width:46px;text-align:center}
       .visual tbody th{background:#e6f2f1;color:#105954}
       .visual td{height:44px}
+      .board .grid-window{margin-top:3mm}
+      .board table tr>:first-child{width:auto;text-align:left}
+      .board .matrix{height:480px}
+      .board .matrix thead th{height:14mm}
+      .board .matrix thead th:first-child{width:20%}
+      .board .matrix thead th:not(:first-child){text-align:center}
+      .board .escalation{margin-top:4mm}
+      .board .escalation th{background:#11695f}
+      .board .escalation th:nth-child(-n+2){width:32%}
+      .board .escalation td{height:68px}
       @media screen{
         .visual table{min-width:760px}
         .visual li{padding:15px;font-size:clamp(16px,1.6vw,21px)}
@@ -118,6 +130,15 @@ export function publicationPaper(m:Publication) {
         .visual td{height:13mm}
         .visual:has(.run-fields) td{height:12mm}
         .visual :is(td,th){padding:2mm}
+        .board .matrix{height:135mm;font-size:14pt}
+        .board .matrix td{height:auto}
+        .board .escalation th{background:#ccebe5;color:#084f47}
+        .board .escalation td{height:17mm}
+        .board.dense .matrix{height:108mm;font-size:11pt}
+        .board.dense :is(td,th){padding:1.4mm}
+        .board.dense h1{font-size:20pt}
+        .board.dense h2{font-size:15pt}
+        .board.dense article,.board.dense article p{font-size:11pt;white-space:normal}
         .visual ol{gap:7mm;margin:12mm 0}
         .visual li{padding:6mm;min-height:64mm;font-size:18pt}
         .visual.focus section{flex:1;margin:14mm 7mm;display:flex;align-items:center}
@@ -144,11 +165,16 @@ export function publicationPaper(m:Publication) {
       const special=pages[0];
       // A single instruction between two recording forms stands alone on
       // paper. Give it room to read from the board without enlarging dense notes.
-      if(pages.length===1&&!special.steps&&!special.columns&&!special.answer&&
+      if(pages.length===1&&!special.steps&&!special.columns&&!special.board&&!special.answer&&
         special.body.length<=350&&!special.body.includes('\n')&&(special.question?.length||0)<=120){
         sheet.className='sheet visual focus';
       }
-      if(special.steps||special.columns){
+      if(special.board){
+        const dense=!!special.answer||special.body.length+special.question.length>275||
+          [...special.board.lines,...special.board.kpis].some(text=>text.length>22);
+        sheet.className='sheet visual board'+(dense?' dense':'');
+        if(top.firstChild)top.firstChild.textContent='LUNA   /   WHITEBOARD';
+      }else if(special.steps||special.columns){
         sheet.className='sheet visual'+(special.steps?' path':'');
         if(top.firstChild)top.firstChild.textContent='LUNA   /   '+(special.steps?'PLAN OF WORK':'OBSERVATION SHEET');
       }
@@ -158,6 +184,28 @@ export function publicationPaper(m:Publication) {
         h.append(p.heading);
         const instructions=p.columns?sheetInstructions(p.body):undefined;
         add(block,'p',instructions?.body??p.body);
+        if(p.board){
+          const {lines,kpis}=p.board;
+          const wrapper=add(block,'div');wrapper.className='grid-window';
+          wrapper.tabIndex=0;
+          wrapper.setAttribute('role','region');
+          wrapper.setAttribute('aria-label','Whiteboard');
+          const tableWithHead=(kind:string,name:string,labels:string[])=>{
+            const table=add(wrapper,'table');table.className=kind;
+            table.setAttribute('aria-label',name);
+            const tr=add(add(table,'thead'),'tr');
+            for(const text of labels)add(tr,'th',text).setAttribute('scope','col');
+            return add(table,'tbody');
+          };
+          const rows=tableWithHead('matrix','KPIs by line',['Line',...kpis]);
+          for(const text of lines){
+            const row=add(rows,'tr');
+            add(row,'th',text).setAttribute('scope','row');
+            for(const _ of kpis)add(row,'td');
+          }
+          const actions=add(tableWithHead('escalation','Escalation',escalation),'tr');
+          for(const _ of escalation)add(actions,'td');
+        }
         if(p.steps){
           const list=add(block,'ol');
           p.steps.forEach((step,n)=>{
@@ -222,7 +270,26 @@ export async function slides(m:Publication){
     bar(0,0,13.33,.92,'EAF5F6');bar(0,0,13.33,.065,'0C7489');
     line(m.title,.66,.18,10.4,.59,16,'135869',true);
     line((i+1)+' / '+m.pages.length,11.75,.18,1,.59,15,'135869',true);
-    if(p.columns||p.steps){
+    if(p.board){
+      const {lines,kpis}=p.board;
+      line(p.heading,.66,.99,12,.39,20,'163747',true);
+      line([p.body,p.question].filter(Boolean).join('  '),.66,1.4,12,.86,12,'223E4B');
+      // Keep the grid and follow-up strip as native PowerPoint tables.
+      const header=(text:string,color:string)=>({text,options:{bold:true,color:'FFFFFF',fill:{color}}});
+      const head=['Line',...kpis].map(text=>header(text,'16465A'));
+      const rows=lines.map(text=>[
+        {text,options:{bold:true,color:'105954',fill:{color:'E6F2F1'}}},
+        ...kpis.map(()=>({text:''}))
+      ]);
+      const table={x:.66,w:12,autoPage:false,fontFace:'Arial',margin:.035,
+        valign:'middle' as const,border:{color:'90ABB4',pt:.8}};
+      const longest=Math.max(...[...lines,...kpis].map(text=>text.length));
+      s.addTable([head,...rows],{...table,objectName:'KPIs by line',y:2.33,h:3.48,
+        colW:[2.4,...kpis.map(()=>9.6/kpis.length)],rowH:[.55,...lines.map(()=>2.93/lines.length)],
+        fontSize:longest>24?9:longest>14?11:14});
+      s.addTable([escalation.map(text=>header(text,'11695F')),escalation.map(()=>({text:''}))],
+        {...table,objectName:'Escalation',y:5.96,h:.76,rowH:[.29,.47],colW:[3.84,3.84,2.16,2.16],fontSize:12});
+    }else if(p.columns||p.steps){
       line(p.heading,.66,.98,12,.68,24,'163747',true);
       line(p.body,.66,1.7,12,1,15,'223E4B');
     }else{
@@ -245,7 +312,7 @@ export async function slides(m:Publication){
         line(text,left+.15,3.56,width-.44,1.18,16,'163747',true);
       });
     }
-    if(p.question){
+    if(p.question&&!p.board){
       bar(.66,5.16,12,1.29,'E8F6F3');bar(.66,5.16,.06,1.29,'167770');
       line('CHECK',.93,5.27,11.5,.23,11,'185E59',true);
       line(p.question,.93,5.55,11.5,.77,17,'144E4D',true);

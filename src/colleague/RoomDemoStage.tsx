@@ -4,6 +4,7 @@ import { roomLessons, lessonAt } from './roomTutorial';
 import { useEffect, useRef, useState } from 'react';
 import { entries, minutes, period, stamp, type RoomDemo } from './roomDemo';
 import { LunaGlobe } from './LunaGlobe';
+import { VisualKey } from './work/VisualKey';
 import './roomDemo.css';
 
 export function RoomDemoStage({
@@ -71,7 +72,7 @@ export function RoomDemoStage({
         <main className="room-demo-stage">
           <div className="room-demo-say">
             <p>{demo.view === 'tutorial' ? `${demo.lesson + 1} of ${roomLessons.length}`
-              : (demo.view === 'film' || demo.view === 'handover') ? 'Fictional room example' : period}</p>
+              : (demo.view === 'film' || demo.view === 'handover' || (demo.view === 'analysis' && demo.analysis?.page)) ? 'Fictional room example' : period}</p>
             <h1>
               {demo.view === 'tutorial'
                 ? lesson.title
@@ -95,6 +96,8 @@ export function RoomDemoStage({
             {demo.view === 'tutorial' && <p className="room-demo-view-k">{lesson.shows}</p>}
             {demo.view === 'tutorial' ? (
               <RoomLessonExample demo={demo} respond={respond} onEdit={onEdit} />
+            ) : demo.view === 'analysis' && demo.analysis?.page ? (
+              <VisualKey page={demo.analysis.page} />
             ) : demo.view === 'analysis' ? (
               <div className="room-demo-events">
                 {demo.analysis?.rows.map((r) => (

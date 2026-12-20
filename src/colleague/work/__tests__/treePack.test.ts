@@ -61,6 +61,30 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
   });
   afterEach(()=>{vi.restoreAllMocks();});
 
+  it('draws a standalone whiteboard, keeping labels on revision without requiring a tree',async()=>{
+    const s=await session(null);
+    const grid={lines:['Press 4','Press 5'],kpis:['Yield (%)','Tool changes']};
+    const draft=(kpis:string[])=>respond({reply:'One row per press.',material:{title:'Press review',
+      pages:[{heading:'Shift review',body:'Mark the gap.',board:{...grid,kpis}}]}});
+    draft(grid.kpis);
+    await s.send('Luna, I want to create a design for a whiteboard. Press 4 and Press 5. Yield (%) and Tool changes. Draw it out.');
+    expect(s.read().plan.collection?.type).toBe('studio');
+    expect(s.read().plan.materials?.[0].pages[0].board).toEqual(grid);
+    expect(ask.mock.calls[0][0].turns[0].text).toContain('"board":{"lines"');
+    draft(['Yield (%)']);
+    await s.send('Leave just yield on there.');
+    expect(ask.mock.calls[1][0].turns[0].text).toContain('Tool changes');
+    expect(s.read().plan.materials?.[0].pages[0].board?.kpis).toEqual(['Yield (%)']);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  it('does not accept a paragraph as a requested whiteboard',async()=>{
+    const s=await session();
+    respond({reply:'Done',material:{title:'Press review',pages:[{heading:'Press board',body:'Draw a grid.'}]}});
+    expect(await s.send('Sketch a whiteboard for branch 1.1 with good units on Press 5')).toMatch(/no line-by-KPI grid/);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
   const study='Make me a line study for branch 1.1';
   const split='Add a location column and split bread and dough in kg';
   const grams='Actually, use grams for both';

@@ -44,11 +44,11 @@ const valid=(row:Stream,owner:string,customer:string)=>row.owner_id===owner&&row
 // edition supplies the subject of a short correction such as “make it six minutes”.
 const usePages='To revise saved pages, open the document and select “Use the pages” first.';
 function packRequest(cmd:string,revising:boolean,saved:boolean){
-  const request=cmd.replace(/^(?:(?:yes|okay|ok|now|actually|please|(?:could|can|would) you|i (?:need|want) you to)[, ]+)+/i,'');
-  const pages=/\b(?:packs?|boards?|agendas?|handover sheets?|(?:escalation|decision|action) logs?|templates?|supporting documentation)\b/i;
+  const request=cmd.replace(/^(?:(?:yes|okay|ok|now|actually|please|(?:could|can|would) you|i (?:need|want) (?:you )?to|i['’]d like to)[, ]+)+/i,'');
+  const pages=/\b(?:packs?|(?:white[ -]?)?boards?|agendas?|handover sheets?|(?:escalation|decision|action) logs?|templates?|supporting documentation)\b/i;
   const study=/\b(?:study|observation sheet|recording sheet|data collection sheet)\b/i;
   const structure=/\b(?:steps?|branch(?:es)?|conditions?|purpose|(?:lever\s*)?tree)\b/i;
-  const create=/^(?:write|build|create|draft|produce|design|generate|make|prepare|turn|put together)\b/i.test(request);
+  const create=/^(?:write|build|create|draft|produce|design|generate|make|prepare|turn|draw|sketch|lay out|put together)\b/i.test(request);
   if(!create&&!/^(?:add|edit|shorten|change|update|revise|rewrite|simplify|amend|include|keep|replace|remove|move|use|put|give|correct|split|switch)\b/i.test(request))return;
   const first=request.split(study.test(request)?study:pages,1)[0];
   if(structure.test(first)&&!/^turn .+ into\b/i.test(request))return;
@@ -126,6 +126,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const customer=customerKey(client);
   const cmd=normal(words);
   const available=rows.filter(r=>valid(r,owner,customer));
+  const origin=card?.plan.materials?.[0]?.origin;
+  const branchEdition=!!origin?.node&&origin.node!=='purpose';
+  const pageIntent=packRequest(cmd,!!(card?.materialDraft||ctx.edition),branchEdition||!!origin?.pages?.length);
+  const boardBrief=pageIntent==='create'&&/\bwhite[ -]?boards?\b/i.test(cmd);
   const open=reopen.exec(cmd);
   const work=parseWork(words);
   const fresh=work?.kind==='create';
@@ -150,6 +154,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const extend=async(d:WorkspaceDraft,raw:string)=>{
     const data=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
     const material=data.material??data.changes?.material;
+    if(boardBrief&&material&&!material.pages?.some?.((page:Material['pages'][number])=>page.board))
+      throw new LinkError('The draft had no line-by-KPI grid. Please check the line names and KPI headings.');
     if(data.links!=null&&!Array.isArray(data.links))throw new LinkError('I couldn’t verify those links.');
     if(!data.links?.length&&!data.combine&&!material)return d;
     let plan=d.plan;
@@ -249,16 +255,14 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       return 'Pack title updated in the draft.';
     }
   }
-  const origin=card?.plan.materials?.[0]?.origin;
-  const branchEdition=!!origin?.node&&origin.node!=='purpose';
-  const intent=!ctx.targeted&&!ctx.objective&&packRequest(cmd,!!(card?.materialDraft||ctx.edition),branchEdition||!!origin?.pages?.length);
+  const intent=!ctx.targeted&&!ctx.objective&&pageIntent;
   let pagesFor:{tree:Stream;discussion:string[];node:string}|undefined;
   if(intent){
     // A review can be about a different tree from the one on the card.
     // Resolve only named, eligible records. Never move a draft or carry a
     // selected edition across that boundary.
     const trees=eligibleTrees(available);
-    const review=recentReview(trees,history);
+    const review=recentReview(trees,history,undefined,card?.base?.id);
     const named=packTrees(trees,cmd);
     const openTree=trees.find(row=>row.id===card?.base?.id);
     const targets=named??review?.targets??(openTree?[openTree]:[]);
@@ -280,7 +284,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       // branch that happens to have the same number after a tree edit.
       const prior=card?.materialDraft||ctx.edition?origin:undefined;
       let node='purpose';
-      if(intent==='study'||prior?.node&&prior.node!=='purpose'){
+      if(intent==='study'||boardBrief&&/\b(?:branch|condition|step)\s+\d/i.test(cmd)||prior?.node&&prior.node!=='purpose'){
         const point=requestedPoint(target.plan,cmd,prior?.node||'');
         if(!point||point.id==='purpose')return 'Which single branch should hold the study? Give its number on the saved tree.';
         if(prior&&(prior.node!==point.id||prior.subject!==point.text))
@@ -294,14 +298,15 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const pack=!!pagesFor;
   const tree=pack||/\bmake (?:the |these |those |some )?(?:changes|updates|edits)\b/i.test(cmd)?undefined:treeHandoff(words,history);
   if(!pack&&!ctx.targeted&&!fresh&&!tree&&(!open||/\b(?:and|then)\b/i.test(cmd))){
-    const target=workspaceTarget(cmd,history,available,current?.base);
+    const unsavedFollow=current?.dirty&&current.plan.kind==='tree'&&!current.base&&
+      /^(?:(?:yes|ok|okay|please)[, ]+)*(?:do|apply|make|use) (?:that|it|those|these)(?: changes)?(?: please)?$/i.test(cmd);
+    const target=unsavedFollow?undefined:workspaceTarget(cmd,history,available,current?.base);
     if(!open&&(current&&!target||words.trim().endsWith('?'))){
       // Let the normal read-only discussion answer a saved design question
       // even while another card is open. Keep an in-progress draft in place.
-      const scope=reviewScope(eligibleTrees(available),words,history);
-      // The objective desk already handles discussion, drafts, selected
-      // sources and mapping. Keep those together for the current objective.
-      if(scope&&(!ctx.objective&&!current?.dirty||scope.some(row=>row.id!==current?.base?.id)))return;
+      const scope=reviewScope(eligibleTrees(available),words,history,current?.base?.id);
+      const usingPages=ctx.edition||ctx.selected?.length||current?.materialDraft;
+      if(scope&&(!usingPages||/\b(?:(?:lever|libre)\s*)?trees?\b/i.test(cmd)))return;
     }
     if(!target&&current?.plan.kind==='tree'&&!ctx.objective&&
        /^(?:(?:yes|ok|okay|please)[, ]+)*(?:do|apply|make|use) (?:that|it|those|these)(?: changes)?(?: please)?$/i.test(cmd)){
@@ -384,7 +389,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace(reply?await extend(item,reply):item);
     return 'Drafted “'+draft.title+'”. Tell me what to change or say “save it”.';
   }
-  const author=/^(?:(?:can|could|would) you |please )?(?:write|create|design|draft|build|make|prepare|generate|turn|combine|bring|pull)\b/i.test(cmd)&&
+  const author=boardBrief||/^(?:(?:can|could|would) you |please )?(?:write|create|design|draft|build|make|prepare|generate|turn|combine|bring|pull)\b/i.test(cmd)&&
     /\b(?:document|brief|slides?|presentation|lesson|training|video|pack|sop|report|guide|work instruction)\b/i.test(cmd);
   if(!current&&!author)return;
   if(!current||current.plan.collection){
@@ -395,7 +400,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       manufacturingBrief([words,...discussion].join(' '));
     const message=instructions+'\n'+JSON.stringify(evidence);
     if(message.length>11000)return 'That discussion is too long for one draft. Which finding or decision should I focus on?';
-    const reply=await ask(message);
+    const reply=await ask(message,boardBrief?reply=>ctx.preview?.(reply):undefined);
     if(!reply)return 'I couldn’t draft the document. Your work is unchanged.';
     const data=JSON.parse(reply.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
     if(!data.material&&!data.changes?.material)return typeof data.reply==='string'?data.reply:'What should the document cover?';
