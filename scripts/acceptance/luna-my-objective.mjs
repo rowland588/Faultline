@@ -1,0 +1,237 @@
+// Exercise My work on a phone and desktop. Only storage and Luna's reply are simulated.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {BASE,openApp} from '../lib/tocBrowser.mjs';
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {privateDrafts} from '../lib/returnPointFixture.mjs';
+
+const width=Number(process.env.WIDTH)||390;
+const owner='11111111-1111-1111-1111-111111111111';
+const client='Sample Bakery';
+const tree=(title,outcome,extra={})=>({
+  id:randomUUID(),owner_id:owner,customer:'sample bakery',title,revision:4,
+  plan:{kind:'tree',status:'Active',next:'',review:'',note:'PRIVATE NOTE',dashboard:'',actions:[],history:[],
+    outcome,conditions:[{id:'shift',text:'The team knows the next decision'}],
+    steps:[{id:'discuss',condition:'shift',what:'Discuss the handover'}],...extra},
+});
+const basics=tree('Get the basics right','Set a consistent shift routine',{objective:true});
+const engineering=tree('Engineering','Keep critical equipment available');
+const title='Operational Business Control · Tier meeting design';
+const step='Return the escalation decision to the line';
+const embedded=tree(title,'Make the tier meeting useful to every shift',{
+  kind:'work',conditions:[{id:'handover',text:'Open issues reach the right meeting'}],
+  steps:[{id:'decision',condition:'handover',what:step}],
+  actions:[{id:randomUUID(),what:'Check the agenda with Morgan',who:'Morgan',due:'2026-12-14',done:false}],
+  materials:[{id:randomUUID(),title:'Escalation card',
+    origin:{at:'2026-12-12',title,revision:3,links:0,node:'decision',subject:step},
+    pages:[{heading:'Escalation',body:'Private document wording',question:'Who needs the decision?',answer:'Trainer answer'}]}],
+});
+const unselected=tree('Packaging reliability','Prevent repeat stoppages');
+const deleted=tree('Obsolete objective','Old shift pattern',{deletedOn:'2026-12-13',objective:true});
+const removed=tree('Withdrawn tree','Old scope',{deletedOn:'2026-12-14'});
+const plain=tree('Supplier visit','',{kind:'work',conditions:[],steps:[]});
+const foreign={...structuredClone(embedded),id:randomUUID(),customer:'sample produce'};
+const rows=[basics,engineering,embedded,unselected,deleted,removed,plain,foreign];
+const original=structuredClone(rows),writes=[],calls=[];
+const collections=[],collectionWrites=[];
+const question='How should we phrase the decision for the next shift?';
+const reply='Say what the line should do next and when to check back.';
+
+const t=await openApp({width,height:844,mobile:width<=390});
+const {page}=t;
+page.setDefaultNavigationTimeout(150000);
+page.setDefaultTimeout(65000);
+const panel=page.getByRole('dialog',{name:'Client workspace',exact:true});
+const objectives=panel.getByRole('region',{name:'My objectives',exact:true});
+const cards=objectives.locator('.obj-grid > article');
+const card=row=>cards.filter({has:page.getByRole('heading',{name:row.title,exact:true})});
+const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
+const picker=objectives.getByRole('combobox',{name:'Use an existing tree',exact:true});
+const open=async()=>{
+  await workspaceDoor(page,client);
+  await button(panel,'My work').click();
+  await objectives.waitFor();
+};
+const checkList=async expected=>{
+  for(const row of expected){
+    const item=card(row);
+    await button(item,'Work with Luna').waitFor();
+    const actions=await item.getByRole('button').allTextContents();
+    assert.deepEqual(actions.map(s=>s.trim()).filter(s=>['Work with Luna','View tree','Unpin'].includes(s)),
+      ['Work with Luna','View tree','Unpin'],'Keep primary controls in order on each objective');
+  }
+  assert.equal(await cards.count(),expected.length);
+  assert.equal(await panel.getByRole('group',{name:'My work view'}).count(),0);
+  for(const name of ['Calendar','Gantt','+ New workstream','+ Add action','Print workstreams']){
+    assert.equal(await button(panel,name).count(),0,'Planning control visible in My work: '+name);
+  }
+  assert.equal(await panel.locator('.mw-row:visible,.mw-work-actions:visible').count(),0);
+  assert.doesNotMatch(await panel.innerText(),/Check the agenda with Morgan|Obsolete objective|Withdrawn tree|Supplier visit/);
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await t.wide()<=0);
+};
+const checkStored=unpin=>{
+  const expected=structuredClone(original);
+  const [old,,selected]=expected;
+  selected.plan.objective=true;
+  selected.revision++;
+  if(unpin){delete old.plan.objective;old.revision++;}
+  assert.deepEqual(writes,unpin?[embedded.id,basics.id]:[embedded.id]);
+  assert.deepEqual(rows.map(({updated_at,...row})=>row),expected,'Only the selected objective flag and revision may change');
+};
+try{
+  await page.context().route(url=>url.origin!==new URL(BASE).origin,r=>r.abort());
+  await t.seed();
+  await privateDrafts(page);
+  await page.evaluate(async name=>{
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    await addCustomer(name);await addCustomer('Sample Produce');setActiveClient(name);
+  },client);
+  await page.route('**/rest/v1/consultant_workstreams*',r=>{
+    const req=r.request(),query=new URL(req.url()).searchParams;
+    if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    const matches=(row,key)=>query.get(key)==='eq.'+row[key];
+    if(req.method()==='POST'){
+      const row={...req.postDataJSON(),id:randomUUID(),revision:1};
+      collectionWrites.push(row.plan?.collection?.type);
+      if(row.owner_id!==owner||row.customer!==embedded.customer||!row.plan?.collection)return r.abort();
+      collections.push(row);
+      return r.fulfill({json:row});
+    }
+    const scoped=[...rows,...collections].filter(row=>matches(row,'owner_id')&&matches(row,'customer'));
+    if(req.method()==='GET'){
+      if(query.get('select')==='*')return r.fulfill({json:scoped});
+      return r.fulfill({json:scoped.map(({id,owner_id,customer,revision,plan})=>({
+        id,owner_id,customer,revision,removed:plan.deletedOn??null,collection_type:plan.collection?.type??null,
+      }))});
+    }
+    const row=scoped.find(row=>matches(row,'id')&&matches(row,'revision'));
+    if(row?.plan.collection)collectionWrites.push(row.plan.collection.type);
+    else writes.push(row?.id);
+    if(req.method()!=='PATCH'||!row)return r.abort();
+    Object.assign(row,req.postDataJSON());
+    return r.fulfill({json:row});
+  });
+  await page.route('**/functions/v1/assist',r=>{
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({json:{ok:true,reply:JSON.stringify({reply})}});
+  });
+
+  await t.go('#/ai');
+  await open();
+  await checkList([basics]);
+  await button(objectives,'+ Add objective').click();
+  await picker.waitFor();
+  const options=()=>picker.evaluate(el=>Array.from(el.options).filter(o=>o.value).map(o=>o.label).sort());
+  assert.deepEqual(await options(),[engineering.title,title,unselected.title].sort());
+  assert.deepEqual(rows,original);
+  assert.deepEqual(await picker.selectOption({label:title}),[embedded.id]);
+  await checkList([basics,embedded]);
+  checkStored(false);
+  assert.equal(calls.length,0);
+  console.log('PASS My work pins the embedded tree in place and retains its action and branch document',width);
+
+  await button(card(embedded),'Work with Luna').click();
+  const assistant=panel.getByRole('complementary',{name:'Private workspace assistant'});
+  const desk=assistant.getByRole('region',{name:'Objective Lever Tree'});
+  await (width<850?desk.locator('.od-toggle'):assistant.locator('.obj-context')).getByText(title,{exact:true}).waitFor();
+  const toggle=desk.locator('.od-toggle');
+  if(await toggle.isVisible())await toggle.click();
+  const branch=desk.getByRole('navigation',{name:'Objective branches'}).getByRole('button').filter({hasText:step});
+  await branch.getByText('1 document',{exact:true}).waitFor();
+  await branch.click();
+  await (width<850?desk.locator('.od-toggle'):assistant.locator('.obj-context')).getByText('1.1 · '+step,{exact:true}).waitFor();
+  assert.equal(await assistant.getByLabel(/Use the pages of .*Escalation card/).isChecked(),false);
+  await assistant.getByLabel('Ask about this workspace').fill(question);
+  await button(assistant,'Send').click();
+  await assistant.getByRole('log').getByText('Luna · '+reply,{exact:true}).waitFor();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].workspace,'objective');
+  const context=JSON.parse(calls[0].turns[0].text.split('\n').at(-1));
+  assert.equal(context.objective,title);
+  assert.equal(context.focus,'1.1');
+  assert.equal(context.question,question);
+  assert.equal(context.nodes.find(n=>n.at==='1.1').text,step);
+  assert.doesNotMatch(JSON.stringify(calls),/PRIVATE NOTE|Private document wording|Trainer answer|Morgan|Engineering|Get the basics right|Packaging reliability|Sample Produce/i);
+  await button(assistant,'Close workspace assistant').click();
+  await assistant.waitFor({state:'hidden'});
+  await checkList([basics,embedded]);
+  checkStored(false);
+  console.log('PASS Luna uses the selected objective and branch without sending the private document or action',width);
+
+  await button(card(basics),'Unpin').click();
+  await card(basics).waitFor({state:'detached'});
+  await checkList([embedded]);
+  checkStored(true);
+  await page.reload();
+  await open();
+  await checkList([embedded]);
+  if(process.env.MY_WORK_SHOT)await page.screenshot({path:process.env.MY_WORK_SHOT});
+  await button(objectives,'+ Add objective').click();
+  await picker.waitFor();
+  assert.deepEqual(await options(),[basics.title,engineering.title,unselected.title].sort());
+  checkStored(true);
+  assert.equal(calls.length,1);
+  assert.deepEqual(t.errors,[]);
+  console.log('PASS Unpin keeps the original tree available and the embedded objective survives reopening',width);
+
+  await button(objectives,'Cancel').click();
+  await picker.waitFor({state:'hidden'});
+  const direct=card(embedded).getByRole('textbox',{name:'Message Luna about '+title});
+  await direct.fill('Put that document in Evidence');
+  assert.equal(calls.length,1);
+  await button(card(embedded),'Send to Luna').click();
+  await desk.waitFor();
+  await (width<850?desk.locator('.od-toggle'):assistant.locator('.obj-context')).getByText('1.1 · '+step,{exact:true}).waitFor();
+  const ask=async words=>{
+    await assistant.getByLabel('Ask about this workspace').fill(words);
+    await button(assistant,'Send').click();
+  };
+  const log=assistant.getByRole('log');
+  const file='Put that document in Evidence';
+  await log.getByText(/Escalation card.*filed in Evidence as a private copy/).waitFor();
+  assert.deepEqual(collectionWrites,['evidence']);
+  assert.equal(collections.length,1);
+  const evidence=structuredClone(collections[0]);
+  const {entries}=evidence.plan.collection;
+  assert.equal(entries.length,1);
+  const source=embedded.plan.materials[0];
+  assert.equal(entries[0].key,'material|'+JSON.stringify([embedded.id,source.id]));
+  assert.equal(entries[0].kind,'Private document snapshot');
+  assert.deepEqual(entries[0].workspaceDocument,{
+    id:source.id,title:'Escalation card',pages:[{...source.pages[0],answer:''}],
+  });
+  assert.doesNotMatch(JSON.stringify(evidence),/Trainer answer|PRIVATE NOTE|Morgan/);
+  await ask(file);
+  await log.getByText(/Escalation card.*is already in Evidence/).waitFor();
+  assert.deepEqual(collectionWrites,['evidence']);
+  assert.deepEqual(collections,[evidence]);
+  checkStored(true);
+  assert.equal(calls.length,1);
+  console.log('PASS Branch 1.1 files one private Escalation card in Evidence without the trainer answer or a model call',width);
+
+  await ask('Link the Lever Trees Engineering and Packaging reliability');
+  await button(assistant,'Review connection').click();
+  const map=page.getByRole('dialog',{name:'Strategy map',exact:true});
+  await map.getByRole('heading',{name:'Link below Engineering',exact:true}).waitFor();
+  assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),unselected.id);
+  assert.equal(await map.getByRole('combobox',{name:'Open on',exact:true}).inputValue(),'purpose');
+  assert.deepEqual(collectionWrites,['evidence']);
+  assert.deepEqual(collections,[evidence]);
+  await button(map,'Connect trees').click();
+  await map.getByText('Connection saved.',{exact:true}).waitFor();
+  assert.deepEqual(collectionWrites,['evidence','strategy']);
+  assert.equal(collections.length,2);
+  assert.deepEqual(collections[0],evidence);
+  assert.deepEqual(collections[1].plan.collection,{
+    type:'strategy',title:'Strategy map',entries:[],
+    strategy:{links:[{parent:engineering.id,branch:'purpose',child:unselected.id,focus:'purpose'}]},
+  });
+  await button(map,'Close map').click();
+  await map.waitFor({state:'hidden'});
+  checkStored(true);
+  assert.equal(calls.length,1);
+  assert.deepEqual(t.errors,[]);
+  console.log('PASS Luna proposes the named trees and only Connect trees saves the reviewed Strategy map link',width);
+}finally{await t.browser.close();}

@@ -1,3 +1,5 @@
+import {filedMaterial} from './fileMaterial';
+import {VisualKey} from './VisualKey';
 import {outline} from './branches';
 import {AttachFinding,type TreeTarget} from './AttachFinding';
 import {FieldWriter} from '../../ui/FieldWriter';
@@ -205,8 +207,16 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
         {!!list.length&&!shown.length&&(!clipsOnly||list.some(isVideo))&&<p>No matching findings.</p>}
         {shown.map((f,i)=>{
           const original=match(f);
+          const snapshot=!presentations&&filedMaterial(f);
           return <section key={f.key}>
-            {original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}{!presentations&&f.folder?' · '+f.folder:''}</small>
+            {snapshot?<details>
+              <summary>{f.name} · Private document snapshot</summary>
+              <small>Filed {date(f.at)} · Trainer answers excluded. Later edits stay in Documents.</small>
+              {snapshot.pages.map((page,n)=><article key={n}>
+                <h4>{n+1}. {page.heading}</h4><p>{page.body}</p><VisualKey page={page}/>
+                {page.question&&<b>{page.question}</b>}
+              </article>)}
+            </details>:original?<><small>{isVideo(f)?'Video':f.kind} · {date(f.at)}{f.at!==original.at?' · Source changed since filing':''}{!presentations&&f.folder?' · '+f.folder:''}</small>
               {editing?.key===f.key?<><label>Heading<input value={editing.name} maxLength={150} onChange={e=>edit({...editing,name:e.target.value})}/></label>
                 {!presentations&&<label>Folder (optional)<input list="ev-saved-folders" value={editing.folder||''} maxLength={72} placeholder="Choose or type a folder" onChange={e=>edit({...editing,folder:e.target.value})}/></label>}
                 <label>Finding<textarea rows={6} maxLength={1600} value={editing.excerpt} onChange={e=>edit({...editing,excerpt:e.target.value})}/></label>

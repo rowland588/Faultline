@@ -175,10 +175,24 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('preview a new briefing order');
     expect(state?.analysis?.rows[1].value).toContain('contents unchecked');
   });
+  it('shows how to bring an existing tree into My objectives and start a discussion', async () => {
+    const request = 'Show my objectives';
+    expect(demoVoiceChoice(request)).toBe(true);
+    const demo = await demoAnswer(startDemo(), request);
+    expect(demo?.playing).toBe(false);
+    expect(demo?.analysis?.rows).toEqual([
+      { label: 'My work', value: '+ Add objective' },
+      { label: 'Use an existing tree', value: 'Tier meeting design' },
+      { label: 'Work with Luna', value: 'Who tells the line what we decided?' },
+    ]);
+    expect(demo?.words).toContain('Select Work with Luna and ask');
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('separates a completed action from established practice in the planner example',async()=>{
     const state=await demoAnswer(startDemo(),'Show my work on a Gantt chart');
     expect(state?.analysis?.rows[1].value).toContain('10%');
     expect(state?.words).toContain('scale check is complete');
+    expect(state?.words).toContain('expand Workstreams and dates, then choose Calendar or Gantt');
   });
   it('uses a fictional director update with a finding and its next check',async()=>{
     const state=await demoAnswer(startDemo(),'Director review');

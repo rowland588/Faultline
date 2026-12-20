@@ -82,12 +82,13 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
 const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -286,12 +287,21 @@ export async function demoAnswer(
       {label:'Bread waste',value:change.difference+' kg '+change.direction}
     ]},words:'Bread waste was '+change.difference+' kg lower. The supervisor credits a guide adjustment. The loaf changed too. Repeat with the same loaf at comparable throughput before crediting the adjustment.'};
   }
+  if (showObjectives.test(s)) {
+    const question = 'Who tells the line what we decided?';
+    return { ...state, playing: false, view: 'analysis', analysis: { question: 'Example · My objectives', rows: [
+      { label: 'My work', value: '+ Add objective' },
+      { label: 'Use an existing tree', value: 'Tier meeting design' },
+      { label: 'Work with Luna', value: question },
+    ] }, words: 'In My work, choose + Add objective if the form is closed. Under Use an existing tree, choose Tier meeting design. ' +
+      `Select Work with Luna and ask “${question}”` };
+  }
   if (/\b(?:my work|gantt|action calendar|grade progress)\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Reducing giveaway',rows:[
       {label:'Action · check scales',value:'8–10 December · complete'},
       {label:'Practice · weigh every batch',value:'10% · In its infancy'},
       {label:'Next review',value:'15 December · sample both shifts'}
-    ]},words:'The scale check is complete. Weighing every batch is still in its infancy. Use My work to plan the follow-up on the calendar or Gantt chart. Only scheduled actions get Gantt bars. Review reminders sit separately. You can restore deleted actions in the tracker. Print the filtered schedule for yourself. Choose which grades and evidence to present on the Lever Tree, then print the selected branches in A3 landscape.'};
+    ]},words:'The scale check is complete. Weighing every batch is still in its infancy. In My work, expand Workstreams and dates, then choose Calendar or Gantt to plan the follow-up. Only scheduled actions get Gantt bars. Review reminders sit separately. You can restore deleted actions in the tracker. Print the filtered schedule for yourself. Choose which grades and evidence to present on the Lever Tree, then print the selected branches in A3 landscape.'};
   }
   if (/\b(?:meeting (?:design )?system|department huddles)\b/.test(s)) {
     const tree=meetingTree(['Engineering','Dispatch']);

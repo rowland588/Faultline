@@ -337,13 +337,25 @@ dialog.mw.mw-space[open] {
 .mw-space .obj{margin:1rem 0;overflow-wrap:anywhere}
 .mw-space .obj-title,.mw-space .obj-actions{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
 .mw-space .obj-title{justify-content:space-between;margin-bottom:.65rem}
-.mw-space .obj-title h4{font-size:clamp(24px,2vw,34px)}
+.mw-space .obj-title h4{margin:.45rem 0;font-size:clamp(24px,2vw,34px)}
 .mw-space .obj article h4{font-size:clamp(18px,1.4vw,23px);margin:0;line-height:1.25;letter-spacing:-.015em}
 .mw-space .obj-new{border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px);background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
 .mw-space .obj-new label{font-weight:650;margin:0;display:block}
 .mw-space .obj-new label textarea{display:block;width:100%;box-sizing:border-box;margin:.65rem 0;font:inherit;font-weight:400}
 .mw-space .obj-new .obj-actions label{font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
-.mw-space .obj-new select{max-width:100%;width:15rem}
+.mw-space .obj-new select{display:block;max-width:100%;width:100%;margin:.5rem 0 1rem;min-height:44px}
+.mw-space .obj-grid > article{min-width:0;overflow-wrap:anywhere}
+.mw-space .obj-grid .obj-actions{margin-top:.85rem}
+.mw-space .obj-grid .obj-unpin{background:none;border-color:transparent;color:var(--dim)}
+.mw-space .obj-compose{margin-top:1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.mw-space .obj-compose textarea{min-width:0;flex:1 1 17rem;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.5;padding:.8rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.mw-space .obj-compose button{min-height:44px}
+.mw-space .obj-actions .obj-unpin{margin-left:auto}
+@media(max-width:480px){.mw-space .obj-grid .obj-actions{gap:.25rem}.mw-space .obj-grid .obj-actions button{padding:7px 8px;font-size:14px;min-height:44px}}
+.mw-space .mw-planning{margin-top:1.2rem;border-top:1px solid var(--line)}
+.mw-space .mw-planning>summary{padding:1rem 0;min-height:44px;font-weight:650;cursor:pointer}
+.mw-space .mw-planning>summary span{display:inline-block;font-size:.9rem;font-weight:400;color:var(--dim);margin-left:.6rem}
+.mw-space .mw-work-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mw-space .obj-new small{margin-top:.6rem;font-weight:400;color:var(--dim)}
 .mw-space .obj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:.9rem}
 .mw-space .obj-grid > article{padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:14px;background:var(--surface)}

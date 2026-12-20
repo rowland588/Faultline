@@ -18,3 +18,18 @@ export async function workspaceDoor(page,customer='Sample Bakery'){
   }
   assert.ok(await space.evaluate(el=>el.clientWidth>=document.documentElement.clientWidth-18 && el.clientHeight>=innerHeight-2));
 }
+
+// Use the visible disclosure. Returning from an edit may already have left it open.
+export async function openPlanning(panel,{initial=false}={}){
+  const planning=panel.locator('details.mw-planning');
+  const summary=planning.locator(':scope > summary').filter({hasText:'Workstreams and dates'});
+  await summary.waitFor();
+  const expanded=await planning.evaluate(el=>el.open);
+  const views=planning.getByRole('group',{name:'My work view',exact:true});
+  if(initial){
+    assert.equal(expanded,false,'My work should open with planning collapsed');
+    assert.equal(await views.isVisible(),false);
+  }
+  if(!expanded)await summary.click();
+  await views.waitFor();
+}

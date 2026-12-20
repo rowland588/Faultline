@@ -1,3 +1,7 @@
+import {treeJoin} from './treeJoin';
+import type {RouteLink} from './strategyMap';
+import {filingRequest} from './collection';
+import {fileMaterial} from './fileMaterial';
 import {eligibleTrees} from './treeTarget';
 import {boardLabel,savedBoardOptions} from './savedBoardOptions';
 import {recentReview,designReview,homeTreeReview} from './treeReview';
@@ -23,7 +27,7 @@ import {customerFiles} from './CustomerFiles';
 import {shiftBriefs,type ShiftBrief} from './shiftBrief';
 import {ShiftReading} from './ShiftReading';
 import {dayContext,reviewAnswer,type Evidence} from './briefing';
-import {emptyPlan,workspaceUnchanged,type Stream} from './tracker';
+import {emptyPlan,hasLiveTree,workspaceUnchanged,type Stream} from './tracker';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
 import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focus} from './workspaceReview';
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
@@ -36,9 +40,9 @@ export type WorkspaceSession={boardChat?:BoardChat;boardRef?:BoardRef;opening?:D
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
   showTree:(id?:string)=>void;draftStatus:React.ReactNode;checkpoint:(thread:WorkspaceSession)=>void;storageIssue:string;
-  studio:Stream[];persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
+  reviewLink:(edge:RouteLink)=>void;studio:Stream[];persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
 }){
@@ -47,12 +51,19 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   const [choice,setChoice]=useState(session.choice);
   const choose=(next?:Choice)=>{session.choice=next;setChoice(next);};
   const [item,focus]=useState(session.item);
+  const [link,proposeLink]=useState<RouteLink>();
   const [saving,lock]=useState(false);
   const [excerpts,selectFindings]=useState<Finding[]>([]);
   const [include,selectEdition]=useState<string>();
-  const objective=session.objective&&session.objective===item?.base?.id&&item.plan.objective?item:undefined;
+  // A workstream keeps its own identity. Only an explicit objective or a
+  // branch document opens its tree in place of the personal work card.
+  const objective=item?.base&&session.objective===item.base.id&&item.base.plan.objective&&
+    item.plan.objective&&hasLiveTree(item.base.plan)&&hasLiveTree(item.plan)?item:undefined;
+  const treeView=item&&hasLiveTree(item.plan)&&(item.plan.kind==='tree'||!!objective||
+    !!item.base&&(item.base.id===session.boardRef?.tree||!!item.materialDraft&&!!item.plan.materials?.[0]?.origin?.node));
+  const embedded=treeView&&item?.plan.kind!=='tree';
   const [returning,receive]=useState(false);
-  const source=item?.base&&item.plan.kind==='tree'&&!item.plan.removedTree&&currentVersion(item,savedItems,owner,client)?item:undefined;
+  const source=item?.base&&treeView&&currentVersion(item,savedItems,owner,client)?item:undefined;
   const accepts=source?.base?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
   const [node,setNode]=useState(session.node||'purpose');
   const boardChoices=useMemo(()=>{
@@ -79,12 +90,12 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   };
   const selectBranch=(id:string)=>{point(id);selectEdition(undefined);selectFindings([]);};
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
-  const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
+  const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node??(embedded?undefined:'purpose'))===node):undefined;
   const ref=!item?.dirty&&item?.base&&session.boardRef;
   const material=ref&&item?.base&&ref.tree===item.base.id
     ?referencedBoard([item.base],ref)?.saved:item?.plan.materials?.[0];
   const partial=item?.partialRevision;
-  const treePack=item?.base&&item.plan.kind==='tree'&&!objective&&material?.origin?.node&&
+  const treePack=item?.base&&treeView&&!objective&&material?.origin?.node&&
     (item.dirty?item.materialDraft:material.origin.node!=='purpose'||material.origin.pages?.length)?material:undefined;
   const issuingBranch=treePack&&item&&outline(item.plan).find(n=>n.id===treePack.origin?.node&&n.id!=='purpose');
   const revisionChoice=(pack:Material)=><label className="wa-revise">
@@ -96,7 +107,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       // An explicit discard also replaces the device draft. If another tab
       // revised the tree, resume the currently authorised edition.
       const base=savedItems.find(s=>s.id===session.objective&&s.owner_id===owner&&s.customer===customerKey(client)&&
-        s.plan.objective&&!s.plan.deletedOn&&!s.plan.removedTree);
+        s.plan.objective&&hasLiveTree(s.plan));
       if(base){
         next={owner,customer:base.customer,base,plan:base.plan,title:base.title,dirty:false};
         if(!outline(base.plan).some(n=>n.id===node))point('purpose');
@@ -110,14 +121,33 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     return boardReviewRequest(last)||boardRethink(last);
   };
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
-    setMenu(false);wait(true);
+    setMenu(false);wait(true);proposeLink(undefined);
     try{
-      const composeHere=()=>compose({reference:session,board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+      const composeHere=()=>compose({reference:session,board:session.draft,node,point,preview,objective:item?.fromObjective?session.objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
       if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
+      const proposal=treeJoin(rows,owner,client,words);
+      if(proposal){
+        if(item?.dirty)return 'Save or discard the current draft before connecting trees.';
+        proposeLink(proposal.edge);
+        return proposal.message;
+      }
+      if(filingRequest(words)?.type==='evidence'&&!/\b(?:walk|dashboard|artifact|finding)\b/i.test(words)){
+        const document=objective?edition:material;
+        if(item?.dirty||partial||item?.revisionBlocked)return 'Review and save the draft first. Then ask me to file the saved document in Evidence.';
+        if(!item?.base||!document||!currentVersion(item,savedItems,owner,client))
+          return 'Open the saved document or select its branch so I know which edition to file.';
+        if(words.trim().endsWith('?'))return 'I can file “'+document.title+'” as a private copy. Say “put that document in Evidence” to confirm.';
+        lock(true);
+        try{
+          const {existing,finding}=await fileMaterial(owner,client,item.base,document,signal);
+          return '“'+finding.name+'” '+(existing?'is already in Evidence.':'filed in Evidence as a private copy.')+' The original stays in Documents.';
+        }catch{return 'I couldn’t verify that edition in Evidence. Check the saved copy before trying again.';}
+        finally{lock(false);}
+      }
       // Answer from the saved version. A side question must not move an open
       // draft, select an excerpt, or retarget the next edit.
       if(!item&&homeTreeReview(words)&&!reviewDesign(words))
@@ -192,7 +222,11 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     .filter(row=>row.plan.finding?.trim())
     .map(row=>({row,...directorUpdate(row,rows.filter(s=>!s.plan.deletedOn),findings)})),[owner,client,rows,findings]);
   const meeting=updates.map(({summary,proof,missing,unlinked})=>({...summary,unlinked,evidenceLinks:proof.length+missing}));
-  const brief=JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
+  // Even when a question falls through to discussion, the objective
+  // never needs the workstream's personal reminders or other records.
+  const brief=session.objective?JSON.stringify(objective&&source?
+    {objective:objective.title,focus:branch?.key,nodes:outline(objective.plan).map(({key,text})=>({at:key,text}))}:{}):
+    JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
     workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
   const check=async(signal?:AbortSignal,question?:string)=>{
     if(!files&&files!==null)return false;
@@ -215,18 +249,20 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   // Discuss the tree visible beside the chat, including proposed wording.
   // The preview identity is local to this read and never becomes a save target.
   const reviewDesign=(words:string)=>{
-    const current=item?.plan.kind==='tree'&&!item.plan.removedTree&&!item.plan.collection&&
+    const current=item&&treeView&&
       currentVersion(item,savedItems,owner,client)?item:undefined;
     const visible=current?{id:current.base?.id??'preview',revision:current.base?.revision??0,
       title:current.title,plan:current.plan,owner_id:owner,customer:customerKey(client)}:undefined;
-    const candidates=visible?[visible,...rows.filter(row=>row.id!==visible.id)]:rows;
+    const others=session.objective?[]:rows.filter(row=>row.id!==visible?.id);
+    const candidates=visible?[visible,...others]:others;
     return designReview(candidates,owner,customerKey(client),words,discussionOnly(history),
       objective&&node!=='purpose'?node:undefined,visible?.id);
   };
   const answer=(command:string,raw?:string)=>{
     if(choice?.kind==='whiteboard'||boardTurn(raw||command))return;
     if((objective||source)&&raw&&objectiveQuestion(raw))return;
-    const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
+    const scopedRows=session.objective?(source?.base?[source.base]:[]):rows;
+    const impact=raw&&workspaceImpact(scopedRows,owner,client,raw,history);
     if(impact)return impact;
     if(objective||reviewDesign(raw||command))return;
     const checked=reviewAnswer(command,reading);
@@ -255,7 +291,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     return ()=>showTree(undefined);
   },[showTree,visibleTree]);
   return <aside className={'wa-panel mw-discuss'+(desk?' od-full':'')} tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
-    <div className="wa-row wa-identity"><div><small>Private · {client}</small>{draftStatus}<h3>{view==='Ask'?visibleTree?.title||'Luna':view==='Briefing'?'Work summary':'Edit layout'}</h3></div>
+    <div className="wa-row wa-identity"><div><small>Private · {client}</small>{draftStatus}<h3>{view==='Ask'?desk?.title||visibleTree?.title||'Luna':view==='Briefing'?'Work summary':'Edit layout'}</h3></div>
       {!desk&&(view==='Ask'?<button type="button" aria-expanded={menu} onClick={()=>setMenu(!menu)}>Options</button>:
         <button type="button" onClick={()=>{show('Ask');tell('');}}>← Back to chat</button>)}
       {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}
@@ -300,11 +336,12 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
             replace({...desk,base:saved,plan:saved.plan});
           }finally{lock(false);}
         }}/>:files===null?<small role="status">Files unavailable. Refresh from Options to try again.</small>:null}
-      {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
+      {desk&&branch&&<div className="obj-context"><b>{branch.id==='purpose'?desk.title:branch.key+' · '+branch.text}</b>
         {edition&&revisionChoice(edition)}
       </div>}
       {checkedScope!==fileScope?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving||files===undefined} card={(send,disabled)=>
-        <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
+        <>{link&&<button type="button" className="mw-main" disabled={disabled} onClick={()=>{reviewLink(link);proposeLink(undefined);}}>Review connection</button>}
+        {thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>
           <p>This earlier draft can’t overwrite the newer version. Copy anything you want to keep before discarding it.</p>
@@ -322,21 +359,21 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send(choice.edit?r.title:'Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
-          <small>{locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
+          <small>{treeView?'Lever Trees':locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           {!desk&&<h3>{item.title}</h3>}
-          {!desk&&item.base&&item.dirty&&item.plan.kind==='tree'&&item.changes?.length?
+          {!desk&&item.base&&item.dirty&&treeView&&item.changes?.length?
             <details className="wa-diff"><summary>Review changes ({item.changes.length})</summary>
               {item.changes.map((line,i)=><div key={i}>{line}</div>)}</details>:
             item.changes?.map((line,i)=><div key={i}>{line}</div>)}
-          {desk||item.plan.collection?null:item.plan.kind==='tree'?<ChatTree item={item}/>:<>
+          {desk||item.plan.collection?null:treeView?<ChatTree item={item}/>:<>
             <div>{item.plan.status} · {item.plan.next||'No next step yet'}</div>
             {item.progress&&<div>{item.progress}</div>}
             {item.plan.actions.map(a=><div key={a.id}>{a.done?'✓ ':''}{[a.what,a.who,a.due].filter(Boolean).join(' · ')}</div>)}
           </>}
           {objective?.base&&<ObjectiveEvidence key={objective.base.id+':'+objective.base.revision} owner={owner} client={client} node={node} row={{...objective.base,plan:objective.plan}}
             selected={excerpts} choose={selectFindings} disabled={saving||thinking}/>}
-          <Connections plan={item.plan} rows={rows} client={client} owner={owner}/>
-          {material&&(!desk||item.dirty||material===edition)?<details key={material.id} className={treePack?'wa-pack':undefined} open={item.dirty&&(!!treePack||material.pages.some(p=>!!p.board))}>
+          {!embedded&&<Connections plan={item.plan} rows={rows} client={client} owner={owner}/>}
+          {material&&(!embedded||!!material.origin?.node)&&(!desk||item.materialDraft||material===edition)?<details key={material.id} className={treePack?'wa-pack':undefined} open={item.dirty&&(!!treePack||material.pages.some(p=>!!p.board))}>
             <summary>{material.title} · {item.dirty?'Review draft':treePack?'Print or revise':'Document, slides or video'}
               {item.dirty&&item.mapPages&&<small> · {material.origin?.pages?.length||0} of {material.pages.length} pages linked</small>}
             </summary>
@@ -360,7 +397,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
             item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
               <button type="button" disabled={disabled} onClick={()=>replace({...item,revisionBlocked:false})}>Keep earlier draft</button></>:
               item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
-              item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+              item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:'',branch:!!embedded})}>Open editor</button>}
             {partial&&<button type="button" disabled={disabled} onClick={()=>send('Keep only the revised pages')}>Keep only the revised pages</button>}
             {!desk&&!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}

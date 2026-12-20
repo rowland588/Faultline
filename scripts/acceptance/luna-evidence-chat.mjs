@@ -1,5 +1,5 @@
 import {privateDrafts} from '../lib/returnPointFixture.mjs';
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -288,6 +288,7 @@ try {
   assert.equal(tree.plan.obstacles.length,1);
   await press('Close map');
   await click('My work');
+  await openPlanning(panel);
   const priorities=panel.getByRole('region',{name:'Private priorities'});
   await priorities.getByRole('heading',{name:'Review what’s in the way'}).waitFor();
   assert.doesNotMatch(await priorities.innerText(),/Private concern/);

@@ -7,12 +7,12 @@ import {createPortal} from 'react-dom';
 import {onActiveClient} from '../../lib/activeClient';
 import {emptyPlan,loadCollections,loadWork,saveWork,type Stream} from './tracker';
 import {showProof,type Proof} from './reviewFiles';
-import {buildStrategy,connect,forRoom,pickId,resultPick,routeKey,strategyLayout,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
+import {buildStrategy,connect,forRoom,pickId,resultPick,routeKey,strategyLayout,validateLink,type MapConfig,type MapPoint,type MapTree,type RouteLink,type Strategy} from './strategyMap';
 import styles from './strategyMap.css?inline';
 
-export type Destination={maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
+export type Destination={join?:RouteLink;maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
 type Path={expanded?:boolean;id:string;via?:RouteLink;focus?:string}[];
-type LinkRequest={above:boolean;node:string};
+type LinkRequest={above:boolean;node:string;other?:string;focus?:string};
 type Editor={progress:React.ReactNode;detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
 
@@ -219,9 +219,9 @@ function LinkForm({map,path,request,apply,cancel,busy}:{map:Strategy;path:Path;r
   const current=map.trees.find(t=>t.id===here.id);
   const others=map.trees.filter(t=>t.id!==here.id&&t.points.length);
   const {above,node}=request;
-  const [other,choose]=useState('');
+  const [other,choose]=useState(request.other||'');
   const [branch,from]=useState(above?'':node);
-  const [focus,to]=useState(above?here.via?.focus||'purpose':'');
+  const [focus,to]=useState(above?here.via?.focus||'purpose':request.focus||'');
   const [title,name]=useState(''),[goal,aim]=useState(''),[condition,when]=useState('');
   const [insert,between]=useState(!!here.via);
   const fresh=other==='new';
@@ -229,6 +229,7 @@ function LinkForm({map,path,request,apply,cancel,busy}:{map:Strategy;path:Path;r
   const options=(row?:MapTree)=>row?.points.map(p=><option value={p.id} key={p.id}>{p.label} · {p.text}</option>);
   return <div className="sm-space"><fieldset className="sm-form" disabled={busy}>
     <h2>{above?'Add above ':'Link below '}{current?.title}</h2>
+    {request.other&&<p>Review the supporting tree and where it opens. Choose Connect trees to save the link.</p>}
     {above&&here.via&&<label className="sm-tick"><input type="checkbox" checked={insert} onChange={e=>between(e.target.checked)}/>
       Insert between {map.trees.find(t=>t.id===here.via?.parent)?.title} and {current?.title}. Clear to add another parent.</label>}
     {!above&&<p>{current?.points.find(p=>p.id===node)?.text}</p>}
@@ -328,16 +329,31 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
     let live=true;
     const node=dialog.current,trigger=opener.current;node?.showModal();
 
-    void loadCollections(owner,client).then(all=>{
+    const target=initial.destination;
+    void Promise.all([loadCollections(owner,client),target.join?loadWork(owner,client):initial.rows]).then(([all,fresh])=>{
       if(!live)return;
       const configs=all.filter(s=>s.plan.collection?.type==='strategy');
       if(configs.length>1)throw Error('More than one strategy map found. Check the saved versions before editing.');
       const record=configs[0];
-      const first=buildStrategy(initial.rows,owner,client,record?.plan.collection?.strategy??empty,initial.files);
+      const savedConfig=record?.plan.collection?.strategy??empty;
+      const first=buildStrategy(fresh,owner,client,savedConfig,initial.files);
       store(record);
+      const edge=target.join;
+      if(edge){
+        // The chat proposed a route. Check both editions and the saved map
+        // before offering it. Only the form's confirmation calls update.
+        if(target.id!==edge.parent||target.focus!==edge.branch||[edge.parent,edge.child].some(id=>
+          !fresh.some(r=>r.id===id&&r.revision===initial.rows.find(s=>s.id===id)?.revision))){
+          fail('A tree has changed. Reopen the workspace.');return;
+        }
+        try{validateLink(first.trees,savedConfig.links,edge);}
+        catch(e){fail(e instanceof Error?e.message:'Reopen the map to check the link.');return;}
+        navigate([{id:edge.parent,focus:edge.branch,expanded:true}]);
+        link({above:false,node:edge.branch,other:edge.child,focus:edge.focus});
+        return;
+      }
       const id=first.master||first.trees.find(t=>!first.links.some(e=>e.child===t.id))?.id;
       if(!id)throw Error('No available trees.');
-      const target=initial.destination;
       if(target.id){
         if((target.maturity||target.blocked)&&first.trees.some(t=>t.id===target.id)){navigate(start(target.id));return;}
         if(!target.focus||!first.trees.find(t=>t.id===target.id)?.points.some(p=>p.id===target.focus)){

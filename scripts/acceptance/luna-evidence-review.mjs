@@ -1,4 +1,4 @@
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {unzipSync,strFromU8} from 'fflate';
 import {readFile} from 'node:fs/promises';
@@ -220,7 +220,7 @@ try {
   }
   await view.close();
   await click('Back');await click('Back');
-  await click('My work');await click('+ New workstream');
+  await click('My work');await openPlanning(panel);await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Operations delivery goals');
   await panel.getByLabel('Private notes').fill('PRIVATE PLAN');
   await panel.getByLabel('Finding',{exact:true}).fill('The night shift used a different check weight.');
@@ -257,7 +257,7 @@ try {
   const treeState=r=>JSON.stringify([r.plan.grades,r.plan.evidenceLinks,r.plan.conditions,r.plan.steps,r.plan.supports]);
   const treeBefore=treeState(saved),privateBefore=treeState(work);
   assert.match(privateBefore,/infancy/);
-  await click('My work');await click('Gantt');await click('+ Action');
+  await click('My work');await openPlanning(panel);await click('Gantt');await click('+ Action');
   const schedule=page.getByRole('dialog',{name:'Schedule work'});
   const saveDates=async()=>{await schedule.getByRole('button',{name:'Save dates'}).click();await schedule.waitFor({state:'hidden'});};
   await schedule.getByLabel('Action',{exact:true}).fill('PRIVATE call supplier');

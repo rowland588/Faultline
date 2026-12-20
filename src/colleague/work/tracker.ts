@@ -11,6 +11,12 @@ export type Step={parent?:string;id:string;condition:string;what:string};
 type RemovedTree=import('./treeProgress').Progress & Pick<Plan,'outcome'|'conditions'|'steps'|'layout'|'grades'|'situation'|'dependencies'|'evidenceLinks'|'readings'> & {at:string};
 export type Plan=import('./treeProgress').Progress & {objective?:boolean;handoffs?:{document:string;node:string;who:string;due:string;status:string;at:string}[];readings?:import('./branchResults').Reading[];sourceRefs?:import('./workspaceLinks').SourceRef[];removedTree?:RemovedTree;dependencies?:import('./dependencies').WorkLink[];deletedOn?:string;deletedActions?:Task[];finding?:string;grades?:Record<string,import("./grade").Grade>;evidenceLinks?:Record<string,string[]>;collection?:import('./collection').Collection;pins?:import('./continuity').Pin[];discussion?:string[];materials?:import('./workAdvice').Material[];supports?:string;kind?:'tree'|'work';layout?:import('./Sheet').Layout;steps?:Step[];situation?:string;outcome?:string;conditions?:Condition[];status:typeof states[number];next:string;review:string;note:string;dashboard:string;actions:Task[];history:{at:string;text:string}[]};
 export type Stream={id:string;owner_id:string;customer:string;title:string;revision:number;plan:Plan};
+// A workstream can own a Lever Tree without becoming a standalone tree.
+// Its actions stay private even when the tree is one of My objectives.
+export function hasLiveTree(plan:Plan):boolean{
+  return !plan.deletedOn&&!plan.removedTree&&!plan.collection&&
+    (plan.kind==='tree'||!!plan.outcome?.trim()||!!plan.conditions?.length);
+}
 export const emptyPlan=():Plan=>({kind:'work',steps:[],status:'Active',next:'',review:'',note:'',dashboard:'',actions:[],history:[]});
 export const record=(plan:Plan,text:string):Plan=>({...plan,history:[{at:new Date().toISOString(),text},...plan.history]});
 export const newTask=():Task=>({id:crypto.randomUUID(),what:'',who:'',due:'',done:false});

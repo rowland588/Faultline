@@ -1,5 +1,5 @@
 import {printCopy} from '../lib/workspacePrint.mjs';
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -34,6 +34,7 @@ try {
   let requests=0;
   await page.route('**/functions/v1/assist',r=>{requests++;return r.abort();});
   await open();page.setDefaultTimeout(14000);await click('My work');
+  await openPlanning(panel,{initial:true});
   const add=async name=>{
     await click('+ New workstream');await panel.getByLabel('Workstream name').fill(name);
     await click('Save workstream');
@@ -93,7 +94,7 @@ try {
   const reviewOnly={...rows[0],id:randomUUID(),title:'Team mission',plan:{...rows[0].plan,actions:[]}};
   rows.push(reviewOnly);
   await page.reload();await page.setViewportSize({width:1360,height:900});await open();
-  await click('My work');await click('Gantt');
+  await click('My work');await openPlanning(panel);await click('Gantt');
   await panel.getByText('Dated actions · 2').click();
   await panel.getByText('Blend checks · Weigh rejects',{exact:true}).click();
   await bar.nth(1).waitFor();
@@ -122,7 +123,7 @@ try {
   await click('Workstreams');
   assert.match(await panel.locator('.mw-row').filter({hasText:'Blend checks'}).innerText(),/1 action · 0 open · 1 done/);
   assert.match(await panel.locator('.mw-row').filter({hasText:'Team mission'}).innerText(),/No actions/);
-  await panel.locator('.mw-options summary').click();
+  await panel.locator('.mw-planning .mw-options summary').click();
   await printCopy(page,click,'Print workstreams',/Blend checks/,/Business agreements|Other customer/);
   await panel.locator('.mw-row').filter({hasText:'Blend checks'}).click();
   await printCopy(page,click,'Print workstream',/Weigh rejects/,/Cycle study|Other customer/);
@@ -159,7 +160,7 @@ try {
   await panel.getByText('Deleted workstreams (1)',{exact:true}).waitFor();
   assert.equal(await row.count(),0);
   assert.ok(rows[0].plan.deletedOn);
-  await page.reload();await open();await click('My work');
+  await page.reload();await open();await click('My work');await openPlanning(panel);
   await panel.getByText('Deleted workstreams (1)',{exact:true}).waitFor();
   assert.equal(await row.count(),0);
   await click('Client pack');await panel.getByLabel('Pack name').waitFor();
