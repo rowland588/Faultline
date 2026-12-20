@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Keep Data sources under the mouse · 20 December 2026
+
+The weekly Excel test sometimes missed Data sources. The dashboard moved 89 px during one press. Blocking focus changes did not fix it. Adding a simulated backup warning during the press reproduced the missed click. On desktop the signed-in backup row now follows the open dashboard in the flex layout. The warning stays visible with scrollable detail. The weekly test adds and clears that row during real mouse presses, checks Enter and Space and continues through the phone upload and saved figures.
+
 ## Fewer reads before the first reply · 20 December 2026
 
 The first question about oven heat in a long synthetic conversation on d7a207bb started over 350 IndexedDB transactions before the request. A cold briefing across two project boards read the action register four times. It now reads that register once. Each board supplies its own inputs to the fishbone. The first round shares the conversation and customer records for context, earlier figures and attribution. Later rounds read again. The conversation uses the parent screen’s line and project subscriptions and skips chart construction for plain text. See #221 for timings with scripted streams. Provider latency is separate.

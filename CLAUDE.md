@@ -849,7 +849,7 @@ node scripts/acceptance/cloud-voice-playback.mjs  # Cloud audio interrupted duri
 node scripts/acceptance/luna-film.mjs            # Selected reply, pinned chart versions, signed data, artifact playback and silent download.
 node scripts/acceptance/luna-operations-review.mjs  # Actual vs plan, scoped chat, correction, approved HTML, print privacy and reopening.
 node scripts/acceptance/luna-dashboard-sources.mjs  # Open Dashboards from home, build from uploads, extend by link and reopen with Luna.
-node scripts/acceptance/luna-weekly-dashboard.mjs  # Touch drill-through, weekly Excel editions, filter coverage and an in-place design revision.
+node scripts/acceptance/luna-weekly-dashboard.mjs  # Mouse and keyboard during backup changes, touch drill-through, weekly Excel editions, filter coverage and an in-place design revision.
 node scripts/acceptance/luna-live-dashboard.mjs  # Opt-in tracking, two revisions of a real Excel fixture, change on screen, live HTML download and freeze.
 node scripts/acceptance/luna-knowledge-documents.mjs  # Full 5S curriculum, visual exercise, site evidence request, named-source boundaries and document exports.
 node scripts/acceptance/line-recovery.mjs  # Faultline line recovery (25 November, docs/LINE-RECOVERY.md): start one DMAIC project for several lines, carry context into capacity and Problems, place line tools under DMAIC phases, open Actions/report; desktop and phone fit
