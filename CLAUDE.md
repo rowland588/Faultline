@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**20 December · Check a live workbook through registration.** When a link changes, keep the original source and any inherited factory owner until the new version commits. Reject changes to ownership, source or placement during download. Exercise `scripts/acceptance/luna-live-dashboard.mjs` with the held correction, recovery, later weekly reading and offline return.
+
 **20 December · Chat and Excel regression checks.** `luna-stream-reading.mjs` types the next question while the first is being saved. `luna-operations-review.mjs` reassigns a synthetic packing workbook during a correction, verifies the refusal and original client copy, restores its owner and retries. Keep these in the normal gate. Record published timings separately from real provider or device results in #221.
 
 **13 December · Customer workspace supersedes the earlier My Work model.** One customer workspace, owned by the consultant. Business steps are proposals, never personal tasks by default. Keep the original landscape A3 layout for Lever Trees. Explicit personal links to business steps stay private. Never guess missing or conflicting customer ownership.

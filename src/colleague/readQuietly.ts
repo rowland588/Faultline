@@ -16,9 +16,10 @@
  * part-read is left to the person, who is told why); no AI; the version read before stays in the register exactly as it was read. */
 import { allSources, registerFile } from '../capabilities/data';
 import { workLook } from '../capabilities/look';
-import type { FileOrigin } from '../lib/data/sources';
+import { uid } from '../lib/ids';
+import type { FileOrigin, Source } from '../lib/data/sources';
 import { keepWorkbookFile } from '../lib/workbook/carry';
-import { workbooks, workbookId } from '../lib/workbook/client';
+import { workbooks } from '../lib/workbook/client';
 import { liveEntries, readNotebooks } from './notebook';
 
 /** What Luna reads by herself: a workbook. */
@@ -28,14 +29,16 @@ export interface QuietRead { sourceId: string; name: string }
 
 /** Read `file` — the newer version of the linked file `o.origin` is the address of — and keep it. Undefined when it is not hers to read
  *  quietly (not a workbook, or it could not be read whole); throws only what the reader throws. */
-export async function readQuietly(file: File, o: { origin: FileOrigin; /** The record this is the newer version of (colleague/keepUp). */ versionOf?: string; conversationId?: string; client?: string; lineId?: string; projectId?: string; folderId?: string; now?: number }): Promise<QuietRead | undefined> {
+export async function readQuietly(file: File, o: { origin: FileOrigin; /** The record this is the newer version of (colleague/keepUp). */ versionOf?: string; expected?: {source:Source; lineClient:string}; conversationId?: string; client?: string; lineId?: string; projectId?: string; folderId?: string; now?: number }): Promise<QuietRead | undefined> {
   if (!READ_QUIETLY.test(file.name)) return undefined;
-  const id = workbookId(file);
+  // Two editions can have the same name, size and modified time. Stage
+  // under an independent key so refusal cannot overwrite the earlier bytes.
+  const id = 'wb-' + uid();
   const ctx = { now: o.now ?? Date.now(), ...(o.conversationId ? { conversationId: o.conversationId } : {}) };
   const p = await workbooks().read(id, file.name, file);
   if (p.status !== 'ready') return undefined;
   const src = await registerFile(ctx, {
-    origin: o.origin, ...(o.versionOf ? { versionOf: o.versionOf } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status,
+    expected: o.expected, origin: o.origin, ...(o.versionOf ? { versionOf: o.versionOf } : {}), ...(o.client ? { client: o.client } : {}), fileId: id, fileName: file.name, kind: 'workbook', bytes: file.size, status: p.status,
     sheets: p.sheets.filter(x => x.read).map(x => ({ name: x.name, rows: x.rows, columns: x.columns.map(cl => ({ name: cl.name, type: cl.type })) })),
     notRead: p.notRead.map(x => x.what), ...(o.lineId ? { lineId: o.lineId } : {}), ...(o.projectId ? { projectId: o.projectId } : {}),
     ...(o.folderId ? { folderId: o.folderId } : {}),

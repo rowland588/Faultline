@@ -21,7 +21,7 @@ import { conversation } from './draftStore';
 import { isConversation } from '../colleague/conversation';
 import { customerOfChat, folderIdOf } from '../colleague/lunaFolder';
 import { customerKey } from '../lib/customers';
-import { sourceOf, type Source } from '../lib/data/sources';
+import { sourceChecks } from '../lib/data/sourceAccess';
 import type { CapCtx, CapResult, Capability, Checked, ColleagueWorkbook } from './types';
 
 const workbooksOf = (s: Pick<ToolStudy, 'facts'>): ColleagueWorkbook[] => { const w = (s.facts as { workbooks?: unknown }).workbooks; return Array.isArray(w) ? w as ColleagueWorkbook[] : []; };
@@ -39,31 +39,11 @@ function workbookNotes(s:ToolStudy, files:readonly ColleagueWorkbook[]) {
   return {facts:{...s.facts,ownerSource:undefined,workbooks} as ToolStudy['facts']};
 }
 
-// Keep the identity and scope that resolveId authorised. A weekly replacement
-// may retire the original before the dashboard asks its questions again.
-function sourceAccess(s: Source) {
-  const f = s.facts;
-  return JSON.stringify([s.id,s.lineId,s.projectId,f.fileId,f.kind,f.client,f.conversationId,
-    f.folderId,f.projectId,f.status,f.origin]);
-}
-
 // Private to one update. Validate the same chat on each staged read and again
 // inside the write transaction, including old dashboards embedded in the chat.
 export function stageDashboardFiles(id:string, client:string, folderId:string|undefined, files:readonly ColleagueWorkbook[]) {
   const changed = 'Source access changed. Reopen the dashboard and try again.';
-  const guards = new Map<string,(row: ToolStudy | undefined) => void>();
-  const lineOwners = new Map<string,string>();
-  const guardSource = (source:Source, lineClient:string) => {
-    // Older registrations can inherit their customer from a factory line.
-    if (!source.facts.client?.trim() && source.lineId && !lineOwners.has(source.lineId))
-      lineOwners.set(source.lineId,lineClient);
-    if (guards.has(source.id)) return;
-    const expected = sourceAccess(source);
-    guards.set(source.id, row => {
-      const current = row && sourceOf(row);
-      if (!current || sourceAccess(current) !== expected) throw new Error(changed);
-    });
-  };
+  const {guards,lineOwners,guardSource} = sourceChecks();
   const attachments = new Map<string,ColleagueWorkbook['status']>();
   const guardAttachment = (file:ColleagueWorkbook) => {
     if (file.status !== 'ready' && file.status !== 'partial') throw new Error(changed);
@@ -241,7 +221,7 @@ export function sheetSaid(s: SheetProfile, full: boolean): string {
 function rulesSaid(p: WorkbookProfile): string[] {
   const by = new Map<string, { sheet: string; column: string; op: string; value: string | number; formulas: number; on: Set<string> }>();
   for (const x of p.sheets) for (const h of x.holds ?? []) {
-    const k = `${h.sheet}\u0000${h.column}\u0000${h.op}\u0000${h.value}`;
+    const k = `${h.sheet} ${h.column} ${h.op} ${h.value}`;
     const was = by.get(k) ?? { sheet: h.sheet, column: h.column, op: h.op, value: h.value, formulas: 0, on: new Set<string>() };
     was.formulas += h.formulas; was.on.add(x.name); by.set(k, was);
   }

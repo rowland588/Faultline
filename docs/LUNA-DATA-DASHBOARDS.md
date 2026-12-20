@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Linked changes while the response is pending · 20 December 2026
+
+Keep the original workbook identity across the request and the new register write. A moved, unavailable or replaced source invalidates that response even if another file uses the same URL. Each quiet reading has its own workbook storage key so a rejected file cannot overwrite a same-name edition of the same size and timestamp. An explicit retry after access returns may record the new reading. Keep the customer’s original baseline.
+
 ## Source access during a correction · 20 December 2026
 
 The original workbook remains part of the access check through the final write, even when all its periods are replaced. Recheck retained spreadsheet registrations and the chat's existing weekly attachments. A change of scope or loss of access stops the update. Reopen the dashboard and retry once the original source is available. Previously approved customer copies remain fixed.

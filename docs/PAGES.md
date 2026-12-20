@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Returning to a linked dashboard · 20 December 2026
+
+Refresh now must show the last saved data if the linked workbook moves during the download. Keep the previous values and check times. After the original assignment returns, retry the correction once. Later weekly changes still arrive on focus. Keep the project baseline and let the signed-in user return from the downloaded HTML.
+
 ## A second question while saving the first · 20 December 2026
 
 In a long chat, send the oven question and immediately start a follow-up. Keep typing as Luna streams, scroll back, stop the reply and send the held draft. The editor keeps the new text and focus. In Operations review, reassign the packing workbook during a correction. Show the access message, retain the approved summary and require a fresh authorised attempt to update the dashboard. No change to paper layout.
