@@ -185,6 +185,78 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.persist).not.toHaveBeenCalled();
   });
 
+  const savedEdit='Revise the saved whiteboard on branch 1.1 of the Shift control Lever Tree. Change Mixing to Blending and Waste (kg) to Waste (g).';
+  const issuingStep='Record each stop on the board';
+  const savedBoard=():NonNullable<tracker.Plan['materials']>[number]=>({
+    id:'shift-board',title:'Line review',
+    origin:{title:'Shift control / 1.1',node:'record',subject:issuingStep,at:'2026-12-19',revision:7,links:0},
+    pages:[{heading:'Shift review',body:'Mark the gap.',question:'',answer:'PRIVATE trainer key',board:structuredClone(grid)}]
+  });
+  const savedBoardSession=()=>session(null,{materials:[
+    {id:'unrelated',title:'PRIVATE escalation log',origin:{title:'Shift control / 2',node:'decision',
+      subject:'The line gets a decision',at:'2026-12-19',revision:7,links:0},
+      pages:[{heading:'PRIVATE handover',body:'PRIVATE escalation instructions',question:'',answer:''}]},
+    savedBoard()
+  ]});
+  it('previews a direct revision of the named branch’s saved whiteboard without opening a card first',async()=>{
+    const s=await savedBoardSession();
+    const originals=structuredClone(s.rows);
+    const revised={lines:['Blending','Packing'],kpis:['Output (units)','Waste (g)']};
+    respond({reply:'Revised the line and unit.',material:{title:'Line review',
+      pages:[{heading:'Shift review',body:'Mark the gap.',board:revised}]}});
+    await s.send(savedEdit);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(sent(0)).toMatchObject({objective:s.tree.title,focus:'1.1',question:savedEdit,
+      prior:[{heading:'Shift review',body:'Mark the gap.',board:grid}]});
+    const draft=s.read();
+    expect(draft).toMatchObject({dirty:true,materialDraft:true,base:s.tree});
+    const [preview,...earlier]=draft.plan.materials!;
+    expect(preview).toMatchObject({origin:{node:'record',subject:issuingStep,revision:8},pages:[{board:revised}]});
+    expect(earlier).toEqual(s.tree.plan.materials);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('takes the latest revision only on request and only within the same board',async()=>{
+    const s=await savedBoardSession();
+    const earlier=savedBoard();
+    earlier.id='old-board';
+    earlier.origin={...earlier.origin!,revision:5};
+    earlier.pages[0].body='PRIVATE obsolete page';
+    s.tree.plan.materials!.push(earlier);
+    await s.send(savedEdit);
+    expect(ask).not.toHaveBeenCalled();
+    respond({reply:'Revised',material:{title:'Line review',
+      pages:[{heading:'Shift review',body:'Mark the gap.',board:grid}]}});
+    await s.send(savedEdit.replace('saved whiteboard','latest saved whiteboard'));
+    expect(sent(0)).toMatchObject({focus:'1.1',prior:[{body:'Mark the gap.',board:grid}],discussion:[]});
+    expect(s.read().plan.materials?.slice(1)).toEqual(s.tree.plan.materials);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it.each(['changed step','two boards','multipage pack','unknown tree','corrected branch','wrong tier'])(
+    'does not send or save a direct whiteboard revision (%s)',async reason=>{
+      const s=await savedBoardSession();
+      const materials=s.tree.plan.materials!;
+      if(reason==='changed step')s.tree.plan.steps=[{id:'record',condition:'visible',what:'Inspect the oven'}];
+      if(reason==='two boards'){
+        const second=savedBoard();
+        second.pages[0].board={lines:['Packing'],kpis:['Waste (kg)']};
+        materials.push({...second,id:'waste-board',title:'Waste review'});
+      }
+      if(reason==='multipage pack')materials[1].pages.push({...materials[0].pages[0]});
+      if(reason==='wrong tier')materials[1].title='Tier 1 shift review';
+      const words=reason==='wrong tier'?savedEdit.replace('saved whiteboard','saved Tier 2 whiteboard'):
+        reason==='corrected branch'?savedEdit+' Actually use branch 1.2: add Downtime (min).':
+        reason==='unknown tree'?savedEdit.replace('Shift control','Northern Shift control'):savedEdit;
+      const originals=structuredClone(s.rows);
+      expect(await s.send(words)).toBeTruthy();
+      expect(ask).not.toHaveBeenCalled();
+      expect(s.persist).not.toHaveBeenCalled();
+      expect(s.read()?.dirty).toBeFalsy();
+      expect(s.rows).toEqual(originals);
+    });
+
   const study='Make me a line study for branch 1.1';
   const split='Add a location column and split bread and dough in kg';
   const grams='Actually, use grams for both';

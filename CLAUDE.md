@@ -1989,6 +1989,7 @@ node scripts/acceptance/luna-tier-revision.mjs
 node scripts/acceptance/luna-whiteboard.mjs
 node scripts/acceptance/luna-home-design.mjs
 node scripts/acceptance/luna-continue-board.mjs
+node scripts/acceptance/luna-revise-board.mjs
 ```
 
 For the workspace chat test, repeat with `WIDTH=1360` for desktop. Check the corrected and original saved editions, selected A3 client view and the editable PowerPoint package, including speaker notes. The author and speech input are simulated.

@@ -33,6 +33,10 @@ describe('Luna audience demonstration', () => {
       'type “On Line 1 and Line 2 we track Output (units), Waste (kg) and Downtime (min).” ' +
       'Then ask “Turn that into a whiteboard for branch 1.1”',
     );
+    expect(demo.words).toContain(
+      '“Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. ' +
+      'Change Mixing to Blending and Waste (kg) to Waste (g).” Review the tree, line names and units before saving.',
+    );
     expect(demo.analysis.page.board).toEqual({
       lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'],
     });

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Revise a saved whiteboard from chat · 20 December 2026
+
+On 226195e0 a request to revise the saved whiteboard went to general chat with no branch or prior grid. A direct request on Home, in ordinary customer chat or in the private workspace now resolves one named Lever Tree and numbered branch. Only a single board page with the original branch subject is eligible. Keep trainer answers, chat history and unrelated documents out. Multiple editions require an explicit latest request and matching titles with unambiguous revisions. Preserve the earlier edition, including its original units. Keep the existing selection flow for multipage documents. Run luna-revise-board at 390 and 1440 and check the room demo with “Build a Tier 1 whiteboard”. See #221 for release evidence and unresolved device and provider checks.
+
 ## Continue a board brief in chat · 20 December 2026
 
 On 92a53d2c a whiteboard follow-up stayed in general chat. The ordinary chat composer now opens the existing private editor on an explicit follow-up. Only the immediately preceding eligible user message crosses with the request. It stays separate from the branch command and any saved proposal. The app rechecks the stored turn, signed-in owner and active customer, preserves the composer until the editor accepts, and returns to the same chat. An open file, walk or project keeps its existing entry point. Run scripts/acceptance/luna-continue-board.mjs with WIDTH=390 and WIDTH=1440 and keep the fresh Home case too. Browser fixtures simulate the gateway.

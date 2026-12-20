@@ -344,7 +344,8 @@ export async function demoAnswer(
     const brief = `On ${lines.join(' and ')} we track ${kpis[0]}, ${kpis[1]} and ${kpis[2]}.`;
     return { ...state, playing: false, view: 'analysis', analysis: { question: page.heading, page, rows: [] },
       words: `In Home chat, type “${brief}” Then ask “Turn that into a whiteboard for branch 1.1”. ` +
-        'Check the tree and review the draft before saving it. ' + page.body + ' ' + page.question };
+        'For a different board, ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. ' +
+        'Change Mixing to Blending and Waste (kg) to Waste (g).” Review the tree, line names and units before saving.' };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

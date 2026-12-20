@@ -1,6 +1,7 @@
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
-import {normal,packRequest,referencesBrief,continuedBoardRequest} from './boardRequest';
+import {pageVisual} from './pageVisual';
+import {normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
 export {continuedBoardRequest} from './boardRequest';
 import {homeTreeReview,namedTrees,recentReview,reviewScope} from './treeReview';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
@@ -49,7 +50,7 @@ const usePages='To revise saved pages, open the document and select “Use the p
 export function homeDesignRequest(words:string){
   const cmd=normal(words);
   if(privateBoundary(cmd)||/\b(?:photos?|pictures?|screenshots?|uploaded|attached|from (?:the |this )?(?:white[ -]?)?board)\b/i.test(cmd))return false;
-  return homeTreeReview(cmd)||(/\bwhite[ -]?boards?\b/i.test(cmd)&&packRequest(cmd,false,false)==='create');
+  return !!savedBoardRequest(words)||homeTreeReview(cmd)||(/\bwhite[ -]?boards?\b/i.test(cmd)&&packRequest(cmd,false,false)==='create');
 }
 
 // A deliverable name (“shift meeting board”) can contain another tree's
@@ -117,6 +118,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const available=rows.filter(r=>valid(r,owner,customer));
   const origin=card?.plan.materials?.[0]?.origin;
   const branchEdition=!!origin?.node&&origin.node!=='purpose';
+  const revision=savedBoardRequest(words);
   const pageIntent=packRequest(cmd,!!(card?.materialDraft||ctx.edition),branchEdition||!!origin?.pages?.length);
   const scope=JSON.stringify([owner,customer,ctx.objective,card?.base?.id,card?.base?.revision]);
   const waiting=ctx.board?.pendingBoard;
@@ -276,8 +278,35 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     return draftExplanation(reply);
   };
   const intent=!ctx.targeted&&!ctx.objective&&pageIntent;
-  let pagesFor:{tree:Stream;discussion:string[];node:string}|undefined;
-  if(answering){
+  let pagesFor:{tree:Stream;discussion:string[];node:string;saved?:Material}|undefined;
+  if(revision){
+    if(card?.dirty)return blocked;
+    if(ctx.edition||ctx.selected?.length||ctx.targeted)return 'Finish the selected pages or findings first. Your saved board is unchanged.';
+    const title=(s:string)=>s.replace(/\s*lever\s*tree\s*$/i,'').trim();
+    const trees=eligibleTrees(available).filter(t=>revision.title&&same(title(t.title),revision.title));
+    if(trees.length!==1||(cmd.match(/\blever\s*tree\b/gi)||[]).length!==1)
+      return 'Which tree and branch hold the board? Give the full name, for example “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree”.';
+    const [tree]=trees;
+    const point=requestedPoint(tree.plan,cmd,'');
+    const branches=[...cmd.matchAll(/\b(?:branch|step|condition|point)\s+(\d+(?:\.\d+)*)/gi)];
+    if(!point||branches.some(b=>b[1]!==point.key)||point.id==='purpose'||ctx.objective&&(tree.id!==ctx.objective||point.id!==ctx.node))
+      return 'Check the branch number and open the matching objective before revising the board.';
+    const matches=(tree.plan.materials||[]).filter(m=>m.origin?.node===point.id&&m.pages.some(p=>p.board));
+    if(!matches.length)return 'I couldn’t find a saved whiteboard there. Check the branch or ask me to draw a new board.';
+    const [saved]=matches;
+    if(matches.length>1&&(!revision.latest||matches.some(m=>!same(m.title,saved.title))||
+      matches.slice(1).some(m=>!m.origin||!saved.origin||!(m.origin.revision<saved.origin.revision))))
+      return 'There are several boards here. Open the edition in Documents or specify the latest edition of the same board.';
+    if(!saved.id||!Number.isInteger(saved.origin?.revision)||saved.origin?.subject!==point.text||saved.origin.revision>tree.revision||
+      saved.pages.length!==1||saved.origin.pages?.length||!pageVisual(saved.pages[0]).board)
+      return 'I couldn’t confirm a single board for the current branch. Check the original edition in Documents.';
+    if(revision.tier){
+      const tiers=[...(saved.title+' '+saved.pages[0].heading).matchAll(/\b(?:tier[ -]?|T)(\d+)\b/gi)];
+      if(!tiers.length||tiers.some(t=>t[1]!==revision.tier))
+        return 'I couldn’t confirm that tier. Check the board title in Documents before revising it.';
+    }
+    pagesFor={tree,node:point.id,saved,discussion:[]};
+  }else if(answering){
     if(waiting.scope!==scope||ctx.edition||ctx.selected?.length||card?.dirty)return changed;
     if(waiting.target){
       const tree=eligibleTrees(available).find(t=>t.id===waiting.target);
@@ -453,7 +482,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!point)return 'Which single branch should hold the work? Choose it on the tree.';
     if(current.materialDraft&&current.plan.materials?.[0]?.origin?.node!==point.id)return blocked;
     if(!pack)ctx.point?.(point.id);
-    const last=current.materialDraft?current.plan.materials?.[0]:current.plan.materials?.find(m=>m.id===ctx.edition&&(!m.origin?.node||m.origin.node===point.id));
+    const last=pagesFor?.saved??(current.materialDraft?current.plan.materials?.[0]:current.plan.materials?.find(m=>m.id===ctx.edition&&(!m.origin?.node||m.origin.node===point.id)));
     const recent=last?revisionPages(last,current.plan,current.materialDraft):undefined;
     const selected=pack?[]:ctx.selected||[];
     const used=[...new Map([...(current.used||[]),...selected].map(f=>[f.key,f])).values()];
@@ -480,6 +509,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!data||typeof data!=='object')return failedDraft('I couldn’t read the proposed changes.');
     const material=data.material??data.changes?.material;
     const links=data.links??[];
+    if(pagesFor?.saved&&material&&(!Array.isArray(material.pages)||material.pages.length!==1||!material.pages[0]?.board))
+      return failedDraft('I couldn’t confirm the revised whiteboard grid.');
     if(material&&pageIntent!=='create'&&last?.pages.some(page=>page.board)&&
       (!Array.isArray(material.pages)||!material.pages.some((page:Material['pages'][number])=>page?.board)))
       return failedDraft('The revision had no line-by-KPI grid.');

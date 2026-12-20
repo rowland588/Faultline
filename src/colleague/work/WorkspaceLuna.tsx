@@ -171,7 +171,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   const meeting=updates.map(({summary,proof,missing,unlinked})=>({...summary,unlinked,evidenceLinks:proof.length+missing}));
   const brief=JSON.stringify({area,capabilities,meeting,trees:review.trees,priorityExamples:review.summary,
     workspace:JSON.parse(dayContext(client,rows,files??null,[],reading))});
-  const check=async(signal?:AbortSignal)=>{
+  const check=async(signal?:AbortSignal,question?:string)=>{
     if(!files&&files!==null)return false;
     const [sameVersion,latest]=await Promise.all([workspaceUnchanged(owner,client,savedItems,signal),files?customerFiles(client):null]);
     if(!sameVersion||signal?.aborted)return false;
@@ -181,6 +181,8 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     // may we clear the chat composer and checkpoint its private brief.
     const opening=session.opening;
     if(opening?.verify){
+      // After Stop a different instruction must never claim the original handoff.
+      if(question!==opening.text)return false;
       if(!signal||!await opening.verify(signal)||signal.aborted||opening!==session.opening)return false;
       session.opening=undefined;
       remember();
