@@ -55,12 +55,48 @@ try {
     await page.locator('[data-acct-update]').waitFor();
   };
   const check = async () => { await openAccount(); await page.locator('[data-acct-update] button').click(); };
+  // Context connectivity and the page's network state can change at
+  // different times. Establish the network-only manifest is reachable
+  // before clicking Account. This does not install or reload anything.
+  const installFromAccount = async target => {
+    await ctx.setOffline(false);
+    await page.waitForFunction(async expected => {
+      if (!navigator.onLine) return false;
+      try {
+        const res = await fetch('/version.json?probe=' + Date.now(), { cache: 'no-store' });
+        return res.ok && (await res.json()).id === expected;
+      } catch { return false; }
+    }, target, { timeout: 15000, polling: 250 });
+    console.log('Connected to manifest', target);
+    const updates = [];
+    const observe = msg => {
+      if (msg.text().startsWith('Update status:')) updates.push(msg.text());
+    };
+    page.on('console', observe);
+    await openAccount();
+    await page.evaluate(() => {
+      const row = document.querySelector('[data-acct-update]');
+      new MutationObserver(() => console.log('Update status:', row.textContent))
+        .observe(row, { childList: true, subtree: true, characterData: true });
+    });
+    try {
+      // Include time for the manifest request and the worker's activation.
+      await Promise.all([page.waitForEvent('load', { timeout: 85000 }), check()]);
+    } catch (error) {
+      console.log('Account update failed', target, updates, await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        return { online: navigator.onLine, active: reg?.active?.state, waiting: reg?.waiting?.state,
+          installing: reg?.installing?.state, status: document.querySelector('[data-acct-update]')?.textContent };
+      }).catch(() => 'page unavailable'));
+      throw error;
+    } finally { page.off('console', observe); }
+  };
   await check(); await page.getByRole('status').filter({ hasText: 'Luna is up to date.' }).waitFor(); console.log('PASS same build says up to date');
   await ctx.setOffline(true); await check(); await page.getByRole('status').filter({ hasText: 'You are offline.' }).waitFor();
   if (!await page.locator('[data-acct-update]').innerText().then(x => x.includes('update-A'))) throw new Error('Offline attempt replaced the running build');
   console.log('PASS offline update explains failure and retains installed build');
-  await ctx.setOffline(false); current = 'update-B';
-  await Promise.all([page.waitForEvent('load'), check()]);
+  current = 'update-B';
+  await installFromAccount(current);
   await openAccount(); await page.locator('[data-acct-update]').filter({ hasText: 'Build update-B' }).waitFor();
   const retained = await page.evaluate(async () => ({ work: await new Promise((done, fail) => { const req = indexedDB.open('faultline-update-proof', 1); req.onsuccess = () => { const db = req.result; const get = db.transaction('saved').objectStore('saved').get('proof'); get.onsuccess = () => { done(get.result); db.close(); }; get.onerror = () => fail(get.error); }; req.onerror = () => fail(req.error); }), cache: await (await (await caches.open('faultline-update-proof')).match('/proof'))?.text() }));
   if (retained.work !== 'keep this work' || retained.cache !== 'keep this cache') throw new Error('An update discarded saved data or origin caches');
@@ -78,8 +114,7 @@ try {
   await page.getByText(followUp, { exact: true }).last().waitFor();
   if (page.url() !== noteUrl) throw Error('The follow-up was saved in another note');
   current = 'update-A';
-  await ctx.setOffline(false);
-  await Promise.all([page.waitForEvent('load'), check()]);
+  await installFromAccount(current);
   await openAccount();
   await page.locator('[data-acct-update]').filter({ hasText: 'Build update-A' }).waitFor();
   await page.getByRole('dialog', { name: 'Account', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
