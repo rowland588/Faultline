@@ -43,3 +43,20 @@ export function needsPlacement(request:string){
   return /\b(?:link|attach|connect|map|file|place|tie)\w*\b.{0,120}\b(?:branches|steps|conditions)\b/is.test(request);
 }
 
+
+// A correction may arrive as just the affected pages. Only patch an
+// unambiguous subset. A branch can hold several pages, so is not a page ID.
+export function patchPages(prior:ReturnType<typeof revisionPages>,changes:Source[],validated:Material['pages']){
+  const key=(s:unknown)=>typeof s==='string'?s.trim().toLowerCase():'';
+  const result:Array<Material['pages'][number]&{at?:string}>=prior.map(p=>({...p,answer:p.answer??''}));
+  const seen=new Set<number>();
+  for(const [index,page] of changes.entries()){
+    const heading=key(page?.heading);
+    const i=prior.findIndex(p=>key(p.heading)===heading);
+    if(!heading||i<0||seen.has(i)||prior.filter(p=>key(p.heading)===heading).length!==1)return;
+    if(page.at!==undefined&&page.at!==prior[i].at)return;
+    result[i]={...validated[index],at:prior[i].at};
+    seen.add(i);
+  }
+  return result;
+}

@@ -39,7 +39,7 @@ const revised=structuredClone(pages);
 revised[2].columns.splice(3,0,'Reply deadline');
 const replies=[advice,
   JSON.stringify({reply:'Use the same issue ID throughout.',material:{title,pages:first}}),
-  JSON.stringify({reply:'The escalation log now records the reply deadline.',material:{title,pages:revised}})];
+  JSON.stringify({reply:'The escalation log now records the reply deadline.',material:{title,pages:[revised[2]]}})];
 const sent=[],writes=[],reads=[];
 const fields='id,owner_id,customer,revision,removed:plan->>deletedOn,collection_type:plan->collection->>type';
 let hold,changed=false;

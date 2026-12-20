@@ -1975,7 +1975,7 @@ node scripts/acceptance/luna-device-handoff.mjs
 node scripts/acceptance/luna-trial-judgement.mjs
 node scripts/acceptance/luna-moulding-decision.mjs
 node scripts/acceptance/luna-tree-review.mjs
-node scripts/acceptance/luna-tree-pack.mjs  # Changed editions, interrupted checks, branch placement and selected A3 pages.
+node scripts/acceptance/luna-tree-pack.mjs  # Changed editions, interrupted checks, single-page replies, branch placement and selected A3 pages.
 node scripts/acceptance/luna-tree-study.mjs
 node scripts/acceptance/luna-tier-system.mjs
 node scripts/acceptance/luna-tier-revision.mjs

@@ -4,6 +4,8 @@
 
 On d97ba693 a single change to the escalation log downloaded all plans twice, even with no linked evidence. With a simulated 240 ms delay on each workstream read, the request and revision took 1,145 ms at 390 px and 1,543 ms at 1440 px. These are single controlled browser samples. Workspace chat now checks owner, customer, revision and membership without loading the contents again. Linked evidence, selected findings and factual summaries retain their source checks. Stop cancels a pending check without clearing the draft. A delayed relay read cannot roll back an edit acknowledged by another tab during that read.
 
+A scripted reply containing only the corrected log previously left one of three pages and an enabled Save. A unique heading now updates in place. Unmatched changes to a draft require a choice and a separate save. The room example “Build a shift pack” follows S17 through the revised deadline.
+
 Check luna-tree-pack, luna-device-handoff, luna-my-work and luna-thread-voice with synthetic records. Include draftIndex and returnPoint tests. The delayed relay case failed before the change and passed after it. Preserve the separate gates for actual device sync and model quality.
 
 ## Less work before Luna starts a reply · 20 December 2026

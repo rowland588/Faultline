@@ -2,7 +2,7 @@
 
 ## Correct one page without losing the draft · 20 December 2026
 
-In My work, open a saved Lever Tree in Luna. Make a shift meeting board, handover and escalation log, choose the nested branch for handover, then add a reply deadline to the log. Stop while Luna checks the saved edition. The question stays editable and the branch choice remains. A changed edition blocks the send. Review and save explicitly. In Documents choose only the board and escalation log for the client print.
+In My work, open a saved Lever Tree in Luna. Make a shift meeting board, handover and escalation log, choose the nested branch for handover, then add a reply deadline to the log. Stop while Luna checks the saved edition. The question stays editable and the branch choice remains. A changed edition blocks the send. If only the revised log comes back, keep the other pages on their branches. For a shorter copy, choose Keep only the revised pages. If the returned page cannot be matched, resolve the choice before saving. Review and save explicitly. In Documents choose only the board and escalation log for the client print.
 
 ## Continue a long chat · 20 December 2026
 

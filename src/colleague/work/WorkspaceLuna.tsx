@@ -54,19 +54,20 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
   const point=(id:string)=>{session.node=id;setNode(id);};
   const assignPage=(draft:WorkspaceDraft,page:number,id:string)=>{
     const [material,...rest]=draft.plan.materials||[];
-    if(!material?.origin||!draft.dirty||!draft.materialDraft)return;
+    if(!material?.origin||!draft.dirty||!draft.materialDraft||draft.partialRevision?.merged===false)return;
     const target=outline(draft.plan).find(n=>n.id===id);
     if(!target)return;
     const pages=material.origin.pages?.filter(link=>link.page!==page)||[];
     if(target.id!=='purpose')pages.push({page,node:target.id,subject:target.text});
     const revised={...material,origin:{...material.origin,pages}};
-    const next={...draft,plan:{...draft.plan,materials:[revised,...rest]}};
+    const next={...draft,partialRevision:undefined,plan:{...draft.plan,materials:[revised,...rest]}};
     session.item=next;focus(next);
   };
   const selectBranch=(id:string)=>{point(id);selectEdition(undefined);selectFindings([]);};
   const branch=objective&&outline(objective.plan).find(n=>n.id===node);
   const edition=objective&&!objective.dirty?objective.plan.materials?.find(m=>(m.origin?.node||'purpose')===node):undefined;
   const material=item?.plan.materials?.[0];
+  const partial=item?.partialRevision;
   const treePack=item?.base&&item.plan.kind==='tree'&&!objective&&material?.origin?.node&&
     (item.dirty?item.materialDraft:material.origin.node!=='purpose'||material.origin.pages?.length)?material:undefined;
   const issuingBranch=treePack&&item&&outline(item.plan).find(n=>n.id===treePack.origin?.node&&n.id!=='purpose');
@@ -264,17 +265,26 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
             </summary>
             {issuingBranch&&<p>Branch {issuingBranch.key} · {issuingBranch.text}</p>}
             {item.dirty?<DraftPages material={material} branches={item.materialDraft&&item.mapPages?outline(item.plan):undefined}
-              disabled={disabled} assign={(page,id)=>assignPage(item,page,id)}/>:<>
+              disabled={disabled||partial?.merged===false} assign={(page,id)=>assignPage(item,page,id)}/>:<>
               {treePack&&revisionChoice(treePack)}
               {treePack&&accepts&&<button type="button" disabled={disabled} onClick={()=>receive(true)}>Return a sheet</button>}
               <Materials items={[material]}/>
             </>}
           </details>:null}
+          {partial&&<p role="status">
+            {partial.merged?`All ${partial.previousCount} pages are still in the draft.`:
+              `I couldn’t match the changes to the original pages. You’re looking at the earlier ${partial.previousCount}-page draft.`}
+            {' '}<b>{partial.shorter.pages.length} revised {partial.shorter.pages.length===1?'page':'pages'}</b>
+            {' · '}{partial.shorter.pages.map(p=>p.heading).join(' · ')}
+          </p>}
           <div className="wa-row">
-            {item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
+            {partial?.merged===false?
+              <button type="button" disabled={disabled} onClick={()=>send('Keep earlier draft')}>Keep earlier draft</button>:
+            item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
               <button type="button" disabled={disabled} onClick={()=>replace({...item,revisionBlocked:false})}>Keep earlier draft</button></>:
               item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
               item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:''})}>Open editor</button>}
+            {partial&&<button type="button" disabled={disabled} onClick={()=>send('Keep only the revised pages')}>Keep only the revised pages</button>}
             {!desk&&!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
               <button type="button" disabled={disabled} onClick={()=>send('Draft strategy brief')}>Draft strategy brief</button>}
             {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
