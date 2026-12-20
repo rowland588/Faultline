@@ -2,6 +2,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {invokeColleague} from '../../colleagueAsk';
 import * as tracker from '../tracker';
 import {compose,type Choice,type WorkspaceDraft} from '../workspaceDraft';
+import type {BoardRef} from '../boardReference';
 
 vi.mock('../../colleagueAsk',()=>({invokeColleague:vi.fn()}));
 vi.mock('../../../lib/activeClient',()=>({activeClientNow:async()=>({client:'Plant'})}));
@@ -38,7 +39,8 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
         pages:[{heading:'Earlier board',body:'Record open stops.',question:'',answer:'PRIVATE trainer key'}]}],...plan}};
   const other={...tree,id:'dispatch',title:'Dispatch',plan:{...tree.plan,outcome:'OTHER TREE'}};
   const history:string[]=[];
-  const rows=[other,tree],boardState={},reference={};
+  const rows=[other,tree],boardState={};
+  const reference:{boardRef?:BoardRef}={};
   let current:WorkspaceDraft|undefined,choice:Choice|undefined;
   const persist=vi.fn(async(d:WorkspaceDraft)=>({...(d.base??{id:'doc',customer:d.customer,owner_id:d.owner,title:d.title}),plan:d.plan,revision:(d.base?.revision??0)+1}));
   const send=async(words:string,edition?:string)=>{
@@ -52,7 +54,7 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
     expect(current?.base?.title).toBe(opening);
   }
   expect(ask).not.toHaveBeenCalled();
-  return {tree,other,rows,boardState,send,persist,history,choice:()=>choice,read:()=>current!};
+  return {tree,other,rows,boardState,reference,send,persist,history,choice:()=>choice,read:()=>current!};
 }
 
 describe('Draft materials from a saved Lever Tree outside the objective desk',()=>{
@@ -241,6 +243,97 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(ask).not.toHaveBeenCalled();
     expect(s.persist).not.toHaveBeenCalled();
   });
+
+  const boardReview='What do you think of that board? Is it good enough for the morning meeting? What would you change?';
+  const advice='Mixing and Packing show output and waste. Add a Downtime (min) column so the chair can ask which stop needs action.';
+  async function reviewSession(){
+    const s=await savedBoardSession();
+    await s.send('Open the Shift control lever tree');
+    s.reference.boardRef={tree:s.tree.id,revision:s.tree.revision,node:'record',material:'shift-board'};
+    s.history.push('You · PRIVATE earlier concern','Luna · PRIVATE unrelated advice');
+    return s;
+  }
+
+  it('reviews the actual morning board without edits and drafts only after a follow-up request',async()=>{
+    const s=await reviewSession();
+    const originals=structuredClone(s.rows),open=structuredClone(s.read());
+    respond({reply:advice,edits:[{op:'add',at:'1',text:'PRIVATE unsolicited tree edit'}],
+      material:{title:'PRIVATE unsolicited board',pages:[{heading:'Unrequested',body:'PRIVATE text',board:grid}]}});
+    const reviewReply=await s.send(boardReview);
+    expect(reviewReply).toContain(advice);
+    expect(reviewReply).not.toMatch(/PRIVATE|unsolicited/);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(sent(0)).toMatchObject({question:boardReview,prior:[{board:grid}]});
+    expect(s.read()).toEqual(open);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+
+    const revised={...grid,kpis:[...grid.kpis,'Downtime (min)']};
+    respond({reply:'I added the downtime column.',material:{title:'Line review',
+      pages:[{heading:'Shift review',body:'Ask which stop needs action.',board:revised}]}});
+    await s.send('Make those changes');
+    expect(ask).toHaveBeenCalledTimes(2);
+    const next=sent(1);
+    expect(next).toMatchObject({objective:s.tree.title,focus:'1.1',prior:[{board:grid}]});
+    expect(JSON.stringify(next)).toContain(advice);
+    expect(s.read()).toMatchObject({base:s.tree,dirty:true,materialDraft:true});
+    const [draft,...earlier]=s.read().plan.materials!;
+    expect(draft).toMatchObject({origin:{node:'record',subject:issuingStep,revision:8},pages:[{board:revised}]});
+    expect(earlier).toEqual(s.tree.plan.materials);
+    expect(s.read().plan.steps).toEqual(s.tree.plan.steps);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('never uses a truncated answer or a substituted recommendation as drafting context',async()=>{
+    const s=await reviewSession();
+    ask.mockResolvedValueOnce({ok:true,reply:'{"reply":"Add a stop column.",'});
+    expect(await s.send(boardReview)).toContain('couldn’t review');
+    expect(await s.send('Make those changes')).toContain('review that board again');
+    respond({reply:advice});
+    await s.send(boardReview);
+    s.history[s.history.length-1]='Luna · OTHER TREE reaction';
+    expect(await s.send('Show me that version')).toContain('review that board again');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('drops a late reply when the user moves away from the reviewed board',async()=>{
+    const s=await reviewSession();
+    ask.mockImplementationOnce(async()=>{
+      s.reference.boardRef=undefined;
+      return {ok:true as const,reply:JSON.stringify({reply:advice})};
+    });
+    expect(await s.send(boardReview)).not.toContain(advice);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the reviewed board before drafting a follow-up',async()=>{
+    const s=await reviewSession();
+    respond({reply:advice});
+    expect(await s.send(boardReview)).toContain(advice);
+    s.rows[1]={...s.tree,revision:s.tree.revision+1};
+    expect(await s.send('Make those changes')).toMatch(/board|changed|refresh|reopen/i);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing reference','newer tree','missing board','changed branch'])(
+    'asks for clarification before reviewing a saved board with a %s',async reason=>{
+      const s=await reviewSession();
+      if(reason==='missing reference')s.reference.boardRef=undefined;
+      if(reason==='newer tree')s.rows[1]={...s.tree,revision:s.tree.revision+1};
+      if(reason==='missing board')s.tree.plan.materials=[];
+      if(reason==='changed branch')s.tree.plan.steps![0].what='Record the downtime reason';
+      const originals=structuredClone(s.rows);
+      expect(await s.send(boardReview)).toMatch(/board|changed|refresh|reopen/i);
+      expect(ask).not.toHaveBeenCalled();
+      expect(s.persist).not.toHaveBeenCalled();
+      expect(s.read().dirty).toBe(false);
+      expect(s.rows).toEqual(originals);
+    });
 
   async function chooseSavedBoard(olderTitle:string){
     const s=await savedBoardSession();

@@ -39,6 +39,10 @@ describe('Luna audience demonstration', () => {
       'Check the preview and approve the save. ' +
       'Tomorrow, reopen the same chat on your laptop and ask “Add a Downtime (min) column to that board.”',
     );
+    expect(demo.words).toContain(
+      'Or ask “What do you think of that board?” In the open workspace, say “Make those changes”. ' +
+      'I’ll draft the revision and wait for your approval before saving.',
+    );
     expect(demo.analysis.page.board).toEqual({
       lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'],
     });

@@ -90,3 +90,31 @@ export function referencesBrief(request:string){
   if(/\b(?:standalone|start (?:fresh|over)|from scratch|do not use|don['’]t use|unrelated)\b/i.test(request))return false;
   return /\b(?:discussed|agreed|from (?:that|this|above)|based on (?:that|this|the above)|(?:turn|make|put|use|take|convert) (?:that|this|it|those|these)|bring it|pull it|our discussion|what we['’]ve covered)\b/i.test(request);
 }
+
+// An opinion is read-only. Require the board in the question itself and
+// check every clause so a second instruction cannot ride along with it.
+export function boardReviewRequest(words:string):boolean{
+  const cmd=normal(words).replace(/[\s\p{Dash_Punctuation}]+/gu,' ').trim();
+  if(privateBoundary(cmd)||boardCommand.test(cmd))return false;
+  const board=/\b(?:(?:this|that|the same) (?:white ?)?board|the (?:saved |current )?white ?board)\b/i;
+  if(!board.test(cmd))return false;
+  const question=cmd.replace(board,'it').replace(/^(?:on|for|about) it[, ]+/i,'');
+  return question.split(/[?!.]+\s*|\s+and\s+/i).every(part=>{
+    const q=part.trim().replace(/^(?:(?:please|(?:can|could|would) you)[, ]+)+/i,'')
+      .replace(/[, ]+please$/i,'')
+      .replace(/ for (?:(?:the|our|a) )?(?:morning |daily |shift |tier \d+ )?(?:meeting|handover|huddle|review)$/i,'');
+    return /^(?:review|critique|assess|evaluate) it$/i.test(q)||
+      /^(?:what do you think|what['’]s your (?:opinion|view)|what is your (?:opinion|view)) (?:of|about) it$/i.test(q)||
+      /^(?:is it (?:any good|good(?: enough)?|clear(?: enough)?|useful|effective|fit for purpose|too busy)|(?:does|would|will) it work(?: well)?|how (?:good|clear|useful|effective) is it)$/i.test(q)||
+      /^(?:what (?:would|should|could) (?:you|we|i) (?:change|improve|add|remove)(?: (?:on|to|about|from|in) it)?|how (?:would|could|should|can) (?:you|we|i) improve it|suggest (?:changes|improvements) to it|what(?:['’]s| is) missing(?: (?:on|from) it)?)$/i.test(q);
+  });
+}
+
+// The caller must also have a live review of this board. A bare yes,
+// a request to save or a question about the proposal is not an edit.
+export function applyBoardReview(words:string):boolean{
+  const request=normal(words).replace(/\s+/g,' ')
+    .replace(/^(?:(?:yes|ok|okay|please|now|go ahead(?: and)?|(?:can|could|would) you)[, ]+)+/i,'')
+    .replace(/[, ]+please$/i,'');
+  return /^(?:(?:make|apply|use|implement) (?:those|these|your|the suggested) (?:changes|improvements|suggestions)|show me (?:that|the revised|your suggested) version)$/i.test(request);
+}
