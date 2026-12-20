@@ -10,9 +10,10 @@ import { isHolding } from './visits';
  * and the control room. */
 import { useEffect, useMemo, useState } from 'react';
 import { listAllSnags, listAllPaceTodos, listWorkspaces, onDataChange, type PaceTodoRow } from '../db';
-import type { Project, Workspace } from '../types';
+import type { Case, Project, Workspace } from '../types';
+import type { ToolStudy } from './study';
 import type { Snag } from '../snag/types';
-import { loadJobInputs, useJobInputs, type JobInputs } from './useJobInputs';
+import { loadActionInputs, loadJobInputs, useJobInputs, type ActionInputs } from './useJobInputs';
 import { everyAction, independentActions, projectActions, todoActions, type DoneThing, type ProjectAction, type RegisterProblem } from './projectActions';
 import { owedAndDone, registerRow, useProjectRead, type ProjectRead } from '../project/projectRead';
 import { onProjectActionLine, selectedActionLine, type ProjectActionLine } from './projectActionLine';
@@ -22,7 +23,12 @@ import { useClientScope, type ClientScope } from './activeClient';
 
 // Only for readers that already have the complete register for this call.
 // The customer and project filters below still apply to each collection.
-type ActionSnapshot = { workspaces: Workspace[]; floor: Workspace[]; snags: Snag[]; todos: PaceTodoRow[] };
+type ActionSnapshot = {
+  workspaces: Workspace[]; floor: Workspace[]; snags: Snag[]; todos: PaceTodoRow[];
+  /** All live closed cases with a hold, newest first, and all live non-template studies. */
+  checks?: readonly Case[];
+  studies?: readonly ToolStudy[];
+};
 
 export interface ProjectActionsRead { rows: ProjectAction[]; done: DoneThing[]; today: string; completed?:ProjectAction[] }
 
@@ -121,7 +127,7 @@ function withTaskDetails(rows: ProjectAction[], steps: readonly PaceTodoRow[], n
 }
 
 /** Every project's actions and every line's own problems, from what was read — the one rule the hook and AI Mode share. */
-export function everyActionOf(projects: readonly Project[], inputs: JobInputs, register: readonly RegisterProblem[], steps: ReadonlyMap<string, PaceTodoRow[]>, today: string, independent:readonly PaceTodoRow[] = [], places:ReadonlyMap<string,string> = new Map()): ProjectActionsRead {
+export function everyActionOf(projects: readonly Project[], inputs: ActionInputs, register: readonly RegisterProblem[], steps: ReadonlyMap<string, PaceTodoRow[]>, today: string, independent:readonly PaceTodoRow[] = [], places:ReadonlyMap<string,string> = new Map()): ProjectActionsRead {
   const each = projects.map(p => ({ id: p.id, name: p.name,
     ...owedAndDone(inputs.gate.find(j => j.project.id === p.id), inputs.paced.find(j => j.project.id === p.id), steps.get(p.id) ?? [], register.filter(r => r.projectId === p.id), today) }));
   const rows = withTaskDetails(everyAction(each,register,today), [...steps.values()].flat(), id => places.get(id));
@@ -135,7 +141,10 @@ export function everyActionOf(projects: readonly Project[], inputs: JobInputs, r
 export async function loadClientEveryAction(cs: ClientScope, projects: readonly Project[], today: string = todayISO(), snapshot?: ActionSnapshot): Promise<ProjectActionsRead & { register: RegisterProblem[] }> {
   const mine = projects.filter(p => cs.project(p.id));
   const keepTask = (a: PaceTodoRow): boolean => (a.clientName && !a.workspaceId ? !cs.filtering || customerKey(a.clientName) === customerKey(cs.client) : cs.record(a));
-  const [inputs, parts] = await Promise.all([loadJobInputs(mine, snapshot), loadActionParts(mine, snapshot)]);
+  const jobs = snapshot?.checks
+    ? loadActionInputs(mine, { todos: snapshot.todos.filter(keepTask), checks: snapshot.checks, studies: snapshot.studies }, cs.record)
+    : loadJobInputs(mine, snapshot);
+  const [inputs, parts] = await Promise.all([jobs, loadActionParts(mine, snapshot)]);
   const register = parts.register.filter(cs.record);
   return { ...everyActionOf(mine, inputs, register, new Map([...parts.steps].map(([pid, rows]) => [pid, rows.filter(keepTask)])), today, parts.independent.filter(keepTask), parts.places), register };
 }

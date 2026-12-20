@@ -16,7 +16,7 @@ import type { Project } from '../types';
 import type { ToolStudy } from '../lib/study';
 import type { TestItem } from '../lib/testing';
 import { isSettled, live } from '../lib/testing';
-import { criticalItems, jobItems, pacedItems, pacedOwed, riskItems, type JobInput, type JobItem, type PacedInput } from '../lib/portfolio';
+import { criticalItems, jobItems, pacedItems, pacedOwed, riskItems, type JobInput, type JobItem, type PacedActionInput, type PacedInput } from '../lib/portfolio';
 import type { DoneThing, RegisterProblem } from '../lib/projectActions';
 import { journeyOf, rangeOf, weekLine, type JourneyInput, type WeekLine } from './journey/journey';
 import { useJobInputs, type JobInputs } from '../lib/useJobInputs';
@@ -61,13 +61,13 @@ export const registerRow = (s: Snag, lineName: (wsId: string) => string | undefi
 /** EVERYTHING A PROJECT OWES AND HAS DONE, from its method's records and its own actions — one rule
  *  for every reader. A stage gate owes its critical problems and high risks, its plan's rows and its
  *  own actions; a 6M or tree project owes its board, what it waits on and the checks that keep a gain. */
-export function owedAndDone(gate: JobInput | undefined, paced: PacedInput | undefined, steps: readonly PaceTodoRow[], register: readonly RegisterProblem[], today: string): { owed: JobItem[]; done: DoneThing[] } {
+export function owedAndDone(gate: JobInput | undefined, paced: PacedActionInput | undefined, steps: readonly PaceTodoRow[], register: readonly RegisterProblem[], today: string): { owed: JobItem[]; done: DoneThing[] } {
   const done: DoneThing[] = register.filter(s => s.closedAt != null).map(s => ({ what: s.problem, on: isoDay(s.closedAt as number) }));
   if (gate) {
     for (const t of live(gate.tests)) if (isSettled(t) && t.ranOn) done.push({ what: t.title, on: t.ranTo ?? t.ranOn });
     for (const i of live(gate.items)) if (i.kind === 'next' && i.doneAt != null) done.push({ what: i.what, on: isoDay(i.doneAt) });
     for (const s of steps) if (s.state === 'done' && s.doneOn) done.push({ what: s.what, on: s.doneOn });
-    const own = pacedItems({ project: gate.project, steps: [...steps], lines: [], atTarget: 0, judged: 0 }, today);
+    const own = pacedItems({ project: gate.project, steps: [...steps] }, today);
     return { owed: [...criticalItems(gate), ...riskItems(gate), ...jobItems(gate, today), ...own], done };
   }
   if (paced) {

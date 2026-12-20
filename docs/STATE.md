@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## A completed follow-up leaves the briefing · 20 December 2026
+
+A synthetic bag sealer held a 14-day inspection. After Checked today, the next direct briefing still called it overdue for up to one minute. The prior two-tab browser trial refreshed correctly. The saved check, including its placement and last check date, now participates in the briefing cache key. Reopening the problem removes the check.
+
+For a 32-turn conversation about oven heat, the first question reconstructed fishbones just to list what was owed. The narrower reader uses the same closed-case rule, retains log checks, materials, programs and actions, and leaves commissioning on the full reader. Legacy checks can follow a line on a normal board. Recovery needs an explicit project. A record on another customer's line stays out of the briefing even if both lines share an older project.
+
+Local instrumented Chromium traces at 390 and 1440 px counted 130 → 25 transactions inside the action reader, plus one shared cases read outside it. One trace per width. This measures work before a scripted reply. It says nothing about provider speed. Repeat with published assets, compare first visible words, and inspect the next question after a check. The existing room demo is unchanged.
+
 ## Read the conversation once while deciding how to answer · 20 December 2026
 
 An oven question in a 32-turn conversation fetched the conversation repeatedly before reaching the first request. The routing checks now share a read for one message. Writes, sync, another tab changing records or a read failure invalidate it. Photo, machine rate, presentation and measurement actions still check current records. Compare early and settled starts on both screen sizes before claiming a speed change.
