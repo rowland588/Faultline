@@ -141,6 +141,9 @@ const picture = (w, h, colour) => page.evaluate(async ([w, h, colour]) => {
 
 /* ---- 0 · the hub ---- */
 await go('#/doc');
+// The shell can be ready before the lazy Documents screen. Wait for its
+// cards before sampling the heading and every registered group.
+await page.locator('.doc-hub [data-doc-card]').first().waitFor({timeout:15000});
 ok(/^Documents$/.test((await words('h1')) ?? ''), '0 the hub is named Documents');
 for (const g of [...new Set(defs.map(d => d.group))]) ok(((await page.locator('.part-sec-h h2').allInnerTexts()).map(flat)).includes(g), `0 the group “${g}” is a heading`);
 for (const d of defs) {
