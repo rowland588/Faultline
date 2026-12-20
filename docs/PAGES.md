@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Return to that board · 20 December 2026
+
+Save the revised whiteboard in the private workspace. Once synced, reopen the same conversation on your laptop and say “Change that board”. Luna should identify the saved title, branch and edition and ask what you want changed. Alternatively say “Add a Downtime (min) column to that board.” Check the existing lines and measures in the preview, then save the next edition. The earlier copies stay in Documents. If the conversation, saved work or customer has changed, identify the tree and branch again.
+
 ## Revise a saved whiteboard from chat · 20 December 2026
 
 Ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. Change Mixing to Blending and Waste (kg) to Waste (g).” Check that Packing and Output (units) remain on the blank board and the header names the selected tree. Save once. Return to the same chat. The original kg board and new g board should both be in Documents. Only the labels on the new blank template change. No historical reading is converted. If several editions of the same board exist, ask for the latest whiteboard on that branch. When several boards match, choose a title and revision right in the conversation. Cancel leaves every edition unchanged. Use Documents for multipage packs.

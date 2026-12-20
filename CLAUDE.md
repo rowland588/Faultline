@@ -1990,6 +1990,7 @@ node scripts/acceptance/luna-whiteboard.mjs
 node scripts/acceptance/luna-home-design.mjs
 node scripts/acceptance/luna-continue-board.mjs
 node scripts/acceptance/luna-revise-board.mjs
+node scripts/acceptance/luna-that-board.mjs
 WIDTH=390 node scripts/acceptance/luna-choose-board.mjs --resume
 WIDTH=1440 node scripts/acceptance/luna-choose-board.mjs
 ```

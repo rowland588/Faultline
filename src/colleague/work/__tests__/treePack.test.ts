@@ -38,11 +38,11 @@ async function session(opening:string|null='Shift control',plan:Partial<tracker.
         pages:[{heading:'Earlier board',body:'Record open stops.',question:'',answer:'PRIVATE trainer key'}]}],...plan}};
   const other={...tree,id:'dispatch',title:'Dispatch',plan:{...tree.plan,outcome:'OTHER TREE'}};
   const history:string[]=[];
-  const rows=[other,tree],boardState={};
+  const rows=[other,tree],boardState={},reference={};
   let current:WorkspaceDraft|undefined,choice:Choice|undefined;
   const persist=vi.fn(async(d:WorkspaceDraft)=>({...(d.base??{id:'doc',customer:d.customer,owner_id:d.owner,title:d.title}),plan:d.plan,revision:(d.base?.revision??0)+1}));
   const send=async(words:string,edition?:string)=>{
-    const reply=await compose({owner:'owner',client:'Plant',rows,board:boardState,current,history,persist,edition,
+    const reply=await compose({owner:'owner',client:'Plant',rows,board:boardState,reference,current,history,persist,edition,
       choice,choose:next=>{choice=next;},preview:vi.fn(),replace:d=>{current=d;}},words,new AbortController().signal);
     if(reply)history.push('You · '+words,'Luna · '+reply);
     return reply;
@@ -214,6 +214,31 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(preview).toMatchObject({origin:{node:'record',subject:issuingStep,revision:8},pages:[{board:revised}]});
     expect(earlier).toEqual(s.tree.plan.materials);
     expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('asks only what to change, then edits the confirmed edition without resending the past discussion',async()=>{
+    const s=await savedBoardSession();
+    const updated={lines:['Blending','Packing'],kpis:['Output (units)','Waste (g)']};
+    const result={reply:'Draft',material:{title:'Revised pack',pages:[{heading:'Shift',body:'Read across',board:updated}]}};
+    respond(result);
+    await s.send(savedEdit);
+    await s.send('Save it');
+    s.rows[1]=s.read().base!;
+    expect(await s.send('Change that board')).toMatch(/Revised pack.*1\.1.*revision 8/);
+    expect(ask).toHaveBeenCalledTimes(1);
+    respond(result);
+    const detail='Add a waiting time column in minutes';
+    await s.send(detail);
+    expect(sent(1)).toMatchObject({question:detail,focus:'1.1',discussion:[],prior:[{board:updated}]});
+    expect(s.persist).toHaveBeenCalledTimes(1);
+    expect(s.read().dirty).toBe(true);
+  });
+
+  it('never guesses from saved boards on a tree without a confirmed reference',async()=>{
+    const s=await savedBoardSession();
+    expect(await s.send('Change that board')).toMatch(/Which saved whiteboard/);
+    expect(ask).not.toHaveBeenCalled();
     expect(s.persist).not.toHaveBeenCalled();
   });
 

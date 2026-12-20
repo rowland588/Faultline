@@ -1,7 +1,8 @@
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
 import {boardLabel,resolveBoards,savedBoardOptions} from './savedBoardOptions';
-import {normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
+import {approvedBoard,boardDetail,boardQuestion as detailQuestion,referencedBoard,whichBoard,type BoardRef} from './boardReference';
+import {boardFollowUp,needsBoardDetail,normal,packRequest,referencesBrief,continuedBoardRequest,savedBoardRequest} from './boardRequest';
 export {continuedBoardRequest} from './boardRequest';
 import {homeTreeReview,namedTrees,recentReview,reviewScope} from './treeReview';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
@@ -30,6 +31,7 @@ export type Choice={kind:string;ids:string[];edit?:{request:string;board?:boolea
 // or a saved permission. Only the next reply can supply missing labels.
 export type BoardQuestion={start:number;end:number;scope:string;target?:string;revision?:number;node?:string};
 type Context={
+  reference?:{boardRef?:BoardRef};
   board?:{pendingBoard?:BoardQuestion};
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
@@ -50,7 +52,7 @@ const usePages='To revise saved pages, open the document and select “Use the p
 export function homeDesignRequest(words:string){
   const cmd=normal(words);
   if(privateBoundary(cmd)||/\b(?:photos?|pictures?|screenshots?|uploaded|attached|from (?:the |this )?(?:white[ -]?)?board)\b/i.test(cmd))return false;
-  return !!savedBoardRequest(words)||homeTreeReview(cmd)||(/\bwhite[ -]?boards?\b/i.test(cmd)&&packRequest(cmd,false,false)==='create');
+  return boardFollowUp(words)||!!savedBoardRequest(words)||homeTreeReview(cmd)||(/\bwhite[ -]?boards?\b/i.test(cmd)&&packRequest(cmd,false,false)==='create');
 }
 
 // A deliverable name (“shift meeting board”) can contain another tree's
@@ -271,7 +273,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     }
     if(!await active())return changed;
     const saved=await ctx.persist(card);
-    if(!signal.aborted)replace(stored(saved));
+    if(!signal.aborted){
+      if(ctx.reference)ctx.reference.boardRef=card.materialDraft?approvedBoard(saved,document?.id):undefined;
+      replace(stored(saved));
+    }
     return 'Saved “'+saved.title+'” in '+locationOf(saved.plan)+'.'+(saved.plan.materials?.length&&!saved.plan.collection?' The materials are also in Documents.':'');
   }
   if(card?.materialDraft&&!ctx.objective){
@@ -296,7 +301,17 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   };
   const intent=!ctx.targeted&&!ctx.objective&&pageIntent;
   let pagesFor:{tree:Stream;discussion:string[];node:string;saved?:Material}|undefined;
-  if(revision){
+  const ref=ctx.reference?.boardRef;
+  const previousBoard=ref&&card?.base?.id===ref.tree&&card.base.revision===ref.revision&&
+    (!ctx.objective||ctx.objective===ref.tree&&ctx.node===ref.node)?referencedBoard(available,ref):undefined;
+  const question=previousBoard&&detailQuestion(previousBoard.saved.title,previousBoard.point.key,previousBoard.tree.revision);
+  const supplyingDetail=question&&history[history.length-1]==='Luna · '+question&&boardDetail(words);
+  if((boardFollowUp(words)||supplyingDetail)&&!card?.materialDraft){
+    if(card?.dirty)return blocked;
+    if(!previousBoard||ctx.edition||ctx.selected?.length||ctx.targeted)return whichBoard;
+    if(needsBoardDetail(words))return question;
+    pagesFor={tree:previousBoard.tree,node:previousBoard.point.id,saved:previousBoard.saved,discussion:[]};
+  }else if(revision){
     if(card?.dirty)return blocked;
     if(ctx.edition||ctx.selected?.length||ctx.targeted)return 'Finish the selected pages or findings first. Your saved board is unchanged.';
     const options=resolveBoards(available,words);

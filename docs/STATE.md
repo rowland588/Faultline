@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Return to that board · 20 December 2026
+
+A short follow-up after an approved save on 727726ec went back to general chat. Restore the last confirmed single-board edition from the private My work return point for this conversation. Recheck the owner, customer, chat and last turn, tree revision, branch wording and material. Only the selected page belongs in the editor. A different conversation or stale reference needs clarification. Never replay an instruction, approve the next edition or carry the trainer answer forward. Cross-device use requires the work return point to sync. Run luna-that-board with separate browser profiles. See #221 for release evidence and outstanding real device and provider checks.
+
 ## Choose an earlier whiteboard in conversation · 20 December 2026
 
 On 682e3812 two different boards on the same branch sent Rowland to Documents. Now the private workspace offers the titles and revisions directly. Keep the request when the workspace closes. On return check the same customer, named tree, branch and version before showing choices. Only send the selected board page, without the answer key or other editions. Preserve the previous boards on explicit save. Keep “latest” automatic only when the ordering and title are unambiguous. Test luna-choose-board at 390 with --resume and at 1440, plus the existing single-board and room demo journeys. See #221 for results and outstanding provider and device checks.

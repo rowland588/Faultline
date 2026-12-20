@@ -29,8 +29,10 @@ import {capabilities,reviewWorkspace,sections,type Layout,type Section,type Focu
 import {Calculator,WorkspaceStudio} from './WorkspaceStudio';
 import './workspaceLuna.css';
 
+import type {BoardRef,BoardChat} from './boardReference';
+import {boardFollowUp} from './boardRequest';
 import type {DesignRequest} from './homeDesign';
-export type WorkspaceSession={opening?:DesignRequest;objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
+export type WorkspaceSession={boardChat?:BoardChat;boardRef?:BoardRef;opening?:DesignRequest;objective?:string;node?:string;choice?:Choice;item?:WorkspaceDraft;draft:TalkDraft;history:string[];request?:string;proposal?:string;view?:Layout};
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
@@ -102,12 +104,12 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);
     try{
-      const composeHere=()=>compose({board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+      const composeHere=()=>compose({reference:session,board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
-      if(choice?.kind==='whiteboard')return await composeHere()??'Choose a listed whiteboard or cancel.';
+      if(choice?.kind==='whiteboard'||boardFollowUp(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
       // Answer from the saved version. A side question must not move an open
       // draft, select an excerpt, or retarget the next edit.
       if(!item&&homeTreeReview(words)&&!reviewDesign(words))
@@ -214,7 +216,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       objective&&node!=='purpose'?node:undefined,visible?.id);
   };
   const answer=(command:string,raw?:string)=>{
-    if(choice?.kind==='whiteboard')return;
+    if(choice?.kind==='whiteboard'||boardFollowUp(raw||command))return;
     if((objective||source)&&raw&&objectiveQuestion(raw))return;
     const impact=raw&&workspaceImpact(rows,owner,client,raw,history);
     if(impact)return impact;

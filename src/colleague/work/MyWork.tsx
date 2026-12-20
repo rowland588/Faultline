@@ -1,5 +1,7 @@
 import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
+import {boardFollowUp} from './boardRequest';
+import {referencedBoard,whichBoard} from './boardReference';
 import type {DesignDoor,DesignRequest} from './homeDesign';
 import {discussionOnly} from './impactReview';
 import {saveDraft} from './workspaceDraft';
@@ -164,14 +166,28 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           setActiveThread(pending.find(s=>!s.objective)||newSession());
           if(design){
             const unfinished=saved.find(({session:s})=>!s.objective&&inProgress(s));
-            if(unfinished||journal.choices().length){
+            const follow=boardFollowUp(design.text);
+            // A matching workspace alone is insufficient. Do not replace the
+            // return point if another chat asks about an unspecified board.
+            const general=saved.find(p=>!p.session.objective);
+            const pointers=general?[...(general.stale?[]:[general.session]),...general.previousBoards||[]]:[];
+            const matches=pointers.filter(p=>p.boardRef&&p.boardChat?.id===design.boardChat?.id&&
+              p.boardChat?.turn===design.boardChat?.turn);
+            const ref=follow&&matches.length===1?matches[0].boardRef:undefined;
+            const prior=ref&&referencedBoard(all.filter(t=>t.owner_id===owner&&t.customer===customerKey(client)),ref);
+            if(follow&&!prior){
+              warn(whichBoard);
+            }else if(unfinished||journal.choices().length){
               offer(unfinished);
               warn('There’s unfinished work here. Your new request is still in your chat.');
             }else{
               // Reopening, changing customers or refreshing cannot replay Send.
               let claimed=false;
               const here=()=>n===generation.current&&!!dialog.current?.open;
-              setActiveThread({...newSession(),history:design.brief?['You · '+design.brief]:[],draft:{input:design.text},
+              setActiveThread({...newSession(),boardChat:design.boardChat,
+                ...(prior?{boardRef:ref,item:{base:prior.tree,owner,customer:prior.tree.customer,
+                  title:prior.tree.title,plan:prior.tree.plan,dirty:false}}:{}),
+                history:design.brief?['You · '+design.brief]:[],draft:{input:design.text},
                 opening:{...design,accept:()=>{
                   if(claimed||!here())return false;
                   claimed=true;
@@ -186,7 +202,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
               }
               setAssistant('Ask');
             }
-          }else if(!target)offer(saved[0]);
+          }else if(!target)offer(saved.find(p=>!p.stale||p.session.item||p.session.history.length||p.session.draft.input));
         }
       }
       if(n!==generation.current)return;

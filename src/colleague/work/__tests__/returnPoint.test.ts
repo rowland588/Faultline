@@ -72,13 +72,13 @@ function server(){
   };
   return {rows,relay,setOffline:(value:boolean)=>{offline=value;}};
 }
-async function device(relay:Relay,chat?:{id:string;anchor:string}){
+async function device(relay:Relay,chat?:{id:string;anchor:string},records:Stream[]=[base]){
   vi.resetModules();
   vi.stubGlobal('indexedDB',new IDBFactory());
   const {deviceThreads}=await import('../returnPoint');
   const status=vi.fn();
   const journal=deviceThreads('owner','Sample Bakery',{relay,status,chat});
-  const first=await journal.read([base]);
+  const first=await journal.read(records);
   return {journal,status,first};
 }
 const request='Turn that into a whiteboard for branch 1.1.';
@@ -115,6 +115,134 @@ const savedTree:Stream={...base,plan:{...base.plan,outcome:'Reduce waste',materi
 const savedChoice=():WorkspaceSession=>({
   history:['You · '+revise,'Luna · Which whiteboard?'],draft:{input:''},
   choice:{kind:'whiteboard',ids:[base.id],edit:{board:true,request:revise,versions:{[base.id]:base.revision}}}
+});
+const boardChat={id:'chat-1',turn:'turn-1'};
+const boardRef={tree:savedTree.id,revision:savedTree.revision,node:'packing',material:'evening'};
+const savedSession=():WorkspaceSession=>({
+  boardChat,boardRef,draft:{input:''},history:['You · Save it','Luna · Saved the board.'],
+  item:{base:savedTree,owner:base.owner_id,customer:base.customer,title:base.title,plan:savedTree.plan,dirty:false}
+});
+it('resumes the exact saved board from the original chat a day later on another device',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const saved=savedSession();
+  await journal.write({...saved,opening:{text:'Revise that board',spoken:true,accept:vi.fn()}});
+  await journal.flush();
+  expect(rows.get('general')!.payload).toEqual({boardChat,boardRef,history:saved.history,draft:saved.draft,
+    base:{id:savedTree.id,revision:savedTree.revision}});
+  const clock=vi.spyOn(Date,'now').mockReturnValue(Date.now()+86400000);
+  try{
+    const laptop=await device(relay,undefined,[savedTree]);
+    expect(laptop.first[0].session).toEqual(saved);
+    const [later]=await laptop.journal.read([{...savedTree,revision:4}]);
+    expect(later.stale).toBe(true);
+    expect(later.session.boardRef).toBeUndefined();
+    expect(later.session.history).toEqual(saved.history);
+  }finally{clock.mockRestore();}
+});
+it('preserves another chat’s board across a second tree and device without transferring its conversation',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const second={...savedTree,id:'tree-2',title:'Output'};
+  const chatB={id:'chat-2',turn:'turn-2'},refB={...boardRef,tree:second.id};
+  const sessionB:WorkspaceSession={boardChat:chatB,boardRef:refB,draft:{input:''},history:['You · Review output'],
+    item:{...savedSession().item!,base:second,title:second.title}};
+  await journal.write({...savedSession(),history:['You · Private history of chat A']});
+  await journal.flush();
+  await journal.write({boardChat:chatB,history:[],draft:{input:'Draw the output board'}});
+  await journal.write(sessionB);
+  await journal.flush();
+  expect(rows.size).toBe(1);
+  expect(rows.get('general')!.payload).toEqual({boardChat:chatB,boardRef:refB,history:sessionB.history,
+    draft:sessionB.draft,base:{id:second.id,revision:3},previousBoards:[{boardChat,boardRef}]});
+  const laptop=await device(relay,undefined,[savedTree,second]);
+  expect(laptop.first[0].session).toEqual(sessionB);
+  expect(laptop.first[0].previousBoards).toEqual([{boardChat,boardRef}]);
+  const [missing]=await laptop.journal.read([savedTree]);
+  expect(missing.previousBoards).toEqual([{boardChat,boardRef}]);
+  expect(missing.session).toEqual({draft:{input:''},history:[]});
+  for(const old of [{...savedTree,revision:4},{...savedTree,owner_id:'other'},{...savedTree,customer:'other'},
+    {...savedTree,plan:{...savedTree.plan,conditions:[{id:'packing',text:'Changed step'}]}}]){
+    expect((await laptop.journal.read([old,second]))[0].previousBoards).toBeUndefined();
+  }
+  await laptop.journal.write({...savedSession(),boardChat:{...boardChat,turn:'new-turn'}});
+  await laptop.journal.flush();
+  const next=await device(relay,undefined,[savedTree,second]);
+  expect(next.first[0].previousBoards).toEqual([{boardChat:chatB,boardRef:refB}]);
+});
+it('filters malformed or duplicate board references and excludes objective conversations',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  await journal.write(savedSession());
+  await journal.write({...savedSession(),objective:base.id,node:'packing'});
+  await journal.flush();
+  const earlier={boardChat:{id:'chat-2',turn:'first'},boardRef};
+  const previousBoards=[null,{},earlier,{...earlier,boardChat:{id:'chat-2',turn:'older'}},
+    {boardChat:{...boardChat,turn:'older'},boardRef},{boardChat:{id:'chat-3',turn:''},boardRef}];
+  for(const row of rows.values())Object.assign(row.payload as object,{previousBoards});
+  const {first}=await device(relay,undefined,[savedTree]);
+  expect(first).toHaveLength(2);
+  expect(first.find(r=>!r.session.objective)!.previousBoards).toEqual([earlier]);
+  expect(first.find(r=>r.session.objective)!.previousBoards).toBeUndefined();
+});
+it('keeps the originating chat through a pending board choice and an unsaved draft',async()=>{
+  const {relay}=server();
+  const {journal}=await device(relay);
+  const pending={...savedChoice(),boardChat};
+  await journal.write(pending);
+  await journal.flush();
+  const laptop=await device(relay,undefined,[savedTree]);
+  expect(laptop.first[0].session).toEqual(pending);
+  const draft={...savedSession(),boardRef:undefined,item:{...savedSession().item!,dirty:true,materialDraft:true}};
+  await laptop.journal.write(draft);
+  await laptop.journal.flush();
+  expect((await device(relay,undefined,[savedTree])).first[0].session).toEqual(draft);
+});
+it('does not retarget a board to another record, edition, objective branch or material',async()=>{
+  const journal=await make();
+  const saved=savedSession();
+  for(const ref of [{...boardRef,tree:'other'},{...boardRef,revision:2},{...boardRef,node:'other'},
+    {...boardRef,material:'missing'}]){
+    await journal.write({...saved,boardRef:ref});
+    const [result]=await journal.read([savedTree,{...savedTree,id:'other'}]);
+    expect(result.session.boardRef).toBeUndefined();
+  }
+  const objective=async()=>{
+    const entry=(await journal.read([savedTree])).find(r=>r.session.objective===base.id);
+    expect(entry).toBeDefined();
+    return entry!.session;
+  };
+  await journal.write({...saved,objective:base.id,node:'packing'});
+  expect((await objective()).boardRef).toEqual(boardRef);
+  await journal.write({...saved,objective:base.id,node:'purpose'});
+  expect((await objective()).boardRef).toBeUndefined();
+});
+it('ignores malformed board pointers from the relay without losing the conversation',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  await journal.write(savedSession());
+  await journal.flush();
+  const payload=rows.get('general')!.payload as Record<string,unknown>;
+  for(const [ref,chat] of [[{...boardRef,revision:'3'},{...boardChat,turn:''}],
+    [{...boardRef,send:true},{...boardChat,id:42}],[null,{...boardChat,approval:true}]]){
+    payload.boardRef=ref;
+    payload.boardChat=chat;
+    const [result]=(await device(relay,undefined,[savedTree])).first;
+    expect(result.session.boardRef).toBeUndefined();
+    expect(result.session.boardChat).toBeUndefined();
+    expect(result.session.history).toEqual(savedSession().history);
+  }
+});
+it('never transfers work pointers through the chat typing journal',async()=>{
+  const {relay,rows}=server(),chat={id:'chat-1:turn-1',anchor:'turn-1'};
+  const {journal}=await device(relay,chat);
+  const typing={history:[],draft:{input:'Keep typing'}};
+  await journal.write({...typing,boardChat,boardRef});
+  await journal.flush();
+  const payload=rows.get(chat.id)!.payload as Record<string,unknown>;
+  expect(payload).toEqual({...typing,anchor:chat.anchor});
+  Object.assign(payload,{boardChat,boardRef});
+  expect((await device(relay,chat)).first[0].session).toEqual(typing);
 });
 it('rebuilds a saved whiteboard choice from the authorised tree on another device',async()=>{
   const {relay,rows}=server();
