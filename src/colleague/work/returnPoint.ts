@@ -3,6 +3,8 @@ import {customerKey} from '../../lib/customers';
 import type {Stream} from './tracker';
 import type {WorkspaceSession} from './WorkspaceLuna';
 import type {WorkspaceDraft} from './workspaceDraft';
+import {continuedBoardRequest,normal,packRequest} from './boardRequest';
+import {privateBoundary} from './commercial';
 
 import type {Relay,Snapshot} from './returnCloud';
 
@@ -15,6 +17,7 @@ type Point={
   objective?:string;node?:string;draft:WorkspaceSession['draft'];history:string[];
   base?:Pick<Stream,'id'|'revision'>;
   proposal?:Omit<WorkspaceDraft,'base'>;
+  boardChoice?:{turn:number;versions:Record<string,number>};
 };
 export type Resume={session:WorkspaceSession;at:number;stale:boolean};
 const prefix=(owner:string,customer:string)=>'luna.work.v1.'+JSON.stringify([owner,customer])+'.';
@@ -27,6 +30,34 @@ const valid=(value:unknown):value is Point=>{
       Array.isArray(p.proposal.plan?.history)&&p.proposal.owner===p.owner&&p.proposal.customer===p.customer));
 };
 
+// A board clarification points back to the author's own words. No selected
+// tree, callable action or general edit instruction travels with it.
+function boardChoice({choice,history}:WorkspaceSession):Point['boardChoice']{
+  if(choice?.kind!=='Lever Tree'||!choice.edit?.board)return;
+  const {request,versions}=choice.edit;
+  const turn=history.lastIndexOf('You · '+request);
+  if(turn<0)return;
+  return {turn,versions:Object.fromEntries(choice.ids.map(id=>[id,versions[id]]))};
+}
+
+function restoreBoard(p:Point,rows:Stream[]):Pick<WorkspaceSession,'choice'|'draft'>{
+  const {draft,boardChoice:pending}=p;
+  if(!pending||p.objective||p.proposal||!Number.isInteger(pending.turn)||
+    !pending.versions||typeof pending.versions!=='object'||Array.isArray(pending.versions))return {draft};
+  const line=p.history[pending.turn];
+  if(!line?.startsWith('You · '))return {draft};
+  const request=line.slice('You · '.length);
+  const cmd=normal(request);
+  if(privateBoundary(cmd)||packRequest(cmd,false,false)!=='create'||
+    !(/\bwhite[ -]?boards?\b/i.test(cmd)||continuedBoardRequest(request)))return {draft};
+  const trees=rows.filter(r=>r.owner_id===p.owner&&r.customer===p.customer&&r.plan.kind==='tree'&&
+    !r.plan.deletedOn&&!r.plan.removedTree&&!r.plan.collection&&pending.versions[r.id]===r.revision);
+  // Leave lost or superseded targets for the author to reconsider.
+  if(!trees.length)return {draft:draft.input.trim()?draft:{...draft,input:request}};
+  const versions=Object.fromEntries(trees.map(r=>[r.id,r.revision]));
+  return {draft,choice:{kind:'Lever Tree',ids:trees.map(r=>r.id),edit:{board:true,request,versions}}};
+}
+
 function restore(p:Point,rows:Stream[]):Resume|undefined{
   const row=p.base&&rows.find(s=>s.id===p.base?.id&&s.owner_id===p.owner&&s.customer===p.customer&&
     !s.plan.deletedOn&&!s.plan.removedTree&&(!s.plan.collection||s.plan.collection.type==='studio'));
@@ -34,7 +65,7 @@ function restore(p:Point,rows:Stream[]):Resume|undefined{
   const stale=!!row&&row.revision!==p.base?.revision;
   const item=p.proposal?{...p.proposal,base:row&&p.base?{...row,revision:p.base.revision}:undefined}:
     row?{base:row,owner:p.owner,customer:p.customer,title:row.title,plan:row.plan,dirty:false}:undefined;
-  return {at:p.at,stale,session:{objective:p.objective,node:p.node,draft:p.draft,history:p.history,item}};
+  return {at:p.at,stale,session:{objective:p.objective,node:p.node,...restoreBoard(p,rows),history:p.history,item}};
 }
 
 export type Delivery='syncing'|'synced'|'local'|'conflict';
@@ -89,7 +120,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
         }
         // Do not send device-only state or permissions with the private draft.
         const body={objective:p.objective,node:p.node,base:p.base,proposal:p.proposal,
-          draft:p.draft,history:p.history,anchor:p.anchor};
+          draft:p.draft,history:p.history,anchor:p.anchor,boardChoice:p.boardChoice};
         const date=await sync.relay.put(thread(p),p.token,body,p.ack);
         if(!date){
           const remote=(await sync.relay.read()).find(s=>s.thread===thread(p));
@@ -120,7 +151,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     if(!data||typeof data!=='object')return;
     const p={owner,customer,token:row.token,ack:row.token,at:Date.parse(row.updated_at),
       history:data.history,draft:data.draft,base:data.base,proposal:data.proposal,
-      objective:data.objective,node:data.node,anchor:data.anchor};
+      objective:data.objective,node:data.node,anchor:data.anchor,boardChoice:chat?undefined:data.boardChoice};
     if(!valid(p)||thread(p)!==row.thread||chat&&(p.base||p.objective||p.proposal||p.history.length||
       p.anchor!==chat.anchor||p.draft.input.length>4000))return;
     if(chat)return {...p,draft:{input:p.draft.input},node:undefined};
@@ -191,7 +222,7 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     const proposal=item?.dirty?{...item,base:undefined}:undefined;
     const id=key(session);
     const point:Point={owner,customer,objective,node,at:Date.now(),token:crypto.randomUUID(),anchor:chat?.anchor,
-      base:base&&{id:base.id,revision:base.revision},proposal,history,draft:{...draft}};
+      base:base&&{id:base.id,revision:base.revision},proposal,history,draft:{...draft},boardChoice:chat?undefined:boardChoice(session)};
     return serial(async()=>{
       const db=await getDB();
       const tx=db.transaction('meta','readwrite');

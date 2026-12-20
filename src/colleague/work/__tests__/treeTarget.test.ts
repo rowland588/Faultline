@@ -18,10 +18,10 @@ function session(rows:Stream[]=[eng,base,...extra]){
   let current:WorkspaceDraft|undefined,choice:Choice|undefined;
   const history:string[]=[];
   const persist=vi.fn(async(d:WorkspaceDraft)=>({...d.base!,revision:5,plan:d.plan}));
-  return {read:()=>current,persist,history,send:async(words:string)=>{
+  return {read:()=>current,persist,history,send:async(words:string,signal=new AbortController().signal)=>{
     const result=await compose({owner:'owner',client:'Plant',rows,current,choice,history,persist,
-      choose:v=>{choice=v;},replace:v=>{current=v;}},words,new AbortController().signal);
-    if(result)history.push('You · '+words,'Luna · '+result);
+      choose:v=>{choice=v;},replace:v=>{current=v;}},words,signal);
+    if(result&&!signal.aborted)history.push('You · '+words,'Luna · '+result);
     return result;
   }};
 }
@@ -55,6 +55,22 @@ describe('Edit a saved tree from a workspace discussion',()=>{
     expect(prompt.turns[0].text).toContain(text);
     expect(s.read()?.base?.id).toBe(base.id);
     expect(s.read()?.plan.materials?.[0].origin?.node).toBe('job');
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+  it('can stop while choosing a board tree and retry without losing the brief',async()=>{
+    const s=session(),stop=new AbortController();
+    s.history.push('You · Show rejects (%) on press A.');
+    const text='Turn that into a whiteboard for branch 1.1';
+    expect(await s.send(text)).toMatch(/Which Lever Tree/);
+    ask.mockImplementationOnce(async()=>{stop.abort();return {ok:true,reply:'Late response'};});
+    await s.send(base.title,stop.signal);
+    expect(s.read()).toBeUndefined();
+    ask.mockResolvedValueOnce({ok:true,reply:JSON.stringify({reply:'Ready',material:{title:'Press A',
+      pages:[{heading:'Yield',body:'Enter rejects',board:{lines:['Press A'],kpis:['Rejects (%)']}}]}})});
+    await s.send(eng.title);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[1][0].turns[0].text).toContain('Show rejects (%) on press A.');
+    expect(s.read()?.base?.id).toBe(eng.id);
     expect(s.persist).not.toHaveBeenCalled();
   });
   it('routes an explicit request with no open card to a proposal against the same revision',async()=>{

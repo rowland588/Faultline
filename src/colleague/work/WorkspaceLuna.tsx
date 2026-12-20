@@ -176,7 +176,16 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     const [sameVersion,latest]=await Promise.all([workspaceUnchanged(owner,client,savedItems,signal),files?customerFiles(client):null]);
     if(!sameVersion||signal?.aborted)return false;
     if(reading&&(!latest||!(await shiftBriefs(owner,client,latest)).some(r=>JSON.stringify(r)===JSON.stringify(reading))))return false;
-    return (await activeClientNow()).client===client&&(!latest||signature(latest)===signature(files||[]));
+    if((await activeClientNow()).client!==client||latest&&signature(latest)!==signature(files||[]))return false;
+    // Check the original message again after the workspace read. Only now
+    // may we clear the chat composer and checkpoint its private brief.
+    const opening=session.opening;
+    if(opening?.verify){
+      if(!signal||!await opening.verify(signal)||signal.aborted||opening!==session.opening)return false;
+      session.opening=undefined;
+      remember();
+    }
+    return true;
   };
   // Discuss the tree visible beside the chat, including proposed wording.
   // The preview identity is local to this read and never becomes a save target.

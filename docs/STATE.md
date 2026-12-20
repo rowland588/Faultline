@@ -4,6 +4,8 @@
 
 On 92a53d2c a whiteboard follow-up stayed in general chat. The ordinary chat composer now opens the existing private editor on an explicit follow-up. Only the immediately preceding eligible user message crosses with the request. It stays separate from the branch command and any saved proposal. The app rechecks the stored turn, signed-in owner and active customer, preserves the composer until the editor accepts, and returns to the same chat. An open file, walk or project keeps its existing entry point. Run scripts/acceptance/luna-continue-board.mjs with WIDTH=390 and WIDTH=1440 and keep the fresh Home case too. Browser fixtures simulate the gateway.
 
+The private workspace now retains unanswered tree choices across a reload and an interrupted selection. It validates the original tree revisions again, keeps source changes and project-bound turns out of the handoff, and blocks a paragraph-only replacement for an existing board. Run WIDTH=390 node scripts/acceptance/luna-continue-board.mjs --resume to check the question, reload, revision and approved save. Test Mute on a real phone separately.
+
 ## Keep the tree and board in view · 20 December 2026
 
 Visual inspection of 6209aa7e found a different tree next to the correct private draft and hidden columns at both widths. The assistant now displays the scoped tree name and brings that tree to the front for the conversation. This leaves the source order and write target untouched. The grid fits up to three KPIs in a narrow panel. The Home design acceptance check measures header visibility and text overlap inside both tables, alongside the original one-save and customer switch assertions. Room demo continues to use the same whiteboard renderer.

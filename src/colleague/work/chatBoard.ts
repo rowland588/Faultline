@@ -12,17 +12,24 @@ export function chatBoardBrief(chat:ToolStudy,owner:string,client:string,request
   if(!owner||!customerKey(client)||chat.ownerId!==owner||chat.deletedAt||chat.closedAt||
     chat.workspaceId||chat.projectId||!isConversation(chat)||folderIdOf(chat)||
     customerKey(customerOfChat(chat))!==customerKey(client))return;
-  const f=factsOfConversation(chat);
-  if(f.note||f.noteOrigin||f.room?.length||f.sessionFocus||f.threads?.length||
-    (f as {workbooks?:unknown[]}).workbooks?.length)return;
+  const f=factsOfConversation(chat) as ReturnType<typeof factsOfConversation>&{archivedChat?:boolean;workbooks?:unknown[]};
+  if(f.archivedChat||f.note||f.noteOrigin||f.room?.length||f.sessionFocus||f.threads?.length||f.workbooks?.length)return;
   const turns=turnsOfConversation(f);
   const message=turns[turns.length-2],reply=turns[turns.length-1];
   if(!message||!reply||reply.kind!=='reply'||reply.struck||reply.answering||reply.doc||reply.capture||reply.artifactId||reply.used?.length||
     message.struck||message.hearing||message.sourceBrief||message.documentPlace||message.walkOrigin||message.meetingSpeaker||message.walkGroup||message.media||message.workbookReceipt||
     (message.kind!=='typed'&&message.kind!=='said'))return;
-  const brief=(message.text||message.heard||'').trim();
-  if(!brief||brief.length>1200||/\b(?:https?:\/\/|[\w.+-]+@[\w.-]+\.)/i.test(brief)||/\b(?:personal|sensitive|secret|off[- ]record|not for (?:the )?(?:client|team)|do not share|don['’]t share)\b/i.test(brief)||
-    !briefDiscussion(request,['You · '+brief]).length)return;
+  // Moving a chat out of a project doesn't change where its last turn was written.
+  const work=message.workBrief;
+  if(work&&(work.conversation!==chat.id||work.operation!==message.id||!work.scope||
+    customerKey(work.scope.customer)!==customerKey(client)||work.scope.folder||work.scope.project||work.scope.thread||
+    work.focus||work.files?.length||work.books?.length||work.sourceTurn))return;
+  const brief=(message.text??message.heard??'').trim();
+  if(!brief||brief.length>1200||/\b(?:https?:\/\/|[\w.+-]+@[\w.-]+\.)/i.test(brief))return;
+  // Normalise only the privacy check. Preserve line names and units as entered.
+  const check=brief.replace(/[\s\p{Dash_Punctuation}]+/gu,' ').replace(/\bdon['’]t\b/gi,'do not');
+  if(/\b(?:personal|sensitive|secret|off record|not for (?:the )?(?:client|team)|do not share)\b/i.test(check)||
+    !briefDiscussion(request,['You · '+check]).length)return;
   return {brief,turn:message.id,reply:reply.id};
 }
 

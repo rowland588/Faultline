@@ -99,6 +99,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const [continuation,offer]=useState<Resume>();
   const [storageIssue,warn]=useState('');
   const checkpoint=useCallback((thread:WorkspaceSession)=>{
+    if(thread.opening?.verify)return;
     void journal.write(thread).then(()=>warn(''),()=>warn('Couldn’t keep this draft on this device. Check other tabs and storage before leaving.'));
   },[journal]);
   const [session,setActiveThread]=useState(newSession);
@@ -156,19 +157,33 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         if(n!==generation.current)return;
         if(!saved)warn('Can’t read drafts on this device. Saved work is still available.');
         else{
-          const pending=saved.map(point=>point.session).filter(s=>s.item?.dirty||s.draft.input.trim());
+          const inProgress=(s:WorkspaceSession)=>s.item?.dirty||s.draft.input.trim()||s.choice?.edit?.board||
+            s.draft.pendingBoard?.end===discussionOnly(s.history).length;
+          const pending=saved.map(point=>point.session).filter(inProgress);
           setThreads(new Map(pending.filter(s=>s.objective).map(s=>[s.objective||'',s])));
           setActiveThread(pending.find(s=>!s.objective)||newSession());
           if(design){
-            const unfinished=saved.find(({session:s})=>!s.objective&&(s.item?.dirty||s.draft.input.trim()||
-              s.draft.pendingBoard?.end===discussionOnly(s.history).length));
+            const unfinished=saved.find(({session:s})=>!s.objective&&inProgress(s));
             if(unfinished||journal.choices().length){
               offer(unfinished);
-              warn('There’s unfinished work here. Your new request is still in the Home chat.');
+              warn('There’s unfinished work here. Your new request is still in your chat.');
             }else{
               // Reopening, changing customers or refreshing cannot replay Send.
-              setActiveThread({...newSession(),history:design.brief?['You · '+design.brief]:[],draft:{input:design.text},opening:{...design,accept:()=>
-                n===generation.current&&!!dialog.current?.open&&design.accept()}});
+              let claimed=false;
+              const here=()=>n===generation.current&&!!dialog.current?.open;
+              setActiveThread({...newSession(),history:design.brief?['You · '+design.brief]:[],draft:{input:design.text},
+                opening:{...design,accept:()=>{
+                  if(claimed||!here())return false;
+                  claimed=true;
+                  return design.verify?true:design.accept();
+                },verify:design.verify&&asyncVerify}});
+              async function asyncVerify(signal:AbortSignal){
+                const current=await design?.verify?.(signal).catch(()=>false);
+                if(signal.aborted||!here())return false;
+                if(current&&design?.accept())return true;
+                dialog.current?.close();
+                return false;
+              }
               setAssistant('Ask');
             }
           }else if(!target)offer(saved[0]);

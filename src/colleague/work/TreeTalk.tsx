@@ -188,6 +188,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
     if(!opening)return;
     const timer=window.setTimeout(()=>{
       if(editor.current?.value!==opening.text||!opening.accept())return;
+      if(opening.spoken)setVoice(true);
       remember?.();
       editor.current.focus({preventScroll:true});
       void sendNow.current(opening.text,opening.spoken);

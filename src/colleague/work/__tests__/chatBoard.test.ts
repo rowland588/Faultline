@@ -32,6 +32,24 @@ describe('A board from ordinary conversation',()=>{
     expect(sameBrief(corrected!,brief(record({...last,text:'Press C only'})))).toBe(false);
     expect(sameBrief(corrected!,brief(record(last,{...answer,id:'4'})))).toBe(false);
   });
+  it('checks the scope captured when the message was written, even after a move',()=>{
+    const scope={customer:'Plant',folder:undefined,project:undefined,thread:undefined,line:undefined,
+      problem:undefined,study:undefined,machine:undefined,story:undefined};
+    const workBrief={version:1 as const,conversation:'chat',operation:last.id,scope,books:[]};
+    expect(brief(record({...last,workBrief}))).toEqual(brief());
+    for(const change of [{folder:'old-project'},{project:'work'},{thread:'line'},{customer:'Elsewhere'},{customer:undefined}]){
+      expect(brief(record({...last,workBrief:{...workBrief,scope:{...scope,...change}}}))).toBeUndefined();
+    }
+  });
+  it('recognises privacy wording without rewriting the carried labels',()=>{
+    for(const words of ['Off-the-record','Off‑the‑record','Off record','Don’t use this outside this chat',
+      "Don't use this","Don't share this",'Do not\ninclude this']){
+      expect(brief(record({...last,text:words+': '+last.text})),words).toBeUndefined();
+    }
+    const text='Line A-1 and A-2. Rejects (kg/shift).';
+    expect(brief(record({...last,text}))?.brief).toBe(text);
+    expect(brief(record({...last,kind:'said',text:'',heard:'Withdrawn words'}))).toBeUndefined();
+  });
   it('does not cross a private, withdrawn, project, photo, note or file boundary',()=>{
     for(const text of ['Private note on scrap','Off the record. Press A','Confidential meeting','New topic. Press B','Contact me@example.org']){
       expect(brief(record({...last,text}))).toBeUndefined();
@@ -41,7 +59,7 @@ describe('A board from ordinary conversation',()=>{
       {...record(),ownerId:'other'},{...record(),projectId:'project'},{...record(),deletedAt:4}]){
       expect(brief(row)).toBeUndefined();
     }
-    for(const patch of [{client:'Elsewhere'},{client:''},{note:true},{folderId:'folder'},{workbooks:[{}]}]){
+    for(const patch of [{client:'Elsewhere'},{client:''},{archivedChat:true},{note:true},{folderId:'folder'},{workbooks:[{}]}]){
       const row=record();Object.assign(row.facts,patch);expect(brief(row)).toBeUndefined();
     }
   });

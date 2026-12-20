@@ -4,6 +4,8 @@
 
 In an ordinary chat with one customer selected, tell Luna “Our lines are Mixing and Packing. We use Output (units) and Waste (kg).” After the reply, ask “Can you turn that into a whiteboard for branch 1.1 of the Shift basics Lever Tree?” The private editor should show your brief and the target. Check both lines, add Downtime (min) and choose Save it. Close the assistant and exit to the original conversation. The selection should stay put. If two trees share the number, give the title before drafting. The room demo illustrates the exchange in Build a Tier 1 whiteboard. Paper and slides still use the approved grid.
 
+If two trees have branch 1.1, leave Luna’s question unanswered and reload. Reopen My work and choose Continue with Luna. Check the original options are still current. Select the intended tree, then review the rows and units before saving. A spoken request should offer Mute while you wait.
+
 ## Keep the tree and board in view · 20 December 2026
 
 In the Home design example, put an unrelated tree first. The assistant heading should identify Shift basics while asking for labels and after revision. On desktop that tree should lead the adjacent list. Read all three KPIs and the four follow-up fields without sideways scrolling at 390 and 1440 px. Wider boards can still scroll with a fixed line column. Printed A3 and editable slide tables keep their original dimensions.

@@ -1,4 +1,5 @@
 // Continue an ordinary customer chat in the private editor. Storage and replies are synthetic.
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {BASE,openApp} from '../lib/tocBrowser.mjs';
@@ -6,7 +7,8 @@ import {privateDrafts} from '../lib/returnPointFixture.mjs';
 
 const labels='Our lines are Mixing and Packing. We use Output (units) and Waste (kg).';
 const answer='Would you like to use those at shift handover?';
-const request='Can you turn that into a whiteboard for branch 1.1 of the Shift basics Lever Tree?';
+const resumeChoice=process.argv.includes('--resume');
+const request=resumeChoice?'Could you turn that into the board for branch 1.1?':'Can you turn that into a whiteboard for branch 1.1 of the Shift basics Lever Tree?';
 const revision='Add Downtime (min) to that board. Keep both lines and the existing measures.';
 const lines=['Mixing','Packing'],kpis=['Output (units)','Waste (kg)'],updated=[...kpis,'Downtime (min)'];
 const title='Shift performance whiteboard';
@@ -31,7 +33,7 @@ page.setDefaultNavigationTimeout(150000);
 try{
   await page.context().route(url=>url.origin!==new URL(BASE).origin,r=>r.abort());
   await t.seed();
-  await privateDrafts(page);
+  const drafts=await privateDrafts(page);
   await (t.audit??page).evaluate(async({chat,ownerId})=>{
     const {addCustomer}=await import('/src/lib/customers.ts');
     const {setActiveClient}=await import('/src/lib/activeClient.ts');
@@ -126,6 +128,52 @@ try{
   };
 
   await rail.getByText('Private · Sample Bakery',{exact:true}).waitFor();
+  if(resumeChoice){
+    const pick=rail.getByRole('button',{name:tree.title,exact:true});
+    const question=log.getByText(/Which Lever Tree should the whiteboard belong to/);
+    const waitingForTree=async()=>{
+      await question.waitFor();
+      await pick.waitFor();
+      await rail.getByRole('button',{name:unrelated.title,exact:true}).waitFor();
+      assert.equal(await log.getByText('You · '+request,{exact:true}).count(),1);
+      assert.equal(await log.getByText('You · '+labels,{exact:true}).count(),1);
+      assert.equal(await question.count(),1);
+      assert.equal(await box.inputValue(),'');
+      assert.equal(await board.count(),0);
+      assert.equal(await save.count(),0);
+      assert.equal(sent.length,1,'Neither the question nor its restoration should invoke assist');
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(rows,original);
+    };
+    await waitingForTree();
+    await rail.locator('[data-draft-sync="synced"]').waitFor();
+    const point=drafts.find(d=>d.channel==='work'&&d.customer===tree.customer&&d.owner_id===tree.owner_id);
+    assert.ok(point?.payload.boardChoice,'The synced return point must retain the unresolved question');
+    assert.deepEqual(point.payload.boardChoice.versions,{[tree.id]:tree.revision,[unrelated.id]:unrelated.revision});
+    assert.equal(point.payload.history[point.payload.boardChoice.turn],'You · '+request);
+    assert.doesNotMatch(JSON.stringify(point.payload),/Produce only|PRIVATE NOTE|"opening"|"proposal"/);
+    await rail.getByRole('button',{name:'Close workspace assistant'}).click();
+    await page.getByRole('button',{name:'Exit workspace',exact:true}).click();
+    await page.locator('dialog.mw[open]').waitFor({state:'hidden'});
+    await transcript.getByText(answer,{exact:false}).last().waitFor();
+    assert.equal(await input.inputValue(),'');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('faultline.client')),'Sample Bakery');
+
+    // Reload to remove any in-memory callbacks, then use the visible workspace return point.
+    await page.reload();
+    await transcript.getByText(answer,{exact:false}).last().waitFor({timeout:140000});
+    await workspaceDoor(page,'Sample Bakery');
+    const resume=page.locator('dialog.mw').getByRole('button',{name:/Continue with Luna · Workspace chat/});
+    await resume.waitFor();
+    assert.equal(await rail.count(),0);
+    assert.equal(sent.length,1);
+    await resume.click();
+    await waitingForTree();
+    await rail.getByRole('button',{name:'Talk',exact:true,disabled:false}).first().waitFor();
+    assert.equal(sent.length,1);
+    await pick.click();
+    await board.waitFor();
+  }
   const first=await checkTurn(request,2);
   assert.deepEqual(first.discussion,['You · '+labels],'Carry the original line names and KPIs from this chat');
   await inspect(kpis);
@@ -155,11 +203,14 @@ try{
   assert.equal(saved.origin.subject,tree.plan.steps[0].what);
   assert.equal(saved.pages.length,1);
   assert.deepEqual(saved.pages[0].board,{lines,kpis:updated});
-  await rail.getByRole('button',{name:'Close workspace assistant'}).click();
-  await page.getByRole('button',{name:'Exit workspace',exact:true}).click();
-  await transcript.getByText(answer,{exact:false}).last().waitFor();
-  assert.equal(await input.inputValue(),'');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('faultline.client')),'Sample Bakery');
+  if(resumeChoice)assert.equal(await log.getByText('You · '+tree.title,{exact:true}).count(),1);
+  else{
+    await rail.getByRole('button',{name:'Close workspace assistant'}).click();
+    await page.getByRole('button',{name:'Exit workspace',exact:true}).click();
+    await transcript.getByText(answer,{exact:false}).last().waitFor();
+    assert.equal(await input.inputValue(),'');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('faultline.client')),'Sample Bakery');
+  }
   assert.equal(sent.length,3);
   assert.deepEqual(t.errors,[]);
   console.log('PASS ordinary chat to private Sample Bakery whiteboard on Shift basics / 1.1, revision and one approved save',width);

@@ -2936,7 +2936,8 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         }
         let accepted=false;
         setSaid(null);
-        setBoardChat({cid:startedIn,owner:viewer,client,request:{text,spoken:read,brief:source.brief,valid,accept:()=>{
+        setBoardChat({cid:startedIn,owner:viewer,client,request:{text,spoken:read,brief:source.brief,valid,
+          verify:async()=>await boardClient(startedIn,viewer,customer,text,source)===client,accept:()=>{
           if(accepted||!valid())return false;
           accepted=true;
           clearSubmittedDraft();
