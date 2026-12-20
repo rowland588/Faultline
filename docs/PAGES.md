@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## A second question while saving the first · 20 December 2026
+
+In a long chat, send the oven question and immediately start a follow-up. Keep typing as Luna streams, scroll back, stop the reply and send the held draft. The editor keeps the new text and focus. In Operations review, reassign the packing workbook during a correction. Show the access message, retain the approved summary and require a fresh authorised attempt to update the dashboard. No change to paper layout.
+
 ## Follow up a closed problem in chat · 20 December 2026
 
 Ask Luna about the line while a hold check is overdue. In the closed problem, use Checked today. Ask a follow-up in the open chat within a minute. The next briefing should lose the overdue reminder and retain the correct customer's study. Reopen the problem and verify that its check stays out of the briefing. Compare explicit checks and older line-only checks with the Actions page. A recovery board requires an explicit project. Keep another customer's checks, study logs and tasks off the active line.

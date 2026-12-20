@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## 20 December · workbook reassigned during a correction
+
+One synthetic workflow failed on 2724c8b5. Upload Packing plan and Stop events for a synthetic bakery. Approve the overall customer summary, then move the original packing source to another customer during the read of the replacement. The app reported success. The first harness attempt looked up a suggested title instead of the file name and is incomplete. The repaired scenario must refuse the correction without changing the stored dashboard, conversation attachments or approved copy. Restore source placement, then retry and check the same dashboard and the independent original copy.
+
+Independent calculation. 80 + 180 + 10 + 55 = 325 of 370. Correct 80 to 95 for 340 of 370. Line A then has 105 of 120. Line B misses 20 and has 35 of the 55 recorded minutes. No event recorded for C is distinct from measured zero. Local Chromium passed through selected line, presentation, PDF, unsupported Operator filter and reopening the original approved summary. These are correlated checks in one trial. Keep release results and subsequent dense trials in #221.
+
 ## 20 December · two-file correction with a missing measure
 
 One failed synthetic journey on b8b095dc. The original 90 units and 30 downtime minutes plus the next 10 units and 5 minutes gave 100 units and 35 minutes. A corrected production workbook supplied 16 units. Downtime supplied Duration instead of Minutes. The dashboard refused the change but both files appeared as ready in the conversation.

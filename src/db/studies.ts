@@ -72,17 +72,37 @@ export async function putStudy(s: ToolStudy, phase?: MethodPlacement): Promise<v
  *  another lands is not lost between the read and the write. A related
  *  change (e.g. the chat holding a dashboard's attachments) commits with it. */
 export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: ToolStudy) => Partial<ToolStudy>),
-  related?: {id: ID; patch: (cur: ToolStudy) => Partial<ToolStudy>}): Promise<void> {
+  related?: {
+    id: ID; patch: (cur: ToolStudy) => Partial<ToolStudy>;
+    lineOwners?: ReadonlyMap<ID, string>;
+    guards?: ReadonlyMap<ID, (row: ToolStudy | undefined) => void>;
+  }): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction('studies', 'readwrite');
-  const cur = await tx.store.get(id);
+  const tx = db.transaction(related?.lineOwners?.size ? ['studies','workspaces'] : ['studies'], 'readwrite');
+  const studies = tx.objectStore('studies');
+  const cur = await studies.get(id);
   if (!cur || cur.deletedAt) { await tx.done; return; }
   const p = typeof patch === 'function' ? patch(cur) : patch;
   const at=now();
   let next = {...cur,...p};
   let secondary: ToolStudy | undefined;
   if (related) {
-    const other = related.id === id ? next : await tx.store.get(related.id);
+    // Check inputs under the same lock as both writes. Only read the
+    // dependencies named by this operation, never rewrite them.
+    if (related.guards?.size) {
+      const guards = [...related.guards];
+      const rows = await Promise.all(guards.map(([key]) => studies.get(key)));
+      guards.forEach(([, check], i) => check(rows[i]));
+    }
+    if (related.lineOwners?.size) {
+      const lines = tx.objectStore('workspaces');
+      for (const [lineId, expected] of related.lineOwners) {
+        const line = await lines.get(lineId);
+        if (!line || line.archived || (line.clientName?.trim() ?? '') !== expected)
+          throw new Error('Source access changed. Reopen the dashboard and try again.');
+      }
+    }
+    const other = related.id === id ? next : await studies.get(related.id);
     if (!other || other.deletedAt) throw new Error('The related conversation is no longer available.');
     const changed = {...other,...related.patch(other)};
     if (related.id === id) next = changed;
@@ -90,8 +110,8 @@ export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: Tool
   }
   const primary = {...stampTalkDocuments(cur,next,at),updatedAt:at};
   try {
-    if (secondary) await tx.store.put(secondary);
-    await tx.store.put(primary);
+    if (secondary) await studies.put(secondary);
+    await studies.put(primary);
     await tx.done;
   } catch (error) {
     // A synchronous clone failure on the second put must abort the first.

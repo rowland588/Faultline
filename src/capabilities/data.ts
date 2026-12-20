@@ -188,8 +188,9 @@ export const notInChatSaid = (name: string, scope: ChatScope): string =>
     ? `“${name}” is not in this chat or this project’s library — nothing is read from another chat or another project.`
     : `“${name}” is not in this chat — nothing is read from another chat.`;
 /** One file's standing now. */
-export async function standingNow(s: Source, ctx?: CapCtx): Promise<SourceStanding> {
+export async function standingNow(s: Source, ctx?: CapCtx, staged?: StagedDashboardFiles): Promise<SourceStanding> {
   const h = await handNow();
+  staged?.guardSource(s,h.lineClient(s.lineId));
   const standing = standingOf(s, h.ac, h.lineClient);
   return !standing.in && await canReviewCustomers(ctx) ? { in: true, customer: standing.customer } : standing;
 }
@@ -314,7 +315,7 @@ export async function resolveId(id: string, ctx: CapCtx, staged?: StagedDashboar
     const all = await allSources();
     const s = all.find(x => x.id === key || x.facts.fileId === key);
     if (s) {
-      const st = await standingNow(s, ctx);
+      const st = await standingNow(s, ctx, staged);
       if (!st.in) return { why: notInHandSaid(s, st) };
       const scope = await chatScopeOf(ctx);
       if (scope && !fileInScope(s, scope) && !await canReviewCustomers(ctx)) return { why: notInChatSaid(s.facts.name, scope) };
@@ -341,7 +342,10 @@ export async function resolveId(id: string, ctx: CapCtx, staged?: StagedDashboar
       return {kind:'workbook',fileId:pending.id,name:pending.name};
     }
     const wb = c.ok ? ((c.s.facts as { workbooks?: ColleagueWorkbook[] }).workbooks ?? []).find(w => w.id === key) : undefined;
-    if (wb) return { kind: 'workbook', fileId: wb.id, name: wb.name };
+    if (wb) {
+      staged?.guardAttachment(wb);
+      return { kind: 'workbook', fileId: wb.id, name: wb.name };
+    }
     return { why: `There is no file “${id}” in the register — list_sources or resolve_source finds it.` };
   }
   const d = await datasetFor(id, ctx);
@@ -349,7 +353,7 @@ export async function resolveId(id: string, ctx: CapCtx, staged?: StagedDashboar
 }
 
 /** Every lookup’s other side, resolved with the customer guard (docs/LUNA-ANALYSIS.md A4, rule 6). */
-async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | undefined): Promise<LookupSides | { why: string }> {
+async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | undefined, staged?: StagedDashboardFiles): Promise<LookupSides | { why: string }> {
   const sides: LookupSides = new Map();
   for (const l of lookups ?? []) {
     const key = lookupSideKey(l);
@@ -357,7 +361,7 @@ async function resolveLookupSides(ctx: CapCtx, lookups: readonly Lookup[] | unde
     if (l.source) {
       const guard = await readOutOfHand({ source: l.source }, ctx);
       if (guard) return { why: guard };
-      const r = await resolveId(l.source, ctx);
+      const r = await resolveId(l.source, ctx, staged);
       if ('why' in r) return { why: r.why };
       if (r.kind === 'dataset') { sides.set(key, r.dataset); if (l.source) sides.set(l.source, r.dataset); continue; }
       let p;
@@ -416,7 +420,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     if (!sh) return { ok: false, why: sheet ? `“${r.name}” has no sheet “${sheet}” — it has ${p.sheets.map(x => x.name).join(', ')}.` : `“${r.name}” has ${p.sheets.length} sheets (${p.sheets.map(x => x.name).join(', ')}) — say which.` };
     const miss = missingFields({ fields: sh.columns.map(cl => ({ name: cl.name, type: 'text' as const, means: '' })) }, q);
     if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.name, miss, sh.columns.map(cl => cl.name), []) };
-    const sides = await resolveLookupSides(ctx, q.lookups);
+    const sides = await resolveLookupSides(ctx, q.lookups, staged);
     if ('why' in sides) return { ok: false, why: sides.why };
     const weeks: string[] = [];
     for (const sourceId of weekSources ?? []) {
@@ -431,7 +435,7 @@ export async function askSource(ctx: CapCtx, source: string, sheet: string | und
     }
     try { return { ok: true, result: await workbooks().query(r.fileId, { ...q, sheet: sh.name }, sides, weeks.length ? weeks : undefined), name: r.name, sheet: sh.name, kind: 'workbook', id: r.fileId, ...(r.source ? { sourceId: r.source.id, workspaceId:r.source.lineId } : {}), limits: [] }; } catch (e) { return { ok: false, why: e instanceof Error ? e.message : String(e) }; }
   }
-  const sides = await resolveLookupSides(ctx, q.lookups);
+  const sides = await resolveLookupSides(ctx, q.lookups, staged);
   if ('why' in sides) return { ok: false, why: sides.why };
   const miss = missingFields(r.dataset, q);
   if (miss.length) return { ok: false, why: 'cannot', cannot: cannot(r.dataset.name, miss, r.dataset.fields.map(f => f.name), r.dataset.limits) };

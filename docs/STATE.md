@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Type ahead and correct a weekly review · 20 December 2026
+
+On 2724c8b5 a follow-up typed during the first question’s IndexedDB write disappeared. Send now clears only the submitted draft if its edit revision and chat still match. Stop preserves an active editor and its reading position. A simultaneous screen refresh can share one read of the study list for the drawer, conversations, customer selector and notebook. A new microtask, data change, sync, decision or edit uses a fresh read. No cross-turn cache.
+
+A second reproducer moved the original packing workbook to a different customer during correction. The old dashboard still published. Check originals even when a replacement retires them, and verify registrations, affected chat attachments and implicit line ownership under the save transaction. Preserve the previous dashboard, chat and issued client copy. The operations review and streaming journeys cover both failures. The existing room demonstration remains the example for the shift board and the escalation decision.
+
 ## A completed follow-up leaves the briefing · 20 December 2026
 
 A synthetic bag sealer held a 14-day inspection. After Checked today, the next direct briefing still called it overdue for up to one minute. The prior two-tab browser trial refreshed correctly. The saved check, including its placement and last check date, now participates in the briefing cache key. Reopening the problem removes the check.

@@ -22,6 +22,7 @@ import type { Workspace } from '../types';
 import { clientsOf, isAreaPlace, productionLines } from './lines';
 import type { JobLine } from './lineRecords';
 import { scopeReads } from './scopeReads';
+import { displayStudies } from './displayStudies';
 import { archivedKeys, customerKey, customersOf, type Customer } from './customers';
 
 export const CLIENT_KEY = 'faultline.client';
@@ -186,7 +187,7 @@ export function useStoredClient(): string {
 // discard the studies here, leaving each hook to apply its own live choice.
 function watchScope(db: typeof import('../db')) {
   return scopeReads(db.dataVersion, db.onDataChange, async () => {
-    const [lines, jobLines, studies] = await Promise.all([db.listWorkspaces(), db.allPaceLines(), db.listAllStudies()]);
+    const [lines, jobLines, studies] = await Promise.all([db.listWorkspaces(), db.allPaceLines(), displayStudies()]);
     return { lines, jobLines, customers: customersOf(lines, studies) };
   });
 }

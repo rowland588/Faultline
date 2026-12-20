@@ -18,6 +18,7 @@ import { useFilesInHand } from './useFilesInHand';
 import type { InHand } from './keepUp';
 import { setActiveClient, useClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
+import { displayStudies } from '../lib/displayStudies';
 import { uid } from '../lib/ids';
 import { deleteHtmlArtifact, downloadableArtifact, htmlArtifactsOf, liftHtmlArtifactsFromChat, renameHtmlArtifact, standingArtifacts, type StandingArtifact } from './htmlArtifacts';
 import { LibraryPlayer } from './LibraryPlayer';
@@ -122,7 +123,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
     let request = 0;
     const load = () => {
       const thisRequest = ++request;
-      void standingArtifacts().then(arts => { if (live && thisRequest === request) setStanding(arts); })
+      void displayStudies().then(standingArtifacts).then(arts => { if (live && thisRequest === request) setStanding(arts); })
         .catch(() => { if (live && thisRequest === request) setStanding([]); });
       void mediaLibrary().then(rows => { if (live && thisRequest === request) setShelf(rows); })
         .catch(() => { if (live && thisRequest === request) setShelf([]); });

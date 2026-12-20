@@ -45,8 +45,8 @@ export function notebookText(own: Notebook | undefined, client: Notebook | undef
 }
 
 /* ------------------------------------------------------------------ read and write */
-export async function readNotebooks(client: string): Promise<{ own?: Notebook; client?: Notebook }> {
-  const all = await listAllStudies();
+export async function readNotebooks(client: string, studies?: readonly ToolStudy[]): Promise<{ own?: Notebook; client?: Notebook }> {
+  const all = studies ?? await listAllStudies();
   const own = notebookOf(all, '');
   const cl = client.trim() ? notebookOf(all, client) : undefined;
   return { ...(own ? { own } : {}), ...(cl ? { client: cl } : {}) };

@@ -21,6 +21,7 @@ import { conversation } from './draftStore';
 import { isConversation } from '../colleague/conversation';
 import { customerOfChat, folderIdOf } from '../colleague/lunaFolder';
 import { customerKey } from '../lib/customers';
+import { sourceOf, type Source } from '../lib/data/sources';
 import type { CapCtx, CapResult, Capability, Checked, ColleagueWorkbook } from './types';
 
 const workbooksOf = (s: Pick<ToolStudy, 'facts'>): ColleagueWorkbook[] => { const w = (s.facts as { workbooks?: unknown }).workbooks; return Array.isArray(w) ? w as ColleagueWorkbook[] : []; };
@@ -38,15 +39,49 @@ function workbookNotes(s:ToolStudy, files:readonly ColleagueWorkbook[]) {
   return {facts:{...s.facts,ownerSource:undefined,workbooks} as ToolStudy['facts']};
 }
 
+// Keep the identity and scope that resolveId authorised. A weekly replacement
+// may retire the original before the dashboard asks its questions again.
+function sourceAccess(s: Source) {
+  const f = s.facts;
+  return JSON.stringify([s.id,s.lineId,s.projectId,f.fileId,f.kind,f.client,f.conversationId,
+    f.folderId,f.projectId,f.status,f.origin]);
+}
+
 // Private to one update. Validate the same chat on each staged read and again
 // inside the write transaction, including old dashboards embedded in the chat.
 export function stageDashboardFiles(id:string, client:string, folderId:string|undefined, files:readonly ColleagueWorkbook[]) {
+  const changed = 'Source access changed. Reopen the dashboard and try again.';
+  const guards = new Map<string,(row: ToolStudy | undefined) => void>();
+  const lineOwners = new Map<string,string>();
+  const guardSource = (source:Source, lineClient:string) => {
+    // Older registrations can inherit their customer from a factory line.
+    if (!source.facts.client?.trim() && source.lineId && !lineOwners.has(source.lineId))
+      lineOwners.set(source.lineId,lineClient);
+    if (guards.has(source.id)) return;
+    const expected = sourceAccess(source);
+    guards.set(source.id, row => {
+      const current = row && sourceOf(row);
+      if (!current || sourceAccess(current) !== expected) throw new Error(changed);
+    });
+  };
+  const attachments = new Map<string,ColleagueWorkbook['status']>();
+  const guardAttachment = (file:ColleagueWorkbook) => {
+    if (file.status !== 'ready' && file.status !== 'partial') throw new Error(changed);
+    if (!attachments.has(file.id)) attachments.set(file.id,file.status);
+  };
   const check = (chat:ToolStudy) => {
     const owner = customerOfChat(chat);
     if (!isConversation(chat) || chat.id !== id || folderIdOf(chat) !== folderId || (owner && customerKey(owner) !== customerKey(client)))
       throw new Error('Open the dashboard in its original conversation.');
   };
-  return {id, client, folderId, files, check, patch:(chat:ToolStudy) => { check(chat); return workbookNotes(chat,files); }};
+  return {id, client, folderId, files, check, guards, lineOwners, guardSource, guardAttachment, patch:(chat:ToolStudy) => {
+    check(chat);
+    const current = workbooksOf(chat);
+    for (const [key,status] of attachments) {
+      if (!current.some(w => w.id === key && w.status === status)) throw new Error(changed);
+    }
+    return workbookNotes(chat,files);
+  }};
 }
 export type StagedDashboardFiles = ReturnType<typeof stageDashboardFiles>;
 const activeReads = new Map<string, number>();
