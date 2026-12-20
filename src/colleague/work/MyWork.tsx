@@ -516,6 +516,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const phoneHome=compact&&strategyHome;
   const firstAreas=[...areas].sort((a,b)=>Number(b[0]===config.first)-Number(a[0]===config.first));
   const isWork=tab==='work'||(tab==='home'&&!strategyHome);
+  const focusedWork=tab==='work'&&plans.some(s=>s.plan.objective);
   const navigation=<nav className={tab==='home'&&!phoneHome?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
           {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
             aria-pressed={key==='work'?isWork:key==='plans'&&strategyHome||tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
@@ -592,7 +593,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
-      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
+      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className={focusedWork?"wa-launch mw-general":"wa-launch"} title={focusedWork?"General workspace chat":undefined} aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{focusedWork&&compact?null:compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
       {client&&page==='list'&&<button type="button" aria-label="Switch client" className="mw-switch" disabled={busy} onClick={chooseClients}>{compact?'Switch':'Switch client'}</button>}
       <button disabled={busy} onClick={back} aria-label={compact&&page==='list'&&client&&tab==='home'?'Exit workspace':undefined}>{compact&&page==='list'&&client&&tab==='home'?'Exit':page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
@@ -750,7 +751,12 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         </>:<>
           <h3 className="mw-work-title">My work</h3>
           {isWork&&(!planning||view==='Workstreams')&&<Objectives key={layoutKey} client={client}
-            trees={plans} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective} input={id=>threads.get(id)?.draft.input||''} write={writeObjective} conflict={handoff.delivery==='conflict'}
+            trees={plans} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective} focus={row=>{
+              const node=threads.get(row.id)?.node;
+              if(!node||node==='purpose')return '';
+              const branch=outline(row.plan).find(n=>n.id===node);
+              return branch?branch.key+' · '+branch.text:'Previous branch unavailable';
+            }} input={id=>threads.get(id)?.draft.input||''} write={writeObjective} conflict={handoff.delivery==='conflict'}
             paused={id=>{
               const thread=threads.get(id);
               return !!(thread?.item?.dirty||thread?.draft.input.trim());

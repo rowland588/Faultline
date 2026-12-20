@@ -56,7 +56,50 @@ describe('Propose a strategy map connection',()=>{
     expect(answer?.message).toMatch(/one draft/);
     expect(answer?.edge).toBeUndefined();
     expect(join('Join these two Lever Trees')?.message).toMatch(/full names/);
-    for(const q of ['Do not connect the trees','Link a file to Quality','Link a file to the Quality Lever Tree','Join the morning meeting','Connect to Microsoft','How do I link two trees?'])
+    for(const q of ['Do not connect the trees','Link a file to Quality','Link a file to the Quality Lever Tree',
+      'Link inspection evidence to the Quality Lever Tree','Connect the findings to Shift basics Lever Tree',
+      'Link Quality Lever Tree to a file','Link Shift basics Lever Tree to a dashboard','Join the morning meeting','Connect to Microsoft','How do I link two trees?'])
       expect(join(q)).toBeUndefined();
+  });
+});
+
+describe('Combining saved tree outlines into a separate proposal',()=>{
+  it.each(['Merge Shift basics and Quality Lever Trees','Combine the Shift basics Lever Tree with the Quality Lever Tree into one new tree.',
+    'Merge the two Lever Trees Shift basics and Quality into a single draft.'])('separates source checks from the authoring brief for %s',words=>{
+    const first=row('internal-id','Shift basics',{kind:'work',outcome:'Protect flow',next:'PRIVATE next',
+      actions:[{id:'todo',what:'PRIVATE task',who:'PRIVATE assignee',due:'',done:false}]});
+    const second=row('other-id','Quality',{outcome:'Keep quality high',discussion:['PRIVATE discussion']});
+    const items=[first,second,...rows.slice(2)];
+    const before=structuredClone(items);
+    const result=join(words,items);
+    expect(result?.edge).toBeUndefined();
+    expect(result?.merge?.sources).toEqual([{id:first.id,revision:first.revision},{id:second.id,revision:second.revision}]);
+    const request=result!.merge!.request;
+    expect(request).toMatch(/shared purpose/);
+    expect(request).not.toMatch(/PRIVATE|internal-id|other-id|Health and Safety|owner_id|revision/i);
+    expect(JSON.parse(request.split('\n').at(-1)!)).toEqual([first,second].map(s=>({title:s.title,nodes:[
+      {key:'root',text:s.plan.outcome},{key:'1',text:'Condition'},{key:'1.1',text:'Step'}
+    ]})));
+    expect(items).toEqual(before);
+  });
+  it('asks for both whole trees before supplying a brief',()=>{
+    for(const words of ['Merge them','Merge both trees','Combine Shift basics and Shift basics Lever Trees',
+      'Merge branch 1.1 of Shift basics Lever Tree with Quality','Merge Shift basics and Unknown Lever Trees']){
+      const result=join(words);
+      expect(result?.message).toBeTruthy();
+      expect(result?.merge).toBeUndefined();
+      expect(result?.edge).toBeUndefined();
+    }
+  });
+  it('withholds ambiguous, unscoped, unavailable or oversized sources without truncating',()=>{
+    const words='Merge Shift basics and Quality Lever Trees';
+    for(const items of [[a,b,{...b,id:'second'}],[a,{...b,owner_id:'someone else'}],
+      [a,{...b,customer:'elsewhere'}],[a,row('b','Quality',{outcome:'  '})],
+      [a,row('b','Quality',{deletedOn:'today'})],[a,row('b','Quality',{outcome:'x'.repeat(12000)})]]){
+      const result=join(words,items);
+      expect(result?.message).toBeTruthy();
+      expect(result?.merge).toBeUndefined();
+      expect(result?.edge).toBeUndefined();
+    }
   });
 });

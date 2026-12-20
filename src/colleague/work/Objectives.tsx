@@ -8,9 +8,9 @@ import {Materials} from './Materials';
 import type {Stream} from './tracker';
 
 type Props={client:string;trees:Stream[];set:(row:Stream,chosen:boolean)=>Promise<void>;draft:(tree:TreeDraft)=>void;
-  paused:(id:string)=>boolean;discuss:(row:Stream,send?:boolean)=>void;input:(id:string)=>string;write:(row:Stream,value:string)=>void;conflict:boolean;open:(row:Stream,node:string)=>void;busy:boolean};
+  paused:(id:string)=>boolean;discuss:(row:Stream,send?:boolean)=>void;focus:(row:Stream)=>string;input:(id:string)=>string;write:(row:Stream,value:string)=>void;conflict:boolean;open:(row:Stream,node:string)=>void;busy:boolean};
 
-export function Objectives({client,trees,set,draft,discuss,input,write:writeMessage,conflict,paused,open,busy}:Props){
+export function Objectives({client,trees,set,draft,discuss,focus,input,write:writeMessage,conflict,paused,open,busy}:Props){
   const selected=trees.filter(s=>s.plan.objective);
   const other=trees.filter(s=>!s.plan.objective);
   const [adding,show]=useState(false);
@@ -66,7 +66,7 @@ export function Objectives({client,trees,set,draft,discuss,input,write:writeMess
       return <article key={row.id}>
         <h4>{row.title}</h4>
         {row.plan.outcome&&row.plan.outcome!==row.title&&<p>{row.plan.outcome}</p>}
-        <small>{row.plan.status}</small>
+        <small>{[row.plan.status,focus(row)].filter(Boolean).join(' · ')}</small>
         {paused(row.id)&&<small>Unfinished draft · continue with Luna</small>}
         {row.plan.target&&<small>{levelText(row.plan)}</small>}
         {selected.length===1&&!adding&&<form className="obj-compose" onSubmit={e=>{e.preventDefault();if(input(row.id).trim()&&!busy&&!conflict)discuss(row,true);}}>

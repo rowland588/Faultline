@@ -347,6 +347,12 @@ dialog.mw.mw-space[open] {
 .mw-space .obj-grid > article{min-width:0;overflow-wrap:anywhere}
 .mw-space .obj-grid .obj-actions{margin-top:.85rem}
 .mw-space .obj-grid .obj-unpin{background:none;border-color:transparent;color:var(--dim)}
+.mw.mw-space>header>.wa-launch.mw-general{background:none;color:var(--accent);border:0;box-shadow:none}
+@media(max-width:1049px){
+ .mw.mw-space>header:has(.wa-launch.mw-general){display:grid;grid-template-columns:minmax(0,1fr) 44px auto auto;gap:3px}
+ .mw.mw-space>header>.wa-launch.mw-general{grid-row:auto;grid-column:auto;width:44px;min-height:44px;justify-content:center}
+ .mw.mw-space>header>.wa-launch.mw-general::before{flex:none;width:24px;height:24px}
+}
 .mw-space .obj-compose{margin-top:1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .mw-space .obj-compose textarea{min-width:0;flex:1 1 17rem;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.5;padding:.8rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .mw-space .obj-compose button{min-height:44px}

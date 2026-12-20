@@ -1,3 +1,4 @@
+import {treeJoin} from './treeJoin';
 import {boardReviewMessage,orderedKpis,preserveGrid} from './boardReview';
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
@@ -16,13 +17,14 @@ import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
-import {hasLiveTree,emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './tracker';
+import {hasLiveTree,loadWork,emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './tracker';
 import {meetingRequest,meetingTree,populate,readDraft,treeHandoff,treeProgress,writePrompt} from './treeDraft';
 import {departmentNames} from './departmentNames';
 import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal,type Material} from './workAdvice';
 
 export type WorkspaceDraft={
+  mergeSources?:{id:string;revision:number}[];
   partialRevision?:{shorter:Material;previousCount:number;merged:boolean};
   owner:string; customer:string; base?:Stream; fromObjective?:{id:string;revision:number}; materialDraft?:boolean;revisionBlocked?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
@@ -35,6 +37,7 @@ type BoardAdvice={scope:string;end:number;request:string;reply:string;keep:boole
 type Context={
   reference?:{boardRef?:BoardRef;boardAdvice?:BoardAdvice};
   board?:{pendingBoard?:BoardQuestion};
+  verifySources?:()=>Promise<boolean>;
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
   chosenBoard?:string;boardTarget?:string;targeted?:boolean;choice?:Choice;choose?:(next?:Choice)=>void;
@@ -101,12 +104,22 @@ export const locationOf=(p:Plan)=>p.collection?.type==='studio'?'Documents':p.ki
 
 export function currentVersion(draft:WorkspaceDraft,rows:Stream[],owner:string,client:string){
   const customer=customerKey(client);
+  if(draft.fromObjective||draft.mergeSources){
+    if(draft.base||draft.plan.kind!=='tree'||!hasLiveTree(draft.plan))return false;
+    if(draft.mergeSources&&(!Array.isArray(draft.mergeSources)||draft.mergeSources.length!==2||
+      draft.mergeSources[0]?.id===draft.mergeSources[1]?.id))return false;
+    const live=(s:{id:string;revision:number},pinned=false)=>rows.filter(r=>valid(r,owner,customer)&&
+      r.id===s?.id&&r.revision===s.revision&&hasLiveTree(r.plan)&&(!pinned||r.plan.objective)).length===1;
+    if(draft.fromObjective&&!live(draft.fromObjective,true)||draft.mergeSources?.some(s=>!live(s)))return false;
+  }
   return draft.owner===owner&&draft.customer===customer&&(!draft.base||
     rows.some(r=>r.id===draft.base?.id&&r.revision===draft.base.revision&&valid(r,owner,customer)));
 }
 
 export async function saveDraft(owner:string,client:string,draft:WorkspaceDraft){
   if(!draft.dirty||owner!==draft.owner||draft.customer!==customerKey(client))throw Error('Check the open draft.');
+  if((draft.mergeSources||draft.fromObjective)&&!currentVersion(draft,await loadWork(owner,client),owner,client))
+    throw Error('One of the source trees changed. Reopen the originals before saving.');
   const text=draft.progress||(draft.base?'Plan revised in workspace chat':'Created in workspace chat');
   const plan=draft.plan.collection?{...draft.plan,collection:{...draft.plan.collection,title:draft.title}}:draft.plan;
   return saveWork(owner,client,draft.title,record(plan,text),draft.base);
@@ -248,6 +261,24 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace();return card.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
   if(card&&!currentVersion(card,rows,owner,client))return changed;
+  const join=treeJoin(available,owner,client,words);
+  if(join){
+    if(card?.dirty)return blocked;
+    if(!join.merge)return join.message;
+    const {request,sources}=join.merge;
+    ctx.preview?.(treeProgress(''));
+    const reply=await ask(writePrompt(request,[],undefined,''),ctx.preview,true);
+    if(!reply)return 'I couldn’t draft a combined tree. Both originals are unchanged.';
+    // Only read the proposed structure. Never import links, assignments or
+    // changes to the originals from the writer's reply.
+    const draft=readDraft(reply,[],request);
+    const next:WorkspaceDraft={owner,customer,dirty:true,title:draft.title,mergeSources:sources,
+      plan:populate({...emptyPlan(),kind:'tree'},draft),
+      ...(parent?{fromObjective:{id:parent.id,revision:parent.revision}}:{})};
+    if(!currentVersion(next,rows,owner,client)||ctx.verifySources&&!await ctx.verifySources()||signal.aborted)return changed;
+    replace(next);
+    return 'Review “'+draft.title+'” below. Say “save it” to add a separate Lever Tree. Both originals stay as they are.';
+  }
   if(card?.partialRevision){
     const {shorter,merged}=card.partialRevision;
     if(!words.trim().endsWith('?')&&same(cmd,'Keep only the revised pages')){

@@ -81,6 +81,7 @@ const checkStored=unpin=>{
 };
 try{
   await page.context().route(url=>url.origin!==new URL(BASE).origin,r=>r.abort());
+  await page.route('**/api/luna-speak*',r=>r.abort());
   await t.seed();
   await privateDrafts(page);
   await page.evaluate(async name=>{
@@ -178,6 +179,8 @@ try{
 
   await button(objectives,'Cancel').click();
   await picker.waitFor({state:'hidden'});
+  await card(embedded).getByText('Active · 1.1 · '+step,{exact:true}).waitFor();
+  assert.equal(await panel.getByText('Work with Luna',{exact:true}).count(),1);
   const direct=card(embedded).getByRole('textbox',{name:'Message Luna about '+title});
   await direct.fill('Put that document in Evidence');
   assert.equal(calls.length,1);

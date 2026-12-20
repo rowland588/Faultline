@@ -123,13 +123,14 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
     setMenu(false);wait(true);proposeLink(undefined);
     try{
-      const composeHere=()=>compose({reference:session,board:session.draft,node,point,preview,objective:item?.fromObjective?session.objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+      const composeHere=()=>compose({verifySources:()=>workspaceUnchanged(owner,client,savedItems,signal),reference:session,board:session.draft,node,point,preview,objective:item?.fromObjective?session.objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
       if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
       const proposal=treeJoin(rows,owner,client,words);
+      if(proposal?.merge)return await composeHere();
       if(proposal){
         if(item?.dirty)return 'Save or discard the current draft before connecting trees.';
         proposeLink(proposal.edge);

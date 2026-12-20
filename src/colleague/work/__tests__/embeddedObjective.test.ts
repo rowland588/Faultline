@@ -146,6 +146,73 @@ describe('An objective on an existing workstream', () => {
       expect(ask).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      { changed: false, result: 'inserts only a new tree after approval' },
+      { changed: true, result: 'refuses approval after the second source changes' },
+    ])('merges the two named trees privately and $result', async ({ changed }) => {
+      const s = session({ kind });
+      const dispatch: Stream = {
+        ...s.rows[0], id: 'dispatch-tree-id', revision: 8, title: 'Unrelated dispatch',
+        plan: {
+          ...emptyPlan(), kind: 'tree', outcome: 'Release complete orders on time',
+          conditions: [{ id: 'dispatch-condition-id', text: 'Every load has a confirmed bay' }],
+          steps: [{ id: 'dispatch-step-id', condition: 'dispatch-condition-id', what: 'Check the loading schedule' }],
+          note: 'PRIVATE loading issue',
+          materials: [{ id: 'dispatch-doc-id', title: 'PRIVATE driver list', pages: [
+            { heading: 'PRIVATE details', body: 'PRIVATE contact', question: '', answer: 'PRIVATE answer' },
+          ] }],
+        },
+      };
+      s.rows[0] = dispatch;
+      const original = structuredClone(s.rows);
+      const merged = {
+        title: 'Shift and dispatch readiness', purpose: 'Resolve gaps before loading',
+        branches: [{ condition: 'The team can see each load', steps: ['Review the schedule at handover'] }],
+      };
+      ask.mockResolvedValueOnce({ ok: true, reply: JSON.stringify(merged) });
+      await s.send('Merge the Lever Trees Shift control and Unrelated dispatch');
+      expect(ask).toHaveBeenCalledTimes(1);
+      const prompt = ask.mock.calls[0][0];
+      expect(prompt.workspace).toBe('tree');
+      const text = prompt.turns[0].text;
+      for (const source of original) {
+        expect(text).toContain(source.title);
+        expect(text).toContain(source.plan.outcome);
+        expect(text).toContain(source.plan.conditions![0].text);
+        expect(text).toContain(source.plan.steps![0].what);
+      }
+      expect(JSON.stringify(prompt)).not.toMatch(/PRIVATE|Priya|2026-12-22|shift-work|dispatch-\w+-id/);
+      expect(text).not.toMatch(/"(?:visible|display|call|owner|plant)"/);
+      const draft = s.read()!;
+      expect(draft.base).toBeUndefined();
+      expect(draft).toMatchObject({
+        title: merged.title, dirty: true, fromObjective: { id: s.work.id, revision: s.work.revision },
+        plan: { kind: 'tree', outcome: merged.purpose, actions: [],
+          conditions: [{ text: merged.branches[0].condition }], steps: [{ what: merged.branches[0].steps[0] }] },
+      });
+      expect(draft.mergeSources).toHaveLength(2);
+      expect(draft.mergeSources).toEqual(expect.arrayContaining(original.map(({ id, revision }) => ({ id, revision }))));
+      expect(s.persist).not.toHaveBeenCalled();
+      expect(s.rows).toEqual(original);
+
+      if (changed) s.rows[0] = { ...dispatch, revision: dispatch.revision + 1 };
+      await s.send('save it');
+      expect(ask).toHaveBeenCalledTimes(1);
+      if (changed) {
+        expect(s.persist).not.toHaveBeenCalled();
+        expect(s.read()).toBe(draft);
+        expect(s.rows).toEqual([{ ...original[0], revision: dispatch.revision + 1 }, original[1]]);
+      } else {
+        expect(s.persist).toHaveBeenCalledTimes(1);
+        expect(s.persist.mock.calls[0][0].base).toBeUndefined();
+        expect(s.rows).toEqual([...original, {
+          id: 'new-tree', owner_id: 'owner', customer: 'plant', title: merged.title,
+          revision: 1, plan: draft.plan,
+        }]);
+        expect(s.read()).toMatchObject({ base: original[1], dirty: false });
+      }
+    });
+
     it('does not save a proposal after the parent changes', async () => {
       const s = session({ kind });
       propose();
