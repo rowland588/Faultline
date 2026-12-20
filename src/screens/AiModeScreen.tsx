@@ -16,6 +16,8 @@ import { openDocumentRevision, revisionContext } from '../colleague/documentRevi
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
 import { briefingRequest } from '../colleague/presentAsk';
+import type {DesignDoor} from '../colleague/work/homeDesign';
+import {homeDesignRequest} from '../colleague/work/workspaceDraft';
 import { demoAnswer, demoStart, demoVoiceChoice, startDemo, type RoomDemo } from '../colleague/roomDemo';
 import { RoomDemoStage } from '../colleague/RoomDemoStage';
 import type { ReportSection } from '../lib/data/outputs';
@@ -2878,6 +2880,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     return true;
   };
 
+  const designDoor=useRef<DesignDoor>(null);
   const sending = useRef(false);
   useLayoutEffect(() => {
     canLeave.current = () => !takingDownRef.current && !typingRef.current.trim() &&
@@ -2902,6 +2905,32 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         if (words === undefined && !heard && editorMounted.current && sid.current === cid &&
             draftRevision.current === submittedRevision && typingRef.current.trim() === text) setBox('');
       };
+      // Let the existing private editor handle this first turn, including its
+      // own Stop, clarification, return point and approval. Never also send
+      // it to general chat, or transport a file, project or previous chat.
+      if(lunaProductEmpty&&!startedIn&&!study&&!start&&!folderId&&!hall&&!roomDemo&&
+        !sourceTurn&&words===undefined&&!waits.current.size&&!wbRunning.current.size&&
+        !photoQuestion.current&&!demoStart(text)&&homeDesignRequest(text)){
+        const door=designDoor.current;
+        const read=voiceOn.current;
+        if(read)await closeVoice();
+        if(!door?.client||!viewer){
+          setSaid({text:door?'Choose a customer in Workspace, then send this again.':'Wait for your customer to appear, then send this again.'});
+          return;
+        }
+        const valid=()=>editorMounted.current&&shownNow.current&&designDoor.current===door&&
+          !sid.current&&submittedRevision===draftRevision.current&&typingRef.current.trim()===text;
+        if(!valid())return;
+        setSaid(null);
+        let consumed=false;
+        door.start({text,spoken:read,accept:()=>{
+          if(consumed||!valid())return false;
+          consumed=true;
+          clearSubmittedDraft();
+          return true;
+        }});
+        return;
+      }
       const quietOpening=readWalkCue(text).kind==='listen'&&/\bjust listen\b/i.test(text);
       if(onPartner&&!takingDownRef.current&&!folderId&&!roomDemo&&!sourceTurn&&!waits.current.size&&(opensPartnerWalk(text)||quietOpening)){
         // A camera-first conversation already holds the evidence. Keep its identity.
@@ -3824,7 +3853,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
             <li className="ai-empty">
               <LunaGlobe className={'ai-empty-av ai-orb is-big is-alive' + (lunaProductEmpty ? ' is-hero' : '')} size={lunaProductEmpty ? 'stage' : 'mark'} />
 
-              {lunaProductEmpty && !folderId && <AssociateHome workspaceRequest={workspaceRequest} onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)} onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
+              {lunaProductEmpty && !folderId && <AssociateHome designRef={designDoor} workspaceRequest={workspaceRequest} onWalk={()=>onPartner?.({words:'Start a line walk',voice:true,tapped:true})} onFile={()=>pickFrom(docIn.current)} onAsk={prompt=>{if(!typingRef.current.trim())setBox(prompt);window.setTimeout(()=>box.current?.focus(),0);}} owner={session?.user.id||''} key={dashboardCustomer} email={email} preferred={chosenName}/>}
               {lunaProductEmpty && (
                 <div className="luna-home-lenses" data-home-walk>
                   <button type="button" className="luna-dashboard-entry" onClick={()=>nav(dashboardShelfHref(folderId))}>

@@ -40,6 +40,14 @@ const reference=/\b(?:it|its|instead|them)\b|\b(?:those|this|that|these)(?=[,.?!
 const unqualified=/\b(?:my|our|the|this|that|the same|the current|the open|the selected) (?:(?:lever|libre)\s*)?tree\b(?!\s+(?:named|called|for|about)\b)/i;
 const followUp=/^(?:luna[, ]+)?(?:what(?:['’]s| is) missing|what (?:should|would|could) (?:we|i|you) (?:add|change|keep|remove)|is (?:it|that|this) (?:good |strong )?enough)[?.! ]*$/i;
 
+// Only explicit design questions belong to the private workspace from Home.
+// General explanations and operational questions keep their existing route.
+export function homeTreeReview(words:string){
+  return /\b(?:lever|libre)\s*tree\b/i.test(words)&&!privateBoundary(words)&&!outside.test(words)&&
+    !operational.test(words)&&!fresh.test(words)&&!edit.test(words)&&!deliverable.test(words)&&
+    (opinion.test(words)||designCheck.test(words))&&!/^(?:what (?:is|are) (?:an?|the) (?:lever|libre)\s*trees?\s*$|explain|define)\b/i.test(words);
+}
+
 type Review={targets:Stream[];discussion:string[]};
 function resolve(rows:Stream[],question:string,previous?:Review,focus?:string,selectedId?:string):Review|undefined {
   if(!rows.length||privateBoundary(question)||outside.test(question)||operational.test(question)||fresh.test(question))return;

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Design from the first message · 20 December 2026
+
+On public 5b037cfc the first Home request to draw a whiteboard for branch 1.1 sent a general question without the step. Fresh Home chat now routes explicit whiteboard briefs and Lever Tree design reviews to the active customer’s existing private editor. A request to use branch 1.1 without a unique tree asks for the tree before sending a prompt. Loading checks the customer and outstanding drafts. Only the first mounted editor may consume the Home message. Returning can restore text, never permission to send.
+
+Run scripts/acceptance/luna-home-design.mjs at 390 and 1440. It checks a two-turn brief, revised grid, one approved save and a customer change during loading. Room demo accepts “Draw a whiteboard” and explains how to start on Home. Existing chats, open files, walks, projects and general questions keep their own routes. The printed A3 and PowerPoint use the same reviewed grid. See #221 for release and provider evidence.
+
 ## Critique the open tree and draw a shift board · 20 December 2026
 
 A general design question could ignore the open tree, and a conversational whiteboard request had no native grid. The workspace discussion now scopes judgement to the visible design, including a private draft. A specific name takes precedence and unresolved names stay unresolved. Make the strongest improvement concrete with proposed condition and steps. Follow a request to apply it with a reviewable proposal.

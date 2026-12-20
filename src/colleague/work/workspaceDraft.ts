@@ -1,6 +1,6 @@
 import {needsPlacement,pageLinks,patchPages,revisionPages} from './materialBranches';
 import {eligibleTrees,workspaceTarget} from './treeTarget';
-import {namedTrees,recentReview,reviewScope} from './treeReview';
+import {homeTreeReview,namedTrees,recentReview,reviewScope} from './treeReview';
 import {otherCustomer,privateBoundary,supersededThreshold} from './commercial';
 import type {Finding} from './collection';
 import {studyMethod} from './studyDesign';
@@ -22,7 +22,7 @@ export type WorkspaceDraft={
   owner:string; customer:string; base?:Stream; materialDraft?:boolean;revisionBlocked?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
   title:string; plan:Plan; progress?:string; changes?:string[];
 };
-export type Choice={kind:string;ids:string[];edit?:{request:string;discussion?:string[];versions:Record<string,number>}};
+export type Choice={kind:string;ids:string[];edit?:{request:string;board?:boolean;discussion?:string[];versions:Record<string,number>}};
 // A question is a pointer into this private conversation, never a command
 // or a saved permission. Only the next reply can supply missing labels.
 export type BoardQuestion={start:number;end:number;scope:string;target?:string;revision?:number;node?:string};
@@ -30,7 +30,7 @@ type Context={
   board?:{pendingBoard?:BoardQuestion};
   preview?:(message:string)=>void;
   objective?:string;node?:string;point?:(id:string)=>void;edition?:string;selected?:Finding[];
-  targeted?:boolean;choice?:Choice;choose?:(next?:Choice)=>void;
+  boardTarget?:string;targeted?:boolean;choice?:Choice;choose?:(next?:Choice)=>void;
   owner:string;client:string;rows:Stream[];history:string[];current?:WorkspaceDraft;
   replace:(d?:WorkspaceDraft)=>void;
   persist:(draft:WorkspaceDraft)=>Promise<Stream>;
@@ -64,6 +64,12 @@ function packRequest(cmd:string,revising:boolean,saved:boolean){
   if(saved&&!create&&!structure.test(request)&&/\b(?:columns?|fields?|units?)\b/i.test(request))return 'revise';
   if(saved&&!create&&!structure.test(request)&&(pages.test(request)||/\b(?:pages?|slides?|deck|presentation|document|materials?)\b/i.test(request)))return 'revise';
   if(revising||pages.test(request)&&/^(?:edit|shorten|change|update|revise|rewrite|simplify|amend)\b/i.test(request))return 'revise';
+}
+
+export function homeDesignRequest(words:string){
+  const cmd=normal(words);
+  if(privateBoundary(cmd)||/\b(?:photos?|pictures?|screenshots?|uploaded|attached|from (?:the |this )?(?:white[ -]?)?board)\b/i.test(cmd))return false;
+  return homeTreeReview(cmd)||(/\bwhite[ -]?boards?\b/i.test(cmd)&&packRequest(cmd,false,false)==='create');
 }
 
 // A deliverable name (“shift meeting board”) can contain another tree's
@@ -207,6 +213,10 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     ctx.choose?.();
     if(ctx.choice.edit){
       if(ctx.choice.edit.versions[named[0].id]!==named[0].revision)return changed;
+      if(ctx.choice.edit.board){
+        // Only the offered record can resolve this original board request.
+        return compose({...ctx,choice:undefined,boardTarget:named[0].id},ctx.choice.edit.request,signal);
+      }
       return compose({...ctx,choice:undefined,history:ctx.choice.edit.discussion??[],current:stored(named[0]),targeted:true},ctx.choice.edit.request,signal);
     }
     replace(stored(named[0]));
@@ -275,7 +285,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const boardQuestion=(reply:unknown,target?:Stream,node?:string)=>{
     if(!ctx.board||!boardBrief||card?.dirty||ctx.edition||ctx.selected?.length||privateBoundary(words)||
       typeof reply!=='string'||!draftExplanation(reply).includes('?')||privateBoundary(reply)||signal.aborted)return;
-    ctx.board.pendingBoard={start:answering?waiting.start:history.length,end:history.length+2,
+    ctx.board.pendingBoard={start:answering?waiting.start:ctx.boardTarget?Math.max(0,history.length-2):history.length,end:history.length+2,
       scope,target:target?.id,revision:target?.revision,node};
     return draftExplanation(reply);
   };
@@ -297,8 +307,15 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     const review=recentReview(trees,history,undefined,card?.base?.id);
     const named=packTrees(trees,cmd);
     const openTree=trees.find(row=>row.id===card?.base?.id);
-    const targets=named??review?.targets??(openTree?[openTree]:[]);
+    const targets=ctx.boardTarget?trees.filter(t=>t.id===ctx.boardTarget):named??review?.targets??(openTree?[openTree]:[]);
     const target=targets.length===1?targets[0]:undefined;
+    if(!target&&boardBrief&&!ctx.boardTarget&&!card?.dirty&&trees.length&&
+      (review||named||/\b(?:(?:lever\s*)?tree|(?:branch|step|condition)\s+\d)\b/i.test(cmd))){
+      ctx.choose?.({kind:'Lever Tree',ids:trees.map(t=>t.id),edit:{
+        board:true,request:words,versions:Object.fromEntries(trees.map(t=>[t.id,t.revision]))
+      }});
+      return 'Which Lever Tree should the whiteboard belong to? Choose it below or tell me its full title.';
+    }
     if(!target&&(review||named||/\b(?:(?:lever\s*)?tree|(?:these|those) (?:branches|conditions|steps)|(?:branch|step|condition)\s+\d)\b/i.test(cmd)))
       return 'Which Lever Tree should the pages belong to? Open that tree before drafting the pack.';
     if(target){
