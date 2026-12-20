@@ -6,11 +6,11 @@ it('shares one local study read in a chat turn and checks the current customer a
   vi.stubGlobal('indexedDB',new IDBFactory());
   try{
     const {putStudy}=await import('../../db');
-    const {conversationFocus}=await import('../turnRules');
+    const {firstConversationRound}=await import('../turnRules');
     const {newConversation}=await import('../conversation');
     const {addMeaning}=await import('../notebook');
     const {addCustomer,archiveCustomer}=await import('../../lib/customers');
-    const {setActiveClient}=await import('../../lib/activeClient');
+    const {setActiveClient,PERSONAL}=await import('../../lib/activeClient');
     const {registerFile}=await import('../../capabilities/data');
     const now=Date.now(),id='current';
     await putStudy(newConversation({id,name:'Shift',at:now}));
@@ -20,10 +20,13 @@ it('shares one local study read in a chat turn and checks the current customer a
       await registerFile({now,conversationId:id},{fileId:client,fileName:client+'.xlsx',kind:'workbook',bytes:20,status:'ready',client});
     }
     const reads=vi.spyOn(IDBObjectStore.prototype,'getAll');
-    const focus=async(client:string)=>{
+    const focus=async(client:string,expected=client)=>{
       setActiveClient(client);
       reads.mockClear();
-      const result=await conversationFocus(id);
+      const turn=firstConversationRound(id);
+      const [result,attributed,earlier]=await Promise.all([turn.focus,turn.client,turn.earlier]);
+      expect(attributed).toBe(expected);
+      expect(earlier).toEqual([]);
       expect(reads.mock.contexts.filter(s=>(s as IDBObjectStore).name==='studies')).toHaveLength(1);
       return result;
     };
@@ -36,7 +39,8 @@ it('shares one local study read in a chat turn and checks the current customer a
     expect(second).toContain('Bakery.xlsx');
     expect(second).not.toMatch(/Mill meeting|Mill\.xlsx/);
     expect((await archiveCustomer('Mill')).ok).toBe(true);
-    expect(await focus('')).not.toMatch(/Mill meeting|Mill\.xlsx/);
+    expect(await focus('','Bakery')).not.toMatch(/Mill meeting|Mill\.xlsx/);
+    expect(await focus(PERSONAL,'')).not.toMatch(/Mill meeting|Mill[.]xlsx|Bakery meeting|Bakery[.]xlsx/);
     setActiveClient('');
   }finally{
     vi.restoreAllMocks();

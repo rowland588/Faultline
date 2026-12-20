@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Fewer reads before the first reply · 20 December 2026
+
+The first question about oven heat in a long synthetic conversation on d7a207bb started over 350 IndexedDB transactions before the request. A cold briefing across two project boards read the action register four times. It now reads that register once. Each board supplies its own inputs to the fishbone. The first round shares the conversation and customer records for context, earlier figures and attribution. Later rounds read again. The conversation uses the parent screen’s line and project subscriptions and skips chart construction for plain text. See #221 for timings with scripted streams. Provider latency is separate.
+
 ## Keep the next edit during a slow workspace check · 20 December 2026
 
 On d97ba693 a single change to the escalation log downloaded all plans twice, even with no linked evidence. With a simulated 240 ms delay on each workstream read, the request and revision took 1,145 ms at 390 px and 1,543 ms at 1440 px. These are single controlled browser samples. Workspace chat now checks owner, customer, revision and membership without loading the contents again. Linked evidence, selected findings and factual summaries retain their source checks. Stop cancels a pending check without clearing the draft. A delayed relay read cannot roll back an edit acknowledged by another tab during that read.

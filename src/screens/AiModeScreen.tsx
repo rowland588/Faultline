@@ -44,7 +44,7 @@ import { visibleFollowUps } from '../colleague/followUpSuggestions';
 import {LocationControl} from '../ui/LocationPicker';
 import {workLocation,placeLunaSubject,resumeLunaSubject} from '../lib/workLocation';
 import {isAreaPlace} from '../lib/areaPlace';
-import type {Workspace as LocationWorkspace} from '../types';
+import type {Project, Workspace as LocationWorkspace} from '../types';
 import { historyState } from '../state/navHistory';
 import { ActionsFromSource, CreateAction } from '../ui/ActionFollowUp';
 import type { ActionSource } from '../lib/actionSources';
@@ -66,12 +66,12 @@ import type { ActionSource } from '../lib/actionSources';
  *
  * WHICH RECORD: a study of tool `talk`, facts.colleague (no new table). WHERE IT SHOWS: here; the door is the top bar's
  * Ask Luna (src/colleague/AiDoor), never a line of the menu. */
-import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, SAY_EVENT, peekPendingSay, takePendingSay, VOICE_EVENT, takePendingVoice, resumeConversation, setPendingWalk, peekPendingWalk, takePendingWalk } from '../colleague/lunaPanel';
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
-import { conversationFocus, drawWhatWasAsked, earlierResults, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
+import { conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
 import { LUNA_BAR_SLOT } from '../ui/ContextBar';
 import { getStudy, listAllStudies, listWorkspaces, onDataChange, patchStudy, putBlob, putStudy } from '../db';
@@ -539,7 +539,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation lines={lines} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -563,7 +563,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation lines={lines} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -624,7 +624,10 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
+function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
+  // Both entry points already subscribe to these live lists in the parent.
+  lines: LocationWorkspace[];
+  projects: Project[];
   artifacts: StandingArtifact[];
   workspaceRequest?: {current:boolean};
   id?: string; start?: { title: string; scope: ThreadScope }; onMade: (id: string) => void; onList: (busy: boolean) => void; onNew: () => void;
@@ -667,10 +670,8 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
   const email = session?.user.email ?? undefined;
   const chosenName = accountName(session?.user.user_metadata?.preferred_name);
   const me = chosenName || displayName(email) || undefined;
-  const lines = useFactoryLines();
   const [places,setPlaces]=useState<LocationWorkspace[]>([]);
   useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void listWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
-  const { projects } = useProjects();
   const [study, setStudy] = useState<ToolStudy | null | undefined>(id ? undefined : null);
   const sid = useRef<string | undefined>(id);
   const reads = useRef({ requested: 0, applied: 0 });
@@ -1707,8 +1708,8 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
       const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
-      const focusedConversation = async () => {
-        const base = await conversationFocus(cid, focusExtra, ctx());
+      const focusedConversation = async (focus = conversationFocus(cid, focusExtra, ctx())) => {
+        const base = await focus;
         if (revision) {
           const study = await getStudy(cid);
           const current = study && outputsOfConversation(study).reports.find(r => r.id === revision.report.id);
@@ -1727,9 +1728,10 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
         // Reserve the front of the bounded gateway context for the selected evidence.
         return [evidence, openDashboardContext(current, selection), base].filter(Boolean).join('\n');
       };
-      let focusOnce = restricted || fastStart ? undefined : focusedConversation();
-      const earlierOnce = restricted || fastStart ? Promise.resolve([]) : earlierResults(cid);
-      const inHandOnce = activeClientNow().then(a => a.client).catch(() => '');
+      const first = restricted || fastStart ? undefined : firstConversationRound(cid, focusExtra, ctx());
+      let focusOnce = first && focusedConversation(first.focus);
+      const earlierOnce = first?.earlier ?? Promise.resolve([]);
+      const inHandOnce = (first?.client ?? activeClientNow().then(a => a.client)).catch(() => '');
       const sourcesUsed = new Set<string>();
       const instructions = discussionDraft && writing && !site && !blank
         ? history.filter(t=>!t.struck&&(t.kind==='said'||t.kind==='typed')).map(wordsOf).filter(s=>s.trim()) : undefined;
@@ -4033,7 +4035,7 @@ function Conversation({ artifacts, workspaceRequest, canLeave, id, start, manual
 
 /* AN ANSWER'S WORDS — paragraphs, lists of lines starting "- " or "1.", **bold**; drawn by React, never as HTML */
 /** `growing`: the words still being written — not yet checked (their figures are checked once the reply is complete). */
-function Words({ text, check, growing }: { text: string; check?: readonly string[]; growing?: boolean }) {
+const Words = memo(function Words({ text, check, growing }: { text: string; check?: readonly string[]; growing?: boolean }) {
   const parts: ({ list: string[]; ordered: boolean } | { para: string })[] = [];
   for (const line of text.split('\n')) {
     const item = /^\s*([-•*]|\d+[.)])\s+(.*)$/.exec(line);
@@ -4056,9 +4058,9 @@ function Words({ text, check, growing }: { text: string; check?: readonly string
         : <p key={i}>{bold(p.para)}</p>))}
     </div>
   );
-}
+});
 
-function PersonTurn({ t, label, cid }: { cid?:string | null; t: ColleagueTurn; label?: string }) {
+const PersonTurn = memo(function PersonTurn({ t, label, cid }: { cid?:string | null; t: ColleagueTurn; label?: string }) {
   const url = useBlobUrl(t.media?.blobKey);
   const wt = t as WalkTurn;
   const w = (t.text ?? t.heard ?? '').trim();
@@ -4077,7 +4079,7 @@ function PersonTurn({ t, label, cid }: { cid?:string | null; t: ColleagueTurn; l
       </div>
     </li>
   );
-}
+});
 
 const KEY_WORD: Record<string, string> = {
   words: 'What', title: 'Title', name: 'Name', machine: 'Machine', priority: 'Priority', how: 'How it is known', owner: 'Who', due: 'By',
@@ -4190,7 +4192,9 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
   const threadArtifacts = hallThread && !t.answering ? artifactRefs(used.flatMap(u => u.refs)) : [];
   /* what this turn made — a chart as the version it made, a report as its newest (docs/CONVERSATIONAL-DATA.md) */
   const made = used.flatMap(u => u.refs).filter(r => r.kind === 'chart' || r.kind === 'convreport' || r.kind === 'result').filter((r, i, all) => all.findIndex(x => x.kind === r.kind && x.id === r.id) === i);
-  const visual = outs && !t.answering ? visualsOf(t, request, outs) : undefined;
+  // Visuals come from tool references. Plain messages need neither chart
+  // reconstruction nor a chart panel while a later reply streams.
+  const visual = outs && !t.answering && used.length ? visualsOf(t, request, outs) : undefined;
   const documentOnly = !!visual && !visual.charts.length && !visual.forms.length && visual.reports.length === 1 && textDocument(visual.reports[0]);
   const visualCount = visual ? visual.charts.length + visual.reports.length + visual.forms.length : 0;
   const steps = used.filter(u => u.kind !== 'write');
@@ -4207,7 +4211,7 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
         {t.answering === 'waiting' && !here && <p className="sub ai-line">{t.why ?? 'Not answered yet.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {t.answering === 'failed' && <p className="sub ai-line is-off" data-ai-failed>{t.why ?? 'Luna could not answer.'} <button type="button" className="linkish" onClick={onAgain}>Ask again</button></p>}
         {t.photoReading && !t.answering ? <PhotoReadingCard text={t.text ?? ''} onUse={edited => onSuggest(edited)} onLeave={() => onSuggest('Not now')} /> : !t.answering && t.text ? <Words text={t.text} check={t.unsure} /> : null}
-        {!activeGallery && !t.answering && outs && <ReplyCharts request={request} steps={used} results={outs.results} charts={outs.charts} onShow={onShow} />}
+        {!activeGallery && !t.answering && outs && used.length > 0 && <ReplyCharts request={request} steps={used} results={outs.results} charts={outs.charts} onShow={onShow} />}
         {threadArtifacts.map(r => onShow && (
           <ConversationArtifactCard key={`${r.kind}:${r.id}`} ref={r} preview={used.find(u => u.refs.some(x => x.kind === r.kind && x.id === r.id))?.says} onOpen={() => onShow(r)} />
         ))}
