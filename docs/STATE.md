@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Review before revising a board · 20 December 2026
+
+On a05fc248 the confirmed board could be edited, but an opinion request missed the board. Use the existing chat and edition checks. For critique, supply only the question and the visible line and KPI labels. Ignore unsolicited model operations. Bind the immediate revision request to the reviewed exchange in the open workspace, recheck the board and leave approval separate. Run luna-board-review with separate browser profiles and compare the proposal with the stored editions. See #221 for deployment, provider and device evidence.
+
 ## Return to that board · 20 December 2026
 
 A short follow-up after an approved save on 727726ec went back to general chat. Restore the last confirmed single-board edition from the private My work return point for this conversation. Recheck the owner, customer, chat and last turn, tree revision, branch wording and material. Only the selected page belongs in the editor. A different conversation or stale reference needs clarification. Never replay an instruction, approve the next edition or carry the trainer answer forward. Cross-device use requires the work return point to sync. Run luna-that-board with separate browser profiles. See #221 for release evidence and outstanding real device and provider checks.

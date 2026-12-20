@@ -1,6 +1,6 @@
 import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
-import {boardFollowUp} from './boardRequest';
+import {boardReviewRequest,boardFollowUp} from './boardRequest';
 import {referencedBoard,whichBoard} from './boardReference';
 import type {DesignDoor,DesignRequest} from './homeDesign';
 import {discussionOnly} from './impactReview';
@@ -166,7 +166,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           setActiveThread(pending.find(s=>!s.objective)||newSession());
           if(design){
             const unfinished=saved.find(({session:s})=>!s.objective&&inProgress(s));
-            const follow=boardFollowUp(design.text);
+            const follow=boardReviewRequest(design.text)||boardFollowUp(design.text);
             // A matching workspace alone is insufficient. Do not replace the
             // return point if another chat asks about an unspecified board.
             const general=saved.find(p=>!p.session.objective);

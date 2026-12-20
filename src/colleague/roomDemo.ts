@@ -347,7 +347,9 @@ export async function demoAnswer(
         'For a different board, ask “Revise the saved whiteboard on branch 1.1 of the Shift basics Lever Tree. ' +
         'Change Mixing to Blending and Waste (kg) to Waste (g).” If several boards match, choose the title and revision in chat. ' +
         'Check the preview and approve the save. ' +
-        'Tomorrow, reopen the same chat on your laptop and ask “Add a Downtime (min) column to that board.”' };
+        'Tomorrow, reopen the same chat on your laptop and ask “Add a Downtime (min) column to that board.” ' +
+        'Or ask “What do you think of that board?” In the open workspace, say “Make those changes”. ' +
+        'I’ll draft the revision and wait for your approval before saving.' };
   }
   if (/\bedit a saved tree\b/.test(s)) {
     return {...state,playing:false,view:'analysis',analysis:{question:'Example · Engineering',rows:[

@@ -4,7 +4,7 @@ import {factsOfConversation,isConversation,turnsOfConversation} from '../convers
 import {customerOfChat,folderIdOf} from '../lunaFolder';
 import {activeClientNow} from '../../lib/activeClient';
 import {getStudy} from '../../db';
-import {boardFollowUp,savedBoardRequest} from './boardRequest';
+import {boardReviewRequest,boardFollowUp,savedBoardRequest} from './boardRequest';
 import {briefDiscussion} from './workspaceDraft';
 
 export function boardChatIdentity(chat:ToolStudy){
@@ -22,7 +22,7 @@ export function chatBoardBrief(chat:ToolStudy,owner:string,client:string,request
   if(f.archivedChat||f.note||f.noteOrigin||f.room?.length||f.sessionFocus||f.threads?.length||f.workbooks?.length)return;
   // A self-contained revision uses the saved edition alone. Only the
   // identity and stamp of this conversation are needed for revalidation.
-  if(savedBoardRequest(request)||boardFollowUp(request))return {turn:boardChatIdentity(chat).turn,reply:String(chat.updatedAt),brief:undefined};
+  if(savedBoardRequest(request)||boardReviewRequest(request)||boardFollowUp(request))return {turn:boardChatIdentity(chat).turn,reply:String(chat.updatedAt),brief:undefined};
   const turns=turnsOfConversation(f);
   const message=turns[turns.length-2],reply=turns[turns.length-1];
   if(!message||!reply||reply.kind!=='reply'||reply.struck||reply.answering||reply.doc||reply.capture||reply.artifactId||reply.used?.length||

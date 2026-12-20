@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Review a whiteboard with Luna · 20 December 2026
+
+After the whiteboard syncs, open the same customer conversation and ask “What do you think of that board? Is it good enough for the morning meeting?” Luna uses the lines and measures you approved. To see the idea drawn out, reply “Make those changes” in the open workspace. Check the revised grid and choose Save it only when you want a new edition.
+
 ## Return to that board · 20 December 2026
 
 Save the revised whiteboard in the private workspace. Once synced, reopen the same conversation on your laptop and say “Change that board”. Luna should identify the saved title, branch and edition and ask what you want changed. Alternatively say “Add a Downtime (min) column to that board.” Check the existing lines and measures in the preview, then save the next edition. The earlier copies stay in Documents. If the conversation, saved work or customer has changed, identify the tree and branch again.
