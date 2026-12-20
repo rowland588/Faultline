@@ -241,9 +241,30 @@ try {
   // The chart was rearranged at desktop width. Open and close it there
   // with the mouse, then switch back to a phone to upload by touch.
   const uploadForm=update.locator('form');
-  if(!await update.evaluate(el=>el.open))await sources.click();
+  // Simulate the backup warning appearing during a mouse press, without
+  // touching sync state. It used to push the toolbar past a stationary mouse.
+  await sources.evaluate(summary=>{
+    summary.addEventListener('pointerdown',()=>{
+      const row=document.createElement('div');
+      row.className='cloud-row cloud-signedin';
+      row.dataset.fixture='backup-warning';
+      row.textContent='Backup paused';
+      row.style.minHeight='61px';
+      summary.closest('.nv-main').prepend(row);
+    },{once:true});
+  });
+  await sources.click({delay:100});
+  const warning=page.locator('[data-fixture="backup-warning"]');
+  await warning.waitFor({state:'visible'});
   await uploadForm.waitFor({state:'visible'});
-  await sources.click();
+  await sources.press('Enter');
+  await uploadForm.waitFor({state:'hidden'});
+  await sources.press('Space');
+  await uploadForm.waitFor({state:'visible'});
+  await sources.evaluate(summary=>summary.addEventListener('pointerdown',()=>{
+    document.querySelector('[data-fixture="backup-warning"]').remove();
+  },{once:true}));
+  await sources.click({delay:100});
   await uploadForm.waitFor({state:'hidden'});
   await page.setViewportSize({width:390,height:844});
   await page.locator('.luna-art-tools > [aria-busy="false"]').waitFor();

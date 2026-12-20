@@ -19723,6 +19723,13 @@ body:has(.sheet-scrim) .luna-talk { display: none; }
 }
 
 @media (min-width:1100px) {
+  /* Keep the dashboard toolbar still when a backup warning arrives or clears.
+     The warning stays visible in the same flex column, below the work. */
+  .nv.is-env .nv-main:has([data-luna-shown] [data-dashboard-open]) > .cloud-row.cloud-signedin {
+    order: 1;
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
   .luna-dashboard-companion {display:flex;align-items:center;gap:.65rem;min-height:4.25rem;padding:.65rem 1rem;border-bottom:1px solid var(--line)}
   .luna-dashboard-companion > div:last-child {display:grid;gap:.15rem;min-width:0}
   .luna-dashboard-companion small {color:var(--muted);overflow-wrap:anywhere}

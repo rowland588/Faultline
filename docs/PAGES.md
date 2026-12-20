@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Update the open dashboard · 20 December 2026
+
+At desktop width a backup warning sits below the open dashboard. Open Data sources while a warning arrives. Close it with Enter, reopen with Space, and close while the warning clears. The toolbar stays in place. At phone width tap Data sources to continue the weekly update. A missing week or missing line must leave the original dashboard intact.
+
 ## Ask a follow-up about the line · 20 December 2026
 
 After a long conversation, ask about an oven losing heat overnight. Check the first words on desktop and phone, interrupt, then ask a general question and return to the oven. Open an earlier chart and its actions. In a second customer’s workspace, check that the next answer uses only that customer’s records. Personal mode must leave both customers’ files out.
