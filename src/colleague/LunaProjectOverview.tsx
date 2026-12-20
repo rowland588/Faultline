@@ -3,10 +3,9 @@ import './lunaProject.css';
 import { LunaDashboardKpis } from './LunaDashboardKpis';
 import { howTool, openable, openAt } from '../project/method/methodTools';
 import { methodToolHref } from '../lib/methodPlacement';
-import { filesInHand } from './filesInHand';
+import { useFilesInHand } from './useFilesInHand';
 import { saysOf } from './knows';
-import { onDataChange } from '../db';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSession } from '../cloud/session';
 import { useAccess, useCanStartProjects } from '../cloud/access';
 import { useFactoryLines } from '../lib/useFactoryLines';
@@ -99,19 +98,9 @@ export function LunaProjectOverview({ folder, openTool }: { folder: ToolStudy; o
   const id = (folder.facts as LunaFolderFacts).faultlineProjectId;
   const access = useAccess(id ?? folder.id, folder.ownerId);
   const [error, setError] = useState('');
-  const [library, setLibrary] = useState<{ id: string; name: string; headline?: string }[]>([]);
-  useEffect(() => {
-    let generation = 0;
-    const load = () => {
-      const request = ++generation;
-      void filesInHand().then(files => {
-        if (request === generation) setLibrary(files.filter(f => (f.facts.projectId ?? f.facts.folderId) === folder.id)
-          .map(f => ({ id: f.id, name: f.facts.fileName, headline: saysOf(f) })));
-      }).catch(() => { if (request === generation) setLibrary([]); });
-    };
-    load(); const off = onDataChange(load);
-    return () => { generation++; off(); };
-  }, [folder.id]);
+  const files = useFilesInHand();
+  const library = useMemo(() => (files ?? []).filter(f => (f.facts.projectId ?? f.facts.folderId) === folder.id)
+    .map(f => ({ id: f.id, name: f.facts.fileName, headline: saysOf(f) })), [files, folder.id]);
   const [goal, setGoal] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [confirmArchive, setConfirmArchive] = useState(false);

@@ -1983,4 +1983,4 @@ node scripts/acceptance/luna-tier-revision.mjs
 
 For the workspace chat test, repeat with `WIDTH=1360` for desktop. Check the corrected and original saved editions, selected A3 client view and the editable PowerPoint package, including speaker notes. The author and speech input are simulated.
 
-For chat latency, time Send to the assist request separately from the first streamed words. Run the picture and turnFocus tests together to cover repeated board reads, customer changes, archival and personal mode.
+For chat latency, time Send to the assist request separately from the first streamed words. Run the filesInHand, picture and turnFocus tests together to cover repeated board reads, customer changes, archival and personal mode.

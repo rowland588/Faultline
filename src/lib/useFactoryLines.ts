@@ -4,11 +4,13 @@
  * an archived line and the demo are not lines to put new work on; the line a
  * record is on already is always offered, so picking never hides where it
  * is. Read again when anything is written. */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Workspace } from '../types';
-import { inArchivedProject, listWorkspaces, onDataChange, projectWalkIds } from '../db';
+import { inArchivedProject, listWorkspaces, projectWalkIds } from '../db';
+import { dataVersion, onDataChange } from '../db/core';
 import { allProjects } from '../db/projects';
 import { liveProductionLines } from './lines';
+import { scopeReads } from './scopeReads';
 import { jobFactoryLines } from './lineRecords';
 import { allPaceLines } from '../db/pace';
 import { linesDay, type LinesDay } from './lineLoss';
@@ -36,6 +38,14 @@ export function useArchivedPlaces(): Set<string> {
   return put;
 }
 
+// Share only the in-flight floor read. Each picker decides which extra
+// line its own record needs, including when keep changes during the read.
+type FactoryRows = { all: Workspace[]; floor: Workspace[] };
+const subscribeFactoryLines = scopeReads<FactoryRows>(dataVersion, onDataChange, async () => {
+  const all = await listWorkspaces();
+  return { all, floor: await liveProductionLines(all) };
+});
+
 export function useFactoryLines(keep?: string): Workspace[] {
   return useFactoryLinesRead(keep).lines;
 }
@@ -44,20 +54,14 @@ export function useFactoryLines(keep?: string): Workspace[] {
  *  line" is said only once it is known, never in the first blink before the
  *  read (ui/LineField). */
 export function useFactoryLinesRead(keep?: string): { lines: Workspace[]; read: boolean } {
-  const [got, setGot] = useState<{ lines: Workspace[]; read: boolean }>({ lines: [], read: false });
-  useEffect(() => {
-    let live = true;
-    const load = () => void (async () => {
-      const all = await listWorkspaces();
-      const floor = await liveProductionLines(all);
-      const own = keep && !floor.some(w => w.id === keep) ? all.filter(w => w.id === keep) : [];
-      if (live) setGot({ lines: [...floor, ...own], read: true });
-    })();
-    load();
-    const off = onDataChange(load);
-    return () => { live = false; off(); };
-  }, [keep]);
-  return got;
+  const [rows, setRows] = useState<FactoryRows | null>(null);
+  useEffect(() => subscribeFactoryLines(setRows), []);
+  return useMemo(() => {
+    if (!rows) return { lines: [], read: false };
+    const { all, floor } = rows;
+    const own = keep && !floor.some(w => w.id === keep) ? all.filter(w => w.id === keep) : [];
+    return { lines: [...floor, ...own], read: true };
+  }, [rows, keep]);
 }
 
 /** EVERY JOB'S DAY OF ITS LINES NOT MAKING (lib/lineLoss linesDay, from
