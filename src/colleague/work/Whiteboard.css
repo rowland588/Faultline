@@ -17,7 +17,12 @@
   display: block;
   margin: 0;
   white-space: normal;
+  min-width: 26em;
 }
+.wa-whiteboard .wa-board-sheet[data-kpis="3"] { min-width: 28em; }
+.wa-whiteboard .wa-board-sheet[data-kpis="4"] { min-width: 35em; }
+.wa-whiteboard .wa-board-sheet[data-kpis="5"] { min-width: 42em; }
+.wa-whiteboard .wa-board-sheet[data-kpis="6"] { min-width: 49em; }
 .wa-whiteboard .wa-board-sheet [role=table] {
   display: table;
   table-layout: fixed;

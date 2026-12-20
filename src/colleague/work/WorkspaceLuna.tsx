@@ -118,7 +118,7 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
       }
       // A new draft has no saved record for compose to target yet.
       if(item?.dirty&&!item.base&&item.plan.kind==='tree'&&currentVersion(item,savedItems,owner,client)&&reviewDesign(words))return;
-      return await compose({node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
+      return await compose({board:session.draft,node,point,preview,objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);

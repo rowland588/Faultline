@@ -4,6 +4,8 @@
 
 A general design question could ignore the open tree, and a conversational whiteboard request had no native grid. The workspace discussion now scopes judgement to the visible design, including a private draft. A specific name takes precedence and unresolved names stay unresolved. Make the strongest improvement concrete with proposed condition and steps. Follow a request to apply it with a reviewable proposal.
 
+If Luna needs the lines or measures, answer with just the labels. Carry that question into the next draft only in the original conversation, tree revision and branch. A change of subject ends the request.
+
 For a whiteboard, open the draft visual immediately. Preserve the line and KPI labels for revision and in selected client copies. The blank grid can also start in Documents without a tree. The A3 print and PowerPoint use real tables. Exercise the new room example before the existing shift pack. See #221 for version and provider limits. [A3 example](examples/shift-board.pdf) and [editable slide](examples/shift-board.pptx) use invented labels and the app exporters.
 
 ## Linked Excel correction in flight · 20 December 2026
