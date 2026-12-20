@@ -85,6 +85,8 @@ try{
     await log.getByText('You · '+words,{exact:true}).waitFor();
     assert.equal(sent.length,count);
     const call=sent.at(-1);
+    await rail.locator('.wa-identity h3').filter({hasText:tree.title}).waitFor();
+    if(width>=1050)assert.equal(await page.locator('dialog.mw .mw-plan-page .mw-tree-heading h3').first().textContent(),tree.title);
     assert.equal(call.workspace,'objective');
     const context=JSON.parse(call.turns[0].text.split('\n').at(-1));
     assert.equal(context.objective,tree.title);
@@ -110,6 +112,40 @@ try{
     assert.deepEqual(await grid.getByRole('columnheader').allTextContents(),['Line',...measures]);
     assert.deepEqual(await grid.getByRole('rowheader').allTextContents(),lines);
     assert.deepEqual(await grid.getByRole('cell').allTextContents(),Array(lines.length*measures.length).fill(''));
+    const follow=board.getByRole('table',{name:'Follow-up'});
+    assert.deepEqual(await follow.getByRole('columnheader').allTextContents(),['Issue','Action','Owner','Check time']);
+    // Document width misses a board that scrolls inside the dialog. Check wrapped text in its own cell too.
+    const issues=await board.evaluate(async region=>{
+      await document.fonts.ready;
+      const problems=[],fragments=[];
+      let left=0,right=document.documentElement.clientWidth;
+      for(let el=region;el;el=el.parentElement){
+        if(el!==region&&getComputedStyle(el).overflowX==='visible')continue;
+        const start=el.getBoundingClientRect().left+el.clientLeft;
+        left=Math.max(left,start);
+        right=Math.min(right,start+el.clientWidth);
+      }
+      if(region.scrollWidth>region.clientWidth)problems.push('Board needs horizontal scrolling');
+      for(const header of region.querySelectorAll('[role=columnheader],[role=rowheader]')){
+        const label=header.textContent,cell=header.getBoundingClientRect();
+        if(cell.left<left-1||cell.right>right+1)problems.push(label+' outside the visible board');
+        const text=document.createRange();
+        text.selectNodeContents(header);
+        if(!text.getClientRects().length)problems.push(label+' hidden');
+        for(const box of text.getClientRects()){
+          if(box.left<cell.left-1||box.right>cell.right+1||box.top<cell.top-1||box.bottom>cell.bottom+1)
+            problems.push(label+' outside its cell');
+          for(const previous of fragments){
+            const b=previous.box;
+            if(box.left<b.right-1&&box.right>b.left+1&&box.top<b.bottom-1&&box.bottom>b.top+1)
+              problems.push(label+' overlaps '+previous.label);
+          }
+          fragments.push({label,box});
+        }
+      }
+      return problems;
+    });
+    assert.deepEqual(issues,[],'Whiteboard at '+width+'px: '+issues.join(', '));
     assert.ok(await t.wide()<=0);
     return context;
   };

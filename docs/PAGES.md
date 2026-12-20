@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Keep the tree and board in view · 20 December 2026
+
+In the Home design example, put an unrelated tree first. The assistant heading should identify Shift basics while asking for labels and after revision. On desktop that tree should lead the adjacent list. Read all three KPIs and the four follow-up fields without sideways scrolling at 390 and 1440 px. Wider boards can still scroll with a fixed line column. Printed A3 and editable slide tables keep their original dimensions.
+
 ## Start a design in Home chat · 20 December 2026
 
 With the active customer visible on Home, send “Draw a whiteboard for branch 1.1 of the Shift basics Lever Tree.” Answer the question about lines and measures. Add Downtime (min) to the preview and save once. Verify the board belongs to the requested step and no private task was created. Repeat with another customer selected during loading and check the Home text survives without being sent. A conflicting draft must stay available. Ask how well a named Lever Tree meets its goal and check the answer refers to its actual branches. A general question stays in chat.

@@ -1,4 +1,5 @@
-import {designReview,homeTreeReview} from './treeReview';
+import {eligibleTrees} from './treeTarget';
+import {recentReview,designReview,homeTreeReview} from './treeReview';
 import {discussionOnly,workspaceImpact,objectiveQuestion,objectiveReview} from './impactReview';
 import {ReturnedSheet} from './ReturnedSheet';
 import {ObjectiveDesk} from './ObjectiveDesk';
@@ -32,8 +33,8 @@ export type WorkspaceSession={opening?:DesignRequest;objective?:string;node?:str
 export const newSession=():WorkspaceSession=>({draft:{input:''},history:[]});
 const signature=(files:Evidence[])=>JSON.stringify(files.map(r=>[r.name,r.kind,r.at,r.href]).sort());
 
-export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
-  draftStatus:React.ReactNode;checkpoint:(thread:WorkspaceSession)=>void;storageIssue:string;
+export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,studio,persist,go,initial,rows,client,owner,area,areas,config,apply,create,session,close,open,refresh}:{
+  showTree:(id?:string)=>void;draftStatus:React.ReactNode;checkpoint:(thread:WorkspaceSession)=>void;storageIssue:string;
   studio:Stream[];persist:(item:WorkspaceDraft)=>Promise<Stream>;go:(href:string)=>void;initial:'Ask'|'Briefing';rows:Stream[];client:string;owner:string;area:string;areas:readonly (readonly string[])[];
   config:Layout;apply:(l:Layout)=>boolean;create:(prompt:string)=>void;session:WorkspaceSession;
   close:()=>void;open:(item:Focus)=>void;refresh:()=>void;
@@ -198,8 +199,24 @@ export function WorkspaceLuna({draftStatus,checkpoint,storageIssue,studio,persis
     }
   };
   const desk=view==='Ask'&&objective?.base&&currentVersion(objective,savedItems,owner,client)?objective:undefined;
+  // Follow the resolved record in the adjacent list. This is display only,
+  // never a selection for editing or a change to the saved sort order.
+  const visibleTree=useMemo(()=>{
+    if(view!=='Ask'||choice||session.objective)return;
+    const trees=eligibleTrees(rows.filter(r=>r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&!r.plan.collection));
+    const turns=discussionOnly(history);
+    const pending=session.draft.pendingBoard;
+    if(pending?.end===turns.length)return trees.find(t=>t.id===pending.target&&t.revision===pending.revision);
+    const review=recentReview(trees,turns,undefined,source?.base?.id);
+    if(review)return review.targets.length===1?review.targets[0]:undefined;
+    return source?.base;
+  },[view,choice,session,rows,owner,client,history,source]);
+  useLayoutEffect(()=>{
+    showTree(visibleTree?.id);
+    return ()=>showTree(undefined);
+  },[showTree,visibleTree]);
   return <aside className={'wa-panel mw-discuss'+(desk?' od-full':'')} tabIndex={-1} aria-label="Private workspace assistant" ref={rail}>
-    <div className="wa-row wa-identity"><div><small>Private · {client}</small>{draftStatus}<h3>{view==='Ask'?'Luna':view==='Briefing'?'Work summary':'Edit layout'}</h3></div>
+    <div className="wa-row wa-identity"><div><small>Private · {client}</small>{draftStatus}<h3>{view==='Ask'?visibleTree?.title||'Luna':view==='Briefing'?'Work summary':'Edit layout'}</h3></div>
       {!desk&&(view==='Ask'?<button type="button" aria-expanded={menu} onClick={()=>setMenu(!menu)}>Options</button>:
         <button type="button" onClick={()=>{show('Ask');tell('');}}>← Back to chat</button>)}
       {desk&&accepts&&<button type="button" disabled={desk.dirty||thinking||saving} onClick={()=>receive(true)}>Return a sheet</button>}

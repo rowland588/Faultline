@@ -1,6 +1,6 @@
 .wa-visual-key.wa-whiteboard {
   display: block;
-  contain: inline-size;
+  container: whiteboard / inline-size;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -17,9 +17,10 @@
   display: block;
   margin: 0;
   white-space: normal;
-  min-width: 26em;
+  overflow-wrap: anywhere;
 }
-.wa-whiteboard .wa-board-sheet[data-kpis="3"] { min-width: 28em; }
+/* Fit a typical shift board to the actual panel, including on a wide desktop.
+   Wider boards retain horizontal scrolling and the sticky line column. */
 .wa-whiteboard .wa-board-sheet[data-kpis="4"] { min-width: 35em; }
 .wa-whiteboard .wa-board-sheet[data-kpis="5"] { min-width: 42em; }
 .wa-whiteboard .wa-board-sheet[data-kpis="6"] { min-width: 49em; }
@@ -51,3 +52,10 @@
 .wa-whiteboard .wa-board-actions [role=columnheader] { background: #076c68; }
 .wa-whiteboard .wa-board-actions [role=columnheader]:nth-child(-n+2) { width: 31%; }
 .wa-whiteboard .wa-board-actions [role=row] > [role=cell] { height: 3.5em; border-bottom: 0; }
+
+@container whiteboard (max-width: 32rem) {
+  .wa-whiteboard .wa-board-sheet { font-size: .875rem; }
+  .wa-whiteboard .wa-board-sheet [role=row] > span { padding-inline: .25em; }
+  .wa-whiteboard .wa-board-actions [role=columnheader]:nth-child(-n+2) { width: 25%; }
+  .wa-whiteboard .wa-board-sheet[data-kpis="3"] [role=table]:first-child [role=columnheader]:first-child { width: 21%; }
+}

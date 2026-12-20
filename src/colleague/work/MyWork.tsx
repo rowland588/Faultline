@@ -90,6 +90,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
   const [plan,setPlan]=useState(emptyPlan);
   const [title,setTitle]=useState('');
   const [tab,setTab]=useState<(typeof areas)[number][0]|'presentations'|'home'>('home');
+  const [besideLuna,showTree]=useState<string>();
   const [assistant,setAssistant]=useState<'Ask'|'Briefing'>();
   // A cold start offers one private return point after the customer records
   // have loaded. An explicit destination always wins over a previous chat.
@@ -439,6 +440,8 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
   }} retry={()=>{if(!assistant)reload(undefined,true);else void journal.flush();}}/>;
   const personal=workSources(rows,owner,customerKey(client));
   const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
+  const beside=assistant&&besideLuna&&plans.find(row=>row.id===besideLuna);
+  const displayedPlans=beside?[beside,...plans.filter(row=>row!==beside)]:plans;
   const removedTrees=[...bin.filter(s=>s.plan.kind==='tree'),...personal.filter(s=>s.plan.removedTree)];
   const removedWork=bin.filter(s=>s.plan.kind!=='tree');
   const deleteTree=(s:Stream)=><DeleteButton key={s.id+'-'+s.revision} label="Lever Tree"
@@ -560,7 +563,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
           }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
           edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
-        {ready&&assistant&&<WorkspaceLuna draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
+        {ready&&assistant&&<WorkspaceLuna showTree={showTree} draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
           setBusy(true);
@@ -636,7 +639,7 @@ export function MyWork({designRef,workspaceRequest,owner,client,onAsk,onWalk,onF
             {removedTrees.map(row=><p key={row.id}>{row.title}
               <button type="button" disabled={busy} onClick={()=>void move(row,false,true)}>Restore Lever Tree</button></p>)}
           </details>}
-          {plans.map(s=><section className="mw-plan-page" key={s.id} tabIndex={-1}>
+          {displayedPlans.map(s=><section className="mw-plan-page" key={s.id} tabIndex={-1}>
             <div className="mw-tree-heading">
               <div><small>Lever Tree</small><h3><button type="button" disabled={!s.plan.outcome?.trim()} onClick={()=>openBranch(s,'purpose')}>{s.title}</button></h3><p>{s.plan.outcome||'Tree in progress'}</p>
                 {s.plan.target&&<button type="button" onClick={()=>visit({id:s.id,maturity:true})}>{levelText(s.plan)}</button>}

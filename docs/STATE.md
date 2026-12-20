@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Keep the tree and board in view · 20 December 2026
+
+Visual inspection of 6209aa7e found a different tree next to the correct private draft and hidden columns at both widths. The assistant now displays the scoped tree name and brings that tree to the front for the conversation. This leaves the source order and write target untouched. The grid fits up to three KPIs in a narrow panel. The Home design acceptance check measures header visibility and text overlap inside both tables, alongside the original one-save and customer switch assertions. Room demo continues to use the same whiteboard renderer.
+
 ## Design from the first message · 20 December 2026
 
 On public 5b037cfc the first Home request to draw a whiteboard for branch 1.1 sent a general question without the step. Fresh Home chat now routes explicit whiteboard briefs and Lever Tree design reviews to the active customer’s existing private editor. A request to use branch 1.1 without a unique tree asks for the tree before sending a prompt. Loading checks the customer and outstanding drafts. Only the first mounted editor may consume the Home message. Returning can restore text, never permission to send.
