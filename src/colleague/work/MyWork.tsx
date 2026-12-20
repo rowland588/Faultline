@@ -7,7 +7,7 @@ import {discussionOnly} from './impactReview';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
-import {loadWork} from './tracker';
+import {hasLiveTree,loadWork} from './tracker';
 import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
@@ -52,7 +52,7 @@ import './work.css';
 import {VisualTree} from './VisualTree';
 
 const areas=[
-  ['work','My work','list','Calendar, Gantt and actions'],
+  ['work','My work','list','My objectives and private work'],
   ['plans','Lever Trees','route','Conditions, steps and grades'],
   ['files','Data & analysis','chart','Workbooks and dashboards'],
   ['walks','Line walks','camera','Start a walk or resume one'],
@@ -140,6 +140,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const [history,setHistory]=useState<string[]>([]);
   const [before,remember]=useState<{plan:Plan;title:string;entry:string;after:Plan;name:string;progress:string}>();
   const [entry,setEntry]=useState('');
+  const [planning,setPlanning]=useState(false);
   const [view,setView]=useState<'Workstreams'|'Calendar'|'Gantt'>('Workstreams');
   const [actionDraft,setActionDraft]=useState<{stream:string;what:string;who:string;due:string}>();
   const [filter,setFilter]=useState('Open');
@@ -162,7 +163,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           const inProgress=(s:WorkspaceSession)=>s.item?.dirty||s.draft.input.trim()||s.choice?.edit?.board||
             s.draft.pendingBoard?.end===discussionOnly(s.history).length;
           const pending=saved.map(point=>point.session).filter(inProgress);
-          setThreads(new Map(pending.filter(s=>s.objective).map(s=>[s.objective||'',s])));
+          setThreads(new Map(saved.map(p=>p.session).filter(s=>s.objective).map(s=>[s.objective||'',s])));
           setActiveThread(pending.find(s=>!s.objective)||newSession());
           if(design){
             const unfinished=saved.find(({session:s})=>!s.objective&&inProgress(s));
@@ -259,7 +260,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     setNotice(undefined);
   };
   const open=(target?:Destination,design?:DesignRequest)=>{
-    setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
+    setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setPlanning(false);setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target,true,design);
     const n=generation.current;
     if(client) void dashboardsInHand().then(shelf=>{
@@ -319,31 +320,49 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const chooseObjective=async(row:Stream,chosen:boolean)=>{
-    if(busy||row.plan.kind!=='tree'||row.plan.deletedOn||row.plan.collection)throw Error('Check the active tree.');
+    if(busy||!hasLiveTree(row.plan)||row.owner_id!==owner||row.customer!==customerKey(client))throw Error('Check the active tree.');
     const n=generation.current;
     setBusy(true);setError('');
     try{
       const saved=await saveWork(owner,client,row.title,{...row.plan,objective:chosen||undefined},row);
       if(n!==generation.current)return;
-      if(!!saved.plan.objective!==chosen)throw Error('Reopen the workspace to verify the objective.');
+      if(saved.id!==row.id||saved.owner_id!==owner||saved.customer!==row.customer||saved.plan.kind!==row.plan.kind||!hasLiveTree(saved.plan)||!!saved.plan.objective!==chosen)throw Error('Reopen the workspace to verify the objective.');
       setRows(all=>[saved,...all.filter(s=>s.id!==saved.id)]);
-      if(chosen){setTab('work');setView('Workstreams');setFilter('Open');}
+      if(chosen){setPlanning(false);setTab('work');setView('Workstreams');setFilter('Open');}
     }catch(e){if(n===generation.current)setError(message(e));throw e;}
     finally{if(n===generation.current)setBusy(false);}
   };
-  const discussObjective=(row:Stream)=>{
-    offer(undefined);
+  const objectiveThread=(row:Stream):WorkspaceSession=>{
     const previous=session.objective===row.id?session:threads.get(row.id);
     const base=previous?.item?.base;
-    if(previous&&base?.id===row.id&&base.owner_id===owner&&base.customer===customerKey(client)&&
-      (base.revision===row.revision||previous.item?.dirty)){
-      // A stale unsaved proposal can still be inspected. currentVersion and
-      // the revision check on save refuse to overwrite a newer edition.
-      switchThread(previous);
-    }else{
-      const draft={input:previous?.draft.input||''};
-      switchThread({...newSession(),objective:row.id,draft,item:{base:row,owner,customer:customerKey(client),title:row.title,plan:row.plan,dirty:false}});
+    const separateDraft=previous?.item?.fromObjective;
+    if(previous&&(base?.id===row.id&&base.owner_id===owner&&base.customer===customerKey(client)&&
+      (base.revision===row.revision||previous.item?.dirty)||
+      separateDraft?.id===row.id&&previous.item?.owner===owner&&previous.item.customer===row.customer&&previous.item.dirty))return previous;
+    return {...newSession(),objective:row.id,draft:{input:previous?.draft.input||''},
+      item:{base:row,owner,customer:customerKey(client),title:row.title,plan:row.plan,dirty:false}};
+  };
+  const writeObjective=(row:Stream,input:string)=>{
+    const thread=objectiveThread(row);
+    const next={...thread,opening:undefined,draft:{...thread.draft,input}};
+    setThreads(all=>new Map(all).set(row.id,next));
+    checkpoint(next);
+  };
+  const discussObjective=(row:Stream,send=false)=>{
+    offer(undefined);
+    const current=objectiveThread(row);
+    // Only an explicit Send can submit a card draft. Restoring the thread,
+    // switching objectives and tapping Work with Luna never replay it.
+    const next={...current,opening:undefined} as WorkspaceSession;
+    const text=next.draft.input;
+    if(send&&text.trim()&&handoff.delivery!=='conflict'){
+      next.opening={text,spoken:false,accept:()=>{
+        if(!next.opening||next.draft.input!==text)return false;
+        next.opening=undefined;
+        return true;
+      }};
     }
+    switchThread(next);
     setAssistant('Ask');
   };
   const patch=(changes:Partial<Plan>)=>setPlan(p=>({...p,...changes}));
@@ -476,7 +495,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     setAssistant(undefined);reload(undefined,true);
   }} retry={()=>{if(!assistant)reload(undefined,true);else void journal.flush();}}/>;
   const personal=workSources(rows,owner,customerKey(client));
-  const plans=rows.filter(s=>s.plan.kind==='tree'||s.plan.outcome||s.plan.conditions?.length);
+  const plans=rows.filter(s=>hasLiveTree(s.plan));
   const beside=assistant&&besideLuna&&plans.find(row=>row.id===besideLuna);
   const displayedPlans=beside?[beside,...plans.filter(row=>row!==beside)]:plans;
   const removedTrees=[...bin.filter(s=>s.plan.kind==='tree'),...personal.filter(s=>s.plan.removedTree)];
@@ -497,6 +516,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const phoneHome=compact&&strategyHome;
   const firstAreas=[...areas].sort((a,b)=>Number(b[0]===config.first)-Number(a[0]===config.first));
   const isWork=tab==='work'||(tab==='home'&&!strategyHome);
+  const focusedWork=tab==='work'&&plans.some(s=>s.plan.objective);
   const navigation=<nav className={tab==='home'&&!phoneHome?'mw-home mw-nav mw-work-nav':'mw-tabs mw-nav mw-work-nav'} aria-label="Customer workspace">
           {firstAreas.map(([key,label,icon])=><button key={key} data-area={key} aria-label={label}
             aria-pressed={key==='work'?isWork:key==='plans'&&strategyHome||tab===key||(key==='evidence'&&tab==='presentations')} onClick={()=>setTab(key)}>
@@ -573,7 +593,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         }finally{setBusy(false);}
       }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
       <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
-      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className="wa-launch" aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
+      {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className={focusedWork?"wa-launch mw-general":"wa-launch"} title={focusedWork?"General workspace chat":undefined} aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{focusedWork&&compact?null:compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
       {client&&page==='list'&&<button type="button" aria-label="Switch client" className="mw-switch" disabled={busy} onClick={chooseClients}>{compact?'Switch':'Switch client'}</button>}
       <button disabled={busy} onClick={back} aria-label={compact&&page==='list'&&client&&tab==='home'?'Exit workspace':undefined}>{compact&&page==='list'&&client&&tab==='home'?'Exit':page==='list'?(tab==='home'||!client||!owner?'Exit workspace':'Close'):page==='edit'?'Cancel':'Back'}</button></header>
       {!owner?<p>Sign in to manage your work.</p>:!client?<section className="mw-choose">
@@ -600,7 +620,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
           edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
-        {ready&&assistant&&<WorkspaceLuna showTree={showTree} draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
+        {ready&&assistant&&<WorkspaceLuna reviewLink={edge=>visit({id:edge.parent,focus:edge.branch,join:edge})} showTree={showTree} draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
           setBusy(true);
@@ -618,7 +638,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         <div ref={el=>{if(el)el.inert=busy||!!assistant&&(compact||!!session.objective)&&ready;}}>
         {ready&&!assistant&&(handoff.delivery==='conflict'||(continuation&&handoff.delivery==='local'))&&draftStatus}
         {!assistant&&storageIssue&&<p role="alert">{storageIssue}</p>}
-        {ready&&!assistant&&continuation&&(tab==='home'||tab==='work')&&<button type="button" className="mw-resume"
+        {ready&&!assistant&&continuation&&(tab==='home'||tab==='work'&&!continuation.session.objective)&&<button type="button" className="mw-resume"
           onClick={()=>{
             const thread=continuation.session;
             if(thread.objective){setTab('work');switchThread(thread);}
@@ -692,7 +712,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
                     setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
                     setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
                   }}>Preview for client</button>
-                  {s.plan.kind==='tree'&&<button type="button" disabled={busy} onClick={()=>void chooseObjective(s,!s.plan.objective).catch(()=>{})}>{s.plan.objective?'Remove from My objectives':'Add to My objectives'}</button>}
+                  <button type="button" disabled={busy} onClick={()=>void chooseObjective(s,!s.plan.objective).catch(()=>{})}>{s.plan.objective?'Unpin from My objectives':'Add to My objectives'}</button>
                   {deleteTree(s)}
                 </div></details>
               </div>
@@ -729,8 +749,14 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
             </details>}
           </section>)}
         </>:<>
-          {view==='Workstreams'&&filter==='Open'&&isWork&&<Objectives key={layoutKey} client={client}
-            trees={plans.filter(s=>s.plan.kind==='tree')} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective}
+          <h3 className="mw-work-title">My work</h3>
+          {isWork&&(!planning||view==='Workstreams')&&<Objectives key={layoutKey} client={client}
+            trees={plans} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective} focus={row=>{
+              const node=threads.get(row.id)?.node;
+              if(!node||node==='purpose')return '';
+              const branch=outline(row.plan).find(n=>n.id===node);
+              return branch?branch.key+' · '+branch.text:'Previous branch unavailable';
+            }} input={id=>threads.get(id)?.draft.input||''} write={writeObjective} conflict={handoff.delivery==='conflict'}
             paused={id=>{
               const thread=threads.get(id);
               return !!(thread?.item?.dirty||thread?.draft.input.trim());
@@ -739,10 +765,12 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
               edit(undefined,true);setTitle(proposal.title);
               setPlan(populate({...emptyPlan(),kind:'tree',objective:true},proposal));setVisual(true);
             }}/>}
+          <details className="mw-planning" open={planning} onToggle={e=>setPlanning(e.currentTarget.open)}>
+            <summary>Workstreams and dates <span>{active.length} active · {openActions} open action{openActions===1?'':'s'}</span></summary>
           {view==='Workstreams'&&filter==='Open'&&<WorkFocus personal={personal} trees={plans} edit={s=>edit(s)}
             busy={busy} done={(s,a)=>void togglePrivateAction(s,a.id,true)} open={openBranch}
             show={(tree,blocked)=>visit({id:tree.id,blocked,maturity:!blocked})}/>}
-          <div className="mw-delivery-heading"><div><h3>My work</h3>{personal.length>0&&<p>{active.length} active workstream{active.length===1?'':'s'} · {openActions} open action{openActions===1?'':'s'}</p>}</div>
+          <div className="mw-delivery-heading">
             <div className="mw-delivery-controls"><button className="mw-main" onClick={()=>edit()}>+ New workstream</button><button onClick={()=>edit(undefined,false,true)}>Start with Luna</button><button onClick={startBrief}>Client pack</button></div>
           </div>
           <div className="mw-delivery-bar">
@@ -786,6 +814,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
             {s.plan.supports&&plans.some(p=>p.id===s.plan.supports?.split('/')[0])&&<button type="button" className="mw-linked-tree" onClick={()=>{const linked=plans.find(p=>p.id===s.plan.supports?.split('/')[0]);if(linked){edit(linked,true);focusBranch(s.plan.supports?.split('/')[1]||'');setVisual(true);}}}>Open linked Lever Tree</button>}
           </article>)}</div>}
           </>}
+          </details>
         </>}
         </div>
         {error && ready && (tab==='plans'||isWork) && <button disabled={busy} onClick={()=>reload()}>Reload workspace</button>}

@@ -1,5 +1,7 @@
 import {describe,expect,it} from 'vitest';
-import {workspaceTarget} from '../treeTarget';
+import {eligibleTrees,workspaceTarget} from '../treeTarget';
+import {approvedBoard,referencedBoard} from '../boardReference';
+import {savedBoardOptions} from '../savedBoardOptions';
 import {emptyPlan,type Stream} from '../tracker';
 import {designReview,namedTrees,recentReview,reviewScope} from '../treeReview';
 
@@ -120,5 +122,51 @@ describe('Review the design open in My work',()=>{
       'Review the evidence on this tree','Between us, what is missing from the tree?']){
       expect(reviewScope(rows,q,history,shift.id)).toBeUndefined();
     }
+  });
+});
+
+describe('A workstream with an explicitly chosen Lever Tree',()=>{
+  const embedded=(kind?:'work'):Stream=>{
+    const row=tree('Shift control','embedded');
+    row.plan.kind=kind;
+    row.plan.objective=true;
+    row.plan.actions=[{id:'personal',what:'PRIVATE reminder',who:'PRIVATE owner',due:'',done:false}];
+    row.plan.materials=[{id:'board',title:'Shift grid',origin:{node:'record',subject:'Record unresolved stops',
+      title:row.title,revision:row.revision,links:0,at:'2026-12-20'},
+      pages:[{heading:'Handover',body:'Check each line.',board:{lines:['Mixing'],kpis:['Output (kg)']},
+        question:'',answer:'PRIVATE key'}]}];
+    return row;
+  };
+  const revise='Revise the saved whiteboard on branch 1.1 of the Shift control Lever Tree.';
+  const ask='Review the Shift control Lever Tree.';
+  it.each(['work' as const,undefined])('scopes design and board reads without changing kind %s',kind=>{
+    const row=embedded(kind);
+    const original=structuredClone(row);
+    const text=designReview([row,{...row,owner_id:'other'},{...row,customer:'elsewhere'}],'owner','mill',ask,[]);
+    expect(text).toContain('Record unresolved stops');
+    expect(text).not.toContain('PRIVATE');
+    expect(savedBoardOptions([row],revise)?.boards.map(b=>b.id)).toEqual(['board']);
+    const ref=approvedBoard(row,'board');
+    expect(ref).toEqual({tree:row.id,revision:row.revision,node:'record',material:'board'});
+    expect(referencedBoard([row],ref!)?.saved.id).toBe('board');
+    expect(workspaceTarget('Open the Shift control workstream',[],[row])?.matches).toEqual([row]);
+    expect(row).toEqual(original);
+  });
+  it('rejects a withdrawn, deleted or removed strategy and plain work',()=>{
+    const row=embedded('work');
+    const ref=approvedBoard(row,'board')!;
+    for(const patch of [{objective:false},{deletedOn:'2026-12-20'},{removedTree:{at:'2026-12-20'}},
+      {outcome:'',conditions:[]},{collection:{type:'studio' as const,title:'Document',entries:[]}}]){
+      const rows=[{...row,plan:{...row.plan,...patch}}];
+      expect(eligibleTrees(rows)).toEqual([]);
+      expect(designReview(rows,'owner','mill',ask,[])).toBeUndefined();
+      expect(referencedBoard(rows,ref)).toBeUndefined();
+      expect(savedBoardOptions(rows,revise)).toBeUndefined();
+    }
+  });
+  it('keeps generic tree edits away from personal work and overlapping titles',()=>{
+    const row=embedded('work'),rows=[row,tree('Control','control')];
+    expect(workspaceTarget('Add a step to the Shift control Lever Tree',[],rows)?.matches).toEqual([]);
+    expect(workspaceTarget('Apply those changes',['You · '+ask,'Luna · Add a step.'],rows)?.matches).toEqual([]);
   });
 });

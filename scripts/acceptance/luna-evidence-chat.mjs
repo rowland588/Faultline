@@ -1,5 +1,5 @@
 import {privateDrafts} from '../lib/returnPointFixture.mjs';
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -288,6 +288,7 @@ try {
   assert.equal(tree.plan.obstacles.length,1);
   await press('Close map');
   await click('My work');
+  await openPlanning(panel);
   const priorities=panel.getByRole('region',{name:'Private priorities'});
   await priorities.getByRole('heading',{name:'Review what’s in the way'}).waitFor();
   assert.doesNotMatch(await priorities.innerText(),/Private concern/);
@@ -508,8 +509,16 @@ try {
   assert.doesNotMatch(calls.join(' '),/Private concern|Oven study|Waste control|Independent programme|Shift log C/);
   const tier=rows.find(r=>r.title==='Tier meeting design');
   assert.equal(tier.plan.materials,undefined);
-  await assistant.getByRole('button',{name:'Save it',exact:true}).click();
-  await assistant.getByText(/also in Documents/).first().waitFor({timeout:10000});
+  const saveHuddle=async()=>{
+    // An earlier receipt survives a reload. Check the current draft's transition
+    // and a new receipt before inspecting both stored editions.
+    const receipts=assistant.getByRole('log').getByText(/also in Documents/);
+    const before=await receipts.count();
+    await assistant.getByRole('button',{name:'Save it',exact:true}).click();
+    await assistant.locator('.wa-result').getByText('Lever Trees · Saved',{exact:true}).waitFor({timeout:10000});
+    await receipts.nth(before).waitFor({timeout:10000});
+  };
+  await saveHuddle();
   assert.equal(tier.plan.materials.length,1);
   assert.equal(tier.plan.materials[0].pages[0].body,'Eight minutes at shift start');
   assert.deepEqual(tier.plan.materials[0].pages[1].columns,['Area','Standard','Gap','Owner','Return by']);
@@ -525,8 +534,7 @@ try {
   await assistant.getByText(/Six minutes at shift start/).first().waitFor({state:'attached',timeout:10000});
   assert.match(calls[4],/Eight minutes at shift start/);
   assert.doesNotMatch(calls[4],/Feeder decision|Ten minutes at shift start|Oven study/);
-  await assistant.getByRole('button',{name:'Save it',exact:true}).click();
-  await assistant.getByText(/also in Documents/).first().waitFor({timeout:10000});
+  await saveHuddle();
   const editions=rows.find(r=>r.title==='Tier meeting design').plan.materials;
   assert.deepEqual(editions.map(m=>m.pages[0].body),['Six minutes at shift start','Eight minutes at shift start']);
   await assistant.locator('.obj-proof summary').click();
@@ -568,7 +576,7 @@ try {
   const seeTree=async()=>{if(await toggle.isVisible())await toggle.click();};
   const selectStep=async()=>{
     await seeTree();
-    await desk.getByRole('button',{name:/1\.1 .*Trace a decision/}).click();
+    await desk.getByRole('navigation',{name:'Objective branches'}).getByRole('button',{name:/1\.1 .*Trace a decision/}).click();
     await seeTree();
   };
   await seeTree();

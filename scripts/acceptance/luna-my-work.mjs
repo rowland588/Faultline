@@ -1,4 +1,4 @@
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -61,7 +61,7 @@ try {
     assert.equal(rows.length,0);
   }
   console.log('PASS all nine sections return to the same private customer workspace');
-  await click('My work');await click('+ New workstream');
+  await click('My work');await openPlanning(panel,{initial:true});await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Dough weights');
   await panel.getByLabel('My next step').fill('Compare batches');
   await panel.getByLabel('Review date').fill('2020-01-02');
@@ -149,7 +149,7 @@ try {
   assert.equal(rows[0].plan.history[0].text,'Meeting update — Samples received');
   assert.doesNotMatch(await view.content(),/PRIVATE-2026|Engineering visited|Compare batches|Review sample/);
   await view.getByText('End review').click();assert.doesNotMatch(await view.content(),/Dough weights/);await view.close();
-  await click('Back');await click('Back');await click('My work');await panel.locator('.mw-row').first().click();
+  await click('Back');await click('Back');await click('My work');await openPlanning(panel);await panel.locator('.mw-row').first().click();
   await panel.getByText('Engineering visited today').waitFor();
   rows[0].revision++;
   await panel.getByLabel('My next step').fill('Outdated edit');await click('Save workstream');
@@ -159,6 +159,7 @@ try {
   await page.evaluate(async()=> (await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce'));
   await page.locator('.associate-date').getByText('Sample Produce').waitFor();
   await workspaceDoor(page);await click('My work');await panel.getByText(/Start with one piece/).waitFor();
+  await openPlanning(panel);
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
   await click('Switch client');
   await click('+ Add client');
@@ -167,6 +168,7 @@ try {
   await click('Create client workspace');
   await panel.getByRole('heading',{name:'Sample New Client',exact:true}).waitFor();
   await panel.getByText(/Start with one piece/).waitFor();
+  await openPlanning(panel);
   assert.doesNotMatch(await panel.innerText(),/Dough weights|PRIVATE-2026/);
   await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Direct action workflow');

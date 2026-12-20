@@ -1,6 +1,7 @@
+import {reviewableTree} from './treeReview';
 import {getDB} from '../../db/core';
 import {customerKey} from '../../lib/customers';
-import type {Stream} from './tracker';
+import {hasLiveTree,type Stream} from './tracker';
 import type {WorkspaceSession} from './WorkspaceLuna';
 import type {WorkspaceDraft} from './workspaceDraft';
 import {continuedBoardRequest,normal,packRequest,savedBoardRequest} from './boardRequest';
@@ -90,8 +91,7 @@ function restoreBoard(p:Point,rows:Stream[]):Pick<WorkspaceSession,'choice'|'dra
   const revision=savedBoardRequest(request);
   if(!revision&&(p.objective||privateBoundary(cmd)||packRequest(cmd,false,false)!=='create'||
     !(/\bwhite[ -]?boards?\b/i.test(cmd)||continuedBoardRequest(request))))return {draft};
-  const available=rows.filter(r=>r.owner_id===p.owner&&r.customer===p.customer&&r.plan.kind==='tree'&&
-    !r.plan.deletedOn&&!r.plan.removedTree&&!r.plan.collection);
+  const available=rows.filter(r=>r.owner_id===p.owner&&r.customer===p.customer&&reviewableTree(r));
   const reconsider={draft:draft.input.trim()?draft:{...draft,input:request}};
   if(revision){
     // Re-resolve the name before checking the recorded ID. Another tree with
@@ -109,10 +109,27 @@ function restoreBoard(p:Point,rows:Stream[]):Pick<WorkspaceSession,'choice'|'dra
   return {draft,choice:{kind:'Lever Tree',ids:trees.map(r=>r.id),edit:{board:true,request,versions}}};
 }
 
+// The parent identifies a conversation, never a record that this proposal
+// may replace. Keep its revision on the proposal, separate from the edit base.
+function newObjectiveTree(item:WorkspaceDraft,objective?:string){
+  const parent=item.fromObjective;
+  return !!parent&&validId(parent.id)&&parent.id===objective&&Number.isSafeInteger(parent.revision)&&
+    parent.revision>0&&Object.keys(parent).length===2&&item.base===undefined&&item.dirty===true&&
+    item.plan.kind==='tree'&&hasLiveTree(item.plan);
+}
+
 function restore(p:Point,rows:Stream[]):Resume|undefined{
+  if(p.proposal?.fromObjective!==undefined){
+    if(p.base!==undefined||p.anchor!==undefined||!newObjectiveTree(p.proposal,p.objective))return;
+    const parent=p.proposal.fromObjective;
+    if(!rows.some(row=>row.id===parent.id&&row.revision===parent.revision&&
+      row.owner_id===p.owner&&row.customer===p.customer&&row.plan.objective===true&&hasLiveTree(row.plan)))return;
+    return {at:p.at,stale:false,session:{objective:p.objective,node:p.node,history:p.history,draft:p.draft,
+      item:{...p.proposal,base:undefined}}};
+  }
   const row=p.base&&rows.find(s=>s.id===p.base?.id&&s.owner_id===p.owner&&s.customer===p.customer&&
     !s.plan.deletedOn&&!s.plan.removedTree&&(!s.plan.collection||s.plan.collection.type==='studio'));
-  if(p.objective&&(row?.id!==p.objective||row.plan.kind!=='tree'||!row.plan.objective))return;
+  if(p.objective&&(row?.id!==p.objective||!hasLiveTree(row.plan)||!row.plan.objective))return;
   const prior=previousBoards(p);
   const authorised=prior?rows.filter(s=>s.owner_id===p.owner&&s.customer===p.customer):[];
   const previous=prior?.filter(pair=>referencedBoard(authorised,pair.boardRef));
@@ -279,9 +296,13 @@ export function deviceThreads(owner:string,client:string,sync?:SyncOptions){
     const {objective,node,history,draft,item}=session;
     const base=item?.base;
     if(!owner||!customer||(item&&(item.owner!==owner||item.customer!==customer))||
-      (base&&(base.owner_id!==owner||base.customer!==customer))||(objective&&objective!==base?.id))return Promise.resolve();
+      (base&&(base.owner_id!==owner||base.customer!==customer)))return Promise.resolve();
+    if(item?.fromObjective!==undefined){
+      if(chat||!newObjectiveTree(item,objective))return Promise.resolve();
+    }else if(objective&&objective!==base?.id)return Promise.resolve();
     if(sync&&!conflicts.size)sync.status('syncing');
-    const proposal=item?.dirty?{...item,base:undefined}:undefined;
+    const proposal=item?.dirty?{...item,base:undefined,
+      fromObjective:item.fromObjective&&{...item.fromObjective}}:undefined;
     const id=key(session);
     const point:Point={owner,customer,objective,node,at:Date.now(),token:crypto.randomUUID(),anchor:chat?.anchor,
       base:base&&{id:base.id,revision:base.revision},proposal,history,draft:{...draft},

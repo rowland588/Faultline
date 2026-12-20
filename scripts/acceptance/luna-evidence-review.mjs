@@ -1,4 +1,4 @@
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {unzipSync,strFromU8} from 'fflate';
 import {readFile} from 'node:fs/promises';
@@ -8,6 +8,21 @@ import {openApp} from '../lib/tocBrowser.mjs';
 const t=await openApp({width:390,height:844,mobile:true});
 const {page}=t;
 const rows=[];
+// DirectorBoard closes its own window synchronously. Chromium can report the
+// close before Playwright acknowledges the click. Require both the accessible
+// control and the close event, and verify the private workspace survived.
+const endPresentation=async screen=>{
+  const end=screen.getByRole('button',{name:'End review',exact:true});
+  await end.click({trial:true});
+  await Promise.all([
+    screen.waitForEvent('close',{timeout:10000}),
+    end.click().catch(error=>{
+      if(!error.message.includes('Target page, context or browser has been closed'))throw error;
+    }),
+  ]);
+  assert.ok(screen.isClosed()&&!page.isClosed());
+  await page.locator('dialog.mw .dr-board').waitFor();
+};
 try {
   await t.seed();
   await page.evaluate(async()=>{
@@ -220,7 +235,7 @@ try {
   }
   await view.close();
   await click('Back');await click('Back');
-  await click('My work');await click('+ New workstream');
+  await click('My work');await openPlanning(panel);await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Operations delivery goals');
   await panel.getByLabel('Private notes').fill('PRIVATE PLAN');
   await panel.getByLabel('Finding',{exact:true}).fill('The night shift used a different check weight.');
@@ -257,7 +272,7 @@ try {
   const treeState=r=>JSON.stringify([r.plan.grades,r.plan.evidenceLinks,r.plan.conditions,r.plan.steps,r.plan.supports]);
   const treeBefore=treeState(saved),privateBefore=treeState(work);
   assert.match(privateBefore,/infancy/);
-  await click('My work');await click('Gantt');await click('+ Action');
+  await click('My work');await openPlanning(panel);await click('Gantt');await click('+ Action');
   const schedule=page.getByRole('dialog',{name:'Schedule work'});
   const saveDates=async()=>{await schedule.getByRole('button',{name:'Save dates'}).click();await schedule.waitFor({state:'hidden'});};
   await schedule.getByLabel('Action',{exact:true}).fill('PRIVATE call supplier');
@@ -359,7 +374,7 @@ try {
   await director.getByRole('button',{name:'scales.webm'}).click();
   await director.locator('dialog video').waitFor();
   await director.getByText('Close evidence').click();
-  await director.getByText('End review').click();
+  await endPresentation(director);
   console.log('PASS director update shows linked need, status, finding, next check and selected clip only');
   await click('Change selection');
   const own=panel.getByRole('checkbox',{name:/Show delivery.png/});
@@ -390,7 +405,7 @@ try {
   await treeScreen.getByRole('button',{name:'scales.webm'}).click();
   await treeScreen.locator('dialog video').waitFor();
   await treeScreen.getByText('Close evidence').click();
-  await treeScreen.getByText('End review').click();
+  await endPresentation(treeScreen);
   console.log('PASS director preview matches selected business condition, grade, proposed step and evidence independently of private actions');
   await click('Change selection');
   const delivery=panel.locator('.dr-delivery').filter({hasText:'different check weight'});

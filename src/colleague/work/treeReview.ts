@@ -1,5 +1,5 @@
 import {outline} from './branches';
-import type {Stream} from './tracker';
+import {hasLiveTree,type Stream} from './tracker';
 import {privateBoundary} from './commercial';
 
 const designAdvice='For a Lever Tree review, lead with a direct judgement. Say whether this design is good enough for its stated purpose and give the main reason. Name the strongest feature and the most important weakness if there is one. Do not use absent links, paperwork or recorded approvals as a proxy for design quality. Read each condition with its own steps. If those steps were done, could the condition still fail? If every condition held, could the purpose still fail? Cite specific numbered wording. Explain what to keep and where the design could fail in practice. Build the stronger version together. Write a proposed condition and the practical steps beneath it, or show a better arrangement using existing steps. Give the actual words the consultant could put on the tree. Say exactly where each change belongs using the parent number. Keep proposals separate from existing wording. For a whole system follow one issue through the work, from the first signal to a decision and a check that it held. Show what the team does, who decides, and how the answer gets back. Mark assumptions as proposals. Keep good work intact. Do not invent a gap. Discuss records, implementation or trials only when asked.';
@@ -102,9 +102,13 @@ export function reviewScope(rows:Stream[],question:string,history:string[],selec
   return resolve(rows,question,recentReview(rows,history,undefined,selectedId),undefined,selectedId)?.targets;
 }
 
+// Read only the strategy the owner has chosen. A workstream with an
+// embedded plan stays private until it becomes an objective.
+export const reviewableTree=({plan}:Stream)=>
+  (plan.kind==='tree'||plan.objective===true)&&hasLiveTree(plan);
+
 export function designReview(rows:Stream[],owner:string,customer:string,question:string,history:string[],focus?:string,selectedId?:string){
-  const candidates=rows.filter(r=>r.owner_id===owner&&r.customer===customer&&r.plan.kind==='tree'&&
-    !r.plan.deletedOn&&!r.plan.removedTree&&!r.plan.collection);
+  const candidates=rows.filter(r=>r.owner_id===owner&&r.customer===customer&&reviewableTree(r));
   if(!candidates.length)return;
   const review=resolve(candidates,question,recentReview(candidates,history,focus,selectedId),focus,selectedId);
   if(!review)return;

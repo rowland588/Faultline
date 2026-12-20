@@ -2,16 +2,15 @@ import {useEffect,useRef,useState} from 'react';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
-import {objectiveSummary} from './objectives';
 import {readDraft,writePrompt,type TreeDraft} from './treeDraft';
 import {levelText} from './treeProgress';
 import {Materials} from './Materials';
 import type {Stream} from './tracker';
 
 type Props={client:string;trees:Stream[];set:(row:Stream,chosen:boolean)=>Promise<void>;draft:(tree:TreeDraft)=>void;
-  paused:(id:string)=>boolean;discuss:(row:Stream)=>void;open:(row:Stream,node:string)=>void;busy:boolean};
+  paused:(id:string)=>boolean;discuss:(row:Stream,send?:boolean)=>void;focus:(row:Stream)=>string;input:(id:string)=>string;write:(row:Stream,value:string)=>void;conflict:boolean;open:(row:Stream,node:string)=>void;busy:boolean};
 
-export function Objectives({client,trees,set,draft,discuss,paused,open,busy}:Props){
+export function Objectives({client,trees,set,draft,discuss,focus,input,write:writeMessage,conflict,paused,open,busy}:Props){
   const selected=trees.filter(s=>s.plan.objective);
   const other=trees.filter(s=>!s.plan.objective);
   const [adding,show]=useState(false);
@@ -40,6 +39,16 @@ export function Objectives({client,trees,set,draft,discuss,paused,open,busy}:Pro
       {!!selected.length&&<button type="button" onClick={()=>show(!adding)} disabled={pending}>{adding?'Cancel':'+ Add objective'}</button>}
     </div>
     {(!selected.length||adding)&&<div className="obj-new">
+        {!!other.length&&<label>Use an existing tree
+          <select disabled={pending||busy} value="" onChange={e=>{
+            const row=other.find(r=>r.id===e.target.value);
+            report('');
+            if(row)void set(row,true).then(()=>show(false)).catch(()=>report('Check the saved tree and try again.'));
+          }}>
+            <option value="" disabled>Choose a Lever Tree…</option>
+            {other.map(s=><option value={s.id} key={s.id}>{s.title}</option>)}
+          </select>
+        </label>}
       <label>What are you here to achieve?
         <textarea rows={2} maxLength={360} value={question} disabled={pending} onChange={e=>write(e.target.value)}
           placeholder="Reduce waste on the line, or design a tier meeting system…" />
@@ -47,37 +56,33 @@ export function Objectives({client,trees,set,draft,discuss,paused,open,busy}:Pro
       <div className="obj-actions">
         {pending?<button type="button" onClick={()=>{request.current?.abort();wait(false);}}>Stop drafting</button>:
           <button type="button" className="mw-main" disabled={!question.trim()||busy} onClick={()=>void generate()}>Draft Lever Tree</button>}
-        {!!other.length&&<label>Use an existing tree
-          <select disabled={pending||busy} value="" onChange={e=>{
-            const row=other.find(r=>r.id===e.target.value);
-            if(row)void set(row,true).then(()=>show(false)).catch(()=>report('Check the saved tree and try again.'));
-          }}>
-            <option value="" disabled>Choose a tree…</option>
-            {other.map(s=><option value={s.id} key={s.id}>{s.title}</option>)}
-          </select>
-        </label>}
+
       </div>
-      <small>{pending?'Drafting your starting tree…':'Start with one piece of work or use an existing tree. For a quick question or a one-off document, use Luna above without a tree.'}</small>
-      {issue&&<p role="alert">{issue} <button type="button" disabled={busy||!question.trim()} onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button></p>}
+      <small>{pending?'Drafting your starting tree…':'Start with one piece of work. You can change the draft before saving.'}</small>
     </div>}
+    {issue&&<p role="alert">{issue} <button type="button" disabled={busy||!question.trim()} onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button></p>}
     <div className="obj-grid">{selected.map(row=>{
-      const step=objectiveSummary(row),latest=row.plan.materials?.[0];
+      const latest=row.plan.materials?.find(m=>row.plan.kind==='tree'||m.origin?.node);
       return <article key={row.id}>
         <h4>{row.title}</h4>
-        <p>{row.plan.outcome}</p>
+        {row.plan.outcome&&row.plan.outcome!==row.title&&<p>{row.plan.outcome}</p>}
+        <small>{[row.plan.status,focus(row)].filter(Boolean).join(' · ')}</small>
         {paused(row.id)&&<small>Unfinished draft · continue with Luna</small>}
         {row.plan.target&&<small>{levelText(row.plan)}</small>}
-        <button type="button" className="obj-step" onClick={()=>open(row,step.node)}><small>{step.lead}</small>{step.text} ›</button>
+        {selected.length===1&&!adding&&<form className="obj-compose" onSubmit={e=>{e.preventDefault();if(input(row.id).trim()&&!busy&&!conflict)discuss(row,true);}}>
+          <textarea aria-label={'Message Luna about '+row.title} rows={2} value={input(row.id)} disabled={busy||conflict}
+            placeholder="What shall we build together?" onChange={e=>writeMessage(row,e.target.value)}
+            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
+          {!!input(row.id).trim()&&<button className="mw-main" type="submit" disabled={busy||conflict}>Send to Luna</button>}
+        </form>}
         <div className="obj-actions">
           <button type="button" className="mw-main" disabled={busy} onClick={()=>discuss(row)}>Work with Luna</button>
           <button type="button" onClick={()=>open(row,'purpose')}>View tree</button>
+          <button type="button" className="obj-unpin" disabled={busy} title={'Hide “'+row.title+'” here. Keep the tree and documents.'} onClick={()=>{report('');void set(row,false).catch(()=>report('Couldn’t unpin “'+row.title+'”. Check the saved tree and try again.'));}}>Unpin</button>
         </div>
         {latest&&<details><summary>Latest document · {latest.title}</summary><Materials items={[latest]}/></details>}
-        <details><summary>Objective options</summary>
-          <button type="button" disabled={busy} onClick={()=>void set(row,false).catch(()=>report('Check the saved tree and try again.'))}>Remove from My objectives</button>
-          <small>The Lever Tree and its documents stay in this workspace.</small>
-        </details>
       </article>;
     })}</div>
+
   </div>;
 }

@@ -1,5 +1,5 @@
 import {printCopy} from '../lib/workspacePrint.mjs';
-import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {openPlanning,workspaceDoor} from '../lib/workspaceDoor.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {openApp} from '../lib/tocBrowser.mjs';
@@ -39,6 +39,7 @@ try {
     }
     await button.click({timeout:15000});
   };
+  const openWork=async()=>{await click('My work');await openPlanning(panel);};
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
   await click('Open visual tree');
@@ -192,7 +193,7 @@ try {
   assert.equal(rows[1].plan.supports,rows[0].id+'/'+rows[0].plan.steps[1].id);
   assert.equal(rows[0].plan.actions.length,0);
   await click('Hide Luna');
-  await click('Back to editor');await click('Cancel');await click('My work');
+  await click('Back to editor');await click('Cancel');await openWork();
   assert.equal(await panel.locator('.mw-row').count(),1);
   console.log('PASS mobile direct node editing, fold, undo, preview, save, desktop reopen and private separation');
   await click('Lever Trees');
@@ -237,7 +238,7 @@ try {
   await panel.getByText('Action reopened.',{exact:true}).waitFor({timeout:5000});
   assert.deepEqual(business.plan.actions,[agreed]);
   assert.deepEqual(business.plan.steps,proposed);
-  await click('My work');
+  await openWork();
   assert.equal(await panel.locator('.mw-row').count(),1);
   assert.equal(rows.length,2);
   assert.equal(rows[1].plan.actions[0].what,'Prepare the sample log');
@@ -249,7 +250,7 @@ try {
   assert.equal(await done.isChecked(),false);
   await click('Reload workspace');
   await panel.getByText('Open visual tree').waitFor();
-  await click('My work');
+  await openWork();
   await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Private check');
   await panel.getByLabel('Private notes').fill('Personal draft only');
@@ -297,7 +298,7 @@ try {
   assert.deepEqual(business.plan.steps,proposed);
   assert.deepEqual(business.plan.actions,[agreed]);
   assert.doesNotMatch(JSON.stringify(business.plan.dependencies),/Private check|Prepare the sample log|Personal draft/);
-  await click('My work');
+  await openWork();
   const sourceTask=panel.locator('.mw-work-actions').getByRole('checkbox',{name:/Prepare the sample log/});
   await sourceTask.click();
   await panel.getByText('Action completed.',{exact:true}).waitFor();
@@ -332,7 +333,7 @@ try {
   assert.equal(rows[1].plan.actions[0].done,true);
   console.log('PASS optional branch dependencies, live work status, explicit selection, print, undo and unlink');
   await page.setViewportSize({width:390,height:844});
-  await click('My work');
+  await openWork();
   const card=panel.locator('.mw-work-card').filter({hasText:'Prepare the sample log'});
   const original=structuredClone(rows[1].plan);
   await card.getByRole('button',{name:'Link to Lever Tree'}).click();
@@ -363,7 +364,7 @@ try {
   await page.reload();await workspaceDoor(page);await click('Lever Trees');
   await trash.waitFor();
   assert.equal(await panel.locator('.mw-plan-page').count(),0);
-  await click('My work');
+  await openWork();
   await card.waitFor();
   assert.equal(await card.locator('.dep-target').count(),0);
   assert.equal(await panel.getByText(/Deleted workstreams/).count(),0);
@@ -372,7 +373,7 @@ try {
   await click('Lever Trees');await trash.click();await click('Restore Lever Tree');
   await details.locator('summary').filter({hasText:'1 of 2 complete'}).waitFor();
   assert.deepEqual({...business.plan,history:[]},{...stored,history:[]});
-  await click('My work');await target.waitFor();
+  await openWork();await target.waitFor();
   assert.equal(rows.length,3);
   console.log('PASS link from My work, jump to branch, cancel, delete, reload and restore with dependencies and actions intact');
 
@@ -404,7 +405,7 @@ try {
     ['Draft handover standard','Rowland','2028-02-18'],['Trial with nights','Jo','2028-02-21']]);
   assert.deepEqual(business.plan.actions,[agreed]);
   assert.ok(await work.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await page.reload();await workspaceDoor(page);await click('My work');
+  await page.reload();await workspaceDoor(page);await openWork();
   const handover=panel.locator('.mw-work-card').filter({hasText:'Private handover design'});
   await handover.getByRole('checkbox',{name:/Draft handover standard/}).click();
   await handover.getByText('Action completed.').waitFor();

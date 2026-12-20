@@ -35,6 +35,21 @@ it('checks current ownership, customer, deletion and objective eligibility befor
     {...base,plan:{...base.plan,objective:false}}])expect(await (await make()).read([row])).toHaveLength(0);
   expect(await (await make()).read([])).toHaveLength(0);
 });
+it('resumes an embedded objective on the same private workstream while the tree is live',async()=>{
+  const work:Stream={...base,plan:{...base.plan,kind:'work',supports:'another/branch',
+    actions:[{id:'private',what:'Review figures',who:'Consultant',due:'2026-12-21',done:false}],
+    steps:[{id:'weigh',what:'Weigh the waste',condition:'packing'}],evidenceLinks:{weigh:['file']}}};
+  const session:WorkspaceSession={objective:work.id,node:'weigh',history:['You · What should we check?'],
+    draft:{input:'Keep the units'},item:{owner:work.owner_id,customer:work.customer,base:work,
+      title:work.title,plan:work.plan,dirty:false}};
+  await (await make()).write(session);
+  const journal=await make();
+  expect((await journal.read([work]))[0].session).toEqual(session);
+  for(const plan of [{...work.plan,objective:false},{...work.plan,removedTree:{at:'today'}},
+    {...work.plan,conditions:[],steps:[]},{...work.plan,collection:{type:'studio' as const,title:'Notes',entries:[]}}])
+    expect(await journal.read([{...work,plan}])).toEqual([]);
+  expect((await journal.read([work]))[0].session).toEqual(session);
+});
 it('does not silently rebase a proposal onto a newer edition',async()=>{
   await (await make()).write(thread());
   const newer={...base,revision:4,title:'Different'};
@@ -81,6 +96,64 @@ async function device(relay:Relay,chat?:{id:string;anchor:string},records:Stream
   const first=await journal.read(records);
   return {journal,status,first};
 }
+const separateTree=():WorkspaceSession=>({
+  objective:base.id,node:'packing',draft:{input:'Keep both shifts'},history:['You · Draft a separate tree for handover'],
+  item:{owner:base.owner_id,customer:base.customer,title:'Handover',dirty:true,
+    fromObjective:{id:base.id,revision:base.revision},plan:{...emptyPlan(),kind:'tree',outcome:'Make shift decisions visible',
+      conditions:[{id:'decision',text:'The next shift can see the decision'}]}}
+});
+it('restores a separate new tree inside its objective on another device without an edit base',async()=>{
+  const {relay,rows}=server();
+  const phone=await device(relay);
+  const original=structuredClone(base),draft=separateTree();
+  await phone.journal.write(draft);
+  await phone.journal.flush();
+  expect([...rows.keys()]).toEqual([base.id]);
+  const payload=rows.get(base.id)!.payload;
+  expect(payload).toEqual({objective:base.id,node:draft.node,draft:draft.draft,history:draft.history,proposal:draft.item});
+  expect(payload).not.toHaveProperty('base');
+  const laptop=await device(relay);
+  expect(laptop.first).toHaveLength(1);
+  const [restored]=laptop.first;
+  expect(restored.stale).toBe(false);
+  expect(restored.session).toEqual(draft);
+  expect(restored.session.item?.base).toBeUndefined();
+  expect(base).toEqual(original);
+});
+it('only restores a separate tree for the original live objective and exact version',async()=>{
+  const journal=await make();
+  await journal.write(separateTree());
+  for(const row of [{...base,id:'another'},{...base,revision:4},{...base,owner_id:'other'},{...base,customer:'other'},
+    {...base,plan:{...base.plan,objective:false}},{...base,plan:{...base.plan,deletedOn:'today'}},
+    {...base,plan:{...base.plan,removedTree:{at:'today'}}}]){
+    expect(await journal.read([row])).toEqual([]);
+  }
+  expect(await journal.read([])).toEqual([]);
+  const embedded:Stream={...base,plan:{...base.plan,kind:'work'}};
+  expect((await journal.read([embedded]))[0].session).toEqual(separateTree());
+});
+it('rejects mixed edit targets, saved proposals, collections and wrong objective identities',async()=>{
+  const {relay,rows}=server();
+  const {journal}=await device(relay);
+  const draft=separateTree(),item=draft.item!;
+  const invalid=[{...item,base},{...item,dirty:false},{...item,owner:'other'},{...item,customer:'other'},
+    {...item,fromObjective:{id:'other',revision:3}},{...item,fromObjective:{id:base.id,revision:0}},
+    {...item,plan:{...item.plan,kind:'work' as const}},
+    {...item,plan:{...item.plan,collection:{type:'studio' as const,title:'Other',entries:[]}}}];
+  for(const proposal of invalid)await journal.write({...draft,item:proposal});
+  await journal.write({...draft,objective:undefined});
+  expect(await journal.read([base])).toEqual([]);
+  await journal.write(draft);
+  await journal.flush();
+  const snapshot=rows.get(base.id)!;
+  const payload=snapshot.payload as Record<string,unknown>;
+  for(const proposal of invalid){
+    snapshot.payload={...payload,proposal};
+    expect((await device(relay)).first).toEqual([]);
+  }
+  snapshot.payload={...payload,base:{id:base.id,revision:base.revision}};
+  expect((await device(relay)).first).toEqual([]);
+});
 const request='Turn that into a whiteboard for branch 1.1.';
 const board=():WorkspaceSession=>({
   history:['You · Line A, waste in kg','You · '+request,'Luna · Which Lever Tree?'],draft:{input:''},
@@ -286,8 +359,12 @@ it('restores a saved whiteboard choice only on the original objective branch',as
 it('keeps the brief and unsent answer when the offered tree is no longer eligible',async()=>{
   const journal=await make();
   await journal.write(board());
+  const embedded:Stream={...base,plan:{...base.plan,kind:'work',objective:true}};
+  expect((await journal.read([embedded]))[0].session).toEqual(board());
   for(const row of [{...base,owner_id:'other'},{...base,customer:'elsewhere'},{...base,revision:4},
-    {...base,plan:{...base.plan,deletedOn:'2026-12-19'}},{...base,plan:{...base.plan,kind:'work' as const}}]){
+    {...base,plan:{...base.plan,deletedOn:'2026-12-19'}},
+    {...embedded,plan:{...embedded.plan,objective:undefined}},
+    {...embedded,plan:{...embedded.plan,removedTree:{at:'2026-12-19'}}}]){
     const [saved]=await journal.read([row]);
     expect(saved.session.choice).toBeUndefined();
     expect(saved.session.draft.input).toBe(request);

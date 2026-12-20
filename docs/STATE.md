@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Build from a chosen objective · 20 December 2026
+
+My work filtered out live trees held in workstreams even though Lever Trees displayed them. Both now use the same eligibility check. Pinning changes only the objective flag on the original record with the usual revision check. Work with Luna keeps the branch and the discussion together. Private planning is folded. Keep a separate new tree draft free of the original edit target, including on another device. Recheck ownership, scope and edition before filing a private document copy. Named connections open a prefilled Strategy map for review. Combining two named trees sends their outlines for a separate draft. Recheck both versions at save and leave the originals intact. When testing another edition after a reload, wait for the current save and its new receipt. No records are selected or changed by deployment. See #221 for release evidence. The synthetic Sample Bakery exercise uses simulated storage and replies. Physical phones, provider quality and real tenant verification remain separate.
+
 ## Protect measures on a crowded board · 20 December 2026
 
 A follow-up to an opinion on a six-column grid used to request a second complete rewrite. Seven synthetic press-shop cases failed before the change. The review can now specify an exact column order. A full grid or a request to keep every measure uses that order locally after a separate instruction. Check for changed units, duplicate or missing positions, non-integer positions and stale context. A missing or unchanged sequence leaves the board alone. A follow-up correction reconsiders only the immediately reviewed grid and exchange. The approved page supplies all labels and instructions. Keep the previous edition and trainer key separate. Run luna-full-board and luna-board-review, including the different-chat control. See LUNA-EVAL.md for the matched judgement exercise and #221 for the release evidence.
