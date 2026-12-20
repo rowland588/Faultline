@@ -66,6 +66,16 @@ function packRequest(cmd:string,revising:boolean,saved:boolean){
   if(revising||pages.test(request)&&/^(?:edit|shorten|change|update|revise|rewrite|simplify|amend)\b/i.test(request))return 'revise';
 }
 
+// An existing conversation needs an explicit reference to its brief.
+// "Board" alone could be a dashboard or a board of directors.
+export function continuedBoardRequest(words:string){
+  const cmd=normal(words);
+  if(!/\b(?:white[ -]?board|board)\b/i.test(cmd)||packRequest(cmd,false,false)!=='create'||
+     privateBoundary(cmd)||/\b(?:pictures?|photos?|files?|workbooks?|screenshots?|uploaded|attached|private|dashboard|directors?|presentation|report|send|publish)\b/i.test(cmd))return false;
+  return (/\bwhite[ -]?board\b/i.test(cmd)||/\b(?:branch|condition|step)\s+\d/i.test(cmd))&&
+    referencesBrief(cmd);
+}
+
 export function homeDesignRequest(words:string){
   const cmd=normal(words);
   if(privateBoundary(cmd)||/\b(?:photos?|pictures?|screenshots?|uploaded|attached|from (?:the |this )?(?:white[ -]?)?board)\b/i.test(cmd))return false;
@@ -88,9 +98,12 @@ function packTrees(trees:Stream[],cmd:string){
 // Only carry a discussion into a new document when the author refers
 // back to it. Keep corrections in order, never turn an assistant guess
 // or a private workspace snapshot into evidence.
+function referencesBrief(request:string){
+  if(/\b(?:standalone|start (?:fresh|over)|from scratch|do not use|don['’]t use|unrelated)\b/i.test(request))return false;
+  return /\b(?:discussed|agreed|from (?:that|this|above)|based on (?:that|this|the above)|(?:turn|make|put|use|take|convert) (?:that|this|it|those|these)|bring it|pull it|our discussion|what we['’]ve covered)\b/i.test(request);
+}
 export function briefDiscussion(request:string, history:string[]){
-  if(/\b(?:standalone|start (?:fresh|over)|from scratch|do not use|don['’]t use|unrelated)\b/i.test(request))return [];
-  if(!/\b(?:discussed|agreed|from (?:that|this|above)|based on (?:that|this|the above)|(?:turn|make|put|use|take|convert) (?:that|this|it|those|these)|bring it|pull it|our discussion|what we['’]ve covered)\b/i.test(request))return [];
+  if(!referencesBrief(request))return [];
   const discussion:string[]=[];
   for(let i=history.length-1;i>=0&&discussion.length<5;i--){
     if(!history[i].startsWith('You · '))continue;
@@ -149,7 +162,11 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     !/^(?:open|reopen|show|close|discard|cancel|stop|save|create|draw|make|build|change|edit|delete|link|assign|review|explain|what|how|why|when|who|tell|forget|never mind|no thanks)\b/i.test(cmd)&&
     !/\b(?:branch|condition|step|(?:lever\s*)?tree|customer|client)\b/i.test(cmd);
   if(waiting&&ctx.board&&!answering)ctx.board.pendingBoard=undefined;
-  const boardBrief=answering||pageIntent==='create'&&/\bwhite[ -]?boards?\b/i.test(cmd);
+  const boardBrief=answering||pageIntent==='create'&&(/\bwhite[ -]?boards?\b/i.test(cmd)||continuedBoardRequest(words));
+  // The first entry can be the user's own brief from chat. Keep it out of
+  // command parsing, including numbers that might look like branch IDs.
+  const openingBrief=history.length===1||ctx.boardTarget&&history[1]==='You · '+words;
+  const carry=boardBrief&&!answering&&openingBrief?briefDiscussion(cmd,history.slice(0,1)):[];
   const writing=answering?'Complete the requested whiteboard using this answer to your question. Keep the original layout and use the supplied labels. '+words:words;
   const open=reopen.exec(cmd);
   const work=parseWork(words);
@@ -285,7 +302,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
   const boardQuestion=(reply:unknown,target?:Stream,node?:string)=>{
     if(!ctx.board||!boardBrief||card?.dirty||ctx.edition||ctx.selected?.length||privateBoundary(words)||
       typeof reply!=='string'||!draftExplanation(reply).includes('?')||privateBoundary(reply)||signal.aborted)return;
-    ctx.board.pendingBoard={start:answering?waiting.start:ctx.boardTarget?Math.max(0,history.length-2):history.length,end:history.length+2,
+    ctx.board.pendingBoard={start:answering?waiting.start:carry.length?0:ctx.boardTarget?Math.max(0,history.length-2):history.length,end:history.length+2,
       scope,target:target?.id,revision:target?.revision,node};
     return draftExplanation(reply);
   };
@@ -340,7 +357,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
           return 'That is a different branch. Check the study and its original branch before revising it.';
         node=point.id;
       }
-      pagesFor={tree:target,node,discussion:review?.targets[0]?.id===target.id?review.discussion:[]};
+      pagesFor={tree:target,node,discussion:review?.targets[0]?.id===target.id?review.discussion:carry};
     }
   }
   const current=pagesFor&&pagesFor.tree.id!==card?.base?.id?stored(pagesFor.tree):card;

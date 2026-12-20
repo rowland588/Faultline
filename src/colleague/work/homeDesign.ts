@@ -1,4 +1,4 @@
 // One Home Send can open the same private authoring conversation. This
 // callback exists only on the mounted screen, never in a return point.
-export type DesignRequest={text:string;spoken:boolean;accept:()=>boolean};
+export type DesignRequest={text:string;brief?:string;spoken:boolean;valid?:()=>boolean;accept:()=>boolean};
 export type DesignDoor={client:string;start:(request:DesignRequest)=>void};

@@ -29,6 +29,10 @@ describe('Luna audience demonstration', () => {
     const demo = await demoAnswer(startDemo(), words);
     if (!demo?.analysis?.page) throw new Error('Expected a board in the room');
     expect(demo.playing).toBe(false);
+    expect(demo.words).toContain(
+      'type “On Line 1 and Line 2 we track Output (units), Waste (kg) and Downtime (min).” ' +
+      'Then ask “Turn that into a whiteboard for branch 1.1”',
+    );
     expect(demo.analysis.page.board).toEqual({
       lines: ['Line 1', 'Line 2'], kpis: ['Output (units)', 'Waste (kg)', 'Downtime (min)'],
     });

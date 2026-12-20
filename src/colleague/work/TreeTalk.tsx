@@ -245,7 +245,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
         {[calculation.rate,calculation.ceiling,calculation.contribution,calculation.comparison,calculation.question].map(line=>line&&<div key={line}>{line}</div>)}
       </section>}
       {partial&&<p>Luna · {partial}</p>}
-      {card?.(text=>void send(text),busy||listening||!!input.trim())}
+      {card?.(text=>void send(text),!!saving||busy||listening||!!input.trim())}
     </div>
     {book&&<MemoryPanel linked={branches?.[0]?.fileLinks} key={selected} book={book} node={current?.id||''} plan={plan} history={history}/>}
     {pending&&<div>{stale?<small>Draft changed. Ask again.</small>:<button type="button" className="mw-main" disabled={busy||listening} onClick={()=>void accept()}>{pending.personal?'Save private follow-up':'Apply changes'}</button>}

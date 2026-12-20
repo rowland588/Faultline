@@ -135,6 +135,10 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
   useEffect(()=>show(initial),[initial]);
   const [menu,setMenu]=useState(false);
   const [reading,setReading]=useState<ShiftBrief>();
+  // A save changes rows and rechecks sources. Keep the composer, its
+  // draft and reading position mounted during that same-scope refresh.
+  const fileScope=JSON.stringify([owner,client,area]);
+  const [checkedScope,setCheckedScope]=useState<string>();
   const [files,setFiles]=useState<Evidence[]|null>();
   const [feedback,tell]=useState('');
   const [draft]=useState(emptyPlan);
@@ -155,10 +159,10 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       const records=await customerFiles(client);
       const verified=await shiftBriefs(owner,client,records).catch(()=>[]);
       if(live){setFiles(records);setReading(verified[0]);}
-    }catch{if(live)setFiles(null);}};
+    }catch{if(live)setFiles(null);}finally{if(live)setCheckedScope(fileScope);}};
     void load();
     return ()=>{live=false;};
-  },[client,owner,area,rows]);
+  },[client,owner,area,rows,fileScope]);
   const review=useMemo(()=>reviewWorkspace(rows,owner,customerKey(client)),[rows,owner,client]);
   const findings=useReviewEvidence(client,owner,view==='Briefing');
   const updates=useMemo(()=>workSources(rows,owner,customerKey(client))
@@ -264,7 +268,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
       {objective&&<div className="obj-context"><b>{branch?.id==='purpose'?objective.title:branch?.key+' · '+branch?.text}</b>
         {edition&&revisionChoice(edition)}
       </div>}
-      {files===undefined?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving} card={(send,disabled)=>
+      {checkedScope!==fileScope?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving||files===undefined} card={(send,disabled)=>
         <>{thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>
