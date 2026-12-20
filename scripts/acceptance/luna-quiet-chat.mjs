@@ -69,7 +69,7 @@ ok(await page.getByRole('dialog').locator('[data-ai-floor]').isVisible(), 'hardw
 // the Library in Personal, then switch in another tab without a data write.
 await page.keyboard.press('Escape');
 await switchScope('\u0000personal');
-await page.waitForFunction(() => !location.hash.includes('quiet-phone-chat'));
+await page.getByRole('dialog').waitFor({state:'hidden'});
 await page.locator('.nv-top [data-ai-chats]:visible').click();
 const library = page.locator('[data-luna-drawer]:visible [data-luna-library]');
 await library.locator('> details > summary').click();
