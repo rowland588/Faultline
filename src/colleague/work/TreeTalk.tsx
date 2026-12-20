@@ -254,7 +254,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
-    <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
+    <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={saving||busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>
       <button type="button" disabled={saving||(busy?!request.current:!listening&&!!input.trim())} onClick={()=>void talk()}>{busy?'Interrupt':listening?'Stop & send':'Talk'}</button>
       <button type="button" onClick={()=>{

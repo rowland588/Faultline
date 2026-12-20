@@ -153,7 +153,7 @@ export function WorkspaceLuna({showTree,draftStatus,checkpoint,storageIssue,stud
     if(before.history!==history||before.item!==item||before.node!==node)remember();
   },[history,item,node,session,remember]);
   useEffect(()=>{rail.current?.focus();},[]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     let live=true;setFiles(undefined);setReading(undefined);
     const load=async()=>{try{
       const records=await customerFiles(client);
