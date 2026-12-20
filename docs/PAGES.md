@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Simplify a crowded board · 20 December 2026
+
+On a synced whiteboard ask “That board feels too busy. How would you simplify it without losing any measures?” Review the proposed reading order. If the figures cover different periods, say “Plan covers the whole day but good parts cover just this shift. Would you still put those together?” In the open workspace say “Make those changes” to see the new layout. Check the original lines, measures and units before saving a new edition. With no new order, the board stays as it is. In the room demo try “Simplify the busy press shop whiteboard” to see plan next to actual and time losses grouped together.
+
 ## Review a whiteboard with Luna · 20 December 2026
 
 After the whiteboard syncs, open the same customer conversation and ask “What do you think of that board? Is it good enough for the morning meeting?” Luna uses the lines and measures you approved. To see the idea drawn out, reply “Make those changes” in the open workspace. Check the revised grid and choose Save it only when you want a new edition.

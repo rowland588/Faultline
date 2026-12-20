@@ -91,23 +91,56 @@ export function referencesBrief(request:string){
   return /\b(?:discussed|agreed|from (?:that|this|above)|based on (?:that|this|the above)|(?:turn|make|put|use|take|convert) (?:that|this|it|those|these)|bring it|pull it|our discussion|what we['’]ve covered)\b/i.test(request);
 }
 
-// An opinion is read-only. Require the board in the question itself and
-// check every clause so a second instruction cannot ride along with it.
+// A time limit or a design concern can qualify a review, but cannot
+// initiate one. Keep context to the task, never free-form chat excerpts.
+const duration=String.raw`(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) (?:mins?|minutes?|seconds?)`;
+const occasion=String.raw`(?:(?:the|our|a) )?(?:(?:morning|daily|shift|tier \d+|\b${duration}) )?(?:meeting|handover|huddle|review)`;
+const decision=/to (?:decide|see|identify|work out) (?:which (?:line|area|machine) needs (?:support|help|attention)|where (?:we )?need support|what (?:needs attention|to do first))/;
+const timeLimit=new RegExp(`^(?:(?:we|i) (?:only )?have|there (?:is|are)) (?:only |just )?${duration} (?:(?:at|for|during|in) ${occasion}|${decision.source})$`,'i');
+const useAt=new RegExp(` (?:at|for|during|in) ${occasion}$`,'i');
+const retain=/,? (?:without (?:losing|dropping|removing|changing)|(?:while )?keeping) (?:(?:any|all|the|our|existing|current) )*(?:measures|metrics|kpis|lines|units|labels|columns|rows|detail|information)$/i;
+const quality=/(?:any good|(?:good|clear|simple|readable|useful|effective|easy to read)(?: enough)?|fit for purpose|(?:too )?(?:busy|crowded|cluttered|complex|confusing|hard to read|difficult to use))/i;
+const concern=new RegExp(`^it (?:feels|looks|seems|is) ${quality.source}$`,'i');
+const assess=new RegExp(`^(?:is it ${quality.source}|how ${quality.source} is it|(?:does|would|will) it work(?: well)?)$`,'i');
+const improvement=/^(?:what (?:would|should|could) (?:you|we|i) (?:change|improve|add|remove)(?: (?:on|to|about|from|in) it)?|how (?:would|could|should|can) (?:you|we|i) (?:(?:improve|simplify|redesign|declutter) it|make it (?:clearer|simpler|less busy|more readable|easier to (?:read|use|scan|understand))))$/i;
+
 export function boardReviewRequest(words:string):boolean{
   const cmd=normal(words).replace(/[\s\p{Dash_Punctuation}]+/gu,' ').trim();
   if(privateBoundary(cmd)||boardCommand.test(cmd))return false;
   const board=/\b(?:(?:this|that|the same) (?:white ?)?board|the (?:saved |current )?white ?board)\b/i;
   if(!board.test(cmd))return false;
   const question=cmd.replace(board,'it').replace(/^(?:on|for|about) it[, ]+/i,'');
-  return question.split(/[?!.]+\s*|\s+and\s+/i).every(part=>{
-    const q=part.trim().replace(/^(?:(?:please|(?:can|could|would) you)[, ]+)+/i,'')
-      .replace(/[, ]+please$/i,'')
-      .replace(/ for (?:(?:the|our|a) )?(?:morning |daily |shift |tier \d+ )?(?:meeting|handover|huddle|review)$/i,'');
-    return /^(?:review|critique|assess|evaluate) it$/i.test(q)||
-      /^(?:what do you think|what['’]s your (?:opinion|view)|what is your (?:opinion|view)) (?:of|about) it$/i.test(q)||
-      /^(?:is it (?:any good|good(?: enough)?|clear(?: enough)?|useful|effective|fit for purpose|too busy)|(?:does|would|will) it work(?: well)?|how (?:good|clear|useful|effective) is it)$/i.test(q)||
-      /^(?:what (?:would|should|could) (?:you|we|i) (?:change|improve|add|remove)(?: (?:on|to|about|from|in) it)?|how (?:would|could|should|can) (?:you|we|i) improve it|suggest (?:changes|improvements) to it|what(?:['’]s| is) missing(?: (?:on|from) it)?)$/i.test(q);
-  });
+  let asked=false;
+  for(const part of question.split(/[?!.;]+\s*|,?\s+and\s+|,\s+(?=how |what |is it )/i)){
+    const clause=part.trim();
+    if(timeLimit.test(clause)||concern.test(clause.replace(useAt,'')))continue;
+    const q=clause.replace(/^(?:(?:please|(?:can|could|would) you)[, ]+)+/i,'')
+      .replace(/[, ]+please$/i,'').replace(useAt,'').replace(retain,'').replace(useAt,'');
+    if(!assess.test(q)&&!improvement.test(q)&&
+       !/^(?:review|critique|assess|evaluate) it$/i.test(q)&&
+       !/^(?:what do you think|what['’]s your (?:opinion|view)|what is your (?:opinion|view)) (?:of|about) it$/i.test(q)&&
+       !/^(?:suggest (?:changes|improvements) to it|what(?:['’]s| is) missing(?: (?:on|from) it)?)$/i.test(q))return false;
+    asked=true;
+  }
+  return asked;
+}
+
+// Only the immediate reply to an open design review can refer to
+// “those” or “that”. Limit any preamble to a measurement period,
+// a decision priority, or a release constraint the author has stated.
+const measurePeriod=/^(?:(?:the|our) )?(?:plan|target|output|actuals?|good (?:parts|units|output)|rejects?|waste|downtime|production|counts?) (?:covers?|is for|are for|reflects?|counts?) (?:just |only )?(?:(?:the|this|each|a|our) )?(?:whole |full |current )?(?:day|week|shift|hour)$/i;
+const priority=/^(?:(?:the|our) )?(?:first off (?:holds?|checks?|release)|quality (?:holds?|checks?|release)|safety|quality|rejects?|downtime|output) (?:(?:is|are) (?:the |our )?(?:first|main|top) (?:decision|priority|check)|comes? first|must come first)$/i;
+const release=/^we (?:cannot|can['’]t|must not) (?:release|ship|run|move) (?:the )?(?:parts|units|product|them) (?:until|before) quality (?:clears|checks|releases) (?:them|it|the parts)$/i;
+const reconsider=/^(?:how (?:would|does|should|could)|(?:would|does|should|could)) (?:that|this) (?:change|affect) (?:the|your|our) (?:design|layout|order|recommendation|advice|suggestion|priorities|sequence)$/i;
+const grouping=/^(?:would|should|could) (?:you|we) still (?:put|keep|group|show|display|place) (?:those|these|them) (?:together|apart|separately|side by side|in the same (?:row|column|group))$/i;
+
+export function boardRethink(words:string):boolean{
+  const cmd=normal(words).replace(/[\s\p{Dash_Punctuation}]+/gu,' ').trim();
+  if(privateBoundary(cmd)||boardCommand.test(cmd))return false;
+  const clauses=cmd.split(/[?!.;]+\s*|,?\s+(?:but|and|whereas)\s+|,\s+(?=how |would |should |does )/i);
+  const question=clauses.pop()||'';
+  return (reconsider.test(question)||grouping.test(question))&&
+    clauses.every(c=>timeLimit.test(c)||measurePeriod.test(c)||priority.test(c)||release.test(c));
 }
 
 // The caller must also have a live review of this board. A bare yes,

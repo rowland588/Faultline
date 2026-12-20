@@ -21,6 +21,20 @@ describe('Luna audience demonstration', () => {
     expect(answer?.analysis?.rows[3].value).toContain('downstream blockage');
     expect(answer?.analysis?.rows[4].value).toContain('Verify the stop minutes');
   });
+  it('puts plan beside good parts on the busy press shop board and keeps the supporting measures', async () => {
+    const request = 'Simplify the busy press shop whiteboard';
+    expect(demoVoiceChoice(request)).toBe(true);
+    const demo = await demoAnswer(startDemo(), request);
+    if (!demo?.analysis?.page) throw new Error('Expected a press shop board');
+    expect(demo.words).toContain('decide which press needs help first');
+    expect(demo.analysis.page.board).toEqual({
+      lines: ['Press 4', 'Press 5'],
+      kpis: ['Plan (parts)', 'Good (parts)', 'Downtime (min)', 'Setup (min)', 'Rejects (parts)', 'Scrap (kg)'],
+    });
+    const html = renderToStaticMarkup(createElement(VisualKey, { page: demo.analysis.page }));
+    expect(html.match(/role="cell"><\/span>/g)).toHaveLength(16);
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('shows a blank two-line Tier 1 board and returns to the shift pack', async () => {
     const words = 'Build a Tier 1 whiteboard';
     expect(demoVoiceChoice('Show me a tier one white board.')).toBe(true);

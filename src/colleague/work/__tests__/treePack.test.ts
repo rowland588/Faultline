@@ -285,6 +285,119 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.persist).not.toHaveBeenCalled();
   });
 
+  const pressGrid={lines:['Press A','Press B','Press C','Press D','Press E','Press F'],
+    kpis:['Output (parts)','Scrap (kg)','Downtime (min)','Changeover (min)','Yield (%)','Energy (kWh)']};
+  const busyBoard='Is that board too busy for the morning meeting?';
+  const pressAdvice='Keep all six measures. Put Downtime (min) first so the team can spot a stopped press before discussing output.';
+  async function pressSession(){
+    const s=await reviewSession();
+    const material=s.tree.plan.materials![1];
+    material.title='Press shop';
+    material.pages[0].board=structuredClone(pressGrid);
+    return s;
+  }
+  it('shows a full press shop board reorder before drafting exactly that change locally',async()=>{
+    const s=await pressSession();
+    const originals=structuredClone(s.rows),open=structuredClone(s.read());
+    const proposed=['Downtime (min)','Output (parts)','Scrap (kg)','Changeover (min)','Yield (%)','Energy (kWh)'];
+    respond({reply:pressAdvice,order:[3,1,2,4,5,6]});
+    const reply=await s.send(busyBoard);
+    expect(sent(0)).toMatchObject({question:busyBoard,prior:[{board:pressGrid}]});
+    expect(reply).toContain(pressAdvice);
+    let position=reply!.indexOf(pressAdvice)+pressAdvice.length;
+    for(const label of proposed){
+      const at=reply!.indexOf(label,position);
+      expect(at,label).toBeGreaterThanOrEqual(position);
+      position=at+label.length;
+    }
+    expect(s.read()).toEqual(open);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+
+    await s.send('Make those changes');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read()).toMatchObject({dirty:true,materialDraft:true,base:s.tree});
+    const [draft,...earlier]=s.read().plan.materials!;
+    expect(draft).toMatchObject({title:'Press shop',origin:{node:'record',subject:issuingStep,revision:8},
+      pages:[{board:{lines:pressGrid.lines,kpis:proposed}}]});
+    expect(draft.id).not.toBe('shift-board');
+    expect(earlier).toEqual(s.tree.plan.materials);
+    expect(s.read().plan).toEqual({...s.tree.plan,materials:[draft,...earlier]});
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('reconsiders the morning board after a correction and drafts only the revised order',async()=>{
+    const s=await pressSession();
+    const kpis=['Scrap (kg)','Good parts (pcs)','Downtime (min)','Plan (pcs)','Yield (%)','Energy (kWh)'];
+    const original={lines:pressGrid.lines,kpis};
+    s.tree.plan.materials![1].pages[0].board=structuredClone(original);
+    const originals=structuredClone(s.rows),open=structuredClone(s.read());
+    const first='Put Good parts (pcs) beside Plan (pcs) so the chair can compare them.';
+    respond({reply:first,order:[3,1,2,4,5,6]});
+    const reviewText=await s.send(busyBoard);
+    expect(reviewText).toContain(first);
+    expect(sent(0)).toMatchObject({question:busyBoard,prior:[{board:original}]});
+
+    const correction='Plan covers the whole day but good parts cover just this shift. Would you still put those together?';
+    const revised='No. Put Plan (pcs) first as daily context. Keep Good parts (pcs) with the shift measures to avoid a misleading comparison.';
+    respond({reply:revised,order:[4,3,1,2,5,6]});
+    expect(await s.send(correction)).toContain(revised);
+    expect(sent(1)).toEqual({question:correction,prior:[{board:original}],
+      discussion:['You · '+busyBoard,'Luna · '+reviewText]});
+    expect(s.read()).toEqual(open);
+    expect(s.persist).not.toHaveBeenCalled();
+
+    await s.send('Make those changes');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(s.read()).toMatchObject({base:s.tree,dirty:true,materialDraft:true});
+    const [draft,...earlier]=s.read().plan.materials!;
+    expect(draft.pages[0].board).toEqual({lines:pressGrid.lines,
+      kpis:['Plan (pcs)','Downtime (min)','Scrap (kg)','Good parts (pcs)','Yield (%)','Energy (kWh)']});
+    expect(earlier).toEqual(s.tree.plan.materials);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {reason:'missing',order:undefined},{reason:'duplicate',order:[3,1,2,4,5,5]},{reason:'short',order:[3,1,2,4,5]},
+    {reason:'out of range',order:[3,1,2,4,5,7]},{reason:'non-numeric',order:['3',1,2,4,5,6]},
+    {reason:'unchanged',order:[1,2,3,4,5,6]}
+  ])('keeps a full press shop board intact when the proposed order is $reason',async({order})=>{
+    const s=await pressSession();
+    const originals=structuredClone(s.rows),open=structuredClone(s.read());
+    respond({reply:pressAdvice,order});
+    await s.send(busyBoard);
+    expect(sent(0)).toMatchObject({question:busyBoard,prior:[{board:pressGrid}]});
+    expect(await s.send('Make those changes')).toBeTruthy();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read()).toEqual(open);
+    expect(s.rows).toEqual(originals);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('keeps smaller grids intact when asked to retain measures',async()=>{
+    const s=await reviewSession();
+    respond({reply:'Compare waste before output.',order:[2,1]});
+    await s.send('That board feels too busy. How would you simplify it without losing any measures?');
+    expect(ask.mock.calls[0][0].turns[0].text).toContain('original 1-based KPI position');
+    await s.send('Show me that version');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read().plan.materials?.[0].pages[0].board?.kpis).toEqual([...grid.kpis].reverse());
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reordered recommendation if even one unit has changed since review',async()=>{
+    const s=await pressSession();
+    respond({reply:pressAdvice,order:[3,1,2,4,5,6]});
+    await s.send(busyBoard);
+    s.tree.plan.materials![1].pages[0].board!.kpis[1]='Scrap (g)';
+    expect(await s.send('Make those changes')).toContain('review that board again');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
   it('never uses a truncated answer or a substituted recommendation as drafting context',async()=>{
     const s=await reviewSession();
     ask.mockResolvedValueOnce({ok:true,reply:'{"reply":"Add a stop column.",'});

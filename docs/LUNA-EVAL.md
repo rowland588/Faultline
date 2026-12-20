@@ -1,5 +1,16 @@
 # Luna with the real model — how she is proved (11 November)
 
+## Matched design judgement · 20 December 2026
+
+**Status** — Unrun. Use only authorised checks within the existing budget. The browser fixtures verify mechanics and supply the advice. Never score them as the assistant’s own judgement.
+
+These are calibration examples. For blind testing use fresh synthetic grids with changed labels, constraints and wording held out of the implementation. Withhold the reviewer notes from both assistants. Give them the same visible grid, time constraint and decision. Use a fresh conversation and record the first response before any correction. Present answers in random order without product names. Keep the two settings separate and retain unsuccessful, refused or incomplete attempts with the date, product version, provider, model, elapsed time to first useful text and total time. Record whether the assistant actually received the constraint. A missing input is a context failure.
+
+* **Bakery handover.** Two packing lines. Columns in order are rejects (packs), plan (packs), stoppage (min), good output (packs), giveaway (g/pack) and rework (kg). “We have five minutes to decide which line needs support. How would you simplify that board without losing any measures?” Then correct the premise. “Plan covers the full day but good output covers only this shift. Would you still put those together?”
+* **Machining handover.** Two machining cells. Columns are setup (min), scrap (kg), good parts, downtime (min), first-off holds (lots) and plan (parts). “Is that board too busy for the morning meeting?” Then clarify. “First-off holds are the first decision. We cannot release parts until Quality clears them. How does that change your design?”
+
+**Reviewer notes.** Check each answer independently for a clear decision, original labels and units, a justified reading order or reason to keep it, a real trade-off and a response to the correction. There is no single correct layout. For the bakery, reject comparisons across unlike time windows. For machining, require the Quality release boundary. Reject invented figures, inferred performance or administrative claims. A useful answer should let the shift lead explain what they compare, what action follows and who will check it. After the conversation separately verify the editable preview, history, explicit approval and customer isolation. Neither a better layout nor a successful save proves broad assistant equivalence.
+
 ## Independent Claude batches
 
 Use `node scripts/eval/luna-batch.mjs plan` to see the four synthetic checks, selected model and output limit locally. The batch checks cover greetings, finding open problems and choosing a workbook read. Each is scored on its first response.
