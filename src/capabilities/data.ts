@@ -33,6 +33,7 @@ import { DEFAULT_QUERY_GROUPS, LIMIT_MAX, blocksSaid, keptGroups } from '../lib/
 import { canReviewCustomers } from './ownerReview';
 import { handScope, readOutOfHand, type HandSnapshot } from './hand';
 import type { ToolStudy } from '../lib/study';
+import { sourceChecks } from '../lib/data/sourceAccess';
 import { uid } from '../lib/ids';
 import { isoDay } from '../lib/weeks';
 import { fieldCoverage, missingFields, runTable, TableError, type Dataset, type Field, type LookupSides } from '../lib/data/table';
@@ -201,8 +202,16 @@ export const notInHandSaid = (s: Pick<Source, 'facts'>, st: Extract<SourceStandi
 
 /** A file read in the conversation put in the register — found by its contents' id and brought up to date, else made, named by its
  *  file (the person names it, or keeps a suggestion, through name_source). Placed on the line or project the conversation is on. */
-export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: string; kind: SourceFacts['kind']; bytes: number; status: SourceFacts['status']; sheets?: SourceSheet[]; notRead?: string[]; lineId?: string; projectId?: string; origin?: SourceFacts['origin']; /** The customer it is for, when the person was asked (colleague/WhoseSheet). */ client?: string; /** A Luna work folder's library (colleague/lunaFolder). */ folderId?: string; /** The record this is a NEWER VERSION of, when the reader knows it (colleague/keepUp — the file it looked at again). */ versionOf?: string }): Promise<Source | undefined> {
+export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: string; kind: SourceFacts['kind']; bytes: number; status: SourceFacts['status']; sheets?: SourceSheet[]; notRead?: string[]; lineId?: string; projectId?: string; origin?: SourceFacts['origin']; /** The customer it is for, when the person was asked (colleague/WhoseSheet). */ client?: string; /** A Luna work folder's library (colleague/lunaFolder). */ folderId?: string; /** The record this is a NEWER VERSION of, when the reader knows it (colleague/keepUp — the file it looked at again). */ versionOf?: string; expected?: {source:Source; lineClient:string} }): Promise<Source | undefined> {
   const had = (await allSources()).find(s => s.facts.fileId === f.fileId);
+  const checks = sourceChecks();
+  if (f.expected) {
+    const {source,lineClient} = f.expected;
+    // This file arrived asynchronously. Its original placement must still
+    // match when the new record commits, even after the workbook is parsed.
+    if (had || (f.versionOf && f.versionOf !== source.id)) throw new Error('Source access changed. Reopen the workbook.');
+    checks.guardSource(source,lineClient);
+  }
   const line = f.lineId ? await getWorkspace(f.lineId) : undefined;
   /* WHOSE IT IS — a file always has a customer where there is one: the customer the person said it is for; else its line's; else the
      customer in hand; else the only customer in use. (Several in use, none in hand, no line: the person is asked before it is read —
@@ -230,7 +239,8 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
   const h = await handNow();
   const whoseIs = (x: Source) => customerOfSource(x, h.ac, h.lineClient).trim().toLowerCase();
   const sameLink = f.origin ? (await allSources()).filter(x => x.facts.origin && originKey(x.facts.origin) === originKey(f.origin as NonNullable<SourceFacts['origin']>)) : [];
-  const before = (f.versionOf ? sameLink.find(x => x.id === f.versionOf) : undefined) ?? sameLink.filter(x => whoseIs(x) === owner.trim().toLowerCase()).sort((a, b) => b.at - a.at)[0];
+  const before = f.versionOf ? sameLink.find(x => x.id === f.versionOf) : sameLink.filter(x => whoseIs(x) === owner.trim().toLowerCase()).sort((a, b) => b.at - a.at)[0];
+  if (f.versionOf && !before) throw new Error('Source access changed. Reopen the workbook.');
   const named = before && before.facts.named !== 'file' ? { name: before.facts.name, named: before.facts.named } : { name: suggestName(f.fileName, f.sheets), named: 'file' as const };
   /* …and it sits exactly where its file sits: the line and project of the version before, not of whatever conversation read it */
   const lineId = before ? before.lineId : f.lineId, projectId = before ? before.projectId : f.projectId;
@@ -249,7 +259,7 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
     ...(f.origin ? { origin: f.origin } : {}),
   };
   const s: ToolStudy = { id: uid(), tool: 'source', name: facts.name, ...(lineId ? { workspaceId: lineId } : {}), ...(projectId ? { projectId } : {}), facts: { source: facts } as unknown as ToolStudy['facts'], uses: [], startedAt: t, createdAt: t, updatedAt: t };
-  await putStudy(s);
+  await putStudy(s, undefined, checks);
   return (await allSources()).find(x => x.id === s.id);
 }
 

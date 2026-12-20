@@ -1,4 +1,6 @@
-// Two versions of a real synthetic Excel workbook. No model, network account or factory records.
+// Successive versions of a real synthetic Excel workbook. No model, network account or factory records.
+import assert from 'node:assert/strict';
+import XLSX from 'xlsx';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -120,6 +122,61 @@ try {
   const sameTimes = await freshness();
   ok(unchangedReads > beforeUnchanged && sameTimes.recalculatedAt === initialTimes.recalculatedAt, 'An unchanged workbook advances Checked without downloading or recalculating it');
   ok(await page.getByRole('status').filter({hasText:/Checked .*Recalculated /}).count() > 0, 'The live tracker shows both times');
+  // An in-flight download must not follow its source into a different customer.
+  // Correct the first Nights variance, then keep the later weekly update below
+  // independent so that focus-driven refresh still has a new file to discover.
+  const corrected=XLSX.read(remoteBytes,{type:'buffer'});
+  const shift=corrected.Sheets['Shift report'];
+  assert.equal(shift.B5.v,'Nights');
+  assert.equal(shift.F1.v,'Variance £');
+  shift.F5.v+=125;
+  remoteBytes=XLSX.write(corrected,{type:'buffer',bookType:'xlsx'});
+  remoteVersion='corrected';
+  const snapshot=()=>page.evaluate(async id=>{
+    const {allSources}=await import('/src/capabilities/data.ts');
+    const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
+    const {checkedAt,recalculatedAt,metrics}=await getStandingArtifact(id);
+    const sources=(await allSources()).filter(s=>s.facts.fileName==='Packing.xlsx')
+      .map(s=>({id:s.id,fileId:s.facts.fileId,client:s.facts.client,origin:s.facts.origin}))
+      .sort((a,b)=>a.id.localeCompare(b.id));
+    return {sources,checkedAt,recalculatedAt,metrics};
+  },artifactId);
+  const original=await snapshot();
+  const linked=original.sources.filter(s=>s.origin?.kind==='link' && !s.client);
+  assert.equal(linked.length,1);
+  const move=client=>page.evaluate(async ({id,client})=>{
+    const {patchStudy}=await import('/src/db.ts');
+    await patchStudy(id,s=>({facts:{...s.facts,source:{...s.facts.source,client}}}));
+  },{id:linked[0].id,client});
+  const refresh=page.getByRole('button',{name:'Refresh now'});
+  let resume;
+  heldRequest=new Promise(resolve=>{resume=resolve;});
+  const checking=page.waitForRequest('**/functions/v1/link');
+  try {
+    await refresh.click();
+    await checking;
+    await move('Third business');
+  } finally {
+    heldRequest=undefined;
+    resume();
+  }
+  await page.getByText(/Showing the last saved data/).waitFor();
+  assert.ok(await awaitValue(first.expected));
+  const moved=await snapshot();
+  const expected=structuredClone(original);
+  expected.sources.find(s=>s.id===linked[0].id).client='Third business';
+  assert.deepEqual(moved,expected,'The reassignment alone persists, without another edition or changed dashboard metrics or times');
+  await move(linked[0].client);
+  await refresh.click();
+  await page.getByText(/Live · Checked/).waitFor();
+  assert.ok(await awaitValue(first.expected+125),'The same correction can be retried after the original assignment is restored');
+  const retried=await snapshot();
+  assert.equal(retried.sources.length,original.sources.length+1);
+  assert.ok(retried.recalculatedAt>original.recalculatedAt);
+  const added=retried.sources.filter(s=>!original.sources.some(old=>old.id===s.id));
+  ok(added.length===1 && added[0].client===linked[0].client && added[0].origin?.kind==='link',
+    'Reassignment during refresh preserves the last verified figures and the correction is saved once under the restored assignment');
+
   const later=await register('remote');
   const beforeReads=linkReads;
   await page.evaluate(()=>{
@@ -129,7 +186,7 @@ try {
   });
   ok(await awaitValue(later.expected) && first.expected!==later.expected && linkReads>beforeReads,`A changed Excel file at the original URL updates Nights from ${first.expected} to ${later.expected}`);
   const changedTimes = await freshness();
-  ok(changedTimes.recalculatedAt > sameTimes.recalculatedAt, 'A changed workbook advances Recalculated');
+  ok(changedTimes.recalculatedAt > retried.recalculatedAt, 'A changed workbook advances Recalculated');
   await ask('Turn that graph into an HTML dashboard');
   await page.getByText(/already tracking its source in Artifacts/).waitFor();
   ok(await awaitValue(later.expected),'Requesting the dashboard again opens the live figures without quoting the old graph');

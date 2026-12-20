@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Linked Excel correction in flight · 20 December 2026
+
+A held response registered new bytes against a customer assigned after Refresh now. The live dashboard and background reader now carry the original assignment to registration. Validate it with the write, decline an unavailable parent and stage each reading independently. The manual news fallback also rechecks visibility. Keep existing weekly refresh, KPI baseline, offline and HTML checks. The live dashboard fixture adds a £125 Nights correction and an interrupted handoff. See #221 for release and verification. This is a repair to the existing room workflow.
+
 ## Type ahead and correct a weekly review · 20 December 2026
 
 On 2724c8b5 a follow-up typed during the first question’s IndexedDB write disappeared. Send now clears only the submitted draft if its edit revision and chat still match. Stop preserves an active editor and its reading position. A simultaneous screen refresh can share one read of the study list for the drawer, conversations, customer selector and notebook. A new microtask, data change, sync, decision or edit uses a fresh read. No cross-turn cache.

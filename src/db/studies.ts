@@ -56,10 +56,41 @@ export async function getStudy(id: ID): Promise<ToolStudy | undefined> {
   return s && live(s) ? s : undefined;
 }
 
-export async function putStudy(s: ToolStudy, phase?: MethodPlacement): Promise<void> {
+export interface StudyWriteChecks {
+  lineOwners?: ReadonlyMap<ID, string>;
+  guards?: ReadonlyMap<ID, (row: ToolStudy | undefined) => void>;
+}
+
+function studyWrite(db: Awaited<ReturnType<typeof getDB>>, checks?: StudyWriteChecks, placement = false) {
+  const stores: ('studies' | 'workspaces' | 'test_items')[] = ['studies'];
+  if (checks?.lineOwners?.size) stores.push('workspaces');
+  if (placement) stores.push('test_items');
+  return db.transaction(stores, 'readwrite');
+}
+
+// Read only named dependencies, under the same lock as the write.
+async function checkStudyInputs(tx: ReturnType<typeof studyWrite>, checks: StudyWriteChecks) {
+  if (checks.guards?.size) {
+    const studies = tx.objectStore('studies');
+    const guards = [...checks.guards];
+    const rows = await Promise.all(guards.map(([key]) => studies.get(key)));
+    guards.forEach(([, check], i) => check(rows[i]));
+  }
+  if (checks.lineOwners?.size) {
+    const lines = tx.objectStore('workspaces');
+    for (const [lineId, expected] of checks.lineOwners) {
+      const line = await lines.get(lineId);
+      if (!line || line.archived || (line.clientName?.trim() ?? '') !== expected)
+        throw new Error('Source access changed. Reopen the dashboard and try again.');
+    }
+  }
+}
+
+export async function putStudy(s: ToolStudy, phase?: MethodPlacement, checks?: StudyWriteChecks): Promise<void> {
   const db = await getDB();
-  const scoped = phase?.projectId === s.projectId && phase;
-  const tx = db.transaction(scoped ? ['studies', 'test_items'] : ['studies'], 'readwrite');
+  const scoped = phase && typeof phase === 'object' && phase.projectId === s.projectId && phase;
+  const tx = studyWrite(db, checks, !!scoped);
+  if (checks?.guards?.size || checks?.lineOwners?.size) await checkStudyInputs(tx, checks);
   const store = tx.objectStore('studies');
   const previous = await store.get(s.id), at = now();
   await store.put({ ...stampTalkDocuments(previous, s, at), updatedAt: at });
@@ -72,13 +103,9 @@ export async function putStudy(s: ToolStudy, phase?: MethodPlacement): Promise<v
  *  another lands is not lost between the read and the write. A related
  *  change (e.g. the chat holding a dashboard's attachments) commits with it. */
 export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: ToolStudy) => Partial<ToolStudy>),
-  related?: {
-    id: ID; patch: (cur: ToolStudy) => Partial<ToolStudy>;
-    lineOwners?: ReadonlyMap<ID, string>;
-    guards?: ReadonlyMap<ID, (row: ToolStudy | undefined) => void>;
-  }): Promise<void> {
+  related?: StudyWriteChecks & { id: ID; patch: (cur: ToolStudy) => Partial<ToolStudy> }): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(related?.lineOwners?.size ? ['studies','workspaces'] : ['studies'], 'readwrite');
+  const tx = studyWrite(db, related);
   const studies = tx.objectStore('studies');
   const cur = await studies.get(id);
   if (!cur || cur.deletedAt) { await tx.done; return; }
@@ -87,21 +114,7 @@ export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: Tool
   let next = {...cur,...p};
   let secondary: ToolStudy | undefined;
   if (related) {
-    // Check inputs under the same lock as both writes. Only read the
-    // dependencies named by this operation, never rewrite them.
-    if (related.guards?.size) {
-      const guards = [...related.guards];
-      const rows = await Promise.all(guards.map(([key]) => studies.get(key)));
-      guards.forEach(([, check], i) => check(rows[i]));
-    }
-    if (related.lineOwners?.size) {
-      const lines = tx.objectStore('workspaces');
-      for (const [lineId, expected] of related.lineOwners) {
-        const line = await lines.get(lineId);
-        if (!line || line.archived || (line.clientName?.trim() ?? '') !== expected)
-          throw new Error('Source access changed. Reopen the dashboard and try again.');
-      }
-    }
+    await checkStudyInputs(tx, related);
     const other = related.id === id ? next : await studies.get(related.id);
     if (!other || other.deletedAt) throw new Error('The related conversation is no longer available.');
     const changed = {...other,...related.patch(other)};

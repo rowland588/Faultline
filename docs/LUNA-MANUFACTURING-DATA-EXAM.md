@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## 20 December · a linked workbook moves during a held response
+
+The candidate for #359 registered a new edition under the reassigned customer and displayed Live during a held refresh. Moving the first upload in an earlier attempt left the link intact and was inconclusive. In `scripts/acceptance/luna-live-dashboard.mjs` change the actual link assignment while Refresh now waits. Assert the register, checked time, recalculation time and stored metrics remain unchanged except for the assignment itself. Restore it and retry the same bytes once. Nights variance should move from −£28,216.86 to −£28,091.86, then to −£58,035.38 on the later weekly file. Retain the first KPI baseline and offline fallback. One synthetic scenario with correlated checks. The endpoint is intercepted. No real tenant or provider evidence.
+
 ## 20 December · workbook reassigned during a correction
 
 One synthetic workflow failed on 2724c8b5. Upload Packing plan and Stop events for a synthetic bakery. Approve the overall customer summary, then move the original packing source to another customer during the read of the replacement. The app reported success. The first harness attempt looked up a suggested title instead of the file name and is incomplete. The repaired scenario must refuse the correction without changing the stored dashboard, conversation attachments or approved copy. Restore source placement, then retry and check the same dashboard and the independent original copy.

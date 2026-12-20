@@ -25,7 +25,7 @@ it('reuses the successful remote check time, stamps a forced unchanged read, and
   getStanding.mockImplementation(() => saved);
   patchArtifact.mockImplementation((_id, change) => (saved = change(saved)));
   allSources.mockResolvedValue([source]);
-  resolveId.mockResolvedValue({kind:'workbook'});
+  resolveId.mockResolvedValue({kind:'workbook',source});
   check.mockResolvedValue({newer:false,origin});
   askSource.mockResolvedValue({ok:true,id:'s1',name:'Packing',result:{}});
   const refresh = (force = false) => refreshDashboard({now:clock,conversationId:'conv'},'conv','a',false,force);

@@ -1,7 +1,8 @@
 import type { CapCtx, ColleagueWorkbook } from '../capabilities/types';
 import type { StagedDashboardFiles } from '../capabilities/workbook';
 import { allSources, artifactsInHand, askSource, resolveId, type Asked } from '../capabilities/data';
-import { getStudy, patchStudy } from '../db';
+import { sourceAccess } from '../lib/data/sourceAccess';
+import { getStudy, patchStudy, getWorkspace } from '../db';
 import { activeClientNow } from '../lib/activeClient';
 import { chartNow, checkSection, type Chart, type ConvReport, type DataResult } from '../lib/data/outputs';
 import { fileKey, sourceOf, type Source } from '../lib/data/sources';
@@ -74,12 +75,24 @@ function currentSource(id: string, sources: readonly Source[]): string {
 // version at most once every five minutes while the dashboard is visible.
 interface RemoteCheck { at: number; running: boolean; read: Promise<number> }
 const remoteChecks = new Map<string, RemoteCheck>();
+// Bind an in-flight request to the exact workbook that authorised it.
+async function linkedInput(source: Source, ctx: CapCtx) {
+  const line = source.lineId && !source.facts.client?.trim() ? await getWorkspace(source.lineId) : undefined;
+  const resolved = await resolveId(source.id, ctx);
+  if ('why' in resolved || resolved.kind !== 'workbook' || !resolved.source ||
+      sourceAccess(resolved.source) !== sourceAccess(source) || line?.archived)
+    throw new Error('Source access changed. Reopen the dashboard and try again.');
+  return {source, lineClient:line?.clientName?.trim() ?? ''};
+}
 async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
   const origin = source.facts.origin;
   if (!origin) throw new Error('This source has no file connection.');
-  const resolved = await resolveId(source.id, ctx);
-  if ('why' in resolved) throw new Error(resolved.why);
-  const key = JSON.stringify([ctx.conversationId, ctx.userId, fileKey(source)]);
+  const expected = await linkedInput(source, ctx);
+  const key = JSON.stringify([ctx.conversationId, ctx.userId, fileKey(source),expected.lineClient,source.projectId,source.facts.folderId]);
+  const recheck = async () => {
+    const current = await linkedInput(source,ctx);
+    if (current.lineClient !== expected.lineClient) throw new Error('Source access changed. Reopen the dashboard and try again.');
+  };
   const now = Date.now();
   const previous = remoteChecks.get(key);
   if (previous && (previous.running || (!force && now - previous.at < 300000))) return previous.read;
@@ -89,12 +102,15 @@ async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
     if (origin.kind === 'link') {
       const { linkNewerThan } = await import('../lib/fileLink/link');
       const result = await linkNewerThan(origin);
+      await recheck();
       if (!result.newer) {
         // Upgrade historical records after their first full check. A browser timestamp is never an HTTP validator.
         if (JSON.stringify(origin.validator) !== JSON.stringify(result.origin.validator) || !!origin.privateMicrosoft !== !!result.origin.privateMicrosoft) {
           await patchStudy(source.id, cur => {
-            const current = sourceOf(cur)?.facts;
-            if (current?.origin?.kind !== 'link' || current.origin.url !== origin.url || current.origin.hash !== origin.hash) return {};
+            const registered = sourceOf(cur);
+            const current = registered?.facts;
+            if (!registered || current?.origin?.kind !== 'link' || sourceAccess(registered) !== sourceAccess(source))
+              throw new Error('Source access changed. Reopen the dashboard and try again.');
             return { facts: { ...cur.facts, source: { ...current, origin: result.origin } } };
           });
         }
@@ -104,10 +120,12 @@ async function checkRemote(source: Source, ctx: CapCtx, force: boolean) {
     } else {
       const { newerThan, download } = await import('../lib/microsoft/graph');
       const result = await newerThan(origin);
+      await recheck();
       if (!result.newer) return;
       change = await download({ ...result.item, name: source.facts.fileName }, origin.path);
+      await recheck();
     }
-    const reading = await readQuietly(change.file, { origin: change.origin, versionOf: source.id, client: source.facts.client, lineId: source.lineId, projectId: source.projectId });
+    const reading = await readQuietly(change.file, { origin: change.origin, versionOf: source.id, expected, client: source.facts.client, lineId: source.lineId, projectId: source.projectId });
     if (!reading) throw new Error('The linked file changed, but its new version could not be read.');
   };
   const entry: RemoteCheck = { at: now, running: true, read: check().then(() => {
@@ -658,10 +676,11 @@ export async function connectDashboardWorkbook(ctx: CapCtx, cid: string, aid: st
   if (!bound.length) throw new Error('This workbook is no longer used by the dashboard.');
   const { fetchLink } = await import('../lib/fileLink/link');
   const { readQuietly } = await import('./readQuietly');
-  const file = await fetchLink(url);
   const original = (await allSources()).find(s => s.id === binding || s.facts.fileId === binding);
   const birth = artifact.conversationId || cid;
-  const linked = await readQuietly(file.file, { origin: file.origin, conversationId: birth, client: original?.facts.client ?? artifact.recipe.client, lineId: original?.lineId, projectId: original?.projectId });
+  const expected = original ? await linkedInput(original,{...ctx,conversationId:birth}) : undefined;
+  const file = await fetchLink(url);
+  const linked = await readQuietly(file.file, { expected, origin: file.origin, conversationId: birth, client: original?.facts.client ?? artifact.recipe.client, lineId: original?.lineId, projectId: original?.projectId });
   if (!linked) throw new Error('I could not read that Excel workbook.');
   for (const b of bound) {
     const { sheet, ...q } = b.query as Partial<Query>;

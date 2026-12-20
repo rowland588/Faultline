@@ -185,6 +185,21 @@ describe('the register: a linked file is one file, however many times it has bee
   const link = (hash: string, url = 'https://1drv.ms/x/shift') => ({ kind: 'link' as const, url, service: 'onedrive' as const, said: 'OneDrive', host: '1drv.ms', path: 'shift report.xlsx', hash, modifiedAt: 0, checkedAt: 0 });
   const reading = (i: number, o: Record<string, unknown> = {}) => ({ fileId: `wb-shift-${i}`, fileName: 'shift report.xlsx', kind: 'workbook' as const, bytes: 10 + i, status: 'ready' as const, origin: link(`h${i}`), ...o });
 
+  it('refuses a pending version when its exact parent moved, went into the bin or changed link', async () => {
+    const { data, db, ctx } = await seed();
+    const source = await data.registerFile(ctx(),reading(0,{client:'Mill'}));
+    if (!source) throw new Error('Fixture workbook missing');
+    await data.registerFile(ctx(),reading(1,{client:'Mill'}));
+    const next = reading(2,{client:'Mill',versionOf:source.id,expected:{source,lineClient:''}});
+    for (const change of [{client:'Foundry'},{inBinAt:T0},{origin:link('new','https://1drv.ms/x/elsewhere')}]) {
+      await db.patchStudy(source.id,s=>({facts:{...s.facts,source:{...source.facts,...change}} as never}));
+      await expect(data.registerFile(ctx(),next)).rejects.toThrow(/Source access changed/);
+      expect((await data.allSources()).some(x=>x.facts.fileId===next.fileId)).toBe(false);
+    }
+    await db.patchStudy(source.id,s=>({facts:{...s.facts,source:source.facts} as never}));
+    expect((await data.registerFile(ctx(),next))?.facts.client).toBe('Mill');
+  });
+
   it('thirteen readings of one link are ONE file to list_sources and to resolve_source — and the customer’s other file is still said', async () => {
     const { data, reg, ctx } = await seed();
     vi.useFakeTimers({ toFake: ['Date'] });

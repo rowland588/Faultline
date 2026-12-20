@@ -17,6 +17,7 @@ import { download, newerThan, SignInNeeded } from '../lib/microsoft/graph';
 import { useClientScope } from '../lib/activeClient';
 import { useRoute } from '../state/useRoute';
 import { Icon } from '../ui/Icon';
+import { sourceAccess } from '../lib/data/sourceAccess';
 import { filesInHand } from './filesInHand';
 import { keepUp, readNews, readStamps, readTold, writeStamp, writeTold, type InHand, type News } from './keepUp';
 import { changedOf } from './knows';
@@ -90,7 +91,11 @@ export function KeepUpNews({ onRead, onShow }: {
       });
       if (r.told.length) { writeTold(r.told); await showTold(); }
       /* what she already said and the person has not answered stays; a file newly changed that she could not read joins it */
-      if (live.current && r.left.length) setNews(was => [...was.filter(x => !r.left.some(n => n.key === x.key)), ...r.left]);
+      if (live.current && r.left.length) {
+        const current = await filesInHand();
+        const available = r.left.filter(n => current.some(s => s.whose === n.source.whose && sourceAccess(s) === sourceAccess(n.source)));
+        if (live.current) setNews(was => [...was.filter(x => !r.left.some(n => n.key === x.key)), ...available]);
+      }
       if (live.current && r.told.length) setNews(was => was.filter(x => !r.told.some(t => t.key === x.key)));
     };
     const look = () => { looking = (looking ?? Promise.resolve()).then(run).catch(() => undefined); };
@@ -106,9 +111,11 @@ export function KeepUpNews({ onRead, onShow }: {
   const read = async (n: News) => {
     setWhy(''); setBusy(n.key);
     try {
-      if (n.kind === 'link') onRead(n.file, n.origin, n.source.whose || undefined);
-      else { const got = await download({ ...n.item, name: n.source.facts.fileName }, n.origin.path); onRead(got.file, got.origin, n.source.whose || undefined); }
+      const got = n.kind === 'link' ? n : await download({ ...n.item, name: n.source.facts.fileName }, n.origin.path);
+      const available = (await filesInHand()).some(s => s.whose === n.source.whose && sourceAccess(s) === sourceAccess(n.source));
       setNews(all => all.filter(x => x.key !== n.key));
+      if (available) onRead(got.file, got.origin, n.source.whose || undefined);
+      else setWhy('Source access changed. Reopen the workbook.');
     } catch (e) {
       setWhy(e instanceof SignInNeeded ? 'Sign in to Microsoft first — Luna’s ＋ › Connect.' : e instanceof Error ? e.message : String(e));
     } finally { setBusy(''); }
