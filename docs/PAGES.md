@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Continue a long chat · 20 December 2026
+
+Open an existing conversation, send another question and scroll up during the reply. The reading position stays put. Older replies load their action controls when you open Actions for this reply. Check Create action, close and reopen the menu, then return to the composer. Switch customers and confirm the next question uses only the files and terms available in that workspace.
+
 ## Issue a study from a saved tree · 19 December 2026
 
 In Luna, open a tree and ask for a line study for branch 1.2. Check the branch shown above the draft. Revise the columns, save, reopen and use Print or revise. Return a sheet checks a photographed edition against the saved tree. Confirm the entries before filing to Evidence. Ask “What came back on branch 1.2?” for the checked result. Printed units apply to each column. Grams and kilograms stay separate.

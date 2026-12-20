@@ -47,6 +47,16 @@ ok(/Morning|Hello|Evening|good to (meet|see) you|I'm Luna|What are we on/i.test(
 ok(helloMs < 2500, `1 hello — first words in ${helloMs} ms, not a gateway wait`);
 ok(!(await page.locator('[data-ai-steps]').count()), '1 hello — no capability steps under the answer');
 
+const savedGreeting = await page.evaluate(async () => {
+  const db = await import('/src/db.ts');
+  const {isConversation} = await import('/src/colleague/conversation.ts');
+  const chat = (await db.listAllStudies()).find(s => isConversation(s) && s.facts.turns?.[0]?.text === 'Hello Luna');
+  const [question, reply] = chat?.facts.turns ?? [];
+  return !!question?.workBrief && question.workBrief.operation === question.id &&
+    reply?.inReplyTo === question.id && reply.byCode && reply.timing?.rounds === 0 && chat.facts.turns.length === 2;
+});
+ok(savedGreeting, 'first greeting and local answer are linked and saved exactly once');
+
 const beforeChit = asks.length;
 await send('How are you?');
 await answered(2);

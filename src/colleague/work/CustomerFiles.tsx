@@ -1,5 +1,5 @@
 import {SaveEvidence} from './SaveEvidence';
-import {registeredSource} from '../../lib/data/sources';
+import {registeredSource,sourcesOf} from '../../lib/data/sources';
 import {WorkbookRow,type BookEntry} from './WorkbookRow';
 import type {FilingSource} from './collection';
 import {figures} from './continuity';
@@ -10,12 +10,12 @@ import {standardHref} from '../../tools/linestandard/standard';
 import {analyse} from '../../tools/linebalance/capacity';
 import {shortSays} from '../../tools/linebalance/capacitySays';
 import {studyHref} from '../../lib/studyLinks';
-import {handScope} from '../../capabilities/hand';
+import {handSnapshot} from '../../capabilities/hand';
 import {isNote,captureLabel} from '../note';
-import {allProjects,listAllStandards,listAllStudies,listWorkspaces,onDataChange} from '../../db';
+import {allProjects,listAllStandards,onDataChange} from '../../db';
 import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
-import {outputsOfConversation,sourcesInHand} from '../../capabilities/data';
+import {outputsOfConversation,standingOf} from '../../capabilities/data';
 import {isConversation,conversationTitle,factsOfConversation} from '../conversation';
 import {customerOfFolder,folderIdOf,folderTitle,isLunaFolder,type LunaFolderFacts} from '../lunaFolder';
 import {standingArtifacts} from '../htmlArtifacts';
@@ -27,8 +27,11 @@ export function belongsTo(client:string,...owners:(string|undefined)[]){
   return !!named.length && named.every(name=>name===customerKey(client));
 }
 export async function customerFiles(client:string,includeRemoved=false,filing=false){
-  const [studies,lines,files,scope,projects,standards]=await Promise.all([listAllStudies(),listWorkspaces(),sourcesInHand(),handScope(),allProjects(),listAllStandards()]);
+  const [{studies,lines,scope,active},projects,standards]=await Promise.all([handSnapshot(),allProjects(),listAllStandards()]);
   if(customerKey(scope.client)!==customerKey(client))return [];
+  // Use the same source visibility rules as sourcesInHand without reloading
+  // either store. Recheck the active customer independently before returning.
+  const files=sourcesOf(studies).filter(file=>standingOf(file,active,scope.lineClient).in);
   const live=studies.filter(s=>!s.deletedAt && s.facts && !(s.facts as {archivedChat?:boolean}).archivedChat);
   // A folder can have a separate method project. Keep all its attributions
   // together, including when checking the children of that folder.

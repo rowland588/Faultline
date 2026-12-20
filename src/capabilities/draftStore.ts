@@ -1,9 +1,9 @@
 /* THE CONVERSATION'S DRAFTS, KEPT — facts.drafts on the AI Mode conversation (a `talk` study with facts.colleague), read and written
  * back from the stored row so nothing written meanwhile is lost. Shared by the tool drafts (./build) and the factory drafts
  * (./factoryBuild). */
-import { allPaceLines, getProject, getStudy, listAllStudies, patchStudy } from '../db';
+import { allPaceLines, getProject, getStudy, patchStudy } from '../db';
 import { mayEdit } from './access';
-import { handScope, readOutOfHand } from './hand';
+import { handSnapshot, readOutOfHand } from './hand';
 import { canReviewCustomers } from './ownerReview';
 import { archivedKeys, customerKey } from '../lib/customers';
 import { currentThread, factsOfConversation, isConversation } from '../colleague/conversation';
@@ -59,7 +59,7 @@ export async function projectDocumentDrafts(ctx: CapCtx, here: ToolStudy, projec
   if (!project || (here.ownerId && here.ownerId !== ctx.userId)) return [];
   const record = await getProject(project);
   if (!record || record.deletedAt || record.archivedAt || await readOutOfHand({projectId: project}, ctx)) return [];
-  const [studies, scope, ownerReview] = await Promise.all([listAllStudies(), handScope(), canReviewCustomers(ctx)]);
+  const {studies, scope} = await handSnapshot();
   const active = {client: scope.client, clients: scope.clients, archived: archivedKeys(scope.archived)};
   const hereFolder = folderIdOf(here);
   const byId = new Map(studies.map(s => [s.id, s]));
@@ -76,12 +76,15 @@ export async function projectDocumentDrafts(ctx: CapCtx, here: ToolStudy, projec
     if (folderId && (!folder || (folder.facts as {projectArchivedAt?: number}).projectArchivedAt)) continue;
     if (hereFolder && folderId !== hereFolder) continue;
     const sourceCustomer = customer(s);
-    if ((from && sourceCustomer && sourceCustomer !== from) ||
-        (!ownerReview && !standingOfNamed(sourceCustomer, active, customerKey).in)) continue;
+    if (from && sourceCustomer && sourceCustomer !== from) continue;
+    const inCustomer = standingOfNamed(sourceCustomer, active, customerKey).in;
     for (const d of draftsOf(s)) {
-      if (d.kind === 'doc' && d.scope.projectId === project && (ownerReview || !d.scope.lineId || scope.line(d.scope.lineId))) {
-        found.push({s, d});
-      }
+      if (d.kind !== 'doc' || d.scope.projectId !== project) continue;
+      // Only an otherwise eligible draft outside the current scope needs
+      // server verification. The owner check is shared within this request.
+      const inScope = inCustomer && (!d.scope.lineId || scope.line(d.scope.lineId));
+      if (!inScope && !await canReviewCustomers(ctx)) continue;
+      found.push({s, d});
     }
   }
   return found;

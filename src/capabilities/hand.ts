@@ -19,14 +19,27 @@
 import { canReviewCustomers } from './ownerReview';
 import type { CapCtx } from './types';
 import { getProject, getSnag, getStudy, getWorkspace } from '../db';
-import { chosenClient, clientScope, type ClientScope, type Placed } from '../lib/activeClient';
+import { PERSONAL, chosenClient, clientScope, type ClientScope, type Placed } from '../lib/activeClient';
 import { archivedKeys, customerKey, customersOf } from '../lib/customers';
 
-/** The scope the app's own pages filter by, read once. */
-export async function handScope(): Promise<ClientScope> {
+/** Read once per load. Callers listing files can scope them from the same rows.
+ * The raw rows include other customers and must be filtered before display. */
+export async function handSnapshot() {
   const db = await import('../db');
   const [lines, jobLines, studies] = await Promise.all([db.listWorkspaces(), db.allPaceLines(), db.listAllStudies()]);
-  return clientScope(lines, jobLines, chosenClient(), customersOf(lines, studies));
+  const stored = chosenClient();
+  const scope = clientScope(lines, jobLines, stored, customersOf(lines, studies));
+  const active = {
+    personal: stored === PERSONAL, client: scope.client, several: scope.several,
+    clients: scope.customers.map(c => c.name), archived: archivedKeys(scope.archived),
+  };
+  return { lines, jobLines, studies, scope, stored, active };
+}
+
+export type HandSnapshot = Awaited<ReturnType<typeof handSnapshot>>;
+
+export async function handScope(): Promise<ClientScope> {
+  return (await handSnapshot()).scope;
 }
 
 /** Can anything be out of hand at all? Not with one customer and none archived — the common case, answered without reading a record. */

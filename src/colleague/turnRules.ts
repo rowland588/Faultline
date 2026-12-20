@@ -10,6 +10,7 @@
  *   usedOf        a step as the conversation keeps it under the turn
  *
  * Pure but for the conversation record it reads and writes (db). */
+import { handSnapshot } from '../capabilities/hand';
 import { recallHistory } from '../capabilities/recallScope';
 import { recentLines } from './recall';
 import { myOrgRole } from '../org/orgRole';
@@ -18,7 +19,7 @@ import { ORG_ROLES, roleName } from '../org/organisation';
 import { greetName } from '../lib/greetName';
 import { readBrand } from '../lib/brand';
 import { personSaid } from './person';
-import { getProject, getStudy, listAllStudies, patchStudy } from '../db';
+import { dataVersion, getProject, getStudy, patchStudy } from '../db';
 import type { ToolStudy } from '../lib/study';
 import { capabilityByName, runCall } from '../capabilities/registry';
 import { inAgreedScope } from '../capabilities/scope';
@@ -42,10 +43,10 @@ import { pictureNow } from './picture';
 import { walkPhotoLine } from './liveWalk';
 import { worldNow } from './world';
 import { connectionHealthNow } from './connectionHealth';
-import { notebookText, readNotebooks } from './notebook';
+import { notebookOf, notebookText, readNotebooks } from './notebook';
 import { businessFocus } from '../capabilities/businessKnowledge';
 import { getWorkspace } from '../db/workspaces';
-import { activeClientNow } from '../lib/activeClient';
+import { activeClientNow, chosenClient } from '../lib/activeClient';
 import type { ColleagueWorkbook } from '../capabilities/types';
 import type { WalkFacts } from '../lib/walk';
 import { chartViews, chartWorth, graphsRequested, offerWorth } from './autoChart';
@@ -104,7 +105,13 @@ export async function notebookFor(threads: readonly Thread[]): Promise<string> {
  *  workbooks; AI Mode adds what is on the screen beside her and the photos' labels. */
 type FocusOpts = NonNullable<Parameters<typeof focusText>[1]>;
 export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'screen' | 'names' | 'photos' | 'placeKind'> & { preferredName?: string } = {}, ctx?: CapCtx): Promise<string> {
-  const study = (await getStudy(cid)) as ToolStudy;
+  // One turn, one set of local rows. All downstream readers still perform
+  // their own visibility checks. Never retain these rows between turns.
+  const version = dataVersion();
+  const customer = chosenClient();
+  const [study, snapshot, vv] = await Promise.all([getStudy(cid), handSnapshot(), import('../lib/visits')]);
+  if (!study) throw Error('The conversation is unavailable.');
+  const { studies, active: ac } = snapshot;
   const f = factsOfConversation(study);
   const wf = f as WalkFacts;
   const projectId = f.projectId ?? f.folderId;
@@ -115,19 +122,8 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
   /* what changed in a file is told as news for a few days, and marked while her note of it is still up on this device (keepUp readTold) */
   /* independent reads together so the first work round does not wait on files then notebook then Today in a line */
   const picked = (f as { ownerSource?: { id: string; userId: string } }).ownerSource;
-  const [visible, nb, ac, studies, connectionHealth] = await Promise.all([
-    sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }),
-    projectId ? undefined : notebookFor(f.threads ?? []),
-    activeClientNow(),
-    listAllStudies(),
-    projectId ? undefined : connectionHealthNow().catch(() => undefined),
-  ]);
-  const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
-  const knownFiles = filesKnown(newestFiles(visible), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
-  const files = selected ? [`Selected file: ${sourceSaid(selected)}. Use this source for follow-up questions.`, ...knownFiles] : knownFiles;
   /* THE CLIENT THE PERSON IS IN (C1) — said when the lines name more than one, so a talk at a business's page is that business's */
   /* THE VISIT IN HAND (C6, lib/visits) — the customer and the visit always said, so a new business with no line is still in hand */
-  const vv = await import('../lib/visits');
   const v = vv.visitForCustomer(vv.visitsOf(studies), vv.storedVisit(), ac.client);
   const visit = v && !projectId ? { client: v.client, ...(v.site ? { site: v.site } : {}), day: vv.visitDayLong(v), since: new Date(v.startedAt).toTimeString().slice(0, 5), ...(v.brief ? { brief: v.brief } : {}) } : null;
   /* WHO SHE IS TALKING TO (colleague/person): the person and their practice (Your brand), their capacity — independent, or a member
@@ -149,27 +145,41 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     engagement?.shiftWatch ? 'OEE tracking is active. Use project_kpi to compare its baseline and latest source.' : '',
   ].filter(Boolean).join('\n') : undefined;
   /* a Luna project keeps the line picture when the customer matches; another customer's lines stay out */
-  const standingNow = (!projectId || projectVisible)
-    ? await pictureNow(Date.now(), projectVisible && client ? client : undefined).catch(e => { console.warn('what stands now could not be read', e); return undefined; })
-    : undefined;
-  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
   const who: CapCtx = { now: Date.now(), conversationId: cid, ...ctx, userId: ctx?.userId ?? study.ownerId };
-  const opId = await documentProject(who, study);
-  let carriedDrafts: string[] | undefined;
-  if (opId && study && isConversation(study)) {
-    const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
-    const here = new Set((f.drafts ?? []).map(d => d.id));
-    const open = rows.map(row => row.d).filter(d => d.status === 'draft' && !here.has(d.id));
-    const method = project && !project.deletedAt && !project.archivedAt ? projectMethodLabel(project) : undefined;
-    const said = carriedDraftLines(open, method);
-    if (said.length) carriedDrafts = said;
-  }
+  const readDrafts = async () => {
+    const opId = await documentProject(who, study);
+    if (opId && study && isConversation(study)) {
+      const [rows, project] = await Promise.all([projectDocumentDrafts(who, study, opId), getProject(opId)]);
+      const here = new Set((f.drafts ?? []).map(d => d.id));
+      const open = rows.map(row => row.d).filter(d => d.status === 'draft' && !here.has(d.id));
+      const method = project && !project.deletedAt && !project.archivedAt ? projectMethodLabel(project) : undefined;
+      const said = carriedDraftLines(open, method);
+      if (said.length) return said;
+    }
+  };
+  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
+  const [visible, line, connectionHealth, standingNow, carriedDrafts, history] = await Promise.all([
+    sourcesForChat({ ...ctx, now: Date.now(), conversationId: cid }, snapshot),
+    lineId ? getWorkspace(lineId) : undefined,
+    projectId ? undefined : connectionHealthNow(Date.now(), snapshot).catch(() => undefined),
+    !projectId || projectVisible
+      ? pictureNow(Date.now(), projectVisible && client ? client : undefined, { ...snapshot, version })
+          .catch(e => { console.warn('what stands now could not be read', e); return undefined; })
+      : undefined,
+    readDrafts(),
+    recallHistory(studies, study, ctx?.userId, snapshot),
+  ]);
+  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
+  const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
+  const knownFiles = filesKnown(newestFiles(visible), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
+  const files = selected ? [`Selected file: ${sourceSaid(selected)}. Use this source for follow-up questions.`, ...knownFiles] : knownFiles;
   /* WHAT THE BUSINESS IS (lib/businessKnowledge): the line's customer, else the visit, else the customer in hand.
      A Luna project is skipped, as the notebook is. Nothing kept, and not a new customer on a visit, stays quiet. */
-  const lineId = currentThread(f.threads ?? [])?.scope.lineId;
-  const lineClient = lineId ? (await getWorkspace(lineId))?.clientName?.trim() ?? '' : '';
+  const lineClient = line?.clientName?.trim() ?? '';
+  const notebookClient = lineId ? lineClient : ac.client;
+  const nb = projectId ? undefined : notebookText(notebookOf(studies, ''), notebookClient ? notebookOf(studies, notebookClient) : undefined);
   const bizClient = projectId ? '' : (lineClient || v?.client || ac.client);
-  const works = bizClient ? await businessFocus(bizClient, !!v) : '';
+  const works = bizClient ? await businessFocus(bizClient, !!v, snapshot) : '';
   /* HER WORLD — the open note and the method in one picture, so a note sees the fields and a later chat sees what is still empty */
   let world = '';
   try {
@@ -192,7 +202,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
       ...(worldCustomer ? { customer: worldCustomer } : {}),
       ...(noteBits.length ? { note: noteBits.join('\n') } : {}),
       ...(visible.length ? { files: visible.map(s => s.facts.name || s.facts.fileName).filter(Boolean) } : {}),
-      studies,
+      snapshot,
       ...(folder && projectVisible ? { folder } : {}),
     });
   } catch (e) { console.warn('her world could not be read', e); }
@@ -204,7 +214,7 @@ export async function conversationFocus(cid: string, extra: Pick<FocusOpts, 'scr
     sections: onScreen.sections.map((s, i) => `${i + 1}. “${s.heading}” [${s.id}, ${s.kind}]`).join('; '),
   } : undefined;
   /* PAST CONVERSATIONS AND WALKS (10 December, colleague/recall): the newest few, so she knows where things were left */
-  const history = await recallHistory(studies, study, ctx?.userId);
+  if (customer !== snapshot.stored || chosenClient() !== customer) throw Error('The selected customer changed. Ask again in the current workspace.');
   const recent = recentLines(history.studies, Date.now(), cid, 6);
   return focusText(f.threads ?? [], { ...(recent.length ? { recent } : {}), ...(world ? { world } : {}), ...(f.note ? { note: true } : {}), ...(person ? { person } : {}), ...(f.room?.length ? { room: f.room } : {}), ...(picture ? { picture } : {}), ...(nb ? { notebook: nb } : {}), ...(works ? { works } : {}), ...(projectId ? (projectVisible && client ? { client } : {}) : ac.several || ac.client ? { client: ac.client } : {}), visit, ...extra, ...(present ? { present } : {}), ...(carriedDrafts ? { carriedDrafts } : {}), outputs: outputsText(o), files, ...(wf.position ? { position: wf.position } : {}), trail: wf.walk ?? [], drafts: f.drafts ?? [], imports: (f as { imports?: { id: string; name: string; rows: unknown[] }[] }).imports ?? [], workbooks: (f as { workbooks?: ColleagueWorkbook[] }).workbooks ?? [] });
 }

@@ -32,7 +32,9 @@ for (const width of [390, 320]) {
   ok(bounds.length === 3 && bounds.every(([left,top,right,bottom]) => left >= 0 && right <= width && bottom <= 844 && top >= 0) && bounds.every(b => Math.abs(b[1] - bounds[0][1]) <= 3), width + 'px · Mic, Talk and Send fit on one row', JSON.stringify(bounds));
   if (width === 390 && process.env.LUNA_CHAT_SCREENSHOT) await page.screenshot({ path: process.env.LUNA_CHAT_SCREENSHOT });
 }
+ok(await reply.locator('[data-action-follow-up]').count() === 0, 'unopened reply menus do not mount action editors');
 await reply.getByLabel('Actions for this reply').click();
+await reply.getByRole('button', {name:'Create action', exact:true}).waitFor();
 ok(await reply.getByRole('button',{ name:'Create action', exact:true }).isVisible(), 'reply actions are available on demand');
 const menu = page.locator('.nv-top [data-luna-menu] .part-menu-b');
 await menu.click();

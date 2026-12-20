@@ -30,7 +30,7 @@ import type { Query, QueryResult } from '../lib/workbook/query';
 import { derivedAt, derivedSaid } from '../lib/workbook/derive';
 import { DEFAULT_QUERY_GROUPS, LIMIT_MAX, blocksSaid, keptGroups } from '../lib/workbook/groups';
 import { canReviewCustomers } from './ownerReview';
-import { handScope, readOutOfHand } from './hand';
+import { handScope, readOutOfHand, type HandSnapshot } from './hand';
 import type { ToolStudy } from '../lib/study';
 import { uid } from '../lib/ids';
 import { isoDay } from '../lib/weeks';
@@ -124,8 +124,17 @@ export async function sourcesInHand(): Promise<Source[]> {
   return all.filter(s => standingOf(s, h.ac, h.lineClient).in);
 }
 /** This chat's files (and its Luna project's library). Without a conversation, the customer in hand's — keep-up, tests. */
-export async function sourcesForChat(ctx: CapCtx): Promise<Source[]> {
-  const [all, h, scope] = await Promise.all([allSources(), handNow(), chatScopeOf(ctx)]);
+export async function sourcesForChat(ctx: CapCtx, snapshot?: HandSnapshot): Promise<Source[]> {
+  // Share only this read's input rows. Chat membership, owner selection and
+  // the server-verified archive exception are checked on every invocation.
+  const [all, h, scope] = await Promise.all([
+    snapshot ? sourcesOf(snapshot.studies) : allSources(),
+    snapshot ? {
+      ac: snapshot.active,
+      lineClient: snapshot.scope.lineClient,
+    } : handNow(),
+    chatScopeOf(ctx),
+  ]);
   if (!scope) return all.filter(s => standingOf(s, h.ac, h.lineClient).in);
   const attached = filesInScope(all, scope);
   const visible = attached.filter(s => standingOf(s, h.ac, h.lineClient).in);
