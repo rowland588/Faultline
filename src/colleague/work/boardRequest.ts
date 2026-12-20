@@ -24,6 +24,20 @@ export function packRequest(cmd:string,revising:boolean,saved:boolean){
   if(revising||pages.test(request)&&/^(?:edit|shorten|change|update|revise|rewrite|simplify|amend)\b/i.test(request))return 'revise';
 }
 
+// A saved board is a source. Only a direct instruction naming it can
+// bring an edition into chat. Never infer a source from a prior reply.
+export function savedBoardRequest(words:string){
+  const cmd=normal(words);
+  if(privateBoundary(cmd)||/\b(?:don['’]t|do not|not yet|without changing|private|off[- ](?:the[- ])?record|publish|send|email|share|files?|pictures?|photos?|uploaded|attached|screenshots?|workbooks?|delete|discard|approve|save)\b/i.test(cmd))return;
+  const board=/\b(?:saved|existing|(?:current|latest)(?: saved)?) (?:tier[ -]?(\d+) )?white[ -]?board\b/i.exec(cmd);
+  if(!board)return;
+  const before=cmd.slice(0,board.index);
+  if(!/^(?:(?:please|(?:can|could|would) you|i (?:want|need) (?:you )?to)[, ]+)*(?:edit|amend|change|correct|update|revise|simplify|rework|redesign|adjust)\b/i.test(before)&&
+    !/^(?:on|for|in|under) .+[, ]+(?:please )?(?:edit|amend|change|correct|update|revise|simplify|rework|redesign|adjust)\b/i.test(before))return;
+  const reference=/\b(?:on|for|under|at|in)?\s*(?:branch|condition|step)\s+\d+(?:\.\d+)*\s+(?:of|on|in|under)\s+(?:the |my |our )?([^,;!?\n]+?)\s+lever\s*tree\b/i.exec(cmd);
+  return {title:reference?.[1].trim(),tier:board[1],latest:/^(?:current|latest)\b/i.test(board[0])};
+}
+
 // An existing conversation needs an explicit reference to its brief.
 // "Board" alone could be a dashboard or a board of directors.
 export function continuedBoardRequest(words:string){

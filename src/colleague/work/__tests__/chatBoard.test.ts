@@ -1,7 +1,8 @@
 import {describe,expect,it,vi} from 'vitest';
 import {newConversation,type ColleagueTurn} from '../../conversation';
 import {chatBoardBrief,sameBrief,boardClient} from '../chatBoard';
-import {continuedBoardRequest} from '../workspaceDraft';
+import {savedBoardRequest} from '../boardRequest';
+import {continuedBoardRequest,homeDesignRequest} from '../workspaceDraft';
 import {getStudy} from '../../../db';
 import {activeClientNow} from '../../../lib/activeClient';
 
@@ -75,5 +76,29 @@ describe('A board from ordinary conversation',()=>{
       vi.mocked(activeClientNow).mockResolvedValueOnce({...active,...patch});
       expect(await open()).toBeUndefined();
     }
+  });
+});
+
+describe('Revising a saved whiteboard',()=>{
+  const words='Could you update the saved whiteboard on branch 1.1 of the Shift basics Lever Tree? Change Waste (kg) to Waste (g).';
+  it('accepts an explicit edit without carrying chat history or trainer content',async()=>{
+    const row=record(old);
+    const source=chatBoardBrief(row,'me','Plant',words)!;
+    expect(source.brief).toBeUndefined();
+    expect(JSON.stringify(source)).not.toContain('Private');
+    expect(homeDesignRequest(words)).toBe(true);
+    expect(savedBoardRequest('On branch 1.1 of the Shift basics Lever Tree, revise the latest whiteboard.')).toEqual({title:'Shift basics',latest:true});
+    vi.mocked(activeClientNow).mockResolvedValue({client:'Plant',clients:['Plant'],several:false,archived:new Set<string>()});
+    vi.mocked(getStudy).mockResolvedValueOnce(row);
+    expect(await boardClient('chat','me','Plant',words,source)).toBe('Plant');
+    for(const patch of [{updatedAt:row.updatedAt+10},{ownerId:'someone'},{projectId:'private'},{closedAt:2}]){
+      vi.mocked(getStudy).mockResolvedValueOnce({...row,...patch});
+      expect(await boardClient('chat','me','Plant',words,source)).toBeUndefined();
+    }
+  });
+  it('keeps advice and external actions outside the revision path',()=>{
+    for(const text of ['What would you change on the saved whiteboard?', 'Do not revise the saved whiteboard',
+      'Revise the saved whiteboard using the uploaded photo','Email the saved whiteboard','Edit the saved whiteboard for another customer'])
+      expect(savedBoardRequest(text),text).toBeUndefined();
   });
 });

@@ -21,7 +21,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
   saving?:boolean;
   remember?:()=>void;draft?:TalkDraft;branches?:BranchFacts;scope?:string;
-  quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:(signal?:AbortSignal)=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
+  quickReview?:(command:string,raw?:string)=>string|undefined;checkSnapshot?:(signal?:AbortSignal,question?:string)=>Promise<boolean>;daily?:ReturnType<typeof recall>;book?:Notebook;brief?:string;work?:{entry:string;apply:(next:Plan,name:string,progress:string)=>void};
   plan:Plan;title:string;selected:string;apply?:(next:Plan,id:string)=>void;
   privateWork?:(id:string,text:string)=>Promise<void>;undo?:()=>void;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;
 }){
@@ -132,7 +132,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
     try{
       if(checkSnapshot){
         let valid=false;
-        try{valid=await checkSnapshot(controller.signal);}catch{ /* An unavailable snapshot also blocks this request. */ }
+        try{valid=await checkSnapshot(controller.signal,question);}catch{ /* An unavailable snapshot also blocks this request. */ }
         if(!isCurrent())return;
         if(!valid){
           setInfo(scope?'Saved work changed or is unavailable. Refresh before continuing.':'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
