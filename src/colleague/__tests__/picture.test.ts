@@ -99,8 +99,9 @@ describe('read from the records — one number with the Today page, and only the
 
   it('reads the action register once across multiple project boards in a cold briefing', async () => {
     const { db, pic } = await seed();
-    await db.createProject('Heat loss', 'blue', undefined, undefined, 'board');
+    const heat = await db.createProject('Heat loss', 'blue', undefined, undefined, 'board');
     await db.createProject('Film feed', 'green', undefined, undefined, 'board');
+    const lookups = vi.spyOn(IDBObjectStore.prototype, 'get');
     const scans = vi.spyOn(IDBObjectStore.prototype, 'getAll');
     const indexed = vi.spyOn(IDBIndex.prototype, 'getAll');
     try {
@@ -112,7 +113,11 @@ describe('read from the records — one number with the Today page, and only the
       }
       const materials = indexed.mock.contexts.filter(index => (index as IDBIndex).objectStore.name === 'materials');
       expect(materials).toHaveLength(2);
+      const reads = lookups.mock.contexts.filter((store, i) =>
+        (store as IDBObjectStore).name === 'projects' && lookups.mock.calls[i][0] === heat.id);
+      expect(reads).toHaveLength(1);
     } finally {
+      lookups.mockRestore();
       scans.mockRestore();
       indexed.mockRestore();
     }

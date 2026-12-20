@@ -188,12 +188,13 @@ async function putWalkOnProject(projectId: string, id: ID): Promise<void> {
 }
 
 export async function getPaceWorkspaceId(projectId?: string): Promise<ID | null> {
-  const db = await getDB();
-  if (onProject(projectId)) {
-    const p = await db.get('projects', projectId);
-    if (p?.walkWorkspaceId && await getWorkspace(p.walkWorkspaceId)) return p.walkWorkspaceId;
-  }
-  const m = (await db.get('meta', walkKey(projectId))) as { id: ID } | undefined;
+  const project = onProject(projectId) ? await (await getDB()).get('projects', projectId) : undefined;
+  return resolveWalk(projectId, project?.walkWorkspaceId);
+}
+
+async function resolveWalk(projectId: string | undefined, linked?: ID): Promise<ID | null> {
+  if (linked && await getWorkspace(linked)) return linked;
+  const m = (await (await getDB()).get('meta', walkKey(projectId))) as { id: ID } | undefined;
   if (!m?.id || !(await getWorkspace(m.id))) return null;   // deleted since? treat as absent
   if (onProject(projectId)) await putWalkOnProject(projectId, m.id);  // carry a pre-row link over
   return m.id;
@@ -313,10 +314,20 @@ export async function projectForWorkspace(wsId: ID): Promise<string | null> {
  *  workspace plus one per line. Used to tell, from Home, which workspaces are a
  *  project's rather than free-standing. */
 export async function projectWorkspaceIds(projectId: string): Promise<ID[]> {
-  const walk = await getPaceWorkspaceId(projectId);
-  const lines = (await (await getDB()).getAll('pace_ppm'))
-    .flatMap(l => (l.projectId === projectId && !l.deletedAt && l.workspaceId ? [l.workspaceId] : []));
-  return [...new Set([...(walk ? [walk] : []), ...lines])];
+  return (await projectWalkScope(projectId)).ids;
+}
+
+/** One read for a board and its snags. The legacy walk can migrate during
+ * resolution, so distinguish it from the project's shared factory lines. */
+export async function projectWalkScope(projectId: string) {
+  const db = await getDB();
+  const [row, lines] = await Promise.all([db.get('projects', projectId), db.getAll('pace_ppm')]);
+  const project = row?.deletedAt == null ? row : undefined;
+  const walk = await resolveWalk(projectId, onProject(projectId) ? row?.walkWorkspaceId : undefined);
+  const lineIds = lines.flatMap(l => l.projectId === projectId && !l.deletedAt && l.workspaceId ? [l.workspaceId] : []);
+  const ids = [...new Set([...(walk ? [walk] : []), ...lineIds])];
+  const ownWalk = onProject(projectId) ? walk : project?.walkWorkspaceId;
+  return { projectId, project, ids, ownWalk };
 }
 
 /* ---------- next steps ---------- */

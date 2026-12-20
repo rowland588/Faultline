@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Preparing a reply with multiple project boards · 20 December 2026
+
+On 286dc5e4 a cold briefing fetched the same project four times per board. The board and its walk now resolve the project once. An old walk link still migrates on first read. Shared factory lines contribute only explicitly assigned findings to a recovery project. Independent commissioning checks run alongside the boards. Mounted project pickers share an unfinished read until records change. Test with picture, projectRefresh and recovery-report-scope. Check matched browser timings separately from real model and voice latency.
+
 ## Switch workspace while Luna reads the files · 20 December 2026
 
 Two simultaneous file lists read studies four times on f4280a21. The drawer, Chat details and project overview now use the same file reader, sharing only overlapping reads of workspaces and studies. A customer switch or write retires an old result. The visible list follows the actual selection and account so Personal and All customers stay distinct even though both have an empty customer name. Factory line pickers share an in-flight floor read and retain each record’s own line. The delayed archive and selection tests run with the conversation suite. See #221 for the repeated timing samples and Excel ledger.

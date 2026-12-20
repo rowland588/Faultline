@@ -33,25 +33,22 @@ export async function loadJobInputs(
   const gateProjects = projects.filter(p => planModel(p) === 'commissioning');
   const pacedProjects = projects.filter(p => planModel(p) === 'board' || planModel(p) === 'tree');
   /* the line standards a program's Line capacity criterion is read from — one read, every gate's */
-  const standards = gateProjects.length ? await listAllStandards() : [];
-  const gate = await Promise.all(gateProjects.map(async project => ({
-    project,
-    tests: await listTests(project.id),
-    items: await listTestItems(project.id),
-    assets: await listAssets(project.id),
-    materials: await listMaterials(project.id),
-    programs: await listPrograms(project.id),
-    /* a test proved by a study still short says so on its row */
-    studies: await listStudies(project.id),
-    standards,
-  })));
-  const factoryName = new Map((snapshot?.workspaces ?? await listWorkspaces()).map(w => [w.id, w.name]));
-  const paced = await Promise.all(pacedProjects.map(async (project): Promise<PacedInput> => {
-    const [steps, rawLines, targets, readings, items, materials, programs, studies] = await Promise.all([
+  const standards = gateProjects.length ? listAllStandards() : [];
+  const gates = Promise.all(gateProjects.map(async project => {
+    const [tests, items, assets, materials, programs, studies, shared] = await Promise.all([
+      listTests(project.id), listTestItems(project.id), listAssets(project.id),
+      listMaterials(project.id), listPrograms(project.id), listStudies(project.id), standards,
+    ]);
+    return { project, tests, items, assets, materials, programs, studies, standards: shared };
+  }));
+  const names = Promise.resolve(snapshot?.workspaces ?? (pacedProjects.length ? listWorkspaces() : []))
+    .then(rows => new Map(rows.map(w => [w.id, w.name])));
+  const boards = Promise.all(pacedProjects.map(async (project): Promise<PacedInput> => {
+    const [steps, rawLines, targets, readings, items, materials, programs, studies, factoryName] = await Promise.all([
       snapshot ? snapshot.todos.filter(inProject(project.id)) : listPaceTodos(project.id),
       loadPaceLines(project.id), listTargets(project.id), listReadings(project.id), listTestItems(project.id),
       /* What it waits on — late here is late on the job (lib/portfolio pacedOwed). */
-      listMaterials(project.id), listPrograms(project.id), listStudies(project.id),
+      listMaterials(project.id), listPrograms(project.id), listStudies(project.id), names,
     ]);
     /* a line of Your factory is said by the factory's name here as the rail
        says it — never the job's copy of it (docs/UPGRADE-AUDIT.md C9) */
@@ -100,6 +97,7 @@ export async function loadJobInputs(
       onTarget: linesOnTarget(lines.map((l, i) => ({ name: l.name, series: series[i] }))),
     };
   }));
+  const [gate, paced] = await Promise.all([gates, boards]);
   return { gate, paced };
 }
 

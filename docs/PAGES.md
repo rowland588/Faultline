@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Ask about a line shared by two projects · 20 December 2026
+
+Ask Luna about a line with two recovery projects. Check the project report against the walk before and after reload. Each report should include its own walk findings and explicitly assigned line findings. Leave another project's findings, archived records and unassigned line findings out. Change a project while two project pickers are loading and check the new name remains visible.
+
 ## Change customer with Library open · 20 December 2026
 
 Check both workbooks in Chat details with All customers selected. Switch to Personal and open Library. Customer files must be absent. With the drawer still open, switch to All customers from a second tab, then choose one customer. The list and folder counts should follow the selection without another message or refresh. A delayed read from a previous selection must never replace the current list.

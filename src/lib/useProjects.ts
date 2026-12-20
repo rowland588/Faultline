@@ -6,7 +6,7 @@
  *
  * Like the lines, this re-reads on any data change, so a project created on the
  * laptop shows up on the phone without a reload. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { heldReading } from './heldReading';
 import type { MethodKey } from './methods';
 import {
@@ -46,25 +46,42 @@ export const COLORS = ['#2b87d4', '#1f8a4c', '#b4632a', '#7a4fd0', '#0f766e', '#
    been written since, and reads again underneath (lib/heldReading). */
 const lastRead = heldReading<Project[]>();
 
+// Pickers redraw together after a write. Share the read only while it is
+// running. A write can start a replacement before this one settles.
+let pending: { at: number; rows: Promise<Project[]> } | undefined;
+function readProjects(at: number) {
+  if (pending?.at === at) return pending.rows;
+  const rows = ensureProjects().finally(() => {
+    if (pending?.rows === rows) pending = undefined;
+  });
+  pending = { at, rows };
+  return rows;
+}
+
 export function useProjects(): ProjectsState {
   const [all, setAll] = useState<Project[]>(() => lastRead.get('all') ?? []);
   const [loading, setLoading] = useState(() => !lastRead.get('all'));
 
   const refresh = useCallback(async () => {
     const at = lastRead.started();
-    const rows = await ensureProjects();
+    const rows = await readProjects(at);
+    if (lastRead.started() !== at) return;
     lastRead.keep('all', rows, at);
     setAll(rows);
     setLoading(false);
   }, []);
 
-  const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
-    void refresh();
-    return onDataChange(() => {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => { void refresh(); }, 300);
+    let timer: number | undefined;
+    const off = onDataChange(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void refresh(); }, 300);
     });
+    void refresh();
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
   }, [refresh]);
 
   /* Split once, here, rather than filtered at each call site. A screen that
