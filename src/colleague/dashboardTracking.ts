@@ -1,4 +1,5 @@
-import type { CapCtx } from '../capabilities/types';
+import type { CapCtx, ColleagueWorkbook } from '../capabilities/types';
+import type { StagedDashboardFiles } from '../capabilities/workbook';
 import { allSources, artifactsInHand, askSource, resolveId, type Asked } from '../capabilities/data';
 import { getStudy, patchStudy } from '../db';
 import { activeClientNow } from '../lib/activeClient';
@@ -215,7 +216,7 @@ function paintKeyFor(slice: DashboardSlice, hidden: readonly string[], tracking:
   return JSON.stringify({ from: slice.from ?? '', to: slice.to ?? '', period: slice.period ?? '', line: slice.line ?? '', hidden: [...hidden] });
 }
 
-async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCtx: CapCtx, slice: DashboardSlice | undefined, liveCheck: boolean): Promise<Map<string, DataResult>> {
+async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCtx: CapCtx, slice: DashboardSlice | undefined, liveCheck: boolean, staged?: StagedDashboardFiles): Promise<Map<string, DataResult>> {
   const found = new Map<string, DataResult>();
   for (const query of recipe.queries) {
     const sourceId = query.source.sourceId ?? query.source.id;
@@ -224,7 +225,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
     const name = String(query.query.sheet ?? query.source.sheet ?? '');
     let schema: {columns:{name:string; type:string}[]} | undefined = sources.find(s => s.id === source)?.facts.sheets?.find(s => s.name === name);
     if ((sliceActive(slice) || recipe.columnFilters?.length) && !schema && query.source.kind === 'workbook') {
-      const resolved = await resolveId(source, askCtx);
+      const resolved = await resolveId(source, askCtx, staged);
       if (resolved && !('why' in resolved) && resolved.kind === 'workbook') {
         const profile = await (await import('../lib/workbook/carry')).profileHere(resolved.fileId,resolved.name);
         schema = profile.sheets.find(s => s.name === name);
@@ -244,7 +245,7 @@ async function askAll(recipe: DashboardRecipe, sources: readonly Source[], askCt
       question.limit = LIMIT_MAX;
     }
     if (liveCheck && !editions?.length && !(recipe.delivery?.[sourceId] === 'upload' && Object.values(recipe.delivery).some(method=>method !== 'upload')) && query.source.kind === 'workbook' && !sources.find(s => s.id === source)?.facts.origin) throw new DashboardLinkNeeded(sourceId, query.source.name);
-    const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId));
+    const answer = await askSource({ ...askCtx, now: Date.now() }, source, sheet ?? query.source.sheet, question, editions?.slice(1).map(e => e.sourceId), staged);
     if (!answer.ok) throw new Error(query.source.name + ' — ' + (answer.why === 'cannot' ? 'a required column is missing.' : answer.why));
     found.set(query.id, { ...query, ...(activeRules.length ? {query:{...query.query,filters:question.filters}} : {}), at: askCtx.now, result: answer.result, source: { ...query.source, id: answer.id, name: editions?.length ? editions.map(e => e.name).join(' + ') : answer.name } });
   }
@@ -486,10 +487,10 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   if (!(await artifactsInHand(askCtx)).some(a => a.id === aid)) throw new Error('Open the dashboard in its original conversation.');
   const {workbooks} = await import('../lib/workbook/client');
   const {profileHere} = await import('../lib/workbook/carry');
-  const {noteWorkbook, withWorkbookRead} = await import('../capabilities/workbook');
+  const {stageDashboardFiles, withWorkbookRead} = await import('../capabilities/workbook');
   const {workbookDigest} = await import('../lib/workbook/contentDigest');
   const {fromBlob} = await import('../lib/workbook/zip');
-  const staged: Parameters<typeof noteWorkbook>[1][] = [];
+  const staged: ColleagueWorkbook[] = [];
   for (const {binding,file,mode} of updates) {
     const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
     if (!bound.length) throw new Error('That workbook is no longer on the dashboard.');
@@ -518,8 +519,8 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     manual[binding] = family;
   }
   if (!staged.length) return {artifact:saved,changed:false};
-  for (const w of staged) await noteWorkbook(askCtx,w);
-  return {artifact:await publishDashboardEdition(saved,recipe,askCtx),changed:true};
+  const batch = stageDashboardFiles(birth,recipe.client,saved.folderId,staged);
+  return {artifact:await publishDashboardEdition(saved,recipe,askCtx,false,batch),changed:true};
 }
 
 export async function setDashboardTarget(ctx:CapCtx,cid:string,aid:string,key:string,target:DashboardTarget | undefined) {
@@ -596,9 +597,9 @@ export async function dashboardWithSources(ctx:CapCtx, client:string, added:{
   return saveHtmlArtifact(ctx.conversationId,report,rendered.html,recipe,rendered.metrics,undefined,connected);
 }
 
-async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecipe, askCtx:CapCtx, startTracking = false) {
+async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecipe, askCtx:CapCtx, startTracking = false, staged?: StagedDashboardFiles) {
   const sources = await allSources();
-  const plain = await askAll(recipe,sources,askCtx,undefined,false);
+  const plain = await askAll(recipe,sources,askCtx,undefined,false,staged);
   recipe.choices = sliceChoices(recipe.queries,plain);
   for (const chart of recipe.charts) {
     const spec = chartNow(chart);
@@ -609,7 +610,7 @@ async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecip
   }
   const render = async (state: DashboardViewState | undefined) => {
     const slice = state && explorationOn(state) ? exploreSlice(recipe.view,state) : trackingSlice(recipe.view,state);
-    const answers = sliceActive(slice) ? await askAll(recipe,sources,askCtx,slice,false) : plain;
+    const answers = sliceActive(slice) ? await askAll(recipe,sources,askCtx,slice,false,staged) : plain;
     return htmlFor(recipe,saved.title,answers,state?.hiddenKpis,slice);
   };
   const main = await render(saved.viewState?.pinned ? saved.viewState : undefined);
@@ -618,7 +619,7 @@ async function publishDashboardEdition(saved:HtmlArtifact, recipe:DashboardRecip
   const next = await patchHtmlArtifact(saved.id, a => {
     requireSameEdition(a,saved);
     return {...a,...(startTracking ? {tracking:'live' as const} : {}),recipe,html:main.html,metrics:main.metrics,viewHtml:view?.html,workbookRevision:undefined,updatedAt:Date.now(),recalculatedAt:Date.now()};
-  });
+  }, staged);
   if (!next) throw new Error('The dashboard is no longer available.');
   return next;
 }

@@ -69,16 +69,36 @@ export async function putStudy(s: ToolStudy, phase?: MethodPlacement): Promise<v
 }
 
 /** Read, change and write in one transaction, so a reading typed while
- *  another lands is not lost between the read and the write. */
-export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: ToolStudy) => Partial<ToolStudy>)): Promise<void> {
+ *  another lands is not lost between the read and the write. A related
+ *  change (e.g. the chat holding a dashboard's attachments) commits with it. */
+export async function patchStudy(id: ID, patch: Partial<ToolStudy> | ((cur: ToolStudy) => Partial<ToolStudy>),
+  related?: {id: ID; patch: (cur: ToolStudy) => Partial<ToolStudy>}): Promise<void> {
   const db = await getDB();
   const tx = db.transaction('studies', 'readwrite');
   const cur = await tx.store.get(id);
   if (!cur || cur.deletedAt) { await tx.done; return; }
   const p = typeof patch === 'function' ? patch(cur) : patch;
   const at=now();
-  await tx.store.put({...stampTalkDocuments(cur,{...cur,...p},at),updatedAt:at});
-  await tx.done;
+  let next = {...cur,...p};
+  let secondary: ToolStudy | undefined;
+  if (related) {
+    const other = related.id === id ? next : await tx.store.get(related.id);
+    if (!other || other.deletedAt) throw new Error('The related conversation is no longer available.');
+    const changed = {...other,...related.patch(other)};
+    if (related.id === id) next = changed;
+    else secondary = {...stampTalkDocuments(other, changed, at), updatedAt:at};
+  }
+  const primary = {...stampTalkDocuments(cur,next,at),updatedAt:at};
+  try {
+    if (secondary) await tx.store.put(secondary);
+    await tx.store.put(primary);
+    await tx.done;
+  } catch (error) {
+    // A synchronous clone failure on the second put must abort the first.
+    try { tx.abort(); } catch { /* already aborted */ }
+    await tx.done.catch(() => {});
+    throw error;
+  }
   signalWrite();
 }
 

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Read the conversation once while deciding how to answer · 20 December 2026
+
+An oven question in a 32-turn conversation fetched the conversation repeatedly before reaching the first request. The routing checks now share a read for one message. Writes, sync, another tab changing records or a read failure invalidate it. Photo, machine rate, presentation and measurement actions still check current records. Compare early and settled starts on both screen sizes before claiming a speed change.
+
+The same release fixes a rejected two-file correction that left both attachments marked ready on b8b095dc. Validate every query before publishing. Save the workbook summaries and HTML edition in one local transaction, including older editions held within a conversation. This keeps the displayed chart, the sources Luna sees and the history in step. A failed read may leave unreferenced local workbook bytes for retry.
+
 ## Preparing a reply with multiple project boards · 20 December 2026
 
 The customer selected in the bar previously filtered problems but a second customer's study title still entered the latest study text. A renamed or moved study could also leave a stale title. The briefing now checks the same line and project scope before naming studies, and checks placement and title changes before reusing text. A line moved to a different customer no longer selects that customer's notebook from a saved thread in the old workspace. Keep the saved thread intact. Verify with picture and turnFocus.

@@ -8,6 +8,8 @@ import { uid } from '../lib/ids';
 import { dashboardMeasures } from '../lib/data/dashboardAnalysis';
 import type { DataResult } from '../lib/data/outputs';
 import type { ToolStudy } from '../lib/study';
+import type { StagedDashboardFiles } from '../capabilities/workbook';
+import { customerKey } from '../lib/customers';
 import type { ConvReport } from '../lib/data/outputs';
 import { isConversation } from './conversation';
 
@@ -123,7 +125,7 @@ export async function storeApprovedReview(parent:StandingArtifact, sourceIds:str
   return saved;
 }
 
-export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) => HtmlArtifact): Promise<HtmlArtifact | undefined> {
+export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) => HtmlArtifact, staged?: StagedDashboardFiles): Promise<HtmlArtifact | undefined> {
   const found = await getStandingArtifact(id);
   if (!found) return undefined;
   let next: HtmlArtifact | undefined;
@@ -131,6 +133,13 @@ export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) =>
   // This also works for older artifacts still stored inside a conversation.
   await patchStudy(found.studyId, current => {
     const saved = htmlArtifactsOf(current).find(a => a.id === id);
+    if (staged) {
+      const birth = isLunaArtifact(current) ? birthplaceOf(current) : current.id;
+      const client = clientOf(current), folder = folderOf(current);
+      if (!saved || (birth && birth !== staged.id) || (folder && folder !== staged.folderId)
+        || (client && customerKey(client) !== customerKey(staged.client)))
+        throw new Error('The dashboard changed during this check. Open it again.');
+    }
     if (!saved) return {};
     const changed = change(saved);
     if (changed === saved) { next = saved; return {}; }
@@ -140,7 +149,7 @@ export async function patchHtmlArtifact(id: string, change: (a: HtmlArtifact) =>
       ...(isLunaArtifact(current) ? { name: edition.title } : {}),
       facts: { ...current.facts, htmlArtifacts: (current.facts.htmlArtifacts ?? []).map(a => a.id === id ? edition : a) },
     };
-  });
+  }, staged);
   return next;
 }
 

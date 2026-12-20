@@ -11,6 +11,7 @@ import { fileCarriesRate, lossReport, type ImmediateInput, type LineMoney } from
 import { activeClientNow } from '../lib/activeClient';
 import { liveProductionLines } from '../lib/lines';
 import type { Workspace } from '../types';
+import type { TurnStudy } from './turnStudy';
 import type { CapCtx } from '../capabilities/types';
 
 export type { MakerRateAsk };
@@ -295,7 +296,12 @@ function askForChoice(ask: MakerRateAsk, choice: MakerLineChoice): MakerRateAsk 
 }
 
 /** A spoken yes or no on the open maker-rate card. A line name, when the card is still asking which line, chooses it and still waits for Yes. */
-export async function speakMakerRate(c: CapCtx & { conversationId: string }, text: string): Promise<boolean> {
+export async function speakMakerRate(c: CapCtx & { conversationId: string }, text: string, readStudy?: TurnStudy): Promise<boolean> {
+  // Only skip the lookup when there is no open card. Recheck before choosing a line or confirming.
+  if (readStudy) {
+    const chat = await readStudy();
+    if (chat?.id !== c.conversationId || !turnsOfConversation(factsOfConversation(chat)).some(t => t.makerRateAsk && !t.makerRateAsk.answer)) return false;
+  }
   const study = await getStudy(c.conversationId);
   if (!study) return false;
   const open = [...turnsOfConversation(factsOfConversation(study))].reverse().find(t => t.makerRateAsk && !t.makerRateAsk.answer);

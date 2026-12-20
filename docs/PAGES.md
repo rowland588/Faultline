@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Ask about a line and correct the weekly review · 20 December 2026
+
+Return to a long conversation and ask why an oven loses heat overnight. Check the first visible words, interrupt, then ask about a different topic. Check a pending photo or machine rate decision still requires its own confirmation.
+
+In Data sources, correct production and downtime together. A second file with Duration in place of Minutes should leave both the conversation attachments and the dashboard unchanged. Retry the repaired pair. Verify a duplicate submission changes neither edition.
+
 ## Ask about a line shared by two projects · 20 December 2026
 
 Give two customers different line studies. Select one and ask about the line. Check the briefing sent with the question includes only its study. Rename it and move it between customers. Check the next turn without reloading, then switch to Personal and check both titles are absent. A saved topic about a reassigned line must keep its original reference without pulling in the new customer's notebook.

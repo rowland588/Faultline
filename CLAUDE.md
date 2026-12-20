@@ -850,7 +850,7 @@ node scripts/acceptance/cloud-voice-playback.mjs  # Cloud audio interrupted duri
 node scripts/acceptance/luna-film.mjs            # Selected reply, pinned chart versions, signed data, artifact playback and silent download.
 node scripts/acceptance/luna-operations-review.mjs  # Actual vs plan, scoped chat, correction, approved HTML, print privacy and reopening.
 node scripts/acceptance/luna-dashboard-sources.mjs  # Open Dashboards from home, build from uploads, extend by link and reopen with Luna.
-node scripts/acceptance/luna-weekly-dashboard.mjs  # Mouse and keyboard during backup changes, touch drill-through, weekly Excel editions, filter coverage and an in-place design revision.
+node scripts/acceptance/luna-weekly-dashboard.mjs  # Mouse and keyboard during backup changes, touch drill-through, all-or-none weekly Excel corrections, filter coverage and an in-place design revision.
 node scripts/acceptance/luna-live-dashboard.mjs  # Opt-in tracking, two revisions of a real Excel fixture, change on screen, live HTML download and freeze.
 node scripts/acceptance/luna-knowledge-documents.mjs  # Full 5S curriculum, visual exercise, site evidence request, named-source boundaries and document exports.
 node scripts/acceptance/line-recovery.mjs  # Faultline line recovery (25 November, docs/LINE-RECOVERY.md): start one DMAIC project for several lines, carry context into capacity and Problems, place line tools under DMAIC phases, open Actions/report; desktop and phone fit
@@ -1984,4 +1984,4 @@ node scripts/acceptance/luna-tier-revision.mjs
 
 For the workspace chat test, repeat with `WIDTH=1360` for desktop. Check the corrected and original saved editions, selected A3 client view and the editable PowerPoint package, including speaker notes. The author and speech input are simulated.
 
-For chat latency, time Send to the assist request separately from the first streamed words. Run the filesInHand, picture and turnFocus tests together to cover repeated board reads, customer changes, archival and personal mode.
+For chat latency, time Send to the assist request separately from the first streamed words. Run the filesInHand, picture, turnFocus, turnStudy and dashboardBatch tests together to cover repeated board reads, customer changes, archival and personal mode.

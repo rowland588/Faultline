@@ -30,6 +30,7 @@ import { LibraryPlayer } from '../colleague/LibraryPlayer';
 import type { KeptMedia } from '../colleague/mediaLibrary';
 import { ASK_SOURCE_ONCE, FORMAT_ASK, FORMAT_CHIPS_DRAFT, FORMAT_CHIPS_UPLOAD, formatTitle } from '../colleague/conversationalDocs';
 import { PhotoReadingCard } from '../colleague/photoDocs/ReadingCard';
+import { turnStudy } from '../colleague/turnStudy';
 import { takePhotoDocumentTurn } from '../colleague/photoDocs/turn';
 import { connectDashboardWorkbook, DashboardLinkNeeded, freezeDashboard, refreshDashboard, trackingAnswer, wantsLiveTracking } from '../colleague/dashboardTracking';
 import { dashboardEdit, multiPageEdit } from '../colleague/dashboardDesignEdit';
@@ -2231,7 +2232,8 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       if (handed) { await saidByCode(cid, handed, spokenNow, started); return true; }
     }
     /* A note keeps the line. She works only when addressed, or when the line asks for a document. */
-    const noted = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    const readStudy = turnStudy(cid);
+    const noted = factsOfConversation((await readStudy()) ?? { facts: {} });
     if (isNote(noted) || startsNote(text)) {
       if (startsNote(text) && !isNote(noted)) await patchStudy(cid, cur => ({ facts: { ...cur.facts, note: true } as ToolStudy['facts'] }));
       /* THE WALK BUILT INTO A REPORT (10 December, colleague/walkReport): asked, confirmed, built as the walk goes, finished at its end */
@@ -2250,7 +2252,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       }
       if (noteKeeps(text, todayISO())) {
         if (/^(?:not now|leave it)$/i.test(text.trim())) {
-          const declined = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
+          const declined = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid }, undefined, readStudy);
           if (declined) {
             await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: declined.words, byCode: true } as ColleagueTurn);
             if (hall) setHallGlass(declined.words);
@@ -2336,7 +2338,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       return true;
     }
     if ((workOpen || fromDashboardShelf) && savedArtifact?.recipe && multiPageEdit(text)) return false;
-    const photo = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid });
+    const photo = await takePhotoDocumentTurn(cid, text, { ...ctx(), conversationId: cid }, undefined, readStudy);
     if (photo) {
       await appendTurn(patchStudy, cid, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: photo.words, byCode: photo.byCode, ...(photo.suggestions.length ? { suggestions: photo.suggestions } : {}), ...(photo.photoReading ? { photoReading: true } : {}), ...(photo.artifact ? { artifactId: photo.artifact.id } : {}) } as ColleagueTurn);
       if (photo.artifact && shownNow.current) showWork(artifactRef(photo.artifact.id, photo.artifact.title), { made: true });
@@ -2358,7 +2360,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       }
     }
     if (await speakColumn({ ...ctx(), conversationId: cid }, text, speakReply, turnsOfConversation(noted))) return true;
-    if (await speakMakerRate({ ...ctx(), conversationId: cid }, text)) return true;
+    if (await speakMakerRate({ ...ctx(), conversationId: cid }, text, readStudy)) return true;
     if (presentWholePack(text)) {
       const conversation = await getStudy(cid);
       const pack = conversation && outputsOfConversation(conversation).reports.filter(r => r.delivery === 'pack').sort((a, b) => b.updated - a.updated)[0];
@@ -2448,7 +2450,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     const docIntent = actFirst ? undefined : creation.conversion;
     /* FIRST WORDS AT ONCE (26 November): a hello, thanks or goodbye is answered here — no gateway, no files, no Today.
        A training / SOP / last-upload ask is work, never swallowed as chit-chat (27 November). */
-    const conversationFacts = factsOfConversation(((await getStudy(cid)) as ToolStudy | undefined) ?? { facts: {} } as ToolStudy);
+    const conversationFacts = factsOfConversation((await readStudy()) ?? { facts: {} });
     const room = checkIn ? [] : conversationFacts.room;
     if (!room?.length) learnFromMethodFeedback(session?.user.id, text, turnsOfConversation(conversationFacts).slice(0, -1));
     const hello = !docIntent && !writingRequest(text) ? helloSaid(text, { spoken:spokenNow, name: greetName(email, chosenName), hour: new Date().getHours(), room, job: currentThread(conversationFacts.threads ?? [])?.job }) : null;
@@ -2787,7 +2789,12 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
       speakReply(words);
       return true;
     }
-    const conv = (await getStudy(cid)) as ToolStudy | undefined;
+    // Nothing to act on locally unless this could be a presentation choice or a running measurement.
+    if (!graphAsked(text, true) && !acceptsOffer(text) && !formatSelection(text)) {
+      const candidate = await readStudy();
+      if (!candidate || !runningMeasure(candidate)?.lineId) return false;
+    }
+    const conv = await getStudy(cid);
     /* "SHOW THAT AS A GRAPH" (colleague/autoChart): a graph of what was just worked out, and nothing else said — drawn by the app
        from that result through make_chart; "yes please" counts when the graph was what the last answer offered */
     if (conv) {

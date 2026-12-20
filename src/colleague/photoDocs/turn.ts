@@ -1,6 +1,7 @@
 /* A phrase in the conversation. The model is asked only to read the photo, through the existing page reader.
  * Making the document is the app's layout. */
 
+import type { TurnStudy } from '../turnStudy';
 import { getStudy } from '../../db';
 import { uid } from '../../lib/ids';
 import { runCall } from '../../capabilities/registry';
@@ -20,12 +21,22 @@ export interface PhotoTurnResult {
   artifact?: { id: string; title: string };
 }
 
-export async function takePhotoDocumentTurn(conversationId: string, text: string, ctx: CapCtx, read: BoardReader = readBoardPages): Promise<PhotoTurnResult | undefined> {
+function photoRequest(facts: unknown, text: string, now: number) {
+  const set = setFromFacts(facts) ?? emptySet(now);
+  const photos = photoKeysOf(facts);
+  const intent = photoDocIntent(text, { pending: set.pending, hasReading: !!(set.confirmed || set.draft), hasPhotos: photos.length > 0 });
+  return { set, photos, intent };
+}
+
+export async function takePhotoDocumentTurn(conversationId: string, text: string, ctx: CapCtx, read: BoardReader = readBoardPages, readStudy?: TurnStudy): Promise<PhotoTurnResult | undefined> {
+  // A possible photo request still needs the latest pages and pending confirmation.
+  if (readStudy) {
+    const chat = await readStudy();
+    if (chat?.id !== conversationId || !photoRequest(chat.facts, text, ctx.now).intent) return undefined;
+  }
   const study = await getStudy(conversationId);
   if (!study) return undefined;
-  const set = setFromFacts(study.facts) ?? emptySet(ctx.now);
-  const photos = photoKeysOf(study.facts);
-  const intent = photoDocIntent(text, { pending: set.pending, hasReading: !!(set.confirmed || set.draft), hasPhotos: photos.length > 0 });
+  const { set, photos, intent } = photoRequest(study.facts, text, ctx.now);
   if (!intent) return undefined;
 
   if (intent.kind === 'read') {
