@@ -298,6 +298,17 @@ describe('Draft materials from a saved Lever Tree outside the objective desk',()
     expect(s.persist).not.toHaveBeenCalled();
   });
 
+  it('drops a late reply when the user moves away from the reviewed board',async()=>{
+    const s=await reviewSession();
+    ask.mockImplementationOnce(async()=>{
+      s.reference.boardRef=undefined;
+      return {ok:true as const,reply:JSON.stringify({reply:advice})};
+    });
+    expect(await s.send(boardReview)).not.toContain(advice);
+    expect(s.read().dirty).toBe(false);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
   it('rechecks the reviewed board before drafting a follow-up',async()=>{
     const s=await reviewSession();
     respond({reply:advice});

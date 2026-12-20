@@ -319,7 +319,8 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     if(!previousBoard||!ctx.reference||ctx.edition||ctx.selected?.length||ctx.targeted)return whichBoard;
     const {tree,point,saved}=previousBoard;
     if(review){
-      ctx.reference.boardAdvice=undefined;
+      const pending={scope:boardScope,end:history.length+2,request:words,reply:''};
+      ctx.reference.boardAdvice=pending;
       const message=boardReviewMessage(words,revisionPages(saved,tree.plan,false));
       const raw=await ask(message,()=>{}).catch(()=>undefined);
       // A partial stream is not a finished recommendation. Read only the
@@ -330,10 +331,11 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
         reply=previewExplanation(JSON.stringify({reply:result?.reply}));
       }catch{ /* The provider may have stopped mid-answer. */ }
       if(!reply||privateBoundary(reply)||signal.aborted)return 'I couldn’t review that board. Please try the question again.';
-      ctx.reference.boardAdvice={scope:boardScope,end:history.length+2,request:words,reply};
+      if(ctx.reference.boardRef!==ref||ctx.reference.boardAdvice!==pending)return changed;
+      pending.reply=reply;
       return reply;
     }
-    if(!advice||advice.scope!==boardScope||advice.end!==history.length||
+    if(!advice?.reply||advice.scope!==boardScope||advice.end!==history.length||
       history[history.length-2]!=='You · '+advice.request||history[history.length-1]!=='Luna · '+advice.reply)
       return 'Please ask me to review that board again so I can check the changes against the right revision.';
     pagesFor={tree,node:point.id,saved,discussion:history.slice(-2)};

@@ -130,6 +130,7 @@ for(const device of ['phone','other chat','laptop']){
       await box.fill(apply);
       await box.press('Enter');
       await log.getByText('You · '+apply,{exact:true}).waitFor();
+      await save.waitFor();
     }
     assert.deepEqual(sent.map(call=>call.workspace),phone?['objective']:['objective','objective']);
     const context=contextOf(sent.at(-1));
