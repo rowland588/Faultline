@@ -123,7 +123,7 @@ function restore(p:Point,rows:Stream[]):Resume|undefined{
   // before exposing either its conversation or its draft on this device.
   const sources=p.proposal?.mergeSources;
   const invalidMerge=sources!==undefined&&(p.base!==undefined||p.anchor!==undefined||
-    !Array.isArray(sources)||!sources[0]||!sources[1]||!currentVersion(p.proposal!,rows,p.owner,p.customer));
+    !Array.isArray(sources)||!sources[0]||!sources[1]||!p.proposal||!currentVersion(p.proposal,rows,p.owner,p.customer));
   if(p.proposal?.fromObjective!==undefined){
     if(invalidMerge||p.base!==undefined||p.anchor!==undefined||!newObjectiveTree(p.proposal,p.objective))return;
     const parent=p.proposal.fromObjective;
